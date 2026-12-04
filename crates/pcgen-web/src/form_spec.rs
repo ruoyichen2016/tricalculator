@@ -67,6 +67,7 @@ pub(crate) struct SubmitSpec {
     pub(crate) label: String,
     pub(crate) name: Option<String>,
     pub(crate) value: Option<String>,
+    pub(crate) class: Option<String>,
     pub(crate) disabled: bool,
 }
 
@@ -76,6 +77,7 @@ impl SubmitSpec {
             label: label.into(),
             name: None,
             value: None,
+            class: None,
             disabled: false,
         }
     }
@@ -84,11 +86,23 @@ impl SubmitSpec {
             label: label.into(),
             name: Some(name.into()),
             value: Some(value.into()),
+            class: None,
             disabled: false,
         }
     }
+    pub(crate) fn class(mut self, class: impl Into<String>) -> Self {
+        self.class = Some(class.into());
+        self
+    }
+    pub(crate) fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
     fn render(&self, out: &mut String) {
         out.push_str("<button");
+        if let Some(class) = &self.class {
+            let _ = write!(out, r#" class="{}""#, escape(class));
+        }
         if let Some(name) = &self.name {
             let _ = write!(out, r#" name="{}""#, escape(name));
         }
@@ -99,6 +113,124 @@ impl SubmitSpec {
             out.push_str(" disabled");
         }
         let _ = write!(out, ">{}</button>", escape(&self.label));
+    }
+}
+
+/// Option group (`<optgroup label="...">`) for [`FieldSpec::GroupedSelect`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SelectGroup {
+    pub(crate) label: String,
+    pub(crate) options: Vec<SelectOption>,
+}
+
+impl SelectGroup {
+    pub(crate) fn new(
+        label: impl Into<String>,
+        options: impl IntoIterator<Item = SelectOption>,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            options: options.into_iter().collect(),
+        }
+    }
+}
+
+/// Configurable HTML `<input>` descriptor supporting constraints and attributes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct InputSpec {
+    pub(crate) label: String,
+    pub(crate) name: String,
+    pub(crate) value: String,
+    pub(crate) kind: String,
+    pub(crate) min: Option<String>,
+    pub(crate) step: Option<String>,
+    pub(crate) maxlength: Option<u32>,
+    pub(crate) list_id: Option<String>,
+    pub(crate) placeholder: Option<String>,
+    pub(crate) required: bool,
+    pub(crate) readonly: bool,
+}
+
+impl InputSpec {
+    pub(crate) fn new(
+        label: impl Into<String>,
+        name: impl Into<String>,
+        value: impl Into<String>,
+        kind: impl Into<String>,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            name: name.into(),
+            value: value.into(),
+            kind: kind.into(),
+            min: None,
+            step: None,
+            maxlength: None,
+            list_id: None,
+            placeholder: None,
+            required: false,
+            readonly: false,
+        }
+    }
+    pub(crate) fn min(mut self, min: impl Into<String>) -> Self {
+        self.min = Some(min.into());
+        self
+    }
+    pub(crate) fn step(mut self, step: impl Into<String>) -> Self {
+        self.step = Some(step.into());
+        self
+    }
+    pub(crate) fn maxlength(mut self, maxlength: u32) -> Self {
+        self.maxlength = Some(maxlength);
+        self
+    }
+    pub(crate) fn list(mut self, list_id: impl Into<String>) -> Self {
+        self.list_id = Some(list_id.into());
+        self
+    }
+    pub(crate) fn placeholder(mut self, placeholder: impl Into<String>) -> Self {
+        self.placeholder = Some(placeholder.into());
+        self
+    }
+    pub(crate) fn required(mut self, required: bool) -> Self {
+        self.required = required;
+        self
+    }
+    pub(crate) fn readonly(mut self, readonly: bool) -> Self {
+        self.readonly = readonly;
+        self
+    }
+    fn render(&self, out: &mut String) {
+        let _ = write!(
+            out,
+            r#"<label>{}<input name="{}" value="{}" type="{}""#,
+            escape(&self.label),
+            escape(&self.name),
+            escape(&self.value),
+            escape(&self.kind),
+        );
+        if let Some(min) = &self.min {
+            let _ = write!(out, r#" min="{}""#, escape(min));
+        }
+        if let Some(step) = &self.step {
+            let _ = write!(out, r#" step="{}""#, escape(step));
+        }
+        if let Some(maxlength) = self.maxlength {
+            let _ = write!(out, r#" maxlength="{maxlength}""#);
+        }
+        if let Some(list_id) = &self.list_id {
+            let _ = write!(out, r#" list="{}""#, escape(list_id));
+        }
+        if let Some(placeholder) = &self.placeholder {
+            let _ = write!(out, r#" placeholder="{}""#, escape(placeholder));
+        }
+        if self.required {
+            out.push_str(" required");
+        }
+        if self.readonly {
+            out.push_str(" readonly");
+        }
+        out.push_str("></label>");
     }
 }
 
@@ -243,7 +375,6 @@ pub(crate) enum FieldSpec {
         value: String,
         rows: Option<u32>,
     },
-    #[allow(dead_code)]
     DatalistInput {
         label: String,
         name: String,
@@ -251,8 +382,18 @@ pub(crate) enum FieldSpec {
         kind: String,
         list_id: String,
     },
-    #[allow(dead_code)]
-    Heading(String),
+    Input(InputSpec),
+    GroupedSelect {
+        label: String,
+        name: String,
+        leading: Vec<SelectOption>,
+        groups: Vec<SelectGroup>,
+        trailing: Vec<SelectOption>,
+    },
+    Div {
+        class: String,
+        fields: Vec<FieldSpec>,
+    },
     Note(String),
     ErrorNote(String),
     Fieldset {
@@ -350,8 +491,35 @@ impl FieldSpec {
                     escape(list_id)
                 );
             }
-            Self::Heading(text) => {
-                let _ = write!(out, "<h3>{}</h3>", escape(text));
+            Self::Input(spec) => spec.render(out),
+            Self::GroupedSelect {
+                label,
+                name,
+                leading,
+                groups,
+                trailing,
+            } => {
+                let _ = write!(
+                    out,
+                    r#"<label>{}<select name="{}">"#,
+                    escape(label),
+                    escape(name)
+                );
+                render_options(out, leading);
+                for group in groups {
+                    let _ = write!(out, r#"<optgroup label="{}">"#, escape(&group.label));
+                    render_options(out, &group.options);
+                    out.push_str("</optgroup>");
+                }
+                render_options(out, trailing);
+                out.push_str("</select></label>");
+            }
+            Self::Div { class, fields } => {
+                let _ = write!(out, r#"<div class="{}">"#, escape(class));
+                for f in fields {
+                    f.render(out);
+                }
+                out.push_str("</div>");
             }
             Self::Note(text) => paragraph(out, text),
             Self::ErrorNote(text) => error_paragraph(out, text),
@@ -380,6 +548,18 @@ impl FieldSpec {
             }
             Self::RawHtml(html) => out.push_str(html),
         }
+    }
+}
+
+fn render_options(out: &mut String, options: &[SelectOption]) {
+    for o in options {
+        let _ = write!(
+            out,
+            r#"<option value="{}"{}>{}</option>"#,
+            escape(&o.value),
+            if o.selected { " selected" } else { "" },
+            escape(&o.label)
+        );
     }
 }
 
@@ -482,7 +662,6 @@ pub(crate) trait FieldBuilder: Sized {
             value: Some(value.into()),
         })
     }
-    #[allow(dead_code)]
     fn textarea(
         self,
         label: impl Into<String>,
@@ -494,6 +673,45 @@ pub(crate) trait FieldBuilder: Sized {
             name: name.into(),
             value: value.into(),
             rows: None,
+        })
+    }
+    fn textarea_rows(
+        self,
+        label: impl Into<String>,
+        name: impl Into<String>,
+        value: impl Into<String>,
+        rows: u32,
+    ) -> Self {
+        self.field(FieldSpec::Textarea {
+            label: label.into(),
+            name: name.into(),
+            value: value.into(),
+            rows: Some(rows),
+        })
+    }
+    fn input(self, spec: InputSpec) -> Self {
+        self.field(FieldSpec::Input(spec))
+    }
+    fn grouped_select(
+        self,
+        label: impl Into<String>,
+        name: impl Into<String>,
+        leading: impl IntoIterator<Item = SelectOption>,
+        groups: impl IntoIterator<Item = SelectGroup>,
+        trailing: impl IntoIterator<Item = SelectOption>,
+    ) -> Self {
+        self.field(FieldSpec::GroupedSelect {
+            label: label.into(),
+            name: name.into(),
+            leading: leading.into_iter().collect(),
+            groups: groups.into_iter().collect(),
+            trailing: trailing.into_iter().collect(),
+        })
+    }
+    fn div(self, class: impl Into<String>, build: impl FnOnce(FieldGroup) -> FieldGroup) -> Self {
+        self.field(FieldSpec::Div {
+            class: class.into(),
+            fields: build(FieldGroup::new()).fields,
         })
     }
     fn select(
@@ -522,7 +740,6 @@ pub(crate) trait FieldBuilder: Sized {
         });
         self.select(label, name, opts)
     }
-    #[allow(dead_code)]
     fn datalist_input(
         self,
         label: impl Into<String>,
@@ -566,7 +783,6 @@ pub(crate) trait FieldBuilder: Sized {
             fields: build(FieldGroup::new()).fields,
         })
     }
-    #[allow(dead_code)]
     fn details_open(
         self,
         summary: impl Into<String>,
@@ -578,7 +794,6 @@ pub(crate) trait FieldBuilder: Sized {
             fields: build(FieldGroup::new()).fields,
         })
     }
-    #[allow(dead_code)]
     fn raw_html(self, html: impl Into<String>) -> Self {
         self.field(FieldSpec::RawHtml(html.into()))
     }
@@ -626,7 +841,6 @@ impl FieldGroup {
     pub(crate) fn new() -> Self {
         Self::default()
     }
-    #[allow(dead_code)]
     pub(crate) fn hidden(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         self.fields.push(FieldSpec::Hidden {
             name: name.into(),
@@ -642,12 +856,14 @@ impl FieldBuilder for FieldGroup {
     }
 }
 
-/// Declarative descriptor for a server-rendered POST `<form>`.
+/// Declarative descriptor for a server-rendered `<form>`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FormSpec {
     pub(crate) op: String,
+    pub(crate) method: &'static str,
     pub(crate) action: String,
     pub(crate) class: Option<String>,
+    pub(crate) include_envelope: bool,
     pub(crate) heading: Option<String>,
     pub(crate) note: Option<String>,
     pub(crate) footer: Option<String>,
@@ -669,8 +885,10 @@ impl FormSpec {
     pub(crate) fn with_submits(op: impl Into<String>, submits: Vec<SubmitSpec>) -> Self {
         Self {
             op: op.into(),
+            method: "post",
             action: "/class-play".into(),
             class: None,
+            include_envelope: true,
             heading: None,
             note: None,
             footer: None,
@@ -679,12 +897,33 @@ impl FormSpec {
             submits,
         }
     }
-    #[allow(dead_code)]
+    pub(crate) fn plain(action: impl Into<String>, submits: Vec<SubmitSpec>) -> Self {
+        Self {
+            op: String::new(),
+            method: "post",
+            action: action.into(),
+            class: None,
+            include_envelope: false,
+            heading: None,
+            note: None,
+            footer: None,
+            extra_hidden: Vec::new(),
+            fields: Vec::new(),
+            submits,
+        }
+    }
+    pub(crate) fn plain_post(action: impl Into<String>, submit: impl Into<String>) -> Self {
+        Self::plain(action, vec![SubmitSpec::new(submit)])
+    }
+    pub(crate) fn plain_get(action: impl Into<String>, submit: impl Into<String>) -> Self {
+        let mut form = Self::plain(action, vec![SubmitSpec::new(submit)]);
+        form.method = "get";
+        form
+    }
     pub(crate) fn action(mut self, action: impl Into<String>) -> Self {
         self.action = action.into();
         self
     }
-    #[allow(dead_code)]
     pub(crate) fn class(mut self, class: impl Into<String>) -> Self {
         self.class = Some(class.into());
         self
@@ -718,21 +957,32 @@ impl FormSpec {
         self
     }
     pub(crate) fn render(&self, out: &mut String, id: &str, rev: u64) {
-        let _ = write!(
-            out,
-            r#"<form method="post" action="{}""#,
-            escape(&self.action)
-        );
+        self.render_inner(out, Some((id, rev)));
+    }
+    pub(crate) fn render_plain(&self, out: &mut String) {
+        self.render_inner(out, None);
+    }
+    fn render_inner(&self, out: &mut String, envelope: Option<(&str, u64)>) {
+        out.push_str("<form");
         if let Some(class) = &self.class {
             let _ = write!(out, r#" class="{}""#, escape(class));
         }
-        out.push('>');
-        render_hidden(out, "id", id);
         let _ = write!(
             out,
-            r#"<input type="hidden" name="revision" value="{rev}">"#
+            r#" method="{}" action="{}">"#,
+            self.method,
+            escape(&self.action)
         );
-        render_hidden(out, "op", &self.op);
+        if self.include_envelope {
+            if let Some((id, rev)) = envelope {
+                render_hidden(out, "id", id);
+                let _ = write!(
+                    out,
+                    r#"<input type="hidden" name="revision" value="{rev}">"#
+                );
+                render_hidden(out, "op", &self.op);
+            }
+        }
         for (name, value) in &self.extra_hidden {
             render_hidden(out, name, value);
         }
@@ -882,7 +1132,6 @@ impl SectionSpec {
             intro: None,
         }
     }
-    #[allow(dead_code)]
     pub(crate) fn class(mut self, class: impl Into<String>) -> Self {
         self.class = Some(class.into());
         self
@@ -904,7 +1153,6 @@ impl SectionSpec {
     fn render_close(&self, out: &mut String) {
         out.push_str("</section>");
     }
-    #[allow(dead_code)]
     pub(crate) fn render(&self, out: &mut String, body: impl FnOnce(&mut String)) {
         self.render_open(out);
         body(out);
@@ -936,7 +1184,6 @@ impl DetailsSpec {
         self.open = open;
         self
     }
-    #[allow(dead_code)]
     pub(crate) fn class(mut self, class: impl Into<String>) -> Self {
         self.class = Some(class.into());
         self
@@ -979,7 +1226,6 @@ impl DetailsSpec {
 }
 
 /// Declarative scrollable HTML table wrapped in Gladius's `.table-scroll` container.
-#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TableSpec {
     pub(crate) class: Option<String>,
@@ -988,7 +1234,6 @@ pub(crate) struct TableSpec {
     pub(crate) empty_message: Option<String>,
 }
 
-#[allow(dead_code)]
 impl TableSpec {
     pub(crate) fn new(headers: impl IntoIterator<Item = impl Into<String>>) -> Self {
         Self {
@@ -1058,12 +1303,10 @@ impl StatusList {
             items: items.into_iter().map(StatusItem::Plain).collect(),
         }
     }
-    #[allow(dead_code)]
     pub(crate) fn item(mut self, text: impl Into<String>) -> Self {
         self.push_item(text);
         self
     }
-    #[allow(dead_code)]
     pub(crate) fn labeled(mut self, label: impl Into<String>, detail: impl Into<String>) -> Self {
         self.push_labeled(label, detail);
         self
@@ -1114,7 +1357,6 @@ impl StatusList {
         }
         out.push_str("</ul>");
     }
-    #[allow(dead_code)]
     pub(crate) fn render_strip(&self, out: &mut String) {
         if self.items.is_empty() {
             return;
@@ -1151,7 +1393,6 @@ pub(crate) fn empty_state(out: &mut String, text: &str) {
 pub(crate) fn preformatted(out: &mut String, text: &str) {
     let _ = write!(out, "<pre>{}</pre>", escape(text));
 }
-#[allow(dead_code)]
 pub(crate) fn datalist<'a>(out: &mut String, id: &str, items: impl IntoIterator<Item = &'a str>) {
     let _ = write!(out, r#"<datalist id="{}">"#, escape(id));
     for item in items {

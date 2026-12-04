@@ -78,6 +78,10 @@ pub struct RecalculateResponse {
 #[derive(Debug, Serialize)]
 pub struct ApiError {
     pub error: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decision_status: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -360,16 +364,42 @@ pub struct PreviewRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct ExportRequest {
+    #[serde(default)]
     pub pcc: String,
+    #[serde(default)]
     pub pcg: String,
+    /// Optional saved native character ID (alternative to `pcc` + `pcg`).
+    #[serde(default)]
+    pub id: Option<String>,
+    /// Optional output format (`pcg` default, or `statblock`, `foundry-vtt`,
+    /// `text`, `markdown`, `csv`, `json`, `html`).
+    #[serde(default)]
+    pub format: Option<String>,
     #[serde(default)]
     pub overrides: DraftOverrides,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ExportQuery {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub format: String,
 }
 
 #[derive(Debug, Serialize)]
 pub struct ExportResponse {
     /// Lossless `.pcg` text produced from the draft after overrides.
     pub pcg: String,
+    /// Requested output format name when an explicit format was requested.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    /// MIME content type for `content` when an explicit format was requested.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_type: Option<String>,
+    /// Rendered output text for the requested format (e.g. `statblock` or `foundry-vtt`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
     /// Unresolved choices still present after evaluation.
     pub unresolved_choices: Vec<String>,
     pub unresolved_hints: Vec<UnresolvedChoiceHint>,

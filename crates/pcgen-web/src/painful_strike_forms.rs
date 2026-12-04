@@ -1,70 +1,44 @@
 //! Original Dragon #344 Painful Strike: physiology, declaration and timed effect.
-use super::forms::{begin, checked, input, value};
-use super::ui::escape;
+use super::{
+    form_spec::{FieldDef as F, FormCtx},
+    forms::value,
+};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
+const PRECISION_POOLS: &[(&str, &str)] = &[
+    ("sneak_attack", "Sneak Attack"),
+    ("sudden_strike", "Sudden Strike"),
+    ("skirmish", "Skirmish"),
+];
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    for stun in &d.class_play.martial_stealth.stunning_fist_stuns {
-        out.push_str(&format!("<p>Stunning Fist on {}: applied own turn {}, ends before own turn {}, ended at {:?}; source {}.</p>",escape(&stun.target),stun.applied_turn,stun.ends_on_turn,stun.ended,escape(&stun.source)));
-    }
-    for drop in &d.class_play.martial_stealth.stunned_held_drops {
-        out.push_str(&format!("<p>Stunned held-object drop: actor {}, second {}, hands/items {}; unresolved hand facts {}. Source {}.</p>",escape(&drop.target),drop.seconds,escape(&format!("{:?}",drop.items)),drop.unresolved_hands,escape(&drop.source)));
-    }
-    out.push_str("<details><summary>Burning Link (Dragon 344)</summary><p>Only remaining precision damage transfers to a source-bound class-linked creature after a distinct two-die cost. Record recipient HP and DR; base weapon, Strength, poison and energy packets stay on the attacked master.</p>");
-    begin(out, id, d.class_play.revision, "burning_link_record");
-    for (label, key) in [
-        ("Unique connection ID", "connection"),
-        ("Attacked class master", "master"),
-        ("Linked recipient actor", "recipient"),
-        ("Source class", "class_id"),
-        ("Actual source class level", "level"),
-        (
-            "Granted benefit: hit_dice, hit_points or abilities",
-            "benefit",
-        ),
-        ("Actual class-level grant evidence", "source"),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    checked(
-        out,
-        "Actual class-level connection, not merely allied status",
-        "actual",
-        false,
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.status_items(
+        d.class_play
+            .martial_stealth
+            .stunning_fist_stuns
+            .iter()
+            .map(|stun| {
+                format!(
+                    "Stunning Fist on {}: applied own turn {}, ends before own turn {}, ended at {:?}; source {}.",
+                    stun.target, stun.applied_turn, stun.ends_on_turn, stun.ended, stun.source
+                )
+            }),
     );
-    out.push_str("<button>Record directed connection</button></form>");
-    begin(out, id, d.class_play.revision, "burning_link_queue");
-    for (label, key) in [
-        ("Attacked master", "target"),
-        ("Actual connection ID", "connection"),
-        (
-            "Precision: sneak_attack, sudden_strike or skirmish",
-            "precision",
-        ),
-        (
-            "Linked recipient massive-damage Fortitude d20 (if needed)",
-            "massive_roll",
-        ),
-        (
-            "Actual pre-roll declaration and packet interpretation source",
-            "source",
-        ),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    checked(out, "Declared before attack roll", "before_roll", false);
-    out.push_str("<button>Declare Burning Link</button></form>");
-    begin(out, id, d.class_play.revision, "burning_link_end");
-    input(out, "Actual connection ID", "connection", "", "text");
-    input(out, "Actual termination evidence", "source", "", "text");
-    out.push_str("<button>End class connection</button></form>");
-    begin(out, id, d.class_play.revision, "burning_link_clear");
-    out.push_str("<button>Clear unused Burning Link declaration</button></form>");
-    for effect in &d.class_play.martial_stealth.burning_link_outcomes {
-        out.push_str(&format!("<p>Burning Link {} to {}: paid {:?}, precision {}, applied {}, nonlethal {} at {}.</p>",escape(&effect.attack.target),escape(&effect.recipient),effect.forgone_dice,effect.transferred_precision,effect.applied_damage,effect.nonlethal,effect.seconds));
-    }
-    out.push_str("</details>");
+    ui.status_items(
+        d.class_play
+            .martial_stealth
+            .stunned_held_drops
+            .iter()
+            .map(|drop| {
+                format!(
+                    "Stunned held-object drop: actor {}, second {}, hands/items {:?}; unresolved hand facts {}. Source {}.",
+                    drop.target, drop.seconds, drop.items, drop.unresolved_hands, drop.source
+                )
+            }),
+    );
+    render_burning_link(&mut ui, d);
     if ["Rogue", "Spellthief", "Ninja", "Scout"]
         .iter()
         .all(|class| d.level_in_class(class) == 0)
@@ -76,138 +50,237 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     {
         return;
     }
-    out.push_str("<details><summary>Painful Strike and Lacerate (Dragon 344)</summary><p>Painful Strike requires Strength 13, Power Attack and precision +3d6; pays two distinct dice. Lacerate additionally requires Intelligence 13, Combat Expertise, Improved Disarm and precision +4d6; pays three distinct dice, retaining one. Record actual pain physiology before either attack.</p>");
-    begin(out, id, d.class_play.revision, "lacerate_hands");
-    input(out, "Actual hand owner actor", "target", "", "text");
-    input(
-        out,
-        "Two hand names and held identities (JSON object, null for empty)",
-        "hands",
-        "{\"left\":null,\"right\":null}",
-        "text",
+    ui.details_wrap(
+        "Painful Strike and Lacerate (Dragon 344)",
+        "Painful Strike requires Strength 13, Power Attack and precision +3d6; pays two distinct dice. Lacerate additionally requires Intelligence 13, Combat Expertise, Improved Disarm and precision +4d6; pays three distinct dice, retaining one. Record actual pain physiology before either attack.",
+        "Repeated hits retain separate durations without multiplying the penalty. The magazine specifies no cure; ordinary HP healing and Heal do not remove this effect. Changed physiology or exceptional pain-removal rules need separate resolution. Lacerate now has native paid melee delivery and a two-hand ledger; imported enemy delivery, other anatomies and complete equipment/hand-action coverage remain incomplete.",
+        |ui| {
+            render_lacerate(ui, d);
+            render_painful_strike(ui, d);
+        },
     );
-    input(
-        out,
-        "Actual anatomy and held-object evidence",
-        "source",
-        "",
-        "text",
-    );
-    checked(out, "Actual current hand facts", "actual", false);
-    out.push_str("<button>Register Lacerate hand profile</button></form>");
-    begin(out, id, d.class_play.revision, "lacerate_queue");
-    for (label, key) in [
-        ("Target", "target"),
-        ("Chosen actual hand", "hand"),
-        (
-            "Precision: sneak_attack, sudden_strike or skirmish",
-            "precision",
-        ),
-        ("Fortitude d20", "die"),
-        (
-            "Character-level and post-mitigation attack-damage DC interpretation evidence",
-            "dc_source",
-        ),
-        ("Before-roll declaration evidence", "source"),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    checked(out, "Declared before attack roll", "before_roll", false);
-    out.push_str("<button>Declare Lacerate</button></form>");
-    begin(out, id, d.class_play.revision, "lacerate_clear");
-    out.push_str("<button>Clear unused Lacerate declaration</button></form>");
-    begin(out, id, d.class_play.revision, "lacerate_pickup");
-    for (label, key) in [
-        ("Usable self hand", "hand"),
-        ("Actual dropped object identity", "item"),
-        ("Resolved reach and pickup opportunities evidence", "source"),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    checked(
-        out,
-        "Object reachable and opportunities resolved",
-        "reachable",
-        false,
-    );
-    out.push_str("<button>Pick up actual dropped object (move action)</button></form>");
-    for effect in &d.class_play.martial_stealth.lacerate_outcomes {
-        out.push_str(&format!(
-            "<p>Lacerate {} hand {}: DC {}, damage {}, saved {}, expires {}, dropped {:?}.</p>",
-            escape(&effect.target),
-            escape(&effect.hand),
-            effect.dc,
-            effect.damage,
-            effect.saved,
-            effect.expires,
-            effect.dropped.as_ref().map(|item| escape(item))
-        ));
-    }
-    begin(out, id, d.class_play.revision, "painful_strike_target");
-    input(out, "Registered target actor ID", "target", "", "text");
-    input(
-        out,
-        "Actual physiology, pain susceptibility and immunity source",
-        "source",
-        "",
-        "text",
-    );
-    checked(
-        out,
-        "This actual living creature can feel pain",
-        "can_feel_pain",
-        false,
-    );
-    checked(
-        out,
-        "These are the creature's actual current physiology facts",
-        "actual_physiology",
-        false,
-    );
-    out.push_str("<button>Record pain susceptibility</button></form>");
-    for (target, profile) in &d.class_play.martial_stealth.painful_strike_targets {
-        out.push_str(&format!(
-            "<p>{}: {:?}, {}, pain-capable {}; recorded {}. {}</p>",
-            escape(target),
-            profile.body,
-            escape(&profile.creature_type),
-            profile.can_feel_pain,
-            profile.recorded,
-            escape(&profile.source)
-        ));
-    }
-    begin(out, id, d.class_play.revision, "painful_strike_queue");
-    input(
-        out,
-        "Target of the already queued precision attack",
-        "target",
-        "",
-        "text",
-    );
-    out.push_str("<label>Precision pool<select name=precision><option value=sneak_attack>Sneak Attack</option><option value=sudden_strike>Sudden Strike</option><option value=skirmish>Skirmish</option></select></label>");
-    input(out, "Actual declaration source", "source", "", "text");
-    checked(
-        out,
-        "The feat and two-die payment were declared before this attack roll",
-        "declared_before_attack_roll",
-        false,
-    );
-    out.push_str("<button>Declare Painful Strike on the next melee attempt</button></form>");
-    if let Some(pending) = &d.class_play.martial_stealth.painful_strike_attack {
-        out.push_str(&format!(
-            "<p>Pending against {}, paying two {:?} dice. {}</p>",
-            escape(&pending.target),
-            pending.precision,
-            escape(&pending.source)
-        ));
-        begin(out, id, d.class_play.revision, "painful_strike_clear");
-        out.push_str("<button>Clear unused Painful Strike declaration</button></form>");
-    }
-    for effect in &d.class_play.martial_stealth.painful_strike_effects {
-        out.push_str(&format!("<p>{}: paid {:?} {:?} dice, started {}, expires {}, active {}. Physiology: {}. Declaration: {}</p>",escape(&effect.target),effect.forgone_dice,effect.precision,effect.started,effect.expires,effect.started<=d.class_play.scene.encounter.seconds && effect.expires>d.class_play.scene.encounter.seconds,escape(&effect.pain_source.source),escape(&effect.source)));
-    }
-    out.push_str("<p>Repeated hits retain separate durations without multiplying the penalty. The magazine specifies no cure; ordinary HP healing and Heal do not remove this effect. Changed physiology or exceptional pain-removal rules need separate resolution. Lacerate now has native paid melee delivery and a two-hand ledger; imported enemy delivery, other anatomies and complete equipment/hand-action coverage remain incomplete.</p></details>");
 }
+
+fn render_burning_link(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Burning Link (Dragon 344)",
+        "Only remaining precision damage transfers to a source-bound class-linked creature after a distinct two-die cost. Record recipient HP and DR; base weapon, Strength, poison and energy packets stay on the attacked master.",
+        |ui| {
+            ui.form_defs(
+                "burning_link_record",
+                "Record directed connection",
+                &[
+                    F::Text("Unique connection ID", "connection"),
+                    F::Text("Attacked class master", "master"),
+                    F::Text("Linked recipient actor", "recipient"),
+                    F::Text("Source class", "class_id"),
+                    F::Text("Actual source class level", "level"),
+                    F::Text(
+                        "Granted benefit: hit_dice, hit_points or abilities",
+                        "benefit",
+                    ),
+                    F::Text("Actual class-level grant evidence", "source"),
+                    F::Check(
+                        "Actual class-level connection, not merely allied status",
+                        "actual",
+                    ),
+                ],
+            );
+            ui.form_defs(
+                "burning_link_queue",
+                "Declare Burning Link",
+                &[
+                    F::Text("Attacked master", "target"),
+                    F::Text("Actual connection ID", "connection"),
+                    F::Text(
+                        "Precision: sneak_attack, sudden_strike or skirmish",
+                        "precision",
+                    ),
+                    F::Text(
+                        "Linked recipient massive-damage Fortitude d20 (if needed)",
+                        "massive_roll",
+                    ),
+                    F::Text(
+                        "Actual pre-roll declaration and packet interpretation source",
+                        "source",
+                    ),
+                    F::Check("Declared before attack roll", "before_roll"),
+                ],
+            );
+            ui.form_defs(
+                "burning_link_end",
+                "End class connection",
+                &[
+                    F::Text("Actual connection ID", "connection"),
+                    F::Text("Actual termination evidence", "source"),
+                ],
+            );
+            ui.action("burning_link_clear", "Clear unused Burning Link declaration");
+            ui.status_items(
+                d.class_play
+                    .martial_stealth
+                    .burning_link_outcomes
+                    .iter()
+                    .map(|effect| {
+                        format!(
+                            "Burning Link {} to {}: paid {:?}, precision {}, applied {}, nonlethal {} at {}.",
+                            effect.attack.target,
+                            effect.recipient,
+                            effect.forgone_dice,
+                            effect.transferred_precision,
+                            effect.applied_damage,
+                            effect.nonlethal,
+                            effect.seconds
+                        )
+                    }),
+            );
+        },
+    );
+}
+
+fn render_lacerate(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form_defs(
+        "lacerate_hands",
+        "Register Lacerate hand profile",
+        &[
+            F::Text("Actual hand owner actor", "target"),
+            F::TextVal(
+                "Two hand names and held identities (JSON object, null for empty)",
+                "hands",
+                r#"{"left":null,"right":null}"#,
+            ),
+            F::Text("Actual anatomy and held-object evidence", "source"),
+            F::Check("Actual current hand facts", "actual"),
+        ],
+    );
+    ui.form_defs(
+        "lacerate_queue",
+        "Declare Lacerate",
+        &[
+            F::Text("Target", "target"),
+            F::Text("Chosen actual hand", "hand"),
+            F::Text(
+                "Precision: sneak_attack, sudden_strike or skirmish",
+                "precision",
+            ),
+            F::Text("Fortitude d20", "die"),
+            F::Text(
+                "Character-level and post-mitigation attack-damage DC interpretation evidence",
+                "dc_source",
+            ),
+            F::Text("Before-roll declaration evidence", "source"),
+            F::Check("Declared before attack roll", "before_roll"),
+        ],
+    );
+    ui.action("lacerate_clear", "Clear unused Lacerate declaration");
+    ui.form_defs(
+        "lacerate_pickup",
+        "Pick up actual dropped object (move action)",
+        &[
+            F::Text("Usable self hand", "hand"),
+            F::Text("Actual dropped object identity", "item"),
+            F::Text("Resolved reach and pickup opportunities evidence", "source"),
+            F::Check("Object reachable and opportunities resolved", "reachable"),
+        ],
+    );
+    ui.status_items(
+        d.class_play
+            .martial_stealth
+            .lacerate_outcomes
+            .iter()
+            .map(|effect| {
+                format!(
+                    "Lacerate {} hand {}: DC {}, damage {}, saved {}, expires {}, dropped {:?}.",
+                    effect.target,
+                    effect.hand,
+                    effect.dc,
+                    effect.damage,
+                    effect.saved,
+                    effect.expires,
+                    effect.dropped
+                )
+            }),
+    );
+}
+
+fn render_painful_strike(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form_defs(
+        "painful_strike_target",
+        "Record pain susceptibility",
+        &[
+            F::Text("Registered target actor ID", "target"),
+            F::Text(
+                "Actual physiology, pain susceptibility and immunity source",
+                "source",
+            ),
+            F::Check("This actual living creature can feel pain", "can_feel_pain"),
+            F::Check(
+                "These are the creature's actual current physiology facts",
+                "actual_physiology",
+            ),
+        ],
+    );
+    ui.status_items(
+        d.class_play
+            .martial_stealth
+            .painful_strike_targets
+            .iter()
+            .map(|(target, profile)| {
+                format!(
+                    "{target}: {:?}, {}, pain-capable {}; recorded {}. {}",
+                    profile.body,
+                    profile.creature_type,
+                    profile.can_feel_pain,
+                    profile.recorded,
+                    profile.source
+                )
+            }),
+    );
+    ui.form_defs(
+        "painful_strike_queue",
+        "Declare Painful Strike on the next melee attempt",
+        &[
+            F::Text("Target of the already queued precision attack", "target"),
+            F::Sel("Precision pool", "precision", PRECISION_POOLS),
+            F::Text("Actual declaration source", "source"),
+            F::Check(
+                "The feat and two-die payment were declared before this attack roll",
+                "declared_before_attack_roll",
+            ),
+        ],
+    );
+    if let Some(pending) = &d.class_play.martial_stealth.painful_strike_attack {
+        ui.p(format!(
+            "Pending against {}, paying two {:?} dice. {}",
+            pending.target, pending.precision, pending.source
+        ));
+        ui.action(
+            "painful_strike_clear",
+            "Clear unused Painful Strike declaration",
+        );
+    }
+    ui.status_items(
+        d.class_play
+            .martial_stealth
+            .painful_strike_effects
+            .iter()
+            .map(|effect| {
+                format!(
+                    "{}: paid {:?} {:?} dice, started {}, expires {}, active {}. Physiology: {}. Declaration: {}",
+                    effect.target,
+                    effect.forgone_dice,
+                    effect.precision,
+                    effect.started,
+                    effect.expires,
+                    effect.started <= d.class_play.scene.encounter.seconds
+                        && effect.expires > d.class_play.scene.encounter.seconds,
+                    effect.pain_source.source,
+                    effect.source
+                )
+            }),
+    );
+}
+
 pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
@@ -216,17 +289,21 @@ pub(super) fn execute(
     match value(f, "op")? {
         "burning_link_record" => engine.record_burning_link_connection(
             d,
-            value(f, "connection")?,
-            value(f, "master")?,
-            value(f, "recipient")?,
-            value(f, "class_id")?,
-            value(f, "level")?
-                .parse()
-                .map_err(|_| "Invalid source class level")?,
-            serde_json::from_value(serde_json::Value::String(value(f, "benefit")?.into()))
+            pcgen_engine::ambush::BurningLinkConnectionRequest {
+                id: value(f, "connection")?,
+                master: value(f, "master")?,
+                recipient: value(f, "recipient")?,
+                class_id: value(f, "class_id")?,
+                class_level: value(f, "level")?
+                    .parse()
+                    .map_err(|_| "Invalid source class level")?,
+                benefit: serde_json::from_value(serde_json::Value::String(
+                    value(f, "benefit")?.into(),
+                ))
                 .map_err(|_| "Invalid class-linked benefit")?,
-            value(f, "source")?,
-            f.contains_key("actual"),
+                evidence: value(f, "source")?,
+                actual_class_grant: f.contains_key("actual"),
+            },
         ),
         "burning_link_end" => {
             engine.end_burning_link_connection(d, value(f, "connection")?, value(f, "source")?)

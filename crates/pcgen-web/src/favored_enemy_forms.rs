@@ -1,89 +1,90 @@
 //! Native favored-enemy selection and scene subtype forms.
 use super::{
-    forms::{begin, input, number, value},
-    ui::escape,
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
+    forms::{number, value},
 };
 use pcgen_core::favored_enemy::*;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
+const RANGER_STYLES: &[(&str, &str)] = &[
+    ("archery", "Archery"),
+    ("two-weapon fighting", "Two-Weapon Fighting"),
+];
+
+const FAVORED_ENEMY_SKILLS: [&str; 5] = ["Bluff", "Listen", "Sense Motive", "Spot", "Survival"];
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
     if d.level_in_class("Ranger") == 2
         || d.level_in_class("Ranger") > 2 && d.build_history.is_some()
     {
-        out.push_str("<details><summary>Core Ranger combat style acquisition</summary><p>Choose once at actual Ranger level 2. The chosen style cannot later be changed; its feat benefits still obey native armor and tier conditions.</p>");
-        begin(out, id, d.class_play.revision, "ranger_style_select");
-        out.push_str("<label>Style<select name=style><option value=archery>Archery</option><option value=\"two-weapon fighting\">Two-Weapon Fighting</option></select></label>");
-        super::forms::checked(
-            out,
-            "This is the actual level-2 style acquisition",
-            "at_acquisition",
-            false,
+        ui.details_form(
+            "Core Ranger combat style acquisition",
+            "Choose once at actual Ranger level 2. The chosen style cannot later be changed; its feat benefits still obey native armor and tier conditions.",
+            FormSpec::new("ranger_style_select", "Acquire Ranger combat style").defs(&[
+                F::Sel("Style", "style", RANGER_STYLES),
+                F::Check(
+                    "This is the actual level-2 style acquisition",
+                    "at_acquisition",
+                ),
+            ]),
         );
-        out.push_str("<button>Acquire Ranger combat style</button></form></details>");
     }
     if d.level_in_class("Ranger") > 0 {
-        out.push_str("<details><summary>Favored enemies</summary><p>Acquire choices in order at Ranger levels 1, 5, 10, 15 and 20. Humanoid and outsider require a subtype. At each milestone after the first, choose one selected category to increase by +2, including the new category.</p>");
-        for a in &d.favored_enemies {
-            out.push_str(&format!(
-                "<p>Level {}: {}</p>",
-                a.ranger_level,
-                escape(&format!(
-                    "{:?}; increase {:?}",
-                    a.new_enemy, a.increased_enemy
-                ))
-            ));
-        }
-        begin(out, id, d.class_play.revision, "favored_enemy_select");
-        for (label, name, default, kind) in [
-            ("Ranger milestone", "level", "1", "number"),
-            ("New creature type", "enemy_type", "", "text"),
-            ("New subtype, if required", "enemy_subtype", "", "text"),
-            (
-                "Increase creature type (after level 1)",
-                "increase_type",
-                "",
-                "text",
-            ),
-            ("Increase subtype", "increase_subtype", "", "text"),
-        ] {
-            input(out, label, name, default, kind);
-        }
-        out.push_str("<button>Acquire favored enemy</button></form></details>");
+        ui.details_intro(
+            "Favored enemies",
+            "Acquire choices in order at Ranger levels 1, 5, 10, 15 and 20. Humanoid and outsider require a subtype. At each milestone after the first, choose one selected category to increase by +2, including the new category.",
+            |ui| {
+                ui.status_items(d.favored_enemies.iter().map(|a| {
+                    format!(
+                        "Level {}: {:?}; increase {:?}",
+                        a.ranger_level, a.new_enemy, a.increased_enemy
+                    )
+                }));
+                ui.form_defs(
+                    "favored_enemy_select",
+                    "Acquire favored enemy",
+                    &[
+                        F::NumVal("Ranger milestone", "level", "1"),
+                        F::Text("New creature type", "enemy_type"),
+                        F::Text("New subtype, if required", "enemy_subtype"),
+                        F::Text(
+                            "Increase creature type (after level 1)",
+                            "increase_type",
+                        ),
+                        F::Text("Increase subtype", "increase_subtype"),
+                    ],
+                );
+            },
+        );
     }
-    out.push_str("<details><summary>Target-specific skill check</summary>");
-    begin(out, id, d.class_play.revision, "favored_enemy_skill");
-    out.push_str("<select name=target>");
-    for target in d.class_play.scene.actors.keys() {
-        let escaped = escape(target);
-        out.push_str(&format!("<option value=\"{escaped}\">{escaped}</option>"));
-    }
-    out.push_str("</select><select name=skill><option>Bluff</option><option>Listen</option><option>Sense Motive</option><option>Spot</option><option>Survival</option></select>");
-    input(out, "D20 roll", "roll", "", "number");
-    out.push_str("<button>Calculate check total</button></form><p>Resolve the opposed roll or task DC separately; this does not change the target's attitude.</p></details>");
-    out.push_str("<details><summary>Creature subtypes</summary>");
-    for actor in d.class_play.scene.actors.keys() {
-        begin(out, id, d.class_play.revision, "actor_subtypes");
-        out.push_str(&format!(
-            "<input type=hidden name=target value=\"{}\"><p>{}</p>",
-            escape(actor),
-            escape(actor)
-        ));
-        input(
-            out,
-            "Subtypes (comma separated)",
-            "subtypes",
-            &d.class_play
+    ui.details("Target-specific skill check", |ui| {
+        ui.form(
+            FormSpec::new("favored_enemy_skill", "Calculate check total")
+                .select_values("Target", "target", d.class_play.scene.actors.keys(), None)
+                .select_values("Skill", "skill", FAVORED_ENEMY_SKILLS, None)
+                .defs(&[F::Num("D20 roll", "roll")]),
+        );
+        ui.p("Resolve the opposed roll or task DC separately; this does not change the target's attitude.");
+    });
+    ui.details("Creature subtypes", |ui| {
+        for actor in d.class_play.scene.actors.keys() {
+            let current = d
+                .class_play
                 .scene
                 .actor_subtypes
                 .get(actor)
                 .map(|s| s.join(", "))
-                .unwrap_or_default(),
-            "text",
-        );
-        out.push_str("<button>Save subtypes</button></form>");
-    }
-    out.push_str("</details>");
+                .unwrap_or_default();
+            ui.form(
+                FormSpec::new("actor_subtypes", "Save subtypes")
+                    .hidden("target", actor)
+                    .note(actor)
+                    .text("Subtypes (comma separated)", "subtypes", current),
+            );
+        }
+    });
 }
 
 pub(super) fn select(
@@ -117,6 +118,7 @@ pub(super) fn select(
         .ok_or("Revision overflow")?;
     Ok(updated)
 }
+
 pub(super) fn subtypes(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
@@ -166,5 +168,11 @@ pub(super) fn skill(
     )?;
     let mut state = d.class_play.clone();
     state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
-    Ok(PlayResult {state,success:true,facts:vec![format!("Skill check total {total}, including favored enemy {bonus:+}. Compare against the task DC or opposing check.")]})
+    Ok(PlayResult {
+        state,
+        success: true,
+        facts: vec![format!(
+            "Skill check total {total}, including favored enemy {bonus:+}. Compare against the task DC or opposing check."
+        )],
+    })
 }

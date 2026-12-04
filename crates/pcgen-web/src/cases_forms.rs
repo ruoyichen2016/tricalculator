@@ -1,5 +1,7 @@
+use super::form_spec::{DetailsSpec, SectionSpec, StatusList};
 use super::ui::{escape, url};
 use super::*;
+use pcgen_engine_cases::EngineCasesExt;
 use std::collections::BTreeSet;
 use std::fmt::Write;
 #[derive(Default, Deserialize)]
@@ -249,6 +251,154 @@ const CURATED_MINMAX_ORDER: &[(&str, &str)] = &[
     ),
 ];
 
+fn collect_minmax_entries() -> Vec<(String, String, String)> {
+    let cached_minmax = pcgen_engine_cases::minmax_cases::MinMaxBuildCase::all_cached().ok();
+    let mut minmax_entries: Vec<(String, String, String)> = Vec::new();
+    let mut seen = BTreeSet::new();
+    let format_subtitle = |race_id: &str, levels: &[String]| {
+        let mut distinct = Vec::new();
+        for cls in levels {
+            if !distinct.contains(cls) {
+                distinct.push(cls.clone());
+            }
+        }
+        format!("{race_id} · {}", distinct.join(" / "))
+    };
+    for &(key, label) in CURATED_MINMAX_ORDER {
+        seen.insert(key.to_string());
+        let subtitle = cached_minmax
+            .and_then(|all| all.get(key))
+            .map(|c| format_subtitle(&c.race_id, &c.levels))
+            .unwrap_or_else(|| "20-level build audit".to_string());
+        minmax_entries.push((key.to_string(), label.to_string(), subtitle));
+    }
+    if let Some(all) = cached_minmax {
+        for (key, c) in all {
+            if !seen.contains(key) {
+                minmax_entries.push((
+                    key.clone(),
+                    c.name.clone(),
+                    format_subtitle(&c.race_id, &c.levels),
+                ));
+            }
+        }
+    }
+    minmax_entries
+}
+
+fn render_selected_case(
+    out: &mut String,
+    state: &AppState,
+    q: &Selection,
+    total_cases: usize,
+) -> Result<(), String> {
+    let e = cached_engine(
+        state,
+        &state
+            .config
+            .cohort_root
+            .join(super::DEFAULT_RULE_PROFILE_REL),
+    )?;
+    let r = e.case_summary(&q.case)?;
+    let probe_href = if q.id.is_empty() {
+        r.probe_path.clone()
+    } else {
+        format!("{}?id={}", r.probe_path, url(&q.id))
+    };
+    let _ = write!(
+        out,
+        "<section id=\"case-report\"><div class=\"section-heading\"><div><p class=\"eyebrow\">SELECTED CASE AUDIT</p><h2>{}</h2></div><a class=\"text-link\" href=\"#case-directory\">Switch build ({} total) ↓</a></div><h3>Claims and results</h3><div class=\"table-scroll\"><table><thead><tr><th>Claim</th><th>Result</th></tr></thead><tbody>",
+        escape(&r.title),
+        total_cases
+    );
+    for (claim, result) in r.claims {
+        let claim_cell = if let Some(human) = humanize_identifier(&claim) {
+            format!(
+                "<span class=\"claim-label\">{}</span><code class=\"claim-code\">{}</code>",
+                escape(&human),
+                escape(&claim)
+            )
+        } else {
+            escape(&claim)
+        };
+        let _ = write!(
+            out,
+            "<tr><td>{}</td><td>{}</td></tr>",
+            claim_cell,
+            escape(&result)
+        );
+    }
+    out.push_str("</tbody></table></div><h3>Assumptions and missing evidence</h3>");
+    StatusList::from_items(r.assumptions).render_list(out);
+    let _ = write!(
+        out,
+        "<p><a href=\"{}\">Open separate experiment form</a>. Experiment changes do not repair or overwrite the original build.</p></section>",
+        escape(&probe_href)
+    );
+    SectionSpec::new("case-audit", "Original acquisition audit").render(out, |out| {
+        build_forms::decisions(out, &r.acquisition, None);
+    });
+    Ok(())
+}
+
+fn render_case_directory(
+    out: &mut String,
+    q: &Selection,
+    minmax_entries: &[(String, String, String)],
+) {
+    let total_cases = STRESS_CASES.len() + minmax_entries.len();
+    let case_href = |key: &str| -> String {
+        if q.id.is_empty() {
+            format!("/cases?case={key}#case-report")
+        } else {
+            format!("/cases?case={key}&id={}#case-report", url(&q.id))
+        }
+    };
+    SectionSpec::new("case-directory", "Extreme builds").render(out, |out| {
+        DetailsSpec::new(format!(
+            "Browse all {total_cases} stress probes & canonical 20-level builds"
+        ))
+        .class("case-browser")
+        .open(q.case.is_empty())
+        .render(out, |out| {
+            let _ = write!(
+                out,
+                "<h3>Rule-boundary stress probes ({})</h3><div class=\"directory-grid\" aria-label=\"Stress probe cases\">",
+                STRESS_CASES.len()
+            );
+            for &(key, name, subtitle) in STRESS_CASES {
+                let _ = write!(
+                    out,
+                    "<a class=\"directory-card\" href=\"{}\" {}><strong>{}</strong><small>{}</small></a>",
+                    escape(&case_href(key)),
+                    if q.case == key { "aria-current=\"step\"" } else { "" },
+                    escape(name),
+                    escape(subtitle)
+                );
+            }
+            let _ = write!(
+                out,
+                "</div><h3>Canonical 20-level CharOp &amp; MinMax builds ({})</h3><div class=\"directory-grid\" aria-label=\"Extreme build cases\">",
+                minmax_entries.len()
+            );
+            for (key, name, subtitle) in minmax_entries {
+                let _ = write!(
+                    out,
+                    "<a class=\"directory-card\" href=\"{}\" {}><strong>{}</strong><small>{}</small></a>",
+                    escape(&case_href(key)),
+                    if q.case == *key { "aria-current=\"step\"" } else { "" },
+                    escape(name),
+                    escape(subtitle)
+                );
+            }
+            out.push_str("</div>");
+        });
+        if q.case.is_empty() {
+            out.push_str("<p class=\"muted\">Select any stress probe or 20-level build above to audit its chronological prerequisites, evaluated class counters, and explicit rule boundaries.</p>");
+        }
+    });
+}
+
 fn render(state: &AppState, q: &Selection) -> String {
     let anchors: &[(&str, &str)] = if q.case.is_empty() {
         &[]
@@ -266,155 +416,14 @@ fn render(state: &AppState, q: &Selection) -> String {
         "Original claims, acquisition evidence and separate experiments.",
         anchors,
     );
-
-    let cached_minmax = pcgen_engine::minmax_cases::MinMaxBuildCase::all_cached().ok();
-    let mut minmax_entries: Vec<(String, String, String)> = Vec::new();
-    let mut seen = BTreeSet::new();
-    for &(key, label) in CURATED_MINMAX_ORDER {
-        seen.insert(key.to_string());
-        let subtitle = cached_minmax
-            .and_then(|all| all.get(key))
-            .map(|c| {
-                let mut distinct = Vec::new();
-                for cls in &c.levels {
-                    if !distinct.contains(cls) {
-                        distinct.push(cls.clone());
-                    }
-                }
-                format!("{} · {}", c.race_id, distinct.join(" / "))
-            })
-            .unwrap_or_else(|| "20-level build audit".to_string());
-        minmax_entries.push((key.to_string(), label.to_string(), subtitle));
-    }
-    if let Some(all) = cached_minmax {
-        for (key, c) in all {
-            if !seen.contains(key) {
-                let mut distinct = Vec::new();
-                for cls in &c.levels {
-                    if !distinct.contains(cls) {
-                        distinct.push(cls.clone());
-                    }
-                }
-                minmax_entries.push((
-                    key.clone(),
-                    c.name.clone(),
-                    format!("{} · {}", c.race_id, distinct.join(" / ")),
-                ));
-            }
-        }
-    }
-
+    let minmax_entries = collect_minmax_entries();
     let total_cases = STRESS_CASES.len() + minmax_entries.len();
-    let case_href = |key: &str| -> String {
-        if q.id.is_empty() {
-            format!("/cases?case={key}#case-report")
-        } else {
-            format!("/cases?case={key}&id={}#case-report", url(&q.id))
-        }
-    };
-
     if !q.case.is_empty() {
-        let result = (|| -> Result<(), String> {
-            let e = cached_engine(
-                state,
-                &state
-                    .config
-                    .cohort_root
-                    .join(super::DEFAULT_RULE_PROFILE_REL),
-            )?;
-            let r = e.case_summary(&q.case)?;
-            let probe_href = if q.id.is_empty() {
-                r.probe_path.clone()
-            } else {
-                format!("{}?id={}", r.probe_path, url(&q.id))
-            };
-            let _ = write!(
-                out,
-                "<section id=\"case-report\"><div class=\"section-heading\"><div><p class=\"eyebrow\">SELECTED CASE AUDIT</p><h2>{}</h2></div><a class=\"text-link\" href=\"#case-directory\">Switch build ({} total) ↓</a></div><h3>Claims and results</h3><div class=\"table-scroll\"><table><thead><tr><th>Claim</th><th>Result</th></tr></thead><tbody>",
-                escape(&r.title),
-                total_cases
-            );
-            for (claim, result) in r.claims {
-                let claim_cell = if let Some(human) = humanize_identifier(&claim) {
-                    format!(
-                        "<span class=\"claim-label\">{}</span><code class=\"claim-code\">{}</code>",
-                        escape(&human),
-                        escape(&claim)
-                    )
-                } else {
-                    escape(&claim)
-                };
-                let _ = write!(
-                    out,
-                    "<tr><td>{}</td><td>{}</td></tr>",
-                    claim_cell,
-                    escape(&result)
-                );
-            }
-            out.push_str("</tbody></table></div><h3>Assumptions and missing evidence</h3><ul>");
-            for a in r.assumptions {
-                let _ = write!(out, "<li>{}</li>", escape(&a));
-            }
-            let _ = write!(
-                out,
-                "</ul><p><a href=\"{}\">Open separate experiment form</a>. Experiment changes do not repair or overwrite the original build.</p></section><section id=\"case-audit\"><h2>Original acquisition audit</h2>",
-                escape(&probe_href)
-            );
-            build_forms::decisions(&mut out, &r.acquisition, None);
-            out.push_str("</section>");
-            Ok(())
-        })();
-        if let Err(e) = result {
+        if let Err(e) = render_selected_case(&mut out, state, q, total_cases) {
             ui::notice(&mut out, &e, true);
         }
     }
-
-    let _ = write!(
-        out,
-        "<section id=\"case-directory\"><h2>Extreme builds</h2><details class=\"case-browser\" {}><summary>Browse all {} stress probes &amp; canonical 20-level builds</summary><h3>Rule-boundary stress probes ({})</h3><div class=\"directory-grid\" aria-label=\"Stress probe cases\">",
-        if q.case.is_empty() { "open" } else { "" },
-        total_cases,
-        STRESS_CASES.len()
-    );
-    for &(key, name, subtitle) in STRESS_CASES {
-        let _ = write!(
-            out,
-            "<a class=\"directory-card\" href=\"{}\" {}><strong>{}</strong><small>{}</small></a>",
-            escape(&case_href(key)),
-            if q.case == key {
-                "aria-current=\"step\""
-            } else {
-                ""
-            },
-            escape(name),
-            escape(subtitle)
-        );
-    }
-    let _ = write!(
-        out,
-        "</div><h3>Canonical 20-level CharOp &amp; MinMax builds ({})</h3><div class=\"directory-grid\" aria-label=\"Extreme build cases\">",
-        minmax_entries.len()
-    );
-    for (key, name, subtitle) in &minmax_entries {
-        let _ = write!(
-            out,
-            "<a class=\"directory-card\" href=\"{}\" {}><strong>{}</strong><small>{}</small></a>",
-            escape(&case_href(key)),
-            if q.case == *key {
-                "aria-current=\"step\""
-            } else {
-                ""
-            },
-            escape(name),
-            escape(subtitle)
-        );
-    }
-    out.push_str("</div></details>");
-    if q.case.is_empty() {
-        out.push_str("<p class=\"muted\">Select any stress probe or 20-level build above to audit its chronological prerequisites, evaluated class counters, and explicit rule boundaries.</p>");
-    }
-    out.push_str("</section>");
-
+    render_case_directory(&mut out, q, &minmax_entries);
     ui::finish(
         &mut out,
         "A passing operation probe does not certify the original character",

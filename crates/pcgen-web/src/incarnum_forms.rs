@@ -1,9 +1,17 @@
 //! English ordinary forms for the bounded Warforged case; all calculations live in the engine.
-use super::ui::escape;
+use super::form_spec::{
+    paragraph, DetailsSpec, FieldBuilder, FormSpec, SectionSpec, SelectOption, StatusList,
+    TableSpec,
+};
 use super::*;
 use axum::Form;
 use pcgen_engine::incarnum::*;
+use pcgen_engine_cases::{
+    incarnum_case::{IncarnumCase, IncarnumCaseReport},
+    EngineCasesExt,
+};
 use std::{collections::BTreeMap, fmt::Write};
+
 const INVESTMENTS: [(&str, &str); 11] = [
     ("kiss", "Kiss of the Shadows"),
     ("shadow", "Embrace of Shadow"),
@@ -17,24 +25,295 @@ const INVESTMENTS: [(&str, &str); 11] = [
     ("avatar", "Totem Avatar"),
     ("girallon", "Girallon Arms"),
 ];
-fn select(out: &mut String, name: &str, label: &str, value: &str, options: &[(&str, &str)]) {
-    let _ = write!(
-        out,
-        "<label>{}<select name=\"{}\">",
-        escape(label),
-        escape(name)
-    );
-    for (key, text) in options {
-        let _ = write!(
-            out,
-            "<option value=\"{}\" {}>{}</option>",
-            escape(key),
-            if *key == value { "selected" } else { "" },
-            escape(text)
-        );
-    }
-    out.push_str("</select></label>");
+
+const TOTEM_BINDS: &[(&str, &str)] = &[
+    ("Blink Shirt", "Blink Shirt: move-action teleport"),
+    ("Totem Avatar", "Totem Avatar: natural damage"),
+    ("Wormtail Belt", "Wormtail Belt: exclusive stinger"),
+    (
+        "Girallon Arms",
+        "Girallon Arms: two free claws with two held weapons",
+    ),
+];
+
+const TARGET_CHECKS: &[(&str, &str, bool)] = &[
+    ("denied", "Target denied Dexterity", true),
+    (
+        "flank",
+        "Target flanked under Kiss adjacent-square rule",
+        false,
+    ),
+    ("immune", "Target immune to sneak attack", false),
+    ("concealment", "Target has concealment", false),
+    ("gloves", "Gloves of the Balanced Hand equipped", true),
+    (
+        "slam",
+        "Allow body slam with both weapon hands occupied (explicit assumption)",
+        true,
+    ),
+    (
+        "chill_used",
+        "Soulchilling already triggered this round",
+        false,
+    ),
+];
+
+const ACTION_SEQUENCES: &[(&str, &str)] = &[
+    ("charge", "Pouncing Charge"),
+    ("full", "Ordinary full attack"),
+    ("blink_attack", "Blink Shirt then full attack"),
+    ("leap_attack", "Sudden Leap then full attack"),
+    (
+        "mongoose",
+        "Dancing Mongoose then full attack (not in repaired training)",
+    ),
+    ("reallocate_leap", "Reallocate then Sudden Leap"),
+    ("heal", "Fast Healing tick at turn start (already active)"),
+    ("wrt", "White Raven Tactics on another ally at 10 feet"),
+];
+
+fn field_val(f: &BTreeMap<String, String>, key: &str, default: &str) -> String {
+    f.get(key).cloned().unwrap_or_else(|| default.to_string())
 }
+
+fn select_pairs(pairs: &[(&str, &str)], current: &str) -> Vec<SelectOption> {
+    pairs
+        .iter()
+        .map(|&(k, l)| SelectOption::new(k, l).selected(k == current))
+        .collect()
+}
+
+fn render_allocation_form(
+    out: &mut String,
+    id: &str,
+    c: &IncarnumCase,
+    f: &BTreeMap<String, String>,
+) {
+    let bind = field_val(f, "bind", "Blink Shirt");
+    let action = field_val(f, "action", "charge");
+    SectionSpec::new("incarnum-allocation", "Allocation and target").render(out, |out| {
+        FormSpec::new("incarnum_replay", "Recalculate case")
+            .action("/incarnum")
+            .hidden("submitted", "1")
+            .select("Totem bind", "bind", select_pairs(TOTEM_BINDS, &bind))
+            .for_each(INVESTMENTS, |form, (key, name)| {
+                let default = c
+                    .loadout
+                    .investments
+                    .get(name)
+                    .copied()
+                    .unwrap_or(0)
+                    .to_string();
+                form.number(name, key, field_val(f, key, &default))
+            })
+            .number(
+                "Target distance at attack (feet)",
+                "distance",
+                field_val(f, "distance", "20"),
+            )
+            .number(
+                "Fast Healing rounds already spent today",
+                "spent",
+                field_val(f, "spent", "0"),
+            )
+            .for_each(TARGET_CHECKS, |form, &(key, label, default)| {
+                let checked = if f.is_empty() {
+                    default
+                } else {
+                    f.contains_key(key)
+                };
+                form.checked(label, key, checked)
+            })
+            .select(
+                "Action sequence",
+                "action",
+                select_pairs(ACTION_SEQUENCES, &action),
+            )
+            .render(out, id, 0);
+    });
+}
+
+fn apply_form_inputs(c: &mut IncarnumCase, f: &BTreeMap<String, String>) -> Result<(), String> {
+    if f.is_empty() {
+        return Ok(());
+    }
+    c.loadout.investments.clear();
+    for (key, name) in INVESTMENTS {
+        let n = field_val(f, key, "0")
+            .parse::<u32>()
+            .map_err(|_| format!("{name}: enter a nonnegative integer"))?;
+        if n > 0 {
+            c.loadout.investments.insert(name.into(), n);
+        }
+    }
+    let bind = field_val(f, "bind", "Blink Shirt");
+    if !CASE_SOULMELDS.contains(&bind.as_str()) {
+        return Err("Unknown totem bind".into());
+    }
+    c.loadout.binds = BTreeMap::from([(bind.clone(), "Totem".into())]);
+    if bind == "Girallon Arms" {
+        c.loadout.shaped[2] = bind;
+    }
+    c.turn.target_feet = field_val(f, "distance", "20")
+        .parse()
+        .map_err(|_| "Invalid target distance")?;
+    c.turn.healing_rounds_spent = field_val(f, "spent", "0")
+        .parse()
+        .map_err(|_| "Invalid spent rounds")?;
+    c.turn.denied_dex = f.contains_key("denied");
+    c.turn.flanking = f.contains_key("flank");
+    c.turn.precision_immune = f.contains_key("immune");
+    c.turn.target_concealment = f.contains_key("concealment");
+    c.turn.gloves = f.contains_key("gloves");
+    c.turn.slam_available = f.contains_key("slam");
+    c.turn.soulchilling_used_this_round = f.contains_key("chill_used");
+    c.turn.actions = match field_val(f, "action", "charge").as_str() {
+        "charge" => vec![IncarnumAction::PouncingCharge {
+            feet: 20,
+            path_clear: true,
+        }],
+        "full" => vec![IncarnumAction::FullAttack],
+        "blink_attack" => vec![
+            IncarnumAction::Blink { feet: 10 },
+            IncarnumAction::FullAttack,
+        ],
+        "leap_attack" => vec![
+            IncarnumAction::SuddenLeap {
+                feet: 5,
+                jump_check: 10,
+                running_start: false,
+            },
+            IncarnumAction::FullAttack,
+        ],
+        "mongoose" => vec![IncarnumAction::DancingMongoose, IncarnumAction::FullAttack],
+        "reallocate_leap" => vec![
+            IncarnumAction::Reallocate {
+                investments: c.loadout.investments.clone(),
+            },
+            IncarnumAction::SuddenLeap {
+                feet: 5,
+                jump_check: 10,
+                running_start: false,
+            },
+        ],
+        "heal" => vec![IncarnumAction::FastHealingTick],
+        "wrt" => vec![IncarnumAction::WhiteRavenTactics {
+            target_is_self: false,
+            feet: 10,
+            actor_initiative: 15,
+            ally_initiative: 20,
+        }],
+        _ => return Err("Unknown action sequence".into()),
+    };
+    Ok(())
+}
+
+fn render_report(out: &mut String, r: &IncarnumCaseReport) {
+    SectionSpec::new("incarnum-audit", "Original build audit").render(out, |out| {
+        for e in &r.build_errors {
+            super::ui::notice(out, e, true);
+        }
+        paragraph(
+            out,
+            "Standard multiclass BAB is 15, not 16. Bonus Essentia contributes once: the corrected pool is 14. Warblade IL 11 does not grant a new stance at Warblade 2.",
+        );
+        let mut milestones = TableSpec::new([
+            "Level",
+            "BAB",
+            "Essentia (one Bonus Essentia)",
+            "Sneak dice",
+            "IL",
+            "Ordinary attacks",
+        ]);
+        for row in &r.milestones {
+            milestones = milestones.row([
+                row.level.to_string(),
+                row.bab.to_string(),
+                row.essentia.to_string(),
+                format!("{}d6", row.sneak_dice),
+                row.warblade_il
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| "—".into()),
+                row.ordinary_attacks.to_string(),
+            ]);
+        }
+        milestones.render(out);
+        paragraph(
+            out,
+            "Milestones assume the stated gloves from level 12 and an available body slam; no soulmeld attacks or boosts included.",
+        );
+    });
+    SectionSpec::new("incarnum-probe", "Repair probe").render(out, |out| {
+        for e in &r.repaired_training.errors {
+            super::ui::notice(out, e, true);
+        }
+        let s = &r.allocation_probe;
+        paragraph(
+            out,
+            &format!(
+                "Pool {}; allocated {}; capacity {} per ordinary target. Meldshaper level {}; {} soulmelds; {} chakra bind.",
+                s.pool, s.allocated, s.capacity, s.meldshaper_level, s.soulmeld_limit, s.bind_limit
+            ),
+        );
+        for e in &s.errors {
+            super::ui::notice(out, e, true);
+        }
+        if s.errors.is_empty() {
+            paragraph(
+                out,
+                &format!(
+                    "Own-turn reach: {} feet; threatened reach outside your turn: {} feet. Miss chance: {}%; blindsight: {} feet. Fast Healing {} for at most {} rounds/day.",
+                    s.effects.own_turn_reach_feet,
+                    s.effects.threatened_reach_feet,
+                    s.effects.miss_chance,
+                    s.effects.blindsight_feet,
+                    s.effects.fast_healing,
+                    s.effects.healing_rounds_per_day
+                ),
+            );
+        }
+        let p = &r.turn_probe;
+        for e in &p.errors {
+            super::ui::notice(out, e, true);
+        }
+        paragraph(
+            out,
+            &format!(
+                "{} attack opportunities; at most {} Soulchilling trigger this round. Healing this turn: {}; healing rounds remaining: {}.",
+                p.attacks.len(),
+                p.soulchilling_triggers_max,
+                p.healing_this_turn,
+                p.healing_rounds_remaining
+            ),
+        );
+        paragraph(
+            out,
+            "Bonuses below exclude ability, equipment and situational bonuses except charge and Girallon claw enhancement. Damage columns are additions per qualifying hit; no attack or damage rolls are assumed.",
+        );
+        let mut attacks = TableSpec::new([
+            "Attack",
+            "Base bonus",
+            "Sneak",
+            "Craven",
+            "Incarnum damage",
+        ]);
+        for a in &p.attacks {
+            attacks = attacks.row([
+                a.weapon.clone(),
+                format!("{:+}", a.base_bonus),
+                format!("{}d6", a.sneak_dice),
+                a.craven_damage.to_string(),
+                a.incarnum_damage.to_string(),
+            ]);
+        }
+        attacks.render(out);
+        DetailsSpec::new("Action ledger and assumptions").render(out, |out| {
+            StatusList::from_items(p.log.iter().chain(r.assumptions.iter()).cloned())
+                .render_list(out);
+        });
+    });
+}
+
 fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
     let mut out = super::ui::start(
         super::ui::Page::Cases,
@@ -46,169 +325,16 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
     let q = super::ui::id_query(id);
     let _ = write!(
         out,
-        "<p class=\"sub-nav\"><a href=\"/cases{q}\">← All cases</a> <a href=\"/classes{q}\">Full class tables</a> <a href=\"/martial{q}\">Shadow Pounce case</a> <a href=\"/joker{q}\">Joker case</a></p><p>Read-only case study. The original post omits abilities, alignment and skill history. This probe assumes NG, CON 14, medium size, speed 30 and two light weapons. It removes the duplicate Bonus Essentia and replaces Dancing Mongoose with Wolf Fang Strike. These changes do not certify the original character.</p>"
+        "<p class=\"sub-nav\"><a href=\"/cases{q}\">← All cases</a> <a href=\"/classes{q}\">Full class tables</a> <a href=\"/martial{q}\">Shadow Pounce case</a> <a href=\"/joker{q}\">Joker case</a></p>"
+    );
+    paragraph(
+        &mut out,
+        "Read-only case study. The original post omits abilities, alignment and skill history. This probe assumes NG, CON 14, medium size, speed 30 and two light weapons. It removes the duplicate Bonus Essentia and replaces Dancing Mongoose with Wolf Fang Strike. These changes do not certify the original character.",
     );
     let result = (|| -> Result<(), String> {
-        let mut c = pcgen_engine::cases::warforged_umbral_case()?.clone();
-        let val = |key: &str, default: &str| f.get(key).cloned().unwrap_or(default.into());
-        let _ = write!(
-            out,
-            "<section><h2>Allocation and target</h2><form method=\"post\" action=\"/incarnum\"><input type=\"hidden\" name=\"id\" value=\"{}\"><input type=\"hidden\" name=\"submitted\" value=\"1\">",
-            escape(id)
-        );
-        select(
-            &mut out,
-            "bind",
-            "Totem bind",
-            &val("bind", "Blink Shirt"),
-            &[
-                ("Blink Shirt", "Blink Shirt: move-action teleport"),
-                ("Totem Avatar", "Totem Avatar: natural damage"),
-                ("Wormtail Belt", "Wormtail Belt: exclusive stinger"),
-                (
-                    "Girallon Arms",
-                    "Girallon Arms: two free claws with two held weapons",
-                ),
-            ],
-        );
-        for (key, name) in INVESTMENTS {
-            let default = c
-                .loadout
-                .investments
-                .get(name)
-                .copied()
-                .unwrap_or(0)
-                .to_string();
-            super::forms::input(&mut out, name, key, &val(key, &default), "number");
-        }
-        for (key, label, default) in [
-            ("distance", "Target distance at attack (feet)", "20"),
-            ("spent", "Fast Healing rounds already spent today", "0"),
-        ] {
-            super::forms::input(&mut out, label, key, &val(key, default), "number");
-        }
-        for (key, label, default) in [
-            ("denied", "Target denied Dexterity", true),
-            (
-                "flank",
-                "Target flanked under Kiss adjacent-square rule",
-                false,
-            ),
-            ("immune", "Target immune to sneak attack", false),
-            ("concealment", "Target has concealment", false),
-            ("gloves", "Gloves of the Balanced Hand equipped", true),
-            (
-                "slam",
-                "Allow body slam with both weapon hands occupied (explicit assumption)",
-                true,
-            ),
-            (
-                "chill_used",
-                "Soulchilling already triggered this round",
-                false,
-            ),
-        ] {
-            super::forms::checked(
-                &mut out,
-                label,
-                key,
-                if f.is_empty() {
-                    default
-                } else {
-                    f.contains_key(key)
-                },
-            );
-        }
-        select(
-            &mut out,
-            "action",
-            "Action sequence",
-            &val("action", "charge"),
-            &[
-                ("charge", "Pouncing Charge"),
-                ("full", "Ordinary full attack"),
-                ("blink_attack", "Blink Shirt then full attack"),
-                ("leap_attack", "Sudden Leap then full attack"),
-                (
-                    "mongoose",
-                    "Dancing Mongoose then full attack (not in repaired training)",
-                ),
-                ("reallocate_leap", "Reallocate then Sudden Leap"),
-                ("heal", "Fast Healing tick at turn start (already active)"),
-                ("wrt", "White Raven Tactics on another ally at 10 feet"),
-            ],
-        );
-        out.push_str("<button>Recalculate case</button></form></section>");
-        if !f.is_empty() {
-            c.loadout.investments.clear();
-            for (key, name) in INVESTMENTS {
-                let n = val(key, "0")
-                    .parse::<u32>()
-                    .map_err(|_| format!("{name}: enter a nonnegative integer"))?;
-                if n > 0 {
-                    c.loadout.investments.insert(name.into(), n);
-                }
-            }
-            let bind = val("bind", "Blink Shirt");
-            if !CASE_SOULMELDS.contains(&bind.as_str()) {
-                return Err("Unknown totem bind".into());
-            }
-            c.loadout.binds = BTreeMap::from([(bind.clone(), "Totem".into())]);
-            if bind == "Girallon Arms" {
-                c.loadout.shaped[2] = bind;
-            }
-            c.turn.target_feet = val("distance", "20")
-                .parse()
-                .map_err(|_| "Invalid target distance")?;
-            c.turn.healing_rounds_spent = val("spent", "0")
-                .parse()
-                .map_err(|_| "Invalid spent rounds")?;
-            c.turn.denied_dex = f.contains_key("denied");
-            c.turn.flanking = f.contains_key("flank");
-            c.turn.precision_immune = f.contains_key("immune");
-            c.turn.target_concealment = f.contains_key("concealment");
-            c.turn.gloves = f.contains_key("gloves");
-            c.turn.slam_available = f.contains_key("slam");
-            c.turn.soulchilling_used_this_round = f.contains_key("chill_used");
-            c.turn.actions = match val("action", "charge").as_str() {
-                "charge" => vec![IncarnumAction::PouncingCharge {
-                    feet: 20,
-                    path_clear: true,
-                }],
-                "full" => vec![IncarnumAction::FullAttack],
-                "blink_attack" => vec![
-                    IncarnumAction::Blink { feet: 10 },
-                    IncarnumAction::FullAttack,
-                ],
-                "leap_attack" => vec![
-                    IncarnumAction::SuddenLeap {
-                        feet: 5,
-                        jump_check: 10,
-                        running_start: false,
-                    },
-                    IncarnumAction::FullAttack,
-                ],
-                "mongoose" => vec![IncarnumAction::DancingMongoose, IncarnumAction::FullAttack],
-                "reallocate_leap" => vec![
-                    IncarnumAction::Reallocate {
-                        investments: c.loadout.investments.clone(),
-                    },
-                    IncarnumAction::SuddenLeap {
-                        feet: 5,
-                        jump_check: 10,
-                        running_start: false,
-                    },
-                ],
-                "heal" => vec![IncarnumAction::FastHealingTick],
-                "wrt" => vec![IncarnumAction::WhiteRavenTactics {
-                    target_is_self: false,
-                    feet: 10,
-                    actor_initiative: 15,
-                    ally_initiative: 20,
-                }],
-                _ => return Err("Unknown action sequence".into()),
-            };
-        }
+        let mut c = pcgen_engine_cases::cases::warforged_umbral_case()?.clone();
+        render_allocation_form(&mut out, id, &c, f);
+        apply_form_inputs(&mut c, f)?;
         let engine = cached_engine(
             state,
             &state
@@ -216,60 +342,8 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
                 .cohort_root
                 .join(super::DEFAULT_RULE_PROFILE_REL),
         )?;
-        let r = engine.audit_incarnum_case(&c);
-        out.push_str("<section><h2>Original build audit</h2>");
-        for e in &r.build_errors {
-            super::ui::notice(&mut out, e, true);
-        }
-        out.push_str("<p>Standard multiclass BAB is 15, not 16. Bonus Essentia contributes once: the corrected pool is 14. Warblade IL 11 does not grant a new stance at Warblade 2.</p><table><thead><tr><th>Level</th><th>BAB</th><th>Essentia (one Bonus Essentia)</th><th>Sneak dice</th><th>IL</th><th>Ordinary attacks</th></tr></thead><tbody>");
-        for row in &r.milestones {
-            let _ = write!(
-                out,
-                "<tr><td>{}</td><td>{}</td><td>{}</td><td>{}d6</td><td>{}</td><td>{}</td></tr>",
-                row.level,
-                row.bab,
-                row.essentia,
-                row.sneak_dice,
-                row.warblade_il.map(|n| n.to_string()).unwrap_or("—".into()),
-                row.ordinary_attacks
-            );
-        }
-        out.push_str("</tbody></table><p>Milestones assume the stated gloves from level 12 and an available body slam; no soulmeld attacks or boosts included.</p></section><section><h2>Repair probe</h2>");
-        for e in &r.repaired_training.errors {
-            super::ui::notice(&mut out, e, true);
-        }
-        let s = &r.allocation_probe;
-        let _=write!(out,"<p>Pool {}; allocated {}; capacity {} per ordinary target. Meldshaper level {}; {} soulmelds; {} chakra bind.</p>",s.pool,s.allocated,s.capacity,s.meldshaper_level,s.soulmeld_limit,s.bind_limit);
-        for e in &s.errors {
-            super::ui::notice(&mut out, e, true);
-        }
-        if s.errors.is_empty() {
-            let _=write!(out,"<p>Own-turn reach: {} feet; threatened reach outside your turn: {} feet. Miss chance: {}%; blindsight: {} feet. Fast Healing {} for at most {} rounds/day.</p>",s.effects.own_turn_reach_feet,s.effects.threatened_reach_feet,s.effects.miss_chance,s.effects.blindsight_feet,s.effects.fast_healing,s.effects.healing_rounds_per_day);
-        }
-        let p = &r.turn_probe;
-        for e in &p.errors {
-            super::ui::notice(&mut out, e, true);
-        }
-        let _=write!(out,"<p>{} attack opportunities; at most {} Soulchilling trigger this round. Healing this turn: {}; healing rounds remaining: {}.</p>",p.attacks.len(),p.soulchilling_triggers_max,p.healing_this_turn,p.healing_rounds_remaining);
-        out.push_str("<p>Bonuses below exclude ability, equipment and situational bonuses except charge and Girallon claw enhancement. Damage columns are additions per qualifying hit; no attack or damage rolls are assumed.</p><table><thead><tr><th>Attack</th><th>Base bonus</th><th>Sneak</th><th>Craven</th><th>Incarnum damage</th></tr></thead><tbody>");
-        for a in &p.attacks {
-            let _ = write!(
-                out,
-                "<tr><td>{}</td><td>{:+}</td><td>{}d6</td><td>{}</td><td>{}</td></tr>",
-                escape(&a.weapon),
-                a.base_bonus,
-                a.sneak_dice,
-                a.craven_damage,
-                a.incarnum_damage
-            );
-        }
-        out.push_str(
-            "</tbody></table><details><summary>Action ledger and assumptions</summary><ul>",
-        );
-        for n in p.log.iter().chain(r.assumptions.iter()) {
-            let _ = write!(out, "<li>{}</li>", escape(n));
-        }
-        out.push_str("</ul></details></section>");
+        let report = engine.audit_incarnum_case(&c);
+        render_report(&mut out, &report);
         Ok(())
     })();
     if let Err(e) = result {
@@ -281,6 +355,7 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
     );
     out
 }
+
 pub(super) async fn page(
     State(state): State<AppState>,
     Query(q): Query<BTreeMap<String, String>>,
@@ -302,6 +377,11 @@ pub(super) async fn page(
     )
     .await
 }
-pub(super) async fn replay(Form(f): Form<BTreeMap<String, String>>) -> axum::response::Response {
+
+pub(super) async fn replay(
+    Form(mut f): Form<BTreeMap<String, String>>,
+) -> axum::response::Response {
+    f.remove("revision");
+    f.remove("op");
     super::flash::redirect_form_map("/incarnum", f)
 }

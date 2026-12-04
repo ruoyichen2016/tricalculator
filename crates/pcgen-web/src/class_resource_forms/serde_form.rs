@@ -10,14 +10,13 @@
 //! `deserialize_form` feeds trimmed string values directly into a `serde` `MapDeserializer`
 //! without intermediate `serde_json::Value` allocations.
 
+use super::super::form_spec::{FieldBuilder, SelectOption};
 use super::super::forms::{number, value};
-use super::super::ui::escape;
 use pcgen_core::magic::TapestryTargets;
 use pcgen_engine::CharacterDraft;
 use serde::de::{self, Deserialize, DeserializeOwned, IntoDeserializer};
 use serde::Deserializer;
 use std::collections::BTreeMap;
-use std::fmt::Write;
 use std::str::FromStr;
 
 /// Deserialize a strongly-typed request struct or serde-tagged enum directly from an HTML
@@ -228,83 +227,50 @@ pub(super) fn magic_aura_facts(
     Ok(auras)
 }
 
-pub(super) fn select(out: &mut String, label: &str, name: &str, options: &[(&str, &str)]) {
-    let _ = write!(out, "<label>{label}<select name=\"{name}\">");
-    for (value, text) in options {
-        let _ = write!(
-            out,
-            "<option value=\"{}\">{}</option>",
-            escape(value),
-            escape(text)
-        );
-    }
-    out.push_str("</select></label>");
-}
-
-pub(super) fn targets(
-    out: &mut String,
+pub(super) fn append_tapestry_targets<B: FieldBuilder>(
+    builder: B,
     prefix: &str,
     d: &CharacterDraft,
     selected: &[String],
     choice: Option<&str>,
-) {
-    out.push_str("<fieldset><legend>Recipients</legend>");
-    for (i, (id, _)) in d.class_play.scene.actors.iter().enumerate() {
-        if prefix == "members_" && id == "self" {
-            continue;
+) -> B {
+    let builder = builder.fieldset("Recipients", |mut g| {
+        for (i, (id, _)) in d.class_play.scene.actors.iter().enumerate() {
+            if prefix == "members_" && id == "self" {
+                continue;
+            }
+            if prefix != "members_"
+                && id != "self"
+                && !d
+                    .class_play
+                    .scene
+                    .resources
+                    .tapestry
+                    .as_ref()
+                    .is_some_and(|t| t.members.contains(id))
+            {
+                continue;
+            }
+            g = g.check_value(id, format!("{prefix}target_{i}"), id, selected.contains(id));
         }
-        if prefix != "members_"
-            && id != "self"
-            && !d
-                .class_play
-                .scene
-                .resources
-                .tapestry
-                .as_ref()
-                .is_some_and(|t| t.members.contains(id))
-        {
-            continue;
-        }
-        let _ = write!(
-            out,
-            "<label class=\"check\"><input type=\"checkbox\" name=\"{prefix}target_{i}\" value=\"{}\" {}>{}</label>",
-            escape(id),
-            if selected.contains(id) { "checked" } else { "" },
-            escape(id)
-        );
-    }
-    out.push_str("</fieldset>");
+        g
+    });
     if prefix != "members_" {
-        let _ = write!(
-            out,
-            "<label>Shared spell choice<select name=\"{prefix}choice\">"
-        );
-        for option in [
-            "",
-            "warm",
-            "chill",
-            "acid",
-            "cold",
-            "electricity",
-            "fire",
-            "sonic",
-        ] {
-            let _ = write!(
-                out,
-                "<option value=\"{option}\" {}>{}</option>",
-                if choice == Some(option) {
-                    "selected"
-                } else {
-                    ""
-                },
-                if option.is_empty() {
-                    "None / not applicable"
-                } else {
-                    option
-                }
-            );
-        }
-        out.push_str("</select></label>");
+        let options = [
+            ("", "None / not applicable"),
+            ("warm", "warm"),
+            ("chill", "chill"),
+            ("acid", "acid"),
+            ("cold", "cold"),
+            ("electricity", "electricity"),
+            ("fire", "fire"),
+            ("sonic", "sonic"),
+        ]
+        .into_iter()
+        .map(|(val, label)| SelectOption::new(val, label).selected(choice == Some(val)));
+        builder.select("Shared spell choice", format!("{prefix}choice"), options)
+    } else {
+        builder
     }
 }
 

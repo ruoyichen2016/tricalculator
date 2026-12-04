@@ -1,899 +1,832 @@
 //! Divine Mind mantle-specific aura action forms.
-use crate::forms::{begin, checked, input};
-use crate::ui::escape;
+use crate::form_spec::{
+    FieldBuilder, FieldDef as F, FormCtx, FormSpec, StatusList, ENERGY_OPTIONS,
+};
 use pcgen_engine::CharacterDraft;
 
+const WEAPON_SOURCES: &[(&str, &str)] = &[("melee", "Melee"), ("ranged", "Ranged")];
+const INITIAL_ATTITUDES: &[(&str, &str)] = &[
+    ("hostile", "Hostile"),
+    ("unfriendly", "Unfriendly"),
+    ("indifferent", "Indifferent"),
+    ("friendly", "Friendly"),
+    ("helpful", "Helpful"),
+];
+const PHYSICAL_ABILITIES: &[(&str, &str)] = &[
+    ("strength", "Strength"),
+    ("dexterity", "Dexterity"),
+    ("constitution", "Constitution"),
+];
+const SENSE_CHOICES: &[(&str, &str)] = &[
+    ("low_light_vision", "Low-light vision"),
+    ("darkvision", "Darkvision 60 feet"),
+    (
+        "double_low_light_vision",
+        "Double existing low-light vision (requires both senses)",
+    ),
+    (
+        "extend_darkvision",
+        "Extend existing darkvision 30 feet (requires both senses)",
+    ),
+];
+const MANTLE_CLASSES: &[(&str, &str)] = &[
+    ("", "Use the sole acquired source"),
+    ("Ardent", "Ardent"),
+    ("Divine Mind", "Divine Mind"),
+];
+const HEALING_AURAS: &[(&str, &str)] = &[
+    ("creation", "Creation (constructs)"),
+    ("natural_world", "Natural World (animals, plants, fey)"),
+];
+const PERCEPTION_CHECKS: &[(&str, &str)] = &[
+    ("initiative", "Initiative"),
+    ("listen", "Listen"),
+    ("spot", "Spot"),
+];
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    render_attack_and_diplomacy(out, id, d);
-    render_physical_sense_energy_force_healing(out, id, d);
-    render_perception_and_time_mantle(out, id, d);
-    render_knowledge_and_physical_checks(out, id, d);
-    render_mindlink_death_planar(out, id, d);
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    render_aura_suppression_and_ally_attack(&mut ui, d);
+    render_rushed_diplomacy(&mut ui, d);
+    render_physical_power_and_sense(&mut ui, d);
+    render_energy_force_and_healing(&mut ui, d);
+    render_ally_perception(&mut ui, d);
+    render_time_mantle(&mut ui, d);
+    render_alignment_resistance_and_knowledge(&mut ui, d);
+    render_deception_and_physical_checks(&mut ui);
+    render_mindlink_death_planar(&mut ui, d);
 }
 
-fn render_attack_and_diplomacy(out: &mut String, id: &str, d: &CharacterDraft) {
-    begin(
-        out,
-        id,
-        d.class_play.revision,
+fn render_aura_suppression_and_ally_attack(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form_defs(
         "divine_mind_aura_suppression",
+        "Record aura suppression state",
+        &[
+            F::Check("Aura is actually suppressed", "suppressed"),
+            F::Text("Suppression or restoration source", "source"),
+        ],
     );
-    checked(out, "Aura is actually suppressed", "suppressed", false);
-    input(
-        out,
-        "Suppression or restoration source",
-        "source",
-        "",
-        "text",
+    ui.form(
+        FormSpec::new(
+            "divine_mind_ally_weapon_attack",
+            "Resolve allied weapon attack with current aura morale",
+        )
+        .defs(&[
+            F::Text("Unique ally attack event", "event"),
+            F::Text("Allied attacker actor ID (not self)", "attacker"),
+            F::Text("Defender actor ID", "target"),
+            F::Num("Actual attack d20", "die"),
+            F::Num("Complete attack bonus before aura adjustment", "attack_bonus"),
+            F::Num("Complete AC before aura adjustment", "armor_class"),
+            F::NumVal(
+                "Attack morale already included in attack bonus",
+                "included_attack_morale",
+                "0",
+            ),
+            F::NumVal("Highest other current attack morale", "other_attack_morale", "0"),
+            F::NumVal(
+                "Defense morale already included in AC",
+                "included_defense_morale",
+                "0",
+            ),
+            F::NumVal(
+                "Highest other current defense morale",
+                "other_defense_morale",
+                "0",
+            ),
+            F::NumVal(
+                "Damage morale already included, before critical multiplication",
+                "included_damage_morale",
+                "0",
+            ),
+            F::NumVal("Highest other current damage morale", "other_damage_morale", "0"),
+            F::NumVal(
+                "Actual confirmed critical multiplier (1 for ordinary hit)",
+                "critical_multiplier",
+                "1",
+            ),
+            F::Text("Actual attack, defense and morale provenance", "source"),
+            F::NumVal(
+                "Justice aura already included in complete attack bonus",
+                "included_justice_bonus",
+                "0",
+            ),
+            F::NumVal(
+                "Pain aura damage already included, before critical multiplication (0 or 1)",
+                "included_pain_bonus",
+                "0",
+            ),
+            F::Sel("Weapon delivery", "weapon_source", WEAPON_SOURCES),
+            F::Check("Bludgeoning", "bludgeoning"),
+            F::Check("Piercing", "piercing"),
+            F::Check("Slashing", "slashing"),
+            F::Check(
+                "Actual action, reach, concealment, critical confirmation and complete morale provenance are resolved",
+                "actual_context",
+            ),
+            F::Check(
+                "Actual wielded weapon, not natural or unarmed (eligible for Energy aura)",
+                "wielded_weapon",
+            ),
+            F::Note(
+                "Later weapon damage inputs must exclude the separately saved Energy aura packet.",
+            ),
+        ])
+        .footer(
+            "On a hit, use the same event ID for reactions and damage. Enter complete damage including its originally included morale; the frozen replacement is applied once before DR.",
+        ),
     );
-    out.push_str("<button>Record aura suppression state</button></form>");
-    begin(
-        out,
-        id,
-        d.class_play.revision,
-        "divine_mind_ally_weapon_attack",
-    );
-    for (label, key, default, kind) in [
-        ("Unique ally attack event", "event", "", "text"),
-        (
-            "Allied attacker actor ID (not self)",
-            "attacker",
-            "",
-            "text",
-        ),
-        ("Defender actor ID", "target", "", "text"),
-        ("Actual attack d20", "die", "", "number"),
-        (
-            "Complete attack bonus before aura adjustment",
-            "attack_bonus",
-            "",
-            "number",
-        ),
-        (
-            "Complete AC before aura adjustment",
-            "armor_class",
-            "",
-            "number",
-        ),
-        (
-            "Attack morale already included in attack bonus",
-            "included_attack_morale",
-            "0",
-            "number",
-        ),
-        (
-            "Highest other current attack morale",
-            "other_attack_morale",
-            "0",
-            "number",
-        ),
-        (
-            "Defense morale already included in AC",
-            "included_defense_morale",
-            "0",
-            "number",
-        ),
-        (
-            "Highest other current defense morale",
-            "other_defense_morale",
-            "0",
-            "number",
-        ),
-        (
-            "Damage morale already included, before critical multiplication",
-            "included_damage_morale",
-            "0",
-            "number",
-        ),
-        (
-            "Highest other current damage morale",
-            "other_damage_morale",
-            "0",
-            "number",
-        ),
-        (
-            "Actual confirmed critical multiplier (1 for ordinary hit)",
-            "critical_multiplier",
-            "1",
-            "number",
-        ),
-        (
-            "Actual attack, defense and morale provenance",
-            "source",
-            "",
-            "text",
-        ),
-    ] {
-        input(out, label, key, default, kind);
-    }
-    input(
-        out,
-        "Justice aura already included in complete attack bonus",
-        "included_justice_bonus",
-        "0",
-        "number",
-    );
-    input(
-        out,
-        "Pain aura damage already included, before critical multiplication (0 or 1)",
-        "included_pain_bonus",
-        "0",
-        "number",
-    );
-    out.push_str("<label>Weapon delivery<select name=weapon_source><option value=melee>Melee</option><option value=ranged>Ranged</option></select></label>");
-    for (label, key) in [
-        ("Bludgeoning", "bludgeoning"),
-        ("Piercing", "piercing"),
-        ("Slashing", "slashing"),
-    ] {
-        checked(out, label, key, false);
-    }
-    checked(out,"Actual action, reach, concealment, critical confirmation and complete morale provenance are resolved","actual_context",false);
-    checked(
-        out,
-        "Actual wielded weapon, not natural or unarmed (eligible for Energy aura)",
-        "wielded_weapon",
-        false,
-    );
-    out.push_str(
-        "<p>Later weapon damage inputs must exclude the separately saved Energy aura packet.</p>",
-    );
-    out.push_str("<p>On a hit, use the same event ID for reactions and damage. Enter complete damage including its originally included morale; the frozen replacement is applied once before DR.</p><button>Resolve allied weapon attack with current aura morale</button></form>");
+    let mut attacks = StatusList::new();
     for (event, record) in &d.class_play.psionics.divine_mind_ally_attacks {
         if let Some((energy, amount)) = record.energy {
-            out.push_str(&format!(
-                "<p>{}: frozen Energy aura {:?} +{}, before energy defenses.</p>",
-                escape(event),
-                energy,
-                amount
+            attacks.push_item(format!(
+                "{event}: frozen Energy aura {energy:?} +{amount}, before energy defenses."
             ));
         }
-        out.push_str(&format!(
-            "<p>{}: {} vs {}; attack {} vs AC {}, hit {}; frozen damage adjustment {}. {}</p>",
-            escape(event),
-            escape(&record.attacker),
-            escape(&record.target),
+        attacks.push_item(format!(
+            "{event}: {} vs {}; attack {} vs AC {}, hit {}; frozen damage adjustment {}. {}",
+            record.attacker,
+            record.target,
             record.attack_total,
             record.armor_class,
             record.hit,
             record.damage_adjustment,
-            escape(&record.source)
+            record.source
         ));
     }
-    begin(
-        out,
-        id,
-        d.class_play.revision,
-        "communication_rushed_diplomacy",
-    );
-    for (label, key, default, kind) in [
-        ("Unique rushed interaction ID", "event", "", "text"),
-        ("Registered interlocutor actor ID", "target", "", "text"),
-        ("Diplomacy d20", "die", "", "number"),
-        (
-            "Interlocutor languages, comma-separated",
-            "target_languages",
-            "",
-            "text",
-        ),
-        (
-            "Actual conversation and renewed-attempt permission source",
-            "source",
-            "",
-            "text",
-        ),
-    ] {
-        input(out, label, key, default, kind);
-    }
-    out.push_str("<label>Actual initial attitude<select name=initial><option value=hostile>Hostile</option><option value=unfriendly>Unfriendly</option><option value=indifferent>Indifferent</option><option value=friendly>Friendly</option><option value=helpful>Helpful</option></select></label>");
-    checked(
-        out,
-        "Both participants can actually hear this conversation",
-        "audible",
-        false,
-    );
-    checked(
-        out,
-        "The real interaction and any repeat-attempt permission are established",
-        "actual_context",
-        false,
-    );
-    out.push_str("<button>Spend full-round action on rushed Diplomacy</button></form>");
-    for result in d.class_play.scene.rushed_diplomacy.values() {
-        out.push_str(&format!(
-            "<p>{}: Diplomacy {}, {:?} to {:?}. {}</p>",
-            escape(&result.event),
-            result.total,
-            result.initial,
-            result.result,
-            escape(&result.source)
-        ));
-    }
+    attacks.render_paragraphs(ui.out);
 }
 
-fn render_physical_sense_energy_force_healing(out: &mut String, id: &str, d: &CharacterDraft) {
-    begin(out, id, d.class_play.revision, "physical_power_mantle");
-    out.push_str("<label>Physical Power ability<select name=physical_ability><option value=strength>Strength</option><option value=dexterity>Dexterity</option><option value=constitution>Constitution</option></select></label>");
-    input(
-        out,
-        "Actual free-action circumstances",
-        "source",
-        "",
-        "text",
+fn render_rushed_diplomacy(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form_defs(
+        "communication_rushed_diplomacy",
+        "Spend full-round action on rushed Diplomacy",
+        &[
+            F::Text("Unique rushed interaction ID", "event"),
+            F::Text("Registered interlocutor actor ID", "target"),
+            F::Num("Diplomacy d20", "die"),
+            F::Text(
+                "Interlocutor languages, comma-separated",
+                "target_languages",
+            ),
+            F::Text(
+                "Actual conversation and renewed-attempt permission source",
+                "source",
+            ),
+            F::Sel("Actual initial attitude", "initial", INITIAL_ATTITUDES),
+            F::Check(
+                "Both participants can actually hear this conversation",
+                "audible",
+            ),
+            F::Check(
+                "The real interaction and any repeat-attempt permission are established",
+                "actual_context",
+            ),
+        ],
     );
-    checked(
-        out,
-        "Actual own-turn free action and psionic focus are available",
-        "actual_action",
-        false,
+    ui.status_items(d.class_play.scene.rushed_diplomacy.values().map(|result| {
+        format!(
+            "{}: Diplomacy {}, {:?} to {:?}. {}",
+            result.event, result.total, result.initial, result.result, result.source
+        )
+    }));
+}
+
+fn render_physical_power_and_sense(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form_defs(
+        "physical_power_mantle",
+        "Spend focus for one-round +2 ability bonus",
+        &[
+            F::Sel(
+                "Physical Power ability",
+                "physical_ability",
+                PHYSICAL_ABILITIES,
+            ),
+            F::Text("Actual free-action circumstances", "source"),
+            F::Check(
+                "Actual own-turn free action and psionic focus are available",
+                "actual_action",
+            ),
+        ],
     );
-    out.push_str("<button>Spend focus for one-round +2 ability bonus</button></form>");
-    for effect in &d.class_play.psionics.physical_power_boosts {
-        out.push_str(&format!("<p>Physical Power {} +2: {} through {}, before own turn {}; ended {:?}; actual HP contribution {}. {}</p>",effect.ability.key(),effect.started,effect.expires,effect.expires_before_turn,effect.ended,effect.hp_bonus,escape(&effect.source)));
-    }
+    ui.status_items(
+        d.class_play
+            .psionics
+            .physical_power_boosts
+            .iter()
+            .map(|effect| {
+                format!(
+                    "Physical Power {} +2: {} through {}, before own turn {}; ended {:?}; actual HP contribution {}. {}",
+                    effect.ability.key(),
+                    effect.started,
+                    effect.expires,
+                    effect.expires_before_turn,
+                    effect.ended,
+                    effect.hp_bonus,
+                    effect.source
+                )
+            }),
+    );
     if d.class_play.psionics.divine_mind_sense.is_none() {
-        begin(out, id, d.class_play.revision, "divine_mind_sense");
-        out.push_str("<label>Light and Darkness acquisition choice<select name=sense_choice><option value=low_light_vision>Low-light vision</option><option value=darkvision>Darkvision 60 feet</option><option value=double_low_light_vision>Double existing low-light vision (requires both senses)</option><option value=extend_darkvision>Extend existing darkvision 30 feet (requires both senses)</option></select></label>");
-        input(
-            out,
-            "Actual mantle acquisition source",
-            "source",
-            "",
-            "text",
+        ui.form_defs(
+            "divine_mind_sense",
+            "Record mantle sense choice",
+            &[
+                F::Sel(
+                    "Light and Darkness acquisition choice",
+                    "sense_choice",
+                    SENSE_CHOICES,
+                ),
+                F::Text("Actual mantle acquisition source", "source"),
+            ],
         );
-        out.push_str("<button>Record mantle sense choice</button></form>");
     }
     if let Some(record) = &d.class_play.psionics.divine_mind_sense {
-        out.push_str(&format!("<p>Light and Darkness {:?}, selected at character level {}; baseline low-light multiplier {}, darkvision {} feet. {}</p>",record.choice,record.character_level,record.low_light_multiplier,record.darkvision_feet,escape(&record.source)));
+        ui.p(format!(
+            "Light and Darkness {:?}, selected at character level {}; baseline low-light multiplier {}, darkvision {} feet. {}",
+            record.choice,
+            record.character_level,
+            record.low_light_multiplier,
+            record.darkvision_feet,
+            record.source
+        ));
         if let Some(acquisition) = &d.class_play.psionics.divine_mind_sense_acquisition {
-            out.push_str(&format!("<p>Original Divine Mind mantle slot {}, patron {}, acquired at character level {}. {}</p>",acquisition.slot,escape(&acquisition.mantle.deity),acquisition.mantle.character_level,escape(&acquisition.mantle.source)));
+            ui.p(format!(
+                "Original Divine Mind mantle slot {}, patron {}, acquired at character level {}. {}",
+                acquisition.slot,
+                acquisition.mantle.deity,
+                acquisition.mantle.character_level,
+                acquisition.mantle.source
+            ));
         } else {
-            out.push_str("<p>Legacy sense choice: original mantle acquisition provenance was not captured. No source has been reconstructed.</p>");
+            ui.p(
+                "Legacy sense choice: original mantle acquisition provenance was not captured. No source has been reconstructed.",
+            );
         }
     }
-    begin(
-        out,
-        id,
-        d.class_play.revision,
-        "divine_mind_sense_visibility",
+    ui.form(
+        FormSpec::new(
+            "divine_mind_sense_visibility",
+            "Resolve mantle vision observation",
+        )
+        .defs(&[
+            F::Text("Observed target actor ID", "target"),
+            F::Text(
+                "Radial light source actor or object ID (blank for no light)",
+                "light_source",
+            ),
+            F::NumVal("Bright radius for ordinary vision, feet", "bright", "0"),
+            F::NumVal(
+                "Shadowy outer radius for ordinary vision, feet",
+                "shadowy",
+                "0",
+            ),
+            F::Check("Target is invisible", "invisible"),
+            F::Check(
+                "Target is otherwise visible; hiding, light path and other obstructions are resolved",
+                "otherwise_visible",
+            ),
+            F::Text(
+                "Actual ordinary illumination and visibility source",
+                "source",
+            ),
+        ])
+        .footer(
+            "For ordinary light only; magical darkness requires its specific effect rules. This observation reports illumination concealment without replacing an attack's concealment input.",
+        ),
     );
-    input(out, "Observed target actor ID", "target", "", "text");
-    input(
-        out,
-        "Radial light source actor or object ID (blank for no light)",
-        "light_source",
-        "",
-        "text",
+}
+
+fn render_energy_force_and_healing(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form_defs(
+        "energy_mantle_resistance",
+        "Spend focus and standard action for resistance",
+        &[
+            F::Sel(
+                "Granting Energy mantle class",
+                "energy_class",
+                MANTLE_CLASSES,
+            ),
+            F::Sel(
+                "Energy mantle resistance type",
+                "energy_type",
+                ENERGY_OPTIONS,
+            ),
+            F::Text("Actual mantle use source", "source"),
+            F::Check(
+                "Actual standard action and native focus are available",
+                "actual_action",
+            ),
+        ],
     );
-    input(
-        out,
-        "Bright radius for ordinary vision, feet",
-        "bright",
-        "0",
-        "number",
+    ui.status_items(
+        d.class_play
+            .psionics
+            .energy_mantle_resistance
+            .iter()
+            .map(|effect| {
+                format!(
+                    "Energy mantle {:?} resistance {}: {} through {}. {}",
+                    effect.energy, effect.amount, effect.started, effect.expires, effect.source
+                )
+            }),
     );
-    input(
-        out,
-        "Shadowy outer radius for ordinary vision, feet",
-        "shadowy",
-        "0",
-        "number",
+    ui.form_defs(
+        "divine_mind_force",
+        "Spend move action and focus for Force aura",
+        &[
+            F::Text("Actual Force aura action source", "source"),
+            F::Check(
+                "An actual move action and native focus are available",
+                "actual_action",
+            ),
+        ],
     );
-    checked(out, "Target is invisible", "invisible", false);
-    checked(
-        out,
-        "Target is otherwise visible; hiding, light path and other obstructions are resolved",
-        "otherwise_visible",
-        false,
-    );
-    input(
-        out,
-        "Actual ordinary illumination and visibility source",
-        "source",
-        "",
-        "text",
-    );
-    out.push_str("<p>For ordinary light only; magical darkness requires its specific effect rules. This observation reports illumination concealment without replacing an attack's concealment input.</p><button>Resolve mantle vision observation</button></form>");
-    begin(out, id, d.class_play.revision, "energy_mantle_resistance");
-    out.push_str("<label>Granting Energy mantle class<select name=energy_class><option value=\"\">Use the sole acquired source</option><option value=Ardent>Ardent</option><option value=\"Divine Mind\">Divine Mind</option></select></label>");
-    out.push_str("<label>Energy mantle resistance type<select name=energy_type><option value=acid>Acid</option><option value=cold>Cold</option><option value=electricity>Electricity</option><option value=fire>Fire</option><option value=sonic>Sonic</option></select></label>");
-    input(out, "Actual mantle use source", "source", "", "text");
-    checked(
-        out,
-        "Actual standard action and native focus are available",
-        "actual_action",
-        false,
-    );
-    out.push_str("<button>Spend focus and standard action for resistance</button></form>");
-    for effect in &d.class_play.psionics.energy_mantle_resistance {
-        out.push_str(&format!(
-            "<p>Energy mantle {:?} resistance {}: {} through {}. {}</p>",
-            effect.energy,
-            effect.amount,
-            effect.started,
-            effect.expires,
-            escape(&effect.source)
-        ));
-    }
-    begin(out, id, d.class_play.revision, "divine_mind_force");
-    input(out, "Actual Force aura action source", "source", "", "text");
-    checked(
-        out,
-        "An actual move action and native focus are available",
-        "actual_action",
-        false,
-    );
-    out.push_str("<button>Spend move action and focus for Force aura</button></form>");
+    let mut grants = StatusList::new();
     for grant in &d.class_play.psionics.divine_mind_force_grants {
-        out.push_str(&format!(
-            "<p>Force grant at second {}, emitter turn {}. {}</p>",
-            grant.seconds,
-            grant.turn,
-            escape(&grant.source)
+        grants.push_item(format!(
+            "Force grant at second {}, emitter turn {}. {}",
+            grant.seconds, grant.turn, grant.source
         ));
         for (actor, used) in &grant.recipients {
-            out.push_str(&format!(
-                "<p>{}: next attack consumed at {:?}.</p>",
-                escape(actor),
-                used
-            ));
+            grants.push_item(format!("{actor}: next attack consumed at {used:?}."));
         }
     }
-    begin(out, id, d.class_play.revision, "divine_mind_aura_healing");
-    out.push_str("<label>Healing aura<select name=healing_aura><option value=creation>Creation (constructs)</option><option value=natural_world>Natural World (animals, plants, fey)</option></select></label>");
-    input(
-        out,
-        "Recipient actor ID, any allegiance",
-        "target",
-        "",
-        "text",
+    grants.render_paragraphs(ui.out);
+    ui.form_defs(
+        "divine_mind_aura_healing",
+        "Resolve elapsed aura healing",
+        &[
+            F::Sel("Healing aura", "healing_aura", HEALING_AURAS),
+            F::Text("Recipient actor ID, any allegiance", "target"),
+            F::Num("Continuous exposure began at actual second", "started"),
+            F::Text(
+                "Actual uninterrupted exposure and injury history source",
+                "source",
+            ),
+            F::Check(
+                "Eligibility and exposure remained continuous; no intervening injury, healing or change needs earlier event resolution",
+                "actual_continuous",
+            ),
+        ],
     );
-    input(
-        out,
-        "Continuous exposure began at actual second",
-        "started",
-        "",
-        "number",
+    ui.status_items(
+        d.class_play
+            .psionics
+            .divine_mind_aura_healing
+            .iter()
+            .map(|record| {
+                format!(
+                    "{:?}: {} settled {} through {}, {} one-point intervals. {}",
+                    record.aura,
+                    record.target,
+                    record.started,
+                    record.through,
+                    record.points,
+                    record.source
+                )
+            }),
     );
-    input(
-        out,
-        "Actual uninterrupted exposure and injury history source",
-        "source",
-        "",
-        "text",
-    );
-    checked(out,"Eligibility and exposure remained continuous; no intervening injury, healing or change needs earlier event resolution","actual_continuous",false);
-    out.push_str("<button>Resolve elapsed aura healing</button></form>");
-    for record in &d.class_play.psionics.divine_mind_aura_healing {
-        out.push_str(&format!(
-            "<p>{:?}: {} settled {} through {}, {} one-point intervals. {}</p>",
-            record.aura,
-            escape(&record.target),
-            record.started,
-            record.through,
-            record.points,
-            escape(&record.source)
-        ));
-    }
 }
 
-fn render_perception_and_time_mantle(out: &mut String, id: &str, d: &CharacterDraft) {
-    begin(
-        out,
-        id,
-        d.class_play.revision,
+fn render_ally_perception(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form_defs(
         "divine_mind_ally_perception",
+        "Resolve allied perception check",
+        &[
+            F::Text("Unique perception check event", "event"),
+            F::Text("Allied checking actor ID (not self)", "actor"),
+            F::Num("Actual d20", "die"),
+            F::Num("Complete current modifier before morale adjustment", "modifier"),
+            F::NumVal("Morale already included in modifier", "included_morale", "0"),
+            F::NumVal("Highest other current morale bonus", "other_morale", "0"),
+            F::Num("Actual fixed DC (optional; blank for initiative)", "dc"),
+            F::Text("Actual check and modifier source", "source"),
+            F::Sel("Check", "check_kind", PERCEPTION_CHECKS),
+            F::NumVal(
+                "Time-aura initiative bonus already included (0–2; zero for Listen/Spot)",
+                "included_time_bonus",
+                "0",
+            ),
+            F::Check(
+                "This actual ordinary-sense check and all other modifier circumstances are resolved",
+                "actual_context",
+            ),
+        ],
     );
-    for (label, key, default, kind) in [
-        ("Unique perception check event", "event", "", "text"),
-        ("Allied checking actor ID (not self)", "actor", "", "text"),
-        ("Actual d20", "die", "", "number"),
-        (
-            "Complete current modifier before morale adjustment",
-            "modifier",
-            "",
-            "number",
-        ),
-        (
-            "Morale already included in modifier",
-            "included_morale",
-            "0",
-            "number",
-        ),
-        (
-            "Highest other current morale bonus",
-            "other_morale",
-            "0",
-            "number",
-        ),
-        (
-            "Actual fixed DC (optional; blank for initiative)",
-            "dc",
-            "",
-            "number",
-        ),
-        ("Actual check and modifier source", "source", "", "text"),
-    ] {
-        input(out, label, key, default, kind);
-    }
-    out.push_str("<label>Check<select name=check_kind><option value=initiative>Initiative</option><option value=listen>Listen</option><option value=spot>Spot</option></select></label>");
-    input(
-        out,
-        "Time-aura initiative bonus already included (0–2; zero for Listen/Spot)",
-        "included_time_bonus",
-        "0",
-        "number",
+    ui.status_items(
+        d.class_play
+            .psionics
+            .divine_mind_perception_checks
+            .iter()
+            .map(|(event, result)| {
+                format!(
+                    "{event}: {} {:?}, total {}, DC {:?}, passed {:?}; ordinary sensory failure {}. {}",
+                    result.actor,
+                    result.kind,
+                    result.total,
+                    result.dc,
+                    result.passed,
+                    result.sensory_failure,
+                    result.source
+                )
+            }),
     );
-    checked(
-        out,
-        "This actual ordinary-sense check and all other modifier circumstances are resolved",
-        "actual_context",
-        false,
-    );
-    out.push_str("<button>Resolve allied perception check</button></form>");
-    for (event, result) in &d.class_play.psionics.divine_mind_perception_checks {
-        out.push_str(&format!(
-            "<p>{}: {} {:?}, total {}, DC {:?}, passed {:?}; ordinary sensory failure {}. {}</p>",
-            escape(event),
-            escape(&result.actor),
-            result.kind,
-            result.total,
-            result.dc,
-            result.passed,
-            result.sensory_failure,
-            escape(&result.source)
-        ));
-    }
-    begin(
-        out,
-        id,
-        d.class_play.revision,
+}
+
+fn render_time_mantle(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form_defs(
         "divine_mind_time_save_baseline",
+        "Record Time-aura Reflex provenance",
+        &[
+            F::Text("Registered recipient actor ID", "target"),
+            F::NumVal(
+                "Time aura bonus already included in registered Reflex total (0 or 1)",
+                "included",
+                "0",
+            ),
+            F::Text("Actual complete-save provenance", "source"),
+            F::Check(
+                "This is the contribution in the currently registered complete Reflex total",
+                "actual_total",
+            ),
+        ],
     );
-    input(out, "Registered recipient actor ID", "target", "", "text");
-    input(
-        out,
-        "Time aura bonus already included in registered Reflex total (0 or 1)",
-        "included",
-        "0",
-        "number",
+    ui.form(
+        FormSpec::new(
+            "time_mantle_delay_weapon",
+            "Delay this weapon damage using Time mantle",
+        )
+        .defs(&[
+            F::Text("Current direct incoming weapon hit ID on self", "hit"),
+            F::Text("Actual unsuppressed damaging trigger source", "source"),
+            F::Check(
+                "Actual unsuppressed Time mantle and damaging attack trigger are confirmed",
+                "actual_context",
+            ),
+        ])
+        .footer(
+            "Requires native focus, a tracked immediate action, the unused daily ability, living self and no temporary HP at impact. Resolve the bound hit's original defenses and damage before advancing time.",
+        ),
     );
-    input(out, "Actual complete-save provenance", "source", "", "text");
-    checked(
-        out,
-        "This is the contribution in the currently registered complete Reflex total",
-        "actual_total",
-        false,
-    );
-    out.push_str("<button>Record Time-aura Reflex provenance</button></form>");
-    begin(out, id, d.class_play.revision, "time_mantle_delay_weapon");
-    input(
-        out,
-        "Current direct incoming weapon hit ID on self",
-        "hit",
-        "",
-        "text",
-    );
-    input(
-        out,
-        "Actual unsuppressed damaging trigger source",
-        "source",
-        "",
-        "text",
-    );
-    checked(
-        out,
-        "Actual unsuppressed Time mantle and damaging attack trigger are confirmed",
-        "actual_context",
-        false,
-    );
-    out.push_str("<p>Requires native focus, a tracked immediate action, the unused daily ability, living self and no temporary HP at impact. Resolve the bound hit's original defenses and damage before advancing time.</p><button>Delay this weapon damage using Time mantle</button></form>");
     for (hit, record) in &d.class_play.psionics.time_mantle_damage {
-        if let Some(declaration) = &record.deferred_survival {
-            out.push_str(&format!("<p>Original survival declaration deferred with hit {} from second {}. Source {}. Original order {:?}; renew intact-body evidence and settlement ordering at the deadline. No survival use has been spent by deferring this choice.</p>",escape(hit),declaration.seconds,escape(&declaration.source),declaration.challenge_order));
-        }
-        out.push_str(&format!(
-            "<p>Time delayed hit {}: activated {}, due {}, final damage {:?}, settled {:?}. {}</p>",
-            escape(hit),
-            record.activated,
-            record.due,
-            record.damage,
-            record.resolved,
-            escape(&record.source)
-        ));
-        if let Some(original) = &record.original_attack {
-            out.push_str(&format!("<p>Original attack: {} against {}; registered {:?}. Original Knight {}, lawful {}, Fighting Challenge {}, Test of Mettle {}, prior Mettle reward {}.</p>",escape(&original.attacker),escape(&original.target),original.registered_seconds,original.knight_level,original.lawful_knight,original.fighting_challenge,original.test_of_mettle,original.mettle_reward_used));
-        }
-        if let Some(settlement) = &record.knight_settlement {
-            out.push_str(&format!(
-                "<p>Delayed Knight defeat: HP {} to {}, second {}, eligibility {:?}.</p>",
-                settlement.before, settlement.after, settlement.seconds, settlement.status
-            ));
-            if let Some(context) = &settlement.context {
-                out.push_str(&format!("<p>Settlement eligibility before challenge consequences: Knight {}, lawful {}, Fighting Challenge {}, Test of Mettle {}, prior Mettle reward {}.</p>",context.knight_level,context.lawful_knight,context.fighting_challenge,context.test_of_mettle,context.mettle_reward_used));
-            }
-            if let Some(resolution) = &settlement.resolution {
-                out.push_str(&format!("<p>Resource-only {:?} ruling: uses lost {}, reward {}, second {}; source {}.</p>",resolution.choice,resolution.lost_uses,resolution.gained_use,resolution.seconds,escape(&resolution.source)));
-            } else if settlement.status
-                != pcgen_core::magic::TimeKnightSettlementStatus::MatchingContext
-            {
-                out.push_str("<p>Challenge resource loss/reward remains unresolved. Applied HP damage is already settled and must not be replayed to resolve this source interaction.</p>");
-            }
-            if settlement.status == pcgen_core::magic::TimeKnightSettlementStatus::ChangedContext
-                && settlement.resolution.is_none()
-                && settlement.seconds == d.class_play.scene.encounter.seconds
-            {
-                begin(out, id, d.class_play.revision, "time_knight_reconcile");
-                input(out, "Delayed hit ID", "hit", hit, "text");
-                input(
-                    out,
-                    "Eligibility ruling: impact or settlement",
-                    "choice",
-                    "",
-                    "text",
-                );
-                input(
-                    out,
-                    "Actual source for the timing ruling",
-                    "source",
-                    "",
-                    "text",
-                );
-                checked(
-                    out,
-                    "This timing interpretation was actually adjudicated",
-                    "actual_ruling",
-                    false,
-                );
-                out.push_str("<button>Settle challenge resources only</button></form>");
-            }
-        }
-        if record.damage.is_some() && record.resolved.is_none() {
-            if d.level_in_class("Knight") >= 20
-                && record.due == d.class_play.scene.encounter.seconds
-            {
-                begin(out, id, d.class_play.revision, "loyal_death_time");
-                input(out, "Original delayed hit", "hit", hit, "text");
-                input(
-                    out,
-                    "Actual intact-body survival source",
-                    "source",
-                    "",
-                    "text",
-                );
-                checked(
-                    out,
-                    "Body actually intact at delayed injury",
-                    "body_intact",
-                    false,
-                );
-                out.push_str("<button>Declare Loyal Beyond Death for due damage</button></form>");
-            }
-            begin(out, id, d.class_play.revision, "time_mantle_damage_resolve");
-            out.push_str(&format!(
-                "<input type=hidden name=hit value=\"{}\">",
-                escape(hit)
-            ));
-            out.push_str("<button>Apply due frozen damage once</button></form>");
-        }
+        render_time_mantle_record(ui, d, hit, record);
     }
 }
 
-fn render_knowledge_and_physical_checks(out: &mut String, id: &str, d: &CharacterDraft) {
-    begin(
-        out,
-        id,
-        d.class_play.revision,
+fn render_time_mantle_record(
+    ui: &mut FormCtx,
+    d: &CharacterDraft,
+    hit: &str,
+    record: &pcgen_core::magic::TimeMantleDelayedDamage,
+) {
+    if let Some(declaration) = &record.deferred_survival {
+        ui.p(format!(
+            "Original survival declaration deferred with hit {hit} from second {}. Source {}. Original order {:?}; renew intact-body evidence and settlement ordering at the deadline. No survival use has been spent by deferring this choice.",
+            declaration.seconds, declaration.source, declaration.challenge_order
+        ));
+    }
+    ui.p(format!(
+        "Time delayed hit {hit}: activated {}, due {}, final damage {:?}, settled {:?}. {}",
+        record.activated, record.due, record.damage, record.resolved, record.source
+    ));
+    if let Some(original) = &record.original_attack {
+        ui.p(format!(
+            "Original attack: {} against {}; registered {:?}. Original Knight {}, lawful {}, Fighting Challenge {}, Test of Mettle {}, prior Mettle reward {}.",
+            original.attacker,
+            original.target,
+            original.registered_seconds,
+            original.knight_level,
+            original.lawful_knight,
+            original.fighting_challenge,
+            original.test_of_mettle,
+            original.mettle_reward_used
+        ));
+    }
+    if let Some(settlement) = &record.knight_settlement {
+        ui.p(format!(
+            "Delayed Knight defeat: HP {} to {}, second {}, eligibility {:?}.",
+            settlement.before, settlement.after, settlement.seconds, settlement.status
+        ));
+        if let Some(context) = &settlement.context {
+            ui.p(format!(
+                "Settlement eligibility before challenge consequences: Knight {}, lawful {}, Fighting Challenge {}, Test of Mettle {}, prior Mettle reward {}.",
+                context.knight_level,
+                context.lawful_knight,
+                context.fighting_challenge,
+                context.test_of_mettle,
+                context.mettle_reward_used
+            ));
+        }
+        if let Some(resolution) = &settlement.resolution {
+            ui.p(format!(
+                "Resource-only {:?} ruling: uses lost {}, reward {}, second {}; source {}.",
+                resolution.choice,
+                resolution.lost_uses,
+                resolution.gained_use,
+                resolution.seconds,
+                resolution.source
+            ));
+        } else if settlement.status
+            != pcgen_core::magic::TimeKnightSettlementStatus::MatchingContext
+        {
+            ui.p(
+                "Challenge resource loss/reward remains unresolved. Applied HP damage is already settled and must not be replayed to resolve this source interaction.",
+            );
+        }
+        if settlement.status == pcgen_core::magic::TimeKnightSettlementStatus::ChangedContext
+            && settlement.resolution.is_none()
+            && settlement.seconds == d.class_play.scene.encounter.seconds
+        {
+            ui.form(
+                FormSpec::new("time_knight_reconcile", "Settle challenge resources only")
+                    .text("Delayed hit ID", "hit", hit)
+                    .defs(&[
+                        F::Text("Eligibility ruling: impact or settlement", "choice"),
+                        F::Text("Actual source for the timing ruling", "source"),
+                        F::Check(
+                            "This timing interpretation was actually adjudicated",
+                            "actual_ruling",
+                        ),
+                    ]),
+            );
+        }
+    }
+    if record.damage.is_some() && record.resolved.is_none() {
+        if d.level_in_class("Knight") >= 20 && record.due == d.class_play.scene.encounter.seconds {
+            ui.form(
+                FormSpec::new(
+                    "loyal_death_time",
+                    "Declare Loyal Beyond Death for due damage",
+                )
+                .text("Original delayed hit", "hit", hit)
+                .defs(&[
+                    F::Text("Actual intact-body survival source", "source"),
+                    F::Check("Body actually intact at delayed injury", "body_intact"),
+                ]),
+            );
+        }
+        ui.action_hidden(
+            "time_mantle_damage_resolve",
+            "Apply due frozen damage once",
+            &[("hit", hit)],
+        );
+    }
+}
+
+fn render_alignment_resistance_and_knowledge(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form_defs(
         "divine_mind_source_alignment",
+        "Record source alignment for Law/Chaos saves",
+        &[
+            F::Text("Actual source creature actor ID (not self)", "actor"),
+            F::Text("Actual source creature alignment", "alignment"),
+            F::Text("Alignment evidence", "source"),
+            F::Check(
+                "This is the actual source creature's current alignment",
+                "actual",
+            ),
+        ],
     );
-    input(
-        out,
-        "Actual source creature actor ID (not self)",
-        "actor",
-        "",
-        "text",
-    );
-    input(
-        out,
-        "Actual source creature alignment",
-        "alignment",
-        "",
-        "text",
-    );
-    input(out, "Alignment evidence", "source", "", "text");
-    checked(
-        out,
-        "This is the actual source creature's current alignment",
-        "actual",
-        false,
-    );
-    out.push_str("<button>Record source alignment for Law/Chaos saves</button></form>");
-    begin(
-        out,
-        id,
-        d.class_play.revision,
+    ui.form_defs(
         "divine_mind_resistance_baseline",
+        "Record included resistance components",
+        &[
+            F::Text("Recipient actor ID", "target"),
+            F::NumVal("Resistance already included in Fortitude", "fortitude", "0"),
+            F::NumVal("Resistance already included in Reflex", "reflex", "0"),
+            F::NumVal("Resistance already included in Will", "will", "0"),
+            F::Text("Actual complete-save resistance provenance", "source"),
+            F::Check(
+                "Entered complete saves exclude conditional Law/Chaos aura bonuses",
+                "conditional_excluded",
+            ),
+        ],
     );
-    input(out, "Recipient actor ID", "target", "", "text");
-    for (label, key) in [
-        ("Resistance already included in Fortitude", "fortitude"),
-        ("Resistance already included in Reflex", "reflex"),
-        ("Resistance already included in Will", "will"),
-    ] {
-        input(out, label, key, "0", "number");
-    }
-    input(
-        out,
-        "Actual complete-save resistance provenance",
-        "source",
-        "",
-        "text",
+    ui.form(
+        FormSpec::new("divine_mind_knowledge", "Resolve Knowledge question")
+            .defs(&[
+                F::Text("Stable actual lore-question identity", "question"),
+                F::TextVal("Checking actor ID (self or ally)", "actor", "self"),
+                F::Text("Native Knowledge subskill name", "skill"),
+                F::Num("Actual d20", "die"),
+                F::NumVal("Actual question DC", "dc", "10"),
+                F::NumVal(
+                    "Ally's actual skill ranks (self uses native ranks)",
+                    "actual_ranks",
+                    "0",
+                ),
+                F::NumVal(
+                    "Ally's complete modifier (self uses native calculation)",
+                    "modifier",
+                    "0",
+                ),
+                F::NumVal(
+                    "This Knowledge aura already included in ally modifier",
+                    "included_aura",
+                    "0",
+                ),
+                F::Text("Question, DC and actual modifier provenance", "source"),
+                F::Check(
+                    "Spend self Knowledge mantle focus for +5 on this one check (loses focused training)",
+                    "spend_knowledge_focus",
+                ),
+            ])
+            .custom(crate::fate_granted_forms::knowledge_choice)
+            .check(
+                "Question identity, DC, actual ally ranks/modifiers and ordinary check circumstances are confirmed",
+                "actual_context",
+            )
+            .footer(
+                "Untrained checks cannot attempt DC above 10 unless self retains the focused Knowledge mantle training grant. Spending focus removes that training benefit; the +5 does not grant ranks. The aura alone does not grant training. A recorded question cannot be retried by the same creature in the same field; use stable actual question identities.",
+            ),
     );
-    checked(
-        out,
-        "Entered complete saves exclude conditional Law/Chaos aura bonuses",
-        "conditional_excluded",
-        false,
+    ui.status_items(
+        d.class_play
+            .psionics
+            .divine_mind_knowledge_checks
+            .values()
+            .map(|result| {
+                format!(
+                    "{}: {} {}, total {} vs DC {}, passed {}. {}",
+                    result.question,
+                    result.actor,
+                    result.skill,
+                    result.total,
+                    result.dc,
+                    result.passed,
+                    result.source
+                )
+            }),
     );
-    out.push_str("<button>Record included resistance components</button></form>");
-    begin(out, id, d.class_play.revision, "divine_mind_knowledge");
-    for (label, key, default, kind) in [
-        (
-            "Stable actual lore-question identity",
-            "question",
-            "",
-            "text",
-        ),
-        ("Checking actor ID (self or ally)", "actor", "self", "text"),
-        ("Native Knowledge subskill name", "skill", "", "text"),
-        ("Actual d20", "die", "", "number"),
-        ("Actual question DC", "dc", "10", "number"),
-        (
-            "Ally's actual skill ranks (self uses native ranks)",
-            "actual_ranks",
-            "0",
-            "number",
-        ),
-        (
-            "Ally's complete modifier (self uses native calculation)",
-            "modifier",
-            "0",
-            "number",
-        ),
-        (
-            "This Knowledge aura already included in ally modifier",
-            "included_aura",
-            "0",
-            "number",
-        ),
-        (
-            "Question, DC and actual modifier provenance",
-            "source",
-            "",
-            "text",
-        ),
-    ] {
-        input(out, label, key, default, kind);
-    }
-    checked(
-        out,
-        "Spend self Knowledge mantle focus for +5 on this one check (loses focused training)",
-        "spend_knowledge_focus",
-        false,
-    );
-    crate::fate_granted_forms::knowledge_choice(out);
-    checked(out,"Question identity, DC, actual ally ranks/modifiers and ordinary check circumstances are confirmed","actual_context",false);
-    out.push_str("<p>Untrained checks cannot attempt DC above 10 unless self retains the focused Knowledge mantle training grant. Spending focus removes that training benefit; the +5 does not grant ranks. The aura alone does not grant training. A recorded question cannot be retried by the same creature in the same field; use stable actual question identities.</p><button>Resolve Knowledge question</button></form>");
-    for result in d.class_play.psionics.divine_mind_knowledge_checks.values() {
-        out.push_str(&format!(
-            "<p>{}: {} {}, total {} vs DC {}, passed {}. {}</p>",
-            escape(&result.question),
-            escape(&result.actor),
-            escape(&result.skill),
-            result.total,
-            result.dc,
-            result.passed,
-            escape(&result.source)
-        ));
-    }
-    begin(
-        out,
-        id,
-        d.class_play.revision,
-        "divine_mind_deception_feint",
-    );
-    input(
-        out,
-        "Feint action: standard, move or swift (blank uses fastest granted)",
-        "feint_action",
-        "",
-        "text",
-    );
-    input(out, "Target actor ID", "target", "", "text");
-    input(out, "Bluff d20", "die", "", "number");
-    input(out, "Target Sense Motive d20", "opposed_die", "", "number");
-    checked(
-        out,
-        "Spend native psionic focus to feint as a move action",
-        "spend_focus",
-        false,
-    );
-    input(out, "Actual feint context source", "source", "", "text");
-    checked(
-        out,
-        "Actual target defenses, skill circumstances and action availability are established",
-        "actual_context",
-        false,
-    );
-    out.push_str("<button>Resolve Deception-aura feint</button></form>");
-    begin(out, id, d.class_play.revision, "physical_power_check");
-    for (label, key, default, kind) in [
-        ("Unique actual opposed event", "event", "", "text"),
-        ("Checking actor ID", "actor", "self", "text"),
-        ("Opponent actor ID", "opponent", "", "text"),
-        ("Actual d20", "die", "", "number"),
-        ("Opponent d20", "opposed_die", "", "number"),
-        ("Complete check modifier", "modifier", "0", "number"),
-        (
-            "Complete opponent modifier",
-            "opposing_modifier",
-            "0",
-            "number",
-        ),
-        (
-            "Physical Power already included",
-            "included_aura",
-            "0",
-            "number",
-        ),
-        (
-            "Actual Strength score (opposed Strength ties)",
-            "strength",
-            "10",
-            "number",
-        ),
-        (
-            "Opponent Strength score",
-            "opposing_strength",
-            "10",
-            "number",
-        ),
-        ("Actual check and physical context", "source", "", "text"),
-    ] {
-        input(out, label, key, default, kind);
-    }
-    checked(
-        out,
-        "This is an opposed Strength check to resist a bull rush",
-        "resist_bull_rush",
-        false,
-    );
-    input(
-        out,
-        "Elements earth bonus already included (0 or 4)",
-        "included_earth",
-        "0",
-        "number",
-    );
-    checked(
-        out,
-        "Use Escape Artist against grapple (not a grapple/Strength check)",
-        "escape_artist",
-        false,
-    );
-    checked(
-        out,
-        "Spend self Freedom mantle focus on this actual grapple resistance/escape roll",
-        "spend_freedom_focus",
-        false,
-    );
-    out.push_str("<label>Freedom source (focus expenditure only)<select name=freedom_class><option value=\"\">Use the sole acquired source</option><option value=Ardent>Ardent</option><option value=\"Divine Mind\">Divine Mind</option></select></label>");
-    checked(out,"Spend self's standard action to break a pin sourced to the opponent actor ID; success still leaves self grappling","execute_pin_escape",false);
-    out.push_str("<p>Native pin escape derives self's Escape Artist total from the character, including armor check penalty and current Freedom once. The entered own modifier and included Freedom are used only in check-only mode. The opponent's complete grapple modifier still requires actual source evidence.</p>");
-    checked(
-        out,
-        "This check resists or escapes a grapple",
-        "resist_or_escape",
-        false,
-    );
-    input(
-        out,
-        "Freedom bonus already included (grapple resistance/escape or Escape Artist)",
-        "included_freedom",
-        "0",
-        "number",
-    );
-    checked(
-        out,
-        "This is a grapple check (otherwise opposed Strength)",
-        "grapple",
-        false,
-    );
-    checked(
-        out,
-        "Physical prerequisites, action availability and current complete modifiers are resolved",
-        "actual_context",
-        false,
-    );
-    out.push_str("<button>Resolve opposed Physical Power check</button></form>");
 }
 
-fn render_mindlink_death_planar(out: &mut String, id: &str, d: &CharacterDraft) {
-    begin(out, id, d.class_play.revision, "aura_mindlink_exchange");
-    for (label, key) in [
-        ("Unique in-game exchange ID", "event"),
-        ("Sender actor ID", "sender"),
-        ("Recipient actor ID", "recipient"),
-        ("Actual in-game telepathic message", "message"),
-        ("Actual exchange source", "source"),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    checked(
-        out,
-        "This communication actually occurs between the in-game participants",
-        "actual_exchange",
-        false,
+fn render_deception_and_physical_checks(ui: &mut FormCtx) {
+    ui.form_defs(
+        "divine_mind_deception_feint",
+        "Resolve Deception-aura feint",
+        &[
+            F::Text(
+                "Feint action: standard, move or swift (blank uses fastest granted)",
+                "feint_action",
+            ),
+            F::Text("Target actor ID", "target"),
+            F::Num("Bluff d20", "die"),
+            F::Num("Target Sense Motive d20", "opposed_die"),
+            F::Check(
+                "Spend native psionic focus to feint as a move action",
+                "spend_focus",
+            ),
+            F::Text("Actual feint context source", "source"),
+            F::Check(
+                "Actual target defenses, skill circumstances and action availability are established",
+                "actual_context",
+            ),
+        ],
     );
-    out.push_str("<button>Record in-game mindlink exchange</button></form>");
-    for (event, exchange) in &d.class_play.psionics.aura_mindlink_exchanges {
-        out.push_str(&format!(
-            "<p>{}: {} to {} at {}: {}. {}</p>",
-            escape(event),
-            escape(&exchange.sender),
-            escape(&exchange.recipient),
-            exchange.seconds,
-            escape(&exchange.message),
-            escape(&exchange.source)
-        ));
-    }
-    begin(out, id, d.class_play.revision, "death_aura_observe");
-    for (label, key) in [
-        ("Unique actual observation", "event"),
-        ("Observer actor ID", "observer"),
-        ("Known target creature actor ID", "target"),
-        ("Actual observation and underlying body/HP source", "source"),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    checked(
-        out,
-        "This is an actual known registered target; observation circumstances are established",
-        "actual_target",
-        false,
+    ui.form_defs(
+        "physical_power_check",
+        "Resolve opposed Physical Power check",
+        &[
+            F::Text("Unique actual opposed event", "event"),
+            F::TextVal("Checking actor ID", "actor", "self"),
+            F::Text("Opponent actor ID", "opponent"),
+            F::Num("Actual d20", "die"),
+            F::Num("Opponent d20", "opposed_die"),
+            F::NumVal("Complete check modifier", "modifier", "0"),
+            F::NumVal("Complete opponent modifier", "opposing_modifier", "0"),
+            F::NumVal("Physical Power already included", "included_aura", "0"),
+            F::NumVal(
+                "Actual Strength score (opposed Strength ties)",
+                "strength",
+                "10",
+            ),
+            F::NumVal("Opponent Strength score", "opposing_strength", "10"),
+            F::Text("Actual check and physical context", "source"),
+            F::Check(
+                "This is an opposed Strength check to resist a bull rush",
+                "resist_bull_rush",
+            ),
+            F::NumVal(
+                "Elements earth bonus already included (0 or 4)",
+                "included_earth",
+                "0",
+            ),
+            F::Check(
+                "Use Escape Artist against grapple (not a grapple/Strength check)",
+                "escape_artist",
+            ),
+            F::Check(
+                "Spend self Freedom mantle focus on this actual grapple resistance/escape roll",
+                "spend_freedom_focus",
+            ),
+            F::Sel(
+                "Freedom source (focus expenditure only)",
+                "freedom_class",
+                MANTLE_CLASSES,
+            ),
+            F::Check(
+                "Spend self's standard action to break a pin sourced to the opponent actor ID; success still leaves self grappling",
+                "execute_pin_escape",
+            ),
+            F::Note(
+                "Native pin escape derives self's Escape Artist total from the character, including armor check penalty and current Freedom once. The entered own modifier and included Freedom are used only in check-only mode. The opponent's complete grapple modifier still requires actual source evidence.",
+            ),
+            F::Check("This check resists or escapes a grapple", "resist_or_escape"),
+            F::NumVal(
+                "Freedom bonus already included (grapple resistance/escape or Escape Artist)",
+                "included_freedom",
+                "0",
+            ),
+            F::Check(
+                "This is a grapple check (otherwise opposed Strength)",
+                "grapple",
+            ),
+            F::Check(
+                "Physical prerequisites, action availability and current complete modifiers are resolved",
+                "actual_context",
+            ),
+        ],
     );
-    out.push_str("<button>Observe creature state through Death aura</button></form>");
-    for (event, result) in &d.class_play.psionics.death_aura_observations {
-        out.push_str(&format!(
-            "<p>{}: {} observes {} at {}: {}. {}</p>",
-            escape(event),
-            escape(&result.observer),
-            escape(&result.target),
-            result.seconds,
-            escape(&result.condition),
-            escape(&result.source)
-        ));
-    }
-    begin(out, id, d.class_play.revision, "planar_aura_pinpoint");
-    input(out, "Unique actual scan event", "event", "", "text");
-    input(out, "Actual creature actor ID", "target", "", "text");
-    input(out, "Actual creature and scan source", "source", "", "text");
-    checked(
-        out,
-        "This is an actual registered creature in the scene",
-        "actual_creature",
-        false,
+}
+
+fn render_mindlink_death_planar(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form_defs(
+        "aura_mindlink_exchange",
+        "Record in-game mindlink exchange",
+        &[
+            F::Text("Unique in-game exchange ID", "event"),
+            F::Text("Sender actor ID", "sender"),
+            F::Text("Recipient actor ID", "recipient"),
+            F::Text("Actual in-game telepathic message", "message"),
+            F::Text("Actual exchange source", "source"),
+            F::Check(
+                "This communication actually occurs between the in-game participants",
+                "actual_exchange",
+            ),
+        ],
     );
-    out.push_str("<button>Pinpoint outsider or extraplanar creature</button></form>");
-    for (event, result) in &d.class_play.psionics.planar_aura_locations {
-        out.push_str(&format!(
-            "<p>{}: {} at ({}, {}) at second {}. {}</p>",
-            escape(event),
-            escape(&result.target),
-            result.x,
-            result.y,
-            result.seconds,
-            escape(&result.source)
-        ));
-    }
+    ui.status_items(d.class_play.psionics.aura_mindlink_exchanges.iter().map(
+        |(event, exchange)| {
+            format!(
+                "{event}: {} to {} at {}: {}. {}",
+                exchange.sender,
+                exchange.recipient,
+                exchange.seconds,
+                exchange.message,
+                exchange.source
+            )
+        },
+    ));
+    ui.form_defs(
+        "death_aura_observe",
+        "Observe creature state through Death aura",
+        &[
+            F::Text("Unique actual observation", "event"),
+            F::Text("Observer actor ID", "observer"),
+            F::Text("Known target creature actor ID", "target"),
+            F::Text("Actual observation and underlying body/HP source", "source"),
+            F::Check(
+                "This is an actual known registered target; observation circumstances are established",
+                "actual_target",
+            ),
+        ],
+    );
+    ui.status_items(
+        d.class_play
+            .psionics
+            .death_aura_observations
+            .iter()
+            .map(|(event, result)| {
+                format!(
+                    "{event}: {} observes {} at {}: {}. {}",
+                    result.observer, result.target, result.seconds, result.condition, result.source
+                )
+            }),
+    );
+    ui.form_defs(
+        "planar_aura_pinpoint",
+        "Pinpoint outsider or extraplanar creature",
+        &[
+            F::Text("Unique actual scan event", "event"),
+            F::Text("Actual creature actor ID", "target"),
+            F::Text("Actual creature and scan source", "source"),
+            F::Check(
+                "This is an actual registered creature in the scene",
+                "actual_creature",
+            ),
+        ],
+    );
+    ui.status_items(
+        d.class_play
+            .psionics
+            .planar_aura_locations
+            .iter()
+            .map(|(event, result)| {
+                format!(
+                    "{event}: {} at ({}, {}) at second {}. {}",
+                    result.target, result.x, result.y, result.seconds, result.source
+                )
+            }),
+    );
 }

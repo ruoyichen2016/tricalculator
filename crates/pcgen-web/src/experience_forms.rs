@@ -1,83 +1,74 @@
 //! English source-bound actual experience accounting controls.
-use super::forms::{begin, checked, input, number, value};
+use super::{
+    form_spec::{FieldDef as F, FormCtx},
+    forms::{number, value},
+};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    out.push_str("<details><summary>Actual XP balance and paid costs</summary><p>Use actual current XP and effective character level including racial Hit Dice and level adjustment. Per-class or gestalt lane gains are not a current balance. These records grant no level or resource refresh.</p>");
-    if let Some(ledger) = &d.class_play.scene.experience {
-        out.push_str(&format!("<p>Current XP {}; actual ECL {}; character levels {}; actual HD {}. Recorded costs survive rest and page reload.</p>",ledger.balance,ledger.effective_level,ledger.character_levels,ledger.hit_dice));
-        begin(out, id, d.class_play.revision, "native_xp_change");
-        input(out, "Unique actual XP event", "event", "", "text");
-        input(out, "Positive actual XP amount", "amount", "", "number");
-        checked(
-            out,
-            "This is an actual XP gain (uncheck for an actual cost)",
-            "gain",
-            false,
-        );
-        input(
-            out,
-            "Actual gain/cost source evidence",
-            "source",
-            "",
-            "text",
-        );
-        checked(
-            out,
-            "This XP event actually occurred",
-            "actual_event",
-            false,
-        );
-        out.push_str("<button>Record actual XP event once</button></form>");
-        begin(out, id, d.class_play.revision, "native_xp_rebind");
-        input(
-            out,
-            "Actual current effective character level",
-            "effective_level",
-            "",
-            "number",
-        );
-        input(
-            out,
-            "Actual level/HD/race/source evidence",
-            "source",
-            "",
-            "text",
-        );
-        checked(
-            out,
-            "This is the actual current ECL including adjustment",
-            "actual_event",
-            false,
-        );
-        out.push_str("<button>Rebind current level facts without changing XP</button></form>");
-    } else {
-        begin(out, id, d.class_play.revision, "native_xp_initialize");
-        input(out, "Actual current XP balance", "balance", "", "number");
-        input(
-            out,
-            "Actual effective character level including adjustment",
-            "effective_level",
-            "",
-            "number",
-        );
-        input(
-            out,
-            "Actual current balance and ECL evidence",
-            "source",
-            "",
-            "text",
-        );
-        checked(
-            out,
-            "These are actual current facts, not an XP award",
-            "actual_event",
-            false,
-        );
-        out.push_str("<button>Initialize actual XP once</button></form>");
-    }
-    out.push_str("<p>Level-draining XP loss and automatic ECL derivation remain unfinished. Favored of the Spirits pays through this ledger; its exceptional source/trigger paths remain partial. Do not re-enter a native cost as an external cost.</p></details>");
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.details_wrap(
+        "Actual XP balance and paid costs",
+        "Use actual current XP and effective character level including racial Hit Dice and level adjustment. Per-class or gestalt lane gains are not a current balance. These records grant no level or resource refresh.",
+        "Level-draining XP loss and automatic ECL derivation remain unfinished. Favored of the Spirits pays through this ledger; its exceptional source/trigger paths remain partial. Do not re-enter a native cost as an external cost.",
+        |ui| {
+            if let Some(ledger) = &d.class_play.scene.experience {
+                ui.p(format!(
+                    "Current XP {}; actual ECL {}; character levels {}; actual HD {}. Recorded costs survive rest and page reload.",
+                    ledger.balance,
+                    ledger.effective_level,
+                    ledger.character_levels,
+                    ledger.hit_dice
+                ));
+                ui.form_defs(
+                    "native_xp_change",
+                    "Record actual XP event once",
+                    &[
+                        F::Text("Unique actual XP event", "event"),
+                        F::Num("Positive actual XP amount", "amount"),
+                        F::Check(
+                            "This is an actual XP gain (uncheck for an actual cost)",
+                            "gain",
+                        ),
+                        F::Text("Actual gain/cost source evidence", "source"),
+                        F::Check("This XP event actually occurred", "actual_event"),
+                    ],
+                );
+                ui.form_defs(
+                    "native_xp_rebind",
+                    "Rebind current level facts without changing XP",
+                    &[
+                        F::Num("Actual current effective character level", "effective_level"),
+                        F::Text("Actual level/HD/race/source evidence", "source"),
+                        F::Check(
+                            "This is the actual current ECL including adjustment",
+                            "actual_event",
+                        ),
+                    ],
+                );
+            } else {
+                ui.form_defs(
+                    "native_xp_initialize",
+                    "Initialize actual XP once",
+                    &[
+                        F::Num("Actual current XP balance", "balance"),
+                        F::Num(
+                            "Actual effective character level including adjustment",
+                            "effective_level",
+                        ),
+                        F::Text("Actual current balance and ECL evidence", "source"),
+                        F::Check(
+                            "These are actual current facts, not an XP award",
+                            "actual_event",
+                        ),
+                    ],
+                );
+            }
+        },
+    );
 }
+
 pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,

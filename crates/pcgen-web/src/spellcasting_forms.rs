@@ -1,9 +1,19 @@
-//! Casting-track-first ordinary forms. No browser-side rules or caller-owned resource balances.
+//! Casting-track-first ordinary forms with server-side pagination and domain-granular notices.
+//! No browser-side rules or caller-owned resource balances.
+
+use super::form_spec::{
+    DetailsSpec, FieldBuilder, FormSpec, InputSpec, SectionSpec, SelectGroup, SelectOption,
+    SubmitSpec, TableSpec,
+};
 use super::ui::{escape, url};
 use super::*;
 use axum::Form;
 use pcgen_core::magic::*;
+use pcgen_engine::magic::AccessibleSpell;
+use pcgen_engine::snapshot::SnapshotDomain;
 use std::{collections::BTreeMap, fmt::Write};
+
+const DEFAULT_SPELLS_PER_PAGE: usize = 25;
 
 #[derive(Default, Deserialize)]
 pub(super) struct Selection {
@@ -14,7 +24,540 @@ pub(super) struct Selection {
     #[serde(default)]
     spell: String,
     #[serde(default)]
+    q: String,
+    #[serde(default)]
+    page: Option<usize>,
+    #[serde(default)]
+    per_page: Option<usize>,
+    #[serde(default)]
     flash: Option<u64>,
+}
+
+fn per_page_options(selected: usize) -> Vec<SelectOption> {
+    let mut sizes = vec![10, 25, 50, 100];
+    if !sizes.contains(&selected) {
+        sizes.push(selected);
+        sizes.sort_unstable();
+    }
+    sizes
+        .into_iter()
+        .map(|n| SelectOption::new(n.to_string(), format!("{n} / page")).selected(n == selected))
+        .collect()
+}
+
+fn render_track_selector_section(
+    out: &mut String,
+    q: &Selection,
+    d: &CharacterDraft,
+    e: &Engine,
+    s: &pcgen_engine::CharacterSnapshot,
+    track: &str,
+    list: &[AccessibleSpell],
+) {
+    let spell_ok = s.is_domain_available(SnapshotDomain::Spellcasting);
+    let _ = write!(
+        out,
+        "<section id=\"track-select\"><h2>{}</h2><p><a href=\"/build?id={}\">Review acquisition qualifications</a>. This page validates the operation, not the complete build.</p>",
+        escape(&d.name),
+        url(&q.id),
+    );
+    if !spell_ok {
+        ui::domain_warning_banner(
+            out,
+            SnapshotDomain::Spellcasting,
+            &s.domain_validity(SnapshotDomain::Spellcasting),
+        );
+    } else if !s.is_available() {
+        ui::partial_domain_summary(out, s);
+    }
+
+    let track_options: Vec<SelectOption> = d
+        .class_levels()
+        .into_iter()
+        .filter(|c| {
+            e.pack()
+                .classes
+                .get(&c.class_id)
+                .is_some_and(|def| def.spellcasting_ability.is_some())
+        })
+        .map(|c| SelectOption::same(&c.class_id).selected(c.class_id == track))
+        .collect();
+
+    let mut by_level: BTreeMap<u32, Vec<&AccessibleSpell>> = BTreeMap::new();
+    for sp in list.iter().filter(|sp| sp.known && !sp.prohibited) {
+        by_level.entry(sp.level).or_default().push(sp);
+    }
+    let spell_groups: Vec<SelectGroup> = by_level
+        .iter()
+        .map(|(lvl, group)| {
+            SelectGroup::new(
+                format!("Level {lvl} ({})", group.len()),
+                group.iter().map(|sp| {
+                    SelectOption::new(&sp.spell, format!("{} · {:?}", sp.spell, sp.power))
+                        .selected(sp.spell == q.spell)
+                }),
+            )
+        })
+        .collect();
+
+    out.push_str("<div class=\"grid\">");
+    FormSpec::plain_get("/spellcasting", "Open casting track")
+        .hidden("id", &q.id)
+        .select("Casting track", "track", track_options)
+        .render_plain(out);
+    FormSpec::plain_get("/spellcasting#cast-options", "Open spell")
+        .hidden("id", &q.id)
+        .hidden("track", track)
+        .grouped_select(
+            "Known spell",
+            "spell",
+            [SelectOption::new("", "Choose a spell")],
+            spell_groups,
+            [],
+        )
+        .render_plain(out);
+    out.push_str("</div>");
+
+    let cl = if spell_ok {
+        s.caster_levels
+            .get(track)
+            .map(ToString::to_string)
+            .unwrap_or_else(|| "—".into())
+    } else {
+        "Unavailable".into()
+    };
+    let known_count = list.iter().filter(|sp| sp.known && !sp.prohibited).count();
+    let preps: Vec<_> = d
+        .preparations
+        .iter()
+        .filter(|p| {
+            p.class_id
+                .as_deref()
+                .is_some_and(|c| c.eq_ignore_ascii_case(track))
+                && p.times_memorized > 0
+        })
+        .collect();
+    let preps_note = if preps.is_empty() {
+        "None recorded".to_string()
+    } else {
+        preps
+            .iter()
+            .map(|p| format!("{} ×{}", p.name, p.times_memorized))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let _ = write!(
+        out,
+        "<div class=\"combat-strip\"><div class=\"combat-cell\"><span>Active Track</span><strong>{}</strong><small class=\"muted\">Caster level {}</small></div><div class=\"combat-cell\"><span>Known &amp; Accessible</span><strong>{} spells</strong><small class=\"muted\">{} total on list</small></div><div class=\"combat-cell\"><span>Daily Preparations</span><strong>{} entries</strong><small class=\"muted\">{}</small></div></div>",
+        escape(track),
+        escape(&cl),
+        known_count,
+        list.len(),
+        preps.len(),
+        escape(&preps_note)
+    );
+    if let Some(spent) = d
+        .class_play
+        .scene
+        .resources
+        .slots_spent
+        .get(track)
+        .filter(|m| !m.is_empty())
+    {
+        let spent_summary = spent
+            .iter()
+            .map(|(lvl, cnt)| format!("L{lvl}: {cnt} spent"))
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let _ = write!(
+            out,
+            "<p class=\"muted\"><strong>Slots spent today ({}):</strong> {}</p>",
+            escape(track),
+            escape(&spent_summary)
+        );
+    }
+    out.push_str("</section>");
+}
+
+fn render_cleric_domain_prep(
+    out: &mut String,
+    q: &Selection,
+    d: &CharacterDraft,
+    e: &Engine,
+    track: &str,
+) {
+    if !track.eq_ignore_ascii_case("Cleric") {
+        return;
+    }
+    match e.cleric_domain_preparation_options(d) {
+        Ok(options) if !options.is_empty() => {
+            let select_opts = options.into_iter().map(|opt| {
+                SelectOption::new(
+                    &opt.spell,
+                    format!("{} · level {} · {}", opt.spell, opt.level, opt.source),
+                )
+            });
+            SectionSpec::new("domain-prep", "Additional domain preparation")
+                .intro("Preparation candidates only. Record ordinary preparations and their origins first. Selecting a domain-only spell here does not add it to ordinary spells known.")
+                .render(out, |out| {
+                    FormSpec::plain(
+                        "/spellcasting",
+                        vec![SubmitSpec::named(
+                            "op",
+                            "prepare_domain",
+                            "Prepare one additional domain copy",
+                        )],
+                    )
+                    .hidden("id", &q.id)
+                    .hidden("track", track)
+                    .hidden("revision", d.class_play.revision.to_string())
+                    .select("Domain preparation", "spell", select_opts)
+                    .text(
+                        "Actual preparation and prayer source",
+                        "domain_preparation_source",
+                        "",
+                    )
+                    .check(
+                        "Actual preparation conditions completed",
+                        "actual_domain_preparation",
+                    )
+                    .render_plain(out);
+                });
+        }
+        Err(error) => {
+            let _ = write!(
+                out,
+                "<p>Domain preparation unavailable: {}</p>",
+                escape(&error)
+            );
+        }
+        _ => {}
+    }
+}
+
+fn render_cast_plan_section(out: &mut String, p: &pcgen_engine::execution::CastPlan) {
+    let r = &p.resolution;
+    SectionSpec::new("result", "Operation result").render(out, |out| {
+        out.push_str("<dl class=\"resolution-grid\">");
+        for (label, value) in [
+            ("Spell type", format!("{:?}", r.power)),
+            ("Effective level", r.effective_level.to_string()),
+            (
+                "Slot paid",
+                format!("{} × level {}", r.paid_slots, r.paid_slot_level),
+            ),
+            ("Caster level", r.caster_level.to_string()),
+            ("Save DC", r.save_dc.to_string()),
+            ("Range", format!("{:?}", r.range)),
+            ("Action", r.casting_time_note.clone()),
+            ("Turning", r.turning_cost.to_string()),
+        ] {
+            let _ = write!(
+                out,
+                "<div><dt>{label}</dt><dd>{}</dd></div>",
+                escape(&value)
+            );
+        }
+        out.push_str("</dl><ol>");
+        for step in &p.steps {
+            let _ = write!(
+                out,
+                "<li><strong>{}</strong>: <span class=\"decision {:?}\">{}</span> {}</li>",
+                escape(&step.subject),
+                step.status,
+                step.status.label(),
+                escape(&step.explanation)
+            );
+        }
+        out.push_str("</ol>");
+    });
+}
+
+fn render_cast_options_section(
+    out: &mut String,
+    q: &Selection,
+    d: &CharacterDraft,
+    e: &Engine,
+    track: &str,
+    selected: &AccessibleSpell,
+) {
+    let is_prepared = e
+        .pack()
+        .classes
+        .get(track)
+        .is_some_and(|c| c.casting_type == pcgen_core::CastingType::Prepared);
+    let is_cleric = track.eq_ignore_ascii_case("Cleric");
+    let mut metamagic_checks: Vec<(String, String)> = Vec::new();
+    let mut available_rules = Vec::new();
+    let state_eff = e.apply_effects(d);
+    for entity in &e.pack().entities {
+        if let Some(rule) = entity.metadata.spell_rule {
+            if (pcgen_engine::effects::ability_matches_draft(e.pack(), d, entity)
+                || state_eff.active_abilities.contains(&entity.id.key))
+                && !matches!(
+                    rule,
+                    SpellRule::Heighten
+                        | SpellRule::Earth
+                        | SpellRule::Versatile
+                        | SpellRule::DivineMetamagic
+                )
+                && !available_rules.contains(&rule)
+            {
+                if let Some(meta_name) = serde_json::to_value(rule)
+                    .ok()
+                    .and_then(|v| v.as_str().map(str::to_owned))
+                {
+                    available_rules.push(rule);
+                    metamagic_checks.push((entity.name.clone(), format!("meta:{meta_name}")));
+                }
+            }
+        }
+    }
+    let has_sanctum = available_rules.contains(&SpellRule::Sanctum);
+    let has_spellguard = d.level_in_class("Spellguard of Silverymoon") >= 4;
+    let has_war_weaver = d.level_in_class("War Weaver") >= 1;
+    let has_quiescent = d.level_in_class("War Weaver") >= 2;
+
+    let selected_html = format!(
+        "<p>Selected: <strong>{}</strong> (Base level {}, {:?}, source: {})</p>",
+        escape(&selected.spell),
+        selected.level,
+        selected.power,
+        escape(&selected.source_list)
+    );
+
+    SectionSpec::new("cast-options", "Cast & prepare").render(out, |out| {
+        FormSpec::plain(
+            "/spellcasting",
+            vec![
+                SubmitSpec::named("op", "preview", "Preview operation").class("btn-secondary"),
+                SubmitSpec::named("op", "commit", "Cast & spend resources"),
+            ],
+        )
+        .hidden("id", &q.id)
+        .hidden("track", track)
+        .hidden("spell", &selected.spell)
+        .hidden("revision", d.class_play.revision.to_string())
+        .raw_html(selected_html)
+        .when(is_prepared, |f| {
+            f.fieldset("Daily preparation", |fs| {
+                fs.number(
+                    "Ordinary prepared copies (before daily expenditure)",
+                    "copies",
+                    "1",
+                )
+                .raw_html(r#"<div><button class="btn-secondary" name="op" value="prepare">Record preparations</button></div>"#)
+                .when(is_cleric, |fs| {
+                    fs.text(
+                        "Actual domain preparation and prayer source",
+                        "domain_preparation_source",
+                        "",
+                    )
+                    .check(
+                        "Actual domain preparation conditions completed",
+                        "actual_domain_preparation",
+                    )
+                    .paragraph("Record ordinary preparations and their slot origins first. This adds one extra domain copy at the selected spell's legal domain level; compatible cure/inflict alternatives require recorded original polarity.")
+                    .raw_html(r#"<div><button class="btn-secondary" name="op" value="prepare_domain">Prepare one additional domain copy</button></div>"#)
+                })
+            })
+        })
+        .fieldset("Metamagic & delivery options", |fs| {
+            fs.for_each(metamagic_checks.iter(), |fs, (label, name)| {
+                fs.check(label, name)
+            })
+            .when(has_sanctum, |fs| fs.check("Inside the sanctum", "inside"))
+            .when(has_spellguard, |fs| {
+                fs.check(
+                    "Apply Spellguard (defensive personal arcane spells only)",
+                    "spellguard",
+                )
+            })
+            .when(has_war_weaver, |fs| {
+                fs.check("Cast through tapestry", "tapestry")
+                    .text("Recipient IDs, comma separated", "recipients", "")
+                    .text("Shared spell option, if required", "choice", "")
+                    .when(has_quiescent, |fs| {
+                        fs.check("Store in quiescent weaving", "quiescent")
+                    })
+            })
+            .when(
+                metamagic_checks.is_empty() && !has_spellguard && !has_war_weaver,
+                |fs| {
+                    fs.raw_html(
+                        "<p class=\"muted\">No acquired metamagic or special delivery modifiers on this character.</p>",
+                    )
+                },
+            )
+        })
+        .render_plain(out);
+
+        DetailsSpec::new("Other casting tools").render(out, |out| {
+            let _ = write!(
+                out,
+                "<p><a href=\"/workbench?id={}#casting\">Conditional entry proofs, Heighten, Earth Spell and advanced metamagic</a></p>",
+                url(&q.id)
+            );
+        });
+    });
+}
+
+fn matches_spell_query(sp: &AccessibleSpell, needle: &str) -> bool {
+    if needle.is_empty() {
+        return true;
+    }
+    sp.spell.to_ascii_lowercase().contains(needle)
+        || sp.source_list.to_ascii_lowercase().contains(needle)
+        || sp.level.to_string() == needle
+}
+
+fn render_spell_access_section(
+    out: &mut String,
+    q: &Selection,
+    track: &str,
+    list: Vec<AccessibleSpell>,
+) {
+    let needle = q.q.trim().to_ascii_lowercase();
+    let selected_per_page = q.per_page.unwrap_or(DEFAULT_SPELLS_PER_PAGE).clamp(1, 200);
+    let (all_known, all_other): (Vec<_>, Vec<_>) =
+        list.into_iter().partition(|sp| sp.known && !sp.prohibited);
+    let known_entries: Vec<_> = all_known
+        .iter()
+        .filter(|sp| matches_spell_query(sp, &needle))
+        .collect();
+    let other_entries: Vec<_> = all_other
+        .iter()
+        .filter(|sp| matches_spell_query(sp, &needle))
+        .collect();
+
+    SectionSpec::new("access", "Spell access")
+        .intro("List access is separate from knowledge and preparation. Click any known spell to configure or preview it above.")
+        .render(out, |out| {
+            FormSpec::plain_get("/spellcasting#access", "Filter spells")
+                .class("library-filter")
+                .hidden("id", &q.id)
+                .hidden("track", track)
+                .hidden("spell", &q.spell)
+                .input(
+                    InputSpec::new("Search spells", "q", &q.q, "search")
+                        .placeholder("Spell name, source, or level"),
+                )
+                .select("Per page", "per_page", per_page_options(selected_per_page))
+                .render_plain(out);
+
+            let nav_params = [
+                ("id", q.id.as_str()),
+                ("track", track),
+                ("spell", q.spell.as_str()),
+                ("q", q.q.trim()),
+            ];
+
+            if all_known.is_empty() {
+                let _ = write!(
+                    out,
+                    "<p class=\"muted\">No known spells are currently recorded on the <strong>{}</strong> track. Record learned spells on the <a href=\"/build?id={}\">Build page</a> (with history) or <a href=\"/editor?id={}\">Flat studio</a> (without history).</p>",
+                    escape(track),
+                    url(&q.id),
+                    url(&q.id)
+                );
+            } else if known_entries.is_empty() {
+                let _ = write!(
+                    out,
+                    "<p class=\"muted\">No known spells matched &ldquo;{}&rdquo;.</p>",
+                    escape(q.q.trim())
+                );
+            } else {
+                let known_window = ui::paginate(
+                    known_entries.len(),
+                    q.page,
+                    q.per_page,
+                    DEFAULT_SPELLS_PER_PAGE,
+                );
+                ui::pagination_nav(
+                    out,
+                    "Known spells pagination",
+                    "/spellcasting",
+                    "access",
+                    &nav_params,
+                    &known_window,
+                );
+                out.push_str("<div class=\"table-scroll\"><table><thead><tr><th>Spell</th><th>Level</th><th>Type</th><th>Known</th><th>Source list</th><th>Action</th></tr></thead><tbody>");
+                for s in &known_entries[known_window.start..known_window.end] {
+                    let action_cell = format!(
+                        "<a href=\"/spellcasting?id={}&amp;track={}&amp;spell={}#cast-options\">Select →</a>",
+                        url(&q.id),
+                        url(track),
+                        url(&s.spell)
+                    );
+                    let _ = write!(
+                        out,
+                        "<tr><td>{}</td><td>{}</td><td>{:?}</td><td>Yes</td><td>{}</td><td>{}</td></tr>",
+                        escape(&s.spell),
+                        s.level,
+                        s.power,
+                        escape(&s.source_list),
+                        action_cell
+                    );
+                }
+                out.push_str("</tbody></table></div>");
+            }
+
+            if !all_other.is_empty() {
+                let other_window = ui::paginate(
+                    other_entries.len(),
+                    q.page,
+                    q.per_page,
+                    DEFAULT_SPELLS_PER_PAGE,
+                );
+                let summary = if needle.is_empty() {
+                    format!(
+                        "Browse unlearned & prohibited class list entries ({})",
+                        all_other.len()
+                    )
+                } else {
+                    format!(
+                        "Browse unlearned & prohibited class list entries ({} matching of {})",
+                        other_entries.len(),
+                        all_other.len()
+                    )
+                };
+                DetailsSpec::new(summary)
+                    .open(!needle.is_empty() && !other_entries.is_empty())
+                    .render(out, |out| {
+                        ui::pagination_nav(
+                            out,
+                            "Available spells pagination",
+                            "/spellcasting",
+                            "access",
+                            &nav_params,
+                            &other_window,
+                        );
+                        let mut table = TableSpec::new([
+                            "Spell",
+                            "Level",
+                            "Type",
+                            "Status",
+                            "Source list",
+                        ])
+                        .empty_message("No unlearned or prohibited spells matched the search filter.");
+                        for s in &other_entries[other_window.start..other_window.end] {
+                            let status = if s.prohibited {
+                                "Prohibited"
+                            } else {
+                                "Unlearned"
+                            };
+                            table = table.row([
+                                s.spell.as_str(),
+                                &s.level.to_string(),
+                                &format!("{:?}", s.power),
+                                status,
+                                s.source_list.as_str(),
+                            ]);
+                        }
+                        table.render(out);
+                    });
+            }
+        });
 }
 
 fn render(
@@ -116,385 +659,18 @@ fn render(
         }
         let s = e.evaluate(d);
         list.sort_by(|a, b| a.level.cmp(&b.level).then_with(|| a.spell.cmp(&b.spell)));
-        let _ = write!(
-            out,
-            "<section id=\"track-select\"><h2>{}</h2><p><a href=\"/build?id={}\">Review acquisition qualifications</a>. This page validates the operation, not the complete build.</p><div class=\"grid\"><form method=\"get\" action=\"/spellcasting\"><input type=\"hidden\" name=\"id\" value=\"{}\"><label>Casting track<select name=\"track\">",
-            escape(&d.name),
-            url(&q.id),
-            escape(&q.id)
-        );
-        for c in d.class_levels() {
-            if e.pack()
-                .classes
-                .get(&c.class_id)
-                .is_some_and(|c| c.spellcasting_ability.is_some())
-            {
-                let _ = write!(
-                    out,
-                    "<option {}>{}</option>",
-                    if c.class_id == track { "selected" } else { "" },
-                    escape(&c.class_id)
-                );
-            }
-        }
-        out.push_str("</select></label><button>Open casting track</button></form>");
-        let _ = write!(
-            out,
-            "<form method=\"get\" action=\"/spellcasting#cast-options\"><input type=\"hidden\" name=\"id\" value=\"{}\"><input type=\"hidden\" name=\"track\" value=\"{}\"><label>Known spell<select name=\"spell\"><option value=\"\">Choose a spell</option>",
-            escape(&q.id),
-            escape(&track)
-        );
-        let mut by_level: BTreeMap<u32, Vec<_>> = BTreeMap::new();
-        for sp in list.iter().filter(|sp| sp.known && !sp.prohibited) {
-            by_level.entry(sp.level).or_default().push(sp);
-        }
-        for (lvl, group) in &by_level {
-            let _ = write!(out, "<optgroup label=\"Level {lvl} ({})\">", group.len());
-            for sp in group {
-                let _ = write!(
-                    out,
-                    "<option value=\"{}\" {}>{} · {:?}</option>",
-                    escape(&sp.spell),
-                    if sp.spell == q.spell { "selected" } else { "" },
-                    escape(&sp.spell),
-                    sp.power
-                );
-            }
-            out.push_str("</optgroup>");
-        }
-        out.push_str("</select></label><button>Open spell</button></form></div>");
-
-        // Track summary & prepared copies ledger
-        let cl = s
-            .caster_levels
-            .get(&track)
-            .map(ToString::to_string)
-            .unwrap_or_else(|| "—".into());
-        let known_count = list.iter().filter(|sp| sp.known && !sp.prohibited).count();
-        let preps: Vec<_> = d
-            .preparations
-            .iter()
-            .filter(|p| {
-                p.class_id
-                    .as_deref()
-                    .is_some_and(|c| c.eq_ignore_ascii_case(&track))
-                    && p.times_memorized > 0
-            })
-            .collect();
-        let spent_map = d.class_play.scene.resources.slots_spent.get(&track);
-        let _ = write!(
-            out,
-            "<div class=\"combat-strip\"><div class=\"combat-cell\"><span>Active Track</span><strong>{}</strong><small class=\"muted\">Caster level {}</small></div><div class=\"combat-cell\"><span>Known &amp; Accessible</span><strong>{} spells</strong><small class=\"muted\">{} total on list</small></div><div class=\"combat-cell\"><span>Daily Preparations</span><strong>{} entries</strong><small class=\"muted\">{}</small></div></div>",
-            escape(&track),
-            escape(&cl),
-            known_count,
-            list.len(),
-            preps.len(),
-            if preps.is_empty() {
-                "None recorded".to_string()
-            } else {
-                preps
-                    .iter()
-                    .map(|p| format!("{} ×{}", p.name, p.times_memorized))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            }
-        );
-        if let Some(spent) = spent_map.filter(|m| !m.is_empty()) {
-            let spent_summary = spent
-                .iter()
-                .map(|(lvl, cnt)| format!("L{lvl}: {cnt} spent"))
-                .collect::<Vec<_>>()
-                .join(" · ");
-            let _ = write!(
-                out,
-                "<p class=\"muted\"><strong>Slots spent today ({}):</strong> {}</p>",
-                escape(&track),
-                escape(&spent_summary)
-            );
-        }
-        out.push_str("</section>");
-
-        if track.eq_ignore_ascii_case("Cleric") {
-            match e.cleric_domain_preparation_options(d) {
-                Ok(options) if !options.is_empty() => {
-                    out.push_str("<section><h2>Additional domain preparation</h2><p>Preparation candidates only. Record ordinary preparations and their origins first. Selecting a domain-only spell here does not add it to ordinary spells known.</p><form method=post action=/spellcasting>");
-                    for (key, value) in [
-                        ("id", q.id.clone()),
-                        ("track", track.clone()),
-                        ("revision", d.class_play.revision.to_string()),
-                    ] {
-                        let _ = write!(
-                            out,
-                            "<input type=hidden name=\"{key}\" value=\"{}\">",
-                            escape(&value)
-                        );
-                    }
-                    out.push_str("<label>Domain preparation<select name=spell>");
-                    for option in options {
-                        let _ = write!(
-                            out,
-                            "<option value=\"{}\">{} · level {} · {}</option>",
-                            escape(&option.spell),
-                            escape(&option.spell),
-                            option.level,
-                            escape(&option.source)
-                        );
-                    }
-                    out.push_str("</select></label>");
-                    super::forms::input(
-                        &mut out,
-                        "Actual preparation and prayer source",
-                        "domain_preparation_source",
-                        "",
-                        "text",
-                    );
-                    super::forms::checked(
-                        &mut out,
-                        "Actual preparation conditions completed",
-                        "actual_domain_preparation",
-                        false,
-                    );
-                    out.push_str("<button name=op value=prepare_domain>Prepare one additional domain copy</button></form></section>");
-                }
-                Err(error) => {
-                    let _ = write!(
-                        out,
-                        "<p>Domain preparation unavailable: {}</p>",
-                        escape(&error)
-                    );
-                }
-                _ => {}
-            }
-        }
-
+        render_track_selector_section(&mut out, q, d, &e, &s, &track, &list);
+        render_cleric_domain_prep(&mut out, q, d, &e, &track);
         if let Some(p) = plan {
-            let r = &p.resolution;
-            out.push_str(
-                "<section id=\"result\"><h2>Operation result</h2><dl class=\"resolution-grid\">",
-            );
-            for (label, value) in [
-                ("Spell type", format!("{:?}", r.power)),
-                ("Effective level", r.effective_level.to_string()),
-                (
-                    "Slot paid",
-                    format!("{} × level {}", r.paid_slots, r.paid_slot_level),
-                ),
-                ("Caster level", r.caster_level.to_string()),
-                ("Save DC", r.save_dc.to_string()),
-                ("Range", format!("{:?}", r.range)),
-                ("Action", r.casting_time_note.clone()),
-                ("Turning", r.turning_cost.to_string()),
-            ] {
-                let _ = write!(
-                    out,
-                    "<div><dt>{label}</dt><dd>{}</dd></div>",
-                    escape(&value)
-                );
-            }
-            out.push_str("</dl><ol>");
-            for step in &p.steps {
-                let _ = write!(
-                    out,
-                    "<li><strong>{}</strong>: <span class=\"decision {:?}\">{}</span> {}</li>",
-                    escape(&step.subject),
-                    step.status,
-                    step.status.label(),
-                    escape(&step.explanation)
-                );
-            }
-            out.push_str("</ol></section>");
+            render_cast_plan_section(&mut out, p);
         }
-
-        if let Some(s) = list
+        if let Some(selected) = list
             .iter()
-            .find(|s| s.spell == q.spell && s.known && !s.prohibited)
+            .find(|sp| sp.spell == q.spell && sp.known && !sp.prohibited)
         {
-            out.push_str(
-                "<section id=\"cast-options\"><h2>Cast &amp; prepare</h2><form method=\"post\" action=\"/spellcasting\">",
-            );
-            for (key, value) in [
-                ("id", q.id.clone()),
-                ("track", track.clone()),
-                ("spell", s.spell.clone()),
-                ("revision", d.class_play.revision.to_string()),
-            ] {
-                let _ = write!(
-                    out,
-                    "<input type=\"hidden\" name=\"{key}\" value=\"{}\">",
-                    escape(&value)
-                );
-            }
-            let _ = write!(
-                out,
-                "<p>Selected: <strong>{}</strong> (Base level {}, {:?}, source: {})</p>",
-                escape(&s.spell),
-                s.level,
-                s.power,
-                escape(&s.source_list)
-            );
-            if e.pack()
-                .classes
-                .get(&track)
-                .is_some_and(|c| c.casting_type == pcgen_core::CastingType::Prepared)
-            {
-                out.push_str("<fieldset><legend>Daily preparation</legend>");
-                super::forms::input(
-                    &mut out,
-                    "Ordinary prepared copies (before daily expenditure)",
-                    "copies",
-                    "1",
-                    "number",
-                );
-                out.push_str("<div><button class=\"btn-secondary\" name=\"op\" value=\"prepare\">Record preparations</button></div>");
-                if track.eq_ignore_ascii_case("Cleric") {
-                    super::forms::input(
-                        &mut out,
-                        "Actual domain preparation and prayer source",
-                        "domain_preparation_source",
-                        "",
-                        "text",
-                    );
-                    super::forms::checked(
-                        &mut out,
-                        "Actual domain preparation conditions completed",
-                        "actual_domain_preparation",
-                        false,
-                    );
-                    out.push_str("<p>Record ordinary preparations and their slot origins first. This adds one extra domain copy at the selected spell's legal domain level; compatible cure/inflict alternatives require recorded original polarity.</p><div><button class=\"btn-secondary\" name=\"op\" value=\"prepare_domain\">Prepare one additional domain copy</button></div>");
-                }
-                out.push_str("</fieldset>");
-            }
-            out.push_str("<fieldset><legend>Metamagic &amp; delivery options</legend>");
-            let mut available = Vec::new();
-            let state_eff = e.apply_effects(d);
-            for entity in &e.pack().entities {
-                if let Some(rule) = entity.metadata.spell_rule {
-                    if (pcgen_engine::effects::ability_matches_draft(e.pack(), d, entity)
-                        || state_eff.active_abilities.contains(&entity.id.key))
-                        && !matches!(
-                            rule,
-                            SpellRule::Heighten
-                                | SpellRule::Earth
-                                | SpellRule::Versatile
-                                | SpellRule::DivineMetamagic
-                        )
-                        && !available.contains(&rule)
-                    {
-                        if let Some(meta_name) = serde_json::to_value(rule)
-                            .ok()
-                            .and_then(|v| v.as_str().map(str::to_owned))
-                        {
-                            available.push(rule);
-                            super::forms::check(
-                                &mut out,
-                                &entity.name,
-                                &format!("meta:{meta_name}"),
-                            );
-                        }
-                    }
-                }
-            }
-            if available.contains(&SpellRule::Sanctum) {
-                super::forms::check(&mut out, "Inside the sanctum", "inside");
-            }
-            if d.level_in_class("Spellguard of Silverymoon") >= 4 {
-                super::forms::check(
-                    &mut out,
-                    "Apply Spellguard (defensive personal arcane spells only)",
-                    "spellguard",
-                );
-            }
-            if d.level_in_class("War Weaver") >= 1 {
-                super::forms::check(&mut out, "Cast through tapestry", "tapestry");
-                super::forms::input(
-                    &mut out,
-                    "Recipient IDs, comma separated",
-                    "recipients",
-                    "",
-                    "text",
-                );
-                super::forms::input(
-                    &mut out,
-                    "Shared spell option, if required",
-                    "choice",
-                    "",
-                    "text",
-                );
-                if d.level_in_class("War Weaver") >= 2 {
-                    super::forms::check(&mut out, "Store in quiescent weaving", "quiescent");
-                }
-            }
-            if available.is_empty()
-                && d.level_in_class("Spellguard of Silverymoon") < 4
-                && d.level_in_class("War Weaver") < 1
-            {
-                out.push_str("<p class=\"muted\">No acquired metamagic or special delivery modifiers on this character.</p>");
-            }
-            out.push_str("</fieldset><button class=\"btn-secondary\" name=\"op\" value=\"preview\">Preview operation</button> <button name=\"op\" value=\"commit\">Cast &amp; spend resources</button></form><details><summary>Other casting tools</summary>");
-            let _ = write!(
-                out,
-                "<p><a href=\"/workbench?id={}#casting\">Conditional entry proofs, Heighten, Earth Spell and advanced metamagic</a></p>",
-                url(&q.id)
-            );
-            out.push_str("</details></section>");
+            render_cast_options_section(&mut out, q, d, &e, &track, selected);
         }
-        out.push_str("<section id=\"access\"><h2>Spell access</h2><p>List access is separate from knowledge and preparation. Click any known spell to configure or preview it above.</p>");
-        let (known_entries, other_entries): (Vec<_>, Vec<_>) =
-            list.into_iter().partition(|sp| sp.known && !sp.prohibited);
-        if known_entries.is_empty() {
-            let _ = write!(
-                out,
-                "<p class=\"muted\">No known spells are currently recorded on the <strong>{}</strong> track. Record learned spells on the <a href=\"/build?id={}\">Build page</a> (with history) or <a href=\"/editor?id={}\">Flat studio</a> (without history).</p>",
-                escape(&track),
-                url(&q.id),
-                url(&q.id)
-            );
-        } else {
-            out.push_str("<div class=\"table-scroll\"><table><thead><tr><th>Spell</th><th>Level</th><th>Type</th><th>Known</th><th>Source list</th><th>Action</th></tr></thead><tbody>");
-            for s in &known_entries {
-                let action_cell = format!(
-                    "<a href=\"/spellcasting?id={}&track={}&spell={}#cast-options\">Select →</a>",
-                    url(&q.id),
-                    url(&track),
-                    url(&s.spell)
-                );
-                let _ = write!(
-                    out,
-                    "<tr><td>{}</td><td>{}</td><td>{:?}</td><td>Yes</td><td>{}</td><td>{}</td></tr>",
-                    escape(&s.spell),
-                    s.level,
-                    s.power,
-                    escape(&s.source_list),
-                    action_cell
-                );
-            }
-            out.push_str("</tbody></table></div>");
-        }
-        if !other_entries.is_empty() {
-            let _ = write!(
-                out,
-                "<details><summary>Browse unlearned &amp; prohibited class list entries ({})</summary><div class=\"table-scroll\"><table><thead><tr><th>Spell</th><th>Level</th><th>Type</th><th>Status</th><th>Source list</th></tr></thead><tbody>",
-                other_entries.len()
-            );
-            for s in &other_entries {
-                let _ = write!(
-                    out,
-                    "<tr><td>{}</td><td>{}</td><td>{:?}</td><td>{}</td><td>{}</td></tr>",
-                    escape(&s.spell),
-                    s.level,
-                    s.power,
-                    if s.prohibited {
-                        "Prohibited"
-                    } else {
-                        "Unlearned"
-                    },
-                    escape(&s.source_list)
-                );
-            }
-            out.push_str("</tbody></table></div></details>");
-        }
-        out.push_str("</section>");
+        render_spell_access_section(&mut out, q, &track, list);
         Ok(())
     })();
     if let Err(e) = result {
@@ -531,7 +707,7 @@ pub(super) async fn action(
         id: f.get("id").cloned().unwrap_or_default(),
         track: f.get("track").cloned().unwrap_or_default(),
         spell: f.get("spell").cloned().unwrap_or_default(),
-        flash: None,
+        ..Default::default()
     };
     let preloaded = character_context::preload_engine(&state, &q.id).await.ok();
     let joined = {
@@ -567,10 +743,7 @@ pub(super) async fn action(
                             .unwrap_or(""),
                         f.contains_key("actual_domain_preparation"),
                     )?;
-                    state_for_save
-                        .repository
-                        .replace_current(&env)
-                        .map_err(|error| error.to_string())?;
+                    crate::save_with_history(&state_for_save.repository, &env)?;
                     return Ok((
                         "One additional domain copy prepared with its slot origin. No spell was cast."
                             .into(),
@@ -584,10 +757,7 @@ pub(super) async fn action(
                         .ok_or("Invalid preparation count")?;
                     env.character =
                         e.prepare_spell(&env.character, &q_track, &q_spell, copies)?;
-                    state_for_save
-                        .repository
-                        .replace_current(&env)
-                        .map_err(|e| e.to_string())?;
+                    crate::save_with_history(&state_for_save.repository, &env)?;
                     return Ok(("Preparations recorded. No spell was cast.".into(), None));
                 }
                 let mut r = CastRequest {
@@ -626,10 +796,7 @@ pub(super) async fn action(
                 let message = if f.get("op").is_some_and(|s| s == "commit") {
                     let result = e.execute_cast(&env.character, &r, revision)?;
                     env.character.class_play = result.state;
-                    state_for_save
-                        .repository
-                        .replace_current(&env)
-                        .map_err(|e| e.to_string())?;
+                    crate::save_with_history(&state_for_save.repository, &env)?;
                     result.facts.join(" ")
                 } else {
                     "Preview only. No resources spent.".into()

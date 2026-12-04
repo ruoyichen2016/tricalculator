@@ -1,224 +1,217 @@
 //! Native object registration and one standard-action sunder attack.
-use super::forms::{begin, checked, input, number, value};
-use super::ui::escape;
+use super::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec};
+use super::forms::{number, value};
 use pcgen_core::sunder::*;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
-fn defending_weapon_fields(out: &mut String) {
-    input(
-        out,
+const DEFENDING_GRIPS: &[(&str, &str)] = &[
+    ("light", "Light"),
+    ("one_handed", "One-handed"),
+    ("two_handed", "Two-handed"),
+];
+
+const OBJECT_KINDS: &[(&str, &str)] = &[
+    ("held_weapon", "Held weapon"),
+    ("held_shield", "Held shield"),
+    ("carried_or_worn_item", "Other carried or worn item"),
+    ("worn_armor", "Worn armor (cannot be sundered)"),
+];
+
+const OBJECT_SIZES: &[&str] = &[
+    "fine",
+    "diminutive",
+    "tiny",
+    "small",
+    "medium",
+    "large",
+    "huge",
+    "gargantuan",
+    "colossal",
+];
+
+const DESTRUCTION_FOCUS_TIMINGS: &[(&str, &str)] = &[
+    ("", "Do not expend focus"),
+    ("before_attack", "Expend before attack evaluation"),
+    (
+        "after_attack_roll",
+        "Expend after attack roll, before damage",
+    ),
+];
+
+const DEFENDING_WEAPON_FIELDS: &[F<'static>] = &[
+    F::Text(
         "Native defending weapon equipment ID (held weapon/shield only)",
         "defending_equipment",
-        "",
-        "text",
-    );
-    out.push_str("<label>Defending weapon category<select name=grip><option value=light>Light</option><option value=one_handed selected>One-handed</option><option value=two_handed>Two-handed</option></select></label>");
-    input(
-        out,
+    ),
+    F::SelAt(
+        "Defending weapon category",
+        "grip",
+        DEFENDING_GRIPS,
+        Some("one_handed"),
+    ),
+    F::NumVal(
         "Complete ordinary defending attack modifier, excluding sunder grip and relative size",
         "defending_modifier",
         "0",
-        "number",
-    );
-    input(
-        out,
+    ),
+    F::Text(
         "Actual defending weapon and modifier source",
         "defending_source",
-        "",
-        "text",
+    ),
+];
+
+pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.details_intro(
+        "Sunder: weapon attack against a held or carried object",
+        "Resolve one manufactured melee weapon attack using the saved weapon setup and tracked standard action. Held weapons and shields use opposed weapon attack rolls. Other carried or worn items use object AC; worn armor cannot be sundered. The active Destruction psychic aura halves normal hardness for this attack, rounded down. The recorded object's normal hardness remains unchanged.",
+        |ui| {
+            render_register_and_defense(ui, d);
+            render_sunder_attack(ui, d);
+        },
     );
 }
 
-pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    out.push_str("<details><summary>Sunder: weapon attack against a held or carried object</summary><p>Resolve one manufactured melee weapon attack using the saved weapon setup and tracked standard action. Held weapons and shields use opposed weapon attack rolls. Other carried or worn items use object AC; worn armor cannot be sundered. The active Destruction psychic aura halves normal hardness for this attack, rounded down. The recorded object's normal hardness remains unchanged.</p>");
-    begin(out, id, d.class_play.revision, "sunder_register");
-    for (label, key) in [
-        ("New physical object ID", "object"),
-        ("Object name", "name"),
-        ("Native object equipment ID, if available", "equipment"),
-        ("Registered holder actor ID", "holder"),
-        (
-            "Actual object material, enhancement, hardness and HP source",
-            "source",
-        ),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    out.push_str("<label>Object kind<select name=kind><option value=held_weapon>Held weapon</option><option value=held_shield>Held shield</option><option value=carried_or_worn_item>Other carried or worn item</option><option value=worn_armor>Worn armor (cannot be sundered)</option></select></label><label>Object size<select name=size>");
-    for size in [
-        "fine",
-        "diminutive",
-        "tiny",
-        "small",
-        "medium",
-        "large",
-        "huge",
-        "gargantuan",
-        "colossal",
-    ] {
-        out.push_str(&format!(
-            "<option value={size}{}>{size}</option>",
-            if size == "medium" { " selected" } else { "" }
-        ));
-    }
-    out.push_str("</select></label>");
-    for (label, key, default) in [
-        ("Actual normal hardness", "hardness", "5"),
-        ("Actual maximum object HP", "maximum_hp", "10"),
-        ("Actual current object HP", "current_hp", "10"),
-    ] {
-        input(out, label, key, default, "number");
-    }
-    defending_weapon_fields(out);
-    out.push_str("<button>Register original object once</button></form>");
-    for (object, item) in &d.class_play.combat.sunder_objects {
-        out.push_str(&format!(
-            "<p>{}: {} held by {}, {:?}; normal hardness {}, HP {}/{}. {}</p>",
-            escape(object),
-            escape(&item.name),
-            escape(&item.holder),
-            item.kind,
-            item.hardness,
-            item.current_hp,
-            item.maximum_hp,
-            escape(&item.source)
-        ));
-    }
-    begin(out, id, d.class_play.revision, "sunder_defending_weapon");
-    input(
-        out,
-        "Existing held weapon/shield object ID",
-        "object",
-        "",
-        "text",
+fn render_register_and_defense(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form(
+        FormSpec::new("sunder_register", "Register original object once")
+            .defs(&[
+                F::Text("New physical object ID", "object"),
+                F::Text("Object name", "name"),
+                F::Text("Native object equipment ID, if available", "equipment"),
+                F::Text("Registered holder actor ID", "holder"),
+                F::Text(
+                    "Actual object material, enhancement, hardness and HP source",
+                    "source",
+                ),
+                F::Sel("Object kind", "kind", OBJECT_KINDS),
+            ])
+            .select_values("Object size", "size", OBJECT_SIZES, Some("medium"))
+            .defs(&[
+                F::NumVal("Actual normal hardness", "hardness", "5"),
+                F::NumVal("Actual maximum object HP", "maximum_hp", "10"),
+                F::NumVal("Actual current object HP", "current_hp", "10"),
+            ])
+            .defs(DEFENDING_WEAPON_FIELDS),
     );
-    defending_weapon_fields(out);
-    out.push_str(
-        "<button>Update actual opposed defense without resetting object HP</button></form>",
+    ui.status_items(
+        d.class_play
+            .combat
+            .sunder_objects
+            .iter()
+            .map(|(object, item)| {
+                format!(
+                    "{object}: {} held by {}, {:?}; normal hardness {}, HP {}/{}. {}",
+                    item.name,
+                    item.holder,
+                    item.kind,
+                    item.hardness,
+                    item.current_hp,
+                    item.maximum_hp,
+                    item.source
+                )
+            }),
     );
-    begin(out, id, d.class_play.revision, "sunder_attack");
-    for (label, key, default, kind) in [
-        ("Unique actual sunder attempt ID", "event", "", "text"),
-        ("Registered target object ID", "object", "", "text"),
-        ("Attacker d20", "die", "", "number"),
-        (
-            "Opposing weapon d20, held weapon/shield only",
-            "opposed_die",
-            "",
-            "number",
-        ),
-        (
-            "Exact-tie reroll pairs, attacker/defender (for example 8/8 12/7)",
-            "tie_rerolls",
-            "",
-            "text",
-        ),
-        (
-            "Individual unmultiplied weapon damage dice, separated by spaces",
-            "damage_dice",
-            "",
-            "text",
-        ),
-        (
-            "Actual concealment percentage, 0 through 50",
-            "concealment",
-            "0",
-            "number",
-        ),
-        (
-            "Concealment percentile, only if applicable",
-            "concealment_die",
-            "",
-            "number",
-        ),
-        (
-            "Blind-Fight retry percentile after failed concealment, if applicable",
-            "concealment_retry",
-            "",
-            "number",
-        ),
-        (
-            "Actual object, weapon suitability, concealment and resolved reactions source",
-            "source",
-            "",
-            "text",
-        ),
-    ] {
-        input(out, label, key, default, kind);
-    }
-    checked(
-        out,
-        "All required opportunity attacks and reactions have resolved",
-        "opportunities_resolved",
-        false,
+    ui.form(
+        FormSpec::new(
+            "sunder_defending_weapon",
+            "Update actual opposed defense without resetting object HP",
+        )
+        .text("Existing held weapon/shield object ID", "object", "")
+        .defs(DEFENDING_WEAPON_FIELDS),
     );
-    checked(
-        out,
-        "This physical weapon is effective against the actual object material",
-        "weapon_effective",
-        false,
+}
+
+fn render_sunder_attack(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form(
+        FormSpec::new("sunder_attack", "Spend standard action and resolve sunder")
+            .defs(&[
+                F::Text("Unique actual sunder attempt ID", "event"),
+                F::Text("Registered target object ID", "object"),
+                F::Num("Attacker d20", "die"),
+                F::Num("Opposing weapon d20, held weapon/shield only", "opposed_die"),
+                F::Text(
+                    "Exact-tie reroll pairs, attacker/defender (for example 8/8 12/7)",
+                    "tie_rerolls",
+                ),
+                F::Text(
+                    "Individual unmultiplied weapon damage dice, separated by spaces",
+                    "damage_dice",
+                ),
+                F::NumVal("Actual concealment percentage, 0 through 50", "concealment", "0"),
+                F::Num("Concealment percentile, only if applicable", "concealment_die"),
+                F::Num(
+                    "Blind-Fight retry percentile after failed concealment, if applicable",
+                    "concealment_retry",
+                ),
+                F::Text(
+                    "Actual object, weapon suitability, concealment and resolved reactions source",
+                    "source",
+                ),
+                F::Check(
+                    "All required opportunity attacks and reactions have resolved",
+                    "opportunities_resolved",
+                ),
+                F::Check(
+                    "This physical weapon is effective against the actual object material",
+                    "weapon_effective",
+                ),
+                F::Check(
+                    "All supplied circumstances and dice belong to this actual attack",
+                    "actual_context",
+                ),
+            ])
+            .details("Destruction mantle: optional focus expenditure", |g| {
+                g.defs(&[
+                    F::Note("Complete Psionic p.68 permits expending focus as part of a sunder to treat hardness as 4 lower. The precise timing relative to the attack roll and ordering with other hardness effects require a sourced ruling. The declared expenditure occurs on a hit or a miss."),
+                    F::Sel("Declared focus timing", "destruction_focus_timing", DESTRUCTION_FOCUS_TIMINGS),
+                    F::Text("Focus timing ruling and actual declaration source", "destruction_focus_source"),
+                    F::Check("Focus expenditure and timing were declared before rolling this attack", "destruction_focus_declared"),
+                ])
+            })
+            .details("Combined hardness effects", |g| {
+                g.defs(&[
+                    F::Note("When two or more effects apply, record each once in the adjudicated order. Available operation names are destruction_aura, destruction_focus and adamantine. A single active operation needs no ordering entry."),
+                    F::Text("Hardness operations in order, separated by spaces", "hardness_operations"),
+                    F::Text("Source for the combined hardness order", "hardness_order_source"),
+                ])
+            })
+            .footer("Self's ordinary attack and damage modifiers are derived from the character and weapon. The holder's opposed modifier and the object's material statistics remain sourced scene facts. This entry does not yet replace an attack inside a full attack or resolve mixed energy damage against objects."),
     );
-    checked(
-        out,
-        "All supplied circumstances and dice belong to this actual attack",
-        "actual_context",
-        false,
-    );
-    out.push_str("<details><summary>Destruction mantle: optional focus expenditure</summary><p>Complete Psionic p.68 permits expending focus as part of a sunder to treat hardness as 4 lower. The precise timing relative to the attack roll and ordering with other hardness effects require a sourced ruling. The declared expenditure occurs on a hit or a miss.</p><label>Declared focus timing<select name=destruction_focus_timing><option value=''>Do not expend focus</option><option value=before_attack>Expend before attack evaluation</option><option value=after_attack_roll>Expend after attack roll, before damage</option></select></label>");
-    input(
-        out,
-        "Focus timing ruling and actual declaration source",
-        "destruction_focus_source",
-        "",
-        "text",
-    );
-    checked(
-        out,
-        "Focus expenditure and timing were declared before rolling this attack",
-        "destruction_focus_declared",
-        false,
-    );
-    out.push_str("</details><details><summary>Combined hardness effects</summary><p>When two or more effects apply, record each once in the adjudicated order. Available operation names are destruction_aura, destruction_focus and adamantine. A single active operation needs no ordering entry.</p>");
-    input(
-        out,
-        "Hardness operations in order, separated by spaces",
-        "hardness_operations",
-        "",
-        "text",
-    );
-    input(
-        out,
-        "Source for the combined hardness order",
-        "hardness_order_source",
-        "",
-        "text",
-    );
-    out.push_str("</details>");
-    out.push_str("<p>Self's ordinary attack and damage modifiers are derived from the character and weapon. The holder's opposed modifier and the object's material statistics remain sourced scene facts. This entry does not yet replace an attack inside a full attack or resolve mixed energy damage against objects.</p><button>Spend standard action and resolve sunder</button></form>");
     for (event, result) in &d.class_play.combat.sunder_results {
-        out.push_str(&format!("<p>{}: object {}, attack total {}, opposed total {:?}, object AC {:?}, hit {}; damage {}, effective hardness {} (normal {}), HP lost {}, remaining {}, destroyed {}. Destruction aura applied {}. {}</p>",escape(event),escape(&result.request.object),result.attack_total,result.opposed_total,result.armor_class,result.hit,result.damage_before_hardness,result.effective_hardness,result.normal_hardness,result.hp_lost,result.remaining_hp,result.destroyed,result.destruction_aura.is_some(),escape(&result.request.source)));
+        ui.p(format!(
+            "{event}: object {}, attack total {}, opposed total {:?}, object AC {:?}, hit {}; damage {}, effective hardness {} (normal {}), HP lost {}, remaining {}, destroyed {}. Destruction aura applied {}. {}",
+            result.request.object,
+            result.attack_total,
+            result.opposed_total,
+            result.armor_class,
+            result.hit,
+            result.damage_before_hardness,
+            result.effective_hardness,
+            result.normal_hardness,
+            result.hp_lost,
+            result.remaining_hp,
+            result.destroyed,
+            result.destruction_aura.is_some(),
+            result.request.source
+        ));
         if let Some(focus) = &result.spent_destruction_focus {
-            out.push_str(&format!(
-                "<p>Destruction focus expended from {}.</p>",
-                escape(&focus.source)
-            ));
+            ui.p(format!("Destruction focus expended from {}.", focus.source));
         }
-        for source in &result.destruction_mantle_sources {
-            out.push_str(&format!(
-                "<p>Destruction mantle available at declaration: {}. Acquisition: {}</p>",
-                escape(&source.class_id),
-                escape(&source.acquisition_source)
-            ));
-        }
-        for step in &result.hardness_steps {
-            out.push_str(&format!(
-                "<p>{:?}: hardness {} → {}.</p>",
+        ui.status_items(result.destruction_mantle_sources.iter().map(|source| {
+            format!(
+                "Destruction mantle available at declaration: {}. Acquisition: {}",
+                source.class_id, source.acquisition_source
+            )
+        }));
+        ui.status_items(result.hardness_steps.iter().map(|step| {
+            format!(
+                "{:?}: hardness {} → {}.",
                 step.operation, step.before, step.after
-            ));
-        }
+            )
+        }));
     }
-    out.push_str("</details>");
 }
 
 fn defending_weapon(f: &BTreeMap<String, String>) -> Result<SunderDefendingWeapon, String> {

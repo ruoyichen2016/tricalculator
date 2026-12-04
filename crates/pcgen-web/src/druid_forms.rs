@@ -559,6 +559,153 @@ pub(super) fn configure_base(
     )
 }
 
+fn execute_wild_shape_attacks(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let shape = d
+        .class_play
+        .divine
+        .wild_shape
+        .as_ref()
+        .ok_or("No Wild Shape")?;
+    let mut attacks = Vec::new();
+    for (index, profile) in shape.form.natural_attacks.iter().enumerate() {
+        for ordinal in 0..profile.count {
+            let prefix = format!("attack_{index}_{ordinal}");
+            let Some(target) = f
+                .get(&format!("{prefix}_target"))
+                .filter(|text| !text.trim().is_empty())
+            else {
+                continue;
+            };
+            let optional = |key: &str| -> Result<Option<u32>, String> {
+                f.get(&format!("{prefix}_{key}"))
+                    .filter(|text| !text.trim().is_empty())
+                    .map(|text| text.parse().map_err(|_| "Invalid attack die".to_string()))
+                    .transpose()
+            };
+            attacks.push(pcgen_core::druid::ShapeStrike {
+                attack_index: index,
+                strike: pcgen_core::tactics::MeleeStrike {
+                    target: target.trim().into(),
+                    roll: number(f, &format!("{prefix}_roll"))?,
+                    weapon_dice_roll: value(f, &format!("{prefix}_damage"))?
+                        .parse()
+                        .map_err(|_| "Invalid damage total")?,
+                    confirmation_roll: optional("confirm")?,
+                    critical_dice_roll: f
+                        .get(&format!("{prefix}_critical"))
+                        .filter(|text| !text.trim().is_empty())
+                        .map(|text| text.parse().map_err(|_| "Invalid critical damage"))
+                        .transpose()?,
+                    spell: pcgen_core::class_play::DefenseRequest {
+                        massive_roll: optional("massive")?,
+                        ..Default::default()
+                    },
+                },
+            });
+        }
+    }
+    e.wild_shape_attacks(d, &attacks, f.contains_key("full_attack"))
+}
+
+fn execute_wild_shape_start(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use pcgen_core::druid::{ShapeMovement, ShapeMovementMode};
+    let mut speeds = BTreeMap::new();
+    for mode in [
+        ShapeMovementMode::Walk,
+        ShapeMovementMode::Fly,
+        ShapeMovementMode::Swim,
+        ShapeMovementMode::Climb,
+        ShapeMovementMode::Burrow,
+    ] {
+        if let Some(speed) = f.get(mode.key()).filter(|value| !value.trim().is_empty()) {
+            speeds.insert(mode, speed.parse().map_err(|_| "Invalid movement speed")?);
+        }
+    }
+    let flight_maneuverability = f
+        .get("maneuverability")
+        .filter(|value| !value.is_empty())
+        .map(|value| {
+            serde_json::from_value(serde_json::Value::String(value.clone()))
+                .map_err(|_| "Invalid flight maneuverability")
+        })
+        .transpose()?;
+    let mut natural_attacks = Vec::new();
+    for index in 0..4 {
+        let Some(name) = f
+            .get(&format!("natural_{index}_name"))
+            .filter(|text| !text.trim().is_empty())
+        else {
+            continue;
+        };
+        use pcgen_core::combat::WeaponTrait;
+        let damage_types = [
+            ("bludgeoning", WeaponTrait::Bludgeoning),
+            ("piercing", WeaponTrait::Piercing),
+            ("slashing", WeaponTrait::Slashing),
+        ]
+        .into_iter()
+        .filter(|(key, _)| f.contains_key(&format!("natural_{index}_{key}")))
+        .map(|(_, kind)| kind)
+        .collect();
+        natural_attacks.push(pcgen_core::druid::ShapeNaturalAttack {
+            name: name.trim().into(),
+            primary: f.contains_key(&format!("natural_{index}_primary")),
+            count: number(f, &format!("natural_{index}_count"))?,
+            dice_count: number(f, &format!("natural_{index}_dice"))?,
+            die_sides: number(f, &format!("natural_{index}_sides"))?,
+            critical_range: number(f, &format!("natural_{index}_range"))?,
+            critical_multiplier: number(f, &format!("natural_{index}_multiplier"))?,
+            damage_types,
+        });
+    }
+    e.start_wild_shape(
+        d,
+        pcgen_core::druid::WildShapeForm {
+            natural_attacks,
+            movement: Some(ShapeMovement {
+                speeds,
+                flight_maneuverability,
+            }),
+            anatomy: Some(pcgen_core::druid::ShapeAnatomy {
+                natural_armor: number(f, "natural_armor")?,
+                reach_feet: number(f, "reach")?,
+                aquatic: f.contains_key("aquatic"),
+                intelligible_speech: f.contains_key("speech"),
+                humanlike_hands: f.contains_key("hands"),
+                can_use_trigger_items: f.contains_key("trigger_items"),
+            }),
+            physical: Some(pcgen_core::druid::ShapePhysicalScores {
+                strength: value(f, "strength")?
+                    .parse()
+                    .map_err(|_| "Invalid form Strength")?,
+                dexterity: value(f, "dexterity")?
+                    .parse()
+                    .map_err(|_| "Invalid form Dexterity")?,
+                constitution: value(f, "constitution")?
+                    .parse()
+                    .map_err(|_| "Invalid form Constitution")?,
+            }),
+            name: value(f, "name")?.trim().into(),
+            source: value(f, "source")?.trim().into(),
+            hit_dice: number(f, "hit_dice")?,
+            familiar: f.contains_key("familiar"),
+            templated: f.contains_key("templated"),
+            kind: serde_json::from_value(serde_json::Value::String(value(f, "kind")?.into()))
+                .map_err(|_| "Invalid shape kind")?,
+            size: serde_json::from_value(serde_json::Value::String(value(f, "size")?.into()))
+                .map_err(|_| "Invalid shape size")?,
+        },
+    )
+}
+
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
@@ -611,14 +758,16 @@ pub(super) fn execute(
         ),
         "animal_companion_handle" => e.handle_animal_companion(
             d,
-            serde_json::from_value(serde_json::Value::String(value(f, "trick")?.into()))
-                .map_err(|_| "Invalid companion trick")?,
-            number(f, "roll")?,
-            f.contains_key("push"),
-            f.contains_key("trained"),
-            f.contains_key("received"),
-            f.contains_key("capable"),
-            f.contains_key("injured"),
+            pcgen_engine::animal_companion::HandleAnimalCompanionRequest {
+                trick: serde_json::from_value(serde_json::Value::String(value(f, "trick")?.into()))
+                    .map_err(|_| "Invalid companion trick")?,
+                roll: number(f, "roll")?,
+                push: f.contains_key("push"),
+                known_normally: f.contains_key("trained"),
+                command_received: f.contains_key("received"),
+                physically_capable: f.contains_key("capable"),
+                injured: f.contains_key("injured"),
+            },
         ),
         "animal_companion_ceremony_interrupt" => e.interrupt_companion_ceremony(d),
         "thousand_faces_end" => e.end_thousand_faces(d),
@@ -633,148 +782,9 @@ pub(super) fn execute(
                 used_as_disguise: f.contains_key("disguise"),
             },
         ),
-        "wild_shape_attacks" => {
-            let shape = d
-                .class_play
-                .divine
-                .wild_shape
-                .as_ref()
-                .ok_or("No Wild Shape")?;
-            let mut attacks = Vec::new();
-            for (index, profile) in shape.form.natural_attacks.iter().enumerate() {
-                for ordinal in 0..profile.count {
-                    let prefix = format!("attack_{index}_{ordinal}");
-                    let Some(target) = f
-                        .get(&format!("{prefix}_target"))
-                        .filter(|text| !text.trim().is_empty())
-                    else {
-                        continue;
-                    };
-                    let optional = |key: &str| -> Result<Option<u32>, String> {
-                        f.get(&format!("{prefix}_{key}"))
-                            .filter(|text| !text.trim().is_empty())
-                            .map(|text| text.parse().map_err(|_| "Invalid attack die".to_string()))
-                            .transpose()
-                    };
-                    attacks.push(pcgen_core::druid::ShapeStrike {
-                        attack_index: index,
-                        strike: pcgen_core::tactics::MeleeStrike {
-                            target: target.trim().into(),
-                            roll: number(f, &format!("{prefix}_roll"))?,
-                            weapon_dice_roll: value(f, &format!("{prefix}_damage"))?
-                                .parse()
-                                .map_err(|_| "Invalid damage total")?,
-                            confirmation_roll: optional("confirm")?,
-                            critical_dice_roll: f
-                                .get(&format!("{prefix}_critical"))
-                                .filter(|text| !text.trim().is_empty())
-                                .map(|text| text.parse().map_err(|_| "Invalid critical damage"))
-                                .transpose()?,
-                            spell: pcgen_core::class_play::DefenseRequest {
-                                massive_roll: optional("massive")?,
-                                ..Default::default()
-                            },
-                        },
-                    });
-                }
-            }
-            e.wild_shape_attacks(d, &attacks, f.contains_key("full_attack"))
-        }
+        "wild_shape_attacks" => execute_wild_shape_attacks(e, d, f),
         "wild_shape_end" => e.end_wild_shape(d),
-        "wild_shape_start" => {
-            use pcgen_core::druid::{ShapeMovement, ShapeMovementMode};
-            let mut speeds = BTreeMap::new();
-            for mode in [
-                ShapeMovementMode::Walk,
-                ShapeMovementMode::Fly,
-                ShapeMovementMode::Swim,
-                ShapeMovementMode::Climb,
-                ShapeMovementMode::Burrow,
-            ] {
-                if let Some(speed) = f.get(mode.key()).filter(|value| !value.trim().is_empty()) {
-                    speeds.insert(mode, speed.parse().map_err(|_| "Invalid movement speed")?);
-                }
-            }
-            let flight_maneuverability = f
-                .get("maneuverability")
-                .filter(|value| !value.is_empty())
-                .map(|value| {
-                    serde_json::from_value(serde_json::Value::String(value.clone()))
-                        .map_err(|_| "Invalid flight maneuverability")
-                })
-                .transpose()?;
-            let mut natural_attacks = Vec::new();
-            for index in 0..4 {
-                let Some(name) = f
-                    .get(&format!("natural_{index}_name"))
-                    .filter(|text| !text.trim().is_empty())
-                else {
-                    continue;
-                };
-                use pcgen_core::combat::WeaponTrait;
-                let damage_types = [
-                    ("bludgeoning", WeaponTrait::Bludgeoning),
-                    ("piercing", WeaponTrait::Piercing),
-                    ("slashing", WeaponTrait::Slashing),
-                ]
-                .into_iter()
-                .filter(|(key, _)| f.contains_key(&format!("natural_{index}_{key}")))
-                .map(|(_, kind)| kind)
-                .collect();
-                natural_attacks.push(pcgen_core::druid::ShapeNaturalAttack {
-                    name: name.trim().into(),
-                    primary: f.contains_key(&format!("natural_{index}_primary")),
-                    count: number(f, &format!("natural_{index}_count"))?,
-                    dice_count: number(f, &format!("natural_{index}_dice"))?,
-                    die_sides: number(f, &format!("natural_{index}_sides"))?,
-                    critical_range: number(f, &format!("natural_{index}_range"))?,
-                    critical_multiplier: number(f, &format!("natural_{index}_multiplier"))?,
-                    damage_types,
-                });
-            }
-            e.start_wild_shape(
-                d,
-                pcgen_core::druid::WildShapeForm {
-                    natural_attacks,
-                    movement: Some(ShapeMovement {
-                        speeds,
-                        flight_maneuverability,
-                    }),
-                    anatomy: Some(pcgen_core::druid::ShapeAnatomy {
-                        natural_armor: number(f, "natural_armor")?,
-                        reach_feet: number(f, "reach")?,
-                        aquatic: f.contains_key("aquatic"),
-                        intelligible_speech: f.contains_key("speech"),
-                        humanlike_hands: f.contains_key("hands"),
-                        can_use_trigger_items: f.contains_key("trigger_items"),
-                    }),
-                    physical: Some(pcgen_core::druid::ShapePhysicalScores {
-                        strength: value(f, "strength")?
-                            .parse()
-                            .map_err(|_| "Invalid form Strength")?,
-                        dexterity: value(f, "dexterity")?
-                            .parse()
-                            .map_err(|_| "Invalid form Dexterity")?,
-                        constitution: value(f, "constitution")?
-                            .parse()
-                            .map_err(|_| "Invalid form Constitution")?,
-                    }),
-                    name: value(f, "name")?.trim().into(),
-                    source: value(f, "source")?.trim().into(),
-                    hit_dice: number(f, "hit_dice")?,
-                    familiar: f.contains_key("familiar"),
-                    templated: f.contains_key("templated"),
-                    kind: serde_json::from_value(serde_json::Value::String(
-                        value(f, "kind")?.into(),
-                    ))
-                    .map_err(|_| "Invalid shape kind")?,
-                    size: serde_json::from_value(serde_json::Value::String(
-                        value(f, "size")?.into(),
-                    ))
-                    .map_err(|_| "Invalid shape size")?,
-                },
-            )
-        }
+        "wild_shape_start" => execute_wild_shape_start(e, d, f),
         _ => Err("Unknown Druid action".into()),
     }
 }

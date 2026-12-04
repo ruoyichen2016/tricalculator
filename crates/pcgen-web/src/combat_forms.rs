@@ -1,11 +1,12 @@
 //! Saved weapon and DR facts in plain static forms; all arithmetic stays in the engine.
 use super::{
-    forms::{begin, checked, input, number, value},
-    ui::escape,
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption},
+    forms::{number, value},
 };
 use pcgen_core::{class_play::BodyImmunity, combat::*};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
-use std::{collections::BTreeMap, fmt::Write};
+use std::collections::BTreeMap;
+
 const TRAITS: &[(&str, &str)] = &[
     ("bludgeoning", "Bludgeoning"),
     ("piercing", "Piercing"),
@@ -20,197 +21,189 @@ const TRAITS: &[(&str, &str)] = &[
     ("lawful", "Lawful"),
     ("chaotic", "Chaotic"),
 ];
-fn hidden(out: &mut String, name: &str, v: &str) {
-    let _ = write!(
-        out,
-        "<input type=hidden name=\"{}\" value=\"{}\">",
-        escape(name),
-        escape(v)
-    );
+
+const WEAPON_MATERIALS: &[(&str, &str)] = &[
+    ("ordinary", "Ordinary"),
+    ("silver", "Alchemical silver"),
+    ("cold_iron", "Cold iron"),
+    ("adamantine", "Adamantine"),
+];
+
+const IMMUNITIES: &[(&str, &str)] = &[
+    ("poison", "Poison immunity"),
+    ("sickened", "Sickened-condition immunity"),
+    ("nauseated", "Nauseated-condition immunity"),
+    ("paralysis", "Paralysis immunity"),
+    ("fatigue", "Fatigue immunity"),
+    ("mind_affecting", "Mind-affecting immunity"),
+    ("critical_hits", "Critical-hit immunity"),
+    (
+        "precision_damage",
+        "Precision-damage immunity (confirmed source; ordinary criticals remain possible)",
+    ),
+];
+
+fn matches_json_str<T: serde::Serialize>(value: &T, wire: &str) -> bool {
+    serde_json::to_value(value).ok() == Some(serde_json::Value::String(wire.into()))
 }
-fn select_trait(out: &mut String, name: &str, selected: Option<WeaponTrait>) {
-    let _ = write!(
-        out,
-        "<label>Bypass property<select name={name}><option value=''>None</option>"
-    );
-    for (v, label) in TRAITS {
-        let chosen = selected.is_some_and(|s| {
-            serde_json::to_value(s).ok() == Some(serde_json::Value::String((*v).into()))
-        });
-        let _ = write!(
-            out,
-            "<option value={v} {}>{label}</option>",
-            if chosen { "selected" } else { "" }
-        );
-    }
-    out.push_str("</select></label>");
+
+fn trait_options(selected: Option<WeaponTrait>) -> Vec<SelectOption> {
+    std::iter::once(SelectOption::new("", "None"))
+        .chain(TRAITS.iter().map(|&(v, label)| {
+            SelectOption::new(v, label).selected(selected.is_some_and(|s| matches_json_str(&s, v)))
+        }))
+        .collect()
 }
+
 fn parse<T: serde::de::DeserializeOwned>(v: &str) -> Result<T, String> {
     serde_json::from_value(serde_json::Value::String(v.into()))
         .map_err(|_| format!("Invalid rule property {v}"))
 }
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine) {
-    out.push_str("<section id=weapon-and-effects><h2>Weapons, reduction &amp; ongoing spells</h2>");
-    if d.class_levels().iter().any(|c| c.class_id == "Duskblade") {
-        out.push_str("<details><summary>Channeling weapon</summary>");
-        begin(out, id, d.class_play.revision, "combat_weapon");
-        let setup = d.class_play.combat.combat_state.weapon.as_ref();
-        out.push_str("<label>RAW melee weapon<select name=equipment>");
-        for (name, w) in &e.pack().equipment {
-            if w.damage.is_some() && w.type_tags.iter().any(|t| t.eq_ignore_ascii_case("Melee")) {
-                let _ = write!(
-                    out,
-                    "<option value=\"{}\" {}>{} ({})</option>",
-                    escape(name),
-                    if setup.is_some_and(|s| s.equipment == *name) {
-                        "selected"
-                    } else {
-                        ""
-                    },
-                    escape(name),
-                    escape(w.damage.as_deref().unwrap_or(""))
-                );
-            }
-        }
-        out.push_str("</select></label>");
-        input(
-            out,
-            "Actual magical enhancement (not equivalent item price bonus)",
-            "enhancement",
-            &setup
-                .map(|s| s.enhancement.to_string())
-                .unwrap_or_else(|| "0".into()),
-            "number",
-        );
-        out.push_str("<label>Material<select name=material>");
-        for (v, label) in [
-            ("ordinary", "Ordinary"),
-            ("silver", "Alchemical silver"),
-            ("cold_iron", "Cold iron"),
-            ("adamantine", "Adamantine"),
-        ] {
-            let chosen = setup.is_some_and(|s| {
-                serde_json::to_value(s.material).ok() == Some(serde_json::Value::String(v.into()))
-            });
-            let _ = write!(
-                out,
-                "<option value={v} {}>{label}</option>",
-                if chosen { "selected" } else { "" }
-            );
-        }
-        out.push_str("</select></label>");
-        checked(
-            out,
-            "Masterwork",
-            "masterwork",
-            setup.is_some_and(|s| s.masterwork),
-        );
-        checked(
-            out,
-            "Wielded in two hands",
-            "two_handed",
-            setup.is_some_and(|s| s.two_handed),
-        );
-        for (v, label) in &TRAITS[8..] {
-            checked(
-                out,
-                label,
-                v,
-                setup.is_some_and(|s| {
-                    s.alignments.iter().any(|t| {
-                        serde_json::to_value(t).ok() == Some(serde_json::Value::String((*v).into()))
-                    })
-                }),
-            );
-        }
-        out.push_str("<button>Save channeling weapon</button></form></details>");
-    }
-    for target in d.class_play.scene.actors.keys() {
-        let _ = write!(
-            out,
-            "<details><summary>{}: physical DR and immunities</summary>",
-            escape(target)
-        );
-        begin(out, id, d.class_play.revision, "combat_dr");
-        hidden(out, "target", target);
-        out.push_str("<p>Each row is one DR source. Requirements in a row may be AND or OR. Sources do not add together. Leave amounts at 0 to record no DR.</p>");
-        let existing = d.class_play.combat.combat_state.reductions.get(target);
-        for i in 0..existing.map_or(3, |r| r.len().max(3)) {
-            let r = existing.and_then(|r| r.get(i));
-            let _ = write!(out, "<fieldset><legend>DR source {}</legend>", i + 1);
-            input(
-                out,
-                "Reduction amount",
-                &format!("amount_{i}"),
-                &r.map(|r| r.amount.to_string())
-                    .unwrap_or_else(|| "0".into()),
-                "number",
-            );
-            let all = r.is_some_and(|r| r.bypass.len() == 1 && r.bypass[0].len() > 1);
-            let _=write!(out,"<label>Bypass logic<select name=logic_{i}><option value=any {}>Any selected property (OR)</option><option value=all {}>All selected properties (AND)</option></select></label>",if !all{"selected"}else{""},if all{"selected"}else{""});
-            let atoms: Vec<_> = r
-                .map(|r| r.bypass.iter().flatten().copied().collect())
-                .unwrap_or_default();
-            for j in 0..3 {
-                select_trait(out, &format!("trait_{i}_{j}"), atoms.get(j).copied());
-            }
-            out.push_str("</fieldset>");
-        }
-        for (v, label) in [
-            ("poison", "Poison immunity"),
-            ("sickened", "Sickened-condition immunity"),
-            ("nauseated", "Nauseated-condition immunity"),
-            ("paralysis", "Paralysis immunity"),
-            ("fatigue", "Fatigue immunity"),
-            ("mind_affecting", "Mind-affecting immunity"),
-            ("critical_hits", "Critical-hit immunity"),
-            (
-                "precision_damage",
-                "Precision-damage immunity (confirmed source; ordinary criticals remain possible)",
-            ),
-        ] {
-            checked(
-                out,
-                label,
-                v,
-                d.class_play
-                    .combat
-                    .combat_state
-                    .immunities
-                    .get(target)
-                    .is_some_and(|xs| {
-                        xs.iter().any(|x| {
-                            serde_json::to_value(x).ok()
-                                == Some(serde_json::Value::String(v.into()))
-                        })
-                    }),
-            );
-        }
-        out.push_str("<button>Save DR and immunity facts</button></form></details>");
-    }
-    out.push_str("<details><summary>Power Attack declaration</summary>");
-    begin(out, id, d.class_play.revision, "combat_power_attack");
-    input(
-        out,
-        "Power Attack penalty (0 through actual BAB)",
-        "penalty",
-        "0",
-        "number",
-    );
-    input(
-        out,
-        "Actual before-attack choice evidence",
-        "source",
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.section(
+        "weapon-and-effects",
+        "Weapons, reduction & ongoing spells",
         "",
-        "text",
+        |ui| {
+            if d.class_levels().iter().any(|c| c.class_id == "Duskblade") {
+                render_channeling_weapon(ui, d, e);
+            }
+            render_dr_and_immunities(ui, d);
+            render_power_attack(ui);
+            render_stench_and_effects(ui, d);
+        },
     );
-    checked(
-        out,
-        "Chosen before this turn's first attack roll",
-        "before_attacks",
-        false,
+}
+
+fn render_channeling_weapon(ui: &mut FormCtx<'_>, d: &CharacterDraft, e: &Engine) {
+    let setup = d.class_play.combat.combat_state.weapon.as_ref();
+    let weapons = e
+        .pack()
+        .equipment
+        .iter()
+        .filter(|(_, w)| {
+            w.damage.is_some() && w.type_tags.iter().any(|t| t.eq_ignore_ascii_case("Melee"))
+        })
+        .map(|(name, w)| {
+            SelectOption::new(
+                name,
+                format!("{} ({})", name, w.damage.as_deref().unwrap_or("")),
+            )
+            .selected(setup.is_some_and(|s| s.equipment == *name))
+        });
+    let materials = WEAPON_MATERIALS.iter().map(|&(v, label)| {
+        SelectOption::new(v, label)
+            .selected(setup.is_some_and(|s| matches_json_str(&s.material, v)))
+    });
+    ui.details_form(
+        "Channeling weapon",
+        "",
+        FormSpec::new("combat_weapon", "Save channeling weapon")
+            .select("RAW melee weapon", "equipment", weapons)
+            .number(
+                "Actual magical enhancement (not equivalent item price bonus)",
+                "enhancement",
+                setup
+                    .map(|s| s.enhancement.to_string())
+                    .unwrap_or_else(|| "0".into()),
+            )
+            .select("Material", "material", materials)
+            .checked(
+                "Masterwork",
+                "masterwork",
+                setup.is_some_and(|s| s.masterwork),
+            )
+            .checked(
+                "Wielded in two hands",
+                "two_handed",
+                setup.is_some_and(|s| s.two_handed),
+            )
+            .for_each(&TRAITS[8..], |f, &(v, label)| {
+                f.checked(
+                    label,
+                    v,
+                    setup.is_some_and(|s| s.alignments.iter().any(|t| matches_json_str(t, v))),
+                )
+            }),
     );
-    out.push_str("<button>Record round Power Attack choice</button></form></details>");
+}
+
+fn render_dr_and_immunities(ui: &mut FormCtx<'_>, d: &CharacterDraft) {
+    for target in d.class_play.scene.actors.keys() {
+        let existing = d.class_play.combat.combat_state.reductions.get(target);
+        let count = existing.map_or(3, |r| r.len().max(3));
+        let immunities = d.class_play.combat.combat_state.immunities.get(target);
+        ui.details_form(
+            format!("{target}: physical DR and immunities"),
+            "",
+            FormSpec::new("combat_dr", "Save DR and immunity facts")
+                .hidden("target", target)
+                .note("Each row is one DR source. Requirements in a row may be AND or OR. Sources do not add together. Leave amounts at 0 to record no DR.")
+                .for_each(0..count, |f, i| {
+                    let r = existing.and_then(|r| r.get(i));
+                    let all = r.is_some_and(|r| r.bypass.len() == 1 && r.bypass[0].len() > 1);
+                    let atoms: Vec<_> = r
+                        .map(|r| r.bypass.iter().flatten().copied().collect())
+                        .unwrap_or_default();
+                    f.fieldset(format!("DR source {}", i + 1), |g| {
+                        g.number(
+                            "Reduction amount",
+                            format!("amount_{i}"),
+                            r.map(|r| r.amount.to_string())
+                                .unwrap_or_else(|| "0".into()),
+                        )
+                        .select(
+                            "Bypass logic",
+                            format!("logic_{i}"),
+                            [
+                                SelectOption::new("any", "Any selected property (OR)")
+                                    .selected(!all),
+                                SelectOption::new("all", "All selected properties (AND)")
+                                    .selected(all),
+                            ],
+                        )
+                        .for_each(0..3, |g, j| {
+                            g.select(
+                                "Bypass property",
+                                format!("trait_{i}_{j}"),
+                                trait_options(atoms.get(j).copied()),
+                            )
+                        })
+                    })
+                })
+                .for_each(IMMUNITIES, |f, &(v, label)| {
+                    f.checked(
+                        label,
+                        v,
+                        immunities.is_some_and(|xs| xs.iter().any(|x| matches_json_str(x, v))),
+                    )
+                }),
+        );
+    }
+}
+
+fn render_power_attack(ui: &mut FormCtx<'_>) {
+    ui.details_form(
+        "Power Attack declaration",
+        "",
+        FormSpec::new("combat_power_attack", "Record round Power Attack choice").defs(&[
+            F::NumVal(
+                "Power Attack penalty (0 through actual BAB)",
+                "penalty",
+                "0",
+            ),
+            F::Text("Actual before-attack choice evidence", "source"),
+            F::Check(
+                "Chosen before this turn's first attack roll",
+                "before_attacks",
+            ),
+        ]),
+    );
+}
+
+fn render_stench_and_effects(ui: &mut FormCtx<'_>, d: &CharacterDraft) {
     for (key, exposure) in d
         .class_play
         .combat
@@ -220,46 +213,43 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine)
         .filter(|(_, e)| e.saved.is_none() || e.class_poison_immune)
     {
         if exposure.class_poison_immune {
-            let _=write!(out,"<p>{}: stench exposure previously closed by class poison immunity. Recheck after immunity changes while exposed.</p>",escape(&exposure.target));
+            ui.p(format!(
+                "{}: stench exposure previously closed by class poison immunity. Recheck after immunity changes while exposed.",
+                exposure.target
+            ));
         } else {
-            let _=write!(out,"<p class=error>{}: Ghoul Touch stench save pending; affected combat values are unavailable.</p>",escape(&exposure.target));
+            ui.err(format!(
+                "{}: Ghoul Touch stench save pending; affected combat values are unavailable.",
+                exposure.target
+            ));
         }
-        begin(out, id, d.class_play.revision, "combat_stench");
-        hidden(out, "exposure", key);
-        input(
-            out,
-            "Stench Fortitude d20 (omit when class poison immunity applies)",
-            "roll",
-            "",
-            "number",
+        ui.form(
+            FormSpec::new("combat_stench", "Resolve stench exposure")
+                .hidden("exposure", key)
+                .defs(&[F::Num(
+                    "Stench Fortitude d20 (omit when class poison immunity applies)",
+                    "roll",
+                )]),
         );
-        out.push_str("<button>Resolve stench exposure</button></form>");
         if exposure.saved.is_none() {
-            begin(out, id, d.class_play.revision, "combat_stench_sr");
-            hidden(out, "exposure", key);
-            input(
-                out,
-                "Original caster SR-check d20 (omit for SR-style immunity)",
-                "roll",
-                "",
-                "number",
+            ui.form(
+                FormSpec::new("combat_stench_sr", "Resolve stench spell resistance")
+                    .hidden("exposure", key)
+                    .defs(&[F::Num(
+                        "Original caster SR-check d20 (omit for SR-style immunity)",
+                        "roll",
+                    )]),
             );
-            out.push_str("<button>Resolve stench spell resistance</button></form>");
         }
     }
-    for e in d.class_play.combat.combat_state.effects.values() {
-        let _ = write!(
-            out,
-            "<p>{}: {} · {}; expires at {} seconds (CL {}).</p>",
-            escape(&e.target),
-            escape(&e.name),
-            escape(&format!("{:?}", e.condition)),
-            e.expires,
-            e.caster_level
-        );
-    }
-    out.push_str("</section>");
+    ui.status_items(d.class_play.combat.combat_state.effects.values().map(|e| {
+        format!(
+            "{}: {} · {:?}; expires at {} seconds (CL {}).",
+            e.target, e.name, e.condition, e.expires, e.caster_level
+        )
+    }));
 }
+
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
@@ -305,20 +295,11 @@ pub(super) fn execute(
                 rules.push(PhysicalReduction { amount: n, bypass });
             }
             let mut result = e.save_physical_reduction(d, value(f, "target")?, rules)?;
-            let immunities = [
-                "poison",
-                "sickened",
-                "nauseated",
-                "paralysis",
-                "fatigue",
-                "mind_affecting",
-                "critical_hits",
-                "precision_damage",
-            ]
-            .iter()
-            .filter(|k| f.contains_key(**k))
-            .map(|k| parse::<BodyImmunity>(k))
-            .collect::<Result<_, _>>()?;
+            let immunities = IMMUNITIES
+                .iter()
+                .filter(|(k, _)| f.contains_key(*k))
+                .map(|(k, _)| parse::<BodyImmunity>(k))
+                .collect::<Result<_, _>>()?;
             result
                 .state
                 .combat

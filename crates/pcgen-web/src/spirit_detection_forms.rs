@@ -1,90 +1,90 @@
 //! English controls for native Detect Spirits cone observations.
-use super::forms::{begin, checked, input, number, value};
-use pcgen_core::spirit_shaman::{SpiritEvidenceKind, SpiritObservation};
-use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
+use super::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec};
+use super::forms::{number, value};
+use pcgen_core::spirit_shaman::{SpiritDetection, SpiritEvidenceKind, SpiritObservation};
+use pcgen_engine::{
+    class_play::PlayResult,
+    spirit_detection::{DetectSpiritsStartRequest, ExternalSpiritDispel, SpiritResidualAuraRecord},
+    CharacterDraft, Engine,
+};
 use std::collections::BTreeMap;
-fn observation_inputs(out: &mut String, d: &CharacterDraft) {
-    out.push_str("<p>Include every known spirit in the studied cone. Record actual geometry, barriers and sight; invisibility does not erase its aura, and detecting an aura does not grant vision or remove attack concealment. Additional spirit categories require their actual source.</p>");
-    for (index, (target, actor)) in d.class_play.scene.actors.iter().enumerate() {
-        if target == "self"
-            || actor.dead
-            || actor.body == pcgen_core::class_play::TargetBody::Object
-        {
-            continue;
-        }
-        let key = |suffix: &str| format!("spirit_observe_{index}_{suffix}");
-        out.push_str(&format!(
-            "<details><summary>{}</summary>",
-            super::ui::escape(target)
-        ));
-        out.push_str(&format!(
-            "<label><input type=checkbox name=\"{}\">This actor is within the studied cone</label>",
-            key("cone")
-        ));
-        checked(out, "Actor actually in line of sight", &key("sight"), false);
-        checked(out, "Blocked by a lead sheet", &key("lead"), false);
-        for (label, suffix) in [
-            ("Stone barrier inches", "stone"),
-            ("Metal barrier inches", "metal"),
-            ("Wood/dirt barrier inches", "wood"),
-        ] {
-            input(out, label, &key(suffix), "0", "number");
-        }
-        input(
-            out,
-            "Cone/barrier/sight evidence",
-            &key("source"),
-            "",
-            "text",
-        );
-        out.push_str(&format!("<label>Additional spirit category<select name=\"{}\"><option value=\"\">Creature type/subtype only</option><option value=\"astral\">Astral form/body</option><option value=\"folk\">Spirit folk</option><option value=\"telthor\">Telthor</option><option value=\"spell\">Spell-created spirit</option></select></label>",key("category")));
-        input(
-            out,
-            "Additional category evidence",
-            &key("extra_source"),
-            "",
-            "text",
-        );
-        out.push_str("</details>");
-    }
-    for (index, (identity, residual)) in
-        d.class_play.spirit.spirit_residual_auras.iter().enumerate()
-    {
-        if residual.expires <= d.class_play.scene.encounter.seconds {
-            continue;
-        }
-        let key = |suffix: &str| format!("spirit_residual_observe_{index}_{suffix}");
-        out.push_str(&format!("<details><summary>Dim residual {}</summary><p>Fixed location ({},{}), {:?}; expires at {}.</p>",super::ui::escape(identity),residual.x,residual.y,residual.plane,residual.expires));
-        checked(
-            out,
-            "Residual location is within the studied cone",
-            &key("cone"),
-            false,
-        );
-        checked(
-            out,
-            "Residual location is in line of sight",
-            &key("sight"),
-            false,
-        );
-        checked(out, "Blocked by lead sheet", &key("lead"), false);
-        for (label, suffix) in [
-            ("Stone barrier inches", "stone"),
-            ("Metal barrier inches", "metal"),
-            ("Wood/dirt barrier inches", "wood"),
-        ] {
-            input(out, label, &key(suffix), "0", "number");
-        }
-        input(
-            out,
-            "Current cone/barrier/sight evidence",
-            &key("source"),
-            "",
-            "text",
-        );
-        out.push_str("</details>");
-    }
+
+const OBSERVATION_CATEGORIES: &[(&str, &str)] = &[
+    ("", "Creature type/subtype only"),
+    ("astral", "Astral form/body"),
+    ("folk", "Spirit folk"),
+    ("telthor", "Telthor"),
+    ("spell", "Spell-created spirit"),
+];
+
+const RESIDUAL_PLANES: &[(&str, &str)] = &[("material", "Material"), ("ethereal", "Ethereal")];
+
+fn add_observation_fields(form: FormSpec, d: &CharacterDraft) -> FormSpec {
+    let actors = d
+        .class_play
+        .scene
+        .actors
+        .iter()
+        .enumerate()
+        .filter(|(_, (target, actor))| {
+            target.as_str() != "self"
+                && !actor.dead
+                && actor.body != pcgen_core::class_play::TargetBody::Object
+        });
+    let residuals = d
+        .class_play
+        .spirit
+        .spirit_residual_auras
+        .iter()
+        .enumerate()
+        .filter(|(_, (_, residual))| residual.expires > d.class_play.scene.encounter.seconds);
+    form.paragraph("Include every known spirit in the studied cone. Record actual geometry, barriers and sight; invisibility does not erase its aura, and detecting an aura does not grant vision or remove attack concealment. Additional spirit categories require their actual source.")
+        .for_each(actors, |f, (index, (target, _))| {
+            let prefix = format!("spirit_observe_{index}_");
+            f.details(target, |g| {
+                g.prefixed(
+                    &prefix,
+                    &[
+                        F::Check("This actor is within the studied cone", "cone"),
+                        F::Check("Actor actually in line of sight", "sight"),
+                        F::Check("Blocked by a lead sheet", "lead"),
+                        F::NumVal("Stone barrier inches", "stone", "0"),
+                        F::NumVal("Metal barrier inches", "metal", "0"),
+                        F::NumVal("Wood/dirt barrier inches", "wood", "0"),
+                        F::Text("Cone/barrier/sight evidence", "source"),
+                        F::Sel(
+                            "Additional spirit category",
+                            "category",
+                            OBSERVATION_CATEGORIES,
+                        ),
+                        F::Text("Additional category evidence", "extra_source"),
+                    ],
+                )
+            })
+        })
+        .for_each(residuals, |f, (index, (identity, residual))| {
+            let prefix = format!("spirit_residual_observe_{index}_");
+            f.details(format!("Dim residual {identity}"), |g| {
+                g.paragraph(format!(
+                    "Fixed location ({},{}), {:?}; expires at {}.",
+                    residual.x, residual.y, residual.plane, residual.expires
+                ))
+                .prefixed(
+                    &prefix,
+                    &[
+                        F::Check("Residual location is within the studied cone", "cone"),
+                        F::Check("Residual location is in line of sight", "sight"),
+                        F::Check("Blocked by lead sheet", "lead"),
+                        F::NumVal("Stone barrier inches", "stone", "0"),
+                        F::NumVal("Metal barrier inches", "metal", "0"),
+                        F::NumVal("Wood/dirt barrier inches", "wood", "0"),
+                        F::Text("Current cone/barrier/sight evidence", "source"),
+                    ],
+                )
+            })
+        })
 }
+
 fn observations(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
@@ -148,11 +148,19 @@ fn observations(
     }
     Ok(result)
 }
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Spirit Shaman") < 3 && d.class_play.spirit.spirit_detection.is_none() {
         return;
     }
-    if d.level_in_class("Spirit Shaman") >= 10 {
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    render_guide_magic(&mut ui, d);
+    render_detect_spirits(&mut ui, d);
+}
+
+fn render_guide_magic(ui: &mut FormCtx, d: &CharacterDraft) {
+    let level = d.level_in_class("Spirit Shaman");
+    if level >= 10 {
         for (kind, guided) in [
             (
                 "detect_magic",
@@ -174,270 +182,248 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             ),
         ] {
             if let Some(guided) = guided {
-                out.push_str(&format!("<p>Guide Magic / {}: guide maintains concentration {}. Original duration and staged study remain.</p>",kind,guided));
-                begin(
-                    out,
-                    id,
-                    d.class_play.revision,
-                    if guided {
-                        "spirit_guide_class_resume"
-                    } else {
-                        "spirit_guide_class_assign"
-                    },
-                );
-                input(out, "Actual detection kind", "detection", kind, "hidden");
-                input(
-                    out,
-                    "Actual handover/assignment evidence",
-                    "source",
-                    "",
-                    "text",
-                );
+                ui.p(format!(
+                    "Guide Magic / {kind}: guide maintains concentration {guided}. Original duration and staged study remain."
+                ));
                 if guided {
-                    input(
-                        out,
-                        "Shaman grapple/pin maintenance d20 if applicable",
-                        "grapple_die",
-                        "",
-                        "number",
+                    ui.form(
+                        FormSpec::new(
+                            "spirit_guide_class_resume",
+                            "Return own detection concentration (standard action)",
+                        )
+                        .hidden("detection", kind)
+                        .defs(&[
+                            F::Text("Actual handover/assignment evidence", "source"),
+                            F::Num(
+                                "Shaman grapple/pin maintenance d20 if applicable",
+                                "grapple_die",
+                            ),
+                            F::TextVal(
+                                "Actual handover environmental checks (JSON array)",
+                                "handover_environment",
+                                "[]",
+                            ),
+                        ]),
                     );
-                    input(
-                        out,
-                        "Actual handover environmental checks (JSON array)",
-                        "handover_environment",
-                        "[]",
-                        "text",
-                    );
-                    out.push_str("<button>Return own detection concentration (standard action)</button></form>");
                 } else {
-                    checked(out, "Guide Magic is suppressed", "suppressed", false);
-                    out.push_str(
-                        "<button>Assign guide to this detection (free action)</button></form>",
+                    ui.form(
+                        FormSpec::new(
+                            "spirit_guide_class_assign",
+                            "Assign guide to this detection (free action)",
+                        )
+                        .hidden("detection", kind)
+                        .defs(&[
+                            F::Text("Actual handover/assignment evidence", "source"),
+                            F::Check("Guide Magic is suppressed", "suppressed"),
+                        ]),
                     );
                 }
             }
         }
     }
-    if d.level_in_class("Spirit Shaman") >= 10
-        || !d.class_play.spirit.guide_magic_suppressions.is_empty()
-    {
-        out.push_str("<details><summary>Guide Magic source suppression</summary><p>The supernatural ability can be suppressed; the internal guide is not a targetable creature. A lost concentration effect ends and does not return when suppression ends. Record each independent source separately.</p>");
-        begin(out, id, d.class_play.revision, "spirit_guide_suppression");
-        input(
-            out,
-            "Unique actual suppression-instance identity",
-            "event",
-            "",
-            "text",
+    if level >= 10 || !d.class_play.spirit.guide_magic_suppressions.is_empty() {
+        ui.details_intro(
+            "Guide Magic source suppression",
+            "The supernatural ability can be suppressed; the internal guide is not a targetable creature. A lost concentration effect ends and does not return when suppression ends. Record each independent source separately.",
+            |ui| {
+                ui.form_defs(
+                    "spirit_guide_suppression",
+                    "Record Guide Magic source event",
+                    &[
+                        F::Text("Unique actual suppression-instance identity", "event"),
+                        F::Text("Actual supernatural-source event evidence", "source"),
+                        F::CheckVal(
+                            "This source begins suppressing Guide Magic (uncheck only to end this exact instance)",
+                            "suppressed",
+                            true,
+                        ),
+                        F::Check("Actual source event has been resolved", "actual_event"),
+                    ],
+                );
+                ui.status_items(
+                    d.class_play
+                        .spirit
+                        .guide_magic_suppressions
+                        .iter()
+                        .map(|record| {
+                            format!(
+                                "Source {}; began {}; ended {:?}; interrupted spirit detections {}; interrupted Augment Familiar spells {}; interrupted Magic/Evil detections {}/{}; evidence {}.",
+                                record.event,
+                                record.started,
+                                record.ended.as_ref().map(|(seconds, _)| seconds),
+                                record.interrupted_detections.len(),
+                                record.interrupted_augments.len(),
+                                record.interrupted_magic.len(),
+                                record.interrupted_evil.len(),
+                                record.source
+                            )
+                        }),
+                );
+            },
         );
-        input(
-            out,
-            "Actual supernatural-source event evidence",
-            "source",
-            "",
-            "text",
-        );
-        checked(
-            out,
-            "This source begins suppressing Guide Magic (uncheck only to end this exact instance)",
-            "suppressed",
-            true,
-        );
-        checked(
-            out,
-            "Actual source event has been resolved",
-            "actual_event",
-            false,
-        );
-        out.push_str("<button>Record Guide Magic source event</button></form>");
-        for record in &d.class_play.spirit.guide_magic_suppressions {
-            out.push_str(&format!("<p>Source {}; began {}; ended {:?}; interrupted spirit detections {}; interrupted Augment Familiar spells {}; interrupted Magic/Evil detections {}/{}; evidence {}.</p>",super::ui::escape(&record.event),record.started,record.ended.as_ref().map(|(seconds,_)|seconds),record.interrupted_detections.len(),record.interrupted_augments.len(),record.interrupted_magic.len(),record.interrupted_evil.len(),super::ui::escape(&record.source)));
-        }
-        out.push_str("</details>");
     }
+}
 
-    out.push_str("<p>Detect Spirits uses registered actual self Hit Dice as its default SLA caster level, adjusted for negative levels and Hamper Magic. Class spellcasting CL and level adjustment do not replace HD.</p>");
-    out.push_str("<details><summary>Detect Spirits</summary><p>At-will spell-like 60-foot cone, concentration up to one minute per caster level. First round: presence; second: count/strongest; third: strength/location or direction without sight. A good observer may be stunned by an overwhelming active spirit. Dim residual auras never cause that stun. Complete cone discovery and Guide Magic remain incomplete.</p>");
-    out.push_str("<details><summary>Record a destroyed spirit's lingering aura</summary>");
-    begin(out, id, d.class_play.revision, "spirit_detect_residual");
-    for (label, key, default, kind) in [
-        (
-            "Unique residual identity (not an actor ID)",
-            "aura_id",
-            "",
-            "text",
-        ),
-        (
-            "Original strength: 1 faint, 2 moderate, 3 strong, 4 overwhelming",
-            "power",
-            "",
-            "number",
-        ),
-        (
-            "Actual destruction encounter second",
-            "ended_at",
-            "",
-            "number",
-        ),
-        ("Fixed source location x", "x", "", "number"),
-        ("Fixed source location y", "y", "", "number"),
-        ("One frozen duration d6", "die", "", "number"),
-        (
-            "Destroyed spirit and original power/location evidence",
-            "source",
-            "",
-            "text",
-        ),
-    ] {
-        input(out, label, key, default, kind);
-    }
-    out.push_str("<label>Source plane<select name=\"plane\"><option value=\"material\">Material</option><option value=\"ethereal\">Ethereal</option></select></label>");
-    checked(
-        out,
-        "The spirit was actually destroyed here; this is not ordinary travel",
-        "destroyed",
-        false,
+fn render_detect_spirits(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.p("Detect Spirits uses registered actual self Hit Dice as its default SLA caster level, adjusted for negative levels and Hamper Magic. Class spellcasting CL and level adjustment do not replace HD.");
+    ui.details_intro(
+        "Detect Spirits",
+        "At-will spell-like 60-foot cone, concentration up to one minute per caster level. First round: presence; second: count/strongest; third: strength/location or direction without sight. A good observer may be stunned by an overwhelming active spirit. Dim residual auras never cause that stun. Complete cone discovery and Guide Magic remain incomplete.",
+        |ui| {
+            ui.details_form(
+                "Record a destroyed spirit's lingering aura",
+                "",
+                FormSpec::new("spirit_detect_residual", "Record one immutable residual").defs(&[
+                    F::Text("Unique residual identity (not an actor ID)", "aura_id"),
+                    F::Num(
+                        "Original strength: 1 faint, 2 moderate, 3 strong, 4 overwhelming",
+                        "power",
+                    ),
+                    F::Num("Actual destruction encounter second", "ended_at"),
+                    F::Num("Fixed source location x", "x"),
+                    F::Num("Fixed source location y", "y"),
+                    F::Num("One frozen duration d6", "die"),
+                    F::Text(
+                        "Destroyed spirit and original power/location evidence",
+                        "source",
+                    ),
+                    F::Sel("Source plane", "plane", RESIDUAL_PLANES),
+                    F::Check(
+                        "The spirit was actually destroyed here; this is not ordinary travel",
+                        "destroyed",
+                    ),
+                ]),
+            );
+            if let Some(session) = &d.class_play.spirit.spirit_detection {
+                render_active_detection(ui, d, session);
+            } else {
+                ui.form(add_observation_fields(
+                    FormSpec::new(
+                        "spirit_detect_start",
+                        "Activate and report first round (standard action)",
+                    )
+                    .defs(&[
+                        F::Text("Studied cone-area identity", "area"),
+                        F::Num("Defensive Concentration d20, if used", "defensive_die"),
+                        F::TextVal(
+                            "Actual activation injuries (JSON array)",
+                            "activation_injuries",
+                            "[]",
+                        ),
+                        F::TextVal(
+                            "Actual environmental checks (JSON array)",
+                            "activation_environment",
+                            "[]",
+                        ),
+                        F::Check(
+                            "Ordinary activation threats and interruptions resolved",
+                            "threats_resolved",
+                        ),
+                        F::Check("Spell-like power suppressed", "suppressed"),
+                    ]),
+                    d,
+                ));
+            }
+        },
     );
-    out.push_str("<button>Record one immutable residual</button></form></details>");
-    if let Some(session) = &d.class_play.spirit.spirit_detection {
-        out.push_str("<details><summary>External targeted dispel</summary><p>Ordinary or Greater Dispel Magic aimed at this SLA. Confirm its source casting succeeded and paid its action/resources. This does not dispel the supernatural Guide Magic ability.</p>");
-        begin(out, id, d.class_play.revision, "spirit_detect_dispel");
-        for (label, key, kind) in [
-            ("Unique source dispel event", "event", "text"),
-            ("External registered caster", "attacker", "text"),
-            ("Actual external caster level", "caster_level", "number"),
-            ("Dispel check d20", "die", "number"),
-            ("Source casting and expenditure evidence", "source", "text"),
-        ] {
-            input(out, label, key, "", kind);
-        }
-        checked(
-            out,
-            "Source is Greater Dispel Magic (+20 cap, otherwise +10)",
-            "greater",
-            false,
+}
+
+fn render_active_detection(ui: &mut FormCtx, d: &CharacterDraft, session: &SpiritDetection) {
+    ui.details_form(
+        "External targeted dispel",
+        "Ordinary or Greater Dispel Magic aimed at this SLA. Confirm its source casting succeeded and paid its action/resources. This does not dispel the supernatural Guide Magic ability.",
+        FormSpec::new("spirit_detect_dispel", "Resolve dispel check once").defs(&[
+            F::Text("Unique source dispel event", "event"),
+            F::Text("External registered caster", "attacker"),
+            F::Num("Actual external caster level", "caster_level"),
+            F::Num("Dispel check d20", "die"),
+            F::Text("Source casting and expenditure evidence", "source"),
+            F::Check(
+                "Source is Greater Dispel Magic (+20 cap, otherwise +10)",
+                "greater",
+            ),
+            F::Check(
+                "Actual targeted dispel casting succeeded and resources were paid",
+                "casting_resolved",
+            ),
+        ]),
+    );
+    if session.guide_source.is_some() {
+        ui.p("Guide Magic maintains this SLA: no shaman standard action or injury/grapple check. Observe each new cone study round separately.");
+        ui.form_defs(
+            "spirit_guide_resume",
+            "Resume own concentration (standard action, no aura report)",
+            &[
+                F::Text("Actual handover evidence", "source"),
+                F::Num(
+                    "Shaman grapple/pin maintenance Concentration d20, if applicable",
+                    "grapple_die",
+                ),
+                F::TextVal(
+                    "Actual handover environmental checks (JSON array)",
+                    "handover_environment",
+                    "[]",
+                ),
+            ],
         );
-        checked(
-            out,
-            "Actual targeted dispel casting succeeded and resources were paid",
-            "casting_resolved",
-            false,
+    } else if d.level_in_class("Spirit Shaman") >= 10 {
+        ui.form_defs(
+            "spirit_guide_detect",
+            "Assign spirit guide (free action)",
+            &[
+                F::Text("Guide Magic assignment evidence", "source"),
+                F::Check("Guide Magic is suppressed", "suppressed"),
+            ],
         );
-        out.push_str("<button>Resolve dispel check once</button></form></details>");
-        if session.guide_source.is_some() {
-            out.push_str("<p>Guide Magic maintains this SLA: no shaman standard action or injury/grapple check. Observe each new cone study round separately.</p>");
-            begin(out, id, d.class_play.revision, "spirit_guide_resume");
-            input(out, "Actual handover evidence", "source", "", "text");
-            input(
-                out,
-                "Shaman grapple/pin maintenance Concentration d20, if applicable",
+    }
+    ui.p(format!(
+        "Study round {}; next round at {}; maximum expiry {}.",
+        session.rounds, session.next_study, session.expires
+    ));
+    for (index, injury) in session
+        .injuries
+        .iter()
+        .enumerate()
+        .filter(|(_, injury)| injury.passed.is_none())
+    {
+        ui.form(
+            FormSpec::new("spirit_detect_injury", "Resolve injury concentration")
+                .number("Pending actual injury index", "index", index.to_string())
+                .number("Concentration d20", "die", "")
+                .footer(format!(
+                    "Damage {}, continuous {}. Existing damage is not applied again.",
+                    injury.damage, injury.continuous
+                )),
+        );
+    }
+    let study_submit = if session.guide_source.is_some() {
+        "Report next guide-maintained observation round"
+    } else {
+        "Study next concentration round (standard action)"
+    };
+    ui.form(add_observation_fields(
+        FormSpec::new("spirit_detect_study", study_submit)
+            .when(session.guide_source.is_none(), |f| {
+                f.text(
+                    "Actual maintenance environmental checks (JSON array)",
+                    "maintenance_environment",
+                    "[]",
+                )
+            })
+            .text(
+                "Current cone-area identity (change when studying a different area)",
+                "area",
+                &session.area,
+            )
+            .number(
+                "Grappled/pinned maintenance Concentration d20, if applicable",
                 "grapple_die",
                 "",
-                "number",
-            );
-            input(
-                out,
-                "Actual handover environmental checks (JSON array)",
-                "handover_environment",
-                "[]",
-                "text",
-            );
-            out.push_str("<button>Resume own concentration (standard action, no aura report)</button></form>");
-        } else if d.level_in_class("Spirit Shaman") >= 10 {
-            begin(out, id, d.class_play.revision, "spirit_guide_detect");
-            input(out, "Guide Magic assignment evidence", "source", "", "text");
-            checked(out, "Guide Magic is suppressed", "suppressed", false);
-            out.push_str("<button>Assign spirit guide (free action)</button></form>");
-        }
-        out.push_str(&format!(
-            "<p>Study round {}; next round at {}; maximum expiry {}.</p>",
-            session.rounds, session.next_study, session.expires
-        ));
-        for (index, injury) in session
-            .injuries
-            .iter()
-            .enumerate()
-            .filter(|(_, injury)| injury.passed.is_none())
-        {
-            begin(out, id, d.class_play.revision, "spirit_detect_injury");
-            input(
-                out,
-                "Pending actual injury index",
-                "index",
-                &index.to_string(),
-                "number",
-            );
-            input(out, "Concentration d20", "die", "", "number");
-            out.push_str(&format!("<p>Damage {}, continuous {}. Existing damage is not applied again.</p><button>Resolve injury concentration</button></form>",injury.damage,injury.continuous));
-        }
-        begin(out, id, d.class_play.revision, "spirit_detect_study");
-        if session.guide_source.is_none() {
-            input(
-                out,
-                "Actual maintenance environmental checks (JSON array)",
-                "maintenance_environment",
-                "[]",
-                "text",
-            );
-        }
-        input(
-            out,
-            "Current cone-area identity (change when studying a different area)",
-            "area",
-            &session.area,
-            "text",
-        );
-        input(
-            out,
-            "Grappled/pinned maintenance Concentration d20, if applicable",
-            "grapple_die",
-            "",
-            "number",
-        );
-        checked(out, "Spell-like power suppressed", "suppressed", false);
-        observation_inputs(out, d);
-        out.push_str(if session.guide_source.is_some() {
-            "<button>Report next guide-maintained observation round</button></form>"
-        } else {
-            "<button>Study next concentration round (standard action)</button></form>"
-        });
-        begin(out, id, d.class_play.revision, "spirit_detect_end");
-        out.push_str("<button>End Detect Spirits</button></form>");
-    } else {
-        begin(out, id, d.class_play.revision, "spirit_detect_start");
-        input(out, "Studied cone-area identity", "area", "", "text");
-        input(
-            out,
-            "Defensive Concentration d20, if used",
-            "defensive_die",
-            "",
-            "number",
-        );
-        input(
-            out,
-            "Actual activation injuries (JSON array)",
-            "activation_injuries",
-            "[]",
-            "text",
-        );
-        input(
-            out,
-            "Actual environmental checks (JSON array)",
-            "activation_environment",
-            "[]",
-            "text",
-        );
-        checked(
-            out,
-            "Ordinary activation threats and interruptions resolved",
-            "threats_resolved",
-            false,
-        );
-        checked(out, "Spell-like power suppressed", "suppressed", false);
-        observation_inputs(out, d);
-        out.push_str("<button>Activate and report first round (standard action)</button></form>");
-    }
-    out.push_str("</details>");
+            )
+            .check("Spell-like power suppressed", "suppressed"),
+        d,
+    ));
+    ui.action("spirit_detect_end", "End Detect Spirits");
 }
 pub(super) fn execute(
     engine: &Engine,
@@ -482,13 +468,15 @@ pub(super) fn execute(
         ),
         "spirit_detect_dispel" => engine.dispel_detect_spirits_with_kind(
             d,
-            value(f, "event")?,
-            value(f, "attacker")?,
-            number(f, "caster_level")?,
-            number(f, "die")?,
-            f.contains_key("greater"),
-            value(f, "source")?,
-            f.contains_key("casting_resolved"),
+            ExternalSpiritDispel {
+                event: value(f, "event")?,
+                attacker: value(f, "attacker")?,
+                caster_level: number(f, "caster_level")?,
+                die: number(f, "die")?,
+                greater: f.contains_key("greater"),
+                source: value(f, "source")?,
+                casting_resolved: f.contains_key("casting_resolved"),
+            },
         ),
         "spirit_guide_resume" => {
             let die = f
@@ -510,18 +498,20 @@ pub(super) fn execute(
         }
         "spirit_detect_residual" => engine.record_spirit_residual_aura(
             d,
-            value(f, "aura_id")?,
-            number(f, "power")?,
-            value(f, "ended_at")?
-                .parse()
-                .map_err(|_| "Invalid spirit destruction time")?,
-            value(f, "x")?.parse().map_err(|_| "Invalid residual x")?,
-            value(f, "y")?.parse().map_err(|_| "Invalid residual y")?,
-            serde_json::from_value(serde_json::Value::String(value(f, "plane")?.into()))
-                .map_err(|_| "Invalid residual plane")?,
-            number(f, "die")?,
-            f.contains_key("destroyed"),
-            value(f, "source")?,
+            SpiritResidualAuraRecord {
+                id: value(f, "aura_id")?,
+                original_power: number(f, "power")?,
+                ended_at: value(f, "ended_at")?
+                    .parse()
+                    .map_err(|_| "Invalid spirit destruction time")?,
+                x: value(f, "x")?.parse().map_err(|_| "Invalid residual x")?,
+                y: value(f, "y")?.parse().map_err(|_| "Invalid residual y")?,
+                plane: serde_json::from_value(serde_json::Value::String(value(f, "plane")?.into()))
+                    .map_err(|_| "Invalid residual plane")?,
+                die: number(f, "die")?,
+                destroyed_spirit_confirmed: f.contains_key("destroyed"),
+                source: value(f, "source")?,
+            },
         ),
         "spirit_detect_start" => {
             let injuries: Vec<pcgen_core::spelltheft::SpellLikeActivationInjury> =
@@ -538,15 +528,18 @@ pub(super) fn execute(
                         .unwrap_or("[]"),
                 )
                 .map_err(|error| format!("Invalid activation environment: {error}"))?;
+            let obs = observations(d, f)?;
             engine.start_detect_spirits_with_context(
                 d,
-                value(f, "area")?,
-                &observations(d, f)?,
-                f.contains_key("suppressed"),
-                optional("defensive_die")?,
-                f.contains_key("threats_resolved"),
-                &injuries,
-                &environment,
+                DetectSpiritsStartRequest {
+                    area: value(f, "area")?,
+                    observations: &obs,
+                    suppressed: f.contains_key("suppressed"),
+                    defensive_die: optional("defensive_die")?,
+                    threats_resolved: f.contains_key("threats_resolved"),
+                    injuries: &injuries,
+                    environment: &environment,
+                },
             )
         }
         "spirit_detect_study" => {

@@ -1,9 +1,31 @@
-//! Ordinary HTML forms; all rule evaluation remains on the server.
+//! Ordinary HTML forms for the flat character studio; all rule evaluation remains on the server.
+
+use super::form_spec::{
+    DetailsSpec, FieldBuilder, FieldGroup, FormSpec, InputSpec, SectionSpec, SelectOption,
+    ABILITIES,
+};
 use super::ui::{escape, url};
 use super::*;
 use axum::Form;
 use std::collections::BTreeMap;
 use std::fmt::Write;
+
+const WU_JEN_MODS: &[(&str, &str)] = &[
+    ("enlarge", "Enlarge Spell"),
+    ("extend", "Extend Spell"),
+    ("still", "Still Spell"),
+    ("silent", "Silent Spell"),
+];
+
+const WU_JEN_ELEMENTS: &[(&str, &str)] = &[
+    ("", "Leave unselected"),
+    ("earth", "Earth"),
+    ("fire", "Fire"),
+    ("metal", "Metal"),
+    ("water", "Water"),
+    ("wood", "Wood"),
+];
+
 #[derive(Default, Deserialize)]
 pub(super) struct EditorQuery {
     #[serde(default)]
@@ -12,6 +34,472 @@ pub(super) struct EditorQuery {
     pcc: String,
     #[serde(default)]
     flash: Option<u64>,
+}
+
+fn render_group(out: &mut String, group: FieldGroup) {
+    for field in group.fields {
+        field.render(out);
+    }
+}
+
+fn render_saved_character_nav(out: &mut String, state: &AppState) {
+    out.push_str("<section id=\"characters\"><div class=\"section-heading\"><h2>Your characters</h2><a class=\"text-link\" href=\"/editor\">New character +</a></div><nav aria-label=\"Saved characters\">");
+    match state.repository.list() {
+        Ok(items) => {
+            for item in items {
+                let _ = write!(
+                    out,
+                    "<a href=\"/editor?id={}\">{}</a>",
+                    url(&item.id),
+                    escape(&item.name)
+                );
+            }
+        }
+        Err(e) => {
+            let _ = write!(out, "<p>{}</p>", escape(&e.to_string()));
+        }
+    }
+    out.push_str("</nav></section>");
+}
+
+fn build_editor_values(
+    state: &AppState,
+    id: &str,
+    pcc_hint: &str,
+    env: Option<&NativeSaveEnvelope>,
+    draft: &CharacterDraft,
+    submitted: Option<&BTreeMap<String, String>>,
+) -> BTreeMap<String, String> {
+    let mut values = BTreeMap::new();
+    values.insert(
+        "id".into(),
+        if id.is_empty() {
+            String::new()
+        } else {
+            id.into()
+        },
+    );
+    values.insert(
+        "pcc".into(),
+        env.and_then(|e| e.pcc.clone()).unwrap_or_else(|| {
+            if !pcc_hint.is_empty() {
+                return pcc_hint.to_string();
+            }
+            let default_path = state
+                .config
+                .cohort_root
+                .join(super::DEFAULT_RULE_PROFILE_REL);
+            std::path::absolute(&default_path)
+                .unwrap_or(default_path)
+                .to_string_lossy()
+                .into_owned()
+        }),
+    );
+    for (key, value) in [
+        ("name", &draft.name),
+        ("race_id", &draft.race_id),
+        ("alignment", &draft.alignment),
+    ] {
+        values.insert(key.into(), value.clone());
+    }
+    for key in ABILITIES {
+        values.insert(key.into(), draft.stats.get(key).unwrap_or(&10).to_string());
+    }
+    if let Ok(json) = serde_json::to_value(draft) {
+        if let Some(obj) = json.as_object() {
+            for (key, value) in obj {
+                if !values.contains_key(key) {
+                    if let Ok(pretty) = serde_json::to_string_pretty(value) {
+                        values.insert(key.clone(), pretty);
+                    }
+                }
+            }
+        }
+    }
+    if let Some(submitted) = submitted {
+        values.extend(submitted.clone());
+    }
+    values
+}
+
+fn render_identity_section(out: &mut String, state: &AppState, values: &BTreeMap<String, String>) {
+    SectionSpec::new("identity", "Identity & abilities").render(out, |out| {
+        let get_val = |k: &str| values.get(k).map(String::as_str).unwrap_or("");
+        let identity_fields = FieldGroup::new().div("grid", |g| {
+            g.for_each(
+                [
+                    ("id", "Character ID"),
+                    ("name", "Name"),
+                    ("race_id", "Race"),
+                    ("alignment", "Alignment"),
+                    ("pcc", "Rule database"),
+                ],
+                |g, (key, label)| {
+                    let mut spec = InputSpec::new(label, key, get_val(key), "text").required(true);
+                    if key == "pcc" {
+                        spec = spec.list("rule_databases");
+                    }
+                    g.input(spec)
+                },
+            )
+        });
+        render_group(out, identity_fields);
+
+        out.push_str("<datalist id=\"rule_databases\">");
+        for (_, rel, label) in super::available_rule_profiles(&state.config) {
+            let _ = write!(
+                out,
+                "<option value=\"{}\">{}</option>",
+                escape(&rel),
+                escape(&label)
+            );
+        }
+        if state.config.data_root.join("data/_all_35e3e.pcc").exists() {
+            out.push_str("<option value=\"data/_all_35e3e.pcc\">Bahamut Raw PCC (Unfiltered Compatibility)</option>");
+        }
+        out.push_str("</datalist>");
+
+        let stat_fields = FieldGroup::new().div("ability-score-grid", |g| {
+            g.for_each(ABILITIES, |g, key| {
+                g.input(
+                    InputSpec::new(key, key, get_val(key), "number")
+                        .min("1")
+                        .required(true),
+                )
+            })
+        });
+        render_group(out, stat_fields);
+    });
+}
+
+fn render_next_class_fieldset(out: &mut String, engine: Option<&Engine>) {
+    let mut class_opts = vec![SelectOption::new("", "Do not add a level")];
+    if let Some(e) = engine {
+        for class in super::character_context::classes(e) {
+            class_opts.push(SelectOption::new(&class.id, &class.name));
+        }
+    }
+    let group = FieldGroup::new().fieldset("Add one class level", |fs| {
+        fs.select("Class", "next_class", class_opts)
+            .input(
+                InputSpec::new(
+                    "Hit die roll (before Constitution)",
+                    "next_hp",
+                    "3",
+                    "number",
+                )
+                .min("1"),
+            )
+            .text(
+                "Advance casting class (only for advancing levels)",
+                "next_track",
+                "",
+            )
+    });
+    render_group(out, group);
+}
+
+fn render_creation_bonus_languages(out: &mut String, draft: &CharacterDraft, e: &Engine) {
+    if draft.total_level() != 1 && draft.creation_bonus_languages.is_empty() {
+        return;
+    }
+    DetailsSpec::new("Starting bonus languages").render(out, |out| {
+        out.push_str("<ul>");
+        for (slot, record) in &draft.creation_bonus_languages {
+            let _ = write!(
+                out,
+                "<li>Slot {slot}/{}: {}{}.</li>",
+                record.capacity,
+                escape(&record.language),
+                if record.wu_jen_substitution {
+                    " (Wu Jen substitution)"
+                } else {
+                    ""
+                }
+            );
+        }
+        out.push_str("</ul>");
+        if draft.total_level() == 1 {
+            let capacity = draft
+                .creation_bonus_languages
+                .values()
+                .next()
+                .map(|record| record.capacity)
+                .unwrap_or_else(|| {
+                    (e.evaluate(draft).stats.get("INT").copied().unwrap_or(10) - 10)
+                        .div_euclid(2)
+                        .max(0) as u32
+                });
+            if let Some(slot) =
+                (1..=capacity).find(|slot| !draft.creation_bonus_languages.contains_key(slot))
+            {
+                let mut languages = e
+                    .pack()
+                    .entities
+                    .iter()
+                    .filter(|entity| {
+                        ["lang", "language"]
+                            .iter()
+                            .any(|kind| entity.id.entity_type.eq_ignore_ascii_case(kind))
+                    })
+                    .collect::<Vec<_>>();
+                languages.sort_by(|a, b| a.name.cmp(&b.name));
+                languages.dedup_by(|a, b| a.name.eq_ignore_ascii_case(&b.name));
+                let mut opts = vec![SelectOption::new("", "Leave unselected")];
+                for language in languages {
+                    opts.push(SelectOption::new(&language.id.key, &language.name));
+                }
+                let group = FieldGroup::new()
+                    .hidden("creation_language_slot", slot.to_string())
+                    .select(
+                        format!("Bonus language for slot {slot}/{capacity}"),
+                        "creation_bonus_language",
+                        opts,
+                    )
+                    .check(
+                        "For a race outside the core seven: confirm this language is on its racial bonus-language list",
+                        "creation_language_racial",
+                    )
+                    .input(
+                        InputSpec::new("Eligibility source", "creation_language_source", "", "text")
+                            .maxlength(1000),
+                    )
+                    .paragraph("Core racial and Cleric/Druid/Wizard language options are checked automatically. A first-level Wu Jen may substitute Draconic or Giant for one existing bonus-language slot. Secret languages are excluded.");
+                render_group(out, group);
+            }
+        }
+    });
+}
+
+fn render_wu_jen_details(out: &mut String, draft: &CharacterDraft, e: &Engine) {
+    let level = draft.level_in_class("Wu Jen");
+    if level == 0 {
+        return;
+    }
+    DetailsSpec::new("Wu Jen Spell Secrets")
+        .intro("Each spell and modification pair is permanent. Different secrets can modify the same spell. Spell Secrets do not increase spell level or slot cost.")
+        .render(out, |out| {
+            out.push_str("<ul>");
+            for (lvl, secret) in &draft.wu_jen_spell_secrets {
+                let _ = write!(
+                    out,
+                    "<li>Class level {lvl}: {} · {:?}</li>",
+                    escape(&secret.spell),
+                    secret.modification
+                );
+            }
+            out.push_str("</ul>");
+
+            DetailsSpec::new("Wu Jen spellbook acquisitions").render(out, |out| {
+                out.push_str("<ul>");
+                for (acquired, record) in &draft.wu_jen_book_acquisitions {
+                    let _ = write!(
+                        out,
+                        "<li>Class level {acquired}, book {}: {}</li>",
+                        escape(&record.book),
+                        escape(&record.spells.join(", "))
+                    );
+                }
+                out.push_str("</ul>");
+                let book_levels: Vec<u32> = (1..=level)
+                    .filter(|slot| {
+                        !draft.wu_jen_book_acquisitions.contains_key(slot)
+                            && (draft.build_history.is_some() || *slot == level)
+                            && (*slot == 1 || draft.wu_jen_book_acquisitions.contains_key(&1))
+                    })
+                    .collect();
+                if !book_levels.is_empty() {
+                    let opts = book_levels
+                        .into_iter()
+                        .map(|slot| SelectOption::new(slot.to_string(), format!("Wu Jen {slot}")));
+                    let group = FieldGroup::new()
+                        .select("Free-book acquisition class level", "wu_jen_book_level", opts)
+                        .paragraph("Historical choices use the actual acquisition frame's Intelligence and spell access. Record the initial book first. Existing current book availability is preserved.")
+                        .input(
+                            InputSpec::new("Receiving spellbook", "wu_jen_acquisition_book", "", "text")
+                                .maxlength(200),
+                        )
+                        .textarea_rows("New spell names, one per line", "wu_jen_acquisition_spells", "", 6)
+                        .paragraph("At first level choose three first-level spells plus your positive Intelligence bonus; cantrips are added automatically. At later levels choose two new spells you can cast. Leave blank to defer acquisition. Saving book entries does not prepare spells.");
+                    render_group(out, group);
+                }
+            });
+
+            render_wu_jen_secrets_and_taboos(out, draft, e, level);
+        });
+}
+
+fn render_wu_jen_secrets_and_taboos(
+    out: &mut String,
+    draft: &CharacterDraft,
+    e: &Engine,
+    level: u32,
+) {
+    let mut group = FieldGroup::new();
+    for (slot, record) in &draft.extra_wu_jen_spell_secrets {
+        group = group.paragraph(format!(
+            "Extra secret {slot}: {} · {:?}. Taboo: {}",
+            record.secret.spell, record.secret.modification, record.taboo
+        ));
+    }
+    let extra_count = e.extra_spell_secret_count(draft).min(1000) as u32;
+    if let Some(slot) =
+        (1..=extra_count).find(|slot| !draft.extra_wu_jen_spell_secrets.contains_key(slot))
+    {
+        let mut spell_opts = vec![SelectOption::new("", "Leave unselected")];
+        if let Ok(spells) = e.spell_catalog(draft, "Wu Jen") {
+            for spell in spells.iter().filter(|s| s.known && !s.prohibited) {
+                spell_opts.push(SelectOption::same(&spell.spell));
+            }
+        }
+        let mod_opts = WU_JEN_MODS.iter().map(|&(v, l)| SelectOption::new(v, l));
+        group = group.fieldset(format!("Extra Spell Secret {slot}"), |fs| {
+            fs.paragraph("History-backed choices use the actual supporting feat acquisition. Only spells known and second-level spellcasting available at that time qualify.")
+                .hidden("wu_jen_extra_slot", slot.to_string())
+                .select("Known Wu Jen spell", "wu_jen_extra_spell", spell_opts)
+                .select("Permanent modification", "wu_jen_extra_modification", mod_opts)
+                .input(InputSpec::new("Additional taboo", "wu_jen_extra_taboo", "", "text").maxlength(1000))
+        });
+    }
+
+    let bonus = draft
+        .abilities
+        .iter()
+        .find(|(pool, _)| pool.eq_ignore_ascii_case("wu_jen_bonus_metamagic_1"));
+    if let Some((_, feat)) = bonus {
+        group = group.paragraph(format!("First-level bonus metamagic feat: {feat}."));
+    } else if level == 1 || draft.build_history.is_some() {
+        let mut feats: Vec<_> = e
+            .pack()
+            .entities
+            .iter()
+            .filter(|feat| {
+                feat.type_tags
+                    .iter()
+                    .any(|tag| tag.eq_ignore_ascii_case("Metamagic"))
+            })
+            .collect();
+        feats.sort_by(|a, b| a.name.cmp(&b.name));
+        feats.dedup_by(|a, b| a.name.eq_ignore_ascii_case(&b.name));
+        let mut opts = vec![SelectOption::new("", "Leave unselected")];
+        for feat in feats {
+            opts.push(SelectOption::new(&feat.id.key, &feat.name));
+        }
+        group = group
+            .select("First-level Wu Jen bonus metamagic feat", "wu_jen_bonus_metamagic", opts)
+            .paragraph("Prerequisites are checked at the actual first Wu Jen acquisition frame for history-backed characters. This choice uses the Wu Jen class bonus, not an ordinary feat slot.");
+    }
+
+    if let Some(element) = draft.wu_jen_elemental_mastery {
+        group = group.paragraph(format!("Elemental Mastery: {element:?}."));
+    } else if level >= 6 {
+        let elem_opts = WU_JEN_ELEMENTS
+            .iter()
+            .map(|&(v, l)| SelectOption::new(v, l));
+        group = group
+            .paragraph("For a character with acquisition history, this permanent choice is recorded in the actual Wu Jen level-6 frame. Record history through that frame first.")
+            .select("Wu Jen Elemental Mastery", "wu_jen_elemental_mastery", elem_opts);
+    }
+
+    if (level == 1 || draft.build_history.is_some()) && !draft.wu_jen_taboos.contains_key(&1) {
+        group = group
+            .input(InputSpec::new("Initial Wu Jen taboo", "wu_jen_initial_taboo", "", "text").maxlength(1000))
+            .paragraph("Choose one taboo at Wu Jen level 1. With acquisition history, this records the choice in the actual first Wu Jen frame, including multiclass entry. Save it before advancing further.");
+    }
+    render_group(out, group);
+
+    if !draft.wu_jen_taboos.is_empty() {
+        out.push_str("<p>Acquired taboos:</p><ul>");
+        for (lvl, taboo) in &draft.wu_jen_taboos {
+            let _ = write!(out, "<li>Class level {lvl}: {}</li>", escape(taboo));
+        }
+        out.push_str("</ul>");
+    }
+
+    let secret_slots: Vec<u32> = [3, 9, 12, 15, 18]
+        .into_iter()
+        .filter(|slot| {
+            *slot <= level
+                && !draft.wu_jen_spell_secrets.contains_key(slot)
+                && (draft.build_history.is_some() || *slot == level)
+        })
+        .collect();
+    if !secret_slots.is_empty() {
+        let slot_opts = secret_slots
+            .into_iter()
+            .map(|slot| SelectOption::new(slot.to_string(), format!("Wu Jen {slot}")));
+        let mut spell_opts = vec![SelectOption::new("", "Leave unselected")];
+        let mut catalog_err = None;
+        match e.spell_catalog(draft, "Wu Jen") {
+            Ok(spells) => {
+                for spell in spells.iter().filter(|s| s.known && !s.prohibited) {
+                    spell_opts.push(SelectOption::same(&spell.spell));
+                }
+            }
+            Err(error) => catalog_err = Some(error),
+        }
+        let mod_opts = WU_JEN_MODS.iter().map(|&(v, l)| SelectOption::new(v, l));
+        let secret_group = FieldGroup::new()
+            .select("Spell Secret acquisition class level", "wu_jen_secret_level", slot_opts)
+            .paragraph("History-backed choices are checked against spells known in that acquisition frame. Later spell knowledge does not qualify an earlier secret.")
+            .paragraph("Choose the spell and modification for the selected acquisition slot.")
+            .select("Known Wu Jen spell", "wu_jen_secret_spell", spell_opts)
+            .when_some(catalog_err, |g, err| g.error_note(err))
+            .select("Permanent modification", "wu_jen_secret_modification", mod_opts)
+            .input(
+                InputSpec::new(
+                    "Additional taboo required by this Spell Secret",
+                    "wu_jen_secret_taboo",
+                    "",
+                    "text",
+                )
+                .maxlength(1000),
+            );
+        render_group(out, secret_group);
+    }
+}
+
+fn render_advanced_learning_details(out: &mut String, draft: &CharacterDraft, e: &Engine) {
+    for entry in draft.class_levels() {
+        let Some(learning) = e
+            .pack()
+            .entities
+            .iter()
+            .find(|c| c.name.eq_ignore_ascii_case(&entry.class_id))
+            .and_then(|c| c.metadata.class_magic.as_ref())
+            .and_then(|m| m.advanced_learning.as_ref())
+        else {
+            continue;
+        };
+        DetailsSpec::new(format!("{} Advanced Learning", entry.class_id))
+            .intro(format!(
+                "Choose from {}. Eligible schools: {}.",
+                learning.lists.join(", "),
+                learning.schools.join(", ")
+            ))
+            .render(out, |out| {
+                let mut group = FieldGroup::new();
+                for level in learning.levels.iter().filter(|l| **l <= entry.level) {
+                    let key = format!("{}.AdvancedLearning.{level}", entry.class_id);
+                    let value = draft.choices.get(&key).map(String::as_str).unwrap_or("");
+                    let permanent = entry.class_id.eq_ignore_ascii_case("Warmage")
+                        && e.warmage_learning_choice_is_permanent(draft, *level);
+                    group = group.input(
+                        InputSpec::new(
+                            format!("Class level {level}"),
+                            format!("choice:{key}"),
+                            value,
+                            "text",
+                        )
+                        .readonly(permanent),
+                    );
+                    if permanent {
+                        group = group.raw_html("<p class=\"muted\">This Advanced Learning spell is permanently added to the Warmage list.</p>");
+                    }
+                }
+                render_group(out, group);
+            });
+    }
 }
 
 fn render(
@@ -34,23 +522,7 @@ fn render(
         ],
     );
     super::ui::notice(&mut out, message, is_error);
-    out.push_str("<section id=\"characters\"><div class=\"section-heading\"><h2>Your characters</h2><a class=\"text-link\" href=\"/editor\">New character +</a></div><nav>");
-    match state.repository.list() {
-        Ok(items) => {
-            for item in items {
-                let _ = write!(
-                    out,
-                    "<a href=\"/editor?id={}\">{}</a>",
-                    url(&item.id),
-                    escape(&item.name)
-                );
-            }
-        }
-        Err(e) => {
-            let _ = write!(out, "<p>{}</p>", escape(&e.to_string()));
-        }
-    }
-    out.push_str("</nav></section>");
+    render_saved_character_nav(&mut out, state);
     let env = if id.is_empty() {
         None
     } else {
@@ -73,378 +545,51 @@ fn render(
         .map(|e| e.character.clone())
         .unwrap_or_default();
     if draft.build_history.is_some() {
-        let _=write!(out,"<section><h2>Acquisition history is active</h2><p><a href=\"/build?id={}\">Edit this character on the Build page</a>. Final choices are projected from recorded acquisitions.</p></section>",url(id));
+        let _ = write!(
+            out,
+            "<section><h2>Acquisition history is active</h2><p><a href=\"/build?id={}\">Edit this character on the Build page</a>. Final choices are projected from recorded acquisitions.</p></section>",
+            url(id)
+        );
         super::ui::finish(&mut out, "Acquisition inputs are edited in one place");
         return out;
     }
-    let mut values = BTreeMap::new();
-    values.insert(
-        "id".into(),
-        if id.is_empty() {
-            String::new()
-        } else {
-            id.into()
-        },
-    );
-    values.insert(
-        "pcc".into(),
-        env.as_ref().and_then(|e| e.pcc.clone()).unwrap_or_else(|| {
-            if !pcc_hint.is_empty() {
-                return pcc_hint.to_string();
-            }
-            std::path::absolute(
-                state
-                    .config
-                    .cohort_root
-                    .join(super::DEFAULT_RULE_PROFILE_REL),
-            )
-            .expect("absolute rule path")
-            .to_string_lossy()
-            .into_owned()
-        }),
-    );
-    for (key, value) in [
-        ("name", &draft.name),
-        ("race_id", &draft.race_id),
-        ("alignment", &draft.alignment),
-    ] {
-        values.insert(key.into(), value.clone());
-    }
-    for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-        values.insert(key.into(), draft.stats.get(key).unwrap_or(&10).to_string());
-    }
-    let json = serde_json::to_value(&draft).expect("serializable draft");
-    if let Some(obj) = json.as_object() {
-        for (key, value) in obj {
-            if !values.contains_key(key) {
-                if let Ok(pretty) = serde_json::to_string_pretty(value) {
-                    values.insert(key.clone(), pretty);
+    let values = build_editor_values(state, id, pcc_hint, env.as_ref(), &draft, submitted);
+    let pcc_val = values.get("pcc").map(String::as_str).unwrap_or("");
+    let engine = cached_engine(state, &super::resolve_rule_path(&state.config, pcc_val));
+
+    FormSpec::plain("/editor", vec![])
+        .custom(|buf| {
+            render_identity_section(buf, state, &values);
+            SectionSpec::new("choices", "Character choices").render(buf, |buf| {
+                buf.push_str("<p class=\"muted\">Edit your levels, feats and resources using ordinary forms. Rules are evaluated when you save.</p>");
+                if let Err(error) = &engine {
+                    let _ = write!(buf, "<p class=\"error\">{}</p>", escape(error));
                 }
-            }
-        }
-    }
-    if let Some(submitted) = submitted {
-        values.extend(submitted.clone());
-    }
-    out.push_str("<form method=\"post\" action=\"/editor\"><section id=\"identity\"><h2>Identity &amp; abilities</h2><div class=\"grid\">");
-    for (key, label) in [
-        ("id", "Character ID"),
-        ("name", "Name"),
-        ("race_id", "Race"),
-        ("alignment", "Alignment"),
-        ("pcc", "Rule database"),
-    ] {
-        let list_attr = if key == "pcc" {
-            " list=\"rule_databases\""
-        } else {
-            ""
-        };
-        let _ = write!(
-            out,
-            "<label>{label}<input name=\"{key}\" value=\"{}\"{list_attr} required></label>",
-            escape(&values[key])
-        );
-    }
-    out.push_str("</div><datalist id=\"rule_databases\">");
-    for (_, rel, label) in super::available_rule_profiles(&state.config) {
-        let _ = write!(
-            out,
-            "<option value=\"{}\">{}</option>",
-            escape(&rel),
-            escape(&label)
-        );
-    }
-    if state.config.data_root.join("data/_all_35e3e.pcc").exists() {
-        out.push_str("<option value=\"data/_all_35e3e.pcc\">Bahamut Raw PCC (Unfiltered Compatibility)</option>");
-    }
-    out.push_str("</datalist><div class=\"ability-score-grid\">");
-    for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-        let _ = write!(
-            out,
-            "<label>{key}<input type=\"number\" min=\"1\" name=\"{key}\" value=\"{}\" required></label>",
-            escape(&values[key])
-        );
-    }
-    out.push_str("</div></section><section id=\"choices\"><h2>Character choices</h2><p class=\"muted\">Edit your levels, feats and resources using ordinary forms. Rules are evaluated when you save.</p>");
-    let engine = cached_engine(
-        state,
-        &super::resolve_rule_path(&state.config, &values["pcc"]),
-    );
-    if let Err(error) = &engine {
-        let _ = write!(out, "<p class=\"error\">{}</p>", escape(error));
-    }
-    super::editor_fields::render(&mut out, &draft, engine.as_deref().ok());
-    let _ = write!(
-        out,
-        "<input type=\"hidden\" name=\"revision\" value=\"{}\">",
-        draft.class_play.revision
-    );
-    out.push_str("<fieldset><legend>Add one class level</legend><label>Class<select name=\"next_class\"><option value=\"\">Do not add a level</option>");
-    if let Ok(e) = &engine {
-        for class in super::character_context::classes(e) {
-            let _ = write!(
-                out,
-                "<option value=\"{}\">{}</option>",
-                escape(&class.id),
-                escape(&class.name)
-            );
-        }
-    }
-    out.push_str("</select></label><label>Hit die roll (before Constitution)<input type=\"number\" min=\"1\" name=\"next_hp\" value=\"3\"></label><label>Advance casting class (only for advancing levels)<input name=\"next_track\" value=\"\"></label></fieldset>");
-    if let Ok(e) = &engine {
-        if draft.total_level() == 1 || !draft.creation_bonus_languages.is_empty() {
-            out.push_str("<details><summary>Starting bonus languages</summary><ul>");
-            for (slot, record) in &draft.creation_bonus_languages {
-                let _ = write!(
-                    out,
-                    "<li>Slot {slot}/{}: {}{}.</li>",
-                    record.capacity,
-                    escape(&record.language),
-                    if record.wu_jen_substitution {
-                        " (Wu Jen substitution)"
-                    } else {
-                        ""
-                    }
+                super::editor_fields::render(buf, &draft, engine.as_deref().ok());
+                render_group(
+                    buf,
+                    FieldGroup::new().hidden("revision", draft.class_play.revision.to_string()),
                 );
-            }
-            out.push_str("</ul>");
-            if draft.total_level() == 1 {
-                let capacity = draft
-                    .creation_bonus_languages
-                    .values()
-                    .next()
-                    .map(|record| record.capacity)
-                    .unwrap_or_else(|| {
-                        (e.evaluate(&draft).stats.get("INT").copied().unwrap_or(10) - 10)
-                            .div_euclid(2)
-                            .max(0) as u32
-                    });
-                if let Some(slot) =
-                    (1..=capacity).find(|slot| !draft.creation_bonus_languages.contains_key(slot))
-                {
-                    let _=write!(out,"<input type=\"hidden\" name=\"creation_language_slot\" value=\"{slot}\"><label>Bonus language for slot {slot}/{capacity}<select name=\"creation_bonus_language\"><option value=\"\">Leave unselected</option>");
-                    let mut languages = e
-                        .pack()
-                        .entities
-                        .iter()
-                        .filter(|entity| {
-                            ["lang", "language"]
-                                .iter()
-                                .any(|kind| entity.id.entity_type.eq_ignore_ascii_case(kind))
-                        })
-                        .collect::<Vec<_>>();
-                    languages.sort_by(|a, b| a.name.cmp(&b.name));
-                    languages.dedup_by(|a, b| a.name.eq_ignore_ascii_case(&b.name));
-                    for language in languages {
-                        let _ = write!(
-                            out,
-                            "<option value=\"{}\">{}</option>",
-                            escape(&language.id.key),
-                            escape(&language.name)
-                        );
-                    }
-                    out.push_str("</select></label><label class=\"check\"><input type=\"checkbox\" name=\"creation_language_racial\">For a race outside the core seven: confirm this language is on its racial bonus-language list</label><label>Eligibility source<input name=\"creation_language_source\" maxlength=\"1000\"></label><p>Core racial and Cleric/Druid/Wizard language options are checked automatically. A first-level Wu Jen may substitute Draconic or Giant for one existing bonus-language slot. Secret languages are excluded.</p>");
+                render_next_class_fieldset(buf, engine.as_deref().ok());
+                if let Ok(e) = &engine {
+                    render_creation_bonus_languages(buf, &draft, e);
+                    render_wu_jen_details(buf, &draft, e);
+                    render_advanced_learning_details(buf, &draft, e);
                 }
-            }
-            out.push_str("</details>");
-        }
-        if draft.level_in_class("Wu Jen") > 0 {
-            out.push_str("<details><summary>Wu Jen Spell Secrets</summary><p>Each spell and modification pair is permanent. Different secrets can modify the same spell. Spell Secrets do not increase spell level or slot cost.</p><ul>");
-            for (level, secret) in &draft.wu_jen_spell_secrets {
-                let _ = write!(
-                    out,
-                    "<li>Class level {level}: {} · {:?}</li>",
-                    escape(&secret.spell),
-                    secret.modification
-                );
-            }
-            out.push_str("</ul>");
-            let level = draft.level_in_class("Wu Jen");
-            out.push_str("<details><summary>Wu Jen spellbook acquisitions</summary><ul>");
-            for (acquired, record) in &draft.wu_jen_book_acquisitions {
-                let _ = write!(
-                    out,
-                    "<li>Class level {acquired}, book {}: {}</li>",
-                    escape(&record.book),
-                    escape(&record.spells.join(", "))
-                );
-            }
-            out.push_str("</ul>");
-            let book_levels = (1..=level)
-                .filter(|slot| {
-                    !draft.wu_jen_book_acquisitions.contains_key(slot)
-                        && (draft.build_history.is_some() || *slot == level)
-                        && (*slot == 1 || draft.wu_jen_book_acquisitions.contains_key(&1))
-                })
-                .collect::<Vec<_>>();
-            if !book_levels.is_empty() {
-                out.push_str(
-                    "<label>Free-book acquisition class level<select name=wu_jen_book_level>",
-                );
-                for slot in book_levels {
-                    let _ = write!(out, "<option value=\"{slot}\">Wu Jen {slot}</option>");
-                }
-                out.push_str("</select></label><p>Historical choices use the actual acquisition frame's Intelligence and spell access. Record the initial book first. Existing current book availability is preserved.</p>");
-                out.push_str("<label>Receiving spellbook<input name=\"wu_jen_acquisition_book\" maxlength=\"200\"></label><label>New spell names, one per line<textarea name=\"wu_jen_acquisition_spells\" rows=\"6\"></textarea></label><p>At first level choose three first-level spells plus your positive Intelligence bonus; cantrips are added automatically. At later levels choose two new spells you can cast. Leave blank to defer acquisition. Saving book entries does not prepare spells.</p>");
-            }
-            out.push_str("</details>");
-            for (slot, record) in &draft.extra_wu_jen_spell_secrets {
-                let _ = write!(
-                    out,
-                    "<p>Extra secret {slot}: {} · {:?}. Taboo: {}</p>",
-                    escape(&record.secret.spell),
-                    record.secret.modification,
-                    escape(&record.taboo)
-                );
-            }
-            let extra_count = e.extra_spell_secret_count(&draft).min(1000) as u32;
-            if let Some(slot) =
-                (1..=extra_count).find(|slot| !draft.extra_wu_jen_spell_secrets.contains_key(slot))
-            {
-                let _=write!(out,"<fieldset><legend>Extra Spell Secret {slot}</legend><p>History-backed choices use the actual supporting feat acquisition. Only spells known and second-level spellcasting available at that time qualify.</p><input type=\"hidden\" name=\"wu_jen_extra_slot\" value=\"{slot}\"><label>Known Wu Jen spell<select name=\"wu_jen_extra_spell\"><option value=\"\">Leave unselected</option>");
-                if let Ok(spells) = e.spell_catalog(&draft, "Wu Jen") {
-                    for spell in spells
-                        .iter()
-                        .filter(|spell| spell.known && !spell.prohibited)
-                    {
-                        let _ = write!(
-                            out,
-                            "<option value=\"{}\">{}</option>",
-                            escape(&spell.spell),
-                            escape(&spell.spell)
-                        );
-                    }
-                }
-                out.push_str("</select></label><label>Permanent modification<select name=\"wu_jen_extra_modification\"><option value=\"enlarge\">Enlarge Spell</option><option value=\"extend\">Extend Spell</option><option value=\"still\">Still Spell</option><option value=\"silent\">Silent Spell</option></select></label><label>Additional taboo<input name=\"wu_jen_extra_taboo\" maxlength=\"1000\"></label></fieldset>");
-            }
-            let bonus = draft
-                .abilities
-                .iter()
-                .find(|(pool, _)| pool.eq_ignore_ascii_case("wu_jen_bonus_metamagic_1"));
-            if let Some((_, feat)) = bonus {
-                let _ = write!(
-                    out,
-                    "<p>First-level bonus metamagic feat: {}.</p>",
-                    escape(feat)
-                );
-            } else if level == 1 || draft.build_history.is_some() {
-                out.push_str("<label>First-level Wu Jen bonus metamagic feat<select name=\"wu_jen_bonus_metamagic\"><option value=\"\">Leave unselected</option>");
-                let mut feats = e
-                    .pack()
-                    .entities
-                    .iter()
-                    .filter(|feat| {
-                        feat.type_tags
-                            .iter()
-                            .any(|tag| tag.eq_ignore_ascii_case("Metamagic"))
-                    })
-                    .collect::<Vec<_>>();
-                feats.sort_by(|a, b| a.name.cmp(&b.name));
-                feats.dedup_by(|a, b| a.name.eq_ignore_ascii_case(&b.name));
-                for feat in feats {
-                    let _ = write!(
-                        out,
-                        "<option value=\"{}\">{}</option>",
-                        escape(&feat.id.key),
-                        escape(&feat.name)
-                    );
-                }
-                out.push_str("</select></label><p>Prerequisites are checked at the actual first Wu Jen acquisition frame for history-backed characters. This choice uses the Wu Jen class bonus, not an ordinary feat slot.</p>");
-            }
-            if let Some(element) = draft.wu_jen_elemental_mastery {
-                let _ = write!(out, "<p>Elemental Mastery: {:?}.</p>", element);
-            } else if level >= 6 {
-                out.push_str("<p>For a character with acquisition history, this permanent choice is recorded in the actual Wu Jen level-6 frame. Record history through that frame first.</p><label>Wu Jen Elemental Mastery<select name=\"wu_jen_elemental_mastery\"><option value=\"\">Leave unselected</option><option value=\"earth\">Earth</option><option value=\"fire\">Fire</option><option value=\"metal\">Metal</option><option value=\"water\">Water</option><option value=\"wood\">Wood</option></select></label>");
-            }
-            if (level == 1 || draft.build_history.is_some())
-                && !draft.wu_jen_taboos.contains_key(&1)
-            {
-                out.push_str("<label>Initial Wu Jen taboo<input name=\"wu_jen_initial_taboo\" maxlength=\"1000\"></label><p>Choose one taboo at Wu Jen level 1. With acquisition history, this records the choice in the actual first Wu Jen frame, including multiclass entry. Save it before advancing further.</p>");
-            }
-            if !draft.wu_jen_taboos.is_empty() {
-                out.push_str("<p>Acquired taboos:</p><ul>");
-                for (level, taboo) in &draft.wu_jen_taboos {
-                    let _ = write!(out, "<li>Class level {level}: {}</li>", escape(taboo));
-                }
-                out.push_str("</ul>");
-            }
-            let secret_slots = [3, 9, 12, 15, 18]
-                .into_iter()
-                .filter(|slot| {
-                    *slot <= level
-                        && !draft.wu_jen_spell_secrets.contains_key(slot)
-                        && (draft.build_history.is_some() || *slot == level)
-                })
-                .collect::<Vec<_>>();
-            if !secret_slots.is_empty() {
-                out.push_str(
-                    "<label>Spell Secret acquisition class level<select name=wu_jen_secret_level>",
-                );
-                for slot in secret_slots {
-                    let _ = write!(out, "<option value=\"{slot}\">Wu Jen {slot}</option>");
-                }
-                out.push_str("</select></label><p>History-backed choices are checked against spells known in that acquisition frame. Later spell knowledge does not qualify an earlier secret.</p>");
-                let _=write!(out,"<p>Choose the spell and modification for the selected acquisition slot.</p><label>Known Wu Jen spell<select name=\"wu_jen_secret_spell\"><option value=\"\">Leave unselected</option>");
-                match e.spell_catalog(&draft, "Wu Jen") {
-                    Ok(spells) => {
-                        for spell in spells
-                            .iter()
-                            .filter(|spell| spell.known && !spell.prohibited)
-                        {
-                            let _ = write!(
-                                out,
-                                "<option value=\"{}\">{}</option>",
-                                escape(&spell.spell),
-                                escape(&spell.spell)
-                            );
-                        }
-                    }
-                    Err(error) => {
-                        let _ = write!(out, "<option disabled>{}</option>", escape(&error));
-                    }
-                }
-                out.push_str("</select></label><label>Permanent modification<select name=\"wu_jen_secret_modification\"><option value=\"enlarge\">Enlarge Spell</option><option value=\"extend\">Extend Spell</option><option value=\"still\">Still Spell</option><option value=\"silent\">Silent Spell</option></select></label>");
-                out.push_str("<label>Additional taboo required by this Spell Secret<input name=\"wu_jen_secret_taboo\" maxlength=\"1000\"></label>");
-            }
-            out.push_str("</details>");
-        }
-        for entry in draft.class_levels() {
-            if let Some(m) = e
-                .pack()
-                .entities
-                .iter()
-                .find(|c| c.name.eq_ignore_ascii_case(&entry.class_id))
-                .and_then(|c| c.metadata.class_magic.as_ref())
-            {
-                if let Some(learning) = &m.advanced_learning {
-                    let _=write!(out,"<details><summary>{} Advanced Learning</summary><p>Choose from {}. Eligible schools: {}.</p>",escape(&entry.class_id),escape(&learning.lists.join(", ")),escape(&learning.schools.join(", ")));
-                    for level in learning.levels.iter().filter(|l| **l <= entry.level) {
-                        let key = format!("{}.AdvancedLearning.{level}", entry.class_id);
-                        let value = draft.choices.get(&key).map(String::as_str).unwrap_or("");
-                        let permanent = entry.class_id.eq_ignore_ascii_case("Warmage")
-                            && e.warmage_learning_choice_is_permanent(&draft, *level);
-                        let _=write!(out,"<label>Class level {level}<input name=\"choice:{}\" value=\"{}\"{}></label>",escape(&key),escape(value),if permanent {" readonly"} else {""});
-                        if permanent {
-                            out.push_str("<p class=\"muted\">This Advanced Learning spell is permanently added to the Warmage list.</p>");
-                        }
-                    }
-                    out.push_str("</details>");
-                }
-            }
-        }
-    }
-    out.push_str("<div class=\"save-bar\"><span>Save your choices and update derived values.</span><button type=\"submit\">Save &amp; evaluate</button></div></section></form>");
+                buf.push_str("<div class=\"save-bar\"><span>Save your choices and update derived values.</span><button type=\"submit\">Save &amp; evaluate</button></div>");
+            });
+        })
+        .render_plain(&mut out);
+
     super::ui::finish(&mut out, "Your choices are saved when you submit");
     if let Some(fields) = submitted {
-        super::workbench::restore_form(
-            out,
-            "/editor",
-            &serde_json::to_value(fields).expect("form values"),
-        )
-    } else {
-        out
+        if let Ok(restored) = serde_json::to_value(fields) {
+            return super::workbench::restore_form(out, "/editor", &restored);
+        }
     }
+    out
 }
+
 pub(super) async fn page(
     State(state): State<AppState>,
     Query(q): Query<EditorQuery>,
@@ -465,6 +610,392 @@ pub(super) async fn page(
     )
     .await
 }
+
+fn apply_identity_and_stats(
+    fields: &BTreeMap<String, String>,
+    draft: &mut CharacterDraft,
+) -> Result<(), String> {
+    let mut value = serde_json::to_value(&*draft).map_err(|e| e.to_string())?;
+    for key in ["id", "name", "race_id", "alignment"] {
+        value[key] = serde_json::Value::String(
+            fields
+                .get(key)
+                .ok_or_else(|| format!("Missing {key}"))?
+                .clone(),
+        );
+    }
+    for key in ABILITIES {
+        let n: i32 = fields
+            .get(key)
+            .ok_or_else(|| format!("Missing {key}"))?
+            .parse()
+            .map_err(|_| format!("{key} requires an integer"))?;
+        if n < 1 {
+            return Err(format!("{key} must be positive"));
+        }
+        value["stats"][key] = n.into();
+    }
+    *draft = serde_json::from_value(value).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn apply_next_class_level(
+    fields: &BTreeMap<String, String>,
+    draft: &mut CharacterDraft,
+    engine: &Engine,
+) -> Result<(), String> {
+    let Some(class) = fields.get("next_class").filter(|c| !c.is_empty()) else {
+        return Ok(());
+    };
+    engine.require_class_advancement(draft, class)?;
+    let definition = engine.pack().classes.get(class).ok_or("Unknown class")?;
+    let level = draft
+        .advancement
+        .iter()
+        .flat_map(|f| &f.lanes)
+        .filter(|l| l.class_id == *class)
+        .map(|l| l.class_level)
+        .max()
+        .unwrap_or(0)
+        + 1;
+    if level > definition.max_level {
+        return Err(format!(
+            "{} has only {} class levels",
+            class, definition.max_level
+        ));
+    }
+    let hp: i32 = fields
+        .get("next_hp")
+        .ok_or("Missing hit die roll")?
+        .parse()
+        .map_err(|_| "Invalid hit die roll")?;
+    let die: i32 = definition
+        .hit_die
+        .trim_start_matches('d')
+        .parse()
+        .map_err(|_| "Hit die unavailable")?;
+    if hp < 1 || hp > die {
+        return Err(format!("Hit die roll must be 1 through {die}"));
+    }
+    let mut frame =
+        pcgen_core::AdvancementFrame::single(draft.total_level() + 1, class, level, hp, 0);
+    if definition.level_spellcaster_advance.contains_key(&level) {
+        let track = fields
+            .get("next_track")
+            .filter(|s| !s.is_empty())
+            .ok_or("Select the casting class to advance for this prestige level")?;
+        frame.lanes[0].advances.push(track.clone());
+    }
+    draft.advancement.push(frame);
+    Ok(())
+}
+
+fn validate_editor_edits(
+    engine: &Engine,
+    previous: &CharacterDraft,
+    draft: &mut CharacterDraft,
+) -> Result<(), String> {
+    engine.require_dragon_totem_choice_edit(previous, draft)?;
+    engine.require_beguiler_learning_choice_edit(previous, draft)?;
+    engine.require_warmage_learning_choice_edit(previous, draft)?;
+    engine.require_warlock_energy_choice_edit(previous, draft)?;
+    engine.require_favored_soul_choice_edit(previous, draft)?;
+    engine.require_warlock_imbue_history_edit(previous, draft)?;
+    engine.require_scout_battle_baseline_edit(previous, draft)?;
+    engine.require_lurk_augment_edit(previous, draft)?;
+    engine.require_warmage_sudden_choice_edit(previous, draft)?;
+    engine.require_wu_jen_secret_choice_edit(previous, draft)?;
+    engine.require_divine_mind_patron_edit(previous, draft)?;
+    engine.require_cleric_faith_edit(previous, draft)?;
+    engine.require_ardent_acquisition_edit(previous, draft)?;
+    engine.require_magic_skill_reconciliation_edit(previous, draft)?;
+    engine.require_pain_mantle_edit(previous, draft)?;
+    engine.require_fate_mantle_edit(previous, draft)?;
+    engine.require_loyal_death_edit(previous, draft)?;
+    engine.require_draconic_adaptation_history_edit(previous, draft)?;
+    engine.require_trap_weapon_history_edit(previous, draft)?;
+    engine.require_woodland_movement_edit(previous, draft)?;
+    engine.require_core_ranger_style_edit(previous, draft)?;
+    engine.require_skill_mastery_edit(previous, draft)?;
+    engine.require_literacy_skill_edit(previous, draft)?;
+    engine.require_wild_empathy_history_edit(previous, draft)?;
+    engine.require_turning_focus_history_edit(previous, draft)?;
+    engine.require_core_spontaneous_history_edit(previous, draft)?;
+    engine.require_wizard_book_history_edit(previous, draft)?;
+    engine.require_ability_recovery_edit(previous, draft)?;
+    engine.require_magical_type_precedence_edit(previous, draft)?;
+    engine.require_bard_suggestion_history_edit(previous, draft)?;
+    engine.require_spellthief_substitution_edit(previous, draft)?;
+    *draft = engine.reconcile_samurai_edit(previous, draft)?;
+    *draft = engine.reconcile_hexblade_edit(previous, draft)?;
+    Ok(())
+}
+
+fn apply_wu_jen_and_language_choices(
+    fields: &BTreeMap<String, String>,
+    draft: &mut CharacterDraft,
+    engine: &Engine,
+) -> Result<(), String> {
+    let advancing = fields
+        .get("next_class")
+        .is_some_and(|class| !class.is_empty());
+    if let Some(language) = fields
+        .get("creation_bonus_language")
+        .filter(|language| !language.trim().is_empty())
+    {
+        if advancing {
+            return Err("Save starting bonus languages before advancing another level".into());
+        }
+        let slot = fields
+            .get("creation_language_slot")
+            .ok_or("Missing bonus-language slot")?
+            .parse()
+            .map_err(|_| "Invalid bonus-language slot")?;
+        let revision = draft.class_play.revision;
+        *draft = engine.select_creation_bonus_language(
+            draft,
+            slot,
+            language,
+            fields.contains_key("creation_language_racial"),
+            fields
+                .get("creation_language_source")
+                .map(String::as_str)
+                .unwrap_or(""),
+        )?;
+        draft.class_play.revision = revision;
+    }
+    if let Some(spells) = fields
+        .get("wu_jen_acquisition_spells")
+        .filter(|spells| !spells.trim().is_empty())
+    {
+        if advancing {
+            return Err("Save Wu Jen book acquisitions before advancing another level".into());
+        }
+        let selected: Vec<String> = spells
+            .lines()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .collect();
+        let revision = draft.class_play.revision;
+        let book_level = fields
+            .get("wu_jen_book_level")
+            .map(|v| {
+                v.parse::<u32>()
+                    .map_err(|_| "Invalid Wu Jen book acquisition level")
+            })
+            .transpose()?
+            .unwrap_or(draft.level_in_class("Wu Jen"));
+        *draft = engine.acquire_wu_jen_level_spells_at(
+            draft,
+            book_level,
+            fields
+                .get("wu_jen_acquisition_book")
+                .map(String::as_str)
+                .unwrap_or(""),
+            &selected,
+        )?;
+        draft.class_play.revision = revision;
+    }
+    apply_wu_jen_secret_and_mastery_choices(fields, draft, engine, advancing)
+}
+
+fn apply_wu_jen_secret_and_mastery_choices(
+    fields: &BTreeMap<String, String>,
+    draft: &mut CharacterDraft,
+    engine: &Engine,
+    advancing: bool,
+) -> Result<(), String> {
+    if let Some(spell) = fields
+        .get("wu_jen_extra_spell")
+        .filter(|spell| !spell.trim().is_empty())
+    {
+        if advancing {
+            return Err("Save the extra spell secret before advancing another level".into());
+        }
+        let slot = fields
+            .get("wu_jen_extra_slot")
+            .ok_or("Missing extra secret slot")?
+            .parse()
+            .map_err(|_| "Invalid extra secret slot")?;
+        let modification = serde_json::from_value(serde_json::Value::String(
+            fields
+                .get("wu_jen_extra_modification")
+                .ok_or("Choose extra secret modification")?
+                .clone(),
+        ))
+        .map_err(|_| "Invalid extra secret modification")?;
+        let revision = draft.class_play.revision;
+        *draft = engine.select_extra_wu_jen_spell_secret(
+            draft,
+            slot,
+            spell,
+            modification,
+            fields
+                .get("wu_jen_extra_taboo")
+                .map(String::as_str)
+                .unwrap_or(""),
+        )?;
+        draft.class_play.revision = revision;
+    }
+    if let Some(feat) = fields
+        .get("wu_jen_bonus_metamagic")
+        .filter(|feat| !feat.trim().is_empty())
+    {
+        if advancing {
+            return Err(
+                "Save the Wu Jen bonus metamagic feat before advancing another level".into(),
+            );
+        }
+        let revision = draft.class_play.revision;
+        *draft = engine.select_wu_jen_bonus_metamagic(draft, feat)?;
+        draft.class_play.revision = revision;
+    }
+    if let Some(element) = fields
+        .get("wu_jen_elemental_mastery")
+        .filter(|element| !element.trim().is_empty())
+    {
+        let element = serde_json::from_value(serde_json::Value::String(element.clone()))
+            .map_err(|_| "Invalid Wu Jen elemental mastery")?;
+        let revision = draft.class_play.revision;
+        *draft = engine.select_wu_jen_elemental_mastery(draft, element)?;
+        draft.class_play.revision = revision;
+    }
+    if let Some(taboo) = fields
+        .get("wu_jen_initial_taboo")
+        .filter(|taboo| !taboo.trim().is_empty())
+    {
+        if advancing {
+            return Err("Save the initial Wu Jen taboo before advancing another level".into());
+        }
+        let revision = draft.class_play.revision;
+        *draft = engine.select_wu_jen_initial_taboo(draft, taboo)?;
+        draft.class_play.revision = revision;
+    }
+    if let Some(spell) = fields
+        .get("wu_jen_secret_spell")
+        .filter(|spell| !spell.trim().is_empty())
+    {
+        if advancing {
+            return Err("Save the permanent Spell Secret before advancing another level".into());
+        }
+        let modification = serde_json::from_value(serde_json::Value::String(
+            fields
+                .get("wu_jen_secret_modification")
+                .ok_or("Choose the Spell Secret modification")?
+                .clone(),
+        ))
+        .map_err(|_| "Invalid Spell Secret modification")?;
+        let revision = draft.class_play.revision;
+        let secret_level = fields
+            .get("wu_jen_secret_level")
+            .map(|value| {
+                value
+                    .parse::<u32>()
+                    .map_err(|_| "Invalid Spell Secret acquisition class level")
+            })
+            .transpose()?
+            .unwrap_or(draft.level_in_class("Wu Jen"));
+        *draft = engine.select_wu_jen_spell_secret(
+            draft,
+            secret_level,
+            spell.trim(),
+            modification,
+            fields
+                .get("wu_jen_secret_taboo")
+                .map(String::as_str)
+                .unwrap_or(""),
+        )?;
+        draft.class_play.revision = revision;
+    }
+    Ok(())
+}
+
+fn run_editor_save(
+    state: &AppState,
+    id: &str,
+    fields: &BTreeMap<String, String>,
+    preloaded: Option<&(PathBuf, Arc<Engine>)>,
+) -> Result<String, String> {
+    if id.is_empty()
+        || !id
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
+    {
+        return Err("Use letters, digits, hyphens or underscores for the character ID".into());
+    }
+    let mut draft = match state.repository.load(id) {
+        Ok(e) => e.character,
+        Err(BuilderError::NotFound(_)) => CharacterDraft::default(),
+        Err(error) => return Err(error.to_string()),
+    };
+    let previous_character = draft.clone();
+    apply_identity_and_stats(fields, &mut draft)?;
+    let pcc = fields.get("pcc").ok_or("Missing rule database")?;
+    let resolved = super::resolve_rule_path(&state.config, pcc);
+    let engine = match preloaded {
+        Some((preloaded_path, preloaded_engine)) if *preloaded_path == resolved => {
+            preloaded_engine.clone()
+        }
+        _ => cached_engine(state, &resolved)?,
+    };
+    let revision = fields
+        .get("revision")
+        .ok_or("Missing form revision")?
+        .parse::<u64>()
+        .map_err(|_| "Invalid revision")?;
+    if revision != draft.class_play.revision {
+        return Err(
+            "The character changed since this form was opened. Reload before saving.".into(),
+        );
+    }
+    if draft.build_history.is_some() {
+        return Err(
+            "This character uses acquisition history. Edit levels and choices on the Build page."
+                .into(),
+        );
+    }
+    super::editor_fields::apply(fields, &mut draft, &engine)?;
+    apply_next_class_level(fields, &mut draft, &engine)?;
+    for (key, value) in fields {
+        if let Some(key) = key.strip_prefix("choice:") {
+            if value.trim().is_empty() {
+                draft.choices.remove(key);
+            } else {
+                draft.choices.insert(key.into(), value.trim().into());
+            }
+        }
+    }
+    validate_editor_edits(&engine, &previous_character, &mut draft)?;
+    apply_wu_jen_and_language_choices(fields, &mut draft, &engine)?;
+    draft.class_play.revision = draft
+        .class_play
+        .revision
+        .checked_add(1)
+        .ok_or("Revision overflow")?;
+    let snapshot = engine.evaluate(&draft);
+    let envelope = NativeSaveEnvelope::new(
+        draft,
+        engine.pack().header.rules_fingerprint.clone(),
+        engine.pack().header.data_ref.clone(),
+    )
+    .with_pcc(Some(pcc.clone()));
+    crate::save_with_history(&state.repository, &envelope)?;
+    Ok(if snapshot.is_available() {
+        "Saved. Derived values are available in the rules workbench.".into()
+    } else if snapshot.any_domain_available() {
+        format!(
+            "Saved inputs. Some domains reported scoped diagnostics: {}",
+            snapshot.diagnostics.join("; ")
+        )
+    } else {
+        format!(
+            "Saved inputs. Derived values unavailable: {}",
+            snapshot.diagnostics.join("; ")
+        )
+    })
+}
+
 pub(super) async fn save(
     State(state): State<AppState>,
     Form(fields): Form<BTreeMap<String, String>>,
@@ -480,355 +1011,8 @@ pub(super) async fn save(
         let state_for_save = state.clone();
         let id_for_save = id.clone();
         tokio::task::spawn_blocking(move || {
-            let result = (|| -> Result<String, String> {
-                if id_for_save.is_empty()
-                    || !id_for_save
-                        .bytes()
-                        .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
-                {
-                    return Err(
-                        "Use letters, digits, hyphens or underscores for the character ID".into(),
-                    );
-                }
-                let mut draft = match state_for_save.repository.load(&id_for_save) {
-                    Ok(e) => e.character,
-                    Err(BuilderError::NotFound(_)) => CharacterDraft::default(),
-                    Err(error) => return Err(error.to_string()),
-                };
-                let previous_character = draft.clone();
-                let mut value = serde_json::to_value(&draft).map_err(|e| e.to_string())?;
-                for key in ["id", "name", "race_id", "alignment"] {
-                    value[key] = serde_json::Value::String(
-                        fields.get(key).ok_or(format!("Missing {key}"))?.clone(),
-                    );
-                }
-                for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-                    let n: i32 = fields
-                        .get(key)
-                        .ok_or(format!("Missing {key}"))?
-                        .parse()
-                        .map_err(|_| format!("{key} requires an integer"))?;
-                    if n < 1 {
-                        return Err(format!("{key} must be positive"));
-                    }
-                    value["stats"][key] = n.into();
-                }
-                draft = serde_json::from_value(value).map_err(|e| e.to_string())?;
-                let pcc = fields.get("pcc").ok_or("Missing rule database")?;
-                let resolved = super::resolve_rule_path(&state_for_save.config, pcc);
-                let engine = match &preloaded {
-                    Some((preloaded_path, preloaded_engine)) if *preloaded_path == resolved => {
-                        preloaded_engine.clone()
-                    }
-                    _ => cached_engine(&state_for_save, &resolved)?,
-                };
-                let revision = fields
-                    .get("revision")
-                    .ok_or("Missing form revision")?
-                    .parse::<u64>()
-                    .map_err(|_| "Invalid revision")?;
-                if revision != draft.class_play.revision {
-                    return Err(
-                        "The character changed since this form was opened. Reload before saving."
-                            .into(),
-                    );
-                }
-                if draft.build_history.is_some() {
-                    return Err("This character uses acquisition history. Edit levels and choices on the Build page.".into());
-                }
-                super::editor_fields::apply(&fields, &mut draft, &engine)?;
-
-        if let Some(class) = fields.get("next_class").filter(|c| !c.is_empty()) {
-            engine.require_class_advancement(&draft, class)?;
-            let definition = engine.pack().classes.get(class).ok_or("Unknown class")?;
-            let level = draft
-                .advancement
-                .iter()
-                .flat_map(|f| &f.lanes)
-                .filter(|l| l.class_id == *class)
-                .map(|l| l.class_level)
-                .max()
-                .unwrap_or(0)
-                + 1;
-            if level > definition.max_level {
-                return Err(format!(
-                    "{} has only {} class levels",
-                    class, definition.max_level
-                ));
-            }
-            let hp: i32 = fields
-                .get("next_hp")
-                .ok_or("Missing hit die roll")?
-                .parse()
-                .map_err(|_| "Invalid hit die roll")?;
-            let die: i32 = definition
-                .hit_die
-                .trim_start_matches('d')
-                .parse()
-                .map_err(|_| "Hit die unavailable")?;
-            if hp < 1 || hp > die {
-                return Err(format!("Hit die roll must be 1 through {die}"));
-            }
-            let mut frame =
-                pcgen_core::AdvancementFrame::single(draft.total_level() + 1, class, level, hp, 0);
-            if definition.level_spellcaster_advance.contains_key(&level) {
-                let track = fields
-                    .get("next_track")
-                    .filter(|s| !s.is_empty())
-                    .ok_or("Select the casting class to advance for this prestige level")?;
-                frame.lanes[0].advances.push(track.clone());
-            }
-            draft.advancement.push(frame);
-        }
-        for (key, value) in &fields {
-            if let Some(key) = key.strip_prefix("choice:") {
-                if value.trim().is_empty() {
-                    draft.choices.remove(key);
-                } else {
-                    draft.choices.insert(key.into(), value.trim().into());
-                }
-            }
-        }
-        engine.require_dragon_totem_choice_edit(&previous_character, &draft)?;
-        engine.require_beguiler_learning_choice_edit(&previous_character, &draft)?;
-        engine.require_warmage_learning_choice_edit(&previous_character, &draft)?;
-        engine.require_warlock_energy_choice_edit(&previous_character, &draft)?;
-        engine.require_favored_soul_choice_edit(&previous_character, &draft)?;
-        engine.require_warlock_imbue_history_edit(&previous_character, &draft)?;
-        engine.require_scout_battle_baseline_edit(&previous_character, &draft)?;
-        engine.require_lurk_augment_edit(&previous_character, &draft)?;
-        engine.require_warmage_sudden_choice_edit(&previous_character, &draft)?;
-        engine.require_wu_jen_secret_choice_edit(&previous_character, &draft)?;
-        engine.require_divine_mind_patron_edit(&previous_character, &draft)?;
-        engine.require_cleric_faith_edit(&previous_character, &draft)?;
-        engine.require_ardent_acquisition_edit(&previous_character, &draft)?;
-        engine.require_magic_skill_reconciliation_edit(&previous_character, &draft)?;
-        engine.require_pain_mantle_edit(&previous_character, &draft)?;
-        engine.require_fate_mantle_edit(&previous_character, &draft)?;
-        engine.require_loyal_death_edit(&previous_character, &draft)?;
-        engine.require_draconic_adaptation_history_edit(&previous_character, &draft)?;
-        engine.require_trap_weapon_history_edit(&previous_character, &draft)?;
-        engine.require_woodland_movement_edit(&previous_character, &draft)?;
-        engine.require_core_ranger_style_edit(&previous_character, &draft)?;
-        engine.require_skill_mastery_edit(&previous_character, &draft)?;
-        engine.require_literacy_skill_edit(&previous_character, &draft)?;
-        engine.require_wild_empathy_history_edit(&previous_character, &draft)?;
-        engine.require_turning_focus_history_edit(&previous_character, &draft)?;
-        engine.require_core_spontaneous_history_edit(&previous_character, &draft)?;
-        engine.require_wizard_book_history_edit(&previous_character, &draft)?;
-        engine.require_ability_recovery_edit(&previous_character, &draft)?;
-        engine.require_magical_type_precedence_edit(&previous_character, &draft)?;
-        engine.require_bard_suggestion_history_edit(&previous_character, &draft)?;
-        engine.require_spellthief_substitution_edit(&previous_character, &draft)?;
-        draft = engine.reconcile_samurai_edit(&previous_character, &draft)?;
-        draft = engine.reconcile_hexblade_edit(&previous_character, &draft)?;
-        if let Some(language) = fields
-            .get("creation_bonus_language")
-            .filter(|language| !language.trim().is_empty())
-        {
-            if fields
-                .get("next_class")
-                .is_some_and(|class| !class.is_empty())
-            {
-                return Err("Save starting bonus languages before advancing another level".into());
-            }
-            let slot = fields
-                .get("creation_language_slot")
-                .ok_or("Missing bonus-language slot")?
-                .parse()
-                .map_err(|_| "Invalid bonus-language slot")?;
-            let revision = draft.class_play.revision;
-            draft = engine.select_creation_bonus_language(
-                &draft,
-                slot,
-                language,
-                fields.contains_key("creation_language_racial"),
-                fields
-                    .get("creation_language_source")
-                    .map(String::as_str)
-                    .unwrap_or(""),
-            )?;
-            draft.class_play.revision = revision;
-        }
-        if let Some(spells) = fields
-            .get("wu_jen_acquisition_spells")
-            .filter(|spells| !spells.trim().is_empty())
-        {
-            if fields
-                .get("next_class")
-                .is_some_and(|class| !class.is_empty())
-            {
-                return Err("Save Wu Jen book acquisitions before advancing another level".into());
-            }
-            let selected = spells
-                .lines()
-                .map(str::trim)
-                .filter(|name| !name.is_empty())
-                .map(str::to_owned)
-                .collect::<Vec<_>>();
-            let revision = draft.class_play.revision;
-            let book_level = fields
-                .get("wu_jen_book_level")
-                .map(|value| {
-                    value
-                        .parse::<u32>()
-                        .map_err(|_| "Invalid Wu Jen book acquisition level")
-                })
-                .transpose()?
-                .unwrap_or(draft.level_in_class("Wu Jen"));
-            draft = engine.acquire_wu_jen_level_spells_at(
-                &draft,
-                book_level,
-                fields
-                    .get("wu_jen_acquisition_book")
-                    .map(String::as_str)
-                    .unwrap_or(""),
-                &selected,
-            )?;
-            draft.class_play.revision = revision;
-        }
-        if let Some(spell) = fields
-            .get("wu_jen_extra_spell")
-            .filter(|spell| !spell.trim().is_empty())
-        {
-            if fields
-                .get("next_class")
-                .is_some_and(|class| !class.is_empty())
-            {
-                return Err("Save the extra spell secret before advancing another level".into());
-            }
-            let slot = fields
-                .get("wu_jen_extra_slot")
-                .ok_or("Missing extra secret slot")?
-                .parse()
-                .map_err(|_| "Invalid extra secret slot")?;
-            let modification = serde_json::from_value(serde_json::Value::String(
-                fields
-                    .get("wu_jen_extra_modification")
-                    .ok_or("Choose extra secret modification")?
-                    .clone(),
-            ))
-            .map_err(|_| "Invalid extra secret modification")?;
-            let revision = draft.class_play.revision;
-            draft = engine.select_extra_wu_jen_spell_secret(
-                &draft,
-                slot,
-                spell,
-                modification,
-                fields
-                    .get("wu_jen_extra_taboo")
-                    .map(String::as_str)
-                    .unwrap_or(""),
-            )?;
-            draft.class_play.revision = revision;
-        }
-        if let Some(feat) = fields
-            .get("wu_jen_bonus_metamagic")
-            .filter(|feat| !feat.trim().is_empty())
-        {
-            if fields
-                .get("next_class")
-                .is_some_and(|class| !class.is_empty())
-            {
-                return Err(
-                    "Save the Wu Jen bonus metamagic feat before advancing another level".into(),
-                );
-            }
-            let revision = draft.class_play.revision;
-            draft = engine.select_wu_jen_bonus_metamagic(&draft, feat)?;
-            draft.class_play.revision = revision;
-        }
-        if let Some(element) = fields
-            .get("wu_jen_elemental_mastery")
-            .filter(|element| !element.trim().is_empty())
-        {
-            let element = serde_json::from_value(serde_json::Value::String(element.clone()))
-                .map_err(|_| "Invalid Wu Jen elemental mastery")?;
-            let revision = draft.class_play.revision;
-            draft = engine.select_wu_jen_elemental_mastery(&draft, element)?;
-            draft.class_play.revision = revision;
-        }
-        if let Some(taboo) = fields
-            .get("wu_jen_initial_taboo")
-            .filter(|taboo| !taboo.trim().is_empty())
-        {
-            if fields
-                .get("next_class")
-                .is_some_and(|class| !class.is_empty())
-            {
-                return Err("Save the initial Wu Jen taboo before advancing another level".into());
-            }
-            let revision = draft.class_play.revision;
-            draft = engine.select_wu_jen_initial_taboo(&draft, taboo)?;
-            draft.class_play.revision = revision;
-        }
-        if let Some(spell) = fields
-            .get("wu_jen_secret_spell")
-            .filter(|spell| !spell.trim().is_empty())
-        {
-            if fields
-                .get("next_class")
-                .is_some_and(|class| !class.is_empty())
-            {
-                return Err(
-                    "Save the permanent Spell Secret before advancing another level".into(),
-                );
-            }
-            let modification = serde_json::from_value(serde_json::Value::String(
-                fields
-                    .get("wu_jen_secret_modification")
-                    .ok_or("Choose the Spell Secret modification")?
-                    .clone(),
-            ))
-            .map_err(|_| "Invalid Spell Secret modification")?;
-            let revision = draft.class_play.revision;
-            let secret_level = fields
-                .get("wu_jen_secret_level")
-                .map(|value| {
-                    value
-                        .parse::<u32>()
-                        .map_err(|_| "Invalid Spell Secret acquisition class level")
-                })
-                .transpose()?
-                .unwrap_or(draft.level_in_class("Wu Jen"));
-            draft = engine.select_wu_jen_spell_secret(
-                &draft,
-                secret_level,
-                spell.trim(),
-                modification,
-                fields
-                    .get("wu_jen_secret_taboo")
-                    .map(String::as_str)
-                    .unwrap_or(""),
-            )?;
-            // This enclosing save owns the revision increment.
-            draft.class_play.revision = revision;
-        }
-        draft.class_play.revision = draft
-            .class_play
-            .revision
-            .checked_add(1)
-            .ok_or("Revision overflow")?;
-        let snapshot = engine.evaluate(&draft);
-        let envelope = NativeSaveEnvelope::new(
-            draft,
-            engine.pack().header.rules_fingerprint.clone(),
-            engine.pack().header.data_ref.clone(),
-        )
-        .with_pcc(Some(pcc.clone()));
-        state_for_save
-            .repository
-            .replace_current(&envelope)
-            .map_err(|e| e.to_string())?;
-        Ok(if snapshot.is_available() {
-            "Saved. Derived values are available in the rules workbench.".into()
-        } else {
-            format!(
-                "Saved inputs. Derived values unavailable: {}",
-                snapshot.diagnostics.join("; ")
-            )
-        })
-            })();
+            let result =
+                run_editor_save(&state_for_save, &id_for_save, &fields, preloaded.as_ref());
             (result, fields)
         })
         .await

@@ -148,6 +148,91 @@ pub(super) fn execute(
 ) -> Result<PlayResult, String> {
     use MartialStealthOp as Op;
     match op {
+        Op::ScoutTurnStart
+        | Op::ScoutBattleSaveBind
+        | Op::ScoutSkirmishMovement
+        | Op::ScoutTurnEnd
+        | Op::ScoutFreeMovement
+        | Op::ScoutSenseTarget
+        | Op::ScoutCrossbowReload
+        | Op::ScoutSkirmishClear
+        | Op::ScoutSkirmishQueue => execute_scout(op, engine, d, f),
+        Op::NinjaJump
+        | Op::NinjaGhostMind
+        | Op::NinjaGhostSight
+        | Op::NinjaObserver
+        | Op::NinjaGhostStart
+        | Op::NinjaEtherealMove
+        | Op::NinjaEtherealPerception
+        | Op::NinjaGhostEnd
+        | Op::NinjaTurnBegin
+        | Op::NinjaTurnEnd => execute_ninja_ghost_and_stealth(op, engine, d, f),
+        Op::NinjaGhostStrikeStart
+        | Op::NinjaGhostStrikeExternal
+        | Op::NinjaPoisonApply
+        | Op::NinjaSuddenStrikeClear
+        | Op::NinjaSuddenStrikeQueue
+        | Op::NinjaSpeedClimb
+        | Op::NinjaKiSuppression
+        | Op::NinjaKiDodgeStart
+        | Op::NinjaKiDodgeCheck => execute_ninja_combat_and_ki(op, engine, d, f),
+        Op::RogueSneakClear
+        | Op::RogueOpportunist
+        | Op::RogueSneakQueue
+        | Op::CoreUncannyFlanking
+        | Op::SlipperyMind
+        | Op::SlipperyMindForgo => execute_rogue_combat(op, engine, d, f),
+        Op::RegisterTrap | Op::TrapWeaponAttack | Op::TrapSenseDefense | Op::TrapSkill => {
+            execute_traps(op, engine, d, f)
+        }
+        Op::SwashbucklerDodgeTarget
+        | Op::SwashbucklerLuckyAttack
+        | Op::SwashbucklerLuckyAttackClear
+        | Op::SwashbucklerLuckySave
+        | Op::SwashbucklerLuckySaveClear
+        | Op::SwashbucklerLuckySlippery
+        | Op::SwashbucklerLuckyPoison
+        | Op::SwashbucklerLuckyCheck
+        | Op::SwashbucklerMeleeDefense
+        | Op::SwashbucklerDodgeDefense => execute_swashbuckler(op, engine, d, f),
+        Op::MonkKiSuppression
+        | Op::MonkDiamondBodySuppression
+        | Op::MagicalTypePrecedence
+        | Op::PoisonAttackReflex
+        | Op::PoisonTemporaryCondition
+        | Op::PoisonAbilityStage => execute_monk_and_poison(op, engine, d, f),
+        Op::NativeInitiative
+        | Op::StandUpProne
+        | Op::ActorSizeCategory
+        | Op::RecordMoveAction
+        | Op::LowerSpellResistance
+        | Op::RestoredSpellResistance
+        | Op::NativeMeleeFlank
+        | Op::PhantomThreatFlank
+        | Op::NativeMeleeFlankClear
+        | Op::BlindMelee
+        | Op::IncorporealMeleeQueue
+        | Op::IncorporealMeleeClear
+        | Op::ReactiveInit
+        | Op::ReactiveBegin
+        | Op::ReactiveEnd
+        | Op::WeaponFinesseSequence
+        | Op::WeaponFinesseChoice
+        | Op::MeleeDamageMode
+        | Op::NonlethalWounds
+        | Op::BarbarianLiteracy
+        | Op::BardicKnackSelect => execute_general_combat_and_utility(op, engine, d, f),
+    }
+}
+
+fn execute_scout(
+    op: MartialStealthOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use MartialStealthOp as Op;
+    match op {
         Op::ScoutTurnStart => engine.begin_scout_turn(d, value(f, "turn_id")?),
         Op::ScoutBattleSaveBind => {
             let req: ScoutBattleSaveBindForm = deserialize_form(f)?;
@@ -192,6 +277,18 @@ pub(super) fn execute(
                 },
             )
         }
+        _ => Err("Unknown operation".into()),
+    }
+}
+
+fn execute_ninja_ghost_and_stealth(
+    op: MartialStealthOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use MartialStealthOp as Op;
+    match op {
         Op::NinjaJump => engine.ninja_jump_check(
             d,
             number(f, "die")?,
@@ -212,13 +309,15 @@ pub(super) fn execute(
         ),
         Op::NinjaObserver => engine.record_ninja_observer(
             d,
-            value(f, "target")?,
-            value(f, "source")?,
-            f.contains_key("sees_ninja"),
-            f.contains_key("nonsighted"),
-            f.contains_key("blind_fight"),
-            f.contains_key("uncanny_dodge"),
-            scalar(f, "dodge_bonus")?,
+            pcgen_engine::ninja_ghost::NinjaObserverRequest {
+                target: value(f, "target")?,
+                source: value(f, "source")?,
+                sees_ninja: f.contains_key("sees_ninja"),
+                nonsighted: f.contains_key("nonsighted"),
+                blind_fight: f.contains_key("blind_fight"),
+                uncanny_dodge: f.contains_key("uncanny_dodge"),
+                dodge_bonus: scalar(f, "dodge_bonus")?,
+            },
         ),
         Op::NinjaGhostStart => {
             let mode = parse_enum(f, "mode", "Invalid Ninja ghost mode")?;
@@ -254,17 +353,31 @@ pub(super) fn execute(
             let massive = opt_scalar(f, "massive", "Invalid massive damage save")?;
             engine.end_ninja_ghost(
                 d,
-                f.contains_key("standard_available"),
-                scalar(f, "x")?,
-                scalar(f, "y")?,
-                f.contains_key("open_space"),
-                f.contains_key("nearest"),
-                &dice,
-                massive,
+                pcgen_engine::ninja_ghost::EndNinjaGhostRequest {
+                    standard_available: f.contains_key("standard_available"),
+                    x: scalar(f, "x")?,
+                    y: scalar(f, "y")?,
+                    open_space: f.contains_key("open_space"),
+                    nearest_if_shunted: f.contains_key("nearest"),
+                    dice: &dice,
+                    massive_roll: massive,
+                },
             )
         }
         Op::NinjaTurnBegin => engine.begin_ninja_turn(d, value(f, "turn_id")?),
         Op::NinjaTurnEnd => engine.end_ninja_turn(d),
+        _ => Err("Unknown operation".into()),
+    }
+}
+
+fn execute_ninja_combat_and_ki(
+    op: MartialStealthOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use MartialStealthOp as Op;
+    match op {
         Op::NinjaGhostStrikeStart => {
             engine.activate_ninja_ghost_strike(d, f.contains_key("move_available"))
         }
@@ -341,15 +454,29 @@ pub(super) fn execute(
             let reroll = opt_scalar(f, "reroll", "Invalid Blind-Fight percentile")?;
             engine.ninja_concealment_reaction(
                 d,
-                value(f, "hit_id")?,
-                number(f, "percentile")?,
-                f.contains_key("true_seeing"),
-                f.contains_key("bypass_invisible"),
-                number(f, "other_concealment")?,
-                f.contains_key("blind_fight"),
-                reroll,
+                pcgen_engine::ninja_ki::NinjaConcealmentRequest {
+                    hit_id: value(f, "hit_id")?,
+                    percentile: number(f, "percentile")?,
+                    attacker_true_seeing: f.contains_key("true_seeing"),
+                    bypasses_invisibility: f.contains_key("bypass_invisible"),
+                    other_concealment: number(f, "other_concealment")?,
+                    blind_fight: f.contains_key("blind_fight"),
+                    reroll,
+                },
             )
         }
+        _ => Err("Unknown operation".into()),
+    }
+}
+
+fn execute_rogue_combat(
+    op: MartialStealthOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use MartialStealthOp as Op;
+    match op {
         Op::RogueSneakClear => engine.clear_rogue_sneak_attack(d),
         Op::RogueOpportunist => {
             let optional = |key: &str| opt_scalar::<u32>(f, key, &format!("Invalid {key}"));
@@ -393,6 +520,21 @@ pub(super) fn execute(
                 f.contains_key("ranged_precision"),
             )
         }
+        Op::CoreUncannyFlanking => engine.core_uncanny_flanking(d, number(f, "rogue_levels")?),
+        Op::SlipperyMind => engine.retry_slippery_mind(d, value(f, "retry")?, number(f, "roll")?),
+        Op::SlipperyMindForgo => engine.forgo_slippery_mind(d, value(f, "retry")?),
+        _ => Err("Unknown operation".into()),
+    }
+}
+
+fn execute_traps(
+    op: MartialStealthOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use MartialStealthOp as Op;
+    match op {
         Op::RegisterTrap => {
             let req: RegisterTrapForm = deserialize_form(f)?;
             engine.register_trap(
@@ -404,7 +546,6 @@ pub(super) fn execute(
                 req.disarmable,
             )
         }
-        Op::CoreUncannyFlanking => engine.core_uncanny_flanking(d, number(f, "rogue_levels")?),
         Op::TrapWeaponAttack => {
             let traits: Vec<pcgen_core::combat::WeaponTrait> =
                 serde_json::from_str(value(f, "trap_weapon_traits")?)
@@ -483,8 +624,18 @@ pub(super) fn execute(
                 )
             }
         }
-        Op::SlipperyMind => engine.retry_slippery_mind(d, value(f, "retry")?, number(f, "roll")?),
-        Op::SlipperyMindForgo => engine.forgo_slippery_mind(d, value(f, "retry")?),
+        _ => Err("Unknown operation".into()),
+    }
+}
+
+fn execute_swashbuckler(
+    op: MartialStealthOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use MartialStealthOp as Op;
+    match op {
         Op::SwashbucklerDodgeTarget => engine.designate_swashbuckler_dodge(
             d,
             value(f, "target")?,
@@ -562,6 +713,18 @@ pub(super) fn execute(
                 req.denied_dexterity,
             )
         }
+        _ => Err("Unknown operation".into()),
+    }
+}
+
+fn execute_monk_and_poison(
+    op: MartialStealthOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use MartialStealthOp as Op;
+    match op {
         Op::MonkKiSuppression => engine.record_monk_ki_strike_suppression(
             d,
             value(f, "ki_source")?,
@@ -605,6 +768,18 @@ pub(super) fn execute(
                 scalar(f, "other_bonus")?,
             )
         }
+        _ => Err("Unknown operation".into()),
+    }
+}
+
+fn execute_general_combat_and_utility(
+    op: MartialStealthOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use MartialStealthOp as Op;
+    match op {
         Op::NativeInitiative => {
             let req: NativeInitiativeForm = deserialize_form(f)?;
             engine.record_native_initiative_with_fate(
@@ -729,5 +904,6 @@ pub(super) fn execute(
         Op::BardicKnackSelect => {
             engine.select_bardic_knack(d, value(f, "source")?, f.contains_key("historical"))
         }
+        _ => Err("Unknown operation".into()),
     }
 }

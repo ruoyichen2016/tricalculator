@@ -1,9 +1,89 @@
 //! Server-rendered workbench: no scripts, background requests or duplicate rule engine.
+
+use super::form_spec::{
+    datalist, DetailsSpec, FieldBuilder, FormSpec, InputSpec, SectionSpec, SelectOption,
+    StatusList, TableSpec,
+};
 use super::ui::{escape, url};
 use super::*;
 use axum::Form;
 use pcgen_core::magic::*;
+use pcgen_engine::snapshot::SnapshotDomain;
 use std::fmt::Write;
+
+const SUDDEN_OPTIONS: &[(&str, &str)] = &[
+    ("", "None"),
+    ("empower", "Empower"),
+    ("enlarge", "Enlarge"),
+    ("widen", "Widen"),
+    ("maximize", "Maximize"),
+    ("extend", "Extend"),
+    ("silent", "Silent"),
+    ("still", "Still"),
+    ("quicken", "Quicken"),
+];
+
+const INSTANT_OPTIONS: &[(&str, &str)] = &[
+    ("", "None"),
+    ("empower", "Empower"),
+    ("enlarge", "Enlarge"),
+    ("widen", "Widen"),
+    ("maximize", "Maximize"),
+    ("persistent", "Persistent"),
+    ("extend", "Extend"),
+    ("quicken", "Quicken"),
+];
+
+const CAST_METAMAGIC_CHECKS: &[(&str, &str)] = &[
+    ("Versatile Spellcaster", "versatile"),
+    ("Earth Spell", "earth"),
+    ("Standing on stone or unworked earth", "ground"),
+    (
+        "Accept Earth Spell's virtual-slot interpretation",
+        "virtual_slot",
+    ),
+    ("Sanctum Spell", "sanctum"),
+    ("Inside the sanctum", "inside"),
+    ("Persistent Spell", "persistent"),
+    ("Extend Spell (after Persistent)", "extend"),
+    ("Enlarge Spell", "enlarge"),
+    ("Empower Spell", "empower"),
+    ("Maximize Spell", "maximize"),
+    ("Widen Spell", "widen"),
+    ("Quicken Spell", "quicken"),
+    ("Still Spell", "still"),
+    ("Silent Spell", "silent"),
+    ("Divine Metamagic (Persistent Spell)", "dmm"),
+    ("Eldritch Tapestry", "tapestry"),
+    ("Quiescent Weaving", "quiescent"),
+    (
+        "Spellguard defensive personal arcane spell",
+        "spellguard_touch",
+    ),
+];
+
+const INCANTATRIX_EXISTING_CHECKS: &[(&str, &str)] = &[
+    ("Silent Spell", "silent"),
+    ("Still Spell", "still"),
+    ("Quicken Spell", "quicken"),
+    ("Empower Spell", "empower"),
+    ("Maximize Spell", "maximize"),
+    ("Persistent Spell", "persistent"),
+    ("Extend Spell", "extend"),
+    ("Enlarge Spell", "enlarge"),
+    ("Sanctum Spell", "sanctum"),
+];
+
+const INCANTATRIX_SITUATION_CHECKS: &[(&str, &str)] = &[
+    ("Adjacent to the caster or effect", "adjacent"),
+    ("Within the effect", "within"),
+    ("Willing allied caster", "willing"),
+    ("Action readied for the ally's casting", "readied"),
+    ("An ongoing effect is already in place", "ongoing"),
+    ("Threatened", "threatened"),
+    ("Distracted", "distracted"),
+    ("Inside the sanctum", "inside"),
+];
 
 #[derive(Default, Deserialize)]
 pub(super) struct PageQuery {
@@ -14,51 +94,543 @@ pub(super) struct PageQuery {
     #[serde(default)]
     flash: Option<u64>,
 }
+
 fn page_error(error: String) -> String {
     format!(
-        "<section class=\"error\" role=\"alert\"><h2>Unavailable</h2><p>{}</p></section>",
+        "<section class=\"error\" role=\"alert\" aria-live=\"polite\"><h2>Unavailable</h2><p>{}</p></section>",
         escape(&error)
     )
 }
+
 fn number(value: &str, name: &str) -> Result<u32, String> {
     value
         .parse()
         .map_err(|_| format!("{name} must be a nonnegative integer"))
 }
+
 fn rule(value: &str) -> Result<SpellRule, String> {
     serde_json::from_value(serde_json::Value::String(value.into()))
         .map_err(|_| format!("Unknown metamagic feat: {value}"))
 }
-fn field(out: &mut String, label: &str, name: &str, value: &str, kind: &str) {
-    let _ = write!(
-        out,
-        "<label>{}<input name=\"{}\" type=\"{}\" value=\"{}\" {}></label>",
-        escape(label),
-        name,
-        kind,
-        escape(value),
-        if kind == "number" { "min=\"0\"" } else { "" }
-    );
+
+fn nonneg_num(label: &str, name: &str, value: &str) -> InputSpec {
+    InputSpec::new(label, name, value, "number").min("0")
 }
-fn check(out: &mut String, label: &str, name: &str) {
-    let _ = write!(
-        out,
-        "<label class=\"check\"><input name=\"{name}\" type=\"checkbox\" value=\"yes\">{}</label>",
-        escape(label)
-    );
+
+fn pairs_to_options(pairs: &[(&str, &str)]) -> Vec<SelectOption> {
+    pairs
+        .iter()
+        .map(|&(v, l)| SelectOption::new(v, l))
+        .collect()
 }
-fn options(out: &mut String, label: &str, name: &str, items: &[(&str, &str)]) {
-    let _ = write!(out, "<label>{}<select name=\"{name}\">", escape(label));
-    for (value, text) in items {
-        let _ = write!(
-            out,
-            "<option value=\"{}\">{}</option>",
-            escape(value),
-            escape(text)
+
+fn render_character_snapshot_summary(
+    out: &mut String,
+    query: &PageQuery,
+    envelope: &NativeSaveEnvelope,
+    engine: &Engine,
+    s: &pcgen_engine::CharacterSnapshot,
+) {
+    for class in envelope.character.class_levels() {
+        if let Some(choice) = engine
+            .pack()
+            .entities
+            .iter()
+            .find(|e| e.name.eq_ignore_ascii_case(&class.class_id))
+            .and_then(|e| e.metadata.class_magic.as_ref())
+            .and_then(|m| m.school_choice.as_ref())
+            .filter(|c| class.level >= c.at_level)
+        {
+            if envelope.character.build_history.is_some() {
+                let _ = write!(
+                    out,
+                    "<p><a href=\"/build?id={}\">Record {} on the Build page</a></p>",
+                    url(&query.id),
+                    escape(&choice.choice_key)
+                );
+                continue;
+            }
+            let mut opts = vec![SelectOption::new("", "Choose a school")];
+            for school in &choice.allowed {
+                opts.push(
+                    SelectOption::same(school).selected(
+                        envelope.character.choices.get(&choice.choice_key) == Some(school),
+                    ),
+                );
+            }
+            FormSpec::plain_post("/workbench/school", "Save school")
+                .hidden(
+                    "revision",
+                    envelope.character.class_play.revision.to_string(),
+                )
+                .hidden("id", &query.id)
+                .hidden("choice_key", &choice.choice_key)
+                .select(
+                    "Focused Studies: additional prohibited school",
+                    "school",
+                    opts,
+                )
+                .footer("Saves this choice and records a revision in character history.")
+                .render_plain(out);
+        }
+    }
+
+    let _ = write!(out, "<h3>{}</h3>", escape(&envelope.character.name));
+    if s.is_domain_available(SnapshotDomain::Combat) {
+        StatusList::new()
+            .labeled("Level", s.total_level.to_string())
+            .labeled("HP", s.hit_points.to_string())
+            .labeled("BAB", s.base_attack_bonus.to_string())
+            .render_strip(out);
+        if s.is_domain_available(SnapshotDomain::Spellcasting) {
+            let _ = write!(
+                out,
+                "<p>Casting progression: {}</p>",
+                s.caster_levels
+                    .iter()
+                    .map(|(c, l)| format!("{} {l}", escape(c)))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+            if let Some(t) = &s.turning {
+                let _ = write!(
+                    out,
+                    "<p>Turn undead: level {}, {} attempts per day.</p>",
+                    t.level, t.times_per_day
+                );
+            }
+            let _ = write!(
+                out,
+                "<p>Prohibited schools: {}</p>",
+                escape(
+                    &s.prohibited_spells
+                        .iter()
+                        .filter_map(|p| match &p.target {
+                            pcgen_core::ProhibitionTarget::School(s) => Some(s.as_str()),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            );
+        } else {
+            ui::domain_warning_banner(
+                out,
+                SnapshotDomain::Spellcasting,
+                &s.domain_validity(SnapshotDomain::Spellcasting),
+            );
+        }
+        if !s.is_available() {
+            ui::partial_domain_summary(out, s);
+        }
+    } else if s.any_domain_available() {
+        ui::partial_domain_summary(out, s);
+    } else {
+        out.push_str(&page_error(s.diagnostics.join("; ")));
+    }
+    if !s.rule_gaps.is_empty() {
+        DetailsSpec::new("Other rules not yet implemented").render(out, |out| {
+            let mut list = StatusList::new();
+            for text in s.rule_gaps.values() {
+                list = list.item(text);
+            }
+            list.render_list(out);
+        });
+    }
+}
+
+struct WorkbenchContext {
+    engine: Option<Arc<Engine>>,
+    pcc: String,
+    default_track: String,
+    snapshot: Option<pcgen_engine::CharacterSnapshot>,
+}
+
+fn render_character_section(
+    out: &mut String,
+    state: &AppState,
+    query: &PageQuery,
+) -> Result<WorkbenchContext, String> {
+    let list = state.repository.list().map_err(|e| e.to_string())?;
+    let mut char_options = vec![SelectOption::new("", "Choose a character")];
+    for c in list {
+        char_options.push(
+            SelectOption::new(&c.id, format!("{} (level {})", c.name, c.total_level))
+                .selected(c.id == query.id),
         );
     }
-    out.push_str("</select></label>");
+    let selected = if query.id.is_empty() {
+        None
+    } else {
+        Some(super::character_context::load(state, &query.id))
+    };
+    let default_track = match &selected {
+        Some(Ok((env, engine))) => {
+            super::character_context::first_casting_track(engine, &env.character)
+        }
+        _ => String::new(),
+    };
+    let mut snapshot = None;
+    let mut resolved_engine = None;
+    let mut pcc = String::new();
+
+    SectionSpec::new("character", "Character").render(out, |out| {
+        FormSpec::plain_get("/workbench", "Open character")
+            .select("Saved character", "id", char_options)
+            .render_plain(out);
+        out.push_str("<p class=\"muted\">Preview an action here. To spend resources and apply its results, open Encounter.</p>");
+        match &selected {
+            Some(Ok((envelope, engine))) => {
+                let s = engine.evaluate(&envelope.character);
+                render_character_snapshot_summary(out, query, envelope, engine, &s);
+                snapshot = Some(s);
+                resolved_engine = Some(engine.clone());
+                pcc = envelope.pcc.clone().unwrap_or_default();
+            }
+            Some(Err(error)) => out.push_str(&page_error(error.clone())),
+            None => {
+                let chosen = if query.pcc.is_empty() {
+                    state
+                        .config
+                        .cohort_root
+                        .join(super::DEFAULT_RULE_PROFILE_REL)
+                        .canonicalize()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_default()
+                } else {
+                    query.pcc.clone()
+                };
+                match cached_engine(state, &super::resolve_rule_path(&state.config, &chosen)) {
+                    Ok(e) => {
+                        resolved_engine = Some(e);
+                        pcc = chosen;
+                    }
+                    Err(e) => {
+                        out.push_str(&page_error(e));
+                        pcc = chosen;
+                    }
+                }
+            }
+        }
+    });
+    Ok(WorkbenchContext {
+        engine: resolved_engine,
+        pcc,
+        default_track,
+        snapshot,
+    })
 }
+
+fn render_cast_form_section(
+    out: &mut String,
+    id: &str,
+    snapshot: Option<&pcgen_engine::CharacterSnapshot>,
+) {
+    let tracks: Vec<SelectOption> = snapshot
+        .map(|s| s.caster_levels.keys().map(SelectOption::same).collect())
+        .unwrap_or_default();
+    let known_spells: Vec<&str> = snapshot
+        .map(|s| {
+            s.spell_access
+                .values()
+                .flatten()
+                .filter(|sp| sp.known && !sp.prohibited)
+                .map(|sp| sp.spell.as_str())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    SectionSpec::new("casting", "Cast or prove entry")
+        .intro("For entry, use the character before acquiring the target class.")
+        .render(out, |out| {
+            FormSpec::plain_post("/workbench/cast", "Resolve cast or entry")
+                .hidden("id", id)
+                .select("Casting track", "class_id", tracks)
+                .input(
+                    InputSpec::new("Spell", "spell", "Magic Missile", "text")
+                        .list("known-spells")
+                        .required(true),
+                )
+                .div("grid", |g| {
+                    g.input(nonneg_num(
+                        "Heighten to (blank for none)",
+                        "heighten_to",
+                        "",
+                    ))
+                    .text("Entry class (blank for cast preview)", "entry_class", "")
+                    .select(
+                        "Sudden feat (also select the feat below)",
+                        "sudden",
+                        pairs_to_options(SUDDEN_OPTIONS),
+                    )
+                    .input(nonneg_num("Sudden uses spent today", "sudden_spent", "0"))
+                    .select(
+                        "Instant Metamagic (also select the feat below)",
+                        "instant",
+                        pairs_to_options(INSTANT_OPTIONS),
+                    )
+                    .input(nonneg_num(
+                        "Instant uses spent today",
+                        "instant_spent",
+                        "0",
+                    ))
+                })
+                .fieldset("Metamagic and conditions", |fs| {
+                    fs.for_each(
+                        CAST_METAMAGIC_CHECKS.iter().copied(),
+                        |fs, (label, name)| fs.check_value(label, name, "yes", false),
+                    )
+                })
+                .div("grid", |g| {
+                    g.input(nonneg_num(
+                        "Turning attempts already spent",
+                        "turning_spent",
+                        "0",
+                    ))
+                    .input(nonneg_num("Quiescent spells stored", "stored", "0"))
+                    .input(nonneg_num(
+                        "Payment slot level already spent",
+                        "spent_level",
+                        "1",
+                    ))
+                    .input(nonneg_num(
+                        "Slots already spent at that level",
+                        "slots_spent",
+                        "0",
+                    ))
+                    .text(
+                        "Recipient IDs, comma separated (excluding caster)",
+                        "allies",
+                        "",
+                    )
+                    .check_value(
+                        "Include caster in tapestry targets",
+                        "include_self",
+                        "yes",
+                        false,
+                    )
+                    .text("Shared spell choice", "spell_choice", "")
+                    .check_value("Calculate armor failure", "armor_check", "yes", false)
+                    .select(
+                        "Armor",
+                        "armor",
+                        pairs_to_options(&[
+                            ("none", "None"),
+                            ("light", "Light"),
+                            ("medium", "Medium"),
+                            ("heavy", "Heavy"),
+                        ]),
+                    )
+                    .select(
+                        "Shield",
+                        "shield",
+                        pairs_to_options(&[
+                            ("none", "None"),
+                            ("light", "Light"),
+                            ("heavy", "Heavy"),
+                            ("tower", "Tower"),
+                        ]),
+                    )
+                    .input(nonneg_num(
+                        "Armor spell failure percent",
+                        "armor_failure",
+                        "0",
+                    ))
+                    .input(nonneg_num(
+                        "Shield spell failure percent",
+                        "shield_failure",
+                        "0",
+                    ))
+                })
+                .render_plain(out);
+            datalist(out, "known-spells", known_spells);
+        });
+}
+
+fn render_metamagic_section(out: &mut String, id: &str) {
+    SectionSpec::new("metamagic", "Incantatrix metamagic")
+        .intro("Modify an ally's spell or an existing spell effect. The original spell need not be on your own list. Cooperative and Effect uses are separate daily pools.")
+        .render(out, |out| {
+            FormSpec::plain_post("/workbench/metamagic", "Resolve metamagic attempt")
+                .hidden("id", id)
+                .select(
+                    "Feature",
+                    "mode",
+                    pairs_to_options(&[
+                        ("effect", "Metamagic Effect"),
+                        ("cooperative", "Cooperative Metamagic"),
+                    ]),
+                )
+                .text("Target spell", "spell", "Divine Power")
+                .text("Original caster's spell list", "spell_list", "Cleric")
+                .select(
+                    "Feat to apply",
+                    "apply",
+                    pairs_to_options(&[
+                        ("persistent", "Persistent Spell"),
+                        ("extend", "Extend Spell"),
+                        ("enlarge", "Enlarge Spell"),
+                        ("empower", "Empower Spell"),
+                        ("maximize", "Maximize Spell"),
+                        ("sanctum", "Sanctum Spell"),
+                    ]),
+                )
+                .fieldset("Metamagic already on the spell", |fs| {
+                    fs.for_each(
+                        INCANTATRIX_EXISTING_CHECKS.iter().copied(),
+                        |fs, (label, name)| fs.check_value(label, name, "yes", false),
+                    )
+                })
+                .fieldset("Situation", |fs| {
+                    fs.for_each(
+                        INCANTATRIX_SITUATION_CHECKS.iter().copied(),
+                        |fs, (label, name)| fs.check_value(label, name, "yes", false),
+                    )
+                })
+                .div("grid", |g| {
+                    g.input(nonneg_num("D20 roll (blank to take 10)", "roll", ""))
+                        .input(nonneg_num("Uses of this feature already spent", "spent", "0"))
+                })
+                .render_plain(out);
+        });
+}
+
+fn render_spell_catalog_section(
+    out: &mut String,
+    engine: &Engine,
+    snapshot: Option<&pcgen_engine::CharacterSnapshot>,
+) {
+    SectionSpec::new("catalog", "Spell catalog")
+        .intro("Use your browser's Find command. The full catalog below is already in this page.")
+        .render(out, |out| {
+            if let Some(s) = snapshot {
+                if s.is_domain_available(SnapshotDomain::Spellcasting) {
+                    for (track, spells) in &s.spell_access {
+                        DetailsSpec::new(format!("{track}: {} spells", spells.len())).render(
+                            out,
+                            |out| {
+                                let mut table =
+                                    TableSpec::new(["Spell", "Level", "Power", "Status"]);
+                                for spell in spells {
+                                    let status = if spell.prohibited {
+                                        "Prohibited"
+                                    } else if spell.known {
+                                        "Known"
+                                    } else {
+                                        "Not yet known"
+                                    };
+                                    table = table.row([
+                                        spell.spell.as_str(),
+                                        &spell.level.to_string(),
+                                        &format!("{:?}", spell.power),
+                                        status,
+                                    ]);
+                                }
+                                table.render(out);
+                            },
+                        );
+                    }
+                } else {
+                    ui::domain_warning_banner(
+                        out,
+                        SnapshotDomain::Spellcasting,
+                        &s.domain_validity(SnapshotDomain::Spellcasting),
+                    );
+                }
+            } else {
+                DetailsSpec::new(format!(
+                    "All loaded spells ({})",
+                    engine.pack().spells.len()
+                ))
+                .render(out, |out| {
+                    let mut table = TableSpec::new(["Spell", "School", "Class levels"]);
+                    for spell in engine.pack().spells.values() {
+                        let levels = spell
+                            .class_levels
+                            .iter()
+                            .map(|(c, l)| format!("{c} {l}"))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        table = table.row([
+                            spell.name.as_str(),
+                            spell.school.as_str(),
+                            levels.as_str(),
+                        ]);
+                    }
+                    table.render(out);
+                });
+            }
+        });
+}
+
+fn render_rules_section(out: &mut String, state: &AppState, engine: &Engine, pcc: &str) {
+    SectionSpec::new("rules", "Rules and sources").render(out, |out| {
+        let _ = write!(
+            out,
+            "<p><a href=\"/editor?pcc={}\">Open character editor with this rule database</a></p>",
+            url(pcc)
+        );
+        let path = super::ensure_confined_path(
+            &state.config,
+            super::resolve_rule_path(&state.config, pcc),
+        )
+        .ok();
+        if let Some(path) = path.filter(|p| p.extension().is_some_and(|e| e == "json")) {
+            match pcgen_import::native::read_database(&path) {
+                Ok(db) => {
+                    DetailsSpec::new("Source references").render(out, |out| {
+                        out.push_str("<ul>");
+                        for source in db.sources.values() {
+                            let title = if source.reference.starts_with("https://") {
+                                format!(
+                                    "<a href=\"{}\">{}</a>",
+                                    escape(&source.reference),
+                                    escape(&source.title)
+                                )
+                            } else {
+                                escape(&source.title)
+                            };
+                            let _ = write!(out, "<li>{title}: {}</li>", escape(&source.locator));
+                        }
+                        out.push_str("</ul>");
+                    });
+                    DetailsSpec::new("Native class features").render(out, |out| {
+                        for e in &engine.pack().entities {
+                            if let Some(m) = &e.metadata.class_magic {
+                                let _ = write!(out, "<h3>{}</h3>", escape(&e.name));
+                                if let Some(choice) = &m.school_choice {
+                                    let _ = write!(
+                                        out,
+                                        "<p>At level {}, prohibit one additional school: {}.</p>",
+                                        choice.at_level,
+                                        escape(&choice.allowed.join(", "))
+                                    );
+                                }
+                                for f in &m.metamagic_features {
+                                    let _ = write!(
+                                        out,
+                                        "<p>{:?}, level {}: Spellcraft DC {} + {} * modified spell level. Daily uses: {} + {} modifier. {}.</p>",
+                                        f.mode,
+                                        f.at_level,
+                                        f.dc_base,
+                                        f.dc_per_spell_level,
+                                        f.uses_base,
+                                        escape(&f.uses_ability),
+                                        escape(&f.action)
+                                    );
+                                }
+                            }
+                        }
+                    });
+                }
+                Err(e) => out.push_str(&page_error(e)),
+            }
+        } else {
+            out.push_str("<p>This character uses an imported PCC rule pack.</p>");
+        }
+    });
+}
+
 fn render(state: &AppState, query: &PageQuery, result: &str) -> String {
     let mut out = super::ui::start(
         super::ui::Page::Secondary,
@@ -76,541 +648,27 @@ fn render(state: &AppState, query: &PageQuery, result: &str) -> String {
         ],
     );
     out.push_str(result);
-    out.push_str("<section id=\"character\"><h2>Character</h2><form method=\"get\" action=\"/workbench\"><label>Saved character<select name=\"id\"><option value=\"\">Choose a character</option>");
-    match state.repository.list() {
-        Ok(list) => {
-            for c in list {
-                let _ = write!(
-                    out,
-                    "<option value=\"{}\" {}>{} (level {})</option>",
-                    escape(&c.id),
-                    if c.id == query.id { "selected" } else { "" },
-                    escape(&c.name),
-                    c.total_level
-                );
-            }
-        }
+    let ctx = match render_character_section(&mut out, state, query) {
+        Ok(loaded) => loaded,
         Err(e) => {
-            out.push_str("</select></label></form>");
-            out.push_str(&page_error(e.to_string()));
-            out.push_str("</section>");
+            out.push_str(&page_error(e));
             super::ui::finish(&mut out, "Preview mode · Resources are unchanged");
             return out;
         }
-    }
-    out.push_str("</select></label><button>Open character</button></form><p class=\"muted\">Preview an action here. To spend resources and apply its results, open Encounter.</p>");
-    let selected = if query.id.is_empty() {
-        None
-    } else {
-        Some(super::character_context::load(state, &query.id))
     };
-    let default_track = match &selected {
-        Some(Ok((env, engine))) => {
-            super::character_context::first_casting_track(engine, &env.character)
-        }
-        _ => String::new(),
-    };
-    let mut snapshot = None;
-    let (engine, pcc) = match &selected {
-        Some(Ok((envelope, engine))) => {
-            let s = engine.evaluate(&envelope.character);
-            for class in envelope.character.class_levels() {
-                if let Some(choice) = engine
-                    .pack()
-                    .entities
-                    .iter()
-                    .find(|e| e.name.eq_ignore_ascii_case(&class.class_id))
-                    .and_then(|e| e.metadata.class_magic.as_ref())
-                    .and_then(|m| m.school_choice.as_ref())
-                    .filter(|c| class.level >= c.at_level)
-                {
-                    if envelope.character.build_history.is_some() {
-                        let _ = write!(
-                            out,
-                            "<p><a href=\"/build?id={}\">Record {} on the Build page</a></p>",
-                            url(&query.id),
-                            escape(&choice.choice_key)
-                        );
-                        continue;
-                    }
-                    let _=write!(out,"<form method=\"post\" action=\"/workbench/school\"><input type=\"hidden\" name=\"revision\" value=\"{}\"><input type=\"hidden\" name=\"id\" value=\"{}\"><input type=\"hidden\" name=\"choice_key\" value=\"{}\"><label>Focused Studies: additional prohibited school<select name=\"school\"><option value=\"\">Choose a school</option>",envelope.character.class_play.revision,escape(&query.id),escape(&choice.choice_key));
-                    for school in &choice.allowed {
-                        let _ = write!(
-                            out,
-                            "<option value=\"{}\" {}>{}</option>",
-                            escape(school),
-                            if envelope.character.choices.get(&choice.choice_key) == Some(school) {
-                                "selected"
-                            } else {
-                                ""
-                            },
-                            escape(school)
-                        );
-                    }
-                    out.push_str("</select></label><button>Save school</button><p class=\"muted\">Replaces this choice in the current character; no backup is created.</p></form>");
-                }
-            }
-
-            let _ = write!(out, "<h3>{}</h3>", escape(&envelope.character.name));
-            if s.is_available() {
-                let _=write!(out,"<div class=\"facts\"><p><strong>{}</strong>Level</p><p><strong>{}</strong>HP</p><p><strong>{}</strong>BAB</p></div>",s.total_level,s.hit_points,s.base_attack_bonus);
-                let _ = write!(
-                    out,
-                    "<p>Casting progression: {}</p>",
-                    s.caster_levels
-                        .iter()
-                        .map(|(c, l)| format!("{} {l}", escape(c)))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                );
-                if let Some(t) = &s.turning {
-                    let _ = write!(
-                        out,
-                        "<p>Turn undead: level {}, {} attempts per day.</p>",
-                        t.level, t.times_per_day
-                    );
-                }
-                let _ = write!(
-                    out,
-                    "<p>Prohibited schools: {}</p>",
-                    escape(
-                        &s.prohibited_spells
-                            .iter()
-                            .filter_map(|p| match &p.target {
-                                pcgen_core::ProhibitionTarget::School(s) => Some(s.as_str()),
-                                _ => None,
-                            })
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    )
-                );
-            } else {
-                out.push_str(&page_error(s.diagnostics.join("; ")));
-            }
-            if !s.rule_gaps.is_empty() {
-                out.push_str("<details><summary>Other rules not yet implemented</summary><ul>");
-                for text in s.rule_gaps.values() {
-                    let _ = write!(out, "<li>{}</li>", escape(text));
-                }
-                out.push_str("</ul></details>");
-            }
-            snapshot = Some(s);
-            (
-                Some(engine.clone()),
-                envelope.pcc.clone().unwrap_or_default(),
-            )
-        }
-        Some(Err(error)) => {
-            out.push_str(&page_error(error.clone()));
-            (None, String::new())
-        }
-        None => {
-            let pcc = if query.pcc.is_empty() {
-                state
-                    .config
-                    .cohort_root
-                    .join(super::DEFAULT_RULE_PROFILE_REL)
-                    .canonicalize()
-                    .map(|p| p.display().to_string())
-                    .unwrap_or_default()
-            } else {
-                query.pcc.clone()
-            };
-            let engine = cached_engine(state, &super::resolve_rule_path(&state.config, &pcc));
-            match engine {
-                Ok(e) => (Some(e), pcc),
-                Err(e) => {
-                    out.push_str(&page_error(e));
-                    (None, pcc)
-                }
-            }
-        }
-    };
-    out.push_str("</section>");
-    if let Some(engine) = &engine {
+    if let Some(engine) = &ctx.engine {
         if !query.id.is_empty() {
-            out.push_str("<section id=\"casting\"><h2>Cast or prove entry</h2><p>For entry, use the character before acquiring the target class.</p><form action=\"/workbench/cast\" method=\"post\">");
-            let _ = write!(
-                out,
-                "<input type=\"hidden\" name=\"id\" value=\"{}\">",
-                escape(&query.id)
-            );
-            let tracks = snapshot
-                .as_ref()
-                .map(|s| {
-                    s.caster_levels
-                        .keys()
-                        .map(|s| (s.as_str(), s.as_str()))
-                        .collect::<Vec<_>>()
-                })
-                .unwrap_or_default();
-            options(&mut out, "Casting track", "class_id", &tracks);
-            out.push_str("<label>Spell<input name=\"spell\" list=\"known-spells\" value=\"Magic Missile\" required></label><datalist id=\"known-spells\">");
-            if let Some(s) = &snapshot {
-                for spell in s
-                    .spell_access
-                    .values()
-                    .flatten()
-                    .filter(|s| s.known && !s.prohibited)
-                {
-                    let _ = write!(
-                        out,
-                        "<option value=\"{}\">Level {} ({:?})</option>",
-                        escape(&spell.spell),
-                        spell.level,
-                        spell.power
-                    );
-                }
-            }
-            out.push_str("</datalist><div class=\"grid\">");
-            field(
-                &mut out,
-                "Heighten to (blank for none)",
-                "heighten_to",
-                "",
-                "number",
-            );
-            field(
-                &mut out,
-                "Entry class (blank for cast preview)",
-                "entry_class",
-                "",
-                "text",
-            );
-            options(
-                &mut out,
-                "Sudden feat (also select the feat below)",
-                "sudden",
-                &[
-                    ("", "None"),
-                    ("empower", "Empower"),
-                    ("enlarge", "Enlarge"),
-                    ("widen", "Widen"),
-                    ("maximize", "Maximize"),
-                    ("extend", "Extend"),
-                    ("silent", "Silent"),
-                    ("still", "Still"),
-                    ("quicken", "Quicken"),
-                ],
-            );
-            field(
-                &mut out,
-                "Sudden uses spent today",
-                "sudden_spent",
-                "0",
-                "number",
-            );
-            options(
-                &mut out,
-                "Instant Metamagic (also select the feat below)",
-                "instant",
-                &[
-                    ("", "None"),
-                    ("empower", "Empower"),
-                    ("enlarge", "Enlarge"),
-                    ("widen", "Widen"),
-                    ("maximize", "Maximize"),
-                    ("persistent", "Persistent"),
-                    ("extend", "Extend"),
-                    ("quicken", "Quicken"),
-                ],
-            );
-            field(
-                &mut out,
-                "Instant uses spent today",
-                "instant_spent",
-                "0",
-                "number",
-            );
-            out.push_str("</div><fieldset><legend>Metamagic and conditions</legend>");
-            for (label, name) in [
-                ("Versatile Spellcaster", "versatile"),
-                ("Earth Spell", "earth"),
-                ("Standing on stone or unworked earth", "ground"),
-                (
-                    "Accept Earth Spell's virtual-slot interpretation",
-                    "virtual_slot",
-                ),
-                ("Sanctum Spell", "sanctum"),
-                ("Inside the sanctum", "inside"),
-                ("Persistent Spell", "persistent"),
-                ("Extend Spell (after Persistent)", "extend"),
-                ("Enlarge Spell", "enlarge"),
-                ("Empower Spell", "empower"),
-                ("Maximize Spell", "maximize"),
-                ("Widen Spell", "widen"),
-                ("Quicken Spell", "quicken"),
-                ("Still Spell", "still"),
-                ("Silent Spell", "silent"),
-                ("Divine Metamagic (Persistent Spell)", "dmm"),
-                ("Eldritch Tapestry", "tapestry"),
-                ("Quiescent Weaving", "quiescent"),
-                (
-                    "Spellguard defensive personal arcane spell",
-                    "spellguard_touch",
-                ),
-            ] {
-                check(&mut out, label, name);
-            }
-            out.push_str("</fieldset><div class=\"grid\">");
-            field(
-                &mut out,
-                "Turning attempts already spent",
-                "turning_spent",
-                "0",
-                "number",
-            );
-            field(&mut out, "Quiescent spells stored", "stored", "0", "number");
-            field(
-                &mut out,
-                "Payment slot level already spent",
-                "spent_level",
-                "1",
-                "number",
-            );
-            field(
-                &mut out,
-                "Slots already spent at that level",
-                "slots_spent",
-                "0",
-                "number",
-            );
-            field(
-                &mut out,
-                "Recipient IDs, comma separated (excluding caster)",
-                "allies",
-                "",
-                "text",
-            );
-            check(
-                &mut out,
-                "Include caster in tapestry targets",
-                "include_self",
-            );
-            field(&mut out, "Shared spell choice", "spell_choice", "", "text");
-            check(&mut out, "Calculate armor failure", "armor_check");
-            options(
-                &mut out,
-                "Armor",
-                "armor",
-                &[
-                    ("none", "None"),
-                    ("light", "Light"),
-                    ("medium", "Medium"),
-                    ("heavy", "Heavy"),
-                ],
-            );
-            options(
-                &mut out,
-                "Shield",
-                "shield",
-                &[
-                    ("none", "None"),
-                    ("light", "Light"),
-                    ("heavy", "Heavy"),
-                    ("tower", "Tower"),
-                ],
-            );
-            field(
-                &mut out,
-                "Armor spell failure percent",
-                "armor_failure",
-                "0",
-                "number",
-            );
-            field(
-                &mut out,
-                "Shield spell failure percent",
-                "shield_failure",
-                "0",
-                "number",
-            );
-            out.push_str("</div><button>Resolve cast or entry</button></form></section>");
-            action_forms(&mut out, &query.id, &default_track);
-            out.push_str("<section id=\"metamagic\"><h2>Incantatrix metamagic</h2><p>Modify an ally's spell or an existing spell effect. The original spell need not be on your own list. Cooperative and Effect uses are separate daily pools.</p><form method=\"post\" action=\"/workbench/metamagic\">");
-            let _ = write!(
-                out,
-                "<input type=\"hidden\" name=\"id\" value=\"{}\">",
-                escape(&query.id)
-            );
-            options(
-                &mut out,
-                "Feature",
-                "mode",
-                &[
-                    ("effect", "Metamagic Effect"),
-                    ("cooperative", "Cooperative Metamagic"),
-                ],
-            );
-            field(&mut out, "Target spell", "spell", "Divine Power", "text");
-            field(
-                &mut out,
-                "Original caster's spell list",
-                "spell_list",
-                "Cleric",
-                "text",
-            );
-            options(
-                &mut out,
-                "Feat to apply",
-                "apply",
-                &[
-                    ("persistent", "Persistent Spell"),
-                    ("extend", "Extend Spell"),
-                    ("enlarge", "Enlarge Spell"),
-                    ("empower", "Empower Spell"),
-                    ("maximize", "Maximize Spell"),
-                    ("sanctum", "Sanctum Spell"),
-                ],
-            );
-            out.push_str("<fieldset><legend>Metamagic already on the spell</legend>");
-            for (label, name) in [
-                ("Silent Spell", "silent"),
-                ("Still Spell", "still"),
-                ("Quicken Spell", "quicken"),
-                ("Empower Spell", "empower"),
-                ("Maximize Spell", "maximize"),
-                ("Persistent Spell", "persistent"),
-                ("Extend Spell", "extend"),
-                ("Enlarge Spell", "enlarge"),
-                ("Sanctum Spell", "sanctum"),
-            ] {
-                check(&mut out, label, name);
-            }
-            out.push_str("</fieldset><fieldset><legend>Situation</legend>");
-            for (label, name) in [
-                ("Adjacent to the caster or effect", "adjacent"),
-                ("Within the effect", "within"),
-                ("Willing allied caster", "willing"),
-                ("Action readied for the ally's casting", "readied"),
-                ("An ongoing effect is already in place", "ongoing"),
-                ("Threatened", "threatened"),
-                ("Distracted", "distracted"),
-                ("Inside the sanctum", "inside"),
-            ] {
-                check(&mut out, label, name);
-            }
-            out.push_str("</fieldset><div class=\"grid\">");
-            field(
-                &mut out,
-                "D20 roll (blank to take 10)",
-                "roll",
-                "",
-                "number",
-            );
-            field(
-                &mut out,
-                "Uses of this feature already spent",
-                "spent",
-                "0",
-                "number",
-            );
-            out.push_str("</div><button>Resolve metamagic attempt</button></form></section>");
+            render_cast_form_section(&mut out, &query.id, ctx.snapshot.as_ref());
+            action_forms(&mut out, &query.id, &ctx.default_track);
+            render_metamagic_section(&mut out, &query.id);
         }
-        out.push_str("<section id=\"catalog\"><h2>Spell catalog</h2><p>Use your browser's Find command. The full catalog below is already in this page.</p>");
-        if let Some(s) = &snapshot {
-            if s.is_available() {
-                for (track, spells) in &s.spell_access {
-                    let _=write!(out,"<details><summary>{}: {} spells</summary><table><thead><tr><th>Spell</th><th>Level</th><th>Power</th><th>Status</th></tr></thead><tbody>",escape(track),spells.len());
-                    for spell in spells {
-                        let _ = write!(
-                            out,
-                            "<tr><td>{}</td><td>{}</td><td>{:?}</td><td>{}</td></tr>",
-                            escape(&spell.spell),
-                            spell.level,
-                            spell.power,
-                            if spell.prohibited {
-                                "Prohibited"
-                            } else if spell.known {
-                                "Known"
-                            } else {
-                                "Not yet known"
-                            }
-                        );
-                    }
-                    out.push_str("</tbody></table></details>");
-                }
-            } else {
-                out.push_str("<p>Character spell access is unavailable until the reported errors are resolved.</p>");
-            }
-        } else {
-            let _=write!(out,"<details><summary>All loaded spells ({})</summary><table><thead><tr><th>Spell</th><th>School</th><th>Class levels</th></tr></thead><tbody>",engine.pack().spells.len());
-            for spell in engine.pack().spells.values() {
-                let _ = write!(
-                    out,
-                    "<tr><td>{}</td><td>{}</td><td>{}</td></tr>",
-                    escape(&spell.name),
-                    escape(&spell.school),
-                    escape(
-                        &spell
-                            .class_levels
-                            .iter()
-                            .map(|(c, l)| format!("{c} {l}"))
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    )
-                );
-            }
-            out.push_str("</tbody></table></details>");
-        }
-        out.push_str("</section><section id=\"rules\"><h2>Rules and sources</h2>");
-        let _ = write!(
-            out,
-            "<p><a href=\"/editor?pcc={}\">Open character editor with this rule database</a></p>",
-            url(&pcc)
-        );
-        let path = super::ensure_confined_path(
-            &state.config,
-            super::resolve_rule_path(&state.config, &pcc),
-        )
-        .ok();
-        if let Some(path) = path.filter(|p| p.extension().is_some_and(|e| e == "json")) {
-            match pcgen_import::native::read_database(&path) {
-                Ok(db) => {
-                    out.push_str("<details><summary>Source references</summary><ul>");
-                    for source in db.sources.values() {
-                        let title = if source.reference.starts_with("https://") {
-                            format!(
-                                "<a href=\"{}\">{}</a>",
-                                escape(&source.reference),
-                                escape(&source.title)
-                            )
-                        } else {
-                            escape(&source.title)
-                        };
-                        let _ = write!(out, "<li>{title}: {}</li>", escape(&source.locator));
-                    }
-                    out.push_str(
-                        "</ul></details><details><summary>Native class features</summary>",
-                    );
-                    for e in &engine.pack().entities {
-                        if let Some(m) = &e.metadata.class_magic {
-                            let _ = write!(out, "<h3>{}</h3>", escape(&e.name));
-                            if let Some(choice) = &m.school_choice {
-                                let _ = write!(
-                                    out,
-                                    "<p>At level {}, prohibit one additional school: {}.</p>",
-                                    choice.at_level,
-                                    escape(&choice.allowed.join(", "))
-                                );
-                            }
-                            for f in &m.metamagic_features {
-                                let _=write!(out,"<p>{:?}, level {}: Spellcraft DC {} + {} * modified spell level. Daily uses: {} + {} modifier. {}.</p>",f.mode,f.at_level,f.dc_base,f.dc_per_spell_level,f.uses_base,escape(&f.uses_ability),escape(&f.action));
-                            }
-                        }
-                    }
-                    out.push_str("</details>");
-                }
-                Err(e) => out.push_str(&page_error(e)),
-            }
-        } else {
-            out.push_str("<p>This character uses an imported PCC rule pack.</p>");
-        }
-        out.push_str("</section>");
+        render_spell_catalog_section(&mut out, engine, ctx.snapshot.as_ref());
+        render_rules_section(&mut out, state, engine, &ctx.pcc);
     }
     super::ui::finish(&mut out, "Preview mode · Resources are unchanged");
     out
 }
+
 pub(super) async fn page(
     State(state): State<AppState>,
     Query(query): Query<PageQuery>,
@@ -687,9 +745,9 @@ pub(super) struct CastForm {
     #[serde(default)]
     shield_failure: String,
 }
-fn resolve_cast(state: &AppState, f: &CastForm) -> Result<String, String> {
-    let (e, engine) = super::character_context::load(state, &f.id)?;
-    let cast = CastRequest {
+
+fn build_cast_request(f: &CastForm) -> Result<CastRequest, String> {
+    Ok(CastRequest {
         spellguard_touch: f.spellguard_touch.is_some(),
         armor: if f.armor_check.is_some() {
             Some(ArmorContext {
@@ -773,7 +831,12 @@ fn resolve_cast(state: &AppState, f: &CastForm) -> Result<String, String> {
         tapestry: f.tapestry.is_some(),
         quiescent: f.quiescent.is_some(),
         ..Default::default()
-    };
+    })
+}
+
+fn resolve_cast(state: &AppState, f: &CastForm) -> Result<String, String> {
+    let (e, engine) = super::character_context::load(state, &f.id)?;
+    let cast = build_cast_request(f)?;
     let mut out = String::from("<section id=\"result\" class=\"result\"><h2>Resolution</h2>");
     let result = if f.entry_class.trim().is_empty() {
         engine.cast_preview(&e.character, &cast)?
@@ -811,7 +874,24 @@ fn resolve_cast(state: &AppState, f: &CastForm) -> Result<String, String> {
         out.push_str("</ul>");
         entry.casting_proof.ok_or("No casting proof")?
     };
-    let _=write!(out,"<h3>{}</h3><p>{:?}; base level {}, effective level {}. Pay {} level-{} slot(s). Caster level {}; save DC {}.</p><p>Turning cost: {}; remaining: {}. Duration: {}. Range: {:?}, multiplier {}.</p><p>{}</p>",escape(&result.spell),result.power,result.base_level,result.effective_level,result.paid_slots,result.paid_slot_level,result.caster_level,result.save_dc,result.turning_cost,result.turning_remaining,escape(result.duration.as_deref().unwrap_or("Unspecified")),result.range,result.range_multiplier,escape(&result.casting_time_note));
+    let _ = write!(
+        out,
+        "<h3>{}</h3><p>{:?}; base level {}, effective level {}. Pay {} level-{} slot(s). Caster level {}; save DC {}.</p><p>Turning cost: {}; remaining: {}. Duration: {}. Range: {:?}, multiplier {}.</p><p>{}</p>",
+        escape(&result.spell),
+        result.power,
+        result.base_level,
+        result.effective_level,
+        result.paid_slots,
+        result.paid_slot_level,
+        result.caster_level,
+        result.save_dc,
+        result.turning_cost,
+        result.turning_remaining,
+        escape(result.duration.as_deref().unwrap_or("Unspecified")),
+        result.range,
+        result.range_multiplier,
+        escape(&result.casting_time_note)
+    );
     let _ = write!(
         out,
         "<p>Applied metamagic: {}.</p>",
@@ -824,7 +904,27 @@ fn resolve_cast(state: &AppState, f: &CastForm) -> Result<String, String> {
                 .join(", ")
         )
     );
-    let _=write!(out,"<p>Warmage Edge: {}. Apply once per casting (one chosen missile), to each affected creature for an area spell, and once each damaging round. This is the class bonus, not a total damage roll.</p><p>Armor failure: {}. Material cost: {} gp; XP cost: {}.</p><p>{}</p>",result.warmage_edge.map(|n|n.to_string()).unwrap_or("Unavailable: damage applicability not established".into()),result.arcane_failure_percent.map(|n|format!("{n}%")).unwrap_or("Not requested".into()),result.material_cost_gp.map(|n|n.to_string()).unwrap_or("Unavailable".into()),result.xp_cost.map(|n|n.to_string()).unwrap_or("Unavailable".into()),escape(&result.effect_timing));
+    let _ = write!(
+        out,
+        "<p>Warmage Edge: {}. Apply once per casting (one chosen missile), to each affected creature for an area spell, and once each damaging round. This is the class bonus, not a total damage roll.</p><p>Armor failure: {}. Material cost: {} gp; XP cost: {}.</p><p>{}</p>",
+        result
+            .warmage_edge
+            .map(|n| n.to_string())
+            .unwrap_or_else(|| "Unavailable: damage applicability not established".into()),
+        result
+            .arcane_failure_percent
+            .map(|n| format!("{n}%"))
+            .unwrap_or_else(|| "Not requested".into()),
+        result
+            .material_cost_gp
+            .map(|n| n.to_string())
+            .unwrap_or_else(|| "Unavailable".into()),
+        result
+            .xp_cost
+            .map(|n| n.to_string())
+            .unwrap_or_else(|| "Unavailable".into()),
+        escape(&result.effect_timing)
+    );
     if let Some(feet) = result.range_feet {
         let _ = write!(out, "<p>Resolved range: {feet} feet.</p>");
     }
@@ -855,6 +955,7 @@ fn resolve_cast(state: &AppState, f: &CastForm) -> Result<String, String> {
     out.push_str("</section>");
     Ok(out)
 }
+
 pub(super) async fn cast(
     State(state): State<AppState>,
     Form(form): Form<CastForm>,
@@ -863,7 +964,7 @@ pub(super) async fn cast(
     let id_for_fallback = form.id.clone();
     let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
         let result = resolve_cast(&state, &form).unwrap_or_else(page_error);
-        let values = serde_json::to_value(&form).expect("form contains only strings");
+        let values = serde_json::to_value(&form).unwrap_or(serde_json::Value::Null);
         (form.id, result, values)
     })
     .await
@@ -887,6 +988,7 @@ pub(super) async fn cast(
         [("id", id.as_str()), ("flash", tok_s.as_str())],
     ))
 }
+
 #[derive(Deserialize, Serialize)]
 pub(super) struct MetaForm {
     id: String,
@@ -914,6 +1016,7 @@ pub(super) struct MetaForm {
     distracted: Option<String>,
     inside: Option<String>,
 }
+
 fn resolve_meta(state: &AppState, f: &MetaForm) -> Result<String, String> {
     let (e, engine) = super::character_context::load(state, &f.id)?;
     let request = MetamagicRequest {
@@ -956,8 +1059,34 @@ fn resolve_meta(state: &AppState, f: &MetaForm) -> Result<String, String> {
         distracted: f.distracted.is_some(),
     };
     let r = engine.metamagic_preview(&e.character, &request)?;
-    Ok(format!("<section id=\"result\" class=\"result\"><h2>{:?}: {}</h2><p>{}: modified spell level {}, Spellcraft DC {}.</p><p>{} {} + modifier {} = {}. A natural 20 is not an automatic skill success.</p><p>Uses: {} per day, {} spent by this attempt, {} remaining. Additional spell slots: {}.</p><p>Action: {}; provokes an attack of opportunity.</p><p>Duration: {}. Applied metamagic: {}.</p><p class=\"muted\">{}</p></section>",r.mode,if r.success {"Success"}else{"Check failed"},escape(&r.spell),r.modified_spell_level,r.spellcraft_dc,if r.take_ten{"Take"}else{"Roll"},r.die_result,r.spellcraft_modifier,r.check_total,r.uses_per_day,r.uses_spent_by_attempt,r.uses_remaining_after_attempt,r.additional_spell_slots,escape(&r.action),escape(r.resulting_duration.as_deref().unwrap_or("Unspecified")),escape(&r.applied.iter().map(|f|format!("{f:?}")).collect::<Vec<_>>().join(", ")),escape(&r.source)))
+    Ok(format!(
+        "<section id=\"result\" class=\"result\"><h2>{:?}: {}</h2><p>{}: modified spell level {}, Spellcraft DC {}.</p><p>{} {} + modifier {} = {}. A natural 20 is not an automatic skill success.</p><p>Uses: {} per day, {} spent by this attempt, {} remaining. Additional spell slots: {}.</p><p>Action: {}; provokes an attack of opportunity.</p><p>Duration: {}. Applied metamagic: {}.</p><p class=\"muted\">{}</p></section>",
+        r.mode,
+        if r.success { "Success" } else { "Check failed" },
+        escape(&r.spell),
+        r.modified_spell_level,
+        r.spellcraft_dc,
+        if r.take_ten { "Take" } else { "Roll" },
+        r.die_result,
+        r.spellcraft_modifier,
+        r.check_total,
+        r.uses_per_day,
+        r.uses_spent_by_attempt,
+        r.uses_remaining_after_attempt,
+        r.additional_spell_slots,
+        escape(&r.action),
+        escape(r.resulting_duration.as_deref().unwrap_or("Unspecified")),
+        escape(
+            &r.applied
+                .iter()
+                .map(|f| format!("{f:?}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        escape(&r.source)
+    ))
 }
+
 pub(super) async fn metamagic(
     State(state): State<AppState>,
     Form(form): Form<MetaForm>,
@@ -966,7 +1095,7 @@ pub(super) async fn metamagic(
     let id_for_fallback = form.id.clone();
     let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
         let result = resolve_meta(&state, &form).unwrap_or_else(page_error);
-        let values = serde_json::to_value(&form).expect("form contains only strings");
+        let values = serde_json::to_value(&form).unwrap_or(serde_json::Value::Null);
         (form.id, result, values)
     })
     .await
@@ -998,6 +1127,7 @@ pub(super) struct SchoolForm {
     choice_key: String,
     school: String,
 }
+
 pub(super) async fn school(
     State(state): State<AppState>,
     Form(form): Form<SchoolForm>,
@@ -1060,10 +1190,7 @@ pub(super) async fn school(
                 return Err(snapshot.diagnostics.join("; "));
             }
             envelope.rules_fingerprint = engine.pack().header.rules_fingerprint.clone();
-            state
-                .repository
-                .replace_current(&envelope)
-                .map_err(|e| e.to_string())?;
+            crate::save_with_history(&state.repository, &envelope)?;
             Ok(format!(
                 "<section class=\"result\"><h2>School saved</h2><p>{} is now prohibited.</p></section>",
                 escape(&school)
@@ -1107,9 +1234,10 @@ pub(super) fn restore_form(mut html: String, action: &str, values: &serde_json::
                 continue;
             };
             let end_tag = at + close;
-            let tag = &form[at..end_tag];
-            if tag.contains("type=\"checkbox\"") {
-                if !value.is_null() {
+            let tag_start = form[..at].rfind('<').unwrap_or(at);
+            let full_tag = &form[tag_start..end_tag];
+            if full_tag.contains("type=\"checkbox\"") {
+                if !value.is_null() && !full_tag.contains(" checked") {
                     form.insert_str(end_tag, " checked");
                 }
             } else if let Some(value) = value.as_str() {
@@ -1119,8 +1247,8 @@ pub(super) fn restore_form(mut html: String, action: &str, values: &serde_json::
                     }
                     continue;
                 }
-                if let Some(start) = tag.find("value=\"") {
-                    let from = at + start + 7;
+                if let Some(start) = full_tag.find("value=\"") {
+                    let from = tag_start + start + 7;
                     if let Some(len) = form[from..end_tag].find('"') {
                         form.replace_range(from..from + len, &escape(value));
                     }
@@ -1163,92 +1291,88 @@ fn targets(ids: &str, include_self: bool, choice: &str) -> Result<TapestryTarget
 }
 
 fn action_forms(out: &mut String, id: &str, track: &str) {
-    out.push_str("<section id=\"class-actions\"><h2>Class abilities</h2><p>Situational previews use actual class levels. Spell metamagic does not modify supernatural or spell-like abilities.</p><form method=\"post\" action=\"/workbench/action\">");
-    let _ = write!(
-        out,
-        "<input type=\"hidden\" name=\"id\" value=\"{}\">",
-        escape(id)
-    );
-    options(
-        out,
-        "Ability",
-        "ability",
-        &[
-            ("wings", "Grow Wings"),
-            ("exorcism", "Exorcism"),
-            ("detect", "Detection"),
-            ("weave", "Create Eldritch Tapestry"),
-            ("sacred_spell", "Sacred Exorcist spell-like ability"),
-        ],
-    );
-    out.push_str("<div class=\"grid\">");
-    field(out, "Spent uses (wings: seconds)", "spent", "0", "number");
-    field(out, "Wing seconds to use", "duration", "60", "number");
-    check(out, "Wearing armor or restrictive clothing", "restrictive");
-    check(out, "Grappling", "grappling");
-    field(
-        out,
-        "D20 roll (blank: take 10 for Craft only)",
-        "roll",
-        "",
-        "number",
-    );
-    field(out, "Possessor hit dice", "hd", "1", "number");
-    field(out, "Possessor Charisma score", "charisma", "10", "number");
-    options(
-        out,
-        "Detection spell",
-        "spell",
-        &[
-            ("Detect Evil", "Detect Evil"),
-            ("Detect Chaos", "Detect Chaos"),
-            ("Detect Thoughts", "Detect Thoughts"),
-            ("Dispel Evil", "Dispel Evil"),
-            ("Holy Aura", "Holy Aura"),
-        ],
-    );
-    field(
-        out,
-        "Arcane casting track for tapestry",
-        "track",
-        track,
-        "text",
-    );
-    field(
-        out,
-        "Member IDs, comma separated (caster excluded)",
-        "allies",
-        "",
-        "text",
-    );
+    SectionSpec::new("class-actions", "Class abilities")
+        .intro("Situational previews use actual class levels. Spell metamagic does not modify supernatural or spell-like abilities.")
+        .render(out, |out| {
+            FormSpec::plain_post("/workbench/action", "Resolve class ability")
+                .hidden("id", id)
+                .select(
+                    "Ability",
+                    "ability",
+                    pairs_to_options(&[
+                        ("wings", "Grow Wings"),
+                        ("exorcism", "Exorcism"),
+                        ("detect", "Detection"),
+                        ("weave", "Create Eldritch Tapestry"),
+                        ("sacred_spell", "Sacred Exorcist spell-like ability"),
+                    ]),
+                )
+                .div("grid", |g| {
+                    g.input(nonneg_num("Spent uses (wings: seconds)", "spent", "0"))
+                        .input(nonneg_num("Wing seconds to use", "duration", "60"))
+                        .check_value(
+                            "Wearing armor or restrictive clothing",
+                            "restrictive",
+                            "yes",
+                            false,
+                        )
+                        .check_value("Grappling", "grappling", "yes", false)
+                        .input(nonneg_num(
+                            "D20 roll (blank: take 10 for Craft only)",
+                            "roll",
+                            "",
+                        ))
+                        .input(nonneg_num("Possessor hit dice", "hd", "1"))
+                        .input(nonneg_num("Possessor Charisma score", "charisma", "10"))
+                        .select(
+                            "Detection spell",
+                            "spell",
+                            pairs_to_options(&[
+                                ("Detect Evil", "Detect Evil"),
+                                ("Detect Chaos", "Detect Chaos"),
+                                ("Detect Thoughts", "Detect Thoughts"),
+                                ("Dispel Evil", "Dispel Evil"),
+                                ("Holy Aura", "Holy Aura"),
+                            ]),
+                        )
+                        .text("Arcane casting track for tapestry", "track", track)
+                        .text(
+                            "Member IDs, comma separated (caster excluded)",
+                            "allies",
+                            "",
+                        )
+                        .check_value("Threatened", "threatened", "yes", false)
+                        .check_value("Distracted", "distracted", "yes", false)
+                })
+                .render_plain(out);
+        });
 
-    check(out, "Threatened", "threatened");
-    check(out, "Distracted", "distracted");
-    out.push_str("</div><button>Resolve class ability</button></form></section>");
-    out.push_str("<section id=\"quiescent\"><h2>Quiescent Weaving</h2><p>Plan a fresh set of stored spells and its release. Enter one spell per line in casting order. All spells release in one move action; target conditions refer to that moment. Existing stored spells are not included in this plan.</p><form method=\"post\" action=\"/workbench/quiescent\">");
-    let _ = write!(
-        out,
-        "<input type=\"hidden\" name=\"id\" value=\"{}\">",
-        escape(id)
-    );
-    field(out, "Casting track", "track", track, "text");
-    out.push_str("<label>Spells in casting order<textarea name=\"spells\" rows=\"4\">Bull's Strength\nShield of Faith</textarea></label>");
-    check(
-        out,
-        "Apply Sanctum Spell to every spell (outside sanctum)",
-        "sanctum",
-    );
-    field(
-        out,
-        "Recipient IDs (excluding caster)",
-        "allies",
-        "",
-        "text",
-    );
-    check(out, "Include caster", "include_self");
-    field(out, "Shared spell choice", "choice", "", "text");
-    out.push_str("<p>Slot availability starts from the daily allotment for this plan. Preparation costs are accumulated; release costs no extra slots.</p><button>Resolve storage and release</button></form></section>");
+    SectionSpec::new("quiescent", "Quiescent Weaving")
+        .intro("Plan a fresh set of stored spells and its release. Enter one spell per line in casting order. All spells release in one move action; target conditions refer to that moment. Existing stored spells are not included in this plan.")
+        .render(out, |out| {
+            FormSpec::plain_post("/workbench/quiescent", "Resolve storage and release")
+                .hidden("id", id)
+                .text("Casting track", "track", track)
+                .textarea_rows(
+                    "Spells in casting order",
+                    "spells",
+                    "Bull's Strength\nShield of Faith",
+                    4,
+                )
+                .check_value(
+                    "Apply Sanctum Spell to every spell (outside sanctum)",
+                    "sanctum",
+                    "yes",
+                    false,
+                )
+                .text("Recipient IDs (excluding caster)", "allies", "")
+                .check_value("Include caster", "include_self", "yes", false)
+                .text("Shared spell choice", "choice", "")
+                .footer("Slot availability starts from the daily allotment for this plan. Preparation costs are accumulated; release costs no extra slots.")
+                .render_plain(out);
+        });
 }
+
 #[derive(Deserialize, Serialize)]
 pub(super) struct ActionForm {
     id: String,
@@ -1268,6 +1392,7 @@ pub(super) struct ActionForm {
     threatened: Option<String>,
     distracted: Option<String>,
 }
+
 fn resolve_action(state: &AppState, f: &ActionForm) -> Result<String, String> {
     let (e, engine) = super::character_context::load(state, &f.id)?;
     let request = match f.ability.as_str() {
@@ -1306,18 +1431,23 @@ fn resolve_action(state: &AppState, f: &ActionForm) -> Result<String, String> {
         _ => return Err("Unknown class ability".into()),
     };
     let r = engine.class_action(&e.character, &request)?;
-    let mut out = format!(
-        "<section id=\"result\" class=\"result\"><h2>{}: {}</h2><p>{}</p><ul>",
-        escape(&r.feature),
-        if r.success { "Success" } else { "Check failed" },
-        escape(&r.action)
-    );
-    for fact in r.facts {
-        let _ = write!(out, "<li>{}</li>", escape(&fact));
-    }
-    out.push_str("</ul></section>");
+    let mut out = String::new();
+    SectionSpec::new(
+        "result",
+        format!(
+            "{}: {}",
+            r.feature,
+            if r.success { "Success" } else { "Check failed" }
+        ),
+    )
+    .class("result")
+    .intro(&r.action)
+    .render(&mut out, |out| {
+        StatusList::from_items(r.facts).render_list(out);
+    });
     Ok(out)
 }
+
 pub(super) async fn action(
     State(state): State<AppState>,
     Form(form): Form<ActionForm>,
@@ -1326,7 +1456,7 @@ pub(super) async fn action(
     let id_for_fallback = form.id.clone();
     let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
         let result = resolve_action(&state, &form).unwrap_or_else(page_error);
-        let values = serde_json::to_value(&form).expect("String form");
+        let values = serde_json::to_value(&form).unwrap_or(serde_json::Value::Null);
         (form.id, result, values)
     })
     .await
@@ -1350,6 +1480,7 @@ pub(super) async fn action(
         [("id", id.as_str()), ("flash", tok_s.as_str())],
     ))
 }
+
 #[derive(Deserialize, Serialize)]
 pub(super) struct QuiescentForm {
     id: String,
@@ -1361,6 +1492,7 @@ pub(super) struct QuiescentForm {
     choice: String,
     sanctum: Option<String>,
 }
+
 fn resolve_quiescent(state: &AppState, f: &QuiescentForm) -> Result<String, String> {
     let (e, engine) = super::character_context::load(state, &f.id)?;
     let target = targets(&f.allies, f.include_self.is_some(), &f.choice)?;
@@ -1389,11 +1521,23 @@ fn resolve_quiescent(state: &AppState, f: &QuiescentForm) -> Result<String, Stri
         escape(&r.release_action)
     );
     for spell in r.release_order {
-        let _=write!(out,"<li>{}: effective level {}; {:?} range; duration {}; preparation uses {} level-{} slots, {} gp, {} XP.</li>",escape(&spell.spell),spell.effective_level,spell.range,escape(spell.duration.as_deref().unwrap_or("Unavailable")),spell.paid_slots,spell.paid_slot_level,spell.material_cost_gp.ok_or("Material cost unavailable")?,spell.xp_cost.ok_or("XP cost unavailable")?);
+        let _ = write!(
+            out,
+            "<li>{}: effective level {}; {:?} range; duration {}; preparation uses {} level-{} slots, {} gp, {} XP.</li>",
+            escape(&spell.spell),
+            spell.effective_level,
+            spell.range,
+            escape(spell.duration.as_deref().unwrap_or("Unavailable")),
+            spell.paid_slots,
+            spell.paid_slot_level,
+            spell.material_cost_gp.ok_or("Material cost unavailable")?,
+            spell.xp_cost.ok_or("XP cost unavailable")?
+        );
     }
     out.push_str("</ol></section>");
     Ok(out)
 }
+
 pub(super) async fn quiescent(
     State(state): State<AppState>,
     Form(form): Form<QuiescentForm>,
@@ -1402,7 +1546,7 @@ pub(super) async fn quiescent(
     let id_for_fallback = form.id.clone();
     let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
         let result = resolve_quiescent(&state, &form).unwrap_or_else(page_error);
-        let values = serde_json::to_value(&form).expect("String form");
+        let values = serde_json::to_value(&form).unwrap_or(serde_json::Value::Null);
         (form.id, result, values)
     })
     .await

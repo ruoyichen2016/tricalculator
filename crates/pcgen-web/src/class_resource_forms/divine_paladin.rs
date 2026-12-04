@@ -101,6 +101,49 @@ pub(super) fn execute(
 ) -> Result<PlayResult, String> {
     use DivinePaladinOp as Op;
     match op {
+        Op::ClericConversionPolarity
+        | Op::ClericPreparationSpending
+        | Op::ClericPreparationKinds
+        | Op::SpontaneousDomainReplace
+        | Op::ClericWarRetire
+        | Op::ClericWarWeapon
+        | Op::ClericFaithEvent
+        | Op::SpontaneousDomainSelect => execute_cleric(op, engine, d, f),
+        Op::DeitysFavorApply
+        | Op::FavoredSoulDeitysFavor
+        | Op::FavoredSoulAlternativeFeat
+        | Op::FavoredSoulWeaponFeat
+        | Op::FavoredSoulWings
+        | Op::FavoredSoulDr
+        | Op::FavoredSoulSuppression
+        | Op::FavoredSoulResistance => execute_favored_soul(op, engine, d, f),
+        Op::PaladinRemoveDisease => execute_paladin_remove_disease(engine, d, f),
+        Op::PaladinFall
+        | Op::PaladinCourageSuppression
+        | Op::PaladinAtonement
+        | Op::DevotedInquisitorSave
+        | Op::PaladinMountBind
+        | Op::PaladinMountCall
+        | Op::PaladinMountDismiss
+        | Op::PaladinMountDeath
+        | Op::PaladinMountRelease
+        | Op::PaladinMountSaves
+        | Op::DiseaseCureMinimum => execute_paladin(op, engine, d, f),
+        Op::AbilityRecoveryDay
+        | Op::TimedLevelRestoration
+        | Op::DrainRecoveryChoices
+        | Op::DrainPreparedChoices => execute_recovery(op, engine, d, f),
+    }
+}
+
+fn execute_cleric(
+    op: DivinePaladinOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use DivinePaladinOp as Op;
+    match op {
         Op::ClericConversionPolarity => engine.record_cleric_conversion_polarity(
             d,
             match value(f, "conversion_polarity")? {
@@ -160,6 +203,18 @@ pub(super) fn execute(
             value(f, "source")?,
             f.contains_key("historical"),
         ),
+        _ => Err("Unknown Cleric operation".into()),
+    }
+}
+
+fn execute_favored_soul(
+    op: DivinePaladinOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use DivinePaladinOp as Op;
+    match op {
         Op::DeitysFavorApply => {
             let ruling = match opt_str(f, "favor_equal_duration") {
                 Some(selected) => Some((selected, value(f, "favor_duration_source")?)),
@@ -215,6 +270,18 @@ pub(super) fn execute(
             value(f, "source")?,
             f.contains_key("historical_choice"),
         ),
+        _ => Err("Unknown Favored Soul operation".into()),
+    }
+}
+
+fn execute_paladin(
+    op: DivinePaladinOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use DivinePaladinOp as Op;
+    match op {
         Op::PaladinFall => engine.record_paladin_fall(
             d,
             parse_enum(f, "reason", "Invalid fall reason")?,
@@ -262,95 +329,6 @@ pub(super) fn execute(
                 },
             )
         }
-        Op::PaladinRemoveDisease => {
-            let defensive = opt_scalar(
-                f,
-                "paladin_disease_defensive_die",
-                "Invalid defensive Concentration d20",
-            )?;
-            let mut injuries = Vec::new();
-            for index in 0..4 {
-                let hit = f
-                    .get(&format!("disease_injury_{index}_id"))
-                    .map(String::as_str)
-                    .unwrap_or("")
-                    .trim();
-                let die = f
-                    .get(&format!("disease_injury_{index}_die"))
-                    .map(String::as_str)
-                    .unwrap_or("")
-                    .trim();
-                if hit.is_empty() && die.is_empty() {
-                    continue;
-                }
-                if hit.is_empty() {
-                    return Err("Select the actual injury for each Concentration roll".into());
-                }
-                injuries.push(pcgen_core::spelltheft::SpellLikeActivationInjury {
-                    hit_id: hit.into(),
-                    die: die
-                        .parse()
-                        .map_err(|_| "Supply a Concentration d20 for each selected injury")?,
-                });
-            }
-            let sr = opt_scalar(f, "paladin_disease_sr_die", "Invalid Remove Disease SR d20")?;
-            let fortitude = opt_scalar(
-                f,
-                "paladin_disease_fortitude_die",
-                "Invalid recipient Fortitude d20",
-            )?;
-            let mut environment = Vec::new();
-            for key in [
-                "vigorous_motion",
-                "violent_motion",
-                "extraordinary_motion",
-                "entangled",
-                "blinding_wind_rain",
-                "wind_driven_debris",
-            ] {
-                if !f.contains_key(&format!("disease_env_{key}")) {
-                    continue;
-                }
-                environment.push(pcgen_core::spelltheft::SpellLikeEnvironmentCheck {
-                    kind: pcgen_core::tactics::DetectionEnvironment::deserialize(
-                        key.into_deserializer(),
-                    )
-                    .map_err(|_: de::value::Error| "Invalid environment kind")?,
-                    die: number(f, &format!("disease_env_{key}_die"))?,
-                    source: value(f, &format!("disease_env_{key}_source"))?.into(),
-                    actual_during_activation: true,
-                    spell: None,
-                });
-            }
-            for index in 0..2 {
-                if !f.contains_key(&format!("disease_spell_{index}_actual")) {
-                    continue;
-                }
-                environment.push(pcgen_core::spelltheft::SpellLikeEnvironmentCheck {
-                    kind: pcgen_core::tactics::DetectionEnvironment::NondamagingSpell,
-                    die: number(f, &format!("disease_spell_{index}_die"))?,
-                    source: value(f, &format!("disease_spell_{index}_source"))?.into(),
-                    actual_during_activation: true,
-                    spell: Some(pcgen_core::spelltheft::SpellLikeDistractionSource {
-                        casting: value(f, &format!("disease_spell_{index}_casting"))?.into(),
-                        round: number(f, &format!("disease_spell_{index}_round"))?,
-                    }),
-                });
-            }
-            engine.paladin_remove_disease_with_environment(
-                d,
-                value(f, "target")?,
-                f.contains_key("resistance_lowered"),
-                defensive,
-                f.contains_key("paladin_disease_threats_resolved"),
-                f.contains_key("paladin_disease_suppressed"),
-                &injuries,
-                sr,
-                f.contains_key("paladin_disease_save_waived"),
-                fortitude,
-                &environment,
-            )
-        }
         Op::DiseaseCureMinimum => engine.record_disease_cure_minimum(
             d,
             scalar(f, "disease_index")?,
@@ -358,6 +336,112 @@ pub(super) fn execute(
             value(f, "source")?,
             f.contains_key("actual_rule"),
         ),
+        _ => Err("Unknown Paladin operation".into()),
+    }
+}
+
+fn execute_paladin_remove_disease(
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let defensive = opt_scalar(
+        f,
+        "paladin_disease_defensive_die",
+        "Invalid defensive Concentration d20",
+    )?;
+    let mut injuries = Vec::new();
+    for index in 0..4 {
+        let hit = f
+            .get(&format!("disease_injury_{index}_id"))
+            .map(String::as_str)
+            .unwrap_or("")
+            .trim();
+        let die = f
+            .get(&format!("disease_injury_{index}_die"))
+            .map(String::as_str)
+            .unwrap_or("")
+            .trim();
+        if hit.is_empty() && die.is_empty() {
+            continue;
+        }
+        if hit.is_empty() {
+            return Err("Select the actual injury for each Concentration roll".into());
+        }
+        injuries.push(pcgen_core::spelltheft::SpellLikeActivationInjury {
+            hit_id: hit.into(),
+            die: die
+                .parse()
+                .map_err(|_| "Supply a Concentration d20 for each selected injury")?,
+        });
+    }
+    let sr = opt_scalar(f, "paladin_disease_sr_die", "Invalid Remove Disease SR d20")?;
+    let fortitude = opt_scalar(
+        f,
+        "paladin_disease_fortitude_die",
+        "Invalid recipient Fortitude d20",
+    )?;
+    let mut environment = Vec::new();
+    for key in [
+        "vigorous_motion",
+        "violent_motion",
+        "extraordinary_motion",
+        "entangled",
+        "blinding_wind_rain",
+        "wind_driven_debris",
+    ] {
+        if !f.contains_key(&format!("disease_env_{key}")) {
+            continue;
+        }
+        environment.push(pcgen_core::spelltheft::SpellLikeEnvironmentCheck {
+            kind: pcgen_core::tactics::DetectionEnvironment::deserialize(key.into_deserializer())
+                .map_err(|_: de::value::Error| "Invalid environment kind")?,
+            die: number(f, &format!("disease_env_{key}_die"))?,
+            source: value(f, &format!("disease_env_{key}_source"))?.into(),
+            actual_during_activation: true,
+            spell: None,
+        });
+    }
+    for index in 0..2 {
+        if !f.contains_key(&format!("disease_spell_{index}_actual")) {
+            continue;
+        }
+        environment.push(pcgen_core::spelltheft::SpellLikeEnvironmentCheck {
+            kind: pcgen_core::tactics::DetectionEnvironment::NondamagingSpell,
+            die: number(f, &format!("disease_spell_{index}_die"))?,
+            source: value(f, &format!("disease_spell_{index}_source"))?.into(),
+            actual_during_activation: true,
+            spell: Some(pcgen_core::spelltheft::SpellLikeDistractionSource {
+                casting: value(f, &format!("disease_spell_{index}_casting"))?.into(),
+                round: number(f, &format!("disease_spell_{index}_round"))?,
+            }),
+        });
+    }
+    engine.paladin_remove_disease_with_environment(
+        d,
+        pcgen_engine::paladin::PaladinRemoveDiseaseRequest {
+            target: value(f, "target")?,
+            resistance_lowered: f.contains_key("resistance_lowered"),
+            defensive_die: defensive,
+            threats_resolved: f.contains_key("paladin_disease_threats_resolved"),
+            suppressed: f.contains_key("paladin_disease_suppressed"),
+            injuries: &injuries,
+            sr_die: sr,
+            save_waived: f.contains_key("paladin_disease_save_waived"),
+            fortitude_die: fortitude,
+            environment: &environment,
+        },
+    )
+}
+
+fn execute_recovery(
+    op: DivinePaladinOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use DivinePaladinOp as Op;
+    match op {
         Op::AbilityRecoveryDay => {
             let targets = value(f, "recovery_target")?
                 .lines()
@@ -375,12 +459,14 @@ pub(super) fn execute(
             };
             engine.recover_ability_damage_group_day(
                 d,
-                &targets,
-                f.contains_key("recovery_bed_rest"),
-                f.contains_key("recovery_allowed"),
-                care.as_ref(),
-                f.contains_key("recovery_care_conditions"),
-                value(f, "recovery_source")?,
+                pcgen_engine::ability_damage::AbilityRecoveryGroupDay {
+                    targets: &targets,
+                    complete_bed_rest: f.contains_key("recovery_bed_rest"),
+                    ordinary_recovery_allowed: f.contains_key("recovery_allowed"),
+                    care: care.as_ref(),
+                    care_conditions: f.contains_key("recovery_care_conditions"),
+                    source: value(f, "recovery_source")?,
+                },
             )
         }
         Op::TimedLevelRestoration => engine.record_timed_level_restoration(
@@ -408,5 +494,6 @@ pub(super) fn execute(
                 .map(str::to_owned)
                 .collect(),
         ),
+        _ => Err("Unknown recovery operation".into()),
     }
 }

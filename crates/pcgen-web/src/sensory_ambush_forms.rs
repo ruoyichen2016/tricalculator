@@ -1,27 +1,28 @@
 //! Source-specific Dragon #344 sensory ambush declarations and outcomes.
-use super::forms::{begin, checked, input, number, value};
-use super::ui::escape;
+use super::{
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
+    forms::{number, value},
+};
 use pcgen_core::{ambush::AmbushPrecisionPool, sensory_ambush::DazzlingIllumination};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
-fn common(out: &mut String) {
-    input(
-        out,
-        "Target of the queued precision attack",
-        "target",
-        "",
-        "text",
-    );
-    out.push_str("<label>Precision pool to pay from<select name=precision><option value=sneak_attack>Sneak Attack</option><option value=sudden_strike>Sudden Strike</option><option value=skirmish>Skirmish</option></select></label>");
-    input(out, "Actual feat declaration source", "source", "", "text");
-    checked(
-        out,
+const PRECISION_POOLS: &[(&str, &str)] = &[
+    ("sneak_attack", "Sneak Attack"),
+    ("sudden_strike", "Sudden Strike"),
+    ("skirmish", "Skirmish"),
+];
+
+const COMMON_FIELDS: &[F<'static>] = &[
+    F::Text("Target of the queued precision attack", "target"),
+    F::Sel("Precision pool to pay from", "precision", PRECISION_POOLS),
+    F::Text("Actual feat declaration source", "source"),
+    F::Check(
         "This feat and its cost were declared before the attack roll",
         "declared_before_attack_roll",
-        false,
-    );
-}
+    ),
+];
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     if ["Rogue", "Spellthief", "Ninja", "Scout"]
         .iter()
@@ -33,101 +34,119 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     {
         return;
     }
-    out.push_str("<details><summary>Dazzling Strike and Ring the Ear (Dragon 344)</summary><p>Original magazine rules, pp.102–103. Acquire the exact magazine feat and queue the actual precision attack first. Each declared feat pays distinct dice from its selected pool; at least one die must remain after all ambush costs. The next native melee attempt consumes these declarations even on a miss or a different target.</p>");
-    begin(out, id, d.class_play.revision, "dazzling_strike_queue");
-    common(out);
-    input(
-        out,
-        "Precision dice to sacrifice; also the number of dazzled rounds",
-        "dice_forgone",
-        "1",
-        "number",
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.details_intro(
+        "Dazzling Strike and Ring the Ear (Dragon 344)",
+        "Original magazine rules, pp.102–103. Acquire the exact magazine feat and queue the actual precision attack first. Each declared feat pays distinct dice from its selected pool; at least one die must remain after all ambush costs. The next native melee attempt consumes these declarations even on a miss or a different target.",
+        |ui| {
+            render_dazzling_strike(ui, d);
+            render_ring_the_ear(ui, d);
+            render_effects(ui, d);
+        },
     );
-    input(
-        out,
-        "Current illumination, uncovered sources and light paths evidence",
-        "illumination_source",
-        "",
-        "text",
+}
+
+fn render_dazzling_strike(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form(
+        FormSpec::new("dazzling_strike_queue", "Declare Dazzling Strike")
+            .defs(COMMON_FIELDS)
+            .defs(&[
+                F::NumVal(
+                    "Precision dice to sacrifice; also the number of dazzled rounds",
+                    "dice_forgone",
+                    "1",
+                ),
+                F::Text(
+                    "Current illumination, uncovered sources and light paths evidence",
+                    "illumination_source",
+                ),
+                F::Check(
+                    "Current native light and darkness paths are clear and their sources uncovered",
+                    "native_paths_uncovered",
+                ),
+                F::Check(
+                    "Self's current position has sourced ambient bright light if native light does not establish it",
+                    "ambient_bright_self",
+                ),
+                F::Check(
+                    "The target's current position has sourced ambient bright light if native light does not establish it",
+                    "ambient_bright_target",
+                ),
+            ])
+            .footer("Both actual positions must be brightly illuminated. Light and Daylight use their live source positions and bright radii. Darkvision and low-light vision do not make the area bright. Refresh the declaration after time, positions or light sources change. Unresolved magical-darkness overlap is not overridden by ambient evidence."),
     );
-    checked(
-        out,
-        "Current native light and darkness paths are clear and their sources uncovered",
-        "native_paths_uncovered",
-        false,
-    );
-    checked(out,"Self's current position has sourced ambient bright light if native light does not establish it","ambient_bright_self",false);
-    checked(out,"The target's current position has sourced ambient bright light if native light does not establish it","ambient_bright_target",false);
-    out.push_str("<p>Both actual positions must be brightly illuminated. Light and Daylight use their live source positions and bright radii. Darkvision and low-light vision do not make the area bright. Refresh the declaration after time, positions or light sources change. Unresolved magical-darkness overlap is not overridden by ambient evidence.</p><button>Declare Dazzling Strike</button></form>");
     if let Some(pending) = &d.class_play.martial_stealth.dazzling_strike_attack {
-        out.push_str(&format!("<p>Dazzling Strike pending against {}, paying {} {:?} dice; {} rounds on a qualified hit. {}</p>",escape(&pending.target),pending.dice_forgone,pending.precision,pending.dice_forgone,escape(&pending.source)));
-        begin(out, id, d.class_play.revision, "dazzling_strike_clear");
-        out.push_str("<button>Clear unused Dazzling Strike</button></form>");
-    }
-    begin(out, id, d.class_play.revision, "ring_the_ear_queue");
-    common(out);
-    input(
-        out,
-        "Target's actual Fortitude d20",
-        "fortitude_die",
-        "",
-        "number",
-    );
-    input(
-        out,
-        "Actual class selected for the printed class-level DC",
-        "dc_class",
-        "",
-        "text",
-    );
-    input(
-        out,
-        "Source resolving which class level applies",
-        "dc_class_source",
-        "",
-        "text",
-    );
-    out.push_str("<p>Requires Improved Unarmed Strike and an actual unarmed strike setup. Sacrifice one die; Fortitude DC is 10 + half the selected actual class level + Strength modifier. The magazine does not settle which class to use for a multiclass character. The die is paid on either save result; failure prevents hearing for one minute.</p><button>Declare Ring the Ear</button></form>");
-    if let Some(pending) = &d.class_play.martial_stealth.ring_the_ear_attack {
-        out.push_str(&format!(
-            "<p>Ring the Ear pending against {}, paying one {:?} die; DC class {}. {}</p>",
-            escape(&pending.target),
+        ui.p(format!(
+            "Dazzling Strike pending against {}, paying {} {:?} dice; {} rounds on a qualified hit. {}",
+            pending.target,
+            pending.dice_forgone,
             pending.precision,
-            escape(&pending.dc_class),
-            escape(&pending.dc_class_source)
+            pending.dice_forgone,
+            pending.source
         ));
-        begin(out, id, d.class_play.revision, "ring_the_ear_clear");
-        out.push_str("<button>Clear unused Ring the Ear</button></form>");
+        ui.action("dazzling_strike_clear", "Clear unused Dazzling Strike");
     }
+}
+
+fn render_ring_the_ear(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form(
+        FormSpec::new("ring_the_ear_queue", "Declare Ring the Ear")
+            .defs(COMMON_FIELDS)
+            .defs(&[
+                F::Num("Target's actual Fortitude d20", "fortitude_die"),
+                F::Text(
+                    "Actual class selected for the printed class-level DC",
+                    "dc_class",
+                ),
+                F::Text("Source resolving which class level applies", "dc_class_source"),
+            ])
+            .footer("Requires Improved Unarmed Strike and an actual unarmed strike setup. Sacrifice one die; Fortitude DC is 10 + half the selected actual class level + Strength modifier. The magazine does not settle which class to use for a multiclass character. The die is paid on either save result; failure prevents hearing for one minute."),
+    );
+    if let Some(pending) = &d.class_play.martial_stealth.ring_the_ear_attack {
+        ui.p(format!(
+            "Ring the Ear pending against {}, paying one {:?} die; DC class {}. {}",
+            pending.target, pending.precision, pending.dc_class, pending.dc_class_source
+        ));
+        ui.action("ring_the_ear_clear", "Clear unused Ring the Ear");
+    }
+}
+
+fn render_effects(ui: &mut FormCtx, d: &CharacterDraft) {
     for effect in &d.class_play.martial_stealth.sensory_ambush_effects {
         let active = effect.started <= d.class_play.scene.encounter.seconds
             && effect.expires > d.class_play.scene.encounter.seconds
             && effect.ended.is_none()
             && effect.save.as_ref().is_none_or(|save| !save.passed);
-        out.push_str(&format!(
-            "<p>{:?} against {}: paid {:?} {:?} dice; started {}, expires {}, active {}. {}</p>",
+        ui.p(format!(
+            "{:?} against {}: paid {:?} {:?} dice; started {}, expires {}, active {}. {}",
             effect.kind,
-            escape(&effect.target),
+            effect.target,
             effect.forgone_dice,
             effect.precision,
             effect.started,
             effect.expires,
             active,
-            escape(&effect.source)
+            effect.source
         ));
         if let Some(save) = &effect.save {
-            out.push_str(&format!("<p>Fortitude {} + {} vs {}, passed {}; actual {} level {}, Strength modifier {}. {}</p>",save.die,save.bonus,save.dc,save.passed,escape(&save.dc_class),save.class_level,save.strength_modifier,escape(&save.source)));
-        }
-        if let Some((at, reason)) = &effect.ended {
-            out.push_str(&format!(
-                "<p>Effect ended at {}: {}</p>",
-                at,
-                escape(reason)
+            ui.p(format!(
+                "Fortitude {} + {} vs {}, passed {}; actual {} level {}, Strength modifier {}. {}",
+                save.die,
+                save.bonus,
+                save.dc,
+                save.passed,
+                save.dc_class,
+                save.class_level,
+                save.strength_modifier,
+                save.source
             ));
         }
+        if let Some((at, reason)) = &effect.ended {
+            ui.p(format!("Effect ended at {at}: {reason}"));
+        }
     }
-    out.push_str("</details>");
 }
+
 pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
@@ -140,27 +159,31 @@ pub(super) fn execute(
     match value(f, "op")? {
         "dazzling_strike_queue" => engine.queue_dazzling_strike_attack(
             d,
-            value(f, "target")?,
-            pool()?,
-            number(f, "dice_forgone")?,
-            DazzlingIllumination {
-                ambient_bright_self: f.contains_key("ambient_bright_self"),
-                ambient_bright_target: f.contains_key("ambient_bright_target"),
-                native_paths_uncovered: f.contains_key("native_paths_uncovered"),
-                source: value(f, "illumination_source")?.into(),
+            pcgen_engine::sensory_ambush::DazzlingStrikeRequest {
+                target: value(f, "target")?,
+                precision: pool()?,
+                dice_forgone: number(f, "dice_forgone")?,
+                illumination: DazzlingIllumination {
+                    ambient_bright_self: f.contains_key("ambient_bright_self"),
+                    ambient_bright_target: f.contains_key("ambient_bright_target"),
+                    native_paths_uncovered: f.contains_key("native_paths_uncovered"),
+                    source: value(f, "illumination_source")?.into(),
+                },
+                source_text: value(f, "source")?,
+                declared_before_attack_roll: f.contains_key("declared_before_attack_roll"),
             },
-            value(f, "source")?,
-            f.contains_key("declared_before_attack_roll"),
         ),
         "ring_the_ear_queue" => engine.queue_ring_the_ear_attack(
             d,
-            value(f, "target")?,
-            pool()?,
-            number(f, "fortitude_die")?,
-            value(f, "dc_class")?,
-            value(f, "dc_class_source")?,
-            value(f, "source")?,
-            f.contains_key("declared_before_attack_roll"),
+            pcgen_engine::sensory_ambush::RingTheEarRequest {
+                target: value(f, "target")?,
+                precision: pool()?,
+                fortitude_die: number(f, "fortitude_die")?,
+                dc_class: value(f, "dc_class")?,
+                dc_class_source: value(f, "dc_class_source")?,
+                source_text: value(f, "source")?,
+                declared_before_attack_roll: f.contains_key("declared_before_attack_roll"),
+            },
         ),
         "dazzling_strike_clear" => engine.clear_dazzling_strike_attack(d),
         "ring_the_ear_clear" => engine.clear_ring_the_ear_attack(d),

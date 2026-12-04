@@ -16,6 +16,7 @@ tokio.workspace = true
 pcgen-core = { path = "../pcgen-core" }
 pcgen-builder = { path = "../pcgen-builder" }
 pcgen-engine = { path = "../pcgen-engine" }
+pcgen-engine-cases = { path = "../pcgen-engine-cases" }
 pcgen-import = { path = "../pcgen-import" }
 pcgen-output = { path = "../pcgen-output" }
 

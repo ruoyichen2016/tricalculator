@@ -603,11 +603,13 @@ pub(super) fn character_change(
         .transpose()?;
     e.resolve_negative_level(
         d,
-        number(f, "index")? as usize,
-        number(f, "roll")?,
-        &ranks,
-        nonempty("lost_ability"),
-        nonempty("lost_feat"),
-        hp,
+        pcgen_engine::necromancy::NegativeLevelResolution {
+            index: number(f, "index")? as usize,
+            roll: number(f, "roll")?,
+            removed_ranks: &ranks,
+            lost_ability: nonempty("lost_ability"),
+            lost_feat: nonempty("lost_feat"),
+            external_hp_loss: hp,
+        },
     )
 }

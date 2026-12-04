@@ -1,139 +1,150 @@
 //! Age transition, physical tracking, and trail presence forms and execution.
 use super::ops::{choice, non_empty_field};
-use crate::forms::{begin, checked, input, number, value};
-use crate::ui::escape;
+use crate::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption};
+use crate::forms::{number, value};
 use pcgen_core::class_play::ClassPlay;
 use pcgen_core::tracking::{TrackingRequest, TrailConditions};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
+const TRACK_SURFACES: &[(&str, &str)] = &[
+    ("very_soft", "very_soft"),
+    ("soft", "soft"),
+    ("firm", "firm"),
+    ("hard", "hard"),
+];
+const TRACK_SIZES: &[(&str, &str)] = &[
+    ("fine", "fine"),
+    ("diminutive", "diminutive"),
+    ("tiny", "tiny"),
+    ("small", "small"),
+    ("medium", "medium"),
+    ("large", "large"),
+    ("huge", "huge"),
+    ("gargantuan", "gargantuan"),
+    ("colossal", "colossal"),
+];
+const TRACK_PACES: &[(&str, &str)] =
+    &[("half", "half"), ("normal", "normal"), ("double", "double")];
+const TRAIL_PRESENCES: &[(&str, &str)] = &[
+    ("present", "present"),
+    ("trackless_step", "trackless_step"),
+    ("pass_without_trace", "pass_without_trace"),
+];
+
 pub(super) fn render_age_and_tracking(out: &mut String, id: &str, d: &CharacterDraft) {
-    render_age_transition(out, id, d);
-    render_tracking(out, id, d);
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    render_age_transition(&mut ui);
+    render_tracking(&mut ui, d);
 }
 
-fn render_age_transition(out: &mut String, id: &str, d: &CharacterDraft) {
-    out.push_str("<details><summary>Age transition</summary><p>Use only for new age transitions. Existing age adjustments already included in base scores must not be entered again. Timeless Body preserves earlier penalties and does not extend maximum lifespan.</p>");
-    begin(out, id, d.class_play.revision, "age_transition");
-    out.push_str("<label>Next age stage<select name=age_stage><option>middle</option><option>old</option><option>venerable</option></select></label>");
-    checked(out, "Magical aging", "magical_aging", false);
-    out.push_str("<button>Apply age transition</button></form></details>");
+fn render_age_transition(ui: &mut FormCtx) {
+    ui.details_form(
+        "Age transition",
+        "Use only for new age transitions. Existing age adjustments already included in base scores must not be entered again. Timeless Body preserves earlier penalties and does not extend maximum lifespan.",
+        FormSpec::new("age_transition", "Apply age transition")
+            .select_values("Next age stage", "age_stage", ["middle", "old", "venerable"], None)
+            .check("Magical aging", "magical_aging"),
+    );
 }
 
-fn render_tracking(out: &mut String, id: &str, d: &CharacterDraft) {
-    out.push_str("<details><summary>Tracking</summary><p>Resolve finding tracks or following one mile. Recheck when conditions change. Travel time and retry search time are accounted for separately.</p>");
-    begin(out, id, d.class_play.revision, "tracking");
-    out.push_str("<label>Tracked creature (optional)<select name=tracked_target><option value=''>Unspecified</option>");
-    for target in d.class_play.scene.actors.keys() {
-        let escaped = escape(target);
-        out.push_str(&format!("<option value=\"{escaped}\">{escaped}</option>"));
-    }
-    out.push_str("</select></label>");
-
-    for (name, label, options) in [
-        ("surface", "Surface", "very_soft,soft,firm,hard"),
-        (
-            "largest_size",
-            "Largest tracked creature",
-            "fine,diminutive,tiny,small,medium,large,huge,gargantuan,colossal",
-        ),
-        ("pace", "Following speed", "half,normal,double"),
-        (
-            "presence",
-            "Trail presence",
-            "present,trackless_step,pass_without_trace",
-        ),
-    ] {
-        out.push_str(&format!("<label>{label}<select name={name}>"));
-        for option in options.split(',') {
-            out.push_str(&format!("<option>{option}</option>"));
-        }
-        out.push_str("</select></label>");
-    }
-    out.push_str("<p>This entry reads visual physical tracks. Blindness cannot be bypassed with a Survival total; scent or other nonvisual tracking requires a separately sourced resolver.</p>");
-    for (trail, attempts) in &d.class_play.martial_stealth.tracking_attempts {
-        out.push_str(&format!(
-            "<details><summary>Actual tracking history: {}</summary>",
-            escape(trail)
-        ));
-        for attempt in attempts {
-            out.push_str(&format!("<p>{}: second {}, total {} vs DC {}, success {}; active retry search completed {} seconds, next requirement {} seconds.</p>",escape(&attempt.event),attempt.seconds,attempt.total,attempt.difficulty,attempt.success,attempt.completed_retry_search_seconds,attempt.retry_search_seconds));
-            if let Some(roll) = &attempt.roll {
-                out.push_str(&format!("<p>D20 {}, Survival {:+}, favored enemy {:+}, pace {:?} {:+}; original Ranger level {}, Track {}, Swift Tracker {}.</p>",roll.die,roll.survival_bonus,roll.favored_enemy_bonus,roll.pace,roll.pace_penalty,roll.ranger_level,roll.track_granted,roll.swift_tracker_granted));
-            }
-        }
-        out.push_str("</details>");
-    }
-    input(
-        out,
-        "Recorded Woodland Stride event (optional; uses original trail presence, size and age)",
-        "recorded_woodland_event",
-        "",
-        "text",
+fn render_tracking(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Tracking",
+        "Resolve finding tracks or following one mile. Recheck when conditions change. Travel time and retry search time are accounted for separately.",
+        |ui| {
+            let tracked_targets = std::iter::once(SelectOption::new("", "Unspecified"))
+                .chain(d.class_play.scene.actors.keys().map(SelectOption::same));
+            ui.form(
+                FormSpec::new("tracking", "Resolve tracking")
+                    .select("Tracked creature (optional)", "tracked_target", tracked_targets)
+                    .defs(&[
+                        F::Sel("Surface", "surface", TRACK_SURFACES),
+                        F::Sel("Largest tracked creature", "largest_size", TRACK_SIZES),
+                        F::Sel("Following speed", "pace", TRACK_PACES),
+                        F::Sel("Trail presence", "presence", TRAIL_PRESENCES),
+                        F::Note(
+                            "This entry reads visual physical tracks. Blindness cannot be bypassed with a Survival total; scent or other nonvisual tracking requires a separately sourced resolver.",
+                        ),
+                    ])
+                    .for_each(
+                        &d.class_play.martial_stealth.tracking_attempts,
+                        |f, (trail, attempts)| {
+                            f.details(format!("Actual tracking history: {trail}"), |g| {
+                                g.for_each(attempts, |g, attempt| {
+                                    g.paragraph(format!(
+                                        "{}: second {}, total {} vs DC {}, success {}; active retry search completed {} seconds, next requirement {} seconds.",
+                                        attempt.event,
+                                        attempt.seconds,
+                                        attempt.total,
+                                        attempt.difficulty,
+                                        attempt.success,
+                                        attempt.completed_retry_search_seconds,
+                                        attempt.retry_search_seconds
+                                    ))
+                                    .when_some(attempt.roll.as_ref(), |g, roll| {
+                                        g.paragraph(format!(
+                                            "D20 {}, Survival {:+}, favored enemy {:+}, pace {:?} {:+}; original Ranger level {}, Track {}, Swift Tracker {}.",
+                                            roll.die,
+                                            roll.survival_bonus,
+                                            roll.favored_enemy_bonus,
+                                            roll.pace,
+                                            roll.pace_penalty,
+                                            roll.ranger_level,
+                                            roll.track_granted,
+                                            roll.swift_tracker_granted
+                                        ))
+                                    })
+                                })
+                            })
+                        },
+                    )
+                    .defs(&[
+                        F::Text(
+                            "Recorded Woodland Stride event (optional; uses original trail presence, size and age)",
+                            "recorded_woodland_event",
+                        ),
+                        F::Text(
+                            "Actual tracking event (blank calculates only)",
+                            "tracking_event",
+                        ),
+                        F::Text(
+                            "Stable external trail identity (not needed for a recorded woodland route)",
+                            "tracking_trail",
+                        ),
+                        F::Text(
+                            "Actual task, travel and completed-search source",
+                            "tracking_source",
+                        ),
+                        F::Check(
+                            "Actual finding/following circumstances and uninterrupted work confirmed",
+                            "tracking_context",
+                        ),
+                        F::Check("Perform required active retry search now", "tracking_retry_search"),
+                        F::NumVal("D20", "die", "10"),
+                        F::NumVal("Tracked creatures", "creatures", "1"),
+                        F::NumVal("Trail age in hours", "age_hours", "0"),
+                        F::NumVal("Hours of rain", "rain_hours", "0"),
+                        F::Check("Follow tracks", "following"),
+                        F::Check("Indoors", "indoors"),
+                        F::Check("Fresh snow", "fresh_snow"),
+                        F::Check("Overcast or moonless night", "moonless_or_overcast_night"),
+                        F::Check("Moonlight", "moonlight"),
+                        F::Check("Fog or precipitation", "fog_or_precipitation"),
+                        F::Check("Party hides trail at half speed", "hidden_trail"),
+                    ]),
+            );
+            ui.form_defs(
+                "trail_presence",
+                "Determine my trail",
+                &[
+                    F::CheckVal("Natural surroundings", "natural", true),
+                    F::Check("Deliberately leave a trail", "leave_trail"),
+                    F::Check("Active pass without trace", "pass_without_trace"),
+                ],
+            );
+        },
     );
-    input(
-        out,
-        "Actual tracking event (blank calculates only)",
-        "tracking_event",
-        "",
-        "text",
-    );
-    input(
-        out,
-        "Stable external trail identity (not needed for a recorded woodland route)",
-        "tracking_trail",
-        "",
-        "text",
-    );
-    input(
-        out,
-        "Actual task, travel and completed-search source",
-        "tracking_source",
-        "",
-        "text",
-    );
-    checked(
-        out,
-        "Actual finding/following circumstances and uninterrupted work confirmed",
-        "tracking_context",
-        false,
-    );
-    checked(
-        out,
-        "Perform required active retry search now",
-        "tracking_retry_search",
-        false,
-    );
-    for (label, name, default) in [
-        ("D20", "die", "10"),
-        ("Tracked creatures", "creatures", "1"),
-        ("Trail age in hours", "age_hours", "0"),
-        ("Hours of rain", "rain_hours", "0"),
-    ] {
-        input(out, label, name, default, "number");
-    }
-    for (label, name) in [
-        ("Follow tracks", "following"),
-        ("Indoors", "indoors"),
-        ("Fresh snow", "fresh_snow"),
-        ("Overcast or moonless night", "moonless_or_overcast_night"),
-        ("Moonlight", "moonlight"),
-        ("Fog or precipitation", "fog_or_precipitation"),
-        ("Party hides trail at half speed", "hidden_trail"),
-    ] {
-        checked(out, label, name, false);
-    }
-    out.push_str("<button>Resolve tracking</button></form>");
-    begin(out, id, d.class_play.revision, "trail_presence");
-    checked(out, "Natural surroundings", "natural", true);
-    checked(out, "Deliberately leave a trail", "leave_trail", false);
-    checked(
-        out,
-        "Active pass without trace",
-        "pass_without_trace",
-        false,
-    );
-    out.push_str("<button>Determine my trail</button></form></details>");
 }
 
 pub(super) fn execute_age_transition(
@@ -204,13 +215,15 @@ pub(super) fn execute_tracking(
         };
         return e.perform_tracking_attempt(
             d,
-            &trail,
-            event,
-            &request,
-            recorded,
-            f.contains_key("tracking_context"),
-            f.contains_key("tracking_retry_search"),
-            value(f, "tracking_source")?,
+            pcgen_engine::tracking::TrackingAttemptRequest {
+                trail_id: &trail,
+                event,
+                request: &request,
+                recorded_event: recorded,
+                completed_context: f.contains_key("tracking_context"),
+                do_retry_search: f.contains_key("tracking_retry_search"),
+                source: value(f, "tracking_source")?,
+            },
         );
     }
     let r = if let Some(event) = recorded {

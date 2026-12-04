@@ -2,18 +2,24 @@
 
 use super::api_error;
 use super::dto::{
-    AbilityCandidates, CuratedCase, CuratedResponse, DraftOverrides, ExportRequest, ExportResponse,
-    RecalculateRequest, RecalculateResponse, UnresolvedChoiceHint,
+    AbilityCandidates, CuratedCase, CuratedResponse, DraftOverrides, ExportQuery, ExportRequest,
+    ExportResponse, RecalculateRequest, RecalculateResponse, UnresolvedChoiceHint,
 };
 use crate::security::{
     confine_curated_path, ensure_confined_path, resolve_path, resolve_rule_path,
 };
 use crate::{cached_engine, draft_from_pcg, pcg_from_draft, AppState};
-use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
+use axum::{
+    extract::{Query, State},
+    http::{header, StatusCode},
+    response::IntoResponse,
+    Json,
+};
+use pcgen_builder::BuilderError;
 use pcgen_core::CompiledRulePack;
 use pcgen_engine::CharacterDraft;
 use pcgen_import::parse_pcg_draft_file;
-use pcgen_output::{render_html, render_json};
+use pcgen_output::{render, render_html, render_json, OutputFormat};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -183,6 +189,28 @@ pub(crate) async fn recalculate(
     }
 }
 
+fn format_content_type(format: OutputFormat) -> &'static str {
+    match format {
+        OutputFormat::Text | OutputFormat::Statblock => "text/plain; charset=utf-8",
+        OutputFormat::Markdown => "text/markdown; charset=utf-8",
+        OutputFormat::Csv => "text/csv; charset=utf-8",
+        OutputFormat::Json | OutputFormat::FoundryVtt => "application/json; charset=utf-8",
+        OutputFormat::Html => "text/html; charset=utf-8",
+    }
+}
+
+fn format_canonical_name(format: OutputFormat) -> &'static str {
+    match format {
+        OutputFormat::Text => "text",
+        OutputFormat::Markdown => "markdown",
+        OutputFormat::Csv => "csv",
+        OutputFormat::Json => "json",
+        OutputFormat::Html => "html",
+        OutputFormat::Statblock => "statblock",
+        OutputFormat::FoundryVtt => "foundry-vtt",
+    }
+}
+
 pub(crate) async fn export(
     State(state): State<AppState>,
     Json(request): Json<ExportRequest>,
@@ -190,30 +218,177 @@ pub(crate) async fn export(
     let res = tokio::task::spawn_blocking(move || run_export(&state, &request)).await;
     match res {
         Ok(Ok(response)) => (StatusCode::OK, Json(response)).into_response(),
-        Ok(Err(error)) => api_error(StatusCode::BAD_REQUEST, error.to_string()),
+        Ok(Err((status, error))) => api_error(status, error),
         Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
     }
 }
 
-fn run_export(state: &AppState, request: &ExportRequest) -> anyhow::Result<ExportResponse> {
-    let pcc = resolve_rule_path(&state.config, &request.pcc);
-    let pcg = ensure_confined_path(
-        &state.config,
-        resolve_path(&state.config.data_root, &request.pcg),
-    )
-    .map_err(anyhow::Error::msg)?;
-    let engine = cached_engine(state, &pcc).map_err(anyhow::Error::msg)?;
-    let mut draft = draft_from_pcg(parse_pcg_draft_file(&pcg)?);
+/// Direct browser-accessible `GET /api/export?id=<id>&format=<format>` download endpoint.
+pub(crate) async fn export_download(
+    State(state): State<AppState>,
+    Query(query): Query<ExportQuery>,
+) -> impl IntoResponse {
+    let res = tokio::task::spawn_blocking(move || run_export_download(&state, &query)).await;
+    match res {
+        Ok(Ok((content_type, filename, body))) => (
+            StatusCode::OK,
+            [
+                (header::CONTENT_TYPE, content_type.to_string()),
+                (
+                    header::CONTENT_DISPOSITION,
+                    format!("attachment; filename=\"{filename}\""),
+                ),
+            ],
+            body,
+        )
+            .into_response(),
+        Ok(Err((status, message))) => api_error(status, message),
+        Err(error) => api_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("blocking task failed: {error}"),
+        ),
+    }
+}
+
+fn safe_filename_stem(id: &str) -> String {
+    let clean: String = id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        .collect();
+    if clean.is_empty() {
+        "character".to_string()
+    } else {
+        clean
+    }
+}
+
+fn load_export_draft_and_engine(
+    state: &AppState,
+    id: Option<&str>,
+    pcc: &str,
+    pcg: &str,
+) -> Result<(CharacterDraft, std::sync::Arc<pcgen_engine::Engine>), (StatusCode, String)> {
+    if let Some(id) = id.map(str::trim).filter(|s| !s.is_empty()) {
+        let envelope = state.repository.load(id).map_err(|err| match err {
+            BuilderError::NotFound(_) => {
+                (StatusCode::NOT_FOUND, format!("character not found: {id}"))
+            }
+            other => (StatusCode::BAD_REQUEST, other.to_string()),
+        })?;
+        let pcc_raw = if !pcc.trim().is_empty() {
+            pcc
+        } else {
+            envelope.pcc.as_deref().ok_or_else(|| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    "character has no rule database".into(),
+                )
+            })?
+        };
+        let pcc_path = resolve_rule_path(&state.config, pcc_raw);
+        let engine = cached_engine(state, &pcc_path).map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+        return Ok((envelope.character, engine));
+    }
+    let pcc_path = resolve_rule_path(&state.config, pcc);
+    let pcg_path = ensure_confined_path(&state.config, resolve_path(&state.config.data_root, pcg))
+        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let engine = cached_engine(state, &pcc_path).map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let draft = parse_pcg_draft_file(&pcg_path)
+        .map(draft_from_pcg)
+        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+    Ok((draft, engine))
+}
+
+fn run_export_download(
+    state: &AppState,
+    query: &ExportQuery,
+) -> Result<(&'static str, String, String), (StatusCode, String)> {
+    let id = query.id.trim();
+    if id.is_empty() {
+        return Err((StatusCode::BAD_REQUEST, "missing character id".into()));
+    }
+    let fmt_raw = query.format.trim();
+    let fmt_name = if fmt_raw.is_empty() {
+        "statblock"
+    } else {
+        fmt_raw
+    };
+    let (draft, engine) = load_export_draft_and_engine(state, Some(id), "", "")?;
+    let stem = safe_filename_stem(id);
+    if fmt_name.eq_ignore_ascii_case("pcg") {
+        let pcg_text = pcgen_import::write_pcg_draft_string(&pcg_from_draft(&draft))
+            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+        return Ok(("text/plain; charset=utf-8", format!("{stem}.pcg"), pcg_text));
+    }
+    let output_format = OutputFormat::from_name(fmt_name).ok_or_else(|| {
+        (
+            StatusCode::BAD_REQUEST,
+            format!(
+                "unsupported export format `{fmt_name}`; expected pcg, text, markdown, csv, json, html, statblock, or foundry-vtt"
+            ),
+        )
+    })?;
+    let snapshot = engine.evaluate(&draft);
+    let rendered = render(&snapshot, output_format)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let ext = output_format.extension();
+    let filename = format!("{stem}-{}.{ext}", format_canonical_name(output_format));
+    Ok((format_content_type(output_format), filename, rendered))
+}
+
+fn run_export(
+    state: &AppState,
+    request: &ExportRequest,
+) -> Result<ExportResponse, (StatusCode, String)> {
+    let (mut draft, engine) =
+        load_export_draft_and_engine(state, request.id.as_deref(), &request.pcc, &request.pcg)?;
     apply_overrides(&mut draft, &request.overrides);
     let snapshot = engine.evaluate(&draft);
     let exported = pcg_from_draft(&draft);
+    let pcg = pcgen_import::write_pcg_draft_string(&exported)
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let (format, content_type, content) = match request
+        .format
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        None => (None, None, None),
+        Some(raw) if raw.eq_ignore_ascii_case("pcg") => (
+            Some("pcg".to_string()),
+            Some("text/plain; charset=utf-8".to_string()),
+            Some(pcg.clone()),
+        ),
+        Some(raw) => {
+            let output_format = OutputFormat::from_name(raw).ok_or_else(|| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    format!(
+                        "unsupported export format `{raw}`; expected pcg, text, markdown, csv, json, html, statblock, or foundry-vtt"
+                    ),
+                )
+            })?;
+            let rendered = render(&snapshot, output_format)
+                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+            (
+                Some(format_canonical_name(output_format).to_string()),
+                Some(format_content_type(output_format).to_string()),
+                Some(rendered),
+            )
+        }
+    };
     let unresolved_choices = snapshot.unresolved_choices.clone();
     let hints = unresolved_hints(&draft, &unresolved_choices, engine.pack());
+    let ability_pool_usage = serde_json::to_value(snapshot.available(&snapshot.ability_pool_usage))
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(ExportResponse {
-        pcg: pcgen_import::write_pcg_draft_string(&exported)?,
+        pcg,
+        format,
+        content_type,
+        content,
         unresolved_choices,
         unresolved_hints: hints,
-        ability_pool_usage: serde_json::to_value(snapshot.available(&snapshot.ability_pool_usage))?,
+        ability_pool_usage,
         diagnostics: snapshot.diagnostics.clone(),
     })
 }

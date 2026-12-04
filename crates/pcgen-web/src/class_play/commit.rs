@@ -93,10 +93,7 @@ pub(crate) async fn commit(
             )?;
             validate_revision(&fields, env.character.class_play.revision)?;
             let facts = apply_commit_op(&engine, &mut env.character, &fields)?;
-            state_for_save
-                .repository
-                .replace_current(&env)
-                .map_err(|e| e.to_string())?;
+            crate::save_with_history(&state_for_save.repository, &env)?;
             Ok(format!("Recorded. {}", facts.join(" · ")))
         })
         .await

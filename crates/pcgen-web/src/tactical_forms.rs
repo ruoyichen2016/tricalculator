@@ -282,6 +282,193 @@ fn optional<T: std::str::FromStr>(
         .transpose()
 }
 
+fn execute_tactical_touch(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let request = TouchRequest {
+        roll: optional(f, "touch_attack")?,
+        confirmation: optional(f, "touch_confirmation")?,
+        defense: DefenseRequest {
+            absorb: None,
+            trap: false,
+            target: value(f, "target")?.into(),
+            damage_roll: optional(f, "touch_damage")?,
+            effect_roll: optional(f, "touch_effect")?,
+            save_roll: optional(f, "touch_save")?,
+            sr_roll: optional(f, "touch_sr")?,
+            massive_roll: optional(f, "touch_massive")?,
+            waive_save: f.contains_key("waive"),
+            sr_lowered: f.contains_key("lowered"),
+            destination: match (optional(f, "touch_x")?, optional(f, "touch_y")?) {
+                (Some(x), Some(y)) => Some((x, y)),
+                (None, None) => None,
+                _ => return Err("Both destination coordinates are required".into()),
+            },
+            destination_path: match f.get("touch_path").map(String::as_str) {
+                Some("clear") => Some(TargetPath::Clear),
+                Some("transparent") => Some(TargetPath::TransparentSolid),
+                _ => None,
+            },
+            dispel_rolls: f
+                .iter()
+                .filter_map(|(k, v)| {
+                    k.strip_prefix("touch_dispel_")
+                        .filter(|_| !v.is_empty())
+                        .map(|id| (id.to_owned(), v))
+                })
+                .map(|(id, v)| {
+                    v.parse()
+                        .map(|n| (id, n))
+                        .map_err(|_| "Invalid dispel roll")
+                })
+                .collect::<Result<_, _>>()?,
+        },
+    };
+    if d.class_play.companions.familiar_touch_designation.is_some() {
+        let path = serde_json::from_value(serde_json::Value::String(
+            value(f, "familiar_delivery_path")?.into(),
+        ))
+        .map_err(|_| "Invalid familiar delivery path")?;
+        if d.class_play
+            .scene
+            .actors
+            .get(&request.defense.target)
+            .is_some_and(|actor| !actor.willing())
+        {
+            let attack = pcgen_core::hexblade::FamiliarTouchAttack {
+                incorporeal_die: optional(f, "familiar_incorporeal_percentile")?,
+                die: request
+                    .roll
+                    .ok_or("Familiar unwilling touch requires its attack d20")?,
+                confirmation: request.confirmation,
+                use_finesse: f.contains_key("familiar_use_finesse"),
+                shield_check_penalty: number(f, "familiar_shield_penalty")?,
+                other_attack_bonus: value(f, "familiar_other_attack")?
+                    .parse()
+                    .map_err(|_| "Invalid familiar other attack bonus")?,
+                other_touch_ac: value(f, "familiar_other_ac")?
+                    .parse()
+                    .map_err(|_| "Invalid familiar other touch AC")?,
+                miss_chance: number(f, "familiar_miss_chance")?,
+                percentile: optional(f, "familiar_miss_percentile")?,
+                ordinary_context: f.contains_key("familiar_ordinary_context"),
+                source: value(f, "familiar_attack_source")?.into(),
+            };
+            e.deliver_familiar_attack_touch(
+                d,
+                pcgen_engine::hexblade_familiar::FamiliarTouchDelivery {
+                    request: &request.defense,
+                    event: value(f, "familiar_action_event")?,
+                    source: value(f, "familiar_action_source")?,
+                    standard_spent: f.contains_key("familiar_standard_spent"),
+                    path,
+                },
+                &attack,
+            )
+        } else {
+            e.deliver_familiar_willing_touch(
+                d,
+                &request.defense,
+                value(f, "familiar_action_event")?,
+                value(f, "familiar_action_source")?,
+                f.contains_key("familiar_standard_spent"),
+                path,
+            )
+        }
+    } else {
+        e.deliver_held_touch_with_finesse(
+            d,
+            &request,
+            f.contains_key("touch_use_finesse"),
+            optional(f, "touch_shield_penalty")?.unwrap_or(0),
+            f.get("touch_finesse_source")
+                .map(String::as_str)
+                .unwrap_or(""),
+        )
+    }
+}
+
+fn execute_tactical_channel(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let action = f.get("channel_action").ok_or("Choose a channel action")?;
+    let mut r = ChannelRequest {
+        opportunity_event: if action == "opportunity" {
+            Some(opportunity_event(f, value(f, "target_0")?)?)
+        } else {
+            None
+        },
+        finish_attacks: f.contains_key("finish_attacks"),
+        opportunity: action == "opportunity",
+        cast: CastRequest {
+            class_id: "Duskblade".into(),
+            spell: value(f, "spell")?.into(),
+            ..Default::default()
+        },
+        full_attack: action == "full",
+        resume: action == "resume" || action == "opportunity",
+        ..Default::default()
+    };
+    for i in 0..4 {
+        let Some(target) = f.get(&format!("target_{i}")).filter(|v| !v.is_empty()) else {
+            continue;
+        };
+        r.strikes.push(MeleeStrike {
+            target: target.clone(),
+            roll: number(f, &format!("roll_{i}"))?,
+            weapon_dice_roll: value(f, &format!("weapon_damage_{i}"))?
+                .parse()
+                .map_err(|_| "Invalid weapon dice")?,
+            confirmation_roll: optional(f, &format!("confirmation_{i}"))?,
+            critical_dice_roll: optional(f, &format!("critical_damage_{i}"))?,
+            spell: DefenseRequest {
+                absorb: None,
+                trap: false,
+                destination_path: match f.get(&format!("destination_path_{i}")).map(String::as_str)
+                {
+                    Some("clear") => Some(TargetPath::Clear),
+                    Some("transparent") => Some(TargetPath::TransparentSolid),
+                    _ => None,
+                },
+                effect_roll: optional(f, &format!("effect_{i}"))?,
+                dispel_rolls: f
+                    .iter()
+                    .filter_map(|(k, v)| {
+                        k.strip_prefix(&format!("dispel_{i}_"))
+                            .filter(|_| !v.is_empty())
+                            .map(|id| (id.to_owned(), v))
+                    })
+                    .map(|(id, v)| {
+                        v.parse()
+                            .map(|n| (id, n))
+                            .map_err(|_| "Invalid dispel roll")
+                    })
+                    .collect::<Result<_, _>>()?,
+                destination: match (
+                    optional(f, &format!("destination_x_{i}"))?,
+                    optional(f, &format!("destination_y_{i}"))?,
+                ) {
+                    (Some(x), Some(y)) => Some((x, y)),
+                    (None, None) => None,
+                    _ => return Err("Both destination coordinates are required".into()),
+                },
+                target: target.clone(),
+                massive_roll: optional(f, &format!("massive_{i}"))?,
+                sr_roll: optional(f, &format!("sr_{i}"))?,
+                save_roll: optional(f, &format!("save_{i}"))?,
+                damage_roll: optional(f, &format!("spell_damage_{i}"))?,
+                waive_save: false,
+                sr_lowered: false,
+            },
+        });
+    }
+    e.arcane_channel(d, &r)
+}
+
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
@@ -302,184 +489,9 @@ pub(super) fn execute(
         "tactical_attack_event" => {
             e.record_challenge_attack(d, value(f, "attacker")?, value(f, "target")?)
         }
-        "tactical_touch" => {
-            let request = TouchRequest {
-                roll: optional(f, "touch_attack")?,
-                confirmation: optional(f, "touch_confirmation")?,
-                defense: DefenseRequest {
-                    absorb: None,
-                    trap: false,
-                    target: value(f, "target")?.into(),
-                    damage_roll: optional(f, "touch_damage")?,
-                    effect_roll: optional(f, "touch_effect")?,
-                    save_roll: optional(f, "touch_save")?,
-                    sr_roll: optional(f, "touch_sr")?,
-                    massive_roll: optional(f, "touch_massive")?,
-                    waive_save: f.contains_key("waive"),
-                    sr_lowered: f.contains_key("lowered"),
-                    destination: match (optional(f, "touch_x")?, optional(f, "touch_y")?) {
-                        (Some(x), Some(y)) => Some((x, y)),
-                        (None, None) => None,
-                        _ => return Err("Both destination coordinates are required".into()),
-                    },
-                    destination_path: match f.get("touch_path").map(String::as_str) {
-                        Some("clear") => Some(TargetPath::Clear),
-                        Some("transparent") => Some(TargetPath::TransparentSolid),
-                        _ => None,
-                    },
-                    dispel_rolls: f
-                        .iter()
-                        .filter_map(|(k, v)| {
-                            k.strip_prefix("touch_dispel_")
-                                .filter(|_| !v.is_empty())
-                                .map(|id| (id.to_owned(), v))
-                        })
-                        .map(|(id, v)| {
-                            v.parse()
-                                .map(|n| (id, n))
-                                .map_err(|_| "Invalid dispel roll")
-                        })
-                        .collect::<Result<_, _>>()?,
-                },
-            };
-            if d.class_play.companions.familiar_touch_designation.is_some() {
-                let path = serde_json::from_value(serde_json::Value::String(
-                    value(f, "familiar_delivery_path")?.into(),
-                ))
-                .map_err(|_| "Invalid familiar delivery path")?;
-                if d.class_play
-                    .scene
-                    .actors
-                    .get(&request.defense.target)
-                    .is_some_and(|actor| !actor.willing())
-                {
-                    let attack = pcgen_core::hexblade::FamiliarTouchAttack {
-                        incorporeal_die: optional(f, "familiar_incorporeal_percentile")?,
-                        die: request
-                            .roll
-                            .ok_or("Familiar unwilling touch requires its attack d20")?,
-                        confirmation: request.confirmation,
-                        use_finesse: f.contains_key("familiar_use_finesse"),
-                        shield_check_penalty: number(f, "familiar_shield_penalty")?,
-                        other_attack_bonus: value(f, "familiar_other_attack")?
-                            .parse()
-                            .map_err(|_| "Invalid familiar other attack bonus")?,
-                        other_touch_ac: value(f, "familiar_other_ac")?
-                            .parse()
-                            .map_err(|_| "Invalid familiar other touch AC")?,
-                        miss_chance: number(f, "familiar_miss_chance")?,
-                        percentile: optional(f, "familiar_miss_percentile")?,
-                        ordinary_context: f.contains_key("familiar_ordinary_context"),
-                        source: value(f, "familiar_attack_source")?.into(),
-                    };
-                    e.deliver_familiar_attack_touch(
-                        d,
-                        &request.defense,
-                        value(f, "familiar_action_event")?,
-                        value(f, "familiar_action_source")?,
-                        f.contains_key("familiar_standard_spent"),
-                        path,
-                        &attack,
-                    )
-                } else {
-                    e.deliver_familiar_willing_touch(
-                        d,
-                        &request.defense,
-                        value(f, "familiar_action_event")?,
-                        value(f, "familiar_action_source")?,
-                        f.contains_key("familiar_standard_spent"),
-                        path,
-                    )
-                }
-            } else {
-                e.deliver_held_touch_with_finesse(
-                    d,
-                    &request,
-                    f.contains_key("touch_use_finesse"),
-                    optional(f, "touch_shield_penalty")?.unwrap_or(0),
-                    f.get("touch_finesse_source")
-                        .map(String::as_str)
-                        .unwrap_or(""),
-                )
-            }
-        }
+        "tactical_touch" => execute_tactical_touch(e, d, f),
         "tactical_object_contact" => e.record_charge_object_contact(d),
-        "tactical_channel" => {
-            let action = f.get("channel_action").ok_or("Choose a channel action")?;
-            let mut r = ChannelRequest {
-                opportunity_event: if action == "opportunity" {
-                    Some(opportunity_event(f, value(f, "target_0")?)?)
-                } else {
-                    None
-                },
-                finish_attacks: f.contains_key("finish_attacks"),
-                opportunity: action == "opportunity",
-                cast: CastRequest {
-                    class_id: "Duskblade".into(),
-                    spell: value(f, "spell")?.into(),
-                    ..Default::default()
-                },
-                full_attack: action == "full",
-                resume: action == "resume" || action == "opportunity",
-                ..Default::default()
-            };
-            for i in 0..4 {
-                let Some(target) = f.get(&format!("target_{i}")).filter(|v| !v.is_empty()) else {
-                    continue;
-                };
-                r.strikes.push(MeleeStrike {
-                    target: target.clone(),
-                    roll: number(f, &format!("roll_{i}"))?,
-                    weapon_dice_roll: value(f, &format!("weapon_damage_{i}"))?
-                        .parse()
-                        .map_err(|_| "Invalid weapon dice")?,
-                    confirmation_roll: optional(f, &format!("confirmation_{i}"))?,
-                    critical_dice_roll: optional(f, &format!("critical_damage_{i}"))?,
-                    spell: DefenseRequest {
-                        absorb: None,
-                        trap: false,
-                        destination_path: match f
-                            .get(&format!("destination_path_{i}"))
-                            .map(String::as_str)
-                        {
-                            Some("clear") => Some(TargetPath::Clear),
-                            Some("transparent") => Some(TargetPath::TransparentSolid),
-                            _ => None,
-                        },
-                        effect_roll: optional(f, &format!("effect_{i}"))?,
-                        dispel_rolls: f
-                            .iter()
-                            .filter_map(|(k, v)| {
-                                k.strip_prefix(&format!("dispel_{i}_"))
-                                    .filter(|_| !v.is_empty())
-                                    .map(|id| (id.to_owned(), v))
-                            })
-                            .map(|(id, v)| {
-                                v.parse()
-                                    .map(|n| (id, n))
-                                    .map_err(|_| "Invalid dispel roll")
-                            })
-                            .collect::<Result<_, _>>()?,
-                        destination: match (
-                            optional(f, &format!("destination_x_{i}"))?,
-                            optional(f, &format!("destination_y_{i}"))?,
-                        ) {
-                            (Some(x), Some(y)) => Some((x, y)),
-                            (None, None) => None,
-                            _ => return Err("Both destination coordinates are required".into()),
-                        },
-                        target: target.clone(),
-                        massive_roll: optional(f, &format!("massive_{i}"))?,
-                        sr_roll: optional(f, &format!("sr_{i}"))?,
-                        save_roll: optional(f, &format!("save_{i}"))?,
-                        damage_roll: optional(f, &format!("spell_damage_{i}"))?,
-                        waive_save: false,
-                        sr_lowered: false,
-                    },
-                });
-            }
-            e.arcane_channel(d, &r)
-        }
+        "tactical_channel" => execute_tactical_channel(e, d, f),
         _ => Err("Unknown tactical action".into()),
     }
 }

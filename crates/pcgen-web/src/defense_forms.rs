@@ -271,232 +271,250 @@ fn render_cast_effect(ui: &mut FormCtx, d: &CharacterDraft, key: &str, c: &CastE
     });
 }
 
+fn parse_signed(f: &BTreeMap<String, String>, k: &str) -> Result<i32, String> {
+    value(f, k)?
+        .parse::<i32>()
+        .map_err(|_| format!("Enter a numeric {k}"))
+}
+
+fn parse_optional_roll(f: &BTreeMap<String, String>, k: &str) -> Result<Option<u32>, String> {
+    let s = value(f, k)?;
+    if s.is_empty() {
+        Ok(None)
+    } else {
+        Ok(Some(s.parse().map_err(|_| format!("Invalid {k}"))?))
+    }
+}
+
+fn execute_environmental_check(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let situation =
+        serde_json::from_value(serde_json::Value::String(value(f, "situation")?.into()))
+            .map_err(|_| "Unknown environmental situation")?;
+    if f.contains_key("submerged_breath") {
+        if situation != pcgen_core::environment::EnduranceSituation::HoldBreath
+            || f.get("ambient_temperature_f")
+                .is_some_and(|value| !value.trim().is_empty())
+        {
+            return Err("Underwater breath holding uses the Hold breath Constitution check, separately from temperature exposure or suffocation-damage saves".into());
+        }
+        let endurance = f
+            .get("external_endurance")
+            .map(|value| {
+                serde_json::from_value(serde_json::Value::String(value.clone()))
+                    .map_err(|_| "Invalid external Endurance treatment")
+            })
+            .transpose()?;
+        return e.resolve_submerged_breath_check(
+            d,
+            f.get("exposure_target")
+                .map(String::as_str)
+                .unwrap_or("self"),
+            parse_optional_roll(f, "die")?,
+            parse_optional_roll(f, "difficulty")?,
+            endurance,
+            f.get("exposure_source").map(String::as_str).unwrap_or(""),
+        );
+    }
+    if let Some(temperature) = f
+        .get("ambient_temperature_f")
+        .filter(|value| !value.trim().is_empty())
+    {
+        if situation != pcgen_core::environment::EnduranceSituation::HeatOrColdNonlethal {
+            return Err("Ambient temperature applies only to ordinary heat/cold exposure, not another environmental check".into());
+        }
+        let target = f
+            .get("exposure_target")
+            .map(String::as_str)
+            .unwrap_or("self");
+        let endurance = f
+            .get("external_endurance")
+            .filter(|value| !value.is_empty())
+            .map(|value| {
+                serde_json::from_value(serde_json::Value::String(value.clone()))
+                    .map_err(|_| "Invalid external Endurance treatment")
+            })
+            .transpose()?;
+        return e.resolve_ambient_temperature_exposure_on(
+            d,
+            pcgen_engine::environment::AmbientTemperatureExposure {
+                target,
+                temperature_fahrenheit: temperature
+                    .parse()
+                    .map_err(|_| "Invalid ambient Fahrenheit temperature")?,
+                die: parse_optional_roll(f, "die")?,
+                difficulty: parse_optional_roll(f, "difficulty")?,
+                endurance,
+                source: f.get("exposure_source").map(String::as_str).unwrap_or(""),
+            },
+        );
+    }
+    e.resolve_actual_environmental_check(
+        d,
+        &pcgen_core::environment::EnvironmentalCheckRequest {
+            situation,
+            die: number(f, "die")?,
+            difficulty: number(f, "difficulty")?,
+        },
+        value(f, "exposure_source")?,
+    )
+}
+
+fn execute_save_health(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let mut p = Protections::default();
+    for (key, energy) in energies() {
+        p.resistance.insert(energy, number(f, key)?);
+        if f.contains_key(&format!("immune_{key}")) {
+            p.immunity.push(energy);
+        }
+    }
+    p.evasion = match value(f, "evade")? {
+        "none" => Evasion::None,
+        "evasion" => Evasion::Evasion,
+        "improved" => Evasion::Improved,
+        _ => return Err("Invalid evasion".into()),
+    };
+    p.armor_blocks_evasion = f.contains_key("armor_blocks");
+    p.helpless = f.contains_key("helpless");
+    p.bound_or_squeezing = f.contains_key("bound");
+    p.spell_immunity = f.contains_key("spell_immunity");
+    e.save_encounter_health(
+        d,
+        value(f, "target")?,
+        HitPoints {
+            maximum: i64::from(parse_signed(f, "maximum")?),
+            current: i64::from(parse_signed(f, "current")?),
+            temporary: i64::from(parse_signed(f, "temporary")?),
+            stable: f.contains_key("stable"),
+        },
+        p,
+    )
+}
+
+fn execute_resolve_spell_defenses(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let damage = value(f, "damage")?;
+    e.resolve_spell_defenses(
+        d,
+        value(f, "casting")?,
+        &DefenseRequest {
+            absorb: if f.contains_key("absorb") {
+                Some(pcgen_core::spelltheft::AbsorbSpellRequest {
+                    spell_level: parse_optional_roll(f, "absorb_level")?
+                        .ok_or("Actual absorbed spell level required")?,
+                    targeted_not_area: f.contains_key("absorb_targeted"),
+                    arcane: f.contains_key("absorb_arcane"),
+                    die: parse_optional_roll(f, "absorb_die")?.ok_or("Absorption d20 required")?,
+                    discard: f
+                        .get("absorb_discard")
+                        .map(String::as_str)
+                        .unwrap_or("")
+                        .lines()
+                        .map(str::trim)
+                        .filter(|id| !id.is_empty())
+                        .map(str::to_owned)
+                        .collect(),
+                })
+            } else {
+                None
+            },
+            trap: f.contains_key("trap"),
+            effect_roll: parse_optional_roll(f, "effect")?,
+            dispel_rolls: f
+                .iter()
+                .filter_map(|(k, v)| {
+                    k.strip_prefix("dispel_")
+                        .filter(|_| !v.is_empty())
+                        .map(|id| (id.to_owned(), v))
+                })
+                .map(|(id, v)| {
+                    v.parse()
+                        .map(|n| (id, n))
+                        .map_err(|_| "Invalid dispel roll")
+                })
+                .collect::<Result<_, _>>()?,
+            destination: if value(f, "destination_x")?.is_empty()
+                && value(f, "destination_y")?.is_empty()
+            {
+                None
+            } else {
+                Some((
+                    parse_signed(f, "destination_x")?,
+                    parse_signed(f, "destination_y")?,
+                ))
+            },
+            destination_path: match f.get("destination_path").map(String::as_str) {
+                Some("clear") => Some(TargetPath::Clear),
+                Some("transparent") => Some(TargetPath::TransparentSolid),
+                _ => None,
+            },
+            target: value(f, "target")?.into(),
+            massive_roll: parse_optional_roll(f, "massive")?,
+            sr_roll: parse_optional_roll(f, "sr_roll")?,
+            save_roll: parse_optional_roll(f, "save_roll")?,
+            waive_save: f.contains_key("waive"),
+            sr_lowered: f.contains_key("lowered"),
+            damage_roll: if damage.is_empty() {
+                None
+            } else {
+                Some(damage.parse().map_err(|_| "Invalid damage")?)
+            },
+        },
+    )
+}
+
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
 ) -> Result<PlayResult, String> {
-    let signed = |k: &str| {
-        value(f, k)?
-            .parse::<i32>()
-            .map_err(|_| format!("Enter a numeric {k}"))
-    };
-    let roll = |k: &str| -> Result<Option<u32>, String> {
-        let s = value(f, k)?;
-        if s.is_empty() {
-            Ok(None)
-        } else {
-            Ok(Some(s.parse().map_err(|_| format!("Invalid {k}"))?))
-        }
-    };
-    if value(f, "op")? == "environmental_check" {
-        let situation =
-            serde_json::from_value(serde_json::Value::String(value(f, "situation")?.into()))
-                .map_err(|_| "Unknown environmental situation")?;
-        if f.contains_key("submerged_breath") {
-            if situation != pcgen_core::environment::EnduranceSituation::HoldBreath
-                || f.get("ambient_temperature_f")
-                    .is_some_and(|value| !value.trim().is_empty())
-            {
-                return Err("Underwater breath holding uses the Hold breath Constitution check, separately from temperature exposure or suffocation-damage saves".into());
-            }
-            let endurance = f
-                .get("external_endurance")
-                .map(|value| {
-                    serde_json::from_value(serde_json::Value::String(value.clone()))
-                        .map_err(|_| "Invalid external Endurance treatment")
+    match value(f, "op")? {
+        "environmental_check" => execute_environmental_check(e, d, f),
+        "rest_armor_fatigue" => e.recover_armor_sleep_fatigue(d, number(f, "rest_seconds")?),
+        "sleep_armor" => e.resolve_sleep_in_current_armor(d),
+        "hard_ground_fall" => {
+            let dice = value(f, "fall_dice")?
+                .split_whitespace()
+                .map(|s| {
+                    s.parse::<u32>()
+                        .map_err(|_| "Each fall die must be a number")
                 })
-                .transpose()?;
-            return e.resolve_submerged_breath_check(
+                .collect::<Result<Vec<_>, _>>()?;
+            e.resolve_accidental_hard_surface_fall(
                 d,
-                f.get("exposure_target")
-                    .map(String::as_str)
-                    .unwrap_or("self"),
-                roll("die")?,
-                roll("difficulty")?,
-                endurance,
-                f.get("exposure_source").map(String::as_str).unwrap_or(""),
-            );
+                number(f, "fall_feet")?,
+                f.contains_key("fall_wall"),
+                &dice,
+                parse_optional_roll(f, "fall_massive")?,
+            )
         }
-        if let Some(temperature) = f
-            .get("ambient_temperature_f")
-            .filter(|value| !value.trim().is_empty())
-        {
-            if situation != pcgen_core::environment::EnduranceSituation::HeatOrColdNonlethal {
-                return Err("Ambient temperature applies only to ordinary heat/cold exposure, not another environmental check".into());
-            }
-            let target = f
-                .get("exposure_target")
-                .map(String::as_str)
-                .unwrap_or("self");
-            let endurance = f
-                .get("external_endurance")
-                .filter(|value| !value.is_empty())
-                .map(|value| {
-                    serde_json::from_value(serde_json::Value::String(value.clone()))
-                        .map_err(|_| "Invalid external Endurance treatment")
-                })
-                .transpose()?;
-            return e.resolve_ambient_temperature_exposure_on(
-                d,
-                target,
-                temperature
-                    .parse()
-                    .map_err(|_| "Invalid ambient Fahrenheit temperature")?,
-                roll("die")?,
-                roll("difficulty")?,
-                endurance,
-                f.get("exposure_source").map(String::as_str).unwrap_or(""),
-            );
+        "damage_concentration" => {
+            e.resolve_damage_concentration(d, value(f, "check")?, number(f, "roll")?)
         }
-        return e.resolve_actual_environmental_check(
-            d,
-            &pcgen_core::environment::EnvironmentalCheckRequest {
-                situation,
-                die: number(f, "die")?,
-                difficulty: number(f, "difficulty")?,
-            },
-            value(f, "exposure_source")?,
-        );
-    }
-    if value(f, "op")? == "rest_armor_fatigue" {
-        return e.recover_armor_sleep_fatigue(d, number(f, "rest_seconds")?);
-    }
-    if value(f, "op")? == "sleep_armor" {
-        return e.resolve_sleep_in_current_armor(d);
-    }
-    if value(f, "op")? == "hard_ground_fall" {
-        let dice = value(f, "fall_dice")?
-            .split_whitespace()
-            .map(|s| {
-                s.parse::<u32>()
-                    .map_err(|_| "Each fall die must be a number")
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        return e.resolve_accidental_hard_surface_fall(
-            d,
-            number(f, "fall_feet")?,
-            f.contains_key("fall_wall"),
-            &dice,
-            roll("fall_massive")?,
-        );
-    }
-    if value(f, "op")? == "damage_concentration" {
-        return e.resolve_damage_concentration(d, value(f, "check")?, number(f, "roll")?);
-    }
-    if value(f, "op")? == "dying_turn" {
-        return e.dying_turn(d, value(f, "target")?, number(f, "percentile")?);
-    }
-    if value(f, "op")? == "advance_effect" {
-        return e.advance_damage_effect(d, value(f, "casting")?, f.contains_key("end"));
-    }
-    if value(f, "op")? == "save_health" {
-        let mut p = Protections::default();
-        for (key, energy) in energies() {
-            p.resistance.insert(energy, number(f, key)?);
-            if f.contains_key(&format!("immune_{key}")) {
-                p.immunity.push(energy);
-            }
-        }
-        p.evasion = match value(f, "evade")? {
-            "none" => Evasion::None,
-            "evasion" => Evasion::Evasion,
-            "improved" => Evasion::Improved,
-            _ => return Err("Invalid evasion".into()),
-        };
-        p.armor_blocks_evasion = f.contains_key("armor_blocks");
-        p.helpless = f.contains_key("helpless");
-        p.bound_or_squeezing = f.contains_key("bound");
-        p.spell_immunity = f.contains_key("spell_immunity");
-        return e.save_encounter_health(
-            d,
-            value(f, "target")?,
-            HitPoints {
-                maximum: i64::from(signed("maximum")?),
-                current: i64::from(signed("current")?),
-                temporary: i64::from(signed("temporary")?),
-                stable: f.contains_key("stable"),
-            },
-            p,
-        );
-    }
-    if value(f, "op")? == "save_defenses" {
-        e.save_spell_defenses(
+        "dying_turn" => e.dying_turn(d, value(f, "target")?, number(f, "percentile")?),
+        "advance_effect" => e.advance_damage_effect(d, value(f, "casting")?, f.contains_key("end")),
+        "save_health" => execute_save_health(e, d, f),
+        "save_defenses" => e.save_spell_defenses(
             d,
             value(f, "target")?,
             SpellDefenses {
-                fortitude: signed("fortitude")?,
-                reflex: signed("reflex")?,
-                will: signed("will")?,
+                fortitude: parse_signed(f, "fortitude")?,
+                reflex: parse_signed(f, "reflex")?,
+                will: parse_signed(f, "will")?,
                 spell_resistance: number(f, "sr")?,
             },
-        )
-    } else {
-        let damage = value(f, "damage")?;
-        e.resolve_spell_defenses(
-            d,
-            value(f, "casting")?,
-            &DefenseRequest {
-                absorb: if f.contains_key("absorb") {
-                    Some(pcgen_core::spelltheft::AbsorbSpellRequest {
-                        spell_level: roll("absorb_level")?
-                            .ok_or("Actual absorbed spell level required")?,
-                        targeted_not_area: f.contains_key("absorb_targeted"),
-                        arcane: f.contains_key("absorb_arcane"),
-                        die: roll("absorb_die")?.ok_or("Absorption d20 required")?,
-                        discard: f
-                            .get("absorb_discard")
-                            .map(String::as_str)
-                            .unwrap_or("")
-                            .lines()
-                            .map(str::trim)
-                            .filter(|id| !id.is_empty())
-                            .map(str::to_owned)
-                            .collect(),
-                    })
-                } else {
-                    None
-                },
-                trap: f.contains_key("trap"),
-                effect_roll: roll("effect")?,
-                dispel_rolls: f
-                    .iter()
-                    .filter_map(|(k, v)| {
-                        k.strip_prefix("dispel_")
-                            .filter(|_| !v.is_empty())
-                            .map(|id| (id.to_owned(), v))
-                    })
-                    .map(|(id, v)| {
-                        v.parse()
-                            .map(|n| (id, n))
-                            .map_err(|_| "Invalid dispel roll")
-                    })
-                    .collect::<Result<_, _>>()?,
-                destination: if value(f, "destination_x")?.is_empty()
-                    && value(f, "destination_y")?.is_empty()
-                {
-                    None
-                } else {
-                    Some((signed("destination_x")?, signed("destination_y")?))
-                },
-                destination_path: match f.get("destination_path").map(String::as_str) {
-                    Some("clear") => Some(TargetPath::Clear),
-                    Some("transparent") => Some(TargetPath::TransparentSolid),
-                    _ => None,
-                },
-                target: value(f, "target")?.into(),
-                massive_roll: roll("massive")?,
-                sr_roll: roll("sr_roll")?,
-                save_roll: roll("save_roll")?,
-                waive_save: f.contains_key("waive"),
-                sr_lowered: f.contains_key("lowered"),
-                damage_roll: if damage.is_empty() {
-                    None
-                } else {
-                    Some(damage.parse().map_err(|_| "Invalid damage")?)
-                },
-            },
-        )
+        ),
+        _ => execute_resolve_spell_defenses(e, d, f),
     }
 }
 

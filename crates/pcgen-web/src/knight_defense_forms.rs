@@ -418,25 +418,13 @@ fn render_vigilant(ui: &mut FormCtx, d: &CharacterDraft) {
     }));
 }
 
-pub(super) fn execute(
+fn execute_rally_and_loyalty(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
+    op: &str,
 ) -> Result<PlayResult, String> {
-    let query = |success: bool, facts: Vec<String>| {
-        Ok(PlayResult {
-            state: d.class_play.clone(),
-            success,
-            facts,
-        })
-    };
-    match value(f, "op")? {
-        "knight_code_violation" => e.record_knight_code_violation(
-            d,
-            value(f, "event_id")?,
-            serde_json::from_value(serde_json::Value::String(value(f, "reason")?.into()))
-                .map_err(|_| "Invalid code violation")?,
-        ),
+    match op {
         "knight_loyalty_lucky" => e.queue_loyalty_lucky(
             d,
             value(f, "effect_id")?,
@@ -489,7 +477,7 @@ pub(super) fn execute(
         "knight_loyalty_native" | "knight_loyalty_external" => e.bond_of_loyalty(
             d,
             value(f, "effect_id")?,
-            value(f, "op")? == "knight_loyalty_native",
+            op == "knight_loyalty_native",
             number(f, "roll")?,
         ),
         "knight_loyalty_record" => {
@@ -514,6 +502,24 @@ pub(super) fn execute(
                 f.contains_key("ongoing_mind_affecting"),
             )
         }
+        _ => Err("Unknown Knight defense operation".into()),
+    }
+}
+
+fn execute_knight_movement_and_tumble(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+    op: &str,
+) -> Result<PlayResult, String> {
+    let query = |success: bool, facts: Vec<String>| {
+        Ok(PlayResult {
+            state: d.class_play.clone(),
+            success,
+            facts,
+        })
+    };
+    match op {
         "knight_land_movement_clear" => e.clear_land_movement(d),
         "knight_land_movement" => {
             let optional = |key: &str| -> Result<Option<u32>, String> {
@@ -592,15 +598,17 @@ pub(super) fn execute(
                     .map_err(|error| format!("Invalid original path plan: {error}"))?;
             e.plan_knight_mixed_path(
                 d,
-                value(f, "event")?,
-                value(f, "opponent")?,
-                value(f, "turn_id")?,
-                &steps,
-                parse_tumble_speed(f)?,
-                parse_tumble_task(f)?,
-                f.contains_key("start_threatened"),
-                value(f, "source")?,
-                f.contains_key("before_roll"),
+                pcgen_engine::knight_defense::KnightMixedPathPlanRequest {
+                    event: value(f, "event")?,
+                    opponent: value(f, "opponent")?,
+                    turn_id: value(f, "turn_id")?,
+                    steps: &steps,
+                    speed: parse_tumble_speed(f)?,
+                    task: parse_tumble_task(f)?,
+                    start_threatened: f.contains_key("start_threatened"),
+                    source: value(f, "source")?,
+                    before_roll: f.contains_key("before_roll"),
+                },
             )
         }
         "knight_land_path" => {
@@ -609,14 +617,16 @@ pub(super) fn execute(
                     .map_err(|error| format!("Invalid actual land route: {error}"))?;
             e.move_knight_foe_path(
                 d,
-                value(f, "opponent")?,
-                value(f, "turn_id")?,
-                value(f, "event")?,
-                &steps,
-                value(f, "source")?,
-                f.contains_key("move_available"),
-                f.contains_key("ordinary_land"),
-                f.contains_key("opportunities_resolved"),
+                pcgen_engine::knight_defense::KnightFoePathRequest {
+                    opponent: value(f, "opponent")?,
+                    turn_id: value(f, "turn_id")?,
+                    event: value(f, "event")?,
+                    steps: &steps,
+                    source: value(f, "source")?,
+                    move_available: f.contains_key("move_available"),
+                    ordinary_land: f.contains_key("ordinary_land"),
+                    opportunities_resolved: f.contains_key("opportunities_resolved"),
+                },
             )
         }
         "knight_vigilant" => {
@@ -643,22 +653,49 @@ pub(super) fn execute(
             };
             e.resolve_knight_tumble_for_task(
                 d,
-                value(f, "event")?,
-                value(f, "opponent")?,
-                value(f, "turn_id")?,
-                number(f, "base_dc")?,
-                roll,
-                bonus,
-                value(f, "ranks")?
-                    .parse()
-                    .map_err(|_| "Invalid actual Tumble ranks")?,
-                value(f, "source")?,
-                f.contains_key("actual_context"),
+                pcgen_engine::knight_defense::KnightTumbleRequest {
+                    event: value(f, "event")?,
+                    opponent: value(f, "opponent")?,
+                    turn_id: value(f, "turn_id")?,
+                    base_dc: number(f, "base_dc")?,
+                    die: roll,
+                    modifier: bonus,
+                    ranks: value(f, "ranks")?
+                        .parse()
+                        .map_err(|_| "Invalid actual Tumble ranks")?,
+                    source: value(f, "source")?,
+                    actual_context: f.contains_key("actual_context"),
+                },
                 speed,
                 task,
             )
         }
         _ => Err("Unknown Knight defense operation".into()),
+    }
+}
+
+pub(super) fn execute(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let op = value(f, "op")?;
+    match op {
+        "knight_code_violation" => e.record_knight_code_violation(
+            d,
+            value(f, "event_id")?,
+            serde_json::from_value(serde_json::Value::String(value(f, "reason")?.into()))
+                .map_err(|_| "Invalid code violation")?,
+        ),
+        "knight_loyalty_lucky"
+        | "knight_rally_retry"
+        | "knight_rally_presence"
+        | "knight_rally_record"
+        | "knight_call_battle"
+        | "knight_loyalty_native"
+        | "knight_loyalty_external"
+        | "knight_loyalty_record" => execute_rally_and_loyalty(e, d, f, op),
+        _ => execute_knight_movement_and_tumble(e, d, f, op),
     }
 }
 

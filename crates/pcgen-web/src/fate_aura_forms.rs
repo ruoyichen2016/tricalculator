@@ -1,79 +1,99 @@
 //! Complete Psionic p.12: a recipient's one chosen d20 per campaign day.
-use super::forms::{begin, checked, input, value};
-use super::ui::escape;
+use super::{
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
+    forms::value,
+};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
+
+const FATE_ROLL_KINDS: &[(&str, &str)] = &[
+    ("melee_attack", "Self melee attack"),
+    ("melee_confirmation", "Self melee critical confirmation"),
+    ("spell_save", "Recipient spell saving throw"),
+    ("psionic_focus", "Self Concentration to gain psionic focus"),
+    ("bardic_knowledge", "Self Bardic Knowledge"),
+    (
+        "initiative",
+        "Self initiative (subject is the new event ID)",
+    ),
+    (
+        "performance_concentration",
+        "Self Concentration to maintain a performance",
+    ),
+];
 
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Divine Mind") == 0 && d.class_play.psionics.fate_aura_uses.is_empty() {
         return;
     }
-    out.push_str("<details><summary>Fate psychic aura: one selected d20 per creature per day</summary><p>Complete Psionic p.12. The active aura supplies +2 insight, increasing at Divine Mind levels 5, 10 and 15 to a maximum +5. Each recipient chooses one supported actual d20 per campaign day. Resting or reactivating the aura does not renew that creature's use. A stronger competing insight bonus can reduce the applied increase to zero while the chosen use is still spent.</p>");
-    if let Some(day) = d.class_play.psionics.fate_aura_days.last() {
-        out.push_str(&format!(
-            "<p>Current campaign day: {}, recorded at second {}. {}</p>",
-            escape(&day.id),
-            day.seconds,
-            escape(&day.source)
-        ));
-    }
-    begin(out, id, d.class_play.revision, "fate_campaign_day");
-    input(
-        out,
-        "Actual current campaign calendar day ID",
-        "day",
-        "",
-        "text",
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.details_intro(
+        "Fate psychic aura: one selected d20 per creature per day",
+        "Complete Psionic p.12. The active aura supplies +2 insight, increasing at Divine Mind levels 5, 10 and 15 to a maximum +5. Each recipient chooses one supported actual d20 per campaign day. Resting or reactivating the aura does not renew that creature's use. A stronger competing insight bonus can reduce the applied increase to zero while the chosen use is still spent.",
+        |ui| {
+            if let Some(day) = d.class_play.psionics.fate_aura_days.last() {
+                ui.p(format!(
+                    "Current campaign day: {}, recorded at second {}. {}",
+                    day.id, day.seconds, day.source
+                ));
+            }
+            ui.form_defs(
+                "fate_campaign_day",
+                "Record campaign day",
+                &[
+                    F::Text("Actual current campaign calendar day ID", "day"),
+                    F::Text("Calendar boundary evidence", "source"),
+                    F::Check(
+                        "This is the initial actual calendar day or an actual later day boundary",
+                        "actual_new_day",
+                    ),
+                ],
+            );
+            ui.form(
+                FormSpec::new("fate_aura_queue", "Declare Fate for this roll")
+                    .defs(&[
+                        F::TextVal("Aura recipient actor ID", "recipient", "self"),
+                        F::Sel("Chosen native d20", "roll", FATE_ROLL_KINDS),
+                        F::Text(
+                            "Subject: melee target actor, casting ID for save, Concentration for focus, Performance Concentration for a song, or lore-check event ID",
+                            "subject",
+                        ),
+                        F::Num(
+                            "Insight: included component for a save, or other applicable bonus for Bardic Knowledge; enter 0 if none and leave blank for melee/Concentration",
+                            "included_insight",
+                        ),
+                        F::Text("Actual choice and save-component source", "source"),
+                    ])
+                    .footer("The declaration applies to the next matching actual roll at this scene time. Attack and confirmation are separate d20s. Saves bind to the current casting event and registered defenses. Other d20 consumers and selected-die combinations with rerolls need further integration."),
+            );
+            for (recipient, pending) in &d.class_play.psionics.fate_aura_pending {
+                ui.p(format!(
+                    "Pending {recipient}: {:?} involving {}, day {}, second {}. {}",
+                    pending.roll, pending.subject, pending.day, pending.seconds, pending.source
+                ));
+                ui.form(
+                    FormSpec::new("fate_aura_cancel", "Cancel unused Fate choice")
+                        .hidden("recipient", recipient)
+                        .defs(&[F::Text("Reason for cancelling the unused choice", "source")]),
+                );
+            }
+            ui.status_items(d.class_play.psionics.fate_aura_uses.iter().map(|used| {
+                format!(
+                    "{}: {} used {:?} on d20 {}, insight +{}, competing +{}, applied +{}, event {} at second {}. {}",
+                    used.day,
+                    used.recipient,
+                    used.roll,
+                    used.die,
+                    used.bonus,
+                    used.included_insight,
+                    used.applied,
+                    used.event,
+                    used.seconds,
+                    used.source
+                )
+            }));
+        },
     );
-    input(out, "Calendar boundary evidence", "source", "", "text");
-    checked(
-        out,
-        "This is the initial actual calendar day or an actual later day boundary",
-        "actual_new_day",
-        false,
-    );
-    out.push_str("<button>Record campaign day</button></form>");
-    begin(out, id, d.class_play.revision, "fate_aura_queue");
-    input(out, "Aura recipient actor ID", "recipient", "self", "text");
-    out.push_str("<label>Chosen native d20<select name=roll><option value=melee_attack>Self melee attack</option><option value=melee_confirmation>Self melee critical confirmation</option><option value=spell_save>Recipient spell saving throw</option><option value=psionic_focus>Self Concentration to gain psionic focus</option><option value=bardic_knowledge>Self Bardic Knowledge</option><option value=initiative>Self initiative (subject is the new event ID)</option><option value=performance_concentration>Self Concentration to maintain a performance</option></select></label>");
-    input(out,"Subject: melee target actor, casting ID for save, Concentration for focus, Performance Concentration for a song, or lore-check event ID","subject","","text");
-    input(out,"Insight: included component for a save, or other applicable bonus for Bardic Knowledge; enter 0 if none and leave blank for melee/Concentration","included_insight","","number");
-    input(
-        out,
-        "Actual choice and save-component source",
-        "source",
-        "",
-        "text",
-    );
-    out.push_str("<p>The declaration applies to the next matching actual roll at this scene time. Attack and confirmation are separate d20s. Saves bind to the current casting event and registered defenses. Other d20 consumers and selected-die combinations with rerolls need further integration.</p><button>Declare Fate for this roll</button></form>");
-    for (recipient, pending) in &d.class_play.psionics.fate_aura_pending {
-        out.push_str(&format!(
-            "<p>Pending {}: {:?} involving {}, day {}, second {}. {}</p>",
-            escape(recipient),
-            pending.roll,
-            escape(&pending.subject),
-            escape(&pending.day),
-            pending.seconds,
-            escape(&pending.source)
-        ));
-        begin(out, id, d.class_play.revision, "fate_aura_cancel");
-        out.push_str(&format!(
-            "<input type=hidden name=recipient value=\"{}\">",
-            escape(recipient)
-        ));
-        input(
-            out,
-            "Reason for cancelling the unused choice",
-            "source",
-            "",
-            "text",
-        );
-        out.push_str("<button>Cancel unused Fate choice</button></form>");
-    }
-    for used in &d.class_play.psionics.fate_aura_uses {
-        out.push_str(&format!("<p>{}: {} used {:?} on d20 {}, insight +{}, competing +{}, applied +{}, event {} at second {}. {}</p>",escape(&used.day),escape(&used.recipient),used.roll,used.die,used.bonus,used.included_insight,used.applied,escape(&used.event),used.seconds,escape(&used.source)));
-    }
-    out.push_str("</details>");
 }
 
 pub(super) fn execute(

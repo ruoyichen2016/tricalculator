@@ -1,82 +1,65 @@
 //! Native learned class powers: explicit ownership, finite PP and real effects.
-use super::forms::{begin, checked, input, number, value};
-use super::ui::escape;
+use super::{
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption},
+    forms::{number, value},
+};
 use pcgen_core::native_powers::*;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
-fn check_fields(out: &mut String, key: &str, label: &str) {
-    input(
-        out,
-        &format!("{label}: Concentration d20 (blank if not applicable)"),
-        &format!("{key}_die"),
-        "",
-        "number",
-    );
-    checked(
-        out,
-        &format!("{label}: expend actual psionic focus instead of rolling"),
-        &format!("{key}_focus"),
-        false,
-    );
+const NATIVE_POWER_OPTIONS: &[(&str, &str)] = &[
+    (
+        "offensive_precognition",
+        "Precognition, Offensive — attack insight",
+    ),
+    ("chameleon", "Chameleon — Hide enhancement"),
+    ("burst", "Burst — one-round land speed"),
+    ("force_screen", "Force Screen — Force mantle"),
+    ("vigor", "Vigor — Physical Power mantle"),
+];
+
+const CORE_CHECKS: &[(&str, &str)] = &[
+    ("defensive", "Manifest defensively"),
+    ("grappled", "Grappled or pinned"),
+    ("entangled", "Entangled"),
+    ("display", "Omit the power's display"),
+];
+
+const DISTRACTION_CHECKS: &[(&str, &str)] = &[
+    ("vigorous", "Vigorous motion"),
+    ("violent", "Violent motion"),
+    ("extraordinary", "Extraordinary motion"),
+    ("wind_rain", "Blinding wind and rain"),
+    ("wind_debris", "Wind-driven debris"),
+];
+
+fn check_fields<B: FieldBuilder>(builder: B, key: &str, label: &str) -> B {
+    builder
+        .number(
+            format!("{label}: Concentration d20 (blank if not applicable)"),
+            format!("{key}_die"),
+            "",
+        )
+        .check(
+            format!("{label}: expend actual psionic focus instead of rolling"),
+            format!("{key}_focus"),
+        )
 }
 
-pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    if d.level_in_class("Divine Mind") == 0
-        && d.level_in_class("Ardent") == 0
-        && d.level_in_class("Lurk") == 0
-        && d.class_play.psionics.native_power_effects.is_empty()
-    {
-        return;
-    }
-    out.push_str("<details><summary>Manifest a learned native power</summary><p>Force Screen supplies a force shield bonus; Vigor supplies temporary hit points. Choose the class that actually learned the power. That class determines the manifester level; Ardent/Divine Mind use Wisdom; Lurk uses Intelligence. Burst uses a swift action; Force Screen, Vigor and Chameleon use a standard action. Actual shared power points are spent.</p>");
-    begin(out, id, d.class_play.revision, "native_power_manifest");
-    out.push_str("<label>Manifesting class<select name=manifesting_class>");
-    if d.level_in_class("Ardent") > 0 {
-        out.push_str("<option value=ardent>Ardent</option>");
-    }
-    if d.level_in_class("Divine Mind") > 0 {
-        out.push_str("<option value=divine_mind>Divine Mind</option>");
-    }
-    if d.level_in_class("Lurk") > 0 {
-        out.push_str("<option value=lurk>Lurk</option>");
-    }
-    out.push_str("</select></label>");
-    input(
-        out,
-        "Unique actual manifestation attempt ID",
-        "attempt",
-        "",
-        "text",
-    );
-    out.push_str("<label>Power<select name=power><option value=offensive_precognition>Precognition, Offensive — attack insight</option><option value=chameleon>Chameleon — Hide enhancement</option><option value=burst>Burst — one-round land speed</option><option value=force_screen>Force Screen — Force mantle</option><option value=vigor>Vigor — Physical Power mantle</option></select></label>");
-    input(out,"Additional PP: Force Screen in multiples of 4; Vigor in multiples of 1; Burst/Chameleon zero","additional_points","0","number");
-    checked(
-        out,
-        "Offensive Precognition: spend six of the additional PP for swift manifestation",
-        "swift_augmentation",
-        false,
-    );
-    out.push_str("<p>Each required Concentration check is separate. Combat Manifestation is applied only when its conditions hold. Failure loses the action and points; failing to omit a display only restores the normal display.</p>");
-    for (key, label) in [
-        ("defensive", "Manifest defensively"),
-        ("grappled", "Grappled or pinned"),
-        ("entangled", "Entangled"),
-        ("display", "Omit the power's display"),
-    ] {
-        check_fields(out, key, label);
-    }
-    out.push_str("<details><summary>Other actual distractions during this manifestation</summary>");
-    for (key, label) in [
-        ("vigorous", "Vigorous motion"),
-        ("violent", "Violent motion"),
-        ("extraordinary", "Extraordinary motion"),
-        ("wind_rain", "Blinding wind and rain"),
-        ("wind_debris", "Wind-driven debris"),
-    ] {
-        check_fields(out, key, label);
-    }
-    out.push_str("<label>Actual injury during this manifestation<select name=injury_event><option value=\"\">No selected injury</option>");
+fn manifesting_class_options(d: &CharacterDraft) -> Vec<SelectOption> {
+    [
+        ("Ardent", "ardent"),
+        ("Divine Mind", "divine_mind"),
+        ("Lurk", "lurk"),
+    ]
+    .into_iter()
+    .filter(|(class_name, _)| d.level_in_class(class_name) > 0)
+    .map(|(class_name, val)| SelectOption::new(val, class_name))
+    .collect()
+}
+
+fn injury_event_options(d: &CharacterDraft) -> Vec<SelectOption> {
+    let mut options = vec![SelectOption::new("", "No selected injury")];
     for (index, event) in d
         .class_play
         .combat
@@ -89,110 +72,180 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
                 && event.damage > 0
         })
     {
-        out.push_str(&format!(
-            "<option value=\"{index}\">Damage {index}: {} HP; continuous {}; {}</option>",
-            event.damage,
-            event.continuous,
-            escape(&event.source)
+        options.push(SelectOption::new(
+            index.to_string(),
+            format!(
+                "Damage {index}: {} HP; continuous {}; {}",
+                event.damage, event.continuous, event.source
+            ),
         ));
     }
-    out.push_str("</select></label>");
-    check_fields(out, "injury", "Selected actual injury");
-    input(
-        out,
-        "Actual resolved nondamaging distracting casting ID",
-        "distraction_casting",
-        "",
-        "text",
+    options
+}
+
+pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
+    if d.level_in_class("Divine Mind") == 0
+        && d.level_in_class("Ardent") == 0
+        && d.level_in_class("Lurk") == 0
+        && d.class_play.psionics.native_power_effects.is_empty()
+    {
+        return;
+    }
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.details_wrap(
+        "Manifest a learned native power",
+        "Force Screen supplies a force shield bonus; Vigor supplies temporary hit points. Choose the class that actually learned the power. That class determines the manifester level; Ardent/Divine Mind use Wisdom; Lurk uses Intelligence. Burst uses a swift action; Force Screen, Vigor and Chameleon use a standard action. Actual shared power points are spent.",
+        "Currently implemented: Force Screen and Vigor. Other powers, multiple simultaneous injury inputs in this form, external emitter reactions, metapsionics, alternate ML modifiers and unresolved psionic negative-level resource loss require further implementation. The power API supports multiple distinct injury inputs.",
+        |ui| {
+            render_manifest_form(ui, d);
+            render_suppression_form(ui);
+            render_effects_and_attempts(ui, d);
+        },
     );
-    input(
-        out,
-        "That effect's resolution round",
-        "distraction_round",
-        "0",
-        "number",
+}
+
+fn render_manifest_form(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form(
+        FormSpec::new(
+            "native_power_manifest",
+            "Spend action and points; resolve the power",
+        )
+        .select(
+            "Manifesting class",
+            "manifesting_class",
+            manifesting_class_options(d),
+        )
+        .defs(&[
+            F::Text("Unique actual manifestation attempt ID", "attempt"),
+            F::Sel("Power", "power", NATIVE_POWER_OPTIONS),
+            F::NumVal(
+                "Additional PP: Force Screen in multiples of 4; Vigor in multiples of 1; Burst/Chameleon zero",
+                "additional_points",
+                "0",
+            ),
+            F::Check(
+                "Offensive Precognition: spend six of the additional PP for swift manifestation",
+                "swift_augmentation",
+            ),
+            F::Note("Each required Concentration check is separate. Combat Manifestation is applied only when its conditions hold. Failure loses the action and points; failing to omit a display only restores the normal display."),
+        ])
+        .for_each(CORE_CHECKS, |f, &(key, label)| check_fields(f, key, label))
+        .details("Other actual distractions during this manifestation", |g| {
+            let g = g
+                .for_each(DISTRACTION_CHECKS, |g, &(key, label)| {
+                    check_fields(g, key, label)
+                })
+                .select(
+                    "Actual injury during this manifestation",
+                    "injury_event",
+                    injury_event_options(d),
+                );
+            let g = check_fields(g, "injury", "Selected actual injury").defs(&[
+                F::Text(
+                    "Actual resolved nondamaging distracting casting ID",
+                    "distraction_casting",
+                ),
+                F::NumVal("That effect's resolution round", "distraction_round", "0"),
+            ]);
+            check_fields(g, "nondamaging", "Selected nondamaging effect")
+        })
+        .defs(&[
+            F::Text(
+                "Actual opportunity attacks, selected distractions and scene source",
+                "source",
+            ),
+            F::Check(
+                "Opportunity attacks and all other applicable manifestation circumstances have been resolved",
+                "actual_context",
+            ),
+        ]),
     );
-    check_fields(out, "nondamaging", "Selected nondamaging effect");
-    out.push_str("</details>");
-    input(
-        out,
-        "Actual opportunity attacks, selected distractions and scene source",
-        "source",
-        "",
-        "text",
+}
+
+fn render_suppression_form(ui: &mut FormCtx) {
+    ui.form(
+        FormSpec::new("native_power_suppression", "Record actual suppression change")
+            .defs(&[
+                F::Text("Actual psionic suppression event ID", "event"),
+                F::Text("Established suppression or ending source", "source"),
+                F::Check(
+                    "This source is starting (unchecked ends the same existing source)",
+                    "suppressed",
+                ),
+                F::Check("This suppression change actually occurred", "actual_context"),
+            ])
+            .footer("Suppression withholds benefits and remaining Vigor hit points while original durations continue. It does not create a field or restore spent hit points. Ordinary native targeted dispel can end these powers."),
     );
-    checked(out,"Opportunity attacks and all other applicable manifestation circumstances have been resolved","actual_context",false);
-    out.push_str("<button>Spend action and points; resolve the power</button></form>");
-    begin(out, id, d.class_play.revision, "native_power_suppression");
-    input(
-        out,
-        "Actual psionic suppression event ID",
-        "event",
-        "",
-        "text",
-    );
-    input(
-        out,
-        "Established suppression or ending source",
-        "source",
-        "",
-        "text",
-    );
-    checked(
-        out,
-        "This source is starting (unchecked ends the same existing source)",
-        "suppressed",
-        false,
-    );
-    checked(
-        out,
-        "This suppression change actually occurred",
-        "actual_context",
-        false,
-    );
-    out.push_str("<p>Suppression withholds benefits and remaining Vigor hit points while original durations continue. It does not create a field or restore spent hit points. Ordinary native targeted dispel can end these powers.</p><button>Record actual suppression change</button></form>");
-    let character_id = id;
-    for (id, effect) in &d.class_play.psionics.native_power_effects {
+}
+
+fn render_effects_and_attempts(ui: &mut FormCtx, d: &CharacterDraft) {
+    for (effect_id, effect) in &d.class_play.psionics.native_power_effects {
         if matches!(
             effect.power,
             NativePower::Chameleon | NativePower::OffensivePrecognition
         ) && effect.ended.is_none()
             && effect.expires > d.class_play.scene.encounter.seconds
         {
-            begin(
-                out,
-                character_id,
-                d.class_play.revision,
-                "native_power_dismiss",
+            ui.form(
+                FormSpec::new(
+                    "native_power_dismiss",
+                    "Dismiss selected power (standard action)",
+                )
+                .text("Native effect ID", "effect", effect_id)
+                .text("Actual dismissal source", "source", ""),
             );
-            input(out, "Native effect ID", "effect", id, "text");
-            input(out, "Actual dismissal source", "source", "", "text");
-            out.push_str("<button>Dismiss selected power (standard action)</button></form>");
         }
-        out.push_str(&format!("<p>{}: {} {:?}, amount {}, ML {}, expires at {}, ended {:?}, withheld temporary HP {:?}. {}</p>",escape(id),effect.class.name(),effect.power,effect.amount,effect.manifester_level,effect.expires,effect.ended.as_ref().map(|(time,reason)|(*time,escape(reason))),effect.suppressed_temporary_hp,escape(&effect.source)));
-        acquisition_history(out, effect.acquisition.as_ref());
+        ui.p(format!(
+            "{effect_id}: {} {:?}, amount {}, ML {}, expires at {}, ended {:?}, withheld temporary HP {:?}. {}",
+            effect.class.name(),
+            effect.power,
+            effect.amount,
+            effect.manifester_level,
+            effect.expires,
+            effect.ended,
+            effect.suppressed_temporary_hp,
+            effect.source
+        ));
+        acquisition_history(ui, effect.acquisition.as_ref());
         if let Some(source) = &effect.manifestation_source {
-            out.push_str(&format!("<p>Manifestation source: {}</p>", escape(source)));
+            ui.p(format!("Manifestation source: {source}"));
         }
     }
-    for (id, attempt) in &d.class_play.psionics.native_power_attempts {
-        out.push_str(&format!("<p>Attempt {}: {} {:?}, manifested {}, paid {} PP, reserve {} → {}, ML {}, Wisdom {}, DC {}, effect {:?}. {}</p>",escape(id),attempt.class.name(),attempt.request.power,attempt.manifested,attempt.cost,attempt.reserve_before,attempt.reserve_after,attempt.manifester_level,attempt.wisdom,attempt.save_dc,attempt.effect.as_ref().map(|id|escape(id)),escape(&attempt.request.source)));
-        acquisition_history(out, attempt.acquisition.as_ref());
+    for (attempt_id, attempt) in &d.class_play.psionics.native_power_attempts {
+        ui.p(format!(
+            "Attempt {attempt_id}: {} {:?}, manifested {}, paid {} PP, reserve {} → {}, ML {}, Wisdom {}, DC {}, effect {:?}. {}",
+            attempt.class.name(),
+            attempt.request.power,
+            attempt.manifested,
+            attempt.cost,
+            attempt.reserve_before,
+            attempt.reserve_after,
+            attempt.manifester_level,
+            attempt.wisdom,
+            attempt.save_dc,
+            attempt.effect,
+            attempt.request.source
+        ));
+        acquisition_history(ui, attempt.acquisition.as_ref());
     }
-    out.push_str("<p>Currently implemented: Force Screen and Vigor. Other powers, multiple simultaneous injury inputs in this form, external emitter reactions, metapsionics, alternate ML modifiers and unresolved psionic negative-level resource loss require further implementation. The power API supports multiple distinct injury inputs.</p></details>");
 }
 
-fn acquisition_history(out: &mut String, acquisition: Option<&NativePowerAcquisition>) {
+fn acquisition_history(ui: &mut FormCtx, acquisition: Option<&NativePowerAcquisition>) {
     if let Some(record) = acquisition {
-        out.push_str(&format!("<p>Learned from {} in slot {}, at class level {} / character level {}. Acquisition: {}. Mantle: {}.</p>",escape(&record.mantle),record.learned_slot,record.acquisition_class_level,record.character_level,escape(&record.source),escape(&record.mantle_source)));
+        ui.p(format!(
+            "Learned from {} in slot {}, at class level {} / character level {}. Acquisition: {}. Mantle: {}.",
+            record.mantle,
+            record.learned_slot,
+            record.acquisition_class_level,
+            record.character_level,
+            record.source,
+            record.mantle_source
+        ));
         if let Some(source) = &record.learning_source {
-            out.push_str(&format!(
-                "<p>Learning-level evidence: {}</p>",
-                escape(source)
-            ));
+            ui.p(format!("Learning-level evidence: {source}"));
         }
     } else {
-        out.push_str("<p>Legacy Divine Mind record: acquisition evidence was not stored with this earlier outcome.</p>");
+        ui.p("Legacy Divine Mind record: acquisition evidence was not stored with this earlier outcome.");
     }
 }
 

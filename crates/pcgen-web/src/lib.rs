@@ -77,44 +77,36 @@ pub fn app_with_warmup(config: WebConfig) -> Router {
     build_router(config, true)
 }
 
-fn build_router(config: WebConfig, warmup: bool) -> Router {
-    let repository = CharacterRepository::new(config.characters_root.clone());
-    let pack_cache = Arc::new(rules::RuleStore::default());
-    if warmup {
-        let mut candidates = vec![
-            config.data_root.join(DEFAULT_RULE_PROFILE_REL),
-            config.cohort_root.join(DEFAULT_RULE_PROFILE_REL),
-            config
-                .data_root
-                .join("data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc"),
-            config.data_root.join("data/_all_35e3e.pcc"),
-        ];
-        let mut seen = Vec::new();
-        candidates.retain(|path| {
-            let key = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
-            if seen.contains(&key) {
-                false
-            } else {
-                seen.push(key);
-                true
+fn spawn_warmup_tasks(config: &WebConfig, pack_cache: &Arc<rules::RuleStore>) {
+    let mut candidates = vec![
+        config.data_root.join(DEFAULT_RULE_PROFILE_REL),
+        config.cohort_root.join(DEFAULT_RULE_PROFILE_REL),
+        config
+            .data_root
+            .join("data/35e/wizards_of_the_coast/rsrd/basics/_rsrd_basics.pcc"),
+        config.data_root.join("data/_all_35e3e.pcc"),
+    ];
+    let mut seen = Vec::new();
+    candidates.retain(|path| {
+        let key = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+        if seen.contains(&key) {
+            false
+        } else {
+            seen.push(key);
+            true
+        }
+    });
+    for candidate in candidates {
+        let store = pack_cache.clone();
+        tokio::task::spawn_blocking(move || {
+            if candidate.exists() {
+                let _ = store.load(&candidate);
             }
         });
-        for candidate in candidates {
-            let store = pack_cache.clone();
-            tokio::task::spawn_blocking(move || {
-                if candidate.exists() {
-                    let _ = store.load(&candidate);
-                }
-            });
-        }
     }
-    let state = AppState {
-        config: Arc::new(config),
-        repository,
-        mutation_lock: Arc::new(tokio::sync::Mutex::new(())),
-        pack_cache,
-        flash: Arc::new(flash::FlashStore::default()),
-    };
+}
+
+fn asset_routes() -> Router<AppState> {
     Router::new()
         .route(
             "/assets/workbench.css",
@@ -164,7 +156,17 @@ fn build_router(config: WebConfig, warmup: bool) -> Router {
                 )
             }),
         )
+}
+
+fn html_routes() -> Router<AppState> {
+    Router::new()
         .route("/", get(character_page::page))
+        .route("/undo", post(character_page::undo_form))
+        .route("/redo", post(character_page::redo_form))
+        .route(
+            "/history/restore",
+            post(character_page::restore_history_form),
+        )
         .route("/workbench", get(workbench::page))
         .route("/editor", get(editor::page).post(editor::save))
         .route("/build", get(build_forms::page).post(build_forms::save))
@@ -192,10 +194,17 @@ fn build_router(config: WebConfig, warmup: bool) -> Router {
         .route("/workbench/quiescent", post(workbench::quiescent))
         .route("/workbench/school", post(workbench::school))
         .route("/workbench/metamagic", post(workbench::metamagic))
+}
+
+fn api_routes() -> Router<AppState> {
+    Router::new()
         .route("/api/health", get(api::health))
         .route("/api/curated", get(api::curated::curated))
         .route("/api/recalculate", post(api::curated::recalculate))
-        .route("/api/export", post(api::curated::export))
+        .route(
+            "/api/export",
+            get(api::curated::export_download).post(api::curated::export),
+        )
         .route("/api/pack-options", get(api::options::pack_options))
         .route(
             "/api/options/spells",
@@ -261,11 +270,40 @@ fn build_router(config: WebConfig, warmup: bool) -> Router {
             "/api/characters/{id}/history/{index}/restore",
             post(api::characters::restore_character_version),
         )
+}
+
+fn build_router(config: WebConfig, warmup: bool) -> Router {
+    let repository = CharacterRepository::new(config.characters_root.clone());
+    let pack_cache = Arc::new(rules::RuleStore::default());
+    if warmup {
+        spawn_warmup_tasks(&config, &pack_cache);
+    }
+    let state = AppState {
+        config: Arc::new(config),
+        repository,
+        mutation_lock: Arc::new(tokio::sync::Mutex::new(())),
+        pack_cache,
+        flash: Arc::new(flash::FlashStore::default()),
+    };
+    asset_routes()
+        .merge(html_routes())
+        .merge(api_routes())
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             security::local_csrf_and_host_guard,
         ))
         .with_state(state)
+}
+
+/// Persist an updated character envelope with build projection refreshed and a
+/// revision recorded on the `.history/` undo stack.
+pub(crate) fn save_with_history(
+    repository: &CharacterRepository,
+    envelope: &NativeSaveEnvelope,
+) -> Result<(), String> {
+    let mut projected = envelope.clone();
+    projected.character.refresh_build_projection()?;
+    repository.save(&projected).map_err(|e| e.to_string())
 }
 
 pub(crate) fn cached_engine(state: &AppState, pcc_path: &Path) -> Result<Arc<Engine>, String> {

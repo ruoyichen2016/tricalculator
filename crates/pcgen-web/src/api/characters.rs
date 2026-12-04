@@ -5,7 +5,7 @@ use super::dto::{
     CreateFromRequest, LevelUpFromRequest, PreviewRequest,
 };
 use super::options::{map_create_request_classes, resolve_class_id};
-use super::{api_error, blocking_api_response};
+use super::{api_error, blocking_api_response, classify_engine_error};
 use crate::security::{
     ensure_confined_path, relativize_rule_path, resolve_path, resolve_rule_path,
 };
@@ -429,7 +429,14 @@ pub(crate) async fn level_up_character(
         .await;
         match saved {
             Ok(Ok(envelope)) => envelope,
-            Ok(Err((status, message))) => return api_error(status, message),
+            Ok(Err((status, message))) => {
+                let code = if status == StatusCode::CONFLICT {
+                    Some("stale_revision")
+                } else {
+                    None
+                };
+                return super::api_error_structured(status, message, None, code);
+            }
             Err(error) => {
                 return api_error(
                     StatusCode::INTERNAL_SERVER_ERROR,
@@ -745,39 +752,82 @@ pub(crate) struct MagicPreviewRequest {
     entry_class: Option<String>,
 }
 
+enum MagicPreviewError {
+    NotFound(String),
+    Engine(pcgen_engine::EngineError),
+    Other(StatusCode, String),
+}
+
 pub(crate) async fn magic_preview(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<String>,
     Json(request): Json<MagicPreviewRequest>,
 ) -> impl IntoResponse {
-    let joined = tokio::task::spawn_blocking(move || -> Result<serde_json::Value, String> {
-        let envelope = state.repository.load(&id).map_err(|e| e.to_string())?;
-        let pcc = envelope
-            .pcc
-            .as_deref()
-            .ok_or("Character has no rule database")?;
-        let engine = cached_engine(&state, &resolve_rule_path(&state.config, pcc))?;
-        if let Some(target) = request.entry_class {
-            serde_json::to_value(engine.class_entry(
-                &envelope.character,
-                &target,
-                Some(&request.cast),
-            )?)
-            .map_err(|e| e.to_string())
-        } else {
-            serde_json::to_value(engine.cast_preview(&envelope.character, &request.cast)?)
-                .map_err(|e| e.to_string())
-        }
-    })
-    .await;
+    let joined =
+        tokio::task::spawn_blocking(move || -> Result<serde_json::Value, MagicPreviewError> {
+            let envelope = state.repository.load(&id).map_err(|e| match e {
+                BuilderError::NotFound(_) => {
+                    MagicPreviewError::NotFound(format!("character not found: {id}"))
+                }
+                other => MagicPreviewError::Other(StatusCode::BAD_REQUEST, other.to_string()),
+            })?;
+            let pcc = envelope.pcc.as_deref().ok_or_else(|| {
+                MagicPreviewError::Other(
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "Character has no rule database".into(),
+                )
+            })?;
+            let engine = cached_engine(&state, &resolve_rule_path(&state.config, pcc))
+                .map_err(|e| MagicPreviewError::Other(StatusCode::UNPROCESSABLE_ENTITY, e))?;
+            if let Some(target) = request.entry_class {
+                let report = engine
+                    .class_entry(&envelope.character, &target, Some(&request.cast))
+                    .map_err(MagicPreviewError::Engine)?;
+                serde_json::to_value(report).map_err(|e| {
+                    MagicPreviewError::Other(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
+                })
+            } else {
+                let preview = engine
+                    .cast_preview(&envelope.character, &request.cast)
+                    .map_err(MagicPreviewError::Engine)?;
+                serde_json::to_value(preview).map_err(|e| {
+                    MagicPreviewError::Other(StatusCode::INTERNAL_SERVER_ERROR, e.to_string())
+                })
+            }
+        })
+        .await;
     match joined {
         Ok(Ok(result)) => (
             StatusCode::OK,
             Json(serde_json::json!({"available": true, "result": result})),
         )
             .into_response(),
-        Ok(Err(error)) => (
-            StatusCode::UNPROCESSABLE_ENTITY,
+        Ok(Err(MagicPreviewError::NotFound(error))) => (
+            StatusCode::NOT_FOUND,
+            Json(serde_json::json!({"available": false, "error": error, "code": "not_found"})),
+        )
+            .into_response(),
+        Ok(Err(MagicPreviewError::Engine(error))) => {
+            let (classified_status, decision_status, code) = classify_engine_error(&error);
+            let http_status = if classified_status == StatusCode::BAD_REQUEST {
+                StatusCode::UNPROCESSABLE_ENTITY
+            } else {
+                classified_status
+            };
+            (
+                http_status,
+                Json(serde_json::json!({
+                    "available": false,
+                    "error": error.to_string(),
+                    "decision_status": decision_status,
+                    "status_label": error.decision_status().label(),
+                    "code": code,
+                })),
+            )
+                .into_response()
+        }
+        Ok(Err(MagicPreviewError::Other(status, error))) => (
+            status,
             Json(serde_json::json!({"available": false, "error": error})),
         )
             .into_response(),

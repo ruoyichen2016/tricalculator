@@ -1,115 +1,124 @@
 //! English native XP-paid Favored of the Spirits rite and source events.
-use super::forms::{begin, checked, input, number, value};
+use super::{
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
+    forms::{number, value},
+};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
+
+const PROTECTION_OPERATIONS: &[(&str, &str)] = &[
+    ("dismiss", "Dismiss (standard action)"),
+    ("dispel", "Already resolved external dispel"),
+    ("suppress", "Actual suppression"),
+    ("restore", "Suppression ending"),
+];
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Spirit Shaman") < 19 && d.class_play.spirit.favored_spirit_rites.is_empty()
     {
         return;
     }
-    out.push_str("<details><summary>Favored of the Spirits — partial native execution</summary><p>Eight-hour self rite and 1,000 actual XP, with the level floor enforced. Native HP/ability-loss triggers discharge an immediate Heal before death consequences. Heal uses current Spirit Shaman class level. Exceptional bodies, mental-source restoration and complete source/timing handling remain incomplete.</p>");
-    if let Some(record) = d
-        .class_play
-        .spirit
-        .favored_spirit_rites
-        .last()
-        .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
-    {
-        out.push_str(&format!(
-            "<p>Rite began {}; ready {}; actual payment event {}.</p>",
-            record.rite.started,
-            record.rite.ready_at,
-            super::ui::escape(&record.xp_event)
-        ));
-        for (index, _) in record
-            .rite
-            .injuries
-            .iter()
-            .enumerate()
-            .filter(|(_, injury)| injury.passed.is_none())
-        {
-            begin(out, id, d.class_play.revision, "favored_spirits_injury");
-            input(
-                out,
-                "Actual pending injury index",
-                "index",
-                &index.to_string(),
-                "number",
-            );
-            input(out, "Concentration d20", "die", "", "number");
-            out.push_str("<button>Resolve actual rite injury</button></form>");
-        }
-        begin(out, id, d.class_play.revision, "favored_spirits_complete");
-        input(out, "Completion evidence", "source", "", "text");
-        checked(
-            out,
-            "Eight actual uninterrupted hours completed",
-            "uninterrupted",
-            false,
-        );
-        out.push_str("<button>Complete actual XP-paid rite</button></form>");
-        begin(out, id, d.class_play.revision, "favored_spirits_manage");
-        input(out, "Actual event", "operation", "interrupt", "hidden");
-        input(out, "Interruption evidence", "source", "", "text");
-        checked(out, "Actual interruption occurred", "actual_event", false);
-        out.push_str("<button>Interrupt rite (no XP refund)</button></form>");
-    } else if !d
-        .class_play
-        .spirit
-        .favored_spirit_protections
-        .last()
-        .is_some_and(|protection| protection.ended.is_none() && protection.trigger.is_none())
-    {
-        begin(out, id, d.class_play.revision, "favored_spirits_begin");
-        input(out, "Actual rite/activation evidence", "source", "", "text");
-        input(
-            out,
-            "Defensive Concentration d20 if used",
-            "die",
-            "",
-            "number",
-        );
-        checked(
-            out,
-            "Actual initial activation threats resolved",
-            "threats",
-            false,
-        );
-        checked(out, "SLA activation suppressed", "suppressed", false);
-        out.push_str("<button>Begin eight-hour rite (1,000 XP)</button></form>");
-    }
-    if let Some(protection) = d.class_play.spirit.favored_spirit_protections.last() {
-        out.push_str(&format!(
-            "<p>Protection created {}; suppressed {}; ended {:?}.</p>",
-            protection.created,
-            protection.suppressed,
-            protection.ended.as_ref().map(|(seconds, _)| seconds)
-        ));
-        if let Some(trigger) = &protection.trigger {
-            out.push_str(&format!(
-                "<p>Discharged at {}; Heal CL {}; HP {} to {}; zero scores {:?}; source {}.</p>",
-                trigger.seconds,
-                trigger.caster_level,
-                trigger.hp_before,
-                trigger.hp_after,
-                trigger.zero_scores,
-                super::ui::escape(&trigger.source)
-            ));
-        } else if protection.ended.is_none() {
-            begin(out, id, d.class_play.revision, "favored_spirits_manage");
-            out.push_str("<label>Actual event<select name=operation><option value=dismiss>Dismiss (standard action)</option><option value=dispel>Already resolved external dispel</option><option value=suppress>Actual suppression</option><option value=restore>Suppression ending</option></select></label>");
-            input(out, "Resolved source evidence", "source", "", "text");
-            checked(
-                out,
-                "Actual source event occurs/was resolved",
-                "actual_event",
-                false,
-            );
-            out.push_str("<button>Record actual protection event</button></form>");
-        }
-    }
-    out.push_str("</details>");
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.details_intro(
+        "Favored of the Spirits — partial native execution",
+        "Eight-hour self rite and 1,000 actual XP, with the level floor enforced. Native HP/ability-loss triggers discharge an immediate Heal before death consequences. Heal uses current Spirit Shaman class level. Exceptional bodies, mental-source restoration and complete source/timing handling remain incomplete.",
+        |ui| {
+            if let Some(record) = d
+                .class_play
+                .spirit
+                .favored_spirit_rites
+                .last()
+                .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
+            {
+                ui.p(format!(
+                    "Rite began {}; ready {}; actual payment event {}.",
+                    record.rite.started, record.rite.ready_at, record.xp_event
+                ));
+                for (index, _) in record
+                    .rite
+                    .injuries
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, injury)| injury.passed.is_none())
+                {
+                    ui.form(
+                        FormSpec::new("favored_spirits_injury", "Resolve actual rite injury")
+                            .number("Actual pending injury index", "index", index.to_string())
+                            .defs(&[F::Num("Concentration d20", "die")]),
+                    );
+                }
+                ui.form_defs(
+                    "favored_spirits_complete",
+                    "Complete actual XP-paid rite",
+                    &[
+                        F::Text("Completion evidence", "source"),
+                        F::Check(
+                            "Eight actual uninterrupted hours completed",
+                            "uninterrupted",
+                        ),
+                    ],
+                );
+                ui.form(
+                    FormSpec::new("favored_spirits_manage", "Interrupt rite (no XP refund)")
+                        .hidden("operation", "interrupt")
+                        .defs(&[
+                            F::Text("Interruption evidence", "source"),
+                            F::Check("Actual interruption occurred", "actual_event"),
+                        ]),
+                );
+            } else if !d
+                .class_play
+                .spirit
+                .favored_spirit_protections
+                .last()
+                .is_some_and(|protection| {
+                    protection.ended.is_none() && protection.trigger.is_none()
+                })
+            {
+                ui.form_defs(
+                    "favored_spirits_begin",
+                    "Begin eight-hour rite (1,000 XP)",
+                    &[
+                        F::Text("Actual rite/activation evidence", "source"),
+                        F::Num("Defensive Concentration d20 if used", "die"),
+                        F::Check("Actual initial activation threats resolved", "threats"),
+                        F::Check("SLA activation suppressed", "suppressed"),
+                    ],
+                );
+            }
+            if let Some(protection) = d.class_play.spirit.favored_spirit_protections.last() {
+                ui.p(format!(
+                    "Protection created {}; suppressed {}; ended {:?}.",
+                    protection.created,
+                    protection.suppressed,
+                    protection.ended.as_ref().map(|(seconds, _)| seconds)
+                ));
+                if let Some(trigger) = &protection.trigger {
+                    ui.p(format!(
+                        "Discharged at {}; Heal CL {}; HP {} to {}; zero scores {:?}; source {}.",
+                        trigger.seconds,
+                        trigger.caster_level,
+                        trigger.hp_before,
+                        trigger.hp_after,
+                        trigger.zero_scores,
+                        trigger.source
+                    ));
+                } else if protection.ended.is_none() {
+                    ui.form_defs(
+                        "favored_spirits_manage",
+                        "Record actual protection event",
+                        &[
+                            F::Sel("Actual event", "operation", PROTECTION_OPERATIONS),
+                            F::Text("Resolved source evidence", "source"),
+                            F::Check("Actual source event occurs/was resolved", "actual_event"),
+                        ],
+                    );
+                }
+            }
+        },
+    );
 }
+
 pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,

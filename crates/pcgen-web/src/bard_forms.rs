@@ -461,311 +461,226 @@ fn render_courage(ui: &mut FormCtx, d: &CharacterDraft) {
     );
 }
 
-pub(super) fn execute(
+fn optional_u32(f: &BTreeMap<String, String>, key: &str, err: &str) -> Result<Option<u32>, String> {
+    f.get(key)
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| s.parse().map_err(|_| err.to_string()))
+        .transpose()
+}
+
+fn prefixed_u32_map(
+    f: &BTreeMap<String, String>,
+    prefix: &str,
+    err: &str,
+) -> Result<BTreeMap<String, u32>, String> {
+    f.iter()
+        .filter_map(|(k, v)| {
+            k.strip_prefix(prefix)
+                .filter(|_| !v.trim().is_empty())
+                .map(|id| (id, v))
+        })
+        .map(|(id, v)| {
+            Ok((
+                id.to_owned(),
+                v.parse::<u32>().map_err(|_| err.to_string())?,
+            ))
+        })
+        .collect()
+}
+
+fn execute_greatness_start(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
 ) -> Result<PlayResult, String> {
-    match value(f, "op")? {
-        "greatness_start" => {
-            let mut targets = BTreeMap::new();
-            for target in d.class_play.scene.actors.keys() {
-                let first = f
-                    .get(&format!("greatness_first_{target}"))
-                    .filter(|s| !s.trim().is_empty());
-                let second = f
-                    .get(&format!("greatness_second_{target}"))
-                    .filter(|s| !s.trim().is_empty());
-                if first.is_none() && second.is_none() {
-                    continue;
-                }
-                targets.insert(
-                    target.clone(),
-                    [
-                        first
-                            .ok_or("Supply both bonus Hit Dice")?
-                            .parse::<u32>()
-                            .map_err(|_| "Invalid first d10")?,
-                        second
-                            .ok_or("Supply both bonus Hit Dice")?
-                            .parse::<u32>()
-                            .map_err(|_| "Invalid second d10")?,
-                    ],
-                );
-            }
-            let roll = f
-                .get("deaf_roll")
-                .filter(|s| !s.is_empty())
-                .map(|s| s.parse::<u32>().map_err(|_| "Invalid percentile roll"))
-                .transpose()?;
-            e.start_inspire_greatness(d, &targets, roll)
+    let mut targets = BTreeMap::new();
+    for target in d.class_play.scene.actors.keys() {
+        let first = f
+            .get(&format!("greatness_first_{target}"))
+            .filter(|s| !s.trim().is_empty());
+        let second = f
+            .get(&format!("greatness_second_{target}"))
+            .filter(|s| !s.trim().is_empty());
+        if first.is_none() && second.is_none() {
+            continue;
         }
-        "greatness_stop" => e.stop_inspire_greatness(d),
-        "greatness_hearing_ended" => e.stop_hearing_greatness(d, value(f, "target")?),
-        "greatness_competence" => e.record_included_competence(
-            d,
-            value(f, "target")?,
-            value(f, "attack")?
-                .parse()
-                .map_err(|_| "Invalid attack component")?,
-            value(f, "fortitude")?
-                .parse()
-                .map_err(|_| "Invalid Fortitude component")?,
-        ),
-        "bard_concentration" => e.bard_concentration_check(
-            d,
-            value(f, "roll")?
-                .parse()
-                .map_err(|_| "Invalid Concentration die")?,
-            value(f, "difficulty")?
-                .parse()
-                .map_err(|_| "Invalid Concentration DC")?,
-            value(f, "distraction")?,
-        ),
-        "freedom_start" => {
-            let roll = f
-                .get("deaf_roll")
-                .filter(|s| !s.is_empty())
-                .map(|s| s.parse::<u32>().map_err(|_| "Invalid percentile roll"))
-                .transpose()?;
-            e.start_song_of_freedom(d, value(f, "target")?, roll)
+        targets.insert(
+            target.clone(),
+            [
+                first
+                    .ok_or("Supply both bonus Hit Dice")?
+                    .parse::<u32>()
+                    .map_err(|_| "Invalid first d10")?,
+                second
+                    .ok_or("Supply both bonus Hit Dice")?
+                    .parse::<u32>()
+                    .map_err(|_| "Invalid second d10")?,
+            ],
+        );
+    }
+    e.start_inspire_greatness(
+        d,
+        &targets,
+        optional_u32(f, "deaf_roll", "Invalid percentile roll")?,
+    )
+}
+
+fn execute_freedom_release(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let performance = d
+        .class_play
+        .bard
+        .song_of_freedom
+        .as_ref()
+        .ok_or("No Song of Freedom performance")?;
+    let mut requests = BTreeMap::new();
+    for effect in d
+        .class_play
+        .combat
+        .combat_state
+        .effects
+        .values()
+        .filter(|effect| {
+            effect.target == performance.target
+                && effect.expires > d.class_play.scene.encounter.seconds
+        })
+    {
+        let key = &effect.casting;
+        let Some(roll) = f
+            .get(&format!("freedom_roll_{key}"))
+            .filter(|s| !s.trim().is_empty())
+        else {
+            continue;
+        };
+        requests.insert(
+            key.clone(),
+            pcgen_core::bard::FreedomReleaseCheck {
+                effect_name: effect.name.clone(),
+                enchantment_transmutation_or_curse: f.contains_key(&format!("freedom_curse_{key}")),
+                caster_level: 0,
+                spell_level: 0, // Native adapter replaces this with original captured level.
+                dispellable: f.contains_key(&format!("freedom_dispellable_{key}")),
+                cursed_item: f.contains_key(&format!("freedom_item_{key}")),
+                roll: roll.parse().map_err(|_| "Invalid caster-level check die")?,
+            },
+        );
+    }
+    let suggestions = prefixed_u32_map(f, "freedom_suggestion_", "Invalid Suggestion release d20")?;
+    e.release_song_of_freedom_effects_with_suggestions(d, &requests, &suggestions)
+}
+
+fn execute_save_morale_included(
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let target = value(f, "target")?;
+    if !d.class_play.scene.actors.contains_key(target) {
+        return Err("Unknown target".into());
+    }
+    let mut amounts = BTreeMap::new();
+    for kind in ["Fortitude", "Reflex", "Will"] {
+        let amount = value(f, kind)?
+            .parse::<i32>()
+            .map_err(|_| "Invalid morale bonus")?;
+        if !(0..=100).contains(&amount) {
+            return Err("Morale component must be between 0 and 100".into());
         }
-        "freedom_maintain" => e.maintain_song_of_freedom(d, true),
-        "freedom_stop" => e.maintain_song_of_freedom(d, false),
-        "freedom_release" => {
-            let performance = d
-                .class_play
-                .bard
-                .song_of_freedom
-                .as_ref()
-                .ok_or("No Song of Freedom performance")?;
-            let mut requests = BTreeMap::new();
-            for effect in d
-                .class_play
-                .combat
-                .combat_state
-                .effects
-                .values()
-                .filter(|effect| {
-                    effect.target == performance.target
-                        && effect.expires > d.class_play.scene.encounter.seconds
-                })
-            {
-                let key = &effect.casting;
-                let Some(roll) = f
-                    .get(&format!("freedom_roll_{key}"))
-                    .filter(|s| !s.trim().is_empty())
-                else {
-                    continue;
-                };
-                requests.insert(
-                    key.clone(),
-                    pcgen_core::bard::FreedomReleaseCheck {
-                        effect_name: effect.name.clone(),
-                        enchantment_transmutation_or_curse: f
-                            .contains_key(&format!("freedom_curse_{key}")),
-                        caster_level: 0,
-                        spell_level: 0, // Native adapter replaces this with original captured level.
-                        dispellable: f.contains_key(&format!("freedom_dispellable_{key}")),
-                        cursed_item: f.contains_key(&format!("freedom_item_{key}")),
-                        roll: roll.parse().map_err(|_| "Invalid caster-level check die")?,
-                    },
-                );
-            }
-            let suggestions = f
-                .iter()
-                .filter_map(|(key, value)| {
-                    key.strip_prefix("freedom_suggestion_")
-                        .filter(|_| !value.trim().is_empty())
-                        .map(|key| (key, value))
-                })
-                .map(|(key, value)| {
-                    Ok((
-                        key.to_owned(),
-                        value
-                            .parse::<u32>()
-                            .map_err(|_| "Invalid Suggestion release d20")?,
-                    ))
-                })
-                .collect::<Result<BTreeMap<_, _>, String>>()?;
-            e.release_song_of_freedom_effects_with_suggestions(d, &requests, &suggestions)
-        }
-        "heroics_start" => {
-            let targets = d
-                .class_play
-                .scene
-                .actors
-                .keys()
-                .filter(|id| f.contains_key(&format!("listener_{id}")))
-                .cloned()
-                .collect::<Vec<_>>();
-            let roll = f
-                .get("deaf_roll")
-                .filter(|s| !s.is_empty())
-                .map(|s| s.parse::<u32>().map_err(|_| "Invalid percentile roll"))
-                .transpose()?;
-            e.start_inspire_heroics(d, &targets, roll)
-        }
-        "heroics_stop" => e.stop_inspire_heroics(d),
-        "heroics_hearing_ended" => e.stop_hearing_heroics(d, value(f, "target")?),
-        "heroics_hearing_resumed" => e.resume_hearing_heroics(d, value(f, "target")?),
-        "save_morale_included" => {
-            let target = value(f, "target")?;
-            if !d.class_play.scene.actors.contains_key(target) {
-                return Err("Unknown target".into());
-            }
-            let mut amounts = BTreeMap::new();
-            for kind in ["Fortitude", "Reflex", "Will"] {
-                let amount = value(f, kind)?
-                    .parse::<i32>()
-                    .map_err(|_| "Invalid morale bonus")?;
-                if !(0..=100).contains(&amount) {
-                    return Err("Morale component must be between 0 and 100".into());
-                }
-                amounts.insert(kind.into(), amount);
-            }
-            let mut state = d.class_play.clone();
-            state
-                .bard
-                .save_morale_included
-                .insert(target.into(), amounts);
-            state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
-            Ok(PlayResult {
-                state,
-                success: true,
-                facts: vec![
-                    "Included morale save components recorded; defense totals are unchanged."
-                        .into(),
-                ],
-            })
-        }
-        "bard_suggestion_complete" => e.complete_bard_suggestion(d, value(f, "suggestion")?),
-        "bard_suggestion_dispel" => {
-            let die = f
-                .get("dispel_die")
-                .filter(|value| !value.trim().is_empty())
-                .map(|value| value.parse().map_err(|_| "Invalid dispel-check d20"))
-                .transpose()?;
-            e.dispel_bard_suggestion(
-                d,
-                value(f, "suggestion")?,
-                value(f, "dispel_casting")?,
-                die,
-                f.contains_key("dispel_path"),
-            )
-        }
-        "bard_suggestion_suppression" => e.record_bard_suggestion_suppression(
-            d,
-            value(f, "suggestion")?,
-            value(f, "suppression_source")?,
-            f.contains_key("source_present"),
-        ),
-        "bard_suggestion_restored_sr" => e.resolve_suggestion_restored_sr(
-            d,
-            value(f, "suggestion")?,
-            f.get("penetration")
-                .filter(|value| !value.is_empty())
-                .map(|value| value.parse().map_err(|_| "Invalid penetration die"))
-                .transpose()?,
-            f.contains_key("restored"),
-        ),
-        "bard_suggestion" => {
-            let mut targets = BTreeMap::new();
-            for (key, roll) in f {
-                let Some(target) = key
-                    .strip_prefix("suggest_will_")
-                    .filter(|_| !roll.is_empty())
-                else {
-                    continue;
-                };
-                let penetration_roll = f
-                    .get(&format!("suggest_sr_{target}"))
-                    .filter(|s| !s.is_empty())
-                    .map(|s| s.parse::<u32>().map_err(|_| "Invalid penetration roll"))
-                    .transpose()?;
-                targets.insert(
-                    target.into(),
-                    pcgen_core::bard::SuggestionTarget {
-                        will_roll: roll.parse().map_err(|_| "Invalid Will roll")?,
-                        penetration_roll,
-                        understands_language: f.contains_key(&format!("suggest_language_{target}")),
-                        reasonable_save_penalty: super::forms::number(
-                            f,
-                            &format!("suggest_penalty_{target}"),
-                        )?,
-                    },
-                );
-            }
-            let lowered = targets
-                .keys()
-                .filter(|target| f.contains_key(&format!("suggest_lowered_{target}")))
-                .cloned()
-                .collect();
-            let deaf_roll = f
-                .get("suggest_deaf_roll")
-                .filter(|value| !value.trim().is_empty())
-                .map(|value| {
-                    value
-                        .parse()
-                        .map_err(|_| "Invalid Suggestion deafness percentile")
-                })
-                .transpose()?;
-            e.bard_suggestion_with_context(
-                d,
-                &pcgen_core::bard::BardSuggestionRequest {
-                    instruction: value(f, "instruction")?.into(),
-                    reasonable_and_not_obviously_harmful: f.contains_key("reasonable"),
-                    mass: f.contains_key("mass"),
-                    targets,
-                },
-                &lowered,
-                deaf_roll,
-            )
-        }
+        amounts.insert(kind.into(), amount);
+    }
+    let mut state = d.class_play.clone();
+    state
+        .bard
+        .save_morale_included
+        .insert(target.into(), amounts);
+    state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
+    Ok(PlayResult {
+        state,
+        success: true,
+        facts: vec![
+            "Included morale save components recorded; defense totals are unchanged.".into(),
+        ],
+    })
+}
+
+fn execute_bard_suggestion(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let mut targets = BTreeMap::new();
+    for (key, roll) in f {
+        let Some(target) = key
+            .strip_prefix("suggest_will_")
+            .filter(|_| !roll.is_empty())
+        else {
+            continue;
+        };
+        let penetration_roll = optional_u32(
+            f,
+            &format!("suggest_sr_{target}"),
+            "Invalid penetration roll",
+        )?;
+        targets.insert(
+            target.into(),
+            pcgen_core::bard::SuggestionTarget {
+                will_roll: roll.parse().map_err(|_| "Invalid Will roll")?,
+                penetration_roll,
+                understands_language: f.contains_key(&format!("suggest_language_{target}")),
+                reasonable_save_penalty: super::forms::number(
+                    f,
+                    &format!("suggest_penalty_{target}"),
+                )?,
+            },
+        );
+    }
+    let lowered = targets
+        .keys()
+        .filter(|target| f.contains_key(&format!("suggest_lowered_{target}")))
+        .cloned()
+        .collect();
+    let deaf_roll = optional_u32(
+        f,
+        "suggest_deaf_roll",
+        "Invalid Suggestion deafness percentile",
+    )?;
+    e.bard_suggestion_with_context(
+        d,
+        &pcgen_core::bard::BardSuggestionRequest {
+            instruction: value(f, "instruction")?.into(),
+            reasonable_and_not_obviously_harmful: f.contains_key("reasonable"),
+            mass: f.contains_key("mass"),
+            targets,
+        },
+        &lowered,
+        deaf_roll,
+    )
+}
+
+fn execute_fascinate_and_songs(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+    op: &str,
+) -> Result<PlayResult, String> {
+    match op {
         "fascinate_start" => {
-            let rolls = f
-                .iter()
-                .filter_map(|(k, v)| {
-                    k.strip_prefix("will_")
-                        .filter(|_| !v.is_empty())
-                        .map(|id| (id, v))
-                })
-                .map(|(id, v)| {
-                    Ok((
-                        id.to_owned(),
-                        v.parse::<u32>().map_err(|_| "Invalid Will roll")?,
-                    ))
-                })
-                .collect::<Result<BTreeMap<_, _>, String>>()?;
-            let penetration_rolls = f
-                .iter()
-                .filter_map(|(k, v)| {
-                    k.strip_prefix("fascinate_sr_")
-                        .filter(|_| !v.is_empty())
-                        .map(|id| (id, v))
-                })
-                .map(|(id, v)| {
-                    Ok((
-                        id.to_owned(),
-                        v.parse::<u32>().map_err(|_| "Invalid penetration roll")?,
-                    ))
-                })
-                .collect::<Result<BTreeMap<_, _>, String>>()?;
-            let deaf_roll = f
-                .get("fascinate_deaf_roll")
-                .filter(|value| !value.trim().is_empty())
-                .map(|value| {
-                    value
-                        .parse()
-                        .map_err(|_| "Invalid Fascinate deafness percentile")
-                })
-                .transpose()?;
+            let will_rolls = prefixed_u32_map(f, "will_", "Invalid Will roll")?;
+            let penetration_rolls =
+                prefixed_u32_map(f, "fascinate_sr_", "Invalid penetration roll")?;
+            let deaf_roll = optional_u32(
+                f,
+                "fascinate_deaf_roll",
+                "Invalid Fascinate deafness percentile",
+            )?;
             e.start_fascinate_with_deafness(
                 d,
                 &pcgen_core::bard::FascinateRequest {
                     perform_skill: value(f, "perform_skill")?.into(),
                     perform_roll: super::forms::number(f, "perform_roll")?,
-                    will_rolls: rolls,
+                    will_rolls,
                     penetration_rolls,
                     peaceful_and_mutually_visible: f.contains_key("peaceful"),
                 },
@@ -773,20 +688,7 @@ pub(super) fn execute(
             )
         }
         "fascinate_threat" => {
-            let rolls = f
-                .iter()
-                .filter_map(|(k, v)| {
-                    k.strip_prefix("will_")
-                        .filter(|_| !v.is_empty())
-                        .map(|id| (id, v))
-                })
-                .map(|(id, v)| {
-                    Ok((
-                        id.to_owned(),
-                        v.parse::<u32>().map_err(|_| "Invalid Will roll")?,
-                    ))
-                })
-                .collect::<Result<BTreeMap<_, _>, String>>()?;
+            let rolls = prefixed_u32_map(f, "will_", "Invalid Will roll")?;
             e.fascinate_potential_threat(
                 d,
                 value(f, "perform_skill")?,
@@ -806,15 +708,11 @@ pub(super) fn execute(
                 .keys()
                 .filter_map(|k| k.strip_prefix("listener_").map(str::to_owned))
                 .collect::<Vec<_>>();
-            let deaf_roll = f
-                .get("countersong_deaf_roll")
-                .filter(|value| !value.trim().is_empty())
-                .map(|value| {
-                    value
-                        .parse()
-                        .map_err(|_| "Invalid Countersong deafness percentile")
-                })
-                .transpose()?;
+            let deaf_roll = optional_u32(
+                f,
+                "countersong_deaf_roll",
+                "Invalid Countersong deafness percentile",
+            )?;
             e.countersong_round_with_deafness(
                 d,
                 value(f, "perform_skill")?,
@@ -825,15 +723,11 @@ pub(super) fn execute(
             )
         }
         "competence_start" => {
-            let deaf_roll = f
-                .get("competence_deaf_roll")
-                .filter(|value| !value.trim().is_empty())
-                .map(|value| {
-                    value
-                        .parse()
-                        .map_err(|_| "Invalid Inspire Competence deafness percentile")
-                })
-                .transpose()?;
+            let deaf_roll = optional_u32(
+                f,
+                "competence_deaf_roll",
+                "Invalid Inspire Competence deafness percentile",
+            )?;
             e.start_inspire_competence_with_deafness(
                 d,
                 value(f, "target")?,
@@ -875,17 +769,98 @@ pub(super) fn execute(
                 .keys()
                 .filter_map(|k| k.strip_prefix("listener_").map(str::to_owned))
                 .collect::<Vec<_>>();
-            let roll = f
-                .get("deaf_roll")
-                .filter(|s| !s.is_empty())
-                .map(|s| s.parse().map_err(|_| "Invalid percentile roll"))
-                .transpose()?;
-            e.start_inspire_courage(d, &listeners, roll)
+            e.start_inspire_courage(
+                d,
+                &listeners,
+                optional_u32(f, "deaf_roll", "Invalid percentile roll")?,
+            )
         }
         "courage_stop" => e.stop_inspire_courage(d),
         "courage_listener" => {
             e.update_courage_listener(d, value(f, "target")?, f.contains_key("hearing"))
         }
         _ => Err("Unknown performance action".into()),
+    }
+}
+
+pub(super) fn execute(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let op = value(f, "op")?;
+    match op {
+        "greatness_start" => execute_greatness_start(e, d, f),
+        "greatness_stop" => e.stop_inspire_greatness(d),
+        "greatness_hearing_ended" => e.stop_hearing_greatness(d, value(f, "target")?),
+        "greatness_competence" => e.record_included_competence(
+            d,
+            value(f, "target")?,
+            value(f, "attack")?
+                .parse()
+                .map_err(|_| "Invalid attack component")?,
+            value(f, "fortitude")?
+                .parse()
+                .map_err(|_| "Invalid Fortitude component")?,
+        ),
+        "bard_concentration" => e.bard_concentration_check(
+            d,
+            value(f, "roll")?
+                .parse()
+                .map_err(|_| "Invalid Concentration die")?,
+            value(f, "difficulty")?
+                .parse()
+                .map_err(|_| "Invalid Concentration DC")?,
+            value(f, "distraction")?,
+        ),
+        "freedom_start" => e.start_song_of_freedom(
+            d,
+            value(f, "target")?,
+            optional_u32(f, "deaf_roll", "Invalid percentile roll")?,
+        ),
+        "freedom_maintain" => e.maintain_song_of_freedom(d, true),
+        "freedom_stop" => e.maintain_song_of_freedom(d, false),
+        "freedom_release" => execute_freedom_release(e, d, f),
+        "heroics_start" => {
+            let targets = d
+                .class_play
+                .scene
+                .actors
+                .keys()
+                .filter(|id| f.contains_key(&format!("listener_{id}")))
+                .cloned()
+                .collect::<Vec<_>>();
+            e.start_inspire_heroics(
+                d,
+                &targets,
+                optional_u32(f, "deaf_roll", "Invalid percentile roll")?,
+            )
+        }
+        "heroics_stop" => e.stop_inspire_heroics(d),
+        "heroics_hearing_ended" => e.stop_hearing_heroics(d, value(f, "target")?),
+        "heroics_hearing_resumed" => e.resume_hearing_heroics(d, value(f, "target")?),
+        "save_morale_included" => execute_save_morale_included(d, f),
+        "bard_suggestion_complete" => e.complete_bard_suggestion(d, value(f, "suggestion")?),
+        "bard_suggestion_dispel" => e.dispel_bard_suggestion(
+            d,
+            value(f, "suggestion")?,
+            value(f, "dispel_casting")?,
+            optional_u32(f, "dispel_die", "Invalid dispel-check d20")?,
+            f.contains_key("dispel_path"),
+        ),
+        "bard_suggestion_suppression" => e.record_bard_suggestion_suppression(
+            d,
+            value(f, "suggestion")?,
+            value(f, "suppression_source")?,
+            f.contains_key("source_present"),
+        ),
+        "bard_suggestion_restored_sr" => e.resolve_suggestion_restored_sr(
+            d,
+            value(f, "suggestion")?,
+            optional_u32(f, "penetration", "Invalid penetration die")?,
+            f.contains_key("restored"),
+        ),
+        "bard_suggestion" => execute_bard_suggestion(e, d, f),
+        _ => execute_fascinate_and_songs(e, d, f, op),
     }
 }

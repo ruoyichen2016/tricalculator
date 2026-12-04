@@ -7,7 +7,14 @@ use pcgen_core::{
     magic::SpellRule,
     spirit_shaman::{SpiritRetrievalChoice, SpiritSlotExpenditure},
 };
-use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
+use pcgen_engine::{
+    class_play::PlayResult,
+    spirit_shaman::{
+        ChastiseSpiritsRequest, ExorciseSpiritRequest, GhostWarriorTouchRequest,
+        RecallSpiritRequest,
+    },
+    CharacterDraft, Engine,
+};
 use std::collections::BTreeMap;
 
 const FEATS: &[(&str, SpellRule)] = &[
@@ -367,12 +374,13 @@ fn render_chastise(ui: &mut FormCtx, d: &CharacterDraft) {
     );
 }
 
-pub(super) fn execute(
+fn execute_spirit_form(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
+    op: &str,
 ) -> Result<PlayResult, String> {
-    match value(f, "op")? {
+    match op {
         "spirit_form_suppression" => engine.record_spirit_form_suppression(
             d,
             f.contains_key("suppressed"),
@@ -446,6 +454,88 @@ pub(super) fn execute(
         "spirit_form_end" => {
             engine.end_spirit_form(d, value(f, "source")?, f.contains_key("actual_end"))
         }
+        _ => Err("Unknown Spirit Shaman operation".into()),
+    }
+}
+
+fn execute_spirit_chastise(
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use pcgen_engine::spirit_shaman::SpiritEvidenceKind;
+    let dice = value(f, "damage_dice")?
+        .split(',')
+        .filter(|die| !die.trim().is_empty())
+        .map(|die| {
+            die.trim()
+                .parse::<u32>()
+                .map_err(|_| "Invalid individual Chastise Spirits d6")
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut will = BTreeMap::new();
+    let mut massive = BTreeMap::new();
+    let mut additional = BTreeMap::new();
+    for (index, (target, actor)) in d.class_play.scene.actors.iter().enumerate() {
+        if actor.dead || actor.body == pcgen_core::class_play::TargetBody::Object {
+            continue;
+        }
+        let key = |suffix: &str| format!("spirit_{index}_{suffix}");
+        let optional = |suffix: &str| -> Result<Option<u32>, String> {
+            f.get(&key(suffix))
+                .filter(|v| !v.trim().is_empty())
+                .map(|v| {
+                    v.parse()
+                        .map_err(|_| format!("Invalid {suffix} d20 for {target}"))
+                })
+                .transpose()
+        };
+        if let Some(die) = optional("will")? {
+            will.insert(target.clone(), die);
+        }
+        if let Some(die) = optional("massive")? {
+            massive.insert(target.clone(), die);
+        }
+        let category = f.get(&key("category")).map(String::as_str).unwrap_or("");
+        let kind = match category {
+            "" => None,
+            "astral" => Some(SpiritEvidenceKind::AstralFormOrBody),
+            "folk" => Some(SpiritEvidenceKind::SpiritFolk),
+            "telthor" => Some(SpiritEvidenceKind::Telthor),
+            "spell" => Some(SpiritEvidenceKind::SpellCreatedSpirit),
+            _ => return Err("Unknown additional spirit category".into()),
+        };
+        if let Some(kind) = kind {
+            additional.insert(target.clone(), (kind, value(f, &key("source"))?.into()));
+        }
+    }
+    engine.chastise_spirits_with_weakening(
+        d,
+        ChastiseSpiritsRequest {
+            damage_dice: &dice,
+            will_dice: &will,
+            additional: &additional,
+            massive_dice: &massive,
+            suppressed: f.contains_key("suppressed"),
+            weaken_rounds: number(f, "weaken_rounds")?,
+        },
+    )
+}
+
+pub(super) fn execute(
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let op = value(f, "op")?;
+    match op {
+        "spirit_form_suppression"
+        | "spirit_form_move"
+        | "spirit_form_materialize"
+        | "spirit_form_spell_check"
+        | "spirit_form_touch"
+        | "spirit_form_activate"
+        | "spirit_form_end" => execute_spirit_form(engine, d, f, op),
         "spirit_affliction_origin" => engine.record_affliction_origin(
             d,
             f.contains_key("poison"),
@@ -476,14 +566,16 @@ pub(super) fn execute(
             let injuries = super::forms::activation_injuries(f, "recall_")?;
             engine.recall_spirit_with_activation(
                 d,
-                value(f, "target")?,
-                f.contains_key("soul_willing"),
-                f.contains_key("eligible"),
-                f.contains_key("suppressed"),
-                die,
-                f.contains_key("threats_resolved"),
-                f.contains_key("sr_waived"),
-                value(f, "source")?,
+                RecallSpiritRequest {
+                    target: value(f, "target")?,
+                    soul_free_willing: f.contains_key("soul_willing"),
+                    body_and_cause_eligible: f.contains_key("eligible"),
+                    suppressed: f.contains_key("suppressed"),
+                    defensive_die: die,
+                    threats_resolved: f.contains_key("threats_resolved"),
+                    sr_waived: f.contains_key("sr_waived"),
+                    source: value(f, "source")?,
+                },
                 sr_die,
                 &injuries,
             )
@@ -525,12 +617,14 @@ pub(super) fn execute(
         }
         "spirit_exorcism" => engine.exorcise_spirit(
             d,
-            value(f, "event")?,
-            value(f, "host")?,
-            number(f, "die")?,
-            f.contains_key("suppressed"),
-            f.contains_key("access"),
-            value(f, "source")?,
+            ExorciseSpiritRequest {
+                event: value(f, "event")?,
+                host: value(f, "host")?,
+                die: number(f, "die")?,
+                suppressed: f.contains_key("suppressed"),
+                access_confirmed: f.contains_key("access"),
+                source: value(f, "source")?,
+            },
         ),
         "spirit_ghost_warrior_weapon" => engine.record_ghost_warrior_weapon(
             d,
@@ -540,18 +634,20 @@ pub(super) fn execute(
         ),
         "spirit_ghost_warrior_touch" => engine.resolve_ghost_warrior_touch(
             d,
-            value(f, "event")?,
-            value(f, "attacker")?,
-            number(f, "die")?,
-            value(f, "attack_bonus")?
-                .parse()
-                .map_err(|_| "Invalid current attack bonus")?,
-            value(f, "normal_ac")?
-                .parse()
-                .map_err(|_| "Invalid current normal AC")?,
-            f.contains_key("ordinary_contact"),
-            f.contains_key("suppressed"),
-            value(f, "source")?,
+            GhostWarriorTouchRequest {
+                event: value(f, "event")?,
+                attacker: value(f, "attacker")?,
+                die: number(f, "die")?,
+                attack_bonus: value(f, "attack_bonus")?
+                    .parse()
+                    .map_err(|_| "Invalid current attack bonus")?,
+                normal_ac: value(f, "normal_ac")?
+                    .parse()
+                    .map_err(|_| "Invalid current normal AC")?,
+                ordinary_contact_confirmed: f.contains_key("ordinary_contact"),
+                suppressed: f.contains_key("suppressed"),
+                source: value(f, "source")?,
+            },
         ),
         "spirit_follow_guide" => engine.retry_follow_guide(
             d,
@@ -559,63 +655,7 @@ pub(super) fn execute(
             number(f, "die")?,
             f.contains_key("suppressed"),
         ),
-        "spirit_chastise" => {
-            use pcgen_engine::spirit_shaman::SpiritEvidenceKind;
-            let dice = value(f, "damage_dice")?
-                .split(',')
-                .filter(|die| !die.trim().is_empty())
-                .map(|die| {
-                    die.trim()
-                        .parse::<u32>()
-                        .map_err(|_| "Invalid individual Chastise Spirits d6")
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            let mut will = BTreeMap::new();
-            let mut massive = BTreeMap::new();
-            let mut additional = BTreeMap::new();
-            for (index, (target, actor)) in d.class_play.scene.actors.iter().enumerate() {
-                if actor.dead || actor.body == pcgen_core::class_play::TargetBody::Object {
-                    continue;
-                }
-                let key = |suffix: &str| format!("spirit_{index}_{suffix}");
-                let optional = |suffix: &str| -> Result<Option<u32>, String> {
-                    f.get(&key(suffix))
-                        .filter(|v| !v.trim().is_empty())
-                        .map(|v| {
-                            v.parse()
-                                .map_err(|_| format!("Invalid {suffix} d20 for {target}"))
-                        })
-                        .transpose()
-                };
-                if let Some(die) = optional("will")? {
-                    will.insert(target.clone(), die);
-                }
-                if let Some(die) = optional("massive")? {
-                    massive.insert(target.clone(), die);
-                }
-                let category = f.get(&key("category")).map(String::as_str).unwrap_or("");
-                let kind = match category {
-                    "" => None,
-                    "astral" => Some(SpiritEvidenceKind::AstralFormOrBody),
-                    "folk" => Some(SpiritEvidenceKind::SpiritFolk),
-                    "telthor" => Some(SpiritEvidenceKind::Telthor),
-                    "spell" => Some(SpiritEvidenceKind::SpellCreatedSpirit),
-                    _ => return Err("Unknown additional spirit category".into()),
-                };
-                if let Some(kind) = kind {
-                    additional.insert(target.clone(), (kind, value(f, &key("source"))?.into()));
-                }
-            }
-            engine.chastise_spirits_with_weakening(
-                d,
-                &dice,
-                &will,
-                &additional,
-                &massive,
-                f.contains_key("suppressed"),
-                number(f, "weaken_rounds")?,
-            )
-        }
+        "spirit_chastise" => execute_spirit_chastise(engine, d, f),
         "spirit_meditation_begin" => engine.begin_spirit_meditation(
             d,
             number(f, "scheduled_second")?,

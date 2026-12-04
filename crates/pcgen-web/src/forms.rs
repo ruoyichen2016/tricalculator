@@ -1,6 +1,8 @@
-//! Shared static form primitives; values are escaped at the HTML boundary.
-use super::ui::escape;
-use std::{collections::BTreeMap, fmt::Write};
+//! Shared form-parsing helpers and dynamic injury/dispel field renderers backed by [`super::form_spec`].
+
+use super::form_spec::FieldSpec;
+use std::collections::BTreeMap;
+
 pub(super) fn activation_injury_inputs(
     out: &mut String,
     d: &pcgen_engine::CharacterDraft,
@@ -21,16 +23,25 @@ pub(super) fn activation_injury_inputs(
         {
             continue;
         }
-        let _=write!(out,"<label><input type=checkbox name=\"{}use_{index}\" value=\"{}\">Hit {} actually interrupted this activation ({} damage)</label>",escape(prefix),escape(id),escape(id),hit.resolved_damage.unwrap_or(0));
-        input(
-            out,
-            "This injury's Concentration d20",
-            &format!("{prefix}die_{index}"),
-            "",
-            "number",
-        );
+        FieldSpec::Check {
+            label: format!(
+                "Hit {id} actually interrupted this activation ({} damage)",
+                hit.resolved_damage.unwrap_or(0)
+            ),
+            name: format!("{prefix}use_{index}"),
+            checked: false,
+            value: Some(id.clone()),
+        }
+        .render(out);
+        FieldSpec::Number {
+            label: "This injury's Concentration d20".into(),
+            name: format!("{prefix}die_{index}"),
+            value: String::new(),
+        }
+        .render(out);
     }
 }
+
 pub(super) fn activation_injuries(
     fields: &BTreeMap<String, String>,
     prefix: &str,
@@ -55,6 +66,7 @@ pub(super) fn activation_injuries(
     }
     Ok(result)
 }
+
 pub(super) fn native_activation_injury_inputs(
     out: &mut String,
     d: &pcgen_engine::CharacterDraft,
@@ -83,16 +95,25 @@ pub(super) fn native_activation_injury_inputs(
             continue;
         }
         let identity = format!("damage:{index}");
-        let _=write!(out,"<label><input type=checkbox name=\"{}use_{index}\" value=\"{}\">Native injury {} actually interrupted this activation: {} damage, continuous {}. {}</label>",escape(prefix),escape(&identity),escape(&identity),event.damage,event.continuous,escape(&event.source));
-        input(
-            out,
-            "This native injury's Concentration d20",
-            &format!("{prefix}die_{index}"),
-            "",
-            "number",
-        );
+        FieldSpec::Check {
+            label: format!(
+                "Native injury {identity} actually interrupted this activation: {} damage, continuous {}. {}",
+                event.damage, event.continuous, event.source
+            ),
+            name: format!("{prefix}use_{index}"),
+            checked: false,
+            value: Some(identity),
+        }
+        .render(out);
+        FieldSpec::Number {
+            label: "This native injury's Concentration d20".into(),
+            name: format!("{prefix}die_{index}"),
+            value: String::new(),
+        }
+        .render(out);
     }
 }
+
 pub(super) fn invocation_dispel_inputs(
     out: &mut String,
     d: &pcgen_engine::CharacterDraft,
@@ -117,31 +138,29 @@ pub(super) fn invocation_dispel_inputs(
             {
                 continue;
             }
-            input(
-                out,
-                &format!(
+            FieldSpec::Number {
+                label: format!(
                     "Dispel {} adaptation on {} (CL {}) d20",
                     cast.spell, effect.target, cast.caster_level
                 ),
-                &format!("{prefix}{key}"),
-                "",
-                "number",
-            );
+                name: format!("{prefix}{key}"),
+                value: String::new(),
+            }
+            .render(out);
         }
     }
     for (key, burn) in &d.class_play.combat.tactics.brimstone_burns {
         if burn.expires >= d.class_play.scene.encounter.seconds {
             if let Some(cast) = d.class_play.scene.cast_effects.get(key) {
-                input(
-                    out,
-                    &format!(
+                FieldSpec::Number {
+                    label: format!(
                         "Dispel Brimstone source {key} on {} (CL {}) d20",
                         burn.target, cast.caster_level
                     ),
-                    &format!("{prefix}{key}"),
-                    "",
-                    "number",
-                );
+                    name: format!("{prefix}{key}"),
+                    value: String::new(),
+                }
+                .render(out);
             }
         }
     }
@@ -165,76 +184,22 @@ pub(super) fn invocation_dispel_inputs(
             .get(name)
             .filter(|effect| effect.expires > d.class_play.scene.encounter.seconds)
         {
-            input(
-                out,
-                &format!("Dispel {name} on self (CL {}) d20", effect.caster_level),
-                &format!("{prefix}warlock-invocation:{name}"),
-                "",
-                "number",
-            );
+            FieldSpec::Number {
+                label: format!("Dispel {name} on self (CL {}) d20", effect.caster_level),
+                name: format!("{prefix}warlock-invocation:{name}"),
+                value: String::new(),
+            }
+            .render(out);
         }
     }
 }
-pub(super) fn input(out: &mut String, label: &str, name: &str, value: &str, kind: &str) {
-    let _ = write!(
-        out,
-        "<label>{}<input name=\"{}\" value=\"{}\" type=\"{}\"></label>",
-        escape(label),
-        escape(name),
-        escape(value),
-        escape(kind)
-    );
-}
-pub(super) fn input_list(
-    out: &mut String,
-    label: &str,
-    name: &str,
-    value: &str,
-    kind: &str,
-    list_id: &str,
-) {
-    let _ = write!(
-        out,
-        "<label>{}<input name=\"{}\" value=\"{}\" type=\"{}\" list=\"{}\"></label>",
-        escape(label),
-        escape(name),
-        escape(value),
-        escape(kind),
-        escape(list_id)
-    );
-}
-pub(super) fn datalist<'a>(out: &mut String, id: &str, items: impl IntoIterator<Item = &'a str>) {
-    let _ = write!(out, "<datalist id=\"{}\">", escape(id));
-    for item in items {
-        let _ = write!(out, "<option value=\"{}\">", escape(item));
-    }
-    out.push_str("</datalist>");
-}
-pub(super) fn check(out: &mut String, label: &str, name: &str) {
-    checked(out, label, name, false);
-}
-pub(super) fn checked(out: &mut String, label: &str, name: &str, selected: bool) {
-    let _ = write!(
-        out,
-        r#"<label class="check"><input name="{}" type="checkbox" {}>{}</label>"#,
-        escape(name),
-        if selected { "checked" } else { "" },
-        escape(label)
-    );
-}
-pub(super) fn begin(out: &mut String, id: &str, rev: u64, op: &str) {
-    let _ = write!(
-        out,
-        "<form method=\"post\" action=\"/class-play\"><input type=\"hidden\" name=\"id\" value=\"{}\"><input type=\"hidden\" name=\"revision\" value=\"{rev}\"><input type=\"hidden\" name=\"op\" value=\"{}\">",
-        escape(id),
-        escape(op)
-    );
-}
+
 pub(super) fn value<'a>(f: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str, String> {
     f.get(key)
         .map(|s| s.trim())
         .ok_or_else(|| format!("Missing {key}"))
 }
+
 pub(super) fn number(f: &BTreeMap<String, String>, key: &str) -> Result<u32, String> {
     value(f, key)?
         .parse()

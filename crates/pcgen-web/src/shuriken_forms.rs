@@ -1,200 +1,209 @@
 //! Sourced ammunition quantities; external throw records are not native attacks.
-use super::forms::{begin, checked, input, value};
-use super::ui::escape;
+use super::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec};
+use super::forms::value;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
-    out.push_str("<details><summary>Five-foot land step</summary>");
-    begin(out, id, d.class_play.revision, "five_foot_step");
-    for (label, key) in [
-        ("Unique movement event", "event"),
-        ("Adjacent destination grid x", "x"),
-        ("Adjacent destination grid y", "y"),
-        ("Actual route and terrain source", "source"),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    checked(out, "No other movement this turn", "no_other", false);
-    checked(
-        out,
-        "Ordinary unhampered land route, including visibility",
-        "unhampered",
-        false,
-    );
-    checked(out, "Destination actually clear", "clear", false);
-    out.push_str("<button>Take five-foot step (no action)</button></form></details>");
-    out.push_str("<details><summary>Source-bound attack wards on other actors</summary><p>Record an already active external Entropic Shield or Aura of Unluck. This records its remaining duration and source; it does not cast or activate an ability.</p>");
-    begin(out, id, d.class_play.revision, "attack_ward_record");
-    for (label, key) in [
-        ("Unique effect ID", "ward"),
-        ("External recipient actor", "target"),
-        ("Effect: entropic_shield or aura_of_unluck", "kind"),
-        ("Actual remaining seconds", "seconds"),
-        ("Original effect source", "source"),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    checked(
-        out,
-        "Actual effect already active on this actor",
-        "actual",
-        false,
-    );
-    out.push_str("<button>Record active ward</button></form>");
-    begin(out, id, d.class_play.revision, "attack_ward_end");
-    input(out, "Effect ID", "ward", "", "text");
-    input(
-        out,
-        "Actual ending or suppression source",
-        "source",
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    render_five_foot_step(&mut ui);
+    render_attack_wards(&mut ui, d);
+    render_shuriken_attacks(&mut ui, d);
+}
+
+fn render_five_foot_step(ui: &mut FormCtx) {
+    ui.details_form(
+        "Five-foot land step",
         "",
-        "text",
+        FormSpec::new("five_foot_step", "Take five-foot step (no action)").defs(&[
+            F::Text("Unique movement event", "event"),
+            F::Text("Adjacent destination grid x", "x"),
+            F::Text("Adjacent destination grid y", "y"),
+            F::Text("Actual route and terrain source", "source"),
+            F::Check("No other movement this turn", "no_other"),
+            F::Check(
+                "Ordinary unhampered land route, including visibility",
+                "unhampered",
+            ),
+            F::Check("Destination actually clear", "clear"),
+        ]),
     );
-    out.push_str("<button>End recorded ward</button></form>");
-    for ward in &d.class_play.combat.external_attack_wards {
-        out.push_str(&format!(
-            "<p>Ward {}: {:?} on {}, expires {}, ended {:?}; source {}.</p>",
-            escape(&ward.id),
-            ward.kind,
-            escape(&ward.target),
-            ward.expires,
-            ward.ended,
-            escape(&ward.source)
-        ));
-    }
-    out.push_str("</details>");
-    out.push_str("<details><summary>Shuriken attacks and ammunition</summary><p>Record actual quantities. A native throw resolves one standard attack and its projectile. Flurry of Throws uses one full-round action with sourced penalty and Rapid Shot rulings. External recording only imports an already resolved throw.</p>");
-    begin(out, id, d.class_play.revision, "flurry_of_throws");
-    input(
-        out,
-        "Full attack, individual throws/ordinary melee attacks and sourced rulings (JSON)",
-        "request",
-        "{}",
-        "text",
+}
+
+fn render_attack_wards(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Source-bound attack wards on other actors",
+        "Record an already active external Entropic Shield or Aura of Unluck. This records its remaining duration and source; it does not cast or activate an ability.",
+        |ui| {
+            ui.form_defs(
+                "attack_ward_record",
+                "Record active ward",
+                &[
+                    F::Text("Unique effect ID", "ward"),
+                    F::Text("External recipient actor", "target"),
+                    F::Text("Effect: entropic_shield or aura_of_unluck", "kind"),
+                    F::Text("Actual remaining seconds", "seconds"),
+                    F::Text("Original effect source", "source"),
+                    F::Check("Actual effect already active on this actor", "actual"),
+                ],
+            );
+            ui.form_defs(
+                "attack_ward_end",
+                "End recorded ward",
+                &[
+                    F::Text("Effect ID", "ward"),
+                    F::Text("Actual ending or suppression source", "source"),
+                ],
+            );
+            ui.status_items(
+                d.class_play
+                    .combat
+                    .external_attack_wards
+                    .iter()
+                    .map(|ward| {
+                        format!(
+                            "Ward {}: {:?} on {}, expires {}, ended {:?}; source {}.",
+                            ward.id, ward.kind, ward.target, ward.expires, ward.ended, ward.source
+                        )
+                    }),
+            );
+        },
     );
-    out.push_str("<p>Declare before the first attack of the turn: ordinary iterative attacks first, then Rapid Shot, then the extra feat attacks. Use {\"kind\":\"forfeit\"} to leave a slot unused. Each extra target needs actual vulnerability facts and complete Sudden Strike dice. Actual own-turn tracking is required.</p><button>Execute Flurry of Throws (full-round action)</button></form>");
-    begin(out, id, d.class_play.revision, "shuriken_attack");
-    for (label, key, default) in [
-        ("Stock ID", "stock", ""),
-        ("Unique attack event ID", "event", ""),
-        ("Shuriken equipment ID", "equipment", ""),
-        ("Target actor", "target", ""),
-        ("Attack d20", "die", ""),
-        ("Weapon damage dice total", "damage", ""),
-        ("Critical confirmation d20 (if needed)", "confirmation", ""),
-        (
-            "Multiplied weapon dice total (if critical)",
-            "critical_damage",
-            "",
-        ),
-        ("Enhancement bonus", "enhancement", "0"),
-        (
-            "Material: ordinary, silver, cold_iron, adamantine",
-            "material",
-            "ordinary",
-        ),
-        ("Cover AC bonus", "cover", "0"),
-        ("Visual concealment percent", "visual", "0"),
-        ("Other concealment percent", "nonvisual", "0"),
-        ("Concealment d100 (if needed)", "concealment_die", ""),
-        (
-            "Separate incorporeal d100 (if needed)",
-            "incorporeal_die",
-            "",
-        ),
-        ("Miss loss d100 (1-50 lost)", "loss_die", ""),
-        (
-            "Target massive-damage Fortitude d20 (if needed)",
-            "massive_die",
-            "",
-        ),
-        ("Actual projectile setup and scene source", "source", ""),
-    ] {
-        input(out, label, key, default, "text");
-    }
-    checked(out, "Masterwork projectile", "masterwork", false);
-    checked(out, "Target engaged in melee", "in_melee", false);
-    checked(
-        out,
-        "Throwing opportunity attacks resolved",
-        "opportunities",
-        false,
+}
+
+fn render_shuriken_attacks(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.details_intro(
+        "Shuriken attacks and ammunition",
+        "Record actual quantities. A native throw resolves one standard attack and its projectile. Flurry of Throws uses one full-round action with sourced penalty and Rapid Shot rulings. External recording only imports an already resolved throw.",
+        |ui| {
+            ui.form(
+                FormSpec::new("flurry_of_throws", "Execute Flurry of Throws (full-round action)")
+                    .defs(&[F::TextVal(
+                        "Full attack, individual throws/ordinary melee attacks and sourced rulings (JSON)",
+                        "request",
+                        "{}",
+                    )])
+                    .footer("Declare before the first attack of the turn: ordinary iterative attacks first, then Rapid Shot, then the extra feat attacks. Use {\"kind\":\"forfeit\"} to leave a slot unused. Each extra target needs actual vulnerability facts and complete Sudden Strike dice. Actual own-turn tracking is required."),
+            );
+            ui.form_defs(
+                "shuriken_attack",
+                "Throw one shuriken (standard action)",
+                &[
+                    F::Text("Stock ID", "stock"),
+                    F::Text("Unique attack event ID", "event"),
+                    F::Text("Shuriken equipment ID", "equipment"),
+                    F::Text("Target actor", "target"),
+                    F::Text("Attack d20", "die"),
+                    F::Text("Weapon damage dice total", "damage"),
+                    F::Text("Critical confirmation d20 (if needed)", "confirmation"),
+                    F::Text("Multiplied weapon dice total (if critical)", "critical_damage"),
+                    F::TextVal("Enhancement bonus", "enhancement", "0"),
+                    F::TextVal(
+                        "Material: ordinary, silver, cold_iron, adamantine",
+                        "material",
+                        "ordinary",
+                    ),
+                    F::TextVal("Cover AC bonus", "cover", "0"),
+                    F::TextVal("Visual concealment percent", "visual", "0"),
+                    F::TextVal("Other concealment percent", "nonvisual", "0"),
+                    F::Text("Concealment d100 (if needed)", "concealment_die"),
+                    F::Text("Separate incorporeal d100 (if needed)", "incorporeal_die"),
+                    F::Text("Miss loss d100 (1-50 lost)", "loss_die"),
+                    F::Text(
+                        "Target massive-damage Fortitude d20 (if needed)",
+                        "massive_die",
+                    ),
+                    F::Text("Actual projectile setup and scene source", "source"),
+                    F::Check("Masterwork projectile", "masterwork"),
+                    F::Check("Target engaged in melee", "in_melee"),
+                    F::Check("Throwing opportunity attacks resolved", "opportunities"),
+                ],
+            );
+            ui.form_defs(
+                "shuriken_stock",
+                "Register actual stock",
+                &[
+                    F::Text("Unique stock ID", "stock"),
+                    F::Text("Owned shuriken equipment ID", "equipment"),
+                    F::Text("Actual projectile quantity", "quantity"),
+                    F::Text("Quantity source", "source"),
+                ],
+            );
+            ui.form_defs(
+                "shuriken_external_throw",
+                "Record external throw quantity",
+                &[
+                    F::Text("Stock ID", "stock"),
+                    F::Text("Unique resolved attack event ID", "event"),
+                    F::Text("Actual target actor", "target"),
+                    F::Text("Miss loss d100 (blank for hit; 1-50 lost)", "loss_die"),
+                    F::Text(
+                        "Resolved attack and projectile disposition source",
+                        "source",
+                    ),
+                    F::Check("Attack actually hit", "hit"),
+                    F::Check(
+                        "Attack, action payment and consequences already resolved externally",
+                        "resolved",
+                    ),
+                ],
+            );
+            ui.form_defs(
+                "shuriken_recover",
+                "Retrieve surviving projectile (move action)",
+                &[
+                    F::Text("Stock ID", "stock"),
+                    F::Text("Surviving missed throw event ID", "event"),
+                    F::Text("Actual retrieval source", "source"),
+                    F::Check("Surviving projectile reached and reachable", "reachable"),
+                    F::Check("Retrieval opportunity attacks resolved", "opportunities"),
+                ],
+            );
+            ui.status_items(
+                d.class_play
+                    .martial_stealth
+                    .throws_rounds
+                    .iter()
+                    .map(|round| {
+                        let forfeited = round
+                            .forfeited_slots
+                            .iter()
+                            .map(|index| index + 1)
+                            .collect::<Vec<_>>();
+                        format!(
+                            "Flurry of Throws {}: own turn {}, attack penalty -{}, forfeited attack slots {:?}, sacrificed dice {:?}, penalty reading {:?}, Rapid Shot precision {:?}, Rapid Shot distinct {:?}; source {}.",
+                            round.sequence,
+                            round.turn,
+                            round.penalty,
+                            forfeited,
+                            round.sacrificed,
+                            round.penalty_reading,
+                            round.rapid_shot_precision,
+                            round.rapid_shot_distinct,
+                            round.source
+                        )
+                    }),
+            );
+            for (stock, record) in &d.class_play.martial_stealth.shuriken_stocks {
+                ui.p(format!(
+                    "Stock {stock}: {} available; equipment {}; source {}.",
+                    record.available, record.equipment, record.source
+                ));
+                ui.status_items(record.uses.iter().map(|event| {
+                    format!(
+                        "Event {}: target {}, hit {}, destroyed/lost {}, recovered {}, second {}; source {}.",
+                        event.event,
+                        event.target,
+                        event.hit,
+                        event.destroyed_or_lost,
+                        event.recovered,
+                        event.seconds,
+                        event.source
+                    )
+                }));
+            }
+        },
     );
-    out.push_str("<button>Throw one shuriken (standard action)</button></form>");
-    begin(out, id, d.class_play.revision, "shuriken_stock");
-    for (label, key) in [
-        ("Unique stock ID", "stock"),
-        ("Owned shuriken equipment ID", "equipment"),
-        ("Actual projectile quantity", "quantity"),
-        ("Quantity source", "source"),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    out.push_str("<button>Register actual stock</button></form>");
-    begin(out, id, d.class_play.revision, "shuriken_external_throw");
-    for (label, key) in [
-        ("Stock ID", "stock"),
-        ("Unique resolved attack event ID", "event"),
-        ("Actual target actor", "target"),
-        ("Miss loss d100 (blank for hit; 1-50 lost)", "loss_die"),
-        (
-            "Resolved attack and projectile disposition source",
-            "source",
-        ),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    checked(out, "Attack actually hit", "hit", false);
-    checked(
-        out,
-        "Attack, action payment and consequences already resolved externally",
-        "resolved",
-        false,
-    );
-    out.push_str("<button>Record external throw quantity</button></form>");
-    begin(out, id, d.class_play.revision, "shuriken_recover");
-    for (label, key) in [
-        ("Stock ID", "stock"),
-        ("Surviving missed throw event ID", "event"),
-        ("Actual retrieval source", "source"),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    checked(
-        out,
-        "Surviving projectile reached and reachable",
-        "reachable",
-        false,
-    );
-    checked(
-        out,
-        "Retrieval opportunity attacks resolved",
-        "opportunities",
-        false,
-    );
-    out.push_str("<button>Retrieve surviving projectile (move action)</button></form>");
-    for round in &d.class_play.martial_stealth.throws_rounds {
-        let forfeited = round
-            .forfeited_slots
-            .iter()
-            .map(|index| index + 1)
-            .collect::<Vec<_>>();
-        out.push_str(&format!("<p>Flurry of Throws {}: own turn {}, attack penalty -{}, forfeited attack slots {:?}, sacrificed dice {:?}, penalty reading {:?}, Rapid Shot precision {:?}, Rapid Shot distinct {:?}; source {}.</p>",escape(&round.sequence),round.turn,round.penalty,forfeited,round.sacrificed,round.penalty_reading,round.rapid_shot_precision,round.rapid_shot_distinct,escape(&round.source)));
-    }
-    for (stock, record) in &d.class_play.martial_stealth.shuriken_stocks {
-        out.push_str(&format!(
-            "<p>Stock {}: {} available; equipment {}; source {}.</p>",
-            escape(stock),
-            record.available,
-            escape(&record.equipment),
-            escape(&record.source)
-        ));
-        for event in &record.uses {
-            out.push_str(&format!("<p>Event {}: target {}, hit {}, destroyed/lost {}, recovered {}, second {}; source {}.</p>",escape(&event.event),escape(&event.target),event.hit,event.destroyed_or_lost,event.recovered,event.seconds,escape(&event.source)));
-        }
-    }
-    out.push_str("</details>");
 }
 
 pub(super) fn execute(
@@ -217,15 +226,17 @@ pub(super) fn execute(
         ),
         "attack_ward_record" => engine.record_external_attack_ward(
             d,
-            value(f, "ward")?,
-            value(f, "target")?,
-            serde_json::from_value(serde_json::Value::String(value(f, "kind")?.into()))
-                .map_err(|_| "Invalid attack ward kind")?,
-            value(f, "seconds")?
-                .parse()
-                .map_err(|_| "Invalid remaining duration")?,
-            value(f, "source")?,
-            f.contains_key("actual"),
+            pcgen_engine::attack_wards::ExternalAttackWardRequest {
+                id: value(f, "ward")?,
+                target: value(f, "target")?,
+                kind: serde_json::from_value(serde_json::Value::String(value(f, "kind")?.into()))
+                    .map_err(|_| "Invalid attack ward kind")?,
+                remaining_seconds: value(f, "seconds")?
+                    .parse()
+                    .map_err(|_| "Invalid remaining duration")?,
+                source: value(f, "source")?,
+                actual_effect: f.contains_key("actual"),
+            },
         ),
         "attack_ward_end" => {
             engine.end_external_attack_ward(d, value(f, "ward")?, value(f, "source")?)

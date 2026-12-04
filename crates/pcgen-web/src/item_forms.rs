@@ -1,61 +1,76 @@
 use super::{
-    forms::{begin, check, input, number, value},
-    ui::escape,
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption},
+    forms::{number, value},
 };
 use pcgen_core::{class_play::*, magic::SpellRule};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
-use std::{collections::BTreeMap, fmt::Write};
+use std::collections::BTreeMap;
+
+const CLERIC_POLARITIES: &[(&str, &str)] =
+    &[("cure", "Cure / turn"), ("inflict", "Inflict / rebuke")];
+
+const TRIGGER_KINDS: &[(&str, &str)] = &[("staff", "Staff"), ("wand", "Wand")];
+
+const METAMAGIC_RULES: [&str; 9] = [
+    "empower",
+    "maximize",
+    "extend",
+    "enlarge",
+    "widen",
+    "quicken",
+    "silent",
+    "still",
+    "persistent",
+];
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &Engine) {
     let track = super::character_context::first_casting_track(engine, d);
-    out.push_str("<section id=\"items\"><h2>Spell-trigger inventory</h2><p>One item, one charge pool. Each power has its own base cost. Select a power and any acquired Incantatrix metamagic; normal activation needs no crafting feat.</p>");
-    out.push_str("<details><summary>Read ordinary text</summary><p>For plain text in a known language. Physical access, illumination and actual reading time require source evidence; magical writing uses its separate decipher workflow.</p>");
-    begin(out, id, d.class_play.revision, "ordinary_reading");
-    for (label, key) in [
-        ("Unique reading event", "event"),
-        ("Actual physical document or section", "document"),
-        ("Written language", "language"),
-        (
-            "Actual ordinary text, access, time and illumination source",
-            "source",
-        ),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    check(
-        out,
-        "Actual ordinary text read under the recorded conditions",
-        "actual_reading",
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.section(
+        "items",
+        "Spell-trigger inventory",
+        "One item, one charge pool. Each power has its own base cost. Select a power and any acquired Incantatrix metamagic; normal activation needs no crafting feat.",
+        |ui| {
+            render_reading_and_wizard(ui, d);
+            render_spontaneous_cleric_and_literacy(ui, d, engine);
+            render_magic_domain_and_scrolls(ui, d, engine);
+            render_trigger_items(ui, d, &track);
+        },
     );
-    out.push_str("<button>Record ordinary reading</button></form></details>");
+}
+
+fn render_reading_and_wizard(ui: &mut FormCtx<'_>, d: &CharacterDraft) {
+    ui.details_form(
+        "Read ordinary text",
+        "For plain text in a known language. Physical access, illumination and actual reading time require source evidence; magical writing uses its separate decipher workflow.",
+        FormSpec::new("ordinary_reading", "Record ordinary reading").defs(&[
+            F::Text("Unique reading event", "event"),
+            F::Text("Actual physical document or section", "document"),
+            F::Text("Written language", "language"),
+            F::Text(
+                "Actual ordinary text, access, time and illumination source",
+                "source",
+            ),
+            F::Check(
+                "Actual ordinary text read under the recorded conditions",
+                "actual_reading",
+            ),
+        ]),
+    );
     if d.level_in_class("Wizard") == 1 && d.class_play.arcane.wizard_specialization.is_none() {
-        begin(out, id, d.class_play.revision, "wizard_specialization");
-        input(
-            out,
-            "Specialty school (blank for generalist)",
-            "school",
-            "",
-            "text",
+        ui.form_defs(
+            "wizard_specialization",
+            "Record permanent Wizard school choice",
+            &[
+                F::Text("Specialty school (blank for generalist)", "school"),
+                F::Text("Prohibited schools separated by semicolons", "prohibited"),
+                F::Text("Actual permanent Wizard-1 selection source", "source"),
+                F::Check(
+                    "Actual initial generalist/specialist choice before book spells",
+                    "actual_acquisition",
+                ),
+            ],
         );
-        input(
-            out,
-            "Prohibited schools separated by semicolons",
-            "prohibited",
-            "",
-            "text",
-        );
-        input(
-            out,
-            "Actual permanent Wizard-1 selection source",
-            "source",
-            "",
-            "text",
-        );
-        check(
-            out,
-            "Actual initial generalist/specialist choice before book spells",
-            "actual_acquisition",
-        );
-        out.push_str("<button>Record permanent Wizard school choice</button></form>");
     }
     if d.level_in_class("Wizard") >= 2
         && !d
@@ -64,332 +79,319 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             .wizard_level_books
             .contains_key(&d.level_in_class("Wizard"))
     {
-        begin(out, id, d.class_play.revision, "wizard_level_book");
-        input(
-            out,
-            "Actual receiving physical spellbook",
-            "book",
-            "",
-            "text",
+        ui.form_defs(
+            "wizard_level_book",
+            "Acquire two Wizard-level book spells",
+            &[
+                F::Text("Actual receiving physical spellbook", "book"),
+                F::Text("Two new Wizard spells separated by a semicolon", "spells"),
+                F::Text(
+                    "Actual Wizard-level acquisition and book-access source",
+                    "source",
+                ),
+                F::Check(
+                    "Actual new Wizard-level acquisition with receiving-book access",
+                    "actual_acquisition",
+                ),
+            ],
         );
-        input(
-            out,
-            "Two new Wizard spells separated by a semicolon",
-            "spells",
-            "",
-            "text",
-        );
-        input(
-            out,
-            "Actual Wizard-level acquisition and book-access source",
-            "source",
-            "",
-            "text",
-        );
-        check(
-            out,
-            "Actual new Wizard-level acquisition with receiving-book access",
-            "actual_acquisition",
-        );
-        out.push_str("<button>Acquire two Wizard-level book spells</button></form>");
     }
     if d.level_in_class("Wizard") == 1 && d.class_play.arcane.wizard_initial_book.is_none() {
-        begin(out, id, d.class_play.revision, "wizard_initial_book");
-        input(out, "Actual initial physical spellbook", "book", "", "text");
-        input(
-            out,
-            "First-level spell choices separated by semicolons",
-            "spells",
-            "",
-            "text",
+        ui.form(
+            FormSpec::new("wizard_initial_book", "Acquire initial Wizard spellbook")
+                .defs(&[
+                    F::Text("Actual initial physical spellbook", "book"),
+                    F::Text("First-level spell choices separated by semicolons", "spells"),
+                    F::Text("Actual Wizard-1 acquisition source", "source"),
+                    F::Check(
+                        "Actual initial Wizard spellbook acquisition",
+                        "actual_acquisition",
+                    ),
+                ])
+                .footer("Includes accessible native cantrips and three plus Intelligence-bonus first-level choices. All entries begin unprepared."),
         );
-        input(
-            out,
-            "Actual Wizard-1 acquisition source",
-            "source",
-            "",
-            "text",
-        );
-        check(
-            out,
-            "Actual initial Wizard spellbook acquisition",
-            "actual_acquisition",
-        );
-        out.push_str("<p>Includes accessible native cantrips and three plus Intelligence-bonus first-level choices. All entries begin unprepared.</p><button>Acquire initial Wizard spellbook</button></form>");
     }
+}
+
+fn render_spontaneous_cleric_and_literacy(
+    ui: &mut FormCtx<'_>,
+    d: &CharacterDraft,
+    engine: &Engine,
+) {
     for class in ["Bard", "Sorcerer"]
         .into_iter()
         .filter(|class| d.level_in_class(class) > 0)
     {
-        begin(out, id, d.class_play.revision, "core_spontaneous_learn");
-        input(out, "Class acquisition track", "track", class, "hidden");
-        input(out, "Actual new class-list spell", "spell", "", "text");
-        input(
-            out,
-            "Known same-track spell to exchange (optional)",
-            "replace",
-            "",
-            "text",
-        );
-        input(
-            out,
-            "Actual class-level acquisition source",
-            "source",
-            "",
-            "text",
-        );
-        check(
-            out,
-            "Choice made at actual class-level acquisition with new spells known",
-            "at_acquisition",
-        );
-        let _ = write!(
-            out,
-            "<button>Record {} known-spell choice</button></form>",
-            escape(class)
+        ui.form(
+            FormSpec::new(
+                "core_spontaneous_learn",
+                format!("Record {class} known-spell choice"),
+            )
+            .hidden("track", class)
+            .defs(&[
+                F::Text("Actual new class-list spell", "spell"),
+                F::Text("Known same-track spell to exchange (optional)", "replace"),
+                F::Text("Actual class-level acquisition source", "source"),
+                F::Check(
+                    "Choice made at actual class-level acquisition with new spells known",
+                    "at_acquisition",
+                ),
+            ]),
         );
     }
     if !d.class_play.arcane.core_spontaneous_acquisitions.is_empty() {
-        out.push_str(
-            "<details><summary>Bard and Sorcerer known-spell acquisition history</summary>",
-        );
-        for record in &d.class_play.arcane.core_spontaneous_acquisitions {
-            let old = record
-                .replaced
-                .as_deref()
-                .unwrap_or("No exchange; additional known spell");
-            let charisma = record
-                .charisma
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "Not recorded".into());
-            let quota = record
-                .known_limit
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "Not recorded".into());
-            let highest = record
-                .highest_castable
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "Not recorded".into());
-            let _=write!(out,"<p>{} level {}: learned {} (spell level {}); previous spell: {}. At acquisition: Charisma {}, known quota {}, highest castable spell level {}. Encounter second {}. Source: {}</p>",escape(&record.class_id),record.class_level,escape(&record.spell),record.spell_level,escape(old),escape(&charisma),escape(&quota),escape(&highest),record.seconds,escape(&record.source));
-        }
-        out.push_str("<p>Missing historical values remain unknown. These records do not refresh daily slots or grant another exchange.</p></details>");
+        ui.details("Bard and Sorcerer known-spell acquisition history", |ui| {
+            ui.status_items(
+                d.class_play
+                    .arcane
+                    .core_spontaneous_acquisitions
+                    .iter()
+                    .map(|record| {
+                        let old = record
+                            .replaced
+                            .as_deref()
+                            .unwrap_or("No exchange; additional known spell");
+                        let charisma = record
+                            .charisma
+                            .map(|value| value.to_string())
+                            .unwrap_or_else(|| "Not recorded".into());
+                        let quota = record
+                            .known_limit
+                            .map(|value| value.to_string())
+                            .unwrap_or_else(|| "Not recorded".into());
+                        let highest = record
+                            .highest_castable
+                            .map(|value| value.to_string())
+                            .unwrap_or_else(|| "Not recorded".into());
+                        format!(
+                            "{} level {}: learned {} (spell level {}); previous spell: {}. At acquisition: Charisma {}, known quota {}, highest castable spell level {}. Encounter second {}. Source: {}",
+                            record.class_id,
+                            record.class_level,
+                            record.spell,
+                            record.spell_level,
+                            old,
+                            charisma,
+                            quota,
+                            highest,
+                            record.seconds,
+                            record.source
+                        )
+                    }),
+            );
+            ui.p("Missing historical values remain unknown. These records do not refresh daily slots or grant another exchange.");
+        });
     }
     if d.level_in_class("Cleric") > 0 && d.class_play.divine.cleric_polarity.is_none() {
-        begin(out, id, d.class_play.revision, "cleric_conversion_polarity");
-        out.push_str("<label>Original permanent Cleric polarity<select name=conversion_polarity><option value=cure>Cure / turn</option><option value=inflict>Inflict / rebuke</option></select></label>");
-        input(
-            out,
-            "Actual original acquisition source",
-            "source",
-            "",
-            "text",
+        ui.form_defs(
+            "cleric_conversion_polarity",
+            "Record original Cleric polarity",
+            &[
+                F::Sel(
+                    "Original permanent Cleric polarity",
+                    "conversion_polarity",
+                    CLERIC_POLARITIES,
+                ),
+                F::Text("Actual original acquisition source", "source"),
+                F::Check(
+                    "Actual original permanent polarity established",
+                    "actual_polarity",
+                ),
+            ],
         );
-        check(
-            out,
-            "Actual original permanent polarity established",
-            "actual_polarity",
-        );
-        out.push_str("<button>Record original Cleric polarity</button></form>");
     }
     if d.level_in_class("Barbarian") > 0 {
         match engine.ordinary_language_literacy(d) {
-            Ok(true)=>out.push_str("<p>Ordinary-language literacy: available for languages actually spoken. This does not decipher magical writing.</p>"),
-            Ok(false)=>{
-                out.push_str("<details><summary>Barbarian literacy purchase</summary><p>Requires two actually paid skill points. Per-level budget accounting remains external.</p>");
-                begin(out,id,d.class_play.revision,"barbarian_literacy");
-                input(out,"Actual acquisition and skill-point payment source","source","","text");
-                check(out,"Two actual skill points paid and reserved outside skill-rank allocations","actual_payment");
-                out.push_str("<button>Record literacy acquisition</button></form></details>");
-            },
-            Err(error)=>{let _=write!(out,"<p>Literacy unavailable: {}</p>",escape(&error));},
+            Ok(true) => ui.p("Ordinary-language literacy: available for languages actually spoken. This does not decipher magical writing."),
+            Ok(false) => ui.details_form(
+                "Barbarian literacy purchase",
+                "Requires two actually paid skill points. Per-level budget accounting remains external.",
+                FormSpec::new("barbarian_literacy", "Record literacy acquisition").defs(&[
+                    F::Text("Actual acquisition and skill-point payment source", "source"),
+                    F::Check(
+                        "Two actual skill points paid and reserved outside skill-rank allocations",
+                        "actual_payment",
+                    ),
+                ]),
+            ),
+            Err(error) => ui.p(format!("Literacy unavailable: {error}")),
         }
     }
+}
+
+fn render_magic_domain_and_scrolls(ui: &mut FormCtx<'_>, d: &CharacterDraft, engine: &Engine) {
     if let Err(error) = engine.magic_domain_device_wizard_level_checked(d) {
-        let _=write!(out,"<p>Magic-domain device role unavailable: {}. Record its explicit effective-level ruling in the character editor.</p>",escape(&error));
+        ui.p(format!(
+            "Magic-domain device role unavailable: {error}. Record its explicit effective-level ruling in the character editor."
+        ));
     }
     if let Some(level) = engine.magic_domain_device_wizard_level(d) {
-        let _=write!(out,"<p>Magic domain: effective Wizard device-use level {level}. For ordinary Wizard-list wand or staff use, enter Wizard as the user casting track. This grants no Wizard spells or slots; scroll equivalence and special modifier combinations remain unfinished.</p>");
+        ui.p(format!(
+            "Magic domain: effective Wizard device-use level {level}. For ordinary Wizard-list wand or staff use, enter Wizard as the user casting track. This grants no Wizard spells or slots; scroll equivalence and special modifier combinations remain unfinished."
+        ));
     }
-    out.push_str("<details><summary>Magic-domain arcane scroll registration and eligibility</summary><p>Registration and qualification only; activation, disruption and mishaps are not yet implemented.</p>");
-    begin(
-        out,
-        id,
-        d.class_play.revision,
-        "magic_domain_scroll_register",
-    );
-    for (label, key) in [
-        ("Unique scroll identity", "scroll_id"),
-        ("Registered exact inscription ID", "inscription"),
-        ("Actual unmodified Wizard scroll spell", "scroll_spell"),
-        ("Actual physical scroll source", "source"),
-    ] {
-        input(out, label, key, "", "text");
-    }
-    input(
-        out,
-        "Actual scroll caster level",
-        "scroll_cl",
-        "1",
-        "number",
-    );
-    check(
-        out,
-        "Actual arcane scroll identity and contents established",
-        "actual_scroll",
-    );
-    out.push_str("<button>Register one physical scroll spell</button></form>");
-    for (scroll_id, scroll) in &d.class_play.arcane.magic_domain_scrolls {
-        let status=match engine.magic_domain_scroll_eligibility(d,scroll_id) {Ok(check)=>format!("effective Wizard level {}, required Intelligence {}, activation caster-level check DC {:?}",check.effective_wizard_level,check.required_intelligence,check.caster_level_check_dc),Err(error)=>error};
-        let _ = write!(
-            out,
-            "<p>{}: {} (CL {}). {}. This is not activation.</p>",
-            escape(scroll_id),
-            escape(&scroll.spell),
-            scroll.caster_level,
-            escape(&status)
-        );
-    }
-    begin(out, id, d.class_play.revision, "scroll_creator_decipher");
-    input(out, "Registered scroll identity", "scroll_id", "", "text");
-    input(
-        out,
-        "Actual creator of this physical writing",
-        "creator",
-        "",
-        "text",
-    );
-    input(
-        out,
-        "Creator identity, presence and assistance source",
-        "source",
-        "",
-        "text",
-    );
-    check(
-        out,
-        "Actual creator on hand helping with visible accessible writing",
-        "actual_creator",
-    );
-    out.push_str("<button>Decipher with creator · full-round reading</button></form>");
-    begin(out, id, d.class_play.revision, "scroll_spellcraft_decipher");
-    input(out, "Registered scroll identity", "scroll_id", "", "text");
-    input(
-        out,
-        "Actual Spellcraft d20 (ignored when taking 10)",
-        "die",
-        "1",
-        "number",
-    );
-    check(
-        out,
-        "Source confirms skill total already includes scroll-specific Use Magic Device synergy",
-        "included_scroll_synergy",
-    );
-    check(
-        out,
-        "Take 10 using ordinary ranks; no rolled Bardic Knack substitution",
-        "take_ten",
-    );
-    check(
-        out,
-        "Source confirms no threats or distractions outside tracked combat",
-        "actual_quiet",
-    );
-    input(
-        out,
-        "Legacy school modifier (-5, 0 or +2; native choice calculates automatically)",
-        "school_modifier",
-        "0",
-        "number",
-    );
-    check(
-        out,
-        "Source confirms specialist school adjustment already included in skill total",
-        "included_school_modifier",
-    );
-    input(
-        out,
-        "Actual access, illumination and school-modifier source",
-        "source",
-        "",
-        "text",
-    );
-    check(
-        out,
-        "Actual visible writing and uninterrupted full-round reading",
-        "actual_reading",
-    );
-    out.push_str("<button>Spend full-round Spellcraft decipher attempt</button></form><p>Retries use encounter-clock days of 86400 seconds. Read Magic remains a separate method. This does not activate the scroll.</p>");
-    out.push_str("</details>");
-    if let Ok(presets) = pcgen_engine::item_casting::item_templates() {
-        out.push_str("<details><summary>Add a standard wand or staff</summary>");
-        begin(out, id, d.class_play.revision, "register_preset");
-        input(out, "Item ID", "item", "", "text");
-        input(out, "User casting track", "item_track", &track, "text");
-        out.push_str("<label>SRD item<select name=\"preset\">");
-        for key in presets.keys() {
-            let _ = write!(out, "<option>{}</option>", escape(key));
-        }
-        out.push_str(
-            "</select></label><button>Register SRD item · 50 charges</button></form></details>",
-        );
-    }
-    out.push_str("<details><summary>Custom wand or staff</summary>");
-    begin(out, id, d.class_play.revision, "register_trigger");
-    input(out, "Item ID", "item", "", "text");
-    out.push_str("<label>Item type<select name=\"kind\"><option value=\"staff\">Staff</option><option value=\"wand\">Wand</option></select></label>");
-    input(out, "Item caster level", "item_cl", "8", "number");
-    input(out, "User casting track", "item_track", &track, "text");
-    input(out, "Shared remaining charges", "charges", "50", "number");
-    for i in 0..8 {
-        let _ = write!(
-            out,
-            "<fieldset><legend>Power {} · blank spell ignores row</legend>",
-            i + 1
-        );
-        input(out, "Spell", &format!("spell_{i}"), "", "text");
-        input(out, "Creation list", &format!("list_{i}"), "Wizard", "text");
-        input(out, "Base charges", &format!("cost_{i}"), "1", "number");
-        input(
-            out,
-            "Stored Heighten level (optional)",
-            &format!("heighten_{i}"),
-            "",
-            "number",
-        );
-        out.push_str("</fieldset>");
-    }
-    out.push_str("<button>Register item</button></form></details>");
-    for (key, item) in &d.class_play.scene.resources.trigger_items {
-        begin(out, id, d.class_play.revision, "use_trigger");
-        let _=write!(out,"<div class=\"effect-card\"><h3>{}</h3><p>{:?} · CL {} · <strong>{} shared charges</strong></p><input type=\"hidden\" name=\"item\" value=\"{}\"><label>Power<select name=\"power\">",escape(key),item.kind,item.caster_level,item.charges,escape(key));
-        for (power, p) in &item.powers {
-            let _ = write!(
-                out,
-                "<option value=\"{}\">{} · {} base charge(s)</option>",
-                escape(power),
-                escape(&p.spell),
-                p.base_charges
+    ui.details_wrap(
+        "Magic-domain arcane scroll registration and eligibility",
+        "Registration and qualification only; activation, disruption and mishaps are not yet implemented.",
+        "Retries use encounter-clock days of 86400 seconds. Read Magic remains a separate method. This does not activate the scroll.",
+        |ui| {
+            ui.form_defs(
+                "magic_domain_scroll_register",
+                "Register one physical scroll spell",
+                &[
+                    F::Text("Unique scroll identity", "scroll_id"),
+                    F::Text("Registered exact inscription ID", "inscription"),
+                    F::Text("Actual unmodified Wizard scroll spell", "scroll_spell"),
+                    F::Text("Actual physical scroll source", "source"),
+                    F::NumVal("Actual scroll caster level", "scroll_cl", "1"),
+                    F::Check(
+                        "Actual arcane scroll identity and contents established",
+                        "actual_scroll",
+                    ),
+                ],
             );
-        }
-        out.push_str("</select></label><details><summary>Incantatrix metamagic</summary><fieldset><legend>Applied together; leave empty for normal activation</legend>");
-        for rule in [
-            "empower",
-            "maximize",
-            "extend",
-            "enlarge",
-            "widen",
-            "quicken",
-            "silent",
-            "still",
-            "persistent",
-        ] {
-            check(out, rule, &format!("meta_{rule}"));
-        }
-        out.push_str("</fieldset></details><button>Activate selected power</button></div></form>");
-    }
-    out.push_str("</section>");
+            ui.status_items(
+                d.class_play
+                    .arcane
+                    .magic_domain_scrolls
+                    .iter()
+                    .map(|(scroll_id, scroll)| {
+                        let status = match engine.magic_domain_scroll_eligibility(d, scroll_id) {
+                            Ok(check) => format!(
+                                "effective Wizard level {}, required Intelligence {}, activation caster-level check DC {:?}",
+                                check.effective_wizard_level,
+                                check.required_intelligence,
+                                check.caster_level_check_dc
+                            ),
+                            Err(error) => error,
+                        };
+                        format!(
+                            "{scroll_id}: {} (CL {}). {status}. This is not activation.",
+                            scroll.spell, scroll.caster_level
+                        )
+                    }),
+            );
+            ui.form_defs(
+                "scroll_creator_decipher",
+                "Decipher with creator · full-round reading",
+                &[
+                    F::Text("Registered scroll identity", "scroll_id"),
+                    F::Text("Actual creator of this physical writing", "creator"),
+                    F::Text("Creator identity, presence and assistance source", "source"),
+                    F::Check(
+                        "Actual creator on hand helping with visible accessible writing",
+                        "actual_creator",
+                    ),
+                ],
+            );
+            ui.form_defs(
+                "scroll_spellcraft_decipher",
+                "Spend full-round Spellcraft decipher attempt",
+                &[
+                    F::Text("Registered scroll identity", "scroll_id"),
+                    F::NumVal(
+                        "Actual Spellcraft d20 (ignored when taking 10)",
+                        "die",
+                        "1",
+                    ),
+                    F::Check(
+                        "Source confirms skill total already includes scroll-specific Use Magic Device synergy",
+                        "included_scroll_synergy",
+                    ),
+                    F::Check(
+                        "Take 10 using ordinary ranks; no rolled Bardic Knack substitution",
+                        "take_ten",
+                    ),
+                    F::Check(
+                        "Source confirms no threats or distractions outside tracked combat",
+                        "actual_quiet",
+                    ),
+                    F::NumVal(
+                        "Legacy school modifier (-5, 0 or +2; native choice calculates automatically)",
+                        "school_modifier",
+                        "0",
+                    ),
+                    F::Check(
+                        "Source confirms specialist school adjustment already included in skill total",
+                        "included_school_modifier",
+                    ),
+                    F::Text("Actual access, illumination and school-modifier source", "source"),
+                    F::Check(
+                        "Actual visible writing and uninterrupted full-round reading",
+                        "actual_reading",
+                    ),
+                ],
+            );
+        },
+    );
 }
+
+fn render_trigger_items(ui: &mut FormCtx<'_>, d: &CharacterDraft, track: &str) {
+    if let Ok(presets) = pcgen_engine::item_casting::item_templates() {
+        ui.details_form(
+            "Add a standard wand or staff",
+            "",
+            FormSpec::new("register_preset", "Register SRD item · 50 charges")
+                .text("Item ID", "item", "")
+                .text("User casting track", "item_track", track)
+                .select_values("SRD item", "preset", presets.keys(), None),
+        );
+    }
+    ui.details_form(
+        "Custom wand or staff",
+        "",
+        FormSpec::new("register_trigger", "Register item")
+            .defs(&[
+                F::Text("Item ID", "item"),
+                F::Sel("Item type", "kind", TRIGGER_KINDS),
+                F::NumVal("Item caster level", "item_cl", "8"),
+            ])
+            .text("User casting track", "item_track", track)
+            .number("Shared remaining charges", "charges", "50")
+            .for_each(0..8, |f, i| {
+                f.fieldset(format!("Power {} · blank spell ignores row", i + 1), |g| {
+                    g.suffixed(
+                        &format!("_{i}"),
+                        &[
+                            F::Text("Spell", "spell"),
+                            F::TextVal("Creation list", "list", "Wizard"),
+                            F::NumVal("Base charges", "cost", "1"),
+                            F::Num("Stored Heighten level (optional)", "heighten"),
+                        ],
+                    )
+                })
+            }),
+    );
+    for (key, item) in &d.class_play.scene.resources.trigger_items {
+        ui.form(
+            FormSpec::new("use_trigger", "Activate selected power")
+                .class("effect-card")
+                .heading(key)
+                .hidden("item", key)
+                .note(format!(
+                    "{:?} · CL {} · {} shared charges",
+                    item.kind, item.caster_level, item.charges
+                ))
+                .select(
+                    "Power",
+                    "power",
+                    item.powers.iter().map(|(power, p)| {
+                        SelectOption::new(
+                            power,
+                            format!("{} · {} base charge(s)", p.spell, p.base_charges),
+                        )
+                    }),
+                )
+                .details("Incantatrix metamagic", |g| {
+                    g.fieldset("Applied together; leave empty for normal activation", |g| {
+                        g.for_each(METAMAGIC_RULES, |g, rule| {
+                            g.check(rule, format!("meta_{rule}"))
+                        })
+                    })
+                }),
+        );
+    }
+}
+
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,

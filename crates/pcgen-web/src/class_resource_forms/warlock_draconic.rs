@@ -205,6 +205,74 @@ pub(super) fn execute(
 ) -> Result<PlayResult, String> {
     use WarlockDraconicOp as Op;
     match op {
+        Op::WarlockSuppression
+        | Op::WarlockInvocationSuppression
+        | Op::WarlockLuckSaveSync
+        | Op::WarlockInvocationVision
+        | Op::WarlockVoidsenseLocation
+        | Op::WarlockFellFlightProfile
+        | Op::WarlockBlastDeliver
+        | Op::SingleRayDeliver
+        | Op::WarlockBlastDismiss
+        | Op::WarlockSpiderwalkProfile
+        | Op::WarlockWalkUnseenAttack
+        | Op::WarlockSkillInvocationDismiss
+        | Op::WarlockResilienceStart
+        | Op::WarlockResilienceTurn
+        | Op::BrimstoneBurning
+        | Op::BrimstoneExtinguish
+        | Op::BrimstoneSuppression
+        | Op::VitriolicAcid
+        | Op::EntropicRangedSpell
+        | Op::EntropicTrailSegment
+        | Op::EntropicScent => execute_warlock(op, engine, d, f),
+        Op::WarlockSkillInvocationStart => execute_warlock_skill_invocation_start(engine, d, f),
+        Op::DraconicAuraActivate
+        | Op::DraconicAuraDismiss
+        | Op::DraconicAdaptationShare
+        | Op::DraconicAdaptationRescind
+        | Op::DraconicAdaptationSuppress
+        | Op::DraconicAdaptationSuppressionSource
+        | Op::DraconicAdaptationActivate
+        | Op::DraconicVigorTurn
+        | Op::DraconicEnergyShield => execute_draconic_auras_and_adaptation(op, engine, d, f),
+        Op::FeatherDescentBegin
+        | Op::FeatherDescentAdvance
+        | Op::FeatherDescentInterrupt
+        | Op::DraconicFeatherFall
+        | Op::ExternalFrightfulPresence
+        | Op::SpiderClimbTraverse => execute_draconic_descent_and_presence(op, engine, d, f),
+        Op::DragonVoiceActivate
+        | Op::DragonVoiceEmit
+        | Op::DragonVoiceDisbelief
+        | Op::DragonVoiceProof
+        | Op::DragonVoiceWarning
+        | Op::DragonVoiceSuppress
+        | Op::DragonVoiceDismiss
+        | Op::DragonVoiceDispel => execute_dragon_voice(op, engine, d, f),
+        Op::HamperMagicQueue
+        | Op::EldritchErosionQueue
+        | Op::EldritchErosionClear
+        | Op::DarkCompanionSelect
+        | Op::DarkCompanionBegin
+        | Op::DarkCompanionComplete
+        | Op::DarkCompanionMagic
+        | Op::DarkCompanionReform
+        | Op::DarkCompanionRecall
+        | Op::DarkCompanionInterrupt
+        | Op::DarkCompanionMove
+        | Op::CursedBlowComplete => execute_hexblade_and_ambush(op, engine, d, f),
+    }
+}
+
+fn execute_warlock(
+    op: WarlockDraconicOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use WarlockDraconicOp as Op;
+    match op {
         Op::WarlockSuppression => {
             engine.record_warlock_supernatural_suppression(d, f.contains_key("suppressed"))
         }
@@ -251,50 +319,6 @@ pub(super) fn execute(
             value(f, "invocation")?,
             f.contains_key("standard_available"),
         ),
-        Op::WarlockSkillInvocationStart => {
-            let optional = |key: &str| opt_scalar::<u32>(f, key, &format!("Invalid {key}"));
-            let armor = pcgen_core::magic::ArmorContext {
-                armor: parse_enum(f, "armor_weight", "Invalid armor weight")?,
-                shield: parse_enum(f, "shield_weight", "Invalid shield weight")?,
-                armor_failure: number(f, "armor_failure")?,
-                shield_failure: number(f, "shield_failure")?,
-            };
-            let mut injuries = vec![];
-            for index in 0..4 {
-                let hit_key = format!("invocation_injury_{index}");
-                let die_key = format!("invocation_injury_die_{index}");
-                let hit = f.get(&hit_key).map(|value| value.trim()).unwrap_or("");
-                let roll = f.get(&die_key).map(|value| value.trim()).unwrap_or("");
-                if hit.is_empty() && roll.is_empty() {
-                    continue;
-                }
-                if hit.is_empty() {
-                    return Err("Supply the invocation injury hit ID".into());
-                }
-                injuries.push(pcgen_core::warlock::InvocationInjury {
-                    hit_id: hit.into(),
-                    die: roll.parse().map_err(|_| "Invalid invocation injury d20")?,
-                });
-            }
-            let save = opt_parse_enum(f, "luck_save", "Invalid invocation save type")?;
-            let blast_shape = opt_parse_enum(f, "blast_shape", "Invalid blast shape")?;
-            let blast_essence = opt_parse_enum(f, "blast_essence", "Invalid blast essence")?;
-            engine.activate_warlock_skill_invocation(
-                d,
-                &pcgen_core::warlock::SkillInvocationActivation {
-                    name: value(f, "invocation")?.into(),
-                    blast_shape,
-                    blast_essence,
-                    save,
-                    armor,
-                    standard_available: f.contains_key("standard_available"),
-                    somatic_available: f.contains_key("somatic_available"),
-                    defensive_die: optional("defensive_die")?,
-                    failure_die: optional("failure_die")?,
-                    injuries,
-                },
-            )
-        }
         Op::WarlockResilienceStart => engine.activate_warlock_resilience(d),
         Op::WarlockResilienceTurn => {
             engine.resolve_warlock_resilience_turn(d, number(f, "eligible_wounds")?)
@@ -343,6 +367,67 @@ pub(super) fn execute(
             },
             f.contains_key("ordinary_scent_success"),
         ),
+        _ => Err("Unknown operation".into()),
+    }
+}
+
+fn execute_warlock_skill_invocation_start(
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let optional = |key: &str| opt_scalar::<u32>(f, key, &format!("Invalid {key}"));
+    let armor = pcgen_core::magic::ArmorContext {
+        armor: parse_enum(f, "armor_weight", "Invalid armor weight")?,
+        shield: parse_enum(f, "shield_weight", "Invalid shield weight")?,
+        armor_failure: number(f, "armor_failure")?,
+        shield_failure: number(f, "shield_failure")?,
+    };
+    let mut injuries = vec![];
+    for index in 0..4 {
+        let hit_key = format!("invocation_injury_{index}");
+        let die_key = format!("invocation_injury_die_{index}");
+        let hit = f.get(&hit_key).map(|value| value.trim()).unwrap_or("");
+        let roll = f.get(&die_key).map(|value| value.trim()).unwrap_or("");
+        if hit.is_empty() && roll.is_empty() {
+            continue;
+        }
+        if hit.is_empty() {
+            return Err("Supply the invocation injury hit ID".into());
+        }
+        injuries.push(pcgen_core::warlock::InvocationInjury {
+            hit_id: hit.into(),
+            die: roll.parse().map_err(|_| "Invalid invocation injury d20")?,
+        });
+    }
+    let save = opt_parse_enum(f, "luck_save", "Invalid invocation save type")?;
+    let blast_shape = opt_parse_enum(f, "blast_shape", "Invalid blast shape")?;
+    let blast_essence = opt_parse_enum(f, "blast_essence", "Invalid blast essence")?;
+    engine.activate_warlock_skill_invocation(
+        d,
+        &pcgen_core::warlock::SkillInvocationActivation {
+            name: value(f, "invocation")?.into(),
+            blast_shape,
+            blast_essence,
+            save,
+            armor,
+            standard_available: f.contains_key("standard_available"),
+            somatic_available: f.contains_key("somatic_available"),
+            defensive_die: optional("defensive_die")?,
+            failure_die: optional("failure_die")?,
+            injuries,
+        },
+    )
+}
+
+fn execute_draconic_auras_and_adaptation(
+    op: WarlockDraconicOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use WarlockDraconicOp as Op;
+    match op {
         Op::DraconicAuraActivate => {
             engine.activate_draconic_aura(d, parse_enum(f, "aura", "Invalid Draconic Aura")?)
         }
@@ -365,6 +450,60 @@ pub(super) fn execute(
                 value(f, "suppression_source")?,
                 f.contains_key("source_present"),
             ),
+        Op::DraconicAdaptationActivate => {
+            let defensive = opt_scalar(f, "defensive_die", "Invalid defensive Concentration d20")?;
+            let mut injuries = activation_injuries(f, "adaptation_activation_injury_")?;
+            injuries.extend(activation_injuries(f, "adaptation_native_injury_")?);
+            if let Some(hit) = f.get("injury_hit_id").filter(|hit| !hit.trim().is_empty()) {
+                injuries.push(pcgen_core::spelltheft::SpellLikeActivationInjury {
+                    hit_id: hit.clone(),
+                    die: number(f, "injury_die")?,
+                });
+            }
+            let recipients = f
+                .iter()
+                .filter(|(key, _)| key.starts_with("adaptation_spell_recipient_"))
+                .map(|(_, target)| target.clone())
+                .collect();
+            let environment: Vec<pcgen_core::spelltheft::SpellLikeEnvironmentCheck> = f
+                .get("adaptation_environment")
+                .filter(|value| !value.trim().is_empty())
+                .map(|value| {
+                    serde_json::from_str(value).map_err(|error| {
+                        format!("Invalid actual adaptation environment checks: {error}")
+                    })
+                })
+                .transpose()?
+                .unwrap_or_default();
+            engine.activate_draconic_adaptation_with_context(
+                d,
+                defensive,
+                f.contains_key("threats_resolved"),
+                &injuries,
+                &recipients,
+                &environment,
+            )
+        }
+        Op::DraconicVigorTurn => {
+            engine.resolve_draconic_vigor_turn(d, number(f, "eligible_hit_point_loss")?)
+        }
+        Op::DraconicEnergyShield => engine.resolve_draconic_energy_shield(
+            d,
+            value(f, "hit_id")?,
+            parse_enum(f, "contact", "Invalid Energy Shield contact")?,
+        ),
+        _ => Err("Unknown operation".into()),
+    }
+}
+
+fn execute_draconic_descent_and_presence(
+    op: WarlockDraconicOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use WarlockDraconicOp as Op;
+    match op {
         Op::FeatherDescentBegin => engine.begin_draconic_feather_descent(
             d,
             value(f, "descent_casting")?,
@@ -396,14 +535,57 @@ pub(super) fn execute(
                 .unwrap_or_default();
             engine.activate_draconic_feather_fall(
                 d,
-                f.contains_key("fall_free_fall"),
-                f.contains_key("fall_load"),
-                defensive,
-                f.contains_key("fall_threats_resolved"),
-                &injuries,
-                &environment,
+                pcgen_engine::dragon_adaptation::DraconicFeatherFallRequest {
+                    free_fall_confirmed: f.contains_key("fall_free_fall"),
+                    load_confirmed: f.contains_key("fall_load"),
+                    defensive_die: defensive,
+                    threats_resolved: f.contains_key("fall_threats_resolved"),
+                    injuries: &injuries,
+                    environment: &environment,
+                },
             )
         }
+        Op::ExternalFrightfulPresence => {
+            let req: ExternalFrightfulPresenceForm = deserialize_form(f)?;
+            engine.resolve_external_frightful_presence(
+                d,
+                &pcgen_core::fear::FrightfulPresenceRequest {
+                    event: req.presence_event,
+                    origin: req.presence_origin,
+                    target: req.presence_target,
+                    source: req.presence_source,
+                    trigger_and_eligibility_confirmed: req.presence_confirmed,
+                    radius_feet: req.presence_radius,
+                    dc: req.presence_dc,
+                    save_die: req.presence_save,
+                    failed_condition: req.presence_condition,
+                    duration_rounds: req.presence_rounds,
+                },
+            )
+        }
+        Op::SpiderClimbTraverse => engine.traverse_spider_climb(
+            d,
+            pcgen_engine::dragon_adaptation::SpiderClimbRequest {
+                source: parse_enum(f, "climb_source", "Invalid Spider Climb source")?,
+                surface: parse_enum(f, "climb_surface", "Invalid climbing surface")?,
+                distance_feet: number(f, "climb_distance")?,
+                both_hands_free: f.contains_key("both_hands_free"),
+                running: false,
+                movement_interruptions_resolved: f.contains_key("movement_interruptions_resolved"),
+            },
+        ),
+        _ => Err("Unknown operation".into()),
+    }
+}
+
+fn execute_dragon_voice(
+    op: WarlockDraconicOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use WarlockDraconicOp as Op;
+    match op {
         Op::DragonVoiceActivate => {
             let die = opt_scalar(
                 f,
@@ -438,27 +620,32 @@ pub(super) fn execute(
                 .collect();
             engine.activate_draconic_ventriloquism_with_sharing(
                 d,
-                scalar(f, "voice_x")?,
-                scalar(f, "voice_y")?,
-                f.contains_key("voice_line_of_effect"),
-                die,
-                f.contains_key("voice_threats_resolved"),
-                &injuries,
-                &environment,
-                &recipients,
+                pcgen_engine::dragon_voice::DraconicVentriloquismActivation {
+                    x: scalar(f, "voice_x")?,
+                    y: scalar(f, "voice_y")?,
+                    line_of_effect: f.contains_key("voice_line_of_effect"),
+                    defensive_die: die,
+                    threats_resolved: f.contains_key("voice_threats_resolved"),
+                    injuries: &injuries,
+                    environment: &environment,
+                    recipients: Some(&recipients),
+                },
             )
         }
         Op::DragonVoiceEmit => engine.emit_draconic_ventriloquism(
             d,
-            value(f, "projection_id")?,
-            value(f, "voice_sound")?,
-            opt_str(f, "voice_language"),
-            f.contains_key("voice_vocalizable"),
-            f.iter()
-                .filter(|(key, _)| key.starts_with("voice_listener_"))
-                .map(|(_, listener)| listener.clone())
-                .collect(),
-            value(f, "voice_hearing_source")?,
+            pcgen_engine::dragon_voice::DraconicVentriloquismEmission {
+                key: value(f, "projection_id")?,
+                sound: value(f, "voice_sound")?,
+                language: opt_str(f, "voice_language"),
+                normally_vocalizable: f.contains_key("voice_vocalizable"),
+                heard: f
+                    .iter()
+                    .filter(|(key, _)| key.starts_with("voice_listener_"))
+                    .map(|(_, listener)| listener.clone())
+                    .collect(),
+                source: value(f, "voice_hearing_source")?,
+            },
         ),
         Op::DragonVoiceDisbelief => engine.disbelieve_draconic_ventriloquism_with_warning(
             d,
@@ -502,75 +689,18 @@ pub(super) fn execute(
                 f.contains_key("voice_dispel_path"),
             )
         }
-        Op::ExternalFrightfulPresence => {
-            let req: ExternalFrightfulPresenceForm = deserialize_form(f)?;
-            engine.resolve_external_frightful_presence(
-                d,
-                &pcgen_core::fear::FrightfulPresenceRequest {
-                    event: req.presence_event,
-                    origin: req.presence_origin,
-                    target: req.presence_target,
-                    source: req.presence_source,
-                    trigger_and_eligibility_confirmed: req.presence_confirmed,
-                    radius_feet: req.presence_radius,
-                    dc: req.presence_dc,
-                    save_die: req.presence_save,
-                    failed_condition: req.presence_condition,
-                    duration_rounds: req.presence_rounds,
-                },
-            )
-        }
-        Op::SpiderClimbTraverse => engine.traverse_spider_climb(
-            d,
-            parse_enum(f, "climb_source", "Invalid Spider Climb source")?,
-            parse_enum(f, "climb_surface", "Invalid climbing surface")?,
-            number(f, "climb_distance")?,
-            f.contains_key("both_hands_free"),
-            false,
-            f.contains_key("movement_interruptions_resolved"),
-        ),
-        Op::DraconicAdaptationActivate => {
-            let defensive = opt_scalar(f, "defensive_die", "Invalid defensive Concentration d20")?;
-            let mut injuries = activation_injuries(f, "adaptation_activation_injury_")?;
-            injuries.extend(activation_injuries(f, "adaptation_native_injury_")?);
-            if let Some(hit) = f.get("injury_hit_id").filter(|hit| !hit.trim().is_empty()) {
-                injuries.push(pcgen_core::spelltheft::SpellLikeActivationInjury {
-                    hit_id: hit.clone(),
-                    die: number(f, "injury_die")?,
-                });
-            }
-            let recipients = f
-                .iter()
-                .filter(|(key, _)| key.starts_with("adaptation_spell_recipient_"))
-                .map(|(_, target)| target.clone())
-                .collect();
-            let environment: Vec<pcgen_core::spelltheft::SpellLikeEnvironmentCheck> = f
-                .get("adaptation_environment")
-                .filter(|value| !value.trim().is_empty())
-                .map(|value| {
-                    serde_json::from_str(value).map_err(|error| {
-                        format!("Invalid actual adaptation environment checks: {error}")
-                    })
-                })
-                .transpose()?
-                .unwrap_or_default();
-            engine.activate_draconic_adaptation_with_context(
-                d,
-                defensive,
-                f.contains_key("threats_resolved"),
-                &injuries,
-                &recipients,
-                &environment,
-            )
-        }
-        Op::DraconicVigorTurn => {
-            engine.resolve_draconic_vigor_turn(d, number(f, "eligible_hit_point_loss")?)
-        }
-        Op::DraconicEnergyShield => engine.resolve_draconic_energy_shield(
-            d,
-            value(f, "hit_id")?,
-            parse_enum(f, "contact", "Invalid Energy Shield contact")?,
-        ),
+        _ => Err("Unknown operation".into()),
+    }
+}
+
+fn execute_hexblade_and_ambush(
+    op: WarlockDraconicOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use WarlockDraconicOp as Op;
+    match op {
         Op::HamperMagicQueue => engine.queue_hamper_magic_attack(
             d,
             pcgen_core::spelltheft::HamperMagicAttack {
@@ -649,5 +779,6 @@ pub(super) fn execute(
                 &req.adjudication,
             )
         }
+        _ => Err("Unknown operation".into()),
     }
 }

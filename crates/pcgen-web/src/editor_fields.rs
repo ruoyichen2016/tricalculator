@@ -1,128 +1,144 @@
-//! Plain server-rendered rows for native inputs. No JSON editing or background lookup.
-use super::ui::escape;
+//! Declarative server-rendered rows for native flat-editor inputs.
+//! No JSON editing or background lookup.
+
+use super::form_spec::{
+    datalist, DetailsSpec, FieldBuilder, FieldGroup, FieldSpec, InputSpec, SelectOption,
+};
 use super::*;
-use std::{collections::BTreeMap, fmt::Write};
-fn input(out: &mut String, label: &str, name: &str, value: &str, kind: &str) {
-    let _ = write!(
-        out,
-        "<label>{}<input name=\"{}\" value=\"{}\" type=\"{kind}\" step=\"any\"></label>",
-        escape(label),
-        escape(name),
-        escape(value)
-    );
+use std::collections::BTreeMap;
+
+fn step_input(
+    label: impl Into<String>,
+    name: impl Into<String>,
+    value: impl Into<String>,
+    kind: &str,
+) -> FieldSpec {
+    FieldSpec::Input(InputSpec::new(label, name, value, kind).step("any"))
 }
-fn hidden(out: &mut String, name: &str, value: usize) {
-    let _ = write!(
-        out,
-        "<input type=\"hidden\" name=\"{name}\" value=\"{value}\">"
-    );
+
+fn render_group(out: &mut String, group: FieldGroup) {
+    for field in group.fields {
+        field.render(out);
+    }
 }
-fn remove(out: &mut String, name: &str) {
-    let _ = write!(
-        out,
-        "<label class=\"check\"><input type=\"checkbox\" name=\"{name}\">Remove</label>"
-    );
-}
-pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engine>) {
-    out.push_str("<details><summary>Level history</summary>");
-    for (i, f) in d.advancement.iter().enumerate() {
-        for (j, l) in f.lanes.iter().enumerate() {
-            let _ = write!(
-                out,
-                "<fieldset><legend>Character {} · {} {}</legend>",
-                f.character_level,
-                escape(&l.class_id),
-                l.class_level
-            );
-            input(
-                out,
-                "Hit die roll",
-                &format!("hp_{i}_{j}"),
-                &l.hit_points_gained
+
+fn render_level_history(out: &mut String, d: &CharacterDraft) {
+    DetailsSpec::new("Level history").render(out, |out| {
+        let mut group = FieldGroup::new();
+        for (i, f) in d.advancement.iter().enumerate() {
+            for (j, l) in f.lanes.iter().enumerate() {
+                let hp_val = l
+                    .hit_points_gained
                     .map(|n| n.to_string())
-                    .unwrap_or_default(),
-                "number",
-            );
-            input(
-                out,
-                "Casting class advanced (comma separated if more than one)",
-                &format!("advance_{i}_{j}"),
-                &l.advances.join(", "),
-                "text",
-            );
-            out.push_str("</fieldset>");
-        }
-    }
-    if !d.advancement.is_empty() {
-        out.push_str("<label class=\"check\"><input name=\"remove_last_level\" type=\"checkbox\">Remove the last character level</label>");
-    }
-    out.push_str("</details><details open><summary>Feats and acquisition levels</summary><p class=\"muted\">Acquisition levels establish when a feat was already owned. Automatic class grants do not spend general feat slots.</p>");
-    let feats: Vec<_> = d
-        .abilities
-        .iter()
-        .filter(|(pool, _)| !pool.contains("_sudden_"))
-        .collect();
-    hidden(out, "feat_count", feats.len());
-    for (i, (pool, name)) in feats.iter().enumerate() {
-        out.push_str("<fieldset>");
-        input(out, "Feat", &format!("feat_{i}"), name, "text");
-        input(out, "Pool", &format!("pool_{i}"), pool, "text");
-        input(
-            out,
-            "Character level acquired",
-            &format!("acquired_{i}"),
-            &d.feat_acquired_at
-                .get(name.as_str())
-                .map(u32::to_string)
-                .unwrap_or_default(),
-            "number",
-        );
-        remove(out, &format!("remove_feat_{i}"));
-        out.push_str("</fieldset>");
-    }
-    out.push_str("<fieldset><legend>Add a feat</legend><label>Feat<input name=\"new_feat\" list=\"feat_catalog\"></label><label>Pool<select name=\"new_pool\"><option value=\"FEAT\">General feat</option>");
-    if let Some(e) = engine {
-        let pools = e.evaluate(d).ability_pools;
-        for (id, c) in &e.pack().ability_categories {
-            if id != "feat"
-                && !id.contains("_sudden_")
-                && (c.category.as_deref() == Some("FEAT") || c.category.as_deref() == Some("Flaw"))
-                && pools.get(id).is_some_and(|n| *n > 0)
-            {
-                let _ = write!(
-                    out,
-                    "<option value=\"{}\">{}</option>",
-                    escape(id),
-                    escape(&c.name)
+                    .unwrap_or_default();
+                let adv_val = l.advances.join(", ");
+                group = group.fieldset(
+                    format!(
+                        "Character {} · {} {}",
+                        f.character_level, l.class_id, l.class_level
+                    ),
+                    |fs| {
+                        fs.field(step_input(
+                            "Hit die roll",
+                            format!("hp_{i}_{j}"),
+                            hp_val,
+                            "number",
+                        ))
+                        .field(step_input(
+                            "Casting class advanced (comma separated if more than one)",
+                            format!("advance_{i}_{j}"),
+                            adv_val,
+                            "text",
+                        ))
+                    },
                 );
             }
         }
-    }
-    out.push_str("</select></label>");
-    input(
-        out,
-        "Character level acquired",
-        "new_acquired",
-        "",
-        "number",
-    );
-    out.push_str("</fieldset><datalist id=\"feat_catalog\">");
-    if let Some(e) = engine {
-        for a in e
-            .pack()
-            .abilities
-            .values()
-            .filter(|a| matches!(a.category.as_deref(), Some("FEAT" | "Flaw")))
-        {
-            let _ = write!(out, "<option value=\"{}\">", escape(&a.name));
+        if !d.advancement.is_empty() {
+            group = group.check("Remove the last character level", "remove_last_level");
         }
-    }
-    out.push_str("</datalist></details><details><summary>Class bonus feat replacements</summary>");
-    if let Some(e) = engine {
+        render_group(out, group);
+    });
+}
+
+fn render_feats(out: &mut String, d: &CharacterDraft, engine: Option<&Engine>) {
+    DetailsSpec::new("Feats and acquisition levels")
+        .open(true)
+        .render(out, |out| {
+            out.push_str("<p class=\"muted\">Acquisition levels establish when a feat was already owned. Automatic class grants do not spend general feat slots.</p>");
+            let feats: Vec<_> = d
+                .abilities
+                .iter()
+                .filter(|(pool, _)| !pool.contains("_sudden_"))
+                .collect();
+            let mut pool_options = vec![SelectOption::new("FEAT", "General feat")];
+            if let Some(e) = engine {
+                let pools = e.evaluate(d).ability_pools;
+                for (id, c) in &e.pack().ability_categories {
+                    if id != "feat"
+                        && !id.contains("_sudden_")
+                        && (c.category.as_deref() == Some("FEAT")
+                            || c.category.as_deref() == Some("Flaw"))
+                        && pools.get(id).is_some_and(|n| *n > 0)
+                    {
+                        pool_options.push(SelectOption::new(id, &c.name));
+                    }
+                }
+            }
+            let mut group = FieldGroup::new().hidden("feat_count", feats.len().to_string());
+            for (i, (pool, name)) in feats.iter().enumerate() {
+                let acq = d
+                    .feat_acquired_at
+                    .get(name.as_str())
+                    .map(u32::to_string)
+                    .unwrap_or_default();
+                group = group.fieldset("", |fs| {
+                    fs.field(step_input("Feat", format!("feat_{i}"), name.as_str(), "text"))
+                        .field(step_input("Pool", format!("pool_{i}"), pool.as_str(), "text"))
+                        .field(step_input(
+                            "Character level acquired",
+                            format!("acquired_{i}"),
+                            acq,
+                            "number",
+                        ))
+                        .check("Remove", format!("remove_feat_{i}"))
+                });
+            }
+            group = group.fieldset("Add a feat", |fs| {
+                fs.datalist_input("Feat", "new_feat", "", "text", "feat_catalog")
+                    .select("Pool", "new_pool", pool_options)
+                    .field(step_input(
+                        "Character level acquired",
+                        "new_acquired",
+                        "",
+                        "number",
+                    ))
+            });
+            render_group(out, group);
+            let catalog_names: Vec<&str> = engine
+                .map(|e| {
+                    e.pack()
+                        .abilities
+                        .values()
+                        .filter(|a| matches!(a.category.as_deref(), Some("FEAT" | "Flaw")))
+                        .map(|a| a.name.as_str())
+                        .collect()
+                })
+                .unwrap_or_default();
+            datalist(out, "feat_catalog", catalog_names);
+        });
+}
+
+fn render_sudden_replacements(out: &mut String, d: &CharacterDraft, engine: Option<&Engine>) {
+    DetailsSpec::new("Class bonus feat replacements").render(out, |out| {
+        let Some(e) = engine else {
+            return;
+        };
+        let mut group = FieldGroup::new();
         let slots = match e.sudden_replacements(d) {
             Ok(slots) => slots,
             Err(error) => {
-                let _ = write!(out, "<p class=\"error\">{}</p>", escape(&error));
+                group = group.error_note(error);
                 e.pack()
                     .entities
                     .iter()
@@ -157,236 +173,266 @@ pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engin
             }
         };
         for slot in slots {
-            let _ = write!(
-                out,
-                "<label>{} {}: {}<select name=\"replacement_{}\"><option value=\"\">{}</option>",
-                escape(&slot.class_id),
-                slot.class_level,
-                escape(&slot.granted_feat),
-                escape(&slot.pool),
+            let mut options = vec![SelectOption::new(
+                "",
                 if slot.available {
                     "Choose a replacement"
                 } else {
                     "Automatic grant; establish prior ownership for a replacement"
-                }
-            );
+                },
+            )];
             for a in e.pack().abilities.values().filter(|a| {
                 a.type_tags
                     .iter()
                     .any(|t| t.eq_ignore_ascii_case("Metamagic"))
                     && a.name != slot.granted_feat
             }) {
-                let _ = write!(
-                    out,
-                    "<option value=\"{}\" {}>{}</option>",
-                    escape(&a.name),
-                    if slot.selected.as_ref() == Some(&a.name) {
-                        "selected"
-                    } else {
-                        ""
-                    },
-                    escape(&a.name)
+                options.push(
+                    SelectOption::same(&a.name).selected(slot.selected.as_ref() == Some(&a.name)),
                 );
             }
-            out.push_str("</select></label>");
-        }
-    }
-    out.push_str("</details><details><summary>Skill ranks</summary>");
-    hidden(out, "skill_count", d.skills.len());
-    for (i, (name, rank)) in d.skills.iter().enumerate() {
-        let _ = write!(
-            out,
-            "<input type=\"hidden\" name=\"skill_{i}\" value=\"{}\">",
-            escape(name)
-        );
-        input(out, name, &format!("rank_{i}"), &rank.to_string(), "number");
-        remove(out, &format!("remove_skill_{i}"));
-    }
-    input(out, "New skill", "new_skill", "", "text");
-    input(out, "Ranks", "new_rank", "0", "number");
-    out.push_str("</details><details><summary>Class and feat choices</summary>");
-    if d.level_in_class("Sacred Exorcist") >= 3 {
-        out.push_str(
-            "<label>Chosen foe<select name=\"chosen_foe\"><option value=\"\">Choose a foe</option>",
-        );
-        for (value, name) in [("undead", "Undead"), ("evil_outsider", "Evil outsiders")] {
-            let selected = d
-                .choices
-                .get("Sacred Exorcist.ChosenFoe")
-                .is_some_and(|v| v == value);
-            let _ = write!(
-                out,
-                "<option value=\"{value}\" {}>{name}</option>",
-                if selected { "selected" } else { "" }
+            group = group.select(
+                format!(
+                    "{} {}: {}",
+                    slot.class_id, slot.class_level, slot.granted_feat
+                ),
+                format!("replacement_{}", slot.pool),
+                options,
             );
         }
-        out.push_str("</select></label>");
-    }
-    let mut choices: BTreeMap<String, String> = d
-        .choices
-        .iter()
-        .filter(|(k, _)| {
-            !k.contains(".AdvancedLearning.") && k.as_str() != "Sacred Exorcist.ChosenFoe"
-        })
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect();
-    let mut rules = BTreeMap::new();
-    if let Some(e) = engine {
-        for entity in &e.pack().entities {
-            if let Some(m) = &entity.metadata.class_magic {
-                for rule in m
-                    .choices
-                    .iter()
-                    .filter(|r| d.level_in_class(&entity.name) >= r.at_level)
-                {
-                    choices.entry(rule.key.clone()).or_default();
-                    rules.insert(rule.key.clone(), rule);
+        render_group(out, group);
+    });
+}
+
+fn render_skills_and_choices(out: &mut String, d: &CharacterDraft, engine: Option<&Engine>) {
+    DetailsSpec::new("Skill ranks").render(out, |out| {
+        let mut group = FieldGroup::new().hidden("skill_count", d.skills.len().to_string());
+        for (i, (name, rank)) in d.skills.iter().enumerate() {
+            group = group
+                .hidden(format!("skill_{i}"), name)
+                .field(step_input(
+                    name,
+                    format!("rank_{i}"),
+                    rank.to_string(),
+                    "number",
+                ))
+                .check("Remove", format!("remove_skill_{i}"));
+        }
+        group = group
+            .field(step_input("New skill", "new_skill", "", "text"))
+            .field(step_input("Ranks", "new_rank", "0", "number"));
+        render_group(out, group);
+    });
+
+    DetailsSpec::new("Class and feat choices").render(out, |out| {
+        let mut group = FieldGroup::new();
+        if d.level_in_class("Sacred Exorcist") >= 3 {
+            let cur = d.choices.get("Sacred Exorcist.ChosenFoe").map(String::as_str);
+            group = group.select(
+                "Chosen foe",
+                "chosen_foe",
+                [
+                    SelectOption::new("", "Choose a foe"),
+                    SelectOption::new("undead", "Undead").selected(cur == Some("undead")),
+                    SelectOption::new("evil_outsider", "Evil outsiders")
+                        .selected(cur == Some("evil_outsider")),
+                ],
+            );
+        }
+        let mut choices: BTreeMap<String, String> = d
+            .choices
+            .iter()
+            .filter(|(k, _)| {
+                !k.contains(".AdvancedLearning.") && k.as_str() != "Sacred Exorcist.ChosenFoe"
+            })
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let mut rules = BTreeMap::new();
+        if let Some(e) = engine {
+            for entity in &e.pack().entities {
+                if let Some(m) = &entity.metadata.class_magic {
+                    for rule in m
+                        .choices
+                        .iter()
+                        .filter(|r| d.level_in_class(&entity.name) >= r.at_level)
+                    {
+                        choices.entry(rule.key.clone()).or_default();
+                        rules.insert(rule.key.clone(), rule);
+                    }
                 }
             }
         }
-    }
-    hidden(out, "choice_count", choices.len());
-    for (i, (key, value)) in choices.iter().enumerate() {
-        let _ = write!(
-            out,
-            "<input type=hidden name=\"choice_key_{i}\" value=\"{}\">",
-            escape(key)
-        );
-        if key == "Dragon Shaman.Totem"
-            && d.level_in_class("Dragon Shaman") > 0
-            && !value.trim().is_empty()
-        {
-            let _=write!(out,"<input type=hidden name=\"choice_value_{i}\" value=\"{}\"><p>Totem dragon: {}. Change an established totem through the week-long mentor ritual on the class-play page.</p>",escape(value),escape(value));
-        } else if let Some(rule) = rules.get(key) {
-            let _=write!(out,"<label>{}<select name=\"choice_value_{i}\"><option value=\"\">Choose an option</option>",escape(&rule.label));
-            for option in &rule.options {
-                let _ = write!(
-                    out,
-                    "<option value=\"{}\" {}>{} · {}</option>",
-                    escape(&option.value),
-                    if value == &option.value {
-                        "selected"
-                    } else {
-                        ""
-                    },
-                    escape(&option.value),
-                    escape(&option.alignments.join(", "))
-                );
+        group = group.hidden("choice_count", choices.len().to_string());
+        for (i, (key, value)) in choices.iter().enumerate() {
+            group = group.hidden(format!("choice_key_{i}"), key);
+            if key == "Dragon Shaman.Totem"
+                && d.level_in_class("Dragon Shaman") > 0
+                && !value.trim().is_empty()
+            {
+                group = group
+                    .hidden(format!("choice_value_{i}"), value)
+                    .paragraph(format!(
+                        "Totem dragon: {value}. Change an established totem through the week-long mentor ritual on the class-play page."
+                    ));
+            } else if let Some(rule) = rules.get(key) {
+                let mut opts = vec![SelectOption::new("", "Choose an option")];
+                for option in &rule.options {
+                    opts.push(
+                        SelectOption::new(
+                            &option.value,
+                            format!("{} · {}", option.value, option.alignments.join(", ")),
+                        )
+                        .selected(value == &option.value),
+                    );
+                }
+                group = group.select(&rule.label, format!("choice_value_{i}"), opts);
+            } else {
+                group = group.field(step_input(key, format!("choice_value_{i}"), value, "text"));
             }
-            out.push_str("</select></label>");
-        } else {
-            input(out, key, &format!("choice_value_{i}"), value, "text");
         }
-    }
-    input(out, "New choice name", "new_choice_key", "", "text");
-    input(out, "Selection", "new_choice_value", "", "text");
-    out.push_str("</details><details><summary>Selected spells</summary>");
-    hidden(out, "spell_count", d.spells.len());
-    for (i, s) in d.spells.iter().enumerate() {
-        let _ = write!(
-            out,
-            "<fieldset><legend>{} · {}</legend>",
-            escape(&s.name),
-            escape(s.class_id.as_deref().unwrap_or("Unassigned"))
-        );
-        input(
-            out,
-            "Prepared copies",
-            &format!("spell_copies_{i}"),
-            &s.times_memorized.to_string(),
-            "number",
-        );
-        remove(out, &format!("remove_spell_{i}"));
-        out.push_str("</fieldset>");
-    }
-    input(out, "New spell", "new_spell", "", "text");
-    let default_track = d
-        .class_levels()
-        .into_iter()
-        .find(|c| {
-            engine.is_some_and(|e| {
-                e.pack()
-                    .classes
-                    .get(&c.class_id)
-                    .is_some_and(|c| c.spellcasting_ability.is_some())
-            })
-        })
-        .map(|c| c.class_id)
-        .unwrap_or_default();
-    input(
-        out,
-        "Casting class",
-        "new_spell_class",
-        &default_track,
-        "text",
-    );
-    out.push_str("</details><details><summary>Equipment and active conditions</summary>");
-    for (prefix, label, items) in [
-        ("equipment", "Equipment", &d.equipment),
-        ("condition", "Active condition", &d.active_states),
-    ] {
-        hidden(out, &format!("{prefix}_count"), items.len());
-        for (i, name) in items.iter().enumerate() {
-            input(out, label, &format!("{prefix}_{i}"), name, "text");
-            remove(out, &format!("remove_{prefix}_{i}"));
-        }
-        input(
-            out,
-            &format!("Add {label}"),
-            &format!("new_{prefix}"),
-            "",
-            "text",
-        );
-    }
-    out.push_str("</details><details><summary>Air-domain effective level</summary><p>Cleric levels apply normally. For a noncleric, RAW supplies no effective-level conversion; record the table ruling explicitly.</p>");
-    input(
-        out,
-        "Effective Cleric level (blank: use RAW Cleric levels)",
-        "air_level",
-        &d.domain_level_rulings
-            .get("Air")
-            .map(|r| r.level.to_string())
-            .unwrap_or_default(),
-        "number",
-    );
-    input(
-        out,
-        "Reason for this table ruling",
-        "air_reason",
-        d.domain_level_rulings
-            .get("Air")
-            .map(|r| r.reason.as_str())
-            .unwrap_or(""),
-        "text",
-    );
-    out.push_str("</details><details><summary>Magic-domain device effective level</summary><p>Actual active Cleric levels apply by default. An independently acquired non-Cleric Magic domain requires a source-specific effective Cleric level ruling; this does not grant Wizard spells or slots.</p>");
-    input(
-        out,
-        "Effective Cleric level (blank: actual Cleric levels)",
-        "magic_level",
-        &d.domain_level_rulings
-            .get("Magic")
-            .map(|record| record.level.to_string())
-            .unwrap_or_default(),
-        "number",
-    );
-    input(
-        out,
-        "Actual source and reason for this ruling",
-        "magic_reason",
-        d.domain_level_rulings
-            .get("Magic")
-            .map(|record| record.reason.as_str())
-            .unwrap_or(""),
-        "text",
-    );
-    out.push_str("</details>");
+        group = group
+            .field(step_input("New choice name", "new_choice_key", "", "text"))
+            .field(step_input("Selection", "new_choice_value", "", "text"));
+        render_group(out, group);
+    });
 }
+
+fn render_spells_equipment_and_rulings(
+    out: &mut String,
+    d: &CharacterDraft,
+    engine: Option<&Engine>,
+) {
+    DetailsSpec::new("Selected spells").render(out, |out| {
+        let mut group = FieldGroup::new().hidden("spell_count", d.spells.len().to_string());
+        for (i, s) in d.spells.iter().enumerate() {
+            group = group.fieldset(
+                format!(
+                    "{} · {}",
+                    s.name,
+                    s.class_id.as_deref().unwrap_or("Unassigned")
+                ),
+                |fs| {
+                    fs.field(step_input(
+                        "Prepared copies",
+                        format!("spell_copies_{i}"),
+                        s.times_memorized.to_string(),
+                        "number",
+                    ))
+                    .check("Remove", format!("remove_spell_{i}"))
+                },
+            );
+        }
+        let default_track = d
+            .class_levels()
+            .into_iter()
+            .find(|c| {
+                engine.is_some_and(|e| {
+                    e.pack()
+                        .classes
+                        .get(&c.class_id)
+                        .is_some_and(|c| c.spellcasting_ability.is_some())
+                })
+            })
+            .map(|c| c.class_id)
+            .unwrap_or_default();
+        group = group
+            .field(step_input("New spell", "new_spell", "", "text"))
+            .field(step_input(
+                "Casting class",
+                "new_spell_class",
+                default_track,
+                "text",
+            ));
+        render_group(out, group);
+    });
+
+    DetailsSpec::new("Equipment and active conditions").render(out, |out| {
+        let mut group = FieldGroup::new();
+        for (prefix, label, items) in [
+            ("equipment", "Equipment", &d.equipment),
+            ("condition", "Active condition", &d.active_states),
+        ] {
+            group = group.hidden(format!("{prefix}_count"), items.len().to_string());
+            for (i, name) in items.iter().enumerate() {
+                group = group
+                    .field(step_input(label, format!("{prefix}_{i}"), name, "text"))
+                    .check("Remove", format!("remove_{prefix}_{i}"));
+            }
+            group = group.field(step_input(
+                format!("Add {label}"),
+                format!("new_{prefix}"),
+                "",
+                "text",
+            ));
+        }
+        render_group(out, group);
+    });
+
+    DetailsSpec::new("Air-domain effective level")
+        .intro("Cleric levels apply normally. For a noncleric, RAW supplies no effective-level conversion; record the table ruling explicitly.")
+        .render(out, |out| {
+            let group = FieldGroup::new()
+                .field(step_input(
+                    "Effective Cleric level (blank: use RAW Cleric levels)",
+                    "air_level",
+                    d.domain_level_rulings
+                        .get("Air")
+                        .map(|r| r.level.to_string())
+                        .unwrap_or_default(),
+                    "number",
+                ))
+                .field(step_input(
+                    "Reason for this table ruling",
+                    "air_reason",
+                    d.domain_level_rulings
+                        .get("Air")
+                        .map(|r| r.reason.as_str())
+                        .unwrap_or(""),
+                    "text",
+                ));
+            render_group(out, group);
+        });
+
+    DetailsSpec::new("Magic-domain device effective level")
+        .intro("Actual active Cleric levels apply by default. An independently acquired non-Cleric Magic domain requires a source-specific effective Cleric level ruling; this does not grant Wizard spells or slots.")
+        .render(out, |out| {
+            let group = FieldGroup::new()
+                .field(step_input(
+                    "Effective Cleric level (blank: actual Cleric levels)",
+                    "magic_level",
+                    d.domain_level_rulings
+                        .get("Magic")
+                        .map(|r| r.level.to_string())
+                        .unwrap_or_default(),
+                    "number",
+                ))
+                .field(step_input(
+                    "Actual source and reason for this ruling",
+                    "magic_reason",
+                    d.domain_level_rulings
+                        .get("Magic")
+                        .map(|r| r.reason.as_str())
+                        .unwrap_or(""),
+                    "text",
+                ));
+            render_group(out, group);
+        });
+}
+
+pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engine>) {
+    render_level_history(out, d);
+    render_feats(out, d, engine);
+    render_sudden_replacements(out, d, engine);
+    render_skills_and_choices(out, d, engine);
+    render_spells_equipment_and_rulings(out, d, engine);
+}
+
 fn get<'a>(f: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str, String> {
     f.get(key)
         .map(|s| s.trim())
         .ok_or_else(|| format!("Missing form field {key}"))
 }
+
 fn count(f: &BTreeMap<String, String>, key: &str) -> Result<usize, String> {
     let n = get(f, key)?
         .parse::<usize>()
@@ -397,7 +443,8 @@ fn count(f: &BTreeMap<String, String>, key: &str) -> Result<usize, String> {
         Ok(n)
     }
 }
-pub(super) fn apply(
+
+fn apply_levels_and_feats(
     f: &BTreeMap<String, String>,
     d: &mut CharacterDraft,
     e: &Engine,
@@ -478,6 +525,13 @@ pub(super) fn apply(
             }
         }
     }
+    Ok(())
+}
+
+fn apply_skills_and_choices(
+    f: &BTreeMap<String, String>,
+    d: &mut CharacterDraft,
+) -> Result<(), String> {
     d.skills.clear();
     for i in 0..count(f, "skill_count")? {
         if f.contains_key(&format!("remove_skill_{i}")) {
@@ -522,6 +576,14 @@ pub(super) fn apply(
         d.choices
             .insert("Sacred Exorcist.ChosenFoe".into(), foe.clone());
     }
+    Ok(())
+}
+
+fn apply_spells_equipment_and_rulings(
+    f: &BTreeMap<String, String>,
+    d: &mut CharacterDraft,
+    e: &Engine,
+) -> Result<(), String> {
     let n = count(f, "spell_count")?;
     if n != d.spells.len() {
         return Err("Spell list changed; reload the editor".into());
@@ -569,9 +631,9 @@ pub(super) fn apply(
             items.push(new.into());
         }
         if prefix == "equipment" {
-            d.equipment = items
+            d.equipment = items;
         } else {
-            d.active_states = items
+            d.active_states = items;
         }
     }
     let level = get(f, "air_level")?;
@@ -600,7 +662,10 @@ pub(super) fn apply(
                 .map_err(|_| "Invalid Magic-domain effective level")?;
             let reason = get(f, "magic_reason")?;
             if level > 10000 || reason.trim().is_empty() || reason.len() > 1000 {
-                Err("Magic-domain ruling requires an actual bounded source and level from 0 to 10000")?;
+                return Err(
+                    "Magic-domain ruling requires an actual bounded source and level from 0 to 10000"
+                        .into(),
+                );
             }
             d.domain_level_rulings.insert(
                 "Magic".into(),
@@ -611,5 +676,16 @@ pub(super) fn apply(
             );
         }
     }
+    Ok(())
+}
+
+pub(super) fn apply(
+    f: &BTreeMap<String, String>,
+    d: &mut CharacterDraft,
+    e: &Engine,
+) -> Result<(), String> {
+    apply_levels_and_feats(f, d, e)?;
+    apply_skills_and_choices(f, d)?;
+    apply_spells_equipment_and_rulings(f, d, e)?;
     Ok(())
 }

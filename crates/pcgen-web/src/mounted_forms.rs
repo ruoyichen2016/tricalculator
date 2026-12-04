@@ -252,6 +252,86 @@ fn render_hit(
     });
 }
 
+fn zero_incoming_weapon_damage() -> pcgen_core::tactics::IncomingWeaponDamage {
+    pcgen_core::tactics::IncomingWeaponDamage {
+        defensive_roll: None,
+        precision: vec![],
+        dice_count: 0,
+        die_sides: 0,
+        dice_total: 0,
+        flat_bonus: 0,
+        massive_roll: None,
+        shield_ally_massive_roll: None,
+    }
+}
+
+fn execute_incoming_weapon_damage(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use pcgen_core::tactics::{IncomingPrecisionDamage, PrecisionDamageKind};
+    let mut precision = vec![];
+    for (prefix, kind) in [
+        ("sneak", PrecisionDamageKind::SneakAttack),
+        ("sudden", PrecisionDamageKind::SuddenStrike),
+        ("favored", PrecisionDamageKind::FavoredEnemy),
+    ] {
+        if f.contains_key(&format!("{prefix}_enabled")) {
+            precision.push(IncomingPrecisionDamage {
+                kind,
+                dice_count: number(f, &format!("{prefix}_count"))?,
+                die_sides: number(f, &format!("{prefix}_sides"))?,
+                dice_total: value(f, &format!("{prefix}_total"))?
+                    .parse()
+                    .map_err(|_| "Invalid extra damage total")?,
+                flat_bonus: value(f, &format!("{prefix}_flat"))?
+                    .parse()
+                    .map_err(|_| "Invalid extra damage bonus")?,
+            });
+        }
+    }
+    let defensive_roll = if f.contains_key("defensive_roll") {
+        Some(pcgen_core::tactics::IncomingDefensiveRoll {
+            reflex_roll: number(f, "defensive_die")?,
+            aware: f.contains_key("defensive_aware"),
+            denied_dexterity: f.contains_key("defensive_denied"),
+        })
+    } else {
+        None
+    };
+    e.resolve_incoming_weapon_damage(
+        d,
+        value(f, "hit_id")?,
+        &pcgen_core::tactics::IncomingWeaponDamage {
+            defensive_roll,
+            precision,
+            dice_count: number(f, "dice_count")?,
+            die_sides: number(f, "die_sides")?,
+            dice_total: value(f, "dice_total")?
+                .parse()
+                .map_err(|_| "Invalid damage dice total")?,
+            flat_bonus: value(f, "flat_bonus")?
+                .parse()
+                .map_err(|_| "Invalid damage bonus")?,
+            massive_roll: f
+                .get("massive")
+                .filter(|value| !value.is_empty())
+                .map(|value| value.parse().map_err(|_| "Invalid massive-damage die"))
+                .transpose()?,
+            shield_ally_massive_roll: f
+                .get("shield_massive")
+                .filter(|value| !value.is_empty())
+                .map(|value| {
+                    value
+                        .parse()
+                        .map_err(|_| "Invalid knight massive-damage die")
+                })
+                .transpose()?,
+        },
+    )
+}
+
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
@@ -297,20 +377,7 @@ pub(super) fn execute(
                     "Resolve actual Spirit Form immunity/damage-ignore before zero closure".into(),
                 );
             }
-            e.resolve_incoming_weapon_damage(
-                d,
-                hit_id,
-                &pcgen_core::tactics::IncomingWeaponDamage {
-                    defensive_roll: None,
-                    precision: vec![],
-                    dice_count: 0,
-                    die_sides: 0,
-                    dice_total: 0,
-                    flat_bonus: 0,
-                    massive_roll: None,
-                    shield_ally_massive_roll: None,
-                },
-            )
+            e.resolve_incoming_weapon_damage(d, hit_id, &zero_incoming_weapon_damage())
         }
         "spirit_form_weapon_defense" => {
             let die = f
@@ -360,18 +427,20 @@ pub(super) fn execute(
             }
             e.record_incoming_weapon_hit(
                 d,
-                value(f, "hit_id")?,
-                value(f, "attacker")?,
-                value(f, "target")?,
-                value(f, "attack_total")?
-                    .parse()
-                    .map_err(|_| "Invalid attack total")?,
-                if f.contains_key("ranged") {
-                    pcgen_core::tactics::PhysicalWeaponSource::Ranged
-                } else {
-                    pcgen_core::tactics::PhysicalWeaponSource::Melee
+                pcgen_engine::mounted_combat::IncomingWeaponHitRequest {
+                    id: value(f, "hit_id")?,
+                    attacker: value(f, "attacker")?,
+                    target: value(f, "target")?,
+                    attack_total: value(f, "attack_total")?
+                        .parse()
+                        .map_err(|_| "Invalid attack total")?,
+                    source: if f.contains_key("ranged") {
+                        pcgen_core::tactics::PhysicalWeaponSource::Ranged
+                    } else {
+                        pcgen_core::tactics::PhysicalWeaponSource::Melee
+                    },
+                    traits,
                 },
-                traits,
             )
         }
         "mounted_combat_reaction" => {
@@ -389,82 +458,9 @@ pub(super) fn execute(
             {
                 return Err("This hit is not cancelled".into());
             }
-            e.resolve_incoming_weapon_damage(
-                d,
-                hit_id,
-                &pcgen_core::tactics::IncomingWeaponDamage {
-                    defensive_roll: None,
-                    precision: vec![],
-                    dice_count: 0,
-                    die_sides: 0,
-                    dice_total: 0,
-                    flat_bonus: 0,
-                    massive_roll: None,
-                    shield_ally_massive_roll: None,
-                },
-            )
+            e.resolve_incoming_weapon_damage(d, hit_id, &zero_incoming_weapon_damage())
         }
-        "incoming_weapon_damage" => e.resolve_incoming_weapon_damage(
-            d,
-            value(f, "hit_id")?,
-            &pcgen_core::tactics::IncomingWeaponDamage {
-                defensive_roll: if f.contains_key("defensive_roll") {
-                    Some(pcgen_core::tactics::IncomingDefensiveRoll {
-                        reflex_roll: number(f, "defensive_die")?,
-                        aware: f.contains_key("defensive_aware"),
-                        denied_dexterity: f.contains_key("defensive_denied"),
-                    })
-                } else {
-                    None
-                },
-                precision: {
-                    use pcgen_core::tactics::{IncomingPrecisionDamage, PrecisionDamageKind};
-                    let mut components = vec![];
-                    for (prefix, kind) in [
-                        ("sneak", PrecisionDamageKind::SneakAttack),
-                        ("sudden", PrecisionDamageKind::SuddenStrike),
-                        ("favored", PrecisionDamageKind::FavoredEnemy),
-                    ] {
-                        if f.contains_key(&format!("{prefix}_enabled")) {
-                            components.push(IncomingPrecisionDamage {
-                                kind,
-                                dice_count: number(f, &format!("{prefix}_count"))?,
-                                die_sides: number(f, &format!("{prefix}_sides"))?,
-                                dice_total: value(f, &format!("{prefix}_total"))?
-                                    .parse()
-                                    .map_err(|_| "Invalid extra damage total")?,
-                                flat_bonus: value(f, &format!("{prefix}_flat"))?
-                                    .parse()
-                                    .map_err(|_| "Invalid extra damage bonus")?,
-                            });
-                        }
-                    }
-                    components
-                },
-                dice_count: number(f, "dice_count")?,
-                die_sides: number(f, "die_sides")?,
-                dice_total: value(f, "dice_total")?
-                    .parse()
-                    .map_err(|_| "Invalid damage dice total")?,
-                flat_bonus: value(f, "flat_bonus")?
-                    .parse()
-                    .map_err(|_| "Invalid damage bonus")?,
-                massive_roll: f
-                    .get("massive")
-                    .filter(|value| !value.is_empty())
-                    .map(|value| value.parse().map_err(|_| "Invalid massive-damage die"))
-                    .transpose()?,
-                shield_ally_massive_roll: f
-                    .get("shield_massive")
-                    .filter(|value| !value.is_empty())
-                    .map(|value| {
-                        value
-                            .parse()
-                            .map_err(|_| "Invalid knight massive-damage die")
-                    })
-                    .transpose()?,
-            },
-        ),
+        "incoming_weapon_damage" => execute_incoming_weapon_damage(e, d, f),
         _ => Err("Unknown mounted combat operation".into()),
     }
 }

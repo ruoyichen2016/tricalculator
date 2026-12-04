@@ -94,13 +94,15 @@ pub(super) fn execute(
                     .unwrap_or(0);
             *character = engine.prepare_wu_jen_from_borrowed_book_check(
                 character,
-                value(f, "writing_id")?,
-                die,
-                !f.contains_key("actual_quiet"),
-                school_modifier,
-                f.contains_key("included_school_modifier"),
-                value(f, "source")?,
-                f.contains_key("actual_preparation"),
+                pcgen_engine::spellbook_learning::WuJenBorrowedBookCheck {
+                    id: value(f, "writing_id")?,
+                    die,
+                    threatened_or_distracted: !f.contains_key("actual_quiet"),
+                    requested_school_modifier: school_modifier,
+                    included_school_modifier: f.contains_key("included_school_modifier"),
+                    source: value(f, "source")?,
+                    actual_preparation: f.contains_key("actual_preparation"),
+                },
             )?;
             Ok(vec!["Borrowed-book preparation attempt recorded. Success adds one ordinary prepared copy; failure adds none and prevents another attempt from the same physical source until the next actual day. The book's ownership and access are unchanged.".into()])
         }

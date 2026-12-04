@@ -1,12 +1,20 @@
-//! Acquisition editing through ordinary forms. Audit and projection belong to the engine.
+//! Acquisition editing through declarative forms. Audit and projection belong to the engine.
+
+use super::form_spec::{
+    datalist, DetailsSpec, FieldBuilder, FormSpec, InputSpec, SectionSpec, SelectGroup,
+    SelectOption, ABILITIES,
+};
 use super::ui::{escape, url};
 use super::*;
 use axum::Form;
 use pcgen_core::{build::*, DraftSpell};
+use pcgen_engine::snapshot::SnapshotDomain;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write,
 };
+
+const ALIGNMENT_CODES: [&str; 9] = ["LG", "NG", "CG", "LN", "TN", "CN", "LE", "NE", "CE"];
 
 #[derive(Default, Deserialize)]
 pub(super) struct QueryForm {
@@ -87,51 +95,42 @@ pub(super) fn decisions(out: &mut String, a: &pcgen_engine::build::BuildAudit, l
     out.push_str("</tbody></table></div>");
 }
 
-fn begin(out: &mut String, id: &str, revision: u64, level: u32, op: &str) {
-    let _ = write!(
-        out,
-        "<form method=\"post\" action=\"/build\"><input type=\"hidden\" name=\"id\" value=\"{}\"><input type=\"hidden\" name=\"revision\" value=\"{revision}\"><input type=\"hidden\" name=\"level\" value=\"{level}\"><input type=\"hidden\" name=\"op\" value=\"{op}\">",
-        escape(id)
-    );
-}
-
-fn write_grouped_class_options(
-    out: &mut String,
+fn grouped_class_select_groups(
     engine: &Engine,
     selected_id: Option<&str>,
     with_details: bool,
-) {
+) -> Vec<SelectGroup> {
     let all = character_context::classes(engine);
     let (base, prestige) = character_context::split_base_and_prestige(&all);
-    for (label, group) in [
+    [
         (format!("Base classes ({})", base.len()), base),
         (format!("Prestige classes ({})", prestige.len()), prestige),
-    ] {
-        let _ = write!(out, "<optgroup label=\"{}\">", escape(&label));
-        for c in group {
-            let selected = selected_id.is_some_and(|sel| sel.eq_ignore_ascii_case(&c.id));
-            if with_details {
-                let _ = write!(
-                    out,
-                    "<option value=\"{}\" {}>{} ({}, {} skill pts/lvl)</option>",
-                    escape(&c.id),
-                    if selected { "selected" } else { "" },
-                    escape(&c.name),
-                    escape(&c.hit_die),
-                    c.skill_points_per_level
-                );
-            } else {
-                let _ = write!(
-                    out,
-                    "<option value=\"{}\" {}>{}</option>",
-                    escape(&c.id),
-                    if selected { "selected" } else { "" },
-                    escape(&c.name)
-                );
-            }
-        }
-        out.push_str("</optgroup>");
-    }
+    ]
+    .into_iter()
+    .map(|(label, group)| {
+        SelectGroup::new(
+            label,
+            group.into_iter().map(|c| {
+                let selected = selected_id.is_some_and(|sel| sel.eq_ignore_ascii_case(&c.id));
+                let opt_label = if with_details {
+                    format!(
+                        "{} ({}, {} skill pts/lvl)",
+                        c.name, c.hit_die, c.skill_points_per_level
+                    )
+                } else {
+                    c.name.clone()
+                };
+                SelectOption::new(&c.id, opt_label).selected(selected)
+            }),
+        )
+    })
+    .collect()
+}
+
+fn build_form(op: &str, level: u32, submit: &str) -> FormSpec {
+    FormSpec::new(op, submit)
+        .action("/build")
+        .hidden("level", level.to_string())
 }
 
 fn render_create_form(
@@ -155,67 +154,622 @@ fn render_create_form(
     };
     let pcc_path = super::resolve_rule_path(&state.config, active_rel);
     let engine = cached_engine(state, &pcc_path).ok();
+
+    let profile_options: Vec<SelectOption> = profiles
+        .iter()
+        .map(|(slug, rel, label)| {
+            let sel = rel.eq_ignore_ascii_case(active_rel)
+                || (!selected_profile.is_empty() && slug.eq_ignore_ascii_case(selected_profile));
+            SelectOption::new(rel, label).selected(sel)
+        })
+        .collect();
+    let class_groups = engine
+        .as_ref()
+        .map(|e| grouped_class_select_groups(e, Some("Fighter"), false))
+        .unwrap_or_default();
+    let class_fallback = if engine.is_none() {
+        vec![SelectOption::new("Fighter", "Fighter").selected(true)]
+    } else {
+        Vec::new()
+    };
+
+    DetailsSpec::new("Create a new character with acquisition history")
+        .open(open_by_default)
+        .intro("Start a character directly with level-1 origin scores and chronological acquisition tracking.")
+        .render(out, |out| {
+            FormSpec::plain_post("/build", "Create character & start history")
+                .hidden("op", "create")
+                .hidden("level", "1")
+                .hidden("revision", "0")
+                .div("grid", |g| {
+                    g.select("Rule profile", "pcc", profile_options)
+                        .text("Character ID (slug)", "id", "")
+                        .text("Character name", "name", "")
+                        .datalist_input("Race", "race_id", "Human", "text", "create-races")
+                        .datalist_input(
+                            "Initial alignment",
+                            "alignment",
+                            "NG",
+                            "text",
+                            "create-alignments",
+                        )
+                        .select(
+                            "Character type",
+                            "character_type",
+                            [
+                                SelectOption::new("PC", "PC (Player Character)").selected(true),
+                                SelectOption::new("NPC", "NPC"),
+                            ],
+                        )
+                        .grouped_select("Level 1 class", "class", class_fallback, class_groups, [])
+                        .number("Level 1 Hit Die roll", "hp", "6")
+                })
+                .div("ability-score-grid", |g| {
+                    g.for_each(ABILITIES, |g, ability| g.number(ability, ability, "10"))
+                })
+                .render_plain(out);
+
+            if let Some(e) = &engine {
+                let mut races: Vec<&str> = e
+                    .pack()
+                    .races
+                    .values()
+                    .filter(|r| r.playability != pcgen_core::RacePlayability::NonPlayable)
+                    .map(|r| r.id.as_str())
+                    .collect();
+                races.sort_unstable();
+                races.dedup();
+                datalist(out, "create-races", races);
+            }
+            datalist(out, "create-alignments", ALIGNMENT_CODES);
+        });
+}
+
+fn render_empty_landing(out: &mut String, state: &AppState, q: &QueryForm) {
+    out.push_str("<section><h2>Start or select a character</h2>");
+    render_create_form(out, state, &q.profile, true);
+    if let Ok(items) = state.repository.list() {
+        if !items.is_empty() {
+            let _ = write!(
+                out,
+                "<h3>Open an existing character ({})</h3><div class=\"directory-grid\">",
+                items.len()
+            );
+            for item in items {
+                let classes = if item.class_ids.is_empty() {
+                    "No class levels".to_string()
+                } else {
+                    item.class_ids.join(" / ")
+                };
+                let _ = write!(
+                    out,
+                    "<a class=\"directory-card\" href=\"/build?id={}\"><strong>{}</strong><small>Level {} · {}</small></a>",
+                    url(&item.id),
+                    escape(&item.name),
+                    item.total_level,
+                    escape(&classes)
+                );
+            }
+            out.push_str("</div>");
+        }
+    }
+    out.push_str("<p class=\"muted\">Need a current-projection sheet without chronological history? <a href=\"/editor\">Open the flat character studio</a>.</p></section>");
+}
+
+fn render_level_nav(
+    out: &mut String,
+    id: &str,
+    d: &CharacterDraft,
+    audit: &pcgen_engine::build::BuildAudit,
+    n: u32,
+) {
+    let primary_status = audit.verified_status();
     let _ = write!(
         out,
-        "<details {}><summary>Create a new character with acquisition history</summary><p>Start a character directly with level-1 origin scores and chronological acquisition tracking.</p><form method=\"post\" action=\"/build\"><input type=\"hidden\" name=\"op\" value=\"create\"><input type=\"hidden\" name=\"level\" value=\"1\"><input type=\"hidden\" name=\"revision\" value=\"0\"><div class=\"grid\">",
-        if open_by_default { "open" } else { "" }
+        "<section id=\"levels\"><div class=\"section-heading\"><h2>{}</h2><span class=\"decision {:?}\">{}</span></div>",
+        escape(&d.name),
+        primary_status,
+        primary_status.label()
     );
-    out.push_str("<label>Rule profile<select name=\"pcc\">");
-    for (slug, rel, label) in &profiles {
-        let sel = rel.eq_ignore_ascii_case(active_rel)
-            || (!selected_profile.is_empty() && slug.eq_ignore_ascii_case(selected_profile));
+    if d.build_history.is_some() {
+        out.push_str("<nav aria-label=\"Build levels\">");
+        for f in &d.advancement {
+            let label = f
+                .lanes
+                .iter()
+                .map(|l| format!("{} {}", l.class_id, l.class_level))
+                .collect::<Vec<_>>()
+                .join(" / ");
+            let _ = write!(
+                out,
+                "<a href=\"/build?id={}&level={}#history\" {}>Level {} · {}</a>",
+                url(id),
+                f.character_level,
+                if f.character_level == n {
+                    "aria-current=\"step\""
+                } else {
+                    ""
+                },
+                f.character_level,
+                escape(&label)
+            );
+        }
         let _ = write!(
             out,
-            "<option value=\"{}\" {}>{}</option>",
-            escape(rel),
-            if sel { "selected" } else { "" },
-            escape(label)
+            "<a href=\"/build?id={}&level={}#history\" {}>Add level +</a></nav>",
+            url(id),
+            d.total_level() + 1,
+            if n == d.total_level() + 1 {
+                "aria-current=\"step\""
+            } else {
+                ""
+            }
         );
-    }
-    out.push_str("</select></label>");
-    super::forms::input(out, "Character ID (slug)", "id", "", "text");
-    super::forms::input(out, "Character name", "name", "", "text");
-    super::forms::input_list(out, "Race", "race_id", "Human", "text", "create-races");
-    super::forms::input_list(
-        out,
-        "Initial alignment",
-        "alignment",
-        "NG",
-        "text",
-        "create-alignments",
-    );
-    out.push_str("<label>Character type<select name=\"character_type\"><option value=\"PC\" selected>PC (Player Character)</option><option value=\"NPC\">NPC</option></select></label>");
-    out.push_str("<label>Level 1 class<select name=\"class\">");
-    if let Some(e) = &engine {
-        write_grouped_class_options(out, e, Some("Fighter"), false);
     } else {
-        out.push_str("<option value=\"Fighter\" selected>Fighter</option>");
+        out.push_str("<p class=\"muted\">Existing class progression (initialize history below before editing per-level acquisitions):</p><ul class=\"pill-list\">");
+        for f in &d.advancement {
+            let label = f
+                .lanes
+                .iter()
+                .map(|l| format!("{} {}", l.class_id, l.class_level))
+                .collect::<Vec<_>>()
+                .join(" / ");
+            let _ = write!(
+                out,
+                "<li><strong>Level {}</strong> · {}</li>",
+                f.character_level,
+                escape(&label)
+            );
+        }
+        out.push_str("</ul>");
     }
-    out.push_str("</select></label>");
-    super::forms::input(out, "Level 1 Hit Die roll", "hp", "6", "number");
-    out.push_str("</div><div class=\"ability-score-grid\">");
-    for ability in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-        super::forms::input(out, ability, ability, "10", "number");
+    out.push_str("</section>");
+}
+
+fn render_build_datalists(out: &mut String, e: &Engine, d: &CharacterDraft, h: &BuildHistory) {
+    let mut skills: Vec<&str> = e.pack().skills.values().map(|s| s.name.as_str()).collect();
+    skills.sort_unstable();
+    skills.dedup();
+    datalist(out, "build-skills", skills);
+
+    let mut feats: Vec<&str> = e
+        .pack()
+        .abilities
+        .values()
+        .filter(|a| matches!(a.category.as_deref(), Some("FEAT" | "Flaw")))
+        .map(|a| a.name.as_str())
+        .collect();
+    feats.sort_unstable();
+    feats.dedup();
+    datalist(out, "build-feats", feats);
+
+    let mut owned_feats: Vec<&str> = h
+        .events
+        .iter()
+        .filter_map(|ev| match &ev.action {
+            Acquisition::Feat { name } | Acquisition::RetrainFeat { new: name, .. } => {
+                Some(name.as_str())
+            }
+            _ => None,
+        })
+        .chain(d.abilities.iter().map(|(_, name)| name.as_str()))
+        .collect();
+    owned_feats.sort_unstable();
+    owned_feats.dedup();
+    datalist(out, "build-owned-feats", owned_feats);
+
+    let mut spells: Vec<&str> = e.pack().spells.values().map(|s| s.name.as_str()).collect();
+    spells.sort_unstable();
+    spells.dedup();
+    datalist(out, "build-spells", spells);
+
+    let mut tracks: Vec<String> = d.class_levels().into_iter().map(|c| c.class_id).collect();
+    for c in character_context::classes(e) {
+        if c.spellcasting_ability.is_some() {
+            tracks.push(c.id.clone());
+        }
     }
-    out.push_str("</div><button>Create character &amp; start history</button></form>");
-    if let Some(e) = &engine {
-        let mut races: Vec<&str> = e
-            .pack()
-            .races
-            .values()
-            .filter(|r| r.playability != pcgen_core::RacePlayability::NonPlayable)
-            .map(|r| r.id.as_str())
-            .collect();
-        races.sort_unstable();
-        races.dedup();
-        super::forms::datalist(out, "create-races", races);
+    tracks.sort_unstable();
+    tracks.dedup();
+    datalist(out, "build-tracks", tracks.iter().map(String::as_str));
+
+    let mut choice_keys = BTreeSet::new();
+    for entity in &e.pack().entities {
+        if let Some(m) = &entity.metadata.class_magic {
+            for rule in &m.choices {
+                choice_keys.insert(rule.key.clone());
+            }
+            if let Some(sc) = &m.school_choice {
+                choice_keys.insert(sc.choice_key.clone());
+            }
+            if let Some(al) = &m.advanced_learning {
+                for lvl in &al.levels {
+                    choice_keys.insert(format!("{}.AdvancedLearning.{lvl}", entity.name));
+                }
+            }
+        }
     }
-    super::forms::datalist(
-        out,
-        "create-alignments",
-        ["LG", "NG", "CG", "LN", "TN", "CN", "LE", "NE", "CE"],
-    );
-    out.push_str("</details>");
+    choice_keys.insert("Sacred Exorcist.ChosenFoe".to_string());
+    datalist(out, "build-choices", choice_keys.iter().map(String::as_str));
+    datalist(out, "build-abilities", ABILITIES);
+    datalist(out, "build-alignments", ALIGNMENT_CODES);
+}
+
+struct AcquisitionField {
+    label: &'static str,
+    key: &'static str,
+    kind: &'static str,
+    list_id: Option<&'static str>,
+}
+
+struct AcquisitionFormDef {
+    kind: &'static str,
+    title: &'static str,
+    fields: &'static [AcquisitionField],
+}
+
+const ACQUISITION_FORMS: &[AcquisitionFormDef] = &[
+    AcquisitionFormDef {
+        kind: "skill",
+        title: "Add skill ranks",
+        fields: &[
+            AcquisitionField {
+                label: "Skill",
+                key: "name",
+                kind: "text",
+                list_id: Some("build-skills"),
+            },
+            AcquisitionField {
+                label: "Ranks gained",
+                key: "amount",
+                kind: "number",
+                list_id: None,
+            },
+        ],
+    },
+    AcquisitionFormDef {
+        kind: "feat",
+        title: "Acquire feat",
+        fields: &[AcquisitionField {
+            label: "Feat",
+            key: "name",
+            kind: "text",
+            list_id: Some("build-feats"),
+        }],
+    },
+    AcquisitionFormDef {
+        kind: "retrain",
+        title: "Retrain feat",
+        fields: &[
+            AcquisitionField {
+                label: "Old feat",
+                key: "old",
+                kind: "text",
+                list_id: Some("build-owned-feats"),
+            },
+            AcquisitionField {
+                label: "New feat",
+                key: "name",
+                kind: "text",
+                list_id: Some("build-feats"),
+            },
+        ],
+    },
+    AcquisitionFormDef {
+        kind: "spell",
+        title: "Learn spell",
+        fields: &[
+            AcquisitionField {
+                label: "Spell",
+                key: "name",
+                kind: "text",
+                list_id: Some("build-spells"),
+            },
+            AcquisitionField {
+                label: "Casting class",
+                key: "track",
+                kind: "text",
+                list_id: Some("build-tracks"),
+            },
+            AcquisitionField {
+                label: "Spell level",
+                key: "amount",
+                kind: "number",
+                list_id: None,
+            },
+        ],
+    },
+    AcquisitionFormDef {
+        kind: "choice",
+        title: "Record class choice",
+        fields: &[
+            AcquisitionField {
+                label: "Choice key",
+                key: "name",
+                kind: "text",
+                list_id: Some("build-choices"),
+            },
+            AcquisitionField {
+                label: "Selected value",
+                key: "value",
+                kind: "text",
+                list_id: None,
+            },
+        ],
+    },
+    AcquisitionFormDef {
+        kind: "evidence",
+        title: "Record prerequisite evidence",
+        fields: &[AcquisitionField {
+            label: "Evidence statement / rule key",
+            key: "name",
+            kind: "text",
+            list_id: None,
+        }],
+    },
+    AcquisitionFormDef {
+        kind: "ability",
+        title: "Level-up ability increase",
+        fields: &[AcquisitionField {
+            label: "Ability (STR, DEX, CON, INT, WIS, CHA)",
+            key: "name",
+            kind: "text",
+            list_id: Some("build-abilities"),
+        }],
+    },
+];
+
+fn render_acquisition_forms(out: &mut String, id: &str, rev: u64, n: u32) {
+    for spec in ACQUISITION_FORMS {
+        let form = build_form(spec.kind, n, "Add acquisition at this level").div("grid", |g| {
+            g.for_each(spec.fields.iter(), |g, field| {
+                if spec.kind == "skill" && field.key == "amount" {
+                    g.input(
+                        InputSpec::new(field.label, field.key, "", "number")
+                            .step("0.5")
+                            .min("0.5")
+                            .required(true),
+                    )
+                } else if let Some(list) = field.list_id {
+                    g.datalist_input(field.label, field.key, "", field.kind, list)
+                } else if field.kind == "number" {
+                    g.number(field.label, field.key, "")
+                } else {
+                    g.text(field.label, field.key, "")
+                }
+            })
+        });
+        DetailsSpec::new(spec.title).render_form(out, id, rev, &form);
+    }
+}
+
+fn render_level_events_list(out: &mut String, id: &str, h: &BuildHistory, rev: u64, n: u32) {
+    out.push_str("<ol class=\"acquisitions\">");
+    for (i, event) in h
+        .events
+        .iter()
+        .enumerate()
+        .filter(|(_, event)| event.level == n)
+    {
+        let _ = write!(
+            out,
+            "<li><div class=\"event-row\"><span>{}</span><div class=\"event-actions\">",
+            escape(&event.action.label())
+        );
+        for (operation, btn_label, neighbor) in [
+            ("earlier", "Move earlier", i.checked_sub(1)),
+            ("later", "Move later", i.checked_add(1)),
+        ] {
+            if neighbor
+                .and_then(|j| h.events.get(j))
+                .is_some_and(|ev| ev.level == n)
+            {
+                build_form(operation, n, btn_label)
+                    .hidden("index", i.to_string())
+                    .render(out, id, rev);
+            }
+        }
+        build_form("remove", n, "Remove acquisition")
+            .hidden("index", i.to_string())
+            .render(out, id, rev);
+        out.push_str("</div></div></li>");
+    }
+    out.push_str("</ol>");
+}
+
+fn render_history_section(
+    out: &mut String,
+    id: &str,
+    d: &CharacterDraft,
+    e: &Engine,
+    h: &BuildHistory,
+    rev: u64,
+    n: u32,
+) {
+    SectionSpec::new("history", "Acquisition history").render(out, |out| {
+        DetailsSpec::new("Edit starting identity and scores").render_form(
+            out,
+            id,
+            rev,
+            &build_form("origin", n, "Save origin and re-evaluate history")
+                .div("grid", |g| {
+                    g.text("Name", "name", &d.name).datalist_input(
+                        "Initial alignment",
+                        "alignment",
+                        &h.initial_alignment,
+                        "text",
+                        "build-alignments",
+                    )
+                })
+                .div("ability-score-grid", |g| {
+                    g.for_each(ABILITIES, |g, ability| {
+                        g.number(
+                            ability,
+                            ability,
+                            h.initial_stats.get(ability).unwrap_or(&10).to_string(),
+                        )
+                    })
+                }),
+        );
+
+        build_form("completeness", n, "Update completeness")
+            .number(
+                "Inputs recorded through level (not a legality claim)",
+                "through",
+                h.recorded_through.to_string(),
+            )
+            .render(out, id, rev);
+
+        let _ = write!(out, "<h3>Level {n}</h3>");
+        let mut milestones = Vec::new();
+        if n == 1 || n.is_multiple_of(3) {
+            milestones.push("General feat slot (levels 1, 3, 6, 9, 12, 15, 18)");
+        }
+        if n > 0 && n.is_multiple_of(4) {
+            milestones.push("+1 ability score increase (every 4 character levels)");
+        }
+        if n == 1 {
+            milestones.push("First-level skill points ×4");
+        }
+        let _ = write!(
+            out,
+            "<div class=\"milestone-banner\"><span><strong>Completeness:</strong> recorded through level {} of {}</span>{}</div>",
+            h.recorded_through,
+            d.total_level(),
+            if milestones.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    "<span><strong>Level {n} milestones:</strong> {}</span>",
+                    escape(&milestones.join(" · "))
+                )
+            }
+        );
+
+        let frame_at_n = d.advancement.iter().find(|f| f.character_level == n);
+        let lane = frame_at_n.and_then(|f| f.lanes.first());
+        let selected_class = lane.map(|l| l.class_id.as_str()).or(Some("Fighter"));
+        let lane2 = frame_at_n.and_then(|f| f.lanes.get(1));
+        let has_gestalt = d.advancement.iter().any(|f| f.lanes.len() > 1);
+        build_form("class", n, "Save level")
+            .div("grid", |g| {
+                g.grouped_select(
+                    "Class",
+                    "class",
+                    [],
+                    grouped_class_select_groups(e, selected_class, true),
+                    [],
+                )
+                .number(
+                    "Hit die roll",
+                    "hp",
+                    lane.and_then(|l| l.hit_points_gained)
+                        .unwrap_or(1)
+                        .to_string(),
+                )
+                .datalist_input(
+                    "Casting track advanced (leave empty if none)",
+                    "track",
+                    lane.and_then(|l| l.advances.first())
+                        .map(String::as_str)
+                        .unwrap_or(""),
+                    "text",
+                    "build-tracks",
+                )
+            })
+            .when(has_gestalt, |f| {
+                f.details_open(format!("Secondary gestalt lane (Level {n})"), |g| {
+                    g.div("grid", |grid| {
+                        grid.grouped_select(
+                            "Secondary class",
+                            "lane2_class",
+                            [SelectOption::new("", "None (single lane)")],
+                            grouped_class_select_groups(
+                                e,
+                                lane2.map(|l| l.class_id.as_str()),
+                                false,
+                            ),
+                            [],
+                        )
+                        .number(
+                            "Secondary Hit Die roll",
+                            "lane2_hp",
+                            lane2
+                                .and_then(|l| l.hit_points_gained)
+                                .unwrap_or(1)
+                                .to_string(),
+                        )
+                        .datalist_input(
+                            "Secondary casting track advanced",
+                            "lane2_track",
+                            lane2
+                                .and_then(|l| l.advances.first())
+                                .map(String::as_str)
+                                .unwrap_or(""),
+                            "text",
+                            "build-tracks",
+                        )
+                    })
+                })
+            })
+            .render(out, id, rev);
+
+        render_level_events_list(out, id, h, rev, n);
+
+        if n <= d.total_level() {
+            render_acquisition_forms(out, id, rev, n);
+            render_build_datalists(out, e, d, h);
+        }
+    });
+}
+
+fn render_missing_history(out: &mut String, id: &str, d: &CharacterDraft, rev: u64, n: u32) {
+    SectionSpec::new("history", "History missing")
+        .intro("Current totals are retained until you start a history. Enter original level-1 scores. Starting a history replaces final skill, feat, spell and choice inputs with the acquisitions you record; existing class levels remain. No earlier acquisitions will be inferred.")
+        .render(out, |out| {
+            build_form("start", n, "Start explicit acquisition history")
+                .div("ability-score-grid", |g| {
+                    g.for_each(ABILITIES, |g, ability| {
+                        g.number(
+                            ability,
+                            ability,
+                            d.stats.get(ability).unwrap_or(&10).to_string(),
+                        )
+                    })
+                })
+                .div("grid", |g| g.text("Initial alignment", "alignment", &d.alignment))
+                .render(out, id, rev);
+        });
+}
+
+fn render_audit_section(
+    out: &mut String,
+    audit: &pcgen_engine::build::BuildAudit,
+    snapshot: &pcgen_engine::CharacterSnapshot,
+    validation_diagnostics: &[String],
+    n: u32,
+) {
+    SectionSpec::new("audit", "Qualification at acquisition").render(out, |out| {
+        if !snapshot.is_available() {
+            if snapshot.any_domain_available() {
+                ui::partial_domain_summary(out, snapshot);
+            } else {
+                ui::domain_warning_banner(
+                    out,
+                    SnapshotDomain::CoreStats,
+                    &snapshot.domain_validity(SnapshotDomain::CoreStats),
+                );
+            }
+        }
+        if !validation_diagnostics.is_empty() {
+            out.push_str("<div class=\"notice error\" role=\"alert\" aria-live=\"polite\"><strong>Validation diagnostics</strong><ul>");
+            for diag in validation_diagnostics {
+                let _ = write!(out, "<li>{}</li>", escape(diag));
+            }
+            out.push_str("</ul></div>");
+        }
+        decisions(out, audit, Some(n));
+    });
 }
 
 fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEntry>) -> String {
@@ -241,34 +795,7 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
         }
     }
     if q.id.is_empty() {
-        out.push_str("<section><h2>Start or select a character</h2>");
-        render_create_form(&mut out, state, &q.profile, true);
-        if let Ok(items) = state.repository.list() {
-            if !items.is_empty() {
-                let _ = write!(
-                    out,
-                    "<h3>Open an existing character ({})</h3><div class=\"directory-grid\">",
-                    items.len()
-                );
-                for item in items {
-                    let classes = if item.class_ids.is_empty() {
-                        "No class levels".to_string()
-                    } else {
-                        item.class_ids.join(" / ")
-                    };
-                    let _ = write!(
-                        out,
-                        "<a class=\"directory-card\" href=\"/build?id={}\"><strong>{}</strong><small>Level {} · {}</small></a>",
-                        url(&item.id),
-                        escape(&item.name),
-                        item.total_level,
-                        escape(&classes)
-                    );
-                }
-                out.push_str("</div>");
-            }
-        }
-        out.push_str("<p class=\"muted\">Need a current-projection sheet without chronological history? <a href=\"/editor\">Open the flat character studio</a>.</p></section>");
+        render_empty_landing(&mut out, state, q);
         ui::finish(&mut out, "No history is invented for imported characters");
         return if let Some((action, values)) = flash.and_then(|fl| fl.restore_form.as_ref()) {
             super::workbench::restore_form(out, action, values)
@@ -277,6 +804,7 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
         };
     }
 
+    let level_s = q.level.max(1).to_string();
     ui::character_bar(
         &mut out,
         state,
@@ -297,10 +825,12 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
             ),
         ],
     );
+    ui::history_bar(&mut out, state, &q.id, "/build", &[("level", &level_s)]);
 
     let result = (|| -> Result<(), String> {
         let (env, e) = character_context::load(state, &q.id)?;
         let d = &env.character;
+        let snapshot = e.evaluate(d);
         let audit = e.audit_build(d);
         let validation_diagnostics = e.validate(d);
         let rev = d.class_play.revision;
@@ -309,426 +839,13 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
         } else {
             q.level
         };
-        let primary_status = audit.verified_status();
-        let _ = write!(
-            out,
-            "<section id=\"levels\"><div class=\"section-heading\"><h2>{}</h2><span class=\"decision {:?}\">{}</span></div>",
-            escape(&d.name),
-            primary_status,
-            primary_status.label()
-        );
-        if d.build_history.is_some() {
-            out.push_str("<nav aria-label=\"Build levels\">");
-            for f in &d.advancement {
-                let label = f
-                    .lanes
-                    .iter()
-                    .map(|l| format!("{} {}", l.class_id, l.class_level))
-                    .collect::<Vec<_>>()
-                    .join(" / ");
-                let _ = write!(
-                    out,
-                    "<a href=\"/build?id={}&level={}#history\" {}>Level {} · {}</a>",
-                    url(&q.id),
-                    f.character_level,
-                    if f.character_level == n {
-                        "aria-current=\"step\""
-                    } else {
-                        ""
-                    },
-                    f.character_level,
-                    escape(&label)
-                );
-            }
-            let _ = write!(
-                out,
-                "<a href=\"/build?id={}&level={}#history\" {}>Add level +</a></nav>",
-                url(&q.id),
-                d.total_level() + 1,
-                if n == d.total_level() + 1 {
-                    "aria-current=\"step\""
-                } else {
-                    ""
-                }
-            );
-        } else {
-            out.push_str("<p class=\"muted\">Existing class progression (initialize history below before editing per-level acquisitions):</p><ul class=\"pill-list\">");
-            for f in &d.advancement {
-                let label = f
-                    .lanes
-                    .iter()
-                    .map(|l| format!("{} {}", l.class_id, l.class_level))
-                    .collect::<Vec<_>>()
-                    .join(" / ");
-                let _ = write!(
-                    out,
-                    "<li><strong>Level {}</strong> · {}</li>",
-                    f.character_level,
-                    escape(&label)
-                );
-            }
-            out.push_str("</ul>");
-        }
-        out.push_str("</section>");
-
+        render_level_nav(&mut out, &q.id, d, &audit, n);
         if let Some(h) = &d.build_history {
-            out.push_str("<section id=\"history\"><h2>Acquisition history</h2>");
-            out.push_str("<details><summary>Edit starting identity and scores</summary>");
-            begin(&mut out, &q.id, rev, n, "origin");
-            out.push_str("<div class=\"grid\">");
-            super::forms::input(&mut out, "Name", "name", &d.name, "text");
-            super::forms::input_list(
-                &mut out,
-                "Initial alignment",
-                "alignment",
-                &h.initial_alignment,
-                "text",
-                "build-alignments",
-            );
-            out.push_str("</div><div class=\"ability-score-grid\">");
-            for ability in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-                super::forms::input(
-                    &mut out,
-                    ability,
-                    ability,
-                    &h.initial_stats.get(ability).unwrap_or(&10).to_string(),
-                    "number",
-                );
-            }
-            out.push_str(
-                "</div><button>Save origin and re-evaluate history</button></form></details>",
-            );
-
-            begin(&mut out, &q.id, rev, n, "completeness");
-            super::forms::input(
-                &mut out,
-                "Inputs recorded through level (not a legality claim)",
-                "through",
-                &h.recorded_through.to_string(),
-                "number",
-            );
-            out.push_str("<button>Update completeness</button></form>");
-
-            let _ = write!(out, "<h3>Level {n}</h3>");
-            let mut milestones = Vec::new();
-            if n == 1 || n.is_multiple_of(3) {
-                milestones.push("General feat slot (levels 1, 3, 6, 9, 12, 15, 18)");
-            }
-            if n > 0 && n.is_multiple_of(4) {
-                milestones.push("+1 ability score increase (every 4 character levels)");
-            }
-            if n == 1 {
-                milestones.push("First-level skill points ×4");
-            }
-            let _ = write!(
-                out,
-                "<div class=\"milestone-banner\"><span><strong>Completeness:</strong> recorded through level {} of {}</span>{}</div>",
-                h.recorded_through,
-                d.total_level(),
-                if milestones.is_empty() {
-                    String::new()
-                } else {
-                    format!(
-                        "<span><strong>Level {n} milestones:</strong> {}</span>",
-                        escape(&milestones.join(" · "))
-                    )
-                }
-            );
-
-            begin(&mut out, &q.id, rev, n, "class");
-            out.push_str("<div class=\"grid\"><label>Class<select name=\"class\">");
-            let selected_class = d
-                .advancement
-                .iter()
-                .find(|f| f.character_level == n)
-                .and_then(|f| f.lanes.first())
-                .map(|l| l.class_id.as_str())
-                .or(Some("Fighter"));
-            write_grouped_class_options(&mut out, &e, selected_class, true);
-            out.push_str("</select></label>");
-            let frame_at_n = d.advancement.iter().find(|f| f.character_level == n);
-            let lane = frame_at_n.and_then(|f| f.lanes.first());
-            super::forms::input(
-                &mut out,
-                "Hit die roll",
-                "hp",
-                &lane
-                    .and_then(|l| l.hit_points_gained)
-                    .unwrap_or(1)
-                    .to_string(),
-                "number",
-            );
-            super::forms::input_list(
-                &mut out,
-                "Casting track advanced (leave empty if none)",
-                "track",
-                lane.and_then(|l| l.advances.first())
-                    .map(String::as_str)
-                    .unwrap_or(""),
-                "text",
-                "build-tracks",
-            );
-            out.push_str("</div>");
-            let lane2 = frame_at_n.and_then(|f| f.lanes.get(1));
-            let has_gestalt = d.advancement.iter().any(|f| f.lanes.len() > 1);
-            if has_gestalt {
-                let _ = write!(
-                    out,
-                    "<details open><summary>Secondary gestalt lane (Level {n})</summary><div class=\"grid\"><label>Secondary class<select name=\"lane2_class\"><option value=\"\">None (single lane)</option>"
-                );
-                write_grouped_class_options(
-                    &mut out,
-                    &e,
-                    lane2.map(|l| l.class_id.as_str()),
-                    false,
-                );
-                out.push_str("</select></label>");
-                super::forms::input(
-                    &mut out,
-                    "Secondary Hit Die roll",
-                    "lane2_hp",
-                    &lane2
-                        .and_then(|l| l.hit_points_gained)
-                        .unwrap_or(1)
-                        .to_string(),
-                    "number",
-                );
-                super::forms::input_list(
-                    &mut out,
-                    "Secondary casting track advanced",
-                    "lane2_track",
-                    lane2
-                        .and_then(|l| l.advances.first())
-                        .map(String::as_str)
-                        .unwrap_or(""),
-                    "text",
-                    "build-tracks",
-                );
-                out.push_str("</div></details>");
-            }
-            out.push_str("<button>Save level</button></form>");
-
-            out.push_str("<ol class=\"acquisitions\">");
-            for (i, event) in h
-                .events
-                .iter()
-                .enumerate()
-                .filter(|(_, event)| event.level == n)
-            {
-                let label = event.action.label();
-                out.push_str("<li><div class=\"event-row\"><span>");
-                out.push_str(&escape(&label));
-                out.push_str("</span><div class=\"event-actions\">");
-                for (operation, btn_label, neighbor) in [
-                    ("earlier", "Move earlier", i.checked_sub(1)),
-                    ("later", "Move later", i.checked_add(1)),
-                ] {
-                    if neighbor
-                        .and_then(|j| h.events.get(j))
-                        .is_some_and(|e| e.level == n)
-                    {
-                        begin(&mut out, &q.id, rev, n, operation);
-                        let _ = write!(
-                            out,
-                            "<input type=\"hidden\" name=\"index\" value=\"{i}\"><button>{btn_label}</button></form>"
-                        );
-                    }
-                }
-                begin(&mut out, &q.id, rev, n, "remove");
-                let _ = write!(
-                    out,
-                    "<input type=\"hidden\" name=\"index\" value=\"{i}\"><button>Remove acquisition</button></form></div></div></li>"
-                );
-            }
-            out.push_str("</ol>");
-
-            if n <= d.total_level() {
-                for (kind, title, fields) in [
-                    (
-                        "skill",
-                        "Add skill ranks",
-                        vec![
-                            ("Skill", "name", "text", Some("build-skills")),
-                            ("Ranks gained", "amount", "number", None),
-                        ],
-                    ),
-                    (
-                        "feat",
-                        "Acquire feat",
-                        vec![("Feat", "name", "text", Some("build-feats"))],
-                    ),
-                    (
-                        "retrain",
-                        "Retrain feat",
-                        vec![
-                            ("Old feat", "old", "text", Some("build-owned-feats")),
-                            ("New feat", "name", "text", Some("build-feats")),
-                        ],
-                    ),
-                    (
-                        "spell",
-                        "Learn spell",
-                        vec![
-                            ("Spell", "name", "text", Some("build-spells")),
-                            ("Casting class", "track", "text", Some("build-tracks")),
-                            ("Spell level", "amount", "number", None),
-                        ],
-                    ),
-                    (
-                        "choice",
-                        "Record class choice",
-                        vec![
-                            ("Choice key", "name", "text", Some("build-choices")),
-                            ("Selected value", "value", "text", None),
-                        ],
-                    ),
-                    (
-                        "evidence",
-                        "Record prerequisite evidence",
-                        vec![("Evidence statement / rule key", "name", "text", None)],
-                    ),
-                    (
-                        "ability",
-                        "Level-up ability increase",
-                        vec![(
-                            "Ability (STR, DEX, CON, INT, WIS, CHA)",
-                            "name",
-                            "text",
-                            Some("build-abilities"),
-                        )],
-                    ),
-                ] {
-                    let _ = write!(out, "<details><summary>{title}</summary>");
-                    begin(&mut out, &q.id, rev, n, kind);
-                    out.push_str("<div class=\"grid\">");
-                    for (label, key, typ, list_id) in fields {
-                        if kind == "skill" && key == "amount" {
-                            out.push_str("<label>Ranks gained<input type=\"number\" name=\"amount\" step=\"0.5\" min=\"0.5\" required></label>");
-                        } else if let Some(list) = list_id {
-                            super::forms::input_list(&mut out, label, key, "", typ, list);
-                        } else {
-                            super::forms::input(&mut out, label, key, "", typ);
-                        }
-                    }
-                    out.push_str(
-                        "</div><button>Add acquisition at this level</button></form></details>",
-                    );
-                }
-
-                // Emit candidate datalists for zero-JS guided input
-                let mut skills: Vec<&str> =
-                    e.pack().skills.values().map(|s| s.name.as_str()).collect();
-                skills.sort_unstable();
-                skills.dedup();
-                super::forms::datalist(&mut out, "build-skills", skills);
-
-                let mut feats: Vec<&str> = e
-                    .pack()
-                    .abilities
-                    .values()
-                    .filter(|a| matches!(a.category.as_deref(), Some("FEAT" | "Flaw")))
-                    .map(|a| a.name.as_str())
-                    .collect();
-                feats.sort_unstable();
-                feats.dedup();
-                super::forms::datalist(&mut out, "build-feats", feats);
-
-                let mut owned_feats: Vec<&str> =
-                    h.events
-                        .iter()
-                        .filter_map(|ev| match &ev.action {
-                            Acquisition::Feat { name }
-                            | Acquisition::RetrainFeat { new: name, .. } => Some(name.as_str()),
-                            _ => None,
-                        })
-                        .chain(d.abilities.iter().map(|(_, name)| name.as_str()))
-                        .collect();
-                owned_feats.sort_unstable();
-                owned_feats.dedup();
-                super::forms::datalist(&mut out, "build-owned-feats", owned_feats);
-
-                let mut spells: Vec<&str> =
-                    e.pack().spells.values().map(|s| s.name.as_str()).collect();
-                spells.sort_unstable();
-                spells.dedup();
-                super::forms::datalist(&mut out, "build-spells", spells);
-
-                let mut tracks: Vec<String> =
-                    d.class_levels().into_iter().map(|c| c.class_id).collect();
-                for c in character_context::classes(&e) {
-                    if c.spellcasting_ability.is_some() {
-                        tracks.push(c.id.clone());
-                    }
-                }
-                tracks.sort_unstable();
-                tracks.dedup();
-                super::forms::datalist(&mut out, "build-tracks", tracks.iter().map(String::as_str));
-
-                let mut choice_keys = BTreeSet::new();
-                for entity in &e.pack().entities {
-                    if let Some(m) = &entity.metadata.class_magic {
-                        for rule in &m.choices {
-                            choice_keys.insert(rule.key.clone());
-                        }
-                        if let Some(sc) = &m.school_choice {
-                            choice_keys.insert(sc.choice_key.clone());
-                        }
-                        if let Some(al) = &m.advanced_learning {
-                            for lvl in &al.levels {
-                                choice_keys
-                                    .insert(format!("{}.AdvancedLearning.{lvl}", entity.name));
-                            }
-                        }
-                    }
-                }
-                choice_keys.insert("Sacred Exorcist.ChosenFoe".to_string());
-                super::forms::datalist(
-                    &mut out,
-                    "build-choices",
-                    choice_keys.iter().map(String::as_str),
-                );
-                super::forms::datalist(
-                    &mut out,
-                    "build-abilities",
-                    ["STR", "DEX", "CON", "INT", "WIS", "CHA"],
-                );
-                super::forms::datalist(
-                    &mut out,
-                    "build-alignments",
-                    ["LG", "NG", "CG", "LN", "TN", "CN", "LE", "NE", "CE"],
-                );
-            }
-            out.push_str("</section>");
+            render_history_section(&mut out, &q.id, d, &e, h, rev, n);
         } else {
-            out.push_str("<section id=\"history\"><h2>History missing</h2><p>Current totals are retained until you start a history. Enter original level-1 scores. Starting a history replaces final skill, feat, spell and choice inputs with the acquisitions you record; existing class levels remain. No earlier acquisitions will be inferred.</p>");
-            begin(&mut out, &q.id, rev, n, "start");
-            out.push_str("<div class=\"ability-score-grid\">");
-            for ability in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-                let initial_default = d.stats.get(ability).unwrap_or(&10).to_string();
-                super::forms::input(&mut out, ability, ability, &initial_default, "number");
-            }
-            out.push_str("</div><div class=\"grid\">");
-            super::forms::input(
-                &mut out,
-                "Initial alignment",
-                "alignment",
-                &d.alignment,
-                "text",
-            );
-            out.push_str(
-                "</div><button>Start explicit acquisition history</button></form></section>",
-            );
+            render_missing_history(&mut out, &q.id, d, rev, n);
         }
-        out.push_str("<section id=\"audit\"><h2>Qualification at acquisition</h2>");
-        if !validation_diagnostics.is_empty() {
-            out.push_str("<div class=\"notice error\" role=\"alert\"><strong>Validation diagnostics</strong><ul>");
-            for diag in &validation_diagnostics {
-                let _ = write!(out, "<li>{}</li>", escape(diag));
-            }
-            out.push_str("</ul></div>");
-        }
-        decisions(&mut out, &audit, Some(n));
-        out.push_str("</section>");
+        render_audit_section(&mut out, &audit, &snapshot, &validation_diagnostics, n);
         Ok(())
     })();
     if let Err(err) = result {
@@ -753,6 +870,445 @@ pub(super) async fn page(
     .await
 }
 
+fn form_required<'a>(f: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str, String> {
+    f.get(key)
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| format!("Missing {key}"))
+}
+
+fn parse_starting_stats(f: &BTreeMap<String, String>) -> Result<BTreeMap<String, i32>, String> {
+    let mut stats = BTreeMap::new();
+    for key in ABILITIES {
+        let score = form_required(f, key)?
+            .parse::<i32>()
+            .map_err(|_| "Invalid starting score")?;
+        if !(1..=100).contains(&score) {
+            return Err("Starting score must be 1 through 100".into());
+        }
+        stats.insert(key.into(), score);
+    }
+    Ok(stats)
+}
+
+fn create_build_draft(
+    state: &AppState,
+    f: &BTreeMap<String, String>,
+    preloaded: Option<&(PathBuf, Arc<Engine>)>,
+) -> Result<(), String> {
+    let id = form_required(f, "id")?;
+    if !id
+        .bytes()
+        .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
+    {
+        return Err("Use letters, digits, hyphens or underscores for the character ID".into());
+    }
+    if state.repository.load(id).is_ok() {
+        return Err(format!("Character '{id}' already exists"));
+    }
+    let requested_pcc = f
+        .get("pcc")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .unwrap_or(super::DEFAULT_RULE_PROFILE_REL);
+    let resolved = super::resolve_rule_path(&state.config, requested_pcc);
+    let pcc_path = std::path::absolute(&resolved).map_err(|e| e.to_string())?;
+    let engine = match preloaded {
+        Some((preloaded_path, preloaded_engine)) if *preloaded_path == resolved => {
+            preloaded_engine.clone()
+        }
+        _ => cached_engine(state, &pcc_path)?,
+    };
+    let stats = parse_starting_stats(f)?;
+    let class = form_required(f, "class")?;
+    let def = engine.pack().classes.get(class).ok_or("Unknown class")?;
+    let hp = form_required(f, "hp")?
+        .parse::<i32>()
+        .map_err(|_| "Invalid HP roll")?;
+    let die = def
+        .hit_die
+        .trim_start_matches('d')
+        .parse::<i32>()
+        .map_err(|_| "Unknown hit die")?;
+    if hp < 1 || hp > die {
+        return Err("HP roll is outside the hit die".into());
+    }
+    let alignment = form_required(f, "alignment")?.to_string();
+    let character_type = f
+        .get("character_type")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("PC")
+        .to_string();
+    let race_id = form_required(f, "race_id")?;
+    let race_def =
+        engine.pack().races.get(race_id).or_else(|| {
+            engine.pack().races.values().find(|r| {
+                r.id.eq_ignore_ascii_case(race_id) || r.name.eq_ignore_ascii_case(race_id)
+            })
+        });
+    if character_type.eq_ignore_ascii_case("PC") {
+        if let Some(race) = race_def {
+            match race.playability {
+                pcgen_core::RacePlayability::NonPlayable => {
+                    return Err(format!(
+                        "Race '{}' is non-playable (LA: —) and cannot be used for a PC",
+                        race.name
+                    ));
+                }
+                pcgen_core::RacePlayability::CohortOnly => {
+                    return Err(format!(
+                        "Race '{}' is cohort-only and cannot be used for a PC",
+                        race.name
+                    ));
+                }
+                pcgen_core::RacePlayability::Playable => {}
+            }
+        }
+    }
+    let mut draft = CharacterDraft {
+        id: id.into(),
+        name: form_required(f, "name")?.into(),
+        race_id: race_id.into(),
+        alignment: alignment.clone(),
+        character_type,
+        stats: stats.clone(),
+        advancement: vec![pcgen_core::AdvancementFrame::single(1, class, 1, hp, 0)],
+        build_history: Some(BuildHistory {
+            initial_stats: stats,
+            initial_alignment: alignment,
+            recorded_through: 1,
+            events: vec![],
+        }),
+        ..CharacterDraft::default()
+    };
+    draft.refresh_build_projection()?;
+    draft.class_play.revision = 1;
+    let pcc_str = super::relativize_rule_path(&state.config, &pcc_path);
+    let env = NativeSaveEnvelope::new(
+        draft,
+        engine.pack().header.rules_fingerprint.clone(),
+        engine.pack().header.data_ref.clone(),
+    )
+    .with_pcc(Some(pcc_str));
+    state.repository.save(&env).map_err(|e| e.to_string())
+}
+
+async fn save_create(
+    state: AppState,
+    f: BTreeMap<String, String>,
+    q: QueryForm,
+) -> axum::response::Response {
+    let requested_pcc = f
+        .get("pcc")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .unwrap_or(super::DEFAULT_RULE_PROFILE_REL)
+        .to_string();
+    let preloaded = super::load_rule_engine(&state, requested_pcc).await.ok();
+    let joined = {
+        let lock = state.mutation_lock.clone();
+        let _lock = lock.lock().await;
+        let state_for_save = state.clone();
+        tokio::task::spawn_blocking(move || {
+            let create_res = create_build_draft(&state_for_save, &f, preloaded.as_ref());
+            (create_res, f)
+        })
+        .await
+    };
+    match joined {
+        Ok((Ok(()), _)) => {
+            let tok_s = state
+                .flash
+                .put(super::flash::FlashEntry {
+                    message: "Created character with explicit acquisition history.".into(),
+                    is_error: false,
+                    ..Default::default()
+                })
+                .to_string();
+            super::flash::see_other(super::flash::redirect_url(
+                "/build",
+                [
+                    ("id", q.id.as_str()),
+                    ("level", "1"),
+                    ("flash", tok_s.as_str()),
+                ],
+            ))
+        }
+        Ok((Err(e), f)) => {
+            let restore_form = serde_json::to_value(&f).ok().map(|v| ("/build", v));
+            let tok_s = state
+                .flash
+                .put(super::flash::FlashEntry {
+                    message: format!("Not saved: {e}"),
+                    is_error: true,
+                    restore_form,
+                    ..Default::default()
+                })
+                .to_string();
+            super::flash::see_other(super::flash::redirect_url(
+                "/build",
+                [("flash", tok_s.as_str())],
+            ))
+        }
+        Err(e) => {
+            let tok_s = state
+                .flash
+                .put(super::flash::FlashEntry {
+                    message: format!("Not saved: blocking task failed: {e}"),
+                    is_error: true,
+                    ..Default::default()
+                })
+                .to_string();
+            super::flash::see_other(super::flash::redirect_url(
+                "/build",
+                [("flash", tok_s.as_str())],
+            ))
+        }
+    }
+}
+
+fn apply_class_level(
+    d: &mut CharacterDraft,
+    engine: &Engine,
+    f: &BTreeMap<String, String>,
+    q_level: u32,
+) -> Result<(), String> {
+    if q_level == 0 || q_level > d.total_level() + 1 {
+        return Err("Add consecutive levels only".into());
+    }
+    let lane2_class = f
+        .get("lane2_class")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty());
+    if d.advancement.iter().any(|fr| fr.lanes.len() != 1) && lane2_class.is_none() {
+        return Err(
+            "This form edits single-lane builds; gestalt history requires a separate lane editor"
+                .into(),
+        );
+    }
+    let class = form_required(f, "class")?;
+    if q_level > d.total_level() {
+        engine.require_class_advancement(d, class)?;
+        if let Some(secondary) = lane2_class {
+            engine.require_class_advancement(d, secondary)?;
+        }
+    }
+    let def = engine.pack().classes.get(class).ok_or("Unknown class")?;
+    let hp = form_required(f, "hp")?
+        .parse::<i32>()
+        .map_err(|_| "Invalid HP roll")?;
+    let die = def
+        .hit_die
+        .trim_start_matches('d')
+        .parse::<i32>()
+        .map_err(|_| "Unknown hit die")?;
+    if hp < 1 || hp > die {
+        return Err("HP roll is outside the hit die".into());
+    }
+    let mut frame = pcgen_core::AdvancementFrame::single(q_level, class, 1, hp, 0);
+    if let Some(track) = f.get("track").filter(|s| !s.trim().is_empty()) {
+        frame.lanes[0].advances.push(track.trim().into());
+    }
+    if let Some(c2) = lane2_class {
+        let def2 = engine
+            .pack()
+            .classes
+            .get(c2)
+            .ok_or("Unknown secondary class")?;
+        let hp2 = f
+            .get("lane2_hp")
+            .and_then(|s| s.trim().parse::<i32>().ok())
+            .unwrap_or(1);
+        let die2 = def2
+            .hit_die
+            .trim_start_matches('d')
+            .parse::<i32>()
+            .map_err(|_| "Unknown secondary hit die")?;
+        if hp2 < 1 || hp2 > die2 {
+            return Err("Secondary HP roll is outside the hit die".into());
+        }
+        let mut lane2 = pcgen_core::AdvancementLane::new("secondary", c2, 1, hp2, 0);
+        if let Some(t2) = f.get("lane2_track").filter(|s| !s.trim().is_empty()) {
+            lane2.advances.push(t2.trim().into());
+        }
+        frame.lanes.push(lane2);
+    }
+    if let Some(old) = d
+        .advancement
+        .iter_mut()
+        .find(|fr| fr.character_level == q_level)
+    {
+        *old = frame;
+    } else {
+        d.advancement.push(frame);
+    }
+    let mut counts = BTreeMap::new();
+    for frame in &mut d.advancement {
+        for lane in &mut frame.lanes {
+            let count = counts.entry(lane.class_id.clone()).or_insert(0);
+            *count += 1;
+            lane.class_level = *count;
+        }
+    }
+    Ok(())
+}
+
+fn apply_build_op(
+    d: &mut CharacterDraft,
+    engine: &Engine,
+    f: &BTreeMap<String, String>,
+    q_level: u32,
+) -> Result<(), String> {
+    match form_required(f, "op")? {
+        "origin" => {
+            let stats = parse_starting_stats(f)?;
+            d.name = form_required(f, "name")?.into();
+            let history = d.build_history.as_mut().ok_or("Start a history first")?;
+            history.initial_stats = stats;
+            history.initial_alignment = form_required(f, "alignment")?.into();
+        }
+        "start" => {
+            if d.build_history.is_some() {
+                return Err("History already exists".into());
+            }
+            let stats = parse_starting_stats(f)?;
+            d.build_history = Some(BuildHistory {
+                initial_stats: stats,
+                initial_alignment: form_required(f, "alignment")?.into(),
+                recorded_through: 0,
+                events: vec![],
+            });
+        }
+        "class" => apply_class_level(d, engine, f, q_level)?,
+        "completeness" => {
+            let n = form_required(f, "through")?
+                .parse::<u32>()
+                .map_err(|_| "Invalid completeness level")?;
+            if n > d.total_level() {
+                return Err("Completeness exceeds recorded levels".into());
+            }
+            d.build_history
+                .as_mut()
+                .ok_or("Start a history first")?
+                .recorded_through = n;
+        }
+        "earlier" | "later" => {
+            let i = form_required(f, "index")?
+                .parse::<usize>()
+                .map_err(|_| "Invalid acquisition index")?;
+            let neighbor = if form_required(f, "op")? == "earlier" {
+                i.checked_sub(1)
+            } else {
+                i.checked_add(1)
+            }
+            .ok_or("No neighboring acquisition")?;
+            let h = d.build_history.as_mut().ok_or("Start a history first")?;
+            if [i, neighbor]
+                .iter()
+                .any(|j| h.events.get(*j).is_none_or(|e| e.level != q_level))
+            {
+                return Err("Reorder acquisitions within the same level only".into());
+            }
+            h.events.swap(i, neighbor);
+        }
+        "remove" => {
+            let i = form_required(f, "index")?
+                .parse::<usize>()
+                .map_err(|_| "Invalid event index")?;
+            let h = d.build_history.as_mut().ok_or("Start a history first")?;
+            if h.events.get(i).is_none_or(|e| e.level != q_level) {
+                return Err("Acquisition no longer exists at this level".into());
+            }
+            h.events.remove(i);
+        }
+        op => {
+            if q_level == 0 || q_level > d.total_level() {
+                return Err("Record the class level before acquisitions".into());
+            }
+            let name = form_required(f, "name")?.to_string();
+            let action = match op {
+                "skill" => Acquisition::Skill {
+                    name,
+                    ranks: form_required(f, "amount")?
+                        .parse()
+                        .map_err(|_| "Invalid rank increment")?,
+                },
+                "feat" => Acquisition::Feat { name },
+                "retrain" => Acquisition::RetrainFeat {
+                    old: form_required(f, "old")?.into(),
+                    new: name,
+                },
+                "spell" => Acquisition::Spell {
+                    spell: DraftSpell {
+                        name,
+                        class_id: Some(form_required(f, "track")?.into()),
+                        level: form_required(f, "amount")?
+                            .parse()
+                            .map_err(|_| "Invalid spell level")?,
+                        times_memorized: 0,
+                        book: None,
+                    },
+                },
+                "choice" => Acquisition::Choice {
+                    key: name,
+                    value: form_required(f, "value")?.into(),
+                },
+                "evidence" => Acquisition::Evidence { statement: name },
+                "ability" => Acquisition::AbilityIncrease { ability: name },
+                _ => return Err("Unknown acquisition action".into()),
+            };
+            let h = d.build_history.as_mut().ok_or("Start a history first")?;
+            let index = h.events.partition_point(|e| e.level <= q_level);
+            h.events.insert(
+                index,
+                BuildEvent {
+                    level: q_level,
+                    action,
+                },
+            );
+        }
+    }
+    Ok(())
+}
+
+fn validate_build_edits(
+    engine: &Engine,
+    previous: &CharacterDraft,
+    draft: &CharacterDraft,
+) -> Result<(), String> {
+    engine.require_beguiler_learning_choice_edit(previous, draft)?;
+    engine.require_warmage_learning_choice_edit(previous, draft)?;
+    engine.require_warlock_energy_choice_edit(previous, draft)?;
+    engine.require_favored_soul_choice_edit(previous, draft)?;
+    engine.require_warlock_imbue_history_edit(previous, draft)?;
+    engine.require_scout_battle_baseline_edit(previous, draft)?;
+    engine.require_lurk_augment_edit(previous, draft)?;
+    engine.require_warmage_sudden_choice_edit(previous, draft)?;
+    engine.require_wu_jen_secret_choice_edit(previous, draft)?;
+    engine.require_divine_mind_patron_edit(previous, draft)?;
+    engine.require_cleric_faith_edit(previous, draft)?;
+    engine.require_ardent_acquisition_edit(previous, draft)?;
+    engine.require_magic_skill_reconciliation_edit(previous, draft)?;
+    engine.require_pain_mantle_edit(previous, draft)?;
+    engine.require_fate_mantle_edit(previous, draft)?;
+    engine.require_loyal_death_edit(previous, draft)?;
+    engine.require_draconic_adaptation_history_edit(previous, draft)?;
+    engine.require_trap_weapon_history_edit(previous, draft)?;
+    engine.require_woodland_movement_edit(previous, draft)?;
+    engine.require_core_ranger_style_edit(previous, draft)?;
+    engine.require_skill_mastery_edit(previous, draft)?;
+    engine.require_literacy_skill_edit(previous, draft)?;
+    engine.require_wild_empathy_history_edit(previous, draft)?;
+    engine.require_turning_focus_history_edit(previous, draft)?;
+    engine.require_core_spontaneous_history_edit(previous, draft)?;
+    engine.require_wizard_book_history_edit(previous, draft)?;
+    engine.require_ability_recovery_edit(previous, draft)?;
+    engine.require_magical_type_precedence_edit(previous, draft)?;
+    engine.require_bard_suggestion_history_edit(previous, draft)?;
+    Ok(())
+}
+
 pub(super) async fn save(
     State(state): State<AppState>,
     Form(f): Form<BTreeMap<String, String>>,
@@ -764,195 +1320,7 @@ pub(super) async fn save(
         flash: None,
     };
     if f.get("op").is_some_and(|op| op == "create") {
-        let requested_pcc = f
-            .get("pcc")
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .unwrap_or(super::DEFAULT_RULE_PROFILE_REL)
-            .to_string();
-        let preloaded = super::load_rule_engine(&state, requested_pcc).await.ok();
-        let joined = {
-            let lock = state.mutation_lock.clone();
-            let _lock = lock.lock().await;
-            let state_for_save = state.clone();
-            tokio::task::spawn_blocking(move || {
-                let get = |key: &str| -> Result<&str, String> {
-                    f.get(key)
-                        .map(|s| s.trim())
-                        .filter(|s| !s.is_empty())
-                        .ok_or(format!("Missing {key}"))
-                };
-                let create_res = (|| -> Result<(), String> {
-                    let id = get("id")?;
-                    if !id
-                        .bytes()
-                        .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
-                    {
-                        return Err(
-                            "Use letters, digits, hyphens or underscores for the character ID"
-                                .into(),
-                        );
-                    }
-                    if state_for_save.repository.load(id).is_ok() {
-                        return Err(format!("Character '{id}' already exists"));
-                    }
-                    let requested_pcc = f
-                        .get("pcc")
-                        .map(|s| s.trim())
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or(super::DEFAULT_RULE_PROFILE_REL);
-                    let resolved =
-                        super::resolve_rule_path(&state_for_save.config, requested_pcc);
-                    let pcc_path = std::path::absolute(&resolved).map_err(|e| e.to_string())?;
-                    let engine = match &preloaded {
-                        Some((preloaded_path, preloaded_engine))
-                            if *preloaded_path == resolved =>
-                        {
-                            preloaded_engine.clone()
-                        }
-                        _ => cached_engine(&state_for_save, &pcc_path)?,
-                    };
-                    let mut stats = BTreeMap::new();
-                    for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-                        let score = get(key)?
-                            .parse::<i32>()
-                            .map_err(|_| "Invalid starting score")?;
-                        if !(1..=100).contains(&score) {
-                            return Err("Starting score must be 1 through 100".into());
-                        }
-                        stats.insert(key.into(), score);
-                    }
-                    let class = get("class")?;
-                    let def = engine.pack().classes.get(class).ok_or("Unknown class")?;
-                    let hp = get("hp")?.parse::<i32>().map_err(|_| "Invalid HP roll")?;
-                    let die = def
-                        .hit_die
-                        .trim_start_matches('d')
-                        .parse::<i32>()
-                        .map_err(|_| "Unknown hit die")?;
-                    if hp < 1 || hp > die {
-                        return Err("HP roll is outside the hit die".into());
-                    }
-                    let alignment = get("alignment")?.to_string();
-                    let character_type = f
-                        .get("character_type")
-                        .map(|s| s.trim())
-                        .filter(|s| !s.is_empty())
-                        .unwrap_or("PC")
-                        .to_string();
-                    let race_id = get("race_id")?;
-                    let race_def = engine.pack().races.get(race_id).or_else(|| {
-                        engine.pack().races.values().find(|r| {
-                            r.id.eq_ignore_ascii_case(race_id)
-                                || r.name.eq_ignore_ascii_case(race_id)
-                        })
-                    });
-                    if character_type.eq_ignore_ascii_case("PC") {
-                        if let Some(race) = race_def {
-                            match race.playability {
-                                pcgen_core::RacePlayability::NonPlayable => {
-                                    return Err(format!(
-                                        "Race '{}' is non-playable (LA: —) and cannot be used for a PC",
-                                        race.name
-                                    ));
-                                }
-                                pcgen_core::RacePlayability::CohortOnly => {
-                                    return Err(format!(
-                                        "Race '{}' is cohort-only and cannot be used for a PC",
-                                        race.name
-                                    ));
-                                }
-                                pcgen_core::RacePlayability::Playable => {}
-                            }
-                        }
-                    }
-                    let mut draft = CharacterDraft {
-                        id: id.into(),
-                        name: get("name")?.into(),
-                        race_id: race_id.into(),
-                        alignment: alignment.clone(),
-                        character_type,
-                        stats: stats.clone(),
-                        advancement: vec![pcgen_core::AdvancementFrame::single(
-                            1, class, 1, hp, 0,
-                        )],
-                        build_history: Some(BuildHistory {
-                            initial_stats: stats,
-                            initial_alignment: alignment,
-                            recorded_through: 1,
-                            events: vec![],
-                        }),
-                        ..CharacterDraft::default()
-                    };
-                    draft.refresh_build_projection()?;
-                    draft.class_play.revision = 1;
-                    let pcc_str = super::relativize_rule_path(&state_for_save.config, &pcc_path);
-                    let env = NativeSaveEnvelope::new(
-                        draft,
-                        engine.pack().header.rules_fingerprint.clone(),
-                        engine.pack().header.data_ref.clone(),
-                    )
-                    .with_pcc(Some(pcc_str));
-                    state_for_save
-                        .repository
-                        .save(&env)
-                        .map_err(|e| e.to_string())?;
-                    Ok(())
-                })();
-                (create_res, f)
-            })
-            .await
-        };
-        return match joined {
-            Ok((Ok(()), _)) => {
-                let tok_s = state
-                    .flash
-                    .put(super::flash::FlashEntry {
-                        message: "Created character with explicit acquisition history.".into(),
-                        is_error: false,
-                        ..Default::default()
-                    })
-                    .to_string();
-                super::flash::see_other(super::flash::redirect_url(
-                    "/build",
-                    [
-                        ("id", q.id.as_str()),
-                        ("level", "1"),
-                        ("flash", tok_s.as_str()),
-                    ],
-                ))
-            }
-            Ok((Err(e), f)) => {
-                let restore_form = serde_json::to_value(&f).ok().map(|v| ("/build", v));
-                let tok_s = state
-                    .flash
-                    .put(super::flash::FlashEntry {
-                        message: format!("Not saved: {e}"),
-                        is_error: true,
-                        restore_form,
-                        ..Default::default()
-                    })
-                    .to_string();
-                super::flash::see_other(super::flash::redirect_url(
-                    "/build",
-                    [("flash", tok_s.as_str())],
-                ))
-            }
-            Err(e) => {
-                let tok_s = state
-                    .flash
-                    .put(super::flash::FlashEntry {
-                        message: format!("Not saved: blocking task failed: {e}"),
-                        is_error: true,
-                        ..Default::default()
-                    })
-                    .to_string();
-                super::flash::see_other(super::flash::redirect_url(
-                    "/build",
-                    [("flash", tok_s.as_str())],
-                ))
-            }
-        };
+        return save_create(state, f, q).await;
     }
 
     let preloaded = character_context::preload_engine(&state, &q.id).await.ok();
@@ -963,263 +1331,26 @@ pub(super) async fn save(
         let q_id = q.id.clone();
         let q_level = q.level;
         tokio::task::spawn_blocking(move || -> Result<(), String> {
-            let get = |key: &str| -> Result<&str, String> {
-                f.get(key)
-                    .map(|s| s.trim())
-                    .filter(|s| !s.is_empty())
-                    .ok_or(format!("Missing {key}"))
-            };
-            let (mut env, engine) = character_context::load_with_preloaded(
-                &state_for_save,
-                &q_id,
-                preloaded.as_ref(),
-            )?;
-        let previous_character = env.character.clone();
-        let d = &mut env.character;
-        let revision = get("revision")?
-            .parse::<u64>()
-            .map_err(|_| "Invalid revision")?;
-        if revision != d.class_play.revision {
-            return Err("Character changed; reload before saving".into());
-        }
-        match get("op")? {
-            "origin" => {
-                let mut stats = BTreeMap::new();
-                for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-                    let score = get(key)?
-                        .parse::<i32>()
-                        .map_err(|_| "Invalid starting score")?;
-                    if !(1..=100).contains(&score) {
-                        return Err("Starting score must be 1 through 100".into());
-                    }
-                    stats.insert(key.into(), score);
-                }
-                d.name = get("name")?.into();
-                let history = d.build_history.as_mut().ok_or("Start a history first")?;
-                history.initial_stats = stats;
-                history.initial_alignment = get("alignment")?.into();
+            let (mut env, engine) =
+                character_context::load_with_preloaded(&state_for_save, &q_id, preloaded.as_ref())?;
+            let previous_character = env.character.clone();
+            let d = &mut env.character;
+            let revision = form_required(&f, "revision")?
+                .parse::<u64>()
+                .map_err(|_| "Invalid revision")?;
+            if revision != d.class_play.revision {
+                return Err("Character changed; reload before saving".into());
             }
-            "start" => {
-                if d.build_history.is_some() {
-                    return Err("History already exists".into());
-                }
-                let mut stats = BTreeMap::new();
-                for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-                    let value = get(key)?
-                        .parse::<i32>()
-                        .map_err(|_| "Invalid starting score")?;
-                    if !(1..=100).contains(&value) {
-                        return Err("Starting score must be 1 through 100".into());
-                    }
-                    stats.insert(key.into(), value);
-                }
-                d.build_history = Some(BuildHistory {
-                    initial_stats: stats,
-                    initial_alignment: get("alignment")?.into(),
-                    recorded_through: 0,
-                    events: vec![],
-                });
-            }
-            "class" => {
-                if q_level == 0 || q_level > d.total_level() + 1 {
-                    return Err("Add consecutive levels only".into());
-                }
-                let lane2_class = f
-                    .get("lane2_class")
-                    .map(|s| s.trim())
-                    .filter(|s| !s.is_empty());
-                if d.advancement.iter().any(|f| f.lanes.len() != 1) && lane2_class.is_none() {
-                    return Err("This form edits single-lane builds; gestalt history requires a separate lane editor".into());
-                }
-                let class = get("class")?;
-                if q_level > d.total_level() {
-                    engine.require_class_advancement(d, class)?;
-                    if let Some(secondary) = lane2_class {
-                        engine.require_class_advancement(d, secondary)?;
-                    }
-                }
-                let def = engine.pack().classes.get(class).ok_or("Unknown class")?;
-                let hp = get("hp")?.parse::<i32>().map_err(|_| "Invalid HP roll")?;
-                let die = def
-                    .hit_die
-                    .trim_start_matches('d')
-                    .parse::<i32>()
-                    .map_err(|_| "Unknown hit die")?;
-                if hp < 1 || hp > die {
-                    return Err("HP roll is outside the hit die".into());
-                }
-                let mut frame = pcgen_core::AdvancementFrame::single(q_level, class, 1, hp, 0);
-                if let Some(track) = f.get("track").filter(|s| !s.trim().is_empty()) {
-                    frame.lanes[0].advances.push(track.trim().into());
-                }
-                if let Some(c2) = lane2_class {
-                    let def2 = engine
-                        .pack()
-                        .classes
-                        .get(c2)
-                        .ok_or("Unknown secondary class")?;
-                    let hp2 = f
-                        .get("lane2_hp")
-                        .and_then(|s| s.trim().parse::<i32>().ok())
-                        .unwrap_or(1);
-                    let die2 = def2
-                        .hit_die
-                        .trim_start_matches('d')
-                        .parse::<i32>()
-                        .map_err(|_| "Unknown secondary hit die")?;
-                    if hp2 < 1 || hp2 > die2 {
-                        return Err("Secondary HP roll is outside the hit die".into());
-                    }
-                    let mut lane2 = pcgen_core::AdvancementLane::new("secondary", c2, 1, hp2, 0);
-                    if let Some(t2) = f.get("lane2_track").filter(|s| !s.trim().is_empty()) {
-                        lane2.advances.push(t2.trim().into());
-                    }
-                    frame.lanes.push(lane2);
-                }
-                if let Some(old) = d
-                    .advancement
-                    .iter_mut()
-                    .find(|f| f.character_level == q_level)
-                {
-                    *old = frame;
-                } else {
-                    d.advancement.push(frame);
-                }
-                let mut counts = BTreeMap::new();
-                for frame in &mut d.advancement {
-                    for lane in &mut frame.lanes {
-                        let count = counts.entry(lane.class_id.clone()).or_insert(0);
-                        *count += 1;
-                        lane.class_level = *count;
-                    }
-                }
-            }
-            "completeness" => {
-                let n = get("through")?
-                    .parse::<u32>()
-                    .map_err(|_| "Invalid completeness level")?;
-                if n > d.total_level() {
-                    return Err("Completeness exceeds recorded levels".into());
-                }
-                d.build_history
-                    .as_mut()
-                    .ok_or("Start a history first")?
-                    .recorded_through = n;
-            }
-            "earlier" | "later" => {
-                let i = get("index")?
-                    .parse::<usize>()
-                    .map_err(|_| "Invalid acquisition index")?;
-                let neighbor = if get("op")? == "earlier" {
-                    i.checked_sub(1)
-                } else {
-                    i.checked_add(1)
-                }
-                .ok_or("No neighboring acquisition")?;
-                let h = d.build_history.as_mut().ok_or("Start a history first")?;
-                if [i, neighbor]
-                    .iter()
-                    .any(|j| h.events.get(*j).is_none_or(|e| e.level != q_level))
-                {
-                    return Err("Reorder acquisitions within the same level only".into());
-                }
-                h.events.swap(i, neighbor);
-            }
-            "remove" => {
-                let i = get("index")?
-                    .parse::<usize>()
-                    .map_err(|_| "Invalid event index")?;
-                let h = d.build_history.as_mut().ok_or("Start a history first")?;
-                if h.events.get(i).is_none_or(|e| e.level != q_level) {
-                    return Err("Acquisition no longer exists at this level".into());
-                }
-                h.events.remove(i);
-            }
-            op => {
-                if q_level == 0 || q_level > d.total_level() {
-                    return Err("Record the class level before acquisitions".into());
-                }
-                let name = get("name")?.to_string();
-                let action = match op {
-                    "skill" => Acquisition::Skill {
-                        name,
-                        ranks: get("amount")?
-                            .parse()
-                            .map_err(|_| "Invalid rank increment")?,
-                    },
-                    "feat" => Acquisition::Feat { name },
-                    "retrain" => Acquisition::RetrainFeat {
-                        old: get("old")?.into(),
-                        new: name,
-                    },
-                    "spell" => Acquisition::Spell {
-                        spell: DraftSpell {
-                            name,
-                            class_id: Some(get("track")?.into()),
-                            level: get("amount")?.parse().map_err(|_| "Invalid spell level")?,
-                            times_memorized: 0,
-                            book: None,
-                        },
-                    },
-                    "choice" => Acquisition::Choice {
-                        key: name,
-                        value: get("value")?.into(),
-                    },
-                    "evidence" => Acquisition::Evidence { statement: name },
-                    "ability" => Acquisition::AbilityIncrease { ability: name },
-                    _ => return Err("Unknown acquisition action".into()),
-                };
-                let h = d.build_history.as_mut().ok_or("Start a history first")?;
-                let index = h.events.partition_point(|e| e.level <= q_level);
-                h.events.insert(
-                    index,
-                    BuildEvent {
-                        level: q_level,
-                        action,
-                    },
-                );
-            }
-        }
-        d.refresh_build_projection()?;
-        engine.require_beguiler_learning_choice_edit(&previous_character, d)?;
-        engine.require_warmage_learning_choice_edit(&previous_character, d)?;
-        engine.require_warlock_energy_choice_edit(&previous_character, d)?;
-        engine.require_favored_soul_choice_edit(&previous_character, d)?;
-        engine.require_warlock_imbue_history_edit(&previous_character, d)?;
-        engine.require_scout_battle_baseline_edit(&previous_character, d)?;
-        engine.require_lurk_augment_edit(&previous_character, d)?;
-        engine.require_warmage_sudden_choice_edit(&previous_character, d)?;
-        engine.require_wu_jen_secret_choice_edit(&previous_character, d)?;
-        engine.require_divine_mind_patron_edit(&previous_character, d)?;
-        engine.require_cleric_faith_edit(&previous_character, d)?;
-        engine.require_ardent_acquisition_edit(&previous_character, d)?;
-        engine.require_magic_skill_reconciliation_edit(&previous_character, d)?;
-        engine.require_pain_mantle_edit(&previous_character, d)?;
-        engine.require_fate_mantle_edit(&previous_character, d)?;
-        engine.require_loyal_death_edit(&previous_character, d)?;
-        engine.require_draconic_adaptation_history_edit(&previous_character, d)?;
-        engine.require_trap_weapon_history_edit(&previous_character, d)?;
-        engine.require_woodland_movement_edit(&previous_character, d)?;
-        engine.require_core_ranger_style_edit(&previous_character, d)?;
-        engine.require_skill_mastery_edit(&previous_character, d)?;
-        engine.require_literacy_skill_edit(&previous_character, d)?;
-        engine.require_wild_empathy_history_edit(&previous_character, d)?;
-        engine.require_turning_focus_history_edit(&previous_character, d)?;
-        engine.require_core_spontaneous_history_edit(&previous_character, d)?;
-        engine.require_wizard_book_history_edit(&previous_character, d)?;
-        engine.require_ability_recovery_edit(&previous_character, d)?;
-        engine.require_magical_type_precedence_edit(&previous_character, d)?;
-        engine.require_bard_suggestion_history_edit(&previous_character, d)?;
-        d.class_play.revision = d
-            .class_play
-            .revision
-            .checked_add(1)
-            .ok_or("Revision overflow")?;
-        state_for_save
-            .repository
-            .replace_current(&env)
-            .map_err(|e| e.to_string())?;
-        Ok(())
+            apply_build_op(d, &engine, &f, q_level)?;
+            d.refresh_build_projection()?;
+            validate_build_edits(&engine, &previous_character, d)?;
+            d.class_play.revision = d
+                .class_play
+                .revision
+                .checked_add(1)
+                .ok_or("Revision overflow")?;
+            crate::save_with_history(&state_for_save.repository, &env)?;
+            Ok(())
         })
         .await
     };

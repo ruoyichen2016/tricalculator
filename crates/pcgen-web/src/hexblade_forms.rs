@@ -1,170 +1,200 @@
 //! Complete Warrior Hexblade curse controls and current implementation boundaries.
-use super::forms::{begin, checked, input, number, value};
+use super::{
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
+    forms::{number, value},
+};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
+
+const FAMILIAR_SPECIES: [&str; 10] = [
+    "Bat",
+    "Cat",
+    "Hawk",
+    "Lizard",
+    "Owl",
+    "Rat",
+    "Raven",
+    "Snake (Tiny Viper)",
+    "Toad",
+    "Weasel",
+];
+
+const FAMILIAR_LOSS_KINDS: &[(&str, &str)] =
+    &[("death", "Death"), ("dismissal", "Dismissal by master")];
+
+const HEXBLADE_BONUS_FEATS: [&str; 5] = [
+    "Combat Casting",
+    "Spell Penetration",
+    "Greater Spell Penetration",
+    "Spell Focus",
+    "Greater Spell Focus",
+];
+
+const FOCUS_SCHOOLS: &[(&str, &str)] = &[
+    ("", "No school"),
+    ("Enchantment", "Enchantment"),
+    ("Necromancy", "Necromancy"),
+    ("Transmutation", "Transmutation"),
+];
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &Engine) {
     let level = d.level_in_class("Hexblade");
     if level == 0 {
         return;
     }
-    out.push_str("<details><summary>Complete Warrior: Hexblade</summary><p>Arcane Resistance applies only to actual spell/SLA saves. Mettle applies to successful Fortitude/Will half or partial saves while awake and conscious. Native spell acquisition enforces known capacity and the 12/15/18 exchange limits. The primary-book spell list is registered; full spell effects, historical acquisition, familiar, bonus feat history and full miss-chance/suppression coverage remain incomplete.</p>");
-    if level >= 4 {
-        if let Some(binding) = &d.class_play.companions.hexblade_familiar_binding {
-            out.push_str(&format!(
-                "<p>Native familiar actor {}: ritual {}, retired {}. Source: {}.</p>",
-                super::ui::escape(&binding.actor),
-                binding.ritual_index,
-                binding.retired,
-                super::ui::escape(&binding.source)
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.details_intro(
+        "Complete Warrior: Hexblade",
+        "Arcane Resistance applies only to actual spell/SLA saves. Mettle applies to successful Fortitude/Will half or partial saves while awake and conscious. Native spell acquisition enforces known capacity and the 12/15/18 exchange limits. The primary-book spell list is registered; full spell effects, historical acquisition, familiar, bonus feat history and full miss-chance/suppression coverage remain incomplete.",
+        |ui| {
+            if level >= 4 {
+                render_familiar_and_spells(ui, d);
+            }
+            render_bonus_feats_and_standing(ui, d, engine, level);
+            render_curse_and_unluck(ui, d, level);
+        },
+    );
+}
+
+fn render_familiar_and_spells(ui: &mut FormCtx<'_>, d: &CharacterDraft) {
+    if let Some(binding) = &d.class_play.companions.hexblade_familiar_binding {
+        ui.p(format!(
+            "Native familiar actor {}: ritual {}, retired {}. Source: {}.",
+            binding.actor, binding.ritual_index, binding.retired, binding.source
+        ));
+        if let Some(death) = binding.death_pending.as_ref().filter(|_| !binding.retired) {
+            ui.p(format!(
+                "Familiar death captured at {}, Hexblade level {}: {}. Resolve its Fortitude/XP transaction before advancing time or level.",
+                death.seconds, death.class_level, death.source
             ));
-            if let Some(death) = binding.death_pending.as_ref().filter(|_| !binding.retired) {
-                out.push_str(&format!("<p>Familiar death captured at {}, Hexblade level {}: {}. Resolve its Fortitude/XP transaction before advancing time or level.</p>",death.seconds,death.class_level,super::ui::escape(&death.source)));
-            }
-        }
-        begin(out, id, d.class_play.revision, "hexblade_familiar_bind");
-        input(
-            out,
-            "Actual acquired familiar's encounter actor ID",
-            "familiar",
-            "",
-            "text",
-        );
-        input(
-            out,
-            "Identity source linking this actor to the completed ritual",
-            "source",
-            "",
-            "text",
-        );
-        out.push_str("<p>Bind the native acquired familiar once. Actor must already be a living magical beast; this grants no free creature conversion or resurrection.</p><button>Bind native familiar actor</button></form>");
-        if let Some(ritual) = d
-            .hexblade_familiar_rituals
-            .last()
-            .filter(|ritual| ritual.ended.is_none())
-        {
-            out.push_str(&format!("<p>Familiar ritual for {}: started {}, earliest completion {}. Material payment: {}.</p>",super::ui::escape(&ritual.species),ritual.started,ritual.completes_at,super::ui::escape(&ritual.material_payment_source)));
-            begin(out, id, d.class_play.revision, "hexblade_familiar_complete");
-            checked(
-                out,
-                "The full 24-hour ritual was uninterrupted",
-                "uninterrupted",
-                false,
-            );
-            out.push_str("<button>Complete familiar ritual</button></form>");
-            begin(
-                out,
-                id,
-                d.class_play.revision,
-                "hexblade_familiar_interrupt",
-            );
-            out.push_str("<button>Record ritual interruption</button></form>");
-        } else {
-            begin(out, id, d.class_play.revision, "hexblade_familiar_begin");
-            out.push_str("<label>Ordinary familiar species<select name=species><option>Bat</option><option>Cat</option><option>Hawk</option><option>Lizard</option><option>Owl</option><option>Rat</option><option>Raven</option><option>Snake (Tiny Viper)</option><option>Toad</option><option>Weasel</option></select></label>");
-            input(
-                out,
-                "External material-payment transaction source",
-                "payment_source",
-                "",
-                "text",
-            );
-            checked(
-                out,
-                "100 gp of magical materials were actually expended externally",
-                "materials_paid",
-                false,
-            );
-            out.push_str("<p>One familiar across all granting classes. This records the external expenditure; it does not debit an untracked purse. A prior completed familiar requires its loss/replacement lifecycle.</p><button>Begin 24-hour familiar ritual</button></form>");
-        }
-        begin(out, id, d.class_play.revision, "hexblade_learn");
-        input(
-            out,
-            "Hexblade spell name from the currently accessible list",
-            "spell",
-            "",
-            "text",
-        );
-        input(
-            out,
-            "Known Hexblade spell to exchange (optional)",
-            "replace",
-            "",
-            "text",
-        );
-        checked(
-            out,
-            "This choice occurs at the actual Hexblade class-level acquisition",
-            "at_acquisition",
-            false,
-        );
-        out.push_str("<p>One exchange at class levels 12, 15 and 18 only; retain spell level and stay at least two spell levels below the highest currently castable level. Zero-base-slot entry levels require a Charisma bonus slot. Historical builds require ordered acquisition.</p><button>Record Hexblade spell choice</button></form>");
-        if d.companions
-            .iter()
-            .any(|companion| companion.companion_type.eq_ignore_ascii_case("Familiar"))
-            && d.hexblade_familiar_rituals
-                .iter()
-                .any(|ritual| ritual.completed)
-        {
-            begin(out, id, d.class_play.revision, "hexblade_familiar_loss");
-            out.push_str("<label>Actual familiar loss<select name=loss_kind><option value=death>Death</option><option value=dismissal>Dismissal by master</option></select></label>");
-            input(
-                out,
-                "Master's Fortitude d20 against DC 15",
-                "fortitude_die",
-                "",
-                "number",
-            );
-            input(out, "Actual loss event source", "event_source", "", "text");
-            input(
-                out,
-                "Campaign calendar days per year",
-                "days_per_year",
-                "365",
-                "number",
-            );
-            input(
-                out,
-                "Campaign calendar source",
-                "calendar_source",
-                "",
-                "text",
-            );
-            out.push_str("<p>Loss is 200 XP per current Hexblade level, halved on a successful save, floored at zero total XP. The year-and-day wait uses the recorded calendar. Character-level loss from reduced XP still requires advancement reconciliation.</p><button>Resolve familiar loss</button></form>");
-        }
-        for loss in &d.hexblade_familiar_losses {
-            out.push_str(&format!("<p>Familiar {} at {}: Fortitude save {}; {} XP lost from {}; replacement not before {}. Event: {}.</p>",if loss.died {"death"} else {"dismissal"},loss.occurred,if loss.saved {"passed"} else {"failed"},loss.experience_lost,loss.experience_before,loss.replacement_not_before,super::ui::escape(&loss.event_source)));
-        }
-        if let Some((index, _)) = d
-            .hexblade_familiar_rituals
-            .iter()
-            .enumerate()
-            .rev()
-            .find(|(_, ritual)| ritual.completed)
-        {
-            if d.hexblade_familiar_losses
-                .iter()
-                .rev()
-                .find(|loss| loss.ritual_index == index)
-                .is_some_and(|loss| loss.died && loss.restored.is_none())
-            {
-                begin(out, id, d.class_play.revision, "hexblade_familiar_restore");
-                input(
-                    out,
-                    "Completed resurrection source for the same slain familiar",
-                    "resurrection_source",
-                    "",
-                    "text",
-                );
-                checked(
-                    out,
-                    "Resurrection actually completed externally",
-                    "completed_resurrection",
-                    false,
-                );
-                out.push_str("<p>Returning the same familiar does not require a new familiar ritual or refund the master's XP. Resurrection casting, costs and eligibility are resolved externally.</p><button>Record familiar's return</button></form>");
-            }
         }
     }
+    ui.form(
+        FormSpec::new("hexblade_familiar_bind", "Bind native familiar actor")
+            .defs(&[
+                F::Text("Actual acquired familiar's encounter actor ID", "familiar"),
+                F::Text(
+                    "Identity source linking this actor to the completed ritual",
+                    "source",
+                ),
+            ])
+            .footer("Bind the native acquired familiar once. Actor must already be a living magical beast; this grants no free creature conversion or resurrection."),
+    );
+    if let Some(ritual) = d
+        .hexblade_familiar_rituals
+        .last()
+        .filter(|ritual| ritual.ended.is_none())
+    {
+        ui.p(format!(
+            "Familiar ritual for {}: started {}, earliest completion {}. Material payment: {}.",
+            ritual.species, ritual.started, ritual.completes_at, ritual.material_payment_source
+        ));
+        ui.form_defs(
+            "hexblade_familiar_complete",
+            "Complete familiar ritual",
+            &[F::Check(
+                "The full 24-hour ritual was uninterrupted",
+                "uninterrupted",
+            )],
+        );
+        ui.action("hexblade_familiar_interrupt", "Record ritual interruption");
+    } else {
+        ui.form(
+            FormSpec::new("hexblade_familiar_begin", "Begin 24-hour familiar ritual")
+                .select_values("Ordinary familiar species", "species", FAMILIAR_SPECIES, None)
+                .defs(&[
+                    F::Text("External material-payment transaction source", "payment_source"),
+                    F::Check(
+                        "100 gp of magical materials were actually expended externally",
+                        "materials_paid",
+                    ),
+                ])
+                .footer("One familiar across all granting classes. This records the external expenditure; it does not debit an untracked purse. A prior completed familiar requires its loss/replacement lifecycle."),
+        );
+    }
+    ui.form(
+        FormSpec::new("hexblade_learn", "Record Hexblade spell choice")
+            .defs(&[
+                F::Text(
+                    "Hexblade spell name from the currently accessible list",
+                    "spell",
+                ),
+                F::Text("Known Hexblade spell to exchange (optional)", "replace"),
+                F::Check(
+                    "This choice occurs at the actual Hexblade class-level acquisition",
+                    "at_acquisition",
+                ),
+            ])
+            .footer("One exchange at class levels 12, 15 and 18 only; retain spell level and stay at least two spell levels below the highest currently castable level. Zero-base-slot entry levels require a Charisma bonus slot. Historical builds require ordered acquisition."),
+    );
+    if d.companions
+        .iter()
+        .any(|companion| companion.companion_type.eq_ignore_ascii_case("Familiar"))
+        && d.hexblade_familiar_rituals
+            .iter()
+            .any(|ritual| ritual.completed)
+    {
+        ui.form(
+            FormSpec::new("hexblade_familiar_loss", "Resolve familiar loss")
+                .defs(&[
+                    F::Sel("Actual familiar loss", "loss_kind", FAMILIAR_LOSS_KINDS),
+                    F::Num("Master's Fortitude d20 against DC 15", "fortitude_die"),
+                    F::Text("Actual loss event source", "event_source"),
+                    F::NumVal("Campaign calendar days per year", "days_per_year", "365"),
+                    F::Text("Campaign calendar source", "calendar_source"),
+                ])
+                .footer("Loss is 200 XP per current Hexblade level, halved on a successful save, floored at zero total XP. The year-and-day wait uses the recorded calendar. Character-level loss from reduced XP still requires advancement reconciliation."),
+        );
+    }
+    ui.status_items(d.hexblade_familiar_losses.iter().map(|loss| {
+        format!(
+            "Familiar {} at {}: Fortitude save {}; {} XP lost from {}; replacement not before {}. Event: {}.",
+            if loss.died { "death" } else { "dismissal" },
+            loss.occurred,
+            if loss.saved { "passed" } else { "failed" },
+            loss.experience_lost,
+            loss.experience_before,
+            loss.replacement_not_before,
+            loss.event_source
+        )
+    }));
+    if let Some((index, _)) = d
+        .hexblade_familiar_rituals
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(_, ritual)| ritual.completed)
+    {
+        if d.hexblade_familiar_losses
+            .iter()
+            .rev()
+            .find(|loss| loss.ritual_index == index)
+            .is_some_and(|loss| loss.died && loss.restored.is_none())
+        {
+            ui.form(
+                FormSpec::new("hexblade_familiar_restore", "Record familiar's return")
+                    .defs(&[
+                        F::Text(
+                            "Completed resurrection source for the same slain familiar",
+                            "resurrection_source",
+                        ),
+                        F::Check(
+                            "Resurrection actually completed externally",
+                            "completed_resurrection",
+                        ),
+                    ])
+                    .footer("Returning the same familiar does not require a new familiar ritual or refund the master's XP. Resurrection casting, costs and eligibility are resolved externally."),
+            );
+        }
+    }
+}
+
+fn render_bonus_feats_and_standing(
+    ui: &mut FormCtx<'_>,
+    d: &CharacterDraft,
+    engine: &Engine,
+    level: u32,
+) {
     for slot in engine
         .hexblade_bonus_feat_levels()
         .iter()
@@ -172,56 +202,63 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         .filter(|slot| level >= *slot)
     {
         if let Some(record) = d.hexblade_bonus_feats.get(&slot) {
-            out.push_str(&format!(
-                "<p>Level {slot} bonus feat: {}.</p>",
-                super::ui::escape(&format!(
-                    "{}{}",
-                    record.feat_name,
-                    match &record.choice {
-                        Some(pcgen_core::tactics::ClassFeatChoice::School { name }) =>
-                            format!(" ({name})"),
-                        _ => String::new(),
-                    }
-                ))
+            let suffix = match &record.choice {
+                Some(pcgen_core::tactics::ClassFeatChoice::School { name }) => {
+                    format!(" ({name})")
+                }
+                _ => String::new(),
+            };
+            ui.p(format!(
+                "Level {slot} bonus feat: {}{suffix}.",
+                record.feat_name
             ));
         } else {
-            begin(out, id, d.class_play.revision, "hexblade_bonus_feat");
-            out.push_str(&format!("<input type=hidden name=slot value={slot}><label>Level {slot} bonus feat<select name=feat><option>Combat Casting</option><option>Spell Penetration</option><option>Greater Spell Penetration</option><option>Spell Focus</option><option>Greater Spell Focus</option></select></label><label>School for focus feats<select name=school><option value=\"\">No school</option><option>Enchantment</option><option>Necromancy</option><option>Transmutation</option></select></label><p>Normal prerequisites apply. Greater Spell Focus requires Spell Focus in the same school; other feats use No school.</p><button>Acquire class bonus feat</button></form>"));
+            ui.form(
+                FormSpec::new("hexblade_bonus_feat", "Acquire class bonus feat")
+                    .hidden("slot", slot.to_string())
+                    .select_values(
+                        format!("Level {slot} bonus feat"),
+                        "feat",
+                        HEXBLADE_BONUS_FEATS,
+                        None,
+                    )
+                    .defs(&[F::Sel("School for focus feats", "school", FOCUS_SCHOOLS)])
+                    .footer("Normal prerequisites apply. Greater Spell Focus requires Spell Focus in the same school; other feats use No school."),
+            );
         }
     }
     if let Some(source) = &d.class_play.arcane.hexblade_fall {
-        out.push_str(&format!("<p>Ex-Hexblade: {}. Spells and supernatural powers are unavailable; extraordinary benefits remain.</p>",super::ui::escape(source)));
+        ui.p(format!(
+            "Ex-Hexblade: {source}. Spells and supernatural powers are unavailable; extraordinary benefits remain."
+        ));
     }
     if let Some(departure) = &d.hexblade_familiar_departure {
-        out.push_str(&format!("<p>The former {} familiar became an ordinary animal at {}. Familiar powers and its encounter familiar relationship have ended.</p>",super::ui::escape(&departure.species),departure.converted_at));
+        ui.p(format!(
+            "The former {} familiar became an ordinary animal at {}. Familiar powers and its encounter familiar relationship have ended.",
+            departure.species, departure.converted_at
+        ));
         if let Some((at, source)) = &departure.departed {
-            out.push_str(&format!(
-                "<p>Animal departed at {at}: {}.</p>",
-                super::ui::escape(source)
-            ));
+            ui.p(format!("Animal departed at {at}: {source}."));
         } else {
-            begin(
-                out,
-                id,
-                d.class_play.revision,
-                "hexblade_familiar_departure",
+            ui.form(
+                FormSpec::new("hexblade_familiar_departure", "Record animal departure")
+                    .defs(&[
+                        F::Text(
+                            "Actual ordinary-animal departure source",
+                            "departure_source",
+                        ),
+                        F::Check(
+                            "The animal actually left when able to do so",
+                            "actually_departed",
+                        ),
+                    ])
+                    .footer("Record departure when possible. Conversion is already effective; no familiar death/dismissal XP charge applies to this departure. Encounter animal statistics require separate reconciliation."),
             );
-            input(
-                out,
-                "Actual ordinary-animal departure source",
-                "departure_source",
-                "",
-                "text",
-            );
-            checked(
-                out,
-                "The animal actually left when able to do so",
-                "actually_departed",
-                false,
-            );
-            out.push_str("<p>Record departure when possible. Conversion is already effective; no familiar death/dismissal XP charge applies to this departure. Encounter animal statistics require separate reconciliation.</p><button>Record animal departure</button></form>");
         }
     }
+}
+
+fn render_curse_and_unluck(ui: &mut FormCtx<'_>, d: &CharacterDraft, level: u32) {
     let used = d
         .class_play
         .scene
@@ -230,100 +267,98 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         .get("hexblade_curse")
         .copied()
         .unwrap_or(0);
+    let limit = 1 + (level.min(20) - 1) / 4;
     let turn = d.class_play.combat.tactics.reactive_actions.as_ref();
     let round_used =
         turn.is_some_and(|turn| d.class_play.arcane.hexblade_curse_turn == Some(turn.turn));
-    let curse_available = turn.is_some_and(|turn| turn.own_turn_open)
-        && !round_used
-        && used < 1 + (level.min(20) - 1) / 4;
-    out.push_str(&format!("<p>Curse uses spent: {used}/{}. Use is spent on either save result. Same-family penalties do not stack.</p>",1+(level.min(20)-1)/4));
-    out.push_str(&format!("<p>Curse already attempted in the current recorded round: {round_used}. Complete Warrior errata permits one attempt per round; an open actual own turn is required.</p>"));
-    begin(out, id, d.class_play.revision, "hexblade_curse");
-    input(
-        out,
-        "Visible foe actor ID within 60 feet",
-        "target",
-        "",
-        "text",
+    let curse_available =
+        turn.is_some_and(|turn| turn.own_turn_open) && !round_used && used < limit;
+    ui.p(format!(
+        "Curse uses spent: {used}/{limit}. Use is spent on either save result. Same-family penalties do not stack."
+    ));
+    ui.p(format!(
+        "Curse already attempted in the current recorded round: {round_used}. Complete Warrior errata permits one attempt per round; an open actual own turn is required."
+    ));
+    ui.form(
+        FormSpec::new("hexblade_curse", "Unleash Hexblade curse as a free action")
+            .defs(&[
+                F::Text("Visible foe actor ID within 60 feet", "target"),
+                F::Num("Target Will d20", "will_die"),
+                F::Check("Foe actually visible to the Hexblade", "visible"),
+            ])
+            .submit_disabled(!curse_available),
     );
-    input(out, "Target Will d20", "will_die", "", "number");
-    checked(
-        out,
-        "Foe actually visible to the Hexblade",
-        "visible",
-        false,
+    ui.form_defs(
+        "hexblade_curse_remove",
+        "Record completed external curse removal",
+        &[
+            F::Text("Actual cursed target actor", "target"),
+            F::Text("Completed external curse-removal source", "source"),
+            F::Check(
+                "An actual effect has already removed or dispelled this curse",
+                "actual",
+            ),
+        ],
     );
-    out.push_str(if curse_available {
-        "<button>Unleash Hexblade curse as a free action</button></form>"
-    } else {
-        "<button disabled>Unleash Hexblade curse as a free action</button></form>"
-    });
-    begin(out, id, d.class_play.revision, "hexblade_curse_remove");
-    input(out, "Actual cursed target actor", "target", "", "text");
-    input(
-        out,
-        "Completed external curse-removal source",
-        "source",
-        "",
-        "text",
+    ui.status_items(
+        d.class_play
+            .arcane
+            .hexblade_curse_endings
+            .iter()
+            .map(|ending| {
+                format!(
+                    "Curse removal on {} at second {}: {} native records; source {}.",
+                    ending.target,
+                    ending.seconds,
+                    ending.removed.len(),
+                    ending.source
+                )
+            }),
     );
-    checked(
-        out,
-        "An actual effect has already removed or dispelled this curse",
-        "actual",
-        false,
-    );
-    out.push_str("<button>Record completed external curse removal</button></form>");
-    for ending in &d.class_play.arcane.hexblade_curse_endings {
-        out.push_str(&format!(
-            "<p>Curse removal on {} at second {}: {} native records; source {}.</p>",
-            super::ui::escape(&ending.target),
-            ending.seconds,
-            ending.removed.len(),
-            super::ui::escape(&ending.source)
-        ));
-    }
     if level >= 12 {
-        begin(out, id, d.class_play.revision, "hexblade_unluck");
-        out.push_str("<button>Activate Aura of Unluck as a free action</button></form>");
+        ui.action(
+            "hexblade_unluck",
+            "Activate Aura of Unluck as a free action",
+        );
         if let Some(until) = d
             .class_play
             .arcane
             .hexblade_unluck_until
             .filter(|until| *until > d.class_play.scene.encounter.seconds)
         {
-            out.push_str(&format!("<p>Aura of Unluck expires at {until}; resolve recorded incoming attack miss chances before damage.</p>"));
+            ui.p(format!(
+                "Aura of Unluck expires at {until}; resolve recorded incoming attack miss chances before damage."
+            ));
         }
     }
-    for curse in d
-        .class_play
-        .arcane
-        .hexblade_curses
-        .iter()
-        .filter(|curse| curse.expires > d.class_play.scene.encounter.seconds)
-    {
-        out.push_str(&format!(
-            "<p>{}: Hexblade curse -{}, expires at {}.</p>",
-            super::ui::escape(&curse.target),
-            curse.penalty,
-            curse.expires
-        ));
-    }
-    for (target, until) in d
-        .class_play
-        .arcane
-        .hexblade_curse_save_immunity
-        .iter()
-        .filter(|(_, until)| **until > d.class_play.scene.encounter.seconds)
-    {
-        out.push_str(&format!(
-            "<p>{}: immune to this Hexblade's curse until {} after a successful save.</p>",
-            super::ui::escape(target),
-            until
-        ));
-    }
-    out.push_str("</details>");
+    let now = d.class_play.scene.encounter.seconds;
+    ui.status_items(
+        d.class_play
+            .arcane
+            .hexblade_curses
+            .iter()
+            .filter(|curse| curse.expires > now)
+            .map(|curse| {
+                format!(
+                    "{}: Hexblade curse -{}, expires at {}.",
+                    curse.target, curse.penalty, curse.expires
+                )
+            }),
+    );
+    ui.status_items(
+        d.class_play
+            .arcane
+            .hexblade_curse_save_immunity
+            .iter()
+            .filter(|(_, until)| **until > now)
+            .map(|(target, until)| {
+                format!(
+                    "{target}: immune to this Hexblade's curse until {until} after a successful save."
+                )
+            }),
+    );
 }
+
 pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,

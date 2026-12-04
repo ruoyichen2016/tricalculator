@@ -426,8 +426,26 @@ pub(super) fn execute_delegated(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
 ) -> Result<PlayResult, String> {
+    if let Some(res) = try_execute_combat_and_mantles(op, engine, d, f) {
+        return res;
+    }
+    if let Some(res) = try_execute_spirits_and_classes(op, engine, d, f) {
+        return res;
+    }
+    if let Some(res) = try_execute_mounted_bard_and_core(op, engine, d, f) {
+        return res;
+    }
+    Err("Unknown delegated operation".into())
+}
+
+fn try_execute_combat_and_mantles(
+    op: DelegatedOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Option<Result<PlayResult, String>> {
     use DelegatedOp as D;
-    match op {
+    let res = match op {
         D::HinderLandProfile | D::HinderQueue | D::HinderClear | D::HinderLandMove => {
             super::super::hinder_forms::execute(engine, d, f)
         }
@@ -553,6 +571,19 @@ pub(super) fn execute_delegated(
         | D::FavoredSpiritsComplete
         | D::FavoredSpiritsInjury
         | D::FavoredSpiritsManage => super::super::favored_spirits_forms::execute(engine, d, f),
+        _ => return None,
+    };
+    Some(res)
+}
+
+fn try_execute_spirits_and_classes(
+    op: DelegatedOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Option<Result<PlayResult, String>> {
+    use DelegatedOp as D;
+    let res = match op {
         D::NativeXpInitialize | D::NativeXpChange | D::NativeXpRebind => {
             super::super::experience_forms::execute(engine, d, f)
         }
@@ -662,6 +693,19 @@ pub(super) fn execute_delegated(
         | D::KnightLandPath
         | D::KnightPathPlan
         | D::KnightVigilant => super::super::knight_defense_forms::execute(engine, d, f),
+        _ => return None,
+    };
+    Some(res)
+}
+
+fn try_execute_mounted_bard_and_core(
+    op: DelegatedOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Option<Result<PlayResult, String>> {
+    use DelegatedOp as D;
+    let res = match op {
         D::SpiritFormWeaponZero
         | D::SpiritFormWeaponDefense
         | D::ShieldAllyActivate
@@ -732,5 +776,7 @@ pub(super) fn execute_delegated(
         | D::SleepArmor
         | D::HardGroundFall
         | D::DamageConcentration => super::super::defense_forms::execute(engine, d, f),
-    }
+        _ => return None,
+    };
+    Some(res)
 }

@@ -1,10 +1,35 @@
 //! PHB II p.27: intact-body injury choice and explicit survival settlement.
 use super::{
-    forms::{begin, checked, input, value},
-    ui::escape,
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
+    forms::value,
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
+
+const CHALLENGE_ORDER_OPTIONS: &[(&str, &str)] = &[
+    ("", "Choose the original pre-damage ruling"),
+    (
+        "defeat_first",
+        "Challenge loss/reward before survival payment",
+    ),
+    (
+        "survival_first",
+        "Survival payment before challenge loss/reward",
+    ),
+];
+
+const SURVIVAL_TRANSITIONS: &[(&str, &str)] = &[
+    (
+        "continue",
+        "Continue at deadline: intact body, spend one challenge use",
+    ),
+    ("stop", "Stop with intact body: settle current HP"),
+    (
+        "destroy",
+        "Actual body destroyed: end survival and mark death",
+    ),
+];
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Knight") < 20
         && d.class_play.combat.loyal_death_uses.is_empty()
@@ -15,60 +40,82 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     {
         return;
     }
-    out.push_str("<details><summary>Loyal Beyond Death</summary><p>Declare the actual intact-body survival choice before a supported direct weapon or native spell injury. If final HP reaches zero or below, spend one shared Knight's Challenge use for one more round. Damage is not reduced and no extra action is granted.</p>");
-    for closed in &d.class_play.combat.loyal_death_closed_declarations {
-        out.push_str(&format!("<p>Unused survival declaration {} closed at {}: {}. Original source {}. No survival challenge use spent.</p>",escape(&closed.declaration.hit),closed.closed,escape(&closed.reason),escape(&closed.declaration.source)));
-    }
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.details_wrap(
+        "Loyal Beyond Death",
+        "Declare the actual intact-body survival choice before a supported direct weapon or native spell injury. If final HP reaches zero or below, spend one shared Knight's Challenge use for one more round. Damage is not reduced and no extra action is granted.",
+        "At the deadline, advance no further until continuing or settling. Stopping at HP -10 or below causes death; HP above -10 preserves survival unless another death cause applies, with appropriate unconsciousness. No resurrection, HP recovery, immunity to independent death effects or ignored nonlethal/sleep conditions is granted. Other initial damage channels and body regimes remain incomplete.",
+        |ui| {
+            ui.status_items(
+                d.class_play
+                    .combat
+                    .loyal_death_closed_declarations
+                    .iter()
+                    .map(|closed| {
+                        format!(
+                            "Unused survival declaration {} closed at {}: {}. Original source {}. No survival challenge use spent.",
+                            closed.declaration.hit,
+                            closed.closed,
+                            closed.reason,
+                            closed.declaration.source
+                        )
+                    }),
+            );
+            render_declaration_or_forms(ui, d);
+            render_uses(ui, d);
+        },
+    );
+}
+
+fn render_declaration_or_forms(ui: &mut FormCtx, d: &CharacterDraft) {
     if let Some(declaration) = &d.class_play.combat.loyal_death_declaration {
-        out.push_str(&format!(
-            "<p>Declared injury {}, second {}. {}</p>",
-            escape(&declaration.hit),
-            declaration.seconds,
-            escape(&declaration.source)
+        ui.p(format!(
+            "Declared injury {}, second {}. {}",
+            declaration.hit, declaration.seconds, declaration.source
         ));
         if let Some(spell) = &declaration.spell {
-            out.push_str(&format!(
-                "<p>Original casting {}, spell {}, resolution {}, CL {}, save DC {}.</p>",
-                escape(&spell.casting),
-                escape(&spell.spell),
-                escape(&spell.event),
-                spell.caster_level,
-                spell.save_dc
+            ui.p(format!(
+                "Original casting {}, spell {}, resolution {}, CL {}, save DC {}.",
+                spell.casting, spell.spell, spell.event, spell.caster_level, spell.save_dc
             ));
         }
         if let Some(redirect) = &declaration.redirect {
-            out.push_str(&format!("<p>Original Shield Ally hit {}, attacker {}, ally {}, split {:?}, DR ordering {:?}.</p>",escape(&redirect.hit),escape(&redirect.attacker),escape(&redirect.ally),redirect.absorption.share,redirect.absorption.mitigation));
+            ui.p(format!(
+                "Original Shield Ally hit {}, attacker {}, ally {}, split {:?}, DR ordering {:?}.",
+                redirect.hit,
+                redirect.attacker,
+                redirect.ally,
+                redirect.absorption.share,
+                redirect.absorption.mitigation
+            ));
         }
         if let Some(order) = declaration.challenge_order {
-            out.push_str(&format!(
-                "<p>Pre-damage simultaneous-effect order {order:?}: {}</p>",
-                escape(
-                    declaration
-                        .order_source
-                        .as_deref()
-                        .unwrap_or("Missing source")
-                )
+            ui.p(format!(
+                "Pre-damage simultaneous-effect order {order:?}: {}",
+                declaration
+                    .order_source
+                    .as_deref()
+                    .unwrap_or("Missing source")
             ));
         } else {
-            begin(out, id, d.class_play.revision, "loyal_death_order");
-            out.push_str("<label>Actual table ruling for simultaneous challenge defeat and survival<select name=order required><option value=\"\">Choose the original pre-damage ruling</option><option value=defeat_first>Challenge loss/reward before survival payment</option><option value=survival_first>Survival payment before challenge loss/reward</option></select></label>");
-            input(
-                out,
-                "Original simultaneous-effect ruling source",
-                "source",
-                "",
-                "text",
+            ui.form(
+                FormSpec::new("loyal_death_order", "Record pre-damage ordering ruling")
+                    .defs(&[
+                        F::ReqSel(
+                            "Actual table ruling for simultaneous challenge defeat and survival",
+                            "order",
+                            CHALLENGE_ORDER_OPTIONS,
+                        ),
+                        F::Text("Original simultaneous-effect ruling source", "source"),
+                        F::Check(
+                            "This ruling is established before this injury's damage is rolled/resolved",
+                            "before_damage",
+                        ),
+                    ])
+                    .footer("Required when this injury also triggers Fighting Challenge loss or Test of Mettle reward. No official ordering is inferred."),
             );
-            checked(
-                out,
-                "This ruling is established before this injury's damage is rolled/resolved",
-                "before_damage",
-                false,
-            );
-            out.push_str("<p>Required when this injury also triggers Fighting Challenge loss or Test of Mettle reward. No official ordering is inferred.</p><button>Record pre-damage ordering ruling</button></form>");
         }
-        begin(out, id, d.class_play.revision, "loyal_death_clear");
-        out.push_str("<button>Clear unused injury declaration</button></form>");
+        ui.action("loyal_death_clear", "Clear unused injury declaration");
     } else if !d
         .class_play
         .combat
@@ -76,121 +123,110 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         .iter()
         .any(|record| record.ended.is_none())
     {
-        begin(out, id, d.class_play.revision, "loyal_death_declare");
-        input(
-            out,
-            "Current direct incoming weapon hit ID on self",
-            "hit",
-            "",
-            "text",
+        ui.form_defs(
+            "loyal_death_declare",
+            "Declare intact-body survival choice",
+            &[
+                F::Text("Current direct incoming weapon hit ID on self", "hit"),
+                F::Text("Actual injury choice and intact-body evidence", "source"),
+                F::Check(
+                    "This actual injury leaves the body intact; survival is chosen before its damage resolves",
+                    "body_intact",
+                ),
+            ],
         );
-        input(
-            out,
-            "Actual injury choice and intact-body evidence",
-            "source",
-            "",
-            "text",
+        ui.form(
+            FormSpec::new("loyal_death_spell", "Declare survival for this spell injury")
+                .defs(&[
+                    F::Text("Actual native HP-damaging casting ID", "casting"),
+                    F::Text(
+                        "Original spell injury choice and intact-body evidence",
+                        "source",
+                    ),
+                    F::Check(
+                        "This actual spell injury leaves the body intact; survival is chosen before damage",
+                        "body_intact",
+                    ),
+                ])
+                .footer("Binds the current self-target resolution, including its round/contact identity and original CL/DC. Disintegration and other unsupported body/death regimes cannot use this route."),
         );
-        checked(out,"This actual injury leaves the body intact; survival is chosen before its damage resolves","body_intact",false);
-        out.push_str("<button>Declare intact-body survival choice</button></form>");
-        begin(out, id, d.class_play.revision, "loyal_death_spell");
-        input(
-            out,
-            "Actual native HP-damaging casting ID",
-            "casting",
-            "",
-            "text",
+        ui.form(
+            FormSpec::new(
+                "loyal_death_redirect",
+                "Declare survival for Shield Ally absorption",
+            )
+            .defs(&[
+                F::Text(
+                    "Current original weapon hit with Shield Ally absorption already committed",
+                    "hit",
+                ),
+                F::Text("Actual absorbed injury and intact-body evidence", "source"),
+                F::Check(
+                    "The committed absorbed injury leaves my body intact; survival is chosen before damage",
+                    "body_intact",
+                ),
+            ])
+            .footer("Protects only the knight's actual absorbed packet. The original ally, attacker, split and DR ordering remain captured."),
         );
-        input(
-            out,
-            "Original spell injury choice and intact-body evidence",
-            "source",
-            "",
-            "text",
-        );
-        checked(
-            out,
-            "This actual spell injury leaves the body intact; survival is chosen before damage",
-            "body_intact",
-            false,
-        );
-        out.push_str("<p>Binds the current self-target resolution, including its round/contact identity and original CL/DC. Disintegration and other unsupported body/death regimes cannot use this route.</p><button>Declare survival for this spell injury</button></form>");
-        begin(out, id, d.class_play.revision, "loyal_death_redirect");
-        input(
-            out,
-            "Current original weapon hit with Shield Ally absorption already committed",
-            "hit",
-            "",
-            "text",
-        );
-        input(
-            out,
-            "Actual absorbed injury and intact-body evidence",
-            "source",
-            "",
-            "text",
-        );
-        checked(
-            out,
-            "The committed absorbed injury leaves my body intact; survival is chosen before damage",
-            "body_intact",
-            false,
-        );
-        out.push_str("<p>Protects only the knight's actual absorbed packet. The original ally, attacker, split and DR ordering remain captured.</p><button>Declare survival for Shield Ally absorption</button></form>");
     }
+}
+
+fn render_uses(ui: &mut FormCtx, d: &CharacterDraft) {
     for record in &d.class_play.combat.loyal_death_uses {
-        out.push_str(&format!(
-            "<p>Hit {}, activated {}, current deadline {}, paid rounds {}, ended {:?}. {}</p>",
-            escape(&record.hit),
+        ui.p(format!(
+            "Hit {}, activated {}, current deadline {}, paid rounds {}, ended {:?}. {}",
+            record.hit,
             record.activated,
             record.expires,
             record.payments.len(),
-            record
-                .ended
-                .as_ref()
-                .map(|(seconds, reason)| (*seconds, escape(reason))),
-            escape(&record.source)
+            record.ended,
+            record.source
         ));
         if let Some(spell) = &record.spell {
-            out.push_str(&format!(
-                "<p>Original spell trigger: {} / {}, spell {}, CL {}, DC {}.</p>",
-                escape(&spell.casting),
-                escape(&spell.event),
-                escape(&spell.spell),
-                spell.caster_level,
-                spell.save_dc
+            ui.p(format!(
+                "Original spell trigger: {} / {}, spell {}, CL {}, DC {}.",
+                spell.casting, spell.event, spell.spell, spell.caster_level, spell.save_dc
             ));
         }
         if let Some(redirect) = &record.redirect {
-            out.push_str(&format!("<p>Original absorbed injury: hit {}, attacker {}, ally {}, split {:?}, DR ordering {:?}.</p>",escape(&redirect.hit),escape(&redirect.attacker),escape(&redirect.ally),redirect.absorption.share,redirect.absorption.mitigation));
+            ui.p(format!(
+                "Original absorbed injury: hit {}, attacker {}, ally {}, split {:?}, DR ordering {:?}.",
+                redirect.hit,
+                redirect.attacker,
+                redirect.ally,
+                redirect.absorption.share,
+                redirect.absorption.mitigation
+            ));
         }
         if let Some(order) = record.challenge_order {
-            out.push_str(&format!(
-                "<p>Captured challenge/survival order {order:?}: {}</p>",
-                escape(record.order_source.as_deref().unwrap_or("Missing source"))
+            ui.p(format!(
+                "Captured challenge/survival order {order:?}: {}",
+                record.order_source.as_deref().unwrap_or("Missing source")
             ));
         }
         for (seconds, source) in &record.payments {
-            out.push_str(&format!(
-                "<p>Challenge use spent at {seconds}: {}</p>",
-                escape(source)
-            ));
+            ui.p(format!("Challenge use spent at {seconds}: {source}"));
         }
         if record.ended.is_none() {
-            begin(out, id, d.class_play.revision, "loyal_death_settle");
-            out.push_str("<label>Actual survival transition<select name=transition><option value=continue>Continue at deadline: intact body, spend one challenge use</option><option value=stop>Stop with intact body: settle current HP</option><option value=destroy>Actual body destroyed: end survival and mark death</option></select></label>");
-            input(
-                out,
-                "Actual continuation, cessation or body-destruction evidence",
-                "source",
-                "",
-                "text",
+            ui.form_defs(
+                "loyal_death_settle",
+                "Apply selected survival transition",
+                &[
+                    F::Sel(
+                        "Actual survival transition",
+                        "transition",
+                        SURVIVAL_TRANSITIONS,
+                    ),
+                    F::Text(
+                        "Actual continuation, cessation or body-destruction evidence",
+                        "source",
+                    ),
+                ],
             );
-            out.push_str("<button>Apply selected survival transition</button></form>");
         }
     }
-    out.push_str("<p>At the deadline, advance no further until continuing or settling. Stopping at HP -10 or below causes death; HP above -10 preserves survival unless another death cause applies, with appropriate unconsciousness. No resurrection, HP recovery, immunity to independent death effects or ignored nonlethal/sleep conditions is granted. Other initial damage channels and body regimes remain incomplete.</p></details>");
 }
+
 pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,

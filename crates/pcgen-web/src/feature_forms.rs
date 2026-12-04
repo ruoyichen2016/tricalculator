@@ -302,7 +302,6 @@ fn render_combat_facts_and_features(ui: &mut FormCtx, d: &CharacterDraft, engine
             return;
         }
     };
-    let actors = d.class_play.scene.actors.keys();
     for feat in features {
         let Some(rule) = feat.resolution else {
             continue;
@@ -314,69 +313,84 @@ fn render_combat_facts_and_features(ui: &mut FormCtx, d: &CharacterDraft, engine
             Some(c) => format!("{}. Classification source: {}", c.kind.label(), c.source),
             None => "Ability classification has not yet been transcribed; effect similarity does not establish a category.".into(),
         };
-        let base = FormSpec::new("resolve_feature", "Resolve & apply ability")
-            .hiddens(&[("class", &feat.class_id), ("feature", &feat.name)]);
-        let form = match rule {
-            FeatureResolution::KnightChallenge { mode } => base
-                .when(mode == pcgen_core::tactics::ChallengeMode::Daunting, |f| {
-                    f.defs(&[
-                        F::Note("The book leaves this challenge's duration unspecified. Enter your table's ruling."),
-                        F::Num("Duration (rounds)", "duration_rounds"),
-                        F::Text("Ruling reason", "duration_reason"),
-                    ])
-                })
-                .when(mode == pcgen_core::tactics::ChallengeMode::Fighting, |f| {
-                    f.select_values("Target", "target", actors.clone(), None)
-                })
-                .when(mode != pcgen_core::tactics::ChallengeMode::Fighting, |f| {
-                    f.for_each(actors.clone().enumerate(), |f, (i, t)| {
-                        f.hidden(format!("target_{i}"), t).number(format!("{t}: Will d20 (if eligible)"), format!("save_{i}"), "")
-                    })
-                }),
-            FeatureResolution::BreathWeapon => base
-                .defs(&[
-                    F::Sel("Direction", "target", DIRECTIONS),
-                    F::Num("Shared breath damage roll", "damage_roll"),
-                    F::Num("Recharge d4", "opposed_roll"),
-                ])
-                .for_each(actors.clone().enumerate(), |f, (i, t)| {
-                    f.hidden(format!("target_{i}"), t)
-                        .number(format!("{t}: Reflex d20 (if in area)"), format!("save_{i}"), "")
-                        .number(format!("{t}: massive-damage Fortitude d20 (if needed)"), format!("massive_{i}"), "")
-                }),
-            FeatureResolution::QuickCast => unreachable!(),
-            FeatureResolution::Vitality { touch, radius_feet, dice_sides, points, self_only, .. } => base
-                .when(radius_feet.is_none() && self_only, |f| f.hidden("target", "self"))
-                .when(radius_feet.is_none() && !self_only, |f| f.select_values("Target", "target", actors.clone(), None))
-                .when(touch, |f| {
-                    f.custom(|buf| super::necromancy_forms::touch_inputs(buf, d))
-                        .number("Melee touch attack d20 (only for damaging touches)", "roll", "")
-                })
-                .when(dice_sides.is_some(), |f| f.number("Damage roll (one total for an area)", "damage_roll", ""))
-                .when(points, |f| f.number("Points to spend", "amount", "1"))
-                .when(radius_feet.is_some(), |f| f.paragraph("Living targets make the listed save; undead are healed by negative energy."))
-                .for_each(actors.clone().enumerate(), |f, (i, t)| {
-                    f.hidden(format!("target_{i}"), t)
-                        .number(format!("{t}: save d20 (if required)"), format!("save_{i}"), "")
-                        .number(format!("{t}: massive damage Fortitude d20 (if required)"), format!("massive_{i}"), "")
-                }),
-            FeatureResolution::FearAura { .. } => base.for_each(actors.clone().enumerate(), |f, (i, t)| {
-                f.hidden(format!("target_{i}"), t).number(format!("{t}: Will save d20"), format!("save_{i}"), "")
-            }),
-            FeatureResolution::SurpriseFeint => base
-                .select_values("Target", "target", actors.clone(), None)
-                .defs(&[
-                    F::Text("Feint action: standard, move or swift (blank uses fastest granted)", "feint_action"),
-                    F::Num("Your Bluff d20", "roll"),
-                    F::Num("Opponent Sense Motive d20", "opposed_roll"),
-                ]),
-            FeatureResolution::Rage => base.defs(&[
-                F::Note("Start during your own action. Actual HP increases with Constitution and is removed when rage ends. One rage per encounter; spellcasting and spell-trigger items are blocked while raging."),
-                F::Check("It is currently my own action in initiative", "during_own_action"),
-            ]),
-        };
-        ui.details_form(format!("{} · {}", feat.class_id, feat.name), &intro, form);
+        match build_feature_form(d, &feat.class_id, &feat.name, rule) {
+            Ok(form) => ui.details_form(format!("{} · {}", feat.class_id, feat.name), &intro, form),
+            Err(error) => ui.err(error),
+        }
     }
+}
+
+fn build_feature_form(
+    d: &CharacterDraft,
+    class_id: &str,
+    feature_name: &str,
+    rule: FeatureResolution,
+) -> Result<FormSpec, String> {
+    let actors = d.class_play.scene.actors.keys();
+    let base = FormSpec::new("resolve_feature", "Resolve & apply ability")
+        .hiddens(&[("class", class_id), ("feature", feature_name)]);
+    let form = match rule {
+        FeatureResolution::KnightChallenge { mode } => base
+            .when(mode == pcgen_core::tactics::ChallengeMode::Daunting, |f| {
+                f.defs(&[
+                    F::Note("The book leaves this challenge's duration unspecified. Enter your table's ruling."),
+                    F::Num("Duration (rounds)", "duration_rounds"),
+                    F::Text("Ruling reason", "duration_reason"),
+                ])
+            })
+            .when(mode == pcgen_core::tactics::ChallengeMode::Fighting, |f| {
+                f.select_values("Target", "target", actors.clone(), None)
+            })
+            .when(mode != pcgen_core::tactics::ChallengeMode::Fighting, |f| {
+                f.for_each(actors.clone().enumerate(), |f, (i, t)| {
+                    f.hidden(format!("target_{i}"), t).number(format!("{t}: Will d20 (if eligible)"), format!("save_{i}"), "")
+                })
+            }),
+        FeatureResolution::BreathWeapon => base
+            .defs(&[
+                F::Sel("Direction", "target", DIRECTIONS),
+                F::Num("Shared breath damage roll", "damage_roll"),
+                F::Num("Recharge d4", "opposed_roll"),
+            ])
+            .for_each(actors.clone().enumerate(), |f, (i, t)| {
+                f.hidden(format!("target_{i}"), t)
+                    .number(format!("{t}: Reflex d20 (if in area)"), format!("save_{i}"), "")
+                    .number(format!("{t}: massive-damage Fortitude d20 (if needed)"), format!("massive_{i}"), "")
+            }),
+        FeatureResolution::QuickCast => {
+            return Err("QuickCast features are resolved through spellcasting forms".into());
+        }
+        FeatureResolution::Vitality { touch, radius_feet, dice_sides, points, self_only, .. } => base
+            .when(radius_feet.is_none() && self_only, |f| f.hidden("target", "self"))
+            .when(radius_feet.is_none() && !self_only, |f| f.select_values("Target", "target", actors.clone(), None))
+            .when(touch, |f| {
+                f.custom(|buf| super::necromancy_forms::touch_inputs(buf, d))
+                    .number("Melee touch attack d20 (only for damaging touches)", "roll", "")
+            })
+            .when(dice_sides.is_some(), |f| f.number("Damage roll (one total for an area)", "damage_roll", ""))
+            .when(points, |f| f.number("Points to spend", "amount", "1"))
+            .when(radius_feet.is_some(), |f| f.paragraph("Living targets make the listed save; undead are healed by negative energy."))
+            .for_each(actors.clone().enumerate(), |f, (i, t)| {
+                f.hidden(format!("target_{i}"), t)
+                    .number(format!("{t}: save d20 (if required)"), format!("save_{i}"), "")
+                    .number(format!("{t}: massive damage Fortitude d20 (if required)"), format!("massive_{i}"), "")
+            }),
+        FeatureResolution::FearAura { .. } => base.for_each(actors.clone().enumerate(), |f, (i, t)| {
+            f.hidden(format!("target_{i}"), t).number(format!("{t}: Will save d20"), format!("save_{i}"), "")
+        }),
+        FeatureResolution::SurpriseFeint => base
+            .select_values("Target", "target", actors.clone(), None)
+            .defs(&[
+                F::Text("Feint action: standard, move or swift (blank uses fastest granted)", "feint_action"),
+                F::Num("Your Bluff d20", "roll"),
+                F::Num("Opponent Sense Motive d20", "opposed_roll"),
+            ]),
+        FeatureResolution::Rage => base.defs(&[
+            F::Note("Start during your own action. Actual HP increases with Constitution and is removed when rage ends. One rage per encounter; spellcasting and spell-trigger items are blocked while raging."),
+            F::Check("It is currently my own action in initiative", "during_own_action"),
+        ]),
+    };
+    Ok(form)
 }
 
 fn optional<T: std::str::FromStr>(
@@ -389,30 +403,148 @@ fn optional<T: std::str::FromStr>(
         .transpose()
 }
 
+fn execute_dragon_vitality(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let conditions = [
+        "dazed",
+        "fatigued",
+        "sickened",
+        "exhausted",
+        "nauseated",
+        "stunned",
+        "blinded",
+        "deafened",
+        "poisoned",
+        "diseased",
+    ]
+    .into_iter()
+    .filter(|name| f.contains_key(&format!("cure_{name}")))
+    .map(str::to_owned)
+    .collect::<Vec<_>>();
+    let mut recovery = BTreeMap::new();
+    for ability in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
+        let key = format!("restore_{ability}");
+        if f.contains_key(&key) {
+            let amount = number(f, &key)?;
+            if amount > 0 {
+                recovery.insert(ability.into(), amount);
+            }
+        }
+    }
+    let levels = if f.contains_key("remove_negative_levels") {
+        number(f, "remove_negative_levels")?
+    } else {
+        0
+    };
+    let indices = |prefix: &str| -> Result<Vec<usize>, String> {
+        f.keys()
+            .filter_map(|key| key.strip_prefix(prefix))
+            .map(|index| {
+                index
+                    .parse()
+                    .map_err(|_| "Invalid negative-level record index".into())
+            })
+            .collect()
+    };
+    let drain = indices("vitality_drain_")?;
+    let timed = indices("vitality_timed_")?;
+    if drain.is_empty() && timed.is_empty() {
+        e.touch_dragon_vitality_cures(
+            d,
+            value(f, "target")?,
+            number(f, "healing")?,
+            &conditions,
+            &recovery,
+            levels,
+        )
+    } else {
+        let count = u32::try_from(drain.len() + timed.len())
+            .map_err(|_| "Too many selected negative levels")?;
+        e.touch_dragon_vitality_selected(
+            d,
+            pcgen_engine::dragon_vitality::TouchDragonVitalityRequest {
+                target: value(f, "target")?,
+                healing: number(f, "healing")?,
+                conditions: &conditions,
+                ability_recovery: &recovery,
+                negative_levels: count,
+                selection: Some((&drain, &timed)),
+            },
+        )
+    }
+}
+
+fn execute_resolve_feature(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let mut r = FeatureRequest {
+        during_own_action: f.contains_key("during_own_action"),
+        duration_ruling: optional(f, "duration_rounds")?.map(|rounds| FeatureDurationRuling {
+            rounds,
+            reason: f.get("duration_reason").cloned().unwrap_or_default(),
+        }),
+        affliction: super::necromancy_forms::parse_rolls(f)?,
+        class_id: value(f, "class")?.into(),
+        feature: value(f, "feature")?.into(),
+        target: f.get("target").cloned().unwrap_or_default(),
+        roll: optional(f, "roll")?,
+        opposed_roll: optional(f, "opposed_roll")?,
+        damage_roll: optional(f, "damage_roll")?,
+        amount: optional(f, "amount")?.unwrap_or(0),
+        ..Default::default()
+    };
+    for (k, target) in f.iter().filter(|(k, _)| k.starts_with("target_")) {
+        let i = &k[7..];
+        if let Some(n) = optional(f, &format!("save_{i}"))? {
+            r.saves.insert(target.clone(), n);
+        }
+        if let Some(n) = optional(f, &format!("massive_{i}"))? {
+            r.massive_rolls.insert(target.clone(), n);
+        }
+    }
+    e.resolve_class_feature_with_feint_action(
+        d,
+        &r,
+        f.get("feint_action")
+            .filter(|value| !value.trim().is_empty())
+            .map(|value| value.trim()),
+    )
+}
+
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
 ) -> Result<PlayResult, String> {
     match value(f, "op")? {
-        "bardic_knowledge" => e.resolve_bardic_knowledge_with_fate_mantle(
-            d,
-            value(f, "event")?,
-            value(f, "question")?,
-            &pcgen_engine::bard::BardicKnowledgeRequest {
+        "bardic_knowledge" => {
+            let request = pcgen_engine::bard::BardicKnowledgeRequest {
                 die: number(f, "die")?,
                 difficulty: number(f, "difficulty")?,
-            },
-            f.get("insight")
-                .filter(|value| !value.is_empty())
-                .map(|value| value.parse::<i32>().map_err(|_| "Invalid insight bonus"))
-                .transpose()?
-                .unwrap_or(0),
-            value(f, "source")?,
-            f.get("fate_mantle_class")
-                .map(|value| value.trim())
-                .filter(|value| !value.is_empty()),
-        ),
+            };
+            let check = pcgen_engine::bard::BardicKnowledgeCheck {
+                event: value(f, "event")?,
+                question: value(f, "question")?,
+                request: &request,
+                other_insight: f
+                    .get("insight")
+                    .filter(|value| !value.is_empty())
+                    .map(|value| value.parse::<i32>().map_err(|_| "Invalid insight bonus"))
+                    .transpose()?
+                    .unwrap_or(0),
+                source: value(f, "source")?,
+                fate_class: f
+                    .get("fate_mantle_class")
+                    .map(|value| value.trim())
+                    .filter(|value| !value.is_empty()),
+            };
+            e.resolve_bardic_knowledge_with_fate_mantle(d, &check)
+        }
         "combat_facts" => e.save_combat_facts(
             d,
             value(f, "target")?,
@@ -467,109 +599,8 @@ pub(super) fn execute(
             value(f, "answer_source")?,
             f.contains_key("uninterrupted"),
         ),
-        "dragon_vitality" => {
-            let conditions = [
-                "dazed",
-                "fatigued",
-                "sickened",
-                "exhausted",
-                "nauseated",
-                "stunned",
-                "blinded",
-                "deafened",
-                "poisoned",
-                "diseased",
-            ]
-            .into_iter()
-            .filter(|name| f.contains_key(&format!("cure_{name}")))
-            .map(str::to_owned)
-            .collect::<Vec<_>>();
-            let mut recovery = BTreeMap::new();
-            for ability in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
-                let key = format!("restore_{ability}");
-                if f.contains_key(&key) {
-                    let amount = number(f, &key)?;
-                    if amount > 0 {
-                        recovery.insert(ability.into(), amount);
-                    }
-                }
-            }
-            let levels = if f.contains_key("remove_negative_levels") {
-                number(f, "remove_negative_levels")?
-            } else {
-                0
-            };
-            let indices = |prefix: &str| -> Result<Vec<usize>, String> {
-                f.keys()
-                    .filter_map(|key| key.strip_prefix(prefix))
-                    .map(|index| {
-                        index
-                            .parse()
-                            .map_err(|_| "Invalid negative-level record index".into())
-                    })
-                    .collect()
-            };
-            let drain = indices("vitality_drain_")?;
-            let timed = indices("vitality_timed_")?;
-            if drain.is_empty() && timed.is_empty() {
-                e.touch_dragon_vitality_cures(
-                    d,
-                    value(f, "target")?,
-                    number(f, "healing")?,
-                    &conditions,
-                    &recovery,
-                    levels,
-                )
-            } else {
-                let count = u32::try_from(drain.len() + timed.len())
-                    .map_err(|_| "Too many selected negative levels")?;
-                e.touch_dragon_vitality_selected(
-                    d,
-                    value(f, "target")?,
-                    number(f, "healing")?,
-                    &conditions,
-                    &recovery,
-                    count,
-                    Some((&drain, &timed)),
-                )
-            }
-        }
-        "resolve_feature" => {
-            let mut r = FeatureRequest {
-                during_own_action: f.contains_key("during_own_action"),
-                duration_ruling: optional(f, "duration_rounds")?.map(|rounds| {
-                    FeatureDurationRuling {
-                        rounds,
-                        reason: f.get("duration_reason").cloned().unwrap_or_default(),
-                    }
-                }),
-                affliction: super::necromancy_forms::parse_rolls(f)?,
-                class_id: value(f, "class")?.into(),
-                feature: value(f, "feature")?.into(),
-                target: f.get("target").cloned().unwrap_or_default(),
-                roll: optional(f, "roll")?,
-                opposed_roll: optional(f, "opposed_roll")?,
-                damage_roll: optional(f, "damage_roll")?,
-                amount: optional(f, "amount")?.unwrap_or(0),
-                ..Default::default()
-            };
-            for (k, target) in f.iter().filter(|(k, _)| k.starts_with("target_")) {
-                let i = &k[7..];
-                if let Some(n) = optional(f, &format!("save_{i}"))? {
-                    r.saves.insert(target.clone(), n);
-                }
-                if let Some(n) = optional(f, &format!("massive_{i}"))? {
-                    r.massive_rolls.insert(target.clone(), n);
-                }
-            }
-            e.resolve_class_feature_with_feint_action(
-                d,
-                &r,
-                f.get("feint_action")
-                    .filter(|value| !value.trim().is_empty())
-                    .map(|value| value.trim()),
-            )
-        }
+        "dragon_vitality" => execute_dragon_vitality(e, d, f),
+        "resolve_feature" => execute_resolve_feature(e, d, f),
         "end_rage" => e.end_rage(d),
         "ability_time" => e.advance_ability_time(d, number(f, "seconds")?),
         "end_ability_encounter" => e.end_ability_encounter(d),

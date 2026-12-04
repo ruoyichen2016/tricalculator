@@ -103,6 +103,46 @@ pub(super) fn execute(
 ) -> Result<PlayResult, String> {
     use FamiliarsSpellsOp as Op;
     match op {
+        Op::AugmentFamiliarGuide
+        | Op::AugmentFamiliarMaintain
+        | Op::AugmentFamiliarGrappleMaintain
+        | Op::AugmentFamiliarEnvironment
+        | Op::AugmentFamiliarSpellDistraction
+        | Op::FamiliarResistanceBaseline
+        | Op::FamiliarEnhancementBaseline
+        | Op::AugmentFamiliarInjury
+        | Op::AugmentFamiliarStop => execute_augment_familiar(op, engine, d, f),
+        Op::EncounterFamiliar
+        | Op::OrdinaryFamiliarHp
+        | Op::FamiliarAttackTerms
+        | Op::FamiliarTouchAttackTerms
+        | Op::FamiliarFinesseFact
+        | Op::FamiliarTouchObjectContact
+        | Op::FamiliarSaveTerms
+        | Op::FamiliarGrowthSync
+        | Op::FamiliarMasterLevel
+        | Op::FamiliarSaveSync
+        | Op::FamiliarMasterBaseSaves
+        | Op::HexbladeFamiliarBind => execute_familiar_management(op, engine, d, f),
+        Op::ConfusionCannotAct
+        | Op::ConfusionTurn
+        | Op::MagicMissileAllocate
+        | Op::ShieldDismiss
+        | Op::ConfusionApproach
+        | Op::ConfusionFlee
+        | Op::ConfusionBehavior
+        | Op::ExternalSpellEffect => execute_confusion_and_spells(op, engine, d, f),
+    }
+}
+
+fn execute_augment_familiar(
+    op: FamiliarsSpellsOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use FamiliarsSpellsOp as Op;
+    match op {
         Op::AugmentFamiliarGuide => engine.guide_augment_familiar(
             d,
             value(f, "casting")?,
@@ -159,6 +199,18 @@ pub(super) fn execute(
         Op::AugmentFamiliarStop => {
             engine.stop_augment_familiar_concentration(d, value(f, "casting")?)
         }
+        _ => Err("Unknown Augment Familiar operation".into()),
+    }
+}
+
+fn execute_familiar_management(
+    op: FamiliarsSpellsOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use FamiliarsSpellsOp as Op;
+    match op {
         Op::EncounterFamiliar => engine.record_encounter_familiar(
             d,
             value(f, "master")?,
@@ -275,6 +327,18 @@ pub(super) fn execute(
         Op::HexbladeFamiliarBind => {
             engine.bind_hexblade_familiar_actor(d, value(f, "familiar")?, value(f, "source")?)
         }
+        _ => Err("Unknown familiar management operation".into()),
+    }
+}
+
+fn execute_confusion_and_spells(
+    op: FamiliarsSpellsOp,
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use FamiliarsSpellsOp as Op;
+    match op {
         Op::ConfusionCannotAct => {
             engine.confusion_cannot_act(d, f.contains_key("required_action_impossible"))
         }
@@ -394,5 +458,6 @@ pub(super) fn execute(
                 delivery.as_ref(),
             )
         }
+        _ => Err("Unknown spell effect operation".into()),
     }
 }

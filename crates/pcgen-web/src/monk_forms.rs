@@ -273,6 +273,207 @@ fn render_quivering_palm(ui: &mut FormCtx, d: &CharacterDraft) {
     });
 }
 
+fn execute_monk_flurry(
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    let mut strikes = Vec::new();
+    let mut gap = false;
+    for index in 0..6 {
+        let target = f
+            .get(&format!("target_{index}"))
+            .map(|s| s.trim())
+            .unwrap_or("");
+        if target.is_empty() {
+            gap = true;
+            continue;
+        }
+        if gap {
+            return Err("Only trailing attacks may be omitted".into());
+        }
+        let optional = |key: &str| -> Result<Option<u32>, String> {
+            f.get(&format!("{key}_{index}"))
+                .filter(|s| !s.trim().is_empty())
+                .map(|s| s.parse().map_err(|_| format!("Invalid {key} die")))
+                .transpose()
+        };
+        let critical = f
+            .get(&format!("critical_{index}"))
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| s.parse::<i64>().map_err(|_| "Invalid critical dice total"))
+            .transpose()?;
+        let defense = pcgen_core::class_play::DefenseRequest {
+            massive_roll: optional("massive")?,
+            ..pcgen_core::class_play::DefenseRequest::default()
+        };
+        let attack = pcgen_core::tactics::MeleeStrike {
+            target: target.into(),
+            roll: optional("roll")?.ok_or("Attack d20 required")?,
+            weapon_dice_roll: value(f, &format!("damage_{index}"))?
+                .parse()
+                .map_err(|_| "Invalid damage total")?,
+            confirmation_roll: optional("confirm")?,
+            critical_dice_roll: critical,
+            spell: defense,
+        };
+        let equipment = f
+            .get(&format!("weapon_{index}"))
+            .map(|s| s.trim())
+            .unwrap_or("");
+        let weapon = if equipment.is_empty() {
+            d.class_play
+                .combat
+                .combat_state
+                .weapon
+                .clone()
+                .ok_or("Save a weapon setup or specify a weapon for each attack")?
+        } else {
+            use pcgen_core::combat::{WeaponSetup, WeaponTrait};
+            let alignments = [
+                ("good", WeaponTrait::Good),
+                ("evil", WeaponTrait::Evil),
+                ("lawful", WeaponTrait::Lawful),
+                ("chaotic", WeaponTrait::Chaotic),
+            ]
+            .into_iter()
+            .filter(|(key, _)| f.contains_key(&format!("{key}_{index}")))
+            .map(|(_, kind)| kind)
+            .collect();
+            WeaponSetup {
+                equipment: equipment.into(),
+                enhancement: optional("enhancement")?.unwrap_or(0),
+                material: serde_json::from_value(serde_json::Value::String(
+                    value(f, &format!("material_{index}"))?.into(),
+                ))
+                .map_err(|_| "Invalid weapon material")?,
+                masterwork: f.contains_key(&format!("masterwork_{index}")),
+                two_handed: false,
+                alignments,
+            }
+        };
+        strikes.push(pcgen_core::tactics::FlurryStrike {
+            weapon,
+            attack,
+            stunning_fist_save: optional("stunning")?,
+        });
+    }
+    engine.monk_mixed_flurry(d, f.contains_key("light_load"), &strikes)
+}
+
+fn execute_abundant_step(
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> Result<PlayResult, String> {
+    use pcgen_engine::monk_actions::StepArrival;
+    let x = value(f, "x")?
+        .parse()
+        .map_err(|_| "Invalid destination X")?;
+    let y = value(f, "y")?
+        .parse()
+        .map_err(|_| "Invalid destination Y")?;
+    let outcome = value(f, "arrival")?;
+    let mut passengers = BTreeMap::new();
+    for target in d
+        .class_play
+        .scene
+        .actors
+        .keys()
+        .filter(|id| id.as_str() != "self")
+    {
+        if !f.contains_key(&format!("passenger_{target}")) {
+            continue;
+        }
+        passengers.insert(
+            target.clone(),
+            pcgen_engine::monk_actions::StepPassenger {
+                size: serde_json::from_value(serde_json::Value::String(
+                    value(f, &format!("size_{target}"))?.into(),
+                ))
+                .map_err(|_| "Invalid passenger size")?,
+                within_maximum_load: f.contains_key(&format!("passenger_load_{target}")),
+                touching: value(f, &format!("touching_{target}"))?.into(),
+                arrival_x: value(f, &format!("passenger_x_{target}"))?
+                    .parse()
+                    .map_err(|_| "Invalid passenger arrival X")?,
+                arrival_y: value(f, &format!("passenger_y_{target}"))?
+                    .parse()
+                    .map_err(|_| "Invalid passenger arrival Y")?,
+                arrival_clear: f.contains_key(&format!("passenger_clear_{target}")),
+            },
+        );
+    }
+    if outcome == "clear" {
+        if !f.contains_key("clear") {
+            return Err("Confirm the monk's destination is open".into());
+        }
+        return engine.abundant_step_group_clear(d, x, y, f.contains_key("load"), &passengers);
+    }
+    if !f.contains_key("occupied") {
+        return Err("Confirm that the intended destination is occupied".into());
+    }
+    let dice = value(f, "damage_dice")?
+        .split_whitespace()
+        .map(|die| die.parse::<u32>().map_err(|_| "Invalid d6 result"))
+        .collect::<Result<Vec<_>, _>>()?;
+    let arrival = match outcome {
+        "near" | "far" => {
+            if !f.contains_key("arrival_clear") {
+                return Err("Confirm a random open arrival on a suitable surface".into());
+            }
+            let x = value(f, "arrival_x")?
+                .parse()
+                .map_err(|_| "Invalid arrival X")?;
+            let y = value(f, "arrival_y")?
+                .parse()
+                .map_err(|_| "Invalid arrival Y")?;
+            if outcome == "near" {
+                StepArrival::Shunted100 {
+                    x,
+                    y,
+                    damage: dice.try_into().map_err(|_| "Supply one d6")?,
+                }
+            } else {
+                StepArrival::Shunted1000 {
+                    x,
+                    y,
+                    damage: dice.try_into().map_err(|_| "Supply three d6 results")?,
+                    no_space_within_100: f.contains_key("no_near"),
+                }
+            }
+        }
+        "failed" => StepArrival::Failed {
+            damage: dice.try_into().map_err(|_| "Supply seven d6 results")?,
+            no_space_within_1000: f.contains_key("no_far"),
+        },
+        _ => return Err("Unknown arrival outcome".into()),
+    };
+    let mut passenger_damage = BTreeMap::new();
+    for target in passengers.keys() {
+        let text = f
+            .get(&format!("passenger_damage_{target}"))
+            .map(String::as_str)
+            .unwrap_or("");
+        let rolls = text
+            .split_whitespace()
+            .map(|die| die.parse::<u32>().map_err(|_| "Invalid passenger d6"))
+            .collect::<Result<Vec<_>, _>>()?;
+        passenger_damage.insert(target.clone(), rolls);
+    }
+    engine.abundant_step_group(
+        d,
+        pcgen_engine::monk_actions::AbundantStepGroupRequest {
+            x,
+            y,
+            within_maximum_load: f.contains_key("load"),
+            passengers: &passengers,
+            arrival: &arrival,
+            passenger_damage: &passenger_damage,
+        },
+    )
+}
+
 pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
@@ -318,89 +519,7 @@ pub(super) fn execute(
         "stunning_fist_declare" => {
             engine.declare_stunning_fist(d, value(f, "target")?, number(f, "fortitude")?)
         }
-        "monk_flurry" => {
-            let mut strikes = Vec::new();
-            let mut gap = false;
-            for index in 0..6 {
-                let target = f
-                    .get(&format!("target_{index}"))
-                    .map(|s| s.trim())
-                    .unwrap_or("");
-                if target.is_empty() {
-                    gap = true;
-                    continue;
-                }
-                if gap {
-                    return Err("Only trailing attacks may be omitted".into());
-                }
-                let optional = |key: &str| -> Result<Option<u32>, String> {
-                    f.get(&format!("{key}_{index}"))
-                        .filter(|s| !s.trim().is_empty())
-                        .map(|s| s.parse().map_err(|_| format!("Invalid {key} die")))
-                        .transpose()
-                };
-                let critical = f
-                    .get(&format!("critical_{index}"))
-                    .filter(|s| !s.trim().is_empty())
-                    .map(|s| s.parse::<i64>().map_err(|_| "Invalid critical dice total"))
-                    .transpose()?;
-                let defense = pcgen_core::class_play::DefenseRequest {
-                    massive_roll: optional("massive")?,
-                    ..pcgen_core::class_play::DefenseRequest::default()
-                };
-                let attack = pcgen_core::tactics::MeleeStrike {
-                    target: target.into(),
-                    roll: optional("roll")?.ok_or("Attack d20 required")?,
-                    weapon_dice_roll: value(f, &format!("damage_{index}"))?
-                        .parse()
-                        .map_err(|_| "Invalid damage total")?,
-                    confirmation_roll: optional("confirm")?,
-                    critical_dice_roll: critical,
-                    spell: defense,
-                };
-                let equipment = f
-                    .get(&format!("weapon_{index}"))
-                    .map(|s| s.trim())
-                    .unwrap_or("");
-                let weapon = if equipment.is_empty() {
-                    d.class_play
-                        .combat
-                        .combat_state
-                        .weapon
-                        .clone()
-                        .ok_or("Save a weapon setup or specify a weapon for each attack")?
-                } else {
-                    use pcgen_core::combat::{WeaponSetup, WeaponTrait};
-                    let alignments = [
-                        ("good", WeaponTrait::Good),
-                        ("evil", WeaponTrait::Evil),
-                        ("lawful", WeaponTrait::Lawful),
-                        ("chaotic", WeaponTrait::Chaotic),
-                    ]
-                    .into_iter()
-                    .filter(|(key, _)| f.contains_key(&format!("{key}_{index}")))
-                    .map(|(_, kind)| kind)
-                    .collect();
-                    WeaponSetup {
-                        equipment: equipment.into(),
-                        enhancement: optional("enhancement")?.unwrap_or(0),
-                        material: serde_json::from_value(serde_json::Value::String(
-                            value(f, &format!("material_{index}"))?.into(),
-                        ))
-                        .map_err(|_| "Invalid weapon material")?,
-                        masterwork: f.contains_key(&format!("masterwork_{index}")),
-                        two_handed: false,
-                        alignments,
-                    }
-                };
-                strikes.push(pcgen_core::tactics::FlurryStrike {
-                    weapon,
-                    attack,
-                    stunning_fist_save: optional("stunning")?,
-                });
-            }
-            engine.monk_mixed_flurry(d, f.contains_key("light_load"), &strikes)
-        }
+        "monk_flurry" => execute_monk_flurry(engine, d, f),
         "actor_plane" => engine.record_actor_plane(
             d,
             value(f, "target")?,
@@ -453,118 +572,7 @@ pub(super) fn execute(
                 )],
             })
         }
-        "abundant_step" => {
-            use pcgen_engine::monk_actions::StepArrival;
-            let x = value(f, "x")?
-                .parse()
-                .map_err(|_| "Invalid destination X")?;
-            let y = value(f, "y")?
-                .parse()
-                .map_err(|_| "Invalid destination Y")?;
-            let outcome = value(f, "arrival")?;
-            let mut passengers = BTreeMap::new();
-            for target in d
-                .class_play
-                .scene
-                .actors
-                .keys()
-                .filter(|id| id.as_str() != "self")
-            {
-                if !f.contains_key(&format!("passenger_{target}")) {
-                    continue;
-                }
-                passengers.insert(
-                    target.clone(),
-                    pcgen_engine::monk_actions::StepPassenger {
-                        size: serde_json::from_value(serde_json::Value::String(
-                            value(f, &format!("size_{target}"))?.into(),
-                        ))
-                        .map_err(|_| "Invalid passenger size")?,
-                        within_maximum_load: f.contains_key(&format!("passenger_load_{target}")),
-                        touching: value(f, &format!("touching_{target}"))?.into(),
-                        arrival_x: value(f, &format!("passenger_x_{target}"))?
-                            .parse()
-                            .map_err(|_| "Invalid passenger arrival X")?,
-                        arrival_y: value(f, &format!("passenger_y_{target}"))?
-                            .parse()
-                            .map_err(|_| "Invalid passenger arrival Y")?,
-                        arrival_clear: f.contains_key(&format!("passenger_clear_{target}")),
-                    },
-                );
-            }
-            if outcome == "clear" {
-                if !f.contains_key("clear") {
-                    return Err("Confirm the monk's destination is open".into());
-                }
-                return engine.abundant_step_group_clear(
-                    d,
-                    x,
-                    y,
-                    f.contains_key("load"),
-                    &passengers,
-                );
-            }
-            if !f.contains_key("occupied") {
-                return Err("Confirm that the intended destination is occupied".into());
-            }
-            let dice = value(f, "damage_dice")?
-                .split_whitespace()
-                .map(|die| die.parse::<u32>().map_err(|_| "Invalid d6 result"))
-                .collect::<Result<Vec<_>, _>>()?;
-            let arrival = match outcome {
-                "near" | "far" => {
-                    if !f.contains_key("arrival_clear") {
-                        return Err("Confirm a random open arrival on a suitable surface".into());
-                    }
-                    let x = value(f, "arrival_x")?
-                        .parse()
-                        .map_err(|_| "Invalid arrival X")?;
-                    let y = value(f, "arrival_y")?
-                        .parse()
-                        .map_err(|_| "Invalid arrival Y")?;
-                    if outcome == "near" {
-                        StepArrival::Shunted100 {
-                            x,
-                            y,
-                            damage: dice.try_into().map_err(|_| "Supply one d6")?,
-                        }
-                    } else {
-                        StepArrival::Shunted1000 {
-                            x,
-                            y,
-                            damage: dice.try_into().map_err(|_| "Supply three d6 results")?,
-                            no_space_within_100: f.contains_key("no_near"),
-                        }
-                    }
-                }
-                "failed" => StepArrival::Failed {
-                    damage: dice.try_into().map_err(|_| "Supply seven d6 results")?,
-                    no_space_within_1000: f.contains_key("no_far"),
-                },
-                _ => return Err("Unknown arrival outcome".into()),
-            };
-            let mut passenger_damage = BTreeMap::new();
-            for target in passengers.keys() {
-                let text = f
-                    .get(&format!("passenger_damage_{target}"))
-                    .map(String::as_str)
-                    .unwrap_or("");
-                let rolls = text
-                    .split_whitespace()
-                    .map(|die| die.parse::<u32>().map_err(|_| "Invalid passenger d6"))
-                    .collect::<Result<Vec<_>, _>>()?;
-                passenger_damage.insert(target.clone(), rolls);
-            }
-            engine.abundant_step_group(
-                d,
-                x,
-                y,
-                f.contains_key("load"),
-                &passengers,
-                &arrival,
-                &passenger_damage,
-            )
-        }
+        "abundant_step" => execute_abundant_step(engine, d, f),
         "palm_declare" => engine.declare_quivering_palm(d, value(f, "target")?),
         "palm_blow" => engine.resolve_quivering_palm_blow(
             d,

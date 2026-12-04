@@ -1,5 +1,6 @@
 //! `pcgen-web` entrypoint: binds a local axum server.
 
+use anyhow::Context;
 use axum::Router;
 use pcgen_web::{app_with_warmup, WebConfig};
 use std::net::SocketAddr;
@@ -95,12 +96,12 @@ fn env_allowed_hosts(value: Option<String>) -> Vec<String> {
 }
 
 #[tokio::main]
-async fn main() {
+async fn main() -> anyhow::Result<()> {
     let mut config = match parse_args(std::env::args().skip(1)) {
         Action::Serve(config) => config,
         Action::Help => {
             print!("{USAGE}");
-            return;
+            return Ok(());
         }
         Action::Fail(message) => {
             eprintln!("error: {message}\n\n{USAGE}");
@@ -140,11 +141,12 @@ async fn main() {
     let router: Router = app_with_warmup(config);
     let listener = tokio::net::TcpListener::bind(addr)
         .await
-        .expect("bind pcgen-web listener");
+        .with_context(|| format!("bind pcgen-web listener on {addr}"))?;
     eprintln!("pcgen-web listening on http://{addr}");
     axum::serve(listener, router)
         .await
-        .expect("serve pcgen-web");
+        .context("serve pcgen-web")?;
+    Ok(())
 }
 
 #[cfg(test)]

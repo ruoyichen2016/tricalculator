@@ -1,42 +1,38 @@
 //! PHB Paladin Detect Evil scene facts and concentration controls.
-use super::forms::{begin, checked, input, number, value};
+use super::{
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
+    forms::{number, value},
+};
 use pcgen_core::tactics::{EvilAura, EvilAuraKind};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
-fn aura_inputs(out: &mut String) {
-    out.push_str("<p>Enter sourced evil aura facts. Leave unused aura IDs blank. For each aura enter every applicable category; ordinary danger, animals, traps and poison are not inherently evil. No school or spell-name identification is granted.</p>");
-    for index in 0..4 {
-        out.push_str(&format!("<details><summary>Aura {}</summary>", index + 1));
-        let key = |suffix: &str| format!("evil_{index}_{suffix}");
-        input(out, "Aura identity", &key("id"), "", "text");
-        input(out, "Scene/rule evidence", &key("source"), "", "text");
-        for (label, suffix) in [
-            ("Ordinary evil creature HD", "creature"),
-            ("Undead HD", "undead"),
-            ("Evil outsider HD", "outsider"),
-            ("Cleric of evil deity level", "cleric"),
-            ("Evil spell/item caster level", "magic"),
-        ] {
-            input(out, label, &key(suffix), "", "number");
-        }
-        for (label, suffix, default) in [
-            ("Distance in feet", "distance", "0"),
-            ("Stone thickness in inches", "stone", "0"),
-            ("Metal thickness in inches", "metal", "0"),
-            ("Wood/dirt thickness in inches", "wood", "0"),
-        ] {
-            input(out, label, &key(suffix), default, "number");
-        }
-        for (label, suffix) in [
-            ("Within the current cone", "cone"),
-            ("Aura source in line of sight", "sight"),
-            ("Blocked by lead sheet", "lead"),
-        ] {
-            checked(out, label, &key(suffix), false);
-        }
-        out.push_str("</details>");
-    }
+
+const AURA_FIELDS: &[F<'static>] = &[
+    F::Text("Aura identity", "id"),
+    F::Text("Scene/rule evidence", "source"),
+    F::Num("Ordinary evil creature HD", "creature"),
+    F::Num("Undead HD", "undead"),
+    F::Num("Evil outsider HD", "outsider"),
+    F::Num("Cleric of evil deity level", "cleric"),
+    F::Num("Evil spell/item caster level", "magic"),
+    F::NumVal("Distance in feet", "distance", "0"),
+    F::NumVal("Stone thickness in inches", "stone", "0"),
+    F::NumVal("Metal thickness in inches", "metal", "0"),
+    F::NumVal("Wood/dirt thickness in inches", "wood", "0"),
+    F::Check("Within the current cone", "cone"),
+    F::Check("Aura source in line of sight", "sight"),
+    F::Check("Blocked by lead sheet", "lead"),
+];
+
+fn add_aura_fields(form: FormSpec) -> FormSpec {
+    form.paragraph("Enter sourced evil aura facts. Leave unused aura IDs blank. For each aura enter every applicable category; ordinary danger, animals, traps and poison are not inherently evil. No school or spell-name identification is granted.")
+        .for_each(0..4, |f, index| {
+            f.details(format!("Aura {}", index + 1), |g| {
+                g.prefixed(&format!("evil_{index}_"), AURA_FIELDS)
+            })
+        })
 }
+
 fn auras(f: &BTreeMap<String, String>) -> Result<Vec<EvilAura>, String> {
     let mut result = vec![];
     for index in 0..4 {
@@ -75,41 +71,44 @@ fn auras(f: &BTreeMap<String, String>) -> Result<Vec<EvilAura>, String> {
     }
     Ok(result)
 }
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     if d.level_in_class("Paladin") == 0
         && d.class_play.combat.tactics.paladin_evil_detection.is_none()
     {
         return;
     }
-    out.push_str("<details><summary>Paladin Detect Evil</summary><p>At-will spell-like detection, 60-foot cone. Activation and each later concentration round spend a standard action. First round: presence; second: count and strongest power; third: power and location, or direction without sight. Overwhelming evil may stun the observer.</p>");
-    begin(out, id, d.class_play.revision, "paladin_evil_residual");
-    out.push_str("<p>Record an ended source once. Reuse its aura identity in observations; the residual is dim and never an active power.</p>");
-    for (label, key, default, kind) in [
-        ("Ended aura identity", "aura_id", "", "text"),
-        (
-            "Evidence of source ending/destruction",
-            "source",
-            "",
-            "text",
-        ),
-        (
-            "Original power: 1 faint, 2 moderate, 3 strong, 4 overwhelming",
-            "power",
-            "",
-            "number",
-        ),
-        ("Source end second", "ended_at", "", "number"),
-        ("Duration d6 (frozen once)", "die", "", "number"),
-    ] {
-        input(out, label, key, default, kind);
-    }
-    out.push_str("<button>Record residual evil aura</button></form>");
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.details_intro(
+        "Paladin Detect Evil",
+        "At-will spell-like detection, 60-foot cone. Activation and each later concentration round spend a standard action. First round: presence; second: count and strongest power; third: power and location, or direction without sight. Overwhelming evil may stun the observer.",
+        |ui| {
+            ui.form(
+                FormSpec::new("paladin_evil_residual", "Record residual evil aura")
+                    .note("Record an ended source once. Reuse its aura identity in observations; the residual is dim and never an active power.")
+                    .defs(&[
+                        F::Text("Ended aura identity", "aura_id"),
+                        F::Text("Evidence of source ending/destruction", "source"),
+                        F::Num(
+                            "Original power: 1 faint, 2 moderate, 3 strong, 4 overwhelming",
+                            "power",
+                        ),
+                        F::Num("Source end second", "ended_at"),
+                        F::Num("Duration d6 (frozen once)", "die"),
+                    ]),
+            );
+            render_session_or_start(ui, d);
+        },
+    );
+}
+
+fn render_session_or_start(ui: &mut FormCtx, d: &CharacterDraft) {
     if let Some(session) = &d.class_play.combat.tactics.paladin_evil_detection {
         if session.guide_source.is_some() {
-            out.push_str("<p>Guide Magic maintains Detect Evil. Study reports use no shaman standard action or grapple/injury check; original duration, Paladin eligibility and staged aura consequences remain. Ownership handover is in Spirit Shaman controls.</p>");
+            ui.p("Guide Magic maintains Detect Evil. Study reports use no shaman standard action or grapple/injury check; original duration, Paladin eligibility and staged aura consequences remain. Ownership handover is in Spirit Shaman controls.");
         }
-        out.push_str(&format!(
-            "<p>Round {}; caster level {}; next study at second {}; expires at {}.</p>",
+        ui.p(format!(
+            "Round {}; caster level {}; next study at second {}; expires at {}.",
             session.rounds, session.caster_level, session.next_study, session.expires
         ));
         for (index, _injury) in session
@@ -118,76 +117,58 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
             .enumerate()
             .filter(|(_, injury)| injury.passed.is_none())
         {
-            begin(out, id, d.class_play.revision, "paladin_detect_injury");
-            input(
-                out,
-                "Pending injury index",
-                "index",
-                &index.to_string(),
-                "number",
-            );
-            input(out, "Concentration d20", "die", "", "number");
-            out.push_str("<button>Resolve injury concentration</button></form>");
-        }
-        begin(out, id, d.class_play.revision, "paladin_detect_study");
-        input(out, "Study area identity", "area", &session.area, "text");
-        input(
-            out,
-            "Grappled/pinned maintenance Concentration d20 (only when applicable)",
-            "grapple_die",
-            "",
-            "number",
-        );
-        checked(out, "SLA suppressed", "suppressed", false);
-        if session.guide_source.is_none() {
-            input(
-                out,
-                "Actual maintenance environmental checks (JSON array)",
-                "maintenance_environment",
-                "[]",
-                "text",
+            ui.form(
+                FormSpec::new("paladin_detect_injury", "Resolve injury concentration")
+                    .number("Pending injury index", "index", index.to_string())
+                    .number("Concentration d20", "die", ""),
             );
         }
-        aura_inputs(out);
-        out.push_str("<button>Study next round (standard action)</button></form>");
-        begin(out, id, d.class_play.revision, "paladin_detect_end");
-        out.push_str("<button>End concentration</button></form>");
+        let study = FormSpec::new("paladin_detect_study", "Study next round (standard action)")
+            .text("Study area identity", "area", &session.area)
+            .defs(&[
+                F::Num(
+                    "Grappled/pinned maintenance Concentration d20 (only when applicable)",
+                    "grapple_die",
+                ),
+                F::Check("SLA suppressed", "suppressed"),
+            ])
+            .when(session.guide_source.is_none(), |f| {
+                f.text(
+                    "Actual maintenance environmental checks (JSON array)",
+                    "maintenance_environment",
+                    "[]",
+                )
+            });
+        ui.form(add_aura_fields(study));
+        ui.action("paladin_detect_end", "End concentration");
     } else {
-        begin(out, id, d.class_play.revision, "paladin_detect_start");
-        input(out, "Study area identity", "area", "", "text");
-        input(
-            out,
-            "Defensive Concentration d20 (optional)",
-            "defensive_die",
-            "",
-            "number",
-        );
-        checked(
-            out,
-            "Ordinary activation threats and interruptions resolved",
-            "threats_resolved",
-            false,
-        );
-        checked(out, "SLA suppressed", "suppressed", false);
-        input(
-            out,
-            "Actual activation injuries (JSON array)",
-            "activation_injuries",
-            "[]",
-            "text",
-        );
-        input(
-            out,
-            "Actual environmental checks (JSON array)",
-            "activation_environment",
-            "[]",
-            "text",
-        );
-        aura_inputs(out);
-        out.push_str("<button>Activate and report first round (standard action)</button></form>");
+        let start = FormSpec::new(
+            "paladin_detect_start",
+            "Activate and report first round (standard action)",
+        )
+        .defs(&[
+            F::Text("Study area identity", "area"),
+            F::Num("Defensive Concentration d20 (optional)", "defensive_die"),
+            F::Check(
+                "Ordinary activation threats and interruptions resolved",
+                "threats_resolved",
+            ),
+            F::Check("SLA suppressed", "suppressed"),
+            F::TextVal(
+                "Actual activation injuries (JSON array)",
+                "activation_injuries",
+                "[]",
+            ),
+            F::TextVal(
+                "Actual environmental checks (JSON array)",
+                "activation_environment",
+                "[]",
+            ),
+        ]);
+        ui.form(add_aura_fields(start));
     }
-    out.push_str("</details>");
 }
+
 pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
@@ -227,15 +208,18 @@ pub(super) fn execute(
                         .unwrap_or("[]"),
                 )
                 .map_err(|error| format!("Invalid activation environment: {error}"))?;
+            let auras = auras(f)?;
             engine.activate_paladin_detect_evil_with_context(
                 d,
-                value(f, "area")?,
-                &auras(f)?,
-                f.contains_key("suppressed"),
-                die,
-                f.contains_key("threats_resolved"),
-                &injuries,
-                &environment,
+                pcgen_engine::paladin_detection::PaladinDetectEvilRequest {
+                    area: value(f, "area")?,
+                    auras: &auras,
+                    suppressed: f.contains_key("suppressed"),
+                    defensive_die: die,
+                    threats_resolved: f.contains_key("threats_resolved"),
+                    injuries: &injuries,
+                    environment: &environment,
+                },
             )
         }
         "paladin_detect_study" => {

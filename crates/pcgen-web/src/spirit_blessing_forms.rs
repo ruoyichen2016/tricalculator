@@ -1,14 +1,45 @@
 //! English lifecycle and typed-resistance controls for the self spirit blessing.
-use super::forms::{begin, checked, input, number, value};
+use super::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec};
+use super::forms::{number, value};
 use pcgen_core::spirit_shaman::SpiritEvidenceKind;
-use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
+use pcgen_engine::{
+    class_play::PlayResult, spirit_shaman::ExternalSpiritDispel, CharacterDraft, Engine,
+};
 use std::collections::BTreeMap;
+
+const BLESSING_OPERATIONS: &[(&str, &str)] = &[
+    ("dismiss", "Dismiss with a standard action"),
+    ("dispel", "Record already resolved external dispel"),
+    ("suppress", "Record actual suppression"),
+    ("restore", "Record suppression ending"),
+];
+
+const SPIRIT_CATEGORIES: &[(&str, &str)] = &[
+    ("astral", "Astral form/body"),
+    ("folk", "Spirit folk"),
+    ("telthor", "Telthor"),
+    ("spell", "Spell-created spirit"),
+    ("clear", "Clear ended additional category"),
+];
+
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     super::spirit_warding_forms::render(out, id, d);
     if d.level_in_class("Spirit Shaman") < 4 && d.class_play.spirit.spirit_blessing.is_none() {
         return;
     }
-    out.push_str("<details><summary>Blessing of the Spirits</summary><p>Ten-minute self-only rite. Completed protection lasts until dismissed/dispelled; suppression does not recreate an ended blessing. Native spirit-origin spell/SLA saves use the highest resistance bonus. The shared incoming AC query applies the highest sourced deflection bonus against spirits. Other attack paths, mental-control and summoned-contact protection remain incomplete.</p>");
+    let mut ui = FormCtx::new(out, id, d.class_play.revision);
+    ui.details_intro(
+        "Blessing of the Spirits",
+        "Ten-minute self-only rite. Completed protection lasts until dismissed/dispelled; suppression does not recreate an ended blessing. Native spirit-origin spell/SLA saves use the highest resistance bonus. The shared incoming AC query applies the highest sourced deflection bonus against spirits. Other attack paths, mental-control and summoned-contact protection remain incomplete.",
+        |ui| {
+            render_blessing_lifecycle(ui, d);
+            render_possessions(ui, d);
+            render_baselines_and_categories(ui);
+        },
+    );
+}
+
+fn render_blessing_lifecycle(ui: &mut FormCtx, d: &CharacterDraft) {
     if let Some(rite) = d
         .class_play
         .spirit
@@ -16,36 +47,38 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         .last()
         .filter(|rite| rite.ended.is_none() && !rite.completed)
     {
-        out.push_str(&format!("<p>Rite began at {}; ready at {}. Other actions interrupt the meditative rite. Resolve actual injuries at their event time.</p>",rite.started,rite.ready_at));
-        for (index, _injury) in rite
+        ui.p(format!(
+            "Rite began at {}; ready at {}. Other actions interrupt the meditative rite. Resolve actual injuries at their event time.",
+            rite.started, rite.ready_at
+        ));
+        for (index, _) in rite
             .injuries
             .iter()
             .enumerate()
             .filter(|(_, injury)| injury.passed.is_none())
         {
-            begin(out, id, d.class_play.revision, "spirit_blessing_injury");
-            input(
-                out,
-                "Pending injury index",
-                "index",
-                &index.to_string(),
-                "number",
+            ui.form(
+                FormSpec::new("spirit_blessing_injury", "Resolve actual rite injury")
+                    .number("Pending injury index", "index", index.to_string())
+                    .number("Concentration d20", "die", ""),
             );
-            input(out, "Concentration d20", "die", "", "number");
-            out.push_str("<button>Resolve actual rite injury</button></form>");
         }
-        begin(out, id, d.class_play.revision, "spirit_blessing_complete");
-        checked(
-            out,
-            "Ten uninterrupted minutes actually completed",
-            "uninterrupted",
-            false,
+        ui.form_defs(
+            "spirit_blessing_complete",
+            "Complete self rite",
+            &[
+                F::Check(
+                    "Ten uninterrupted minutes actually completed",
+                    "uninterrupted",
+                ),
+                F::Text("Completion evidence", "source"),
+            ],
         );
-        input(out, "Completion evidence", "source", "", "text");
-        out.push_str("<button>Complete self rite</button></form>");
-        begin(out, id, d.class_play.revision, "spirit_blessing_interrupt");
-        input(out, "Actual interruption evidence", "source", "", "text");
-        out.push_str("<button>Interrupt rite</button></form>");
+        ui.form_defs(
+            "spirit_blessing_interrupt",
+            "Interrupt rite",
+            &[F::Text("Actual interruption evidence", "source")],
+        );
     } else if !d
         .class_play
         .spirit
@@ -53,23 +86,19 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         .as_ref()
         .is_some_and(|blessing| blessing.ended.is_none())
     {
-        begin(out, id, d.class_play.revision, "spirit_blessing_begin");
-        input(out, "Rite/activation evidence", "source", "", "text");
-        input(
-            out,
-            "Defensive Concentration d20, if used",
-            "die",
-            "",
-            "number",
+        ui.form_defs(
+            "spirit_blessing_begin",
+            "Begin ten-minute rite (initial full-round action)",
+            &[
+                F::Text("Rite/activation evidence", "source"),
+                F::Num("Defensive Concentration d20, if used", "die"),
+                F::Check(
+                    "Ordinary initial activation threats resolved",
+                    "threats_resolved",
+                ),
+                F::Check("Spell-like ability suppressed", "suppressed"),
+            ],
         );
-        checked(
-            out,
-            "Ordinary initial activation threats resolved",
-            "threats_resolved",
-            false,
-        );
-        checked(out, "Spell-like ability suppressed", "suppressed", false);
-        out.push_str("<button>Begin ten-minute rite (initial full-round action)</button></form>");
     }
     if let Some(blessing) = d
         .class_play
@@ -78,175 +107,168 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         .as_ref()
         .filter(|blessing| blessing.ended.is_none())
     {
-        out.push_str(&format!(
-            "<p>Created at {}; caster level {}; suppressed {}.</p>",
+        ui.p(format!(
+            "Created at {}; caster level {}; suppressed {}.",
             blessing.created, blessing.caster_level, blessing.suppressed
         ));
-        begin(out, id, d.class_play.revision, "spirit_blessing_dispel");
-        for (label, key, kind) in [
-            ("Unique targeted dispel event", "event", "text"),
-            ("External registered caster", "attacker", "text"),
-            ("Actual source caster level", "caster_level", "number"),
-            ("Dispel d20", "die", "number"),
-            (
-                "Successful source casting/expenditure evidence",
-                "source",
-                "text",
-            ),
-        ] {
-            input(out, label, key, "", kind);
-        }
-        checked(
-            out,
-            "Source is Greater Dispel Magic (+20 cap, otherwise +10)",
-            "greater",
-            false,
+        ui.form_defs(
+            "spirit_blessing_dispel",
+            "Resolve targeted blessing dispel once",
+            &[
+                F::Text("Unique targeted dispel event", "event"),
+                F::Text("External registered caster", "attacker"),
+                F::Num("Actual source caster level", "caster_level"),
+                F::Num("Dispel d20", "die"),
+                F::Text("Successful source casting/expenditure evidence", "source"),
+                F::Check(
+                    "Source is Greater Dispel Magic (+20 cap, otherwise +10)",
+                    "greater",
+                ),
+                F::Check(
+                    "Source casting succeeded and action/resources were actually paid",
+                    "casting_resolved",
+                ),
+            ],
         );
-        checked(
-            out,
-            "Source casting succeeded and action/resources were actually paid",
-            "casting_resolved",
-            false,
+        ui.form_defs(
+            "spirit_blessing_manage",
+            "Apply blessing status event",
+            &[
+                F::Sel("Actual event", "operation", BLESSING_OPERATIONS),
+                F::Check("This event actually occurs/was resolved", "actual_event"),
+                F::Text("Event evidence", "source"),
+            ],
         );
-        out.push_str("<button>Resolve targeted blessing dispel once</button></form>");
-        begin(out, id, d.class_play.revision, "spirit_blessing_manage");
-        out.push_str("<label>Actual event<select name=\"operation\"><option value=\"dismiss\">Dismiss with a standard action</option><option value=\"dispel\">Record already resolved external dispel</option><option value=\"suppress\">Record actual suppression</option><option value=\"restore\">Record suppression ending</option></select></label>");
-        checked(
-            out,
-            "This event actually occurs/was resolved",
-            "actual_event",
-            false,
-        );
-        input(out, "Event evidence", "source", "", "text");
-        out.push_str("<button>Apply blessing status event</button></form>");
     }
     if d.class_play.spirit.spirit_blessing.is_some()
         || !d.class_play.spirit.past_spirit_blessings.is_empty()
     {
-        out.push_str("<details><summary>Blessing protection history</summary>");
-        for blessing in d
-            .class_play
-            .spirit
-            .past_spirit_blessings
-            .iter()
-            .chain(d.class_play.spirit.spirit_blessing.iter())
-        {
-            out.push_str(&format!(
-                "<p>Blessing created at {}; ended {:?}.</p>",
-                blessing.created,
-                blessing.ended.as_ref().map(|(seconds, _)| seconds)
-            ));
-            if let Some(history) = &blessing.status_history {
-                for event in history {
-                    out.push_str(&format!(
-                        "<p>Second {}: protection active {}; source {}.</p>",
-                        event.seconds,
-                        event.active,
-                        super::ui::escape(&event.source)
-                    ));
+        ui.details("Blessing protection history", |ui| {
+            for blessing in d
+                .class_play
+                .spirit
+                .past_spirit_blessings
+                .iter()
+                .chain(d.class_play.spirit.spirit_blessing.iter())
+            {
+                ui.p(format!(
+                    "Blessing created at {}; ended {:?}.",
+                    blessing.created,
+                    blessing.ended.as_ref().map(|(seconds, _)| seconds)
+                ));
+                if let Some(history) = &blessing.status_history {
+                    ui.status_items(history.iter().map(|event| {
+                        format!(
+                            "Second {}: protection active {}; source {}.",
+                            event.seconds, event.active, event.source
+                        )
+                    }));
+                } else {
+                    ui.p("Legacy record: suppression history unavailable. Current state is not proof of historical protection.");
                 }
-            } else {
-                out.push_str("<p>Legacy record: suppression history unavailable. Current state is not proof of historical protection.</p>");
             }
-        }
-        out.push_str("</details>");
+        });
     }
-    begin(out, id, d.class_play.revision, "spirit_possession_record");
-    out.push_str("<p>Record actual possession onset. An active self blessing or covering outward Warding blocks a new spirit possession, but does not expel a life force already present before protection. Re-registering an existing matching event preserves its original source and onset. Native blessing status history determines protection at onset. Legacy missing history, same-second historical order, past spirit-category changes and historical circle range/path/suppression require separate adjudication.</p>");
-    input(out, "Registered host actor", "host", "self", "text");
-    input(out, "Registered possessor actor", "possessor", "", "text");
-    input(
-        out,
-        "Actual onset encounter second (blank means now)",
-        "began",
-        "",
-        "number",
+}
+
+fn render_possessions(ui: &mut FormCtx, d: &CharacterDraft) {
+    ui.form(
+        FormSpec::new(
+            "spirit_possession_record",
+            "Record actual possession without granting it",
+        )
+        .note("Record actual possession onset. An active self blessing or covering outward Warding blocks a new spirit possession, but does not expel a life force already present before protection. Re-registering an existing matching event preserves its original source and onset. Native blessing status history determines protection at onset. Legacy missing history, same-second historical order, past spirit-category changes and historical circle range/path/suppression require separate adjudication.")
+        .defs(&[
+            F::TextVal("Registered host actor", "host", "self"),
+            F::Text("Registered possessor actor", "possessor"),
+            F::Num("Actual onset encounter second (blank means now)", "began"),
+            F::Text("Possession and onset evidence", "source"),
+            F::Check("This possession actually exists", "actual_possession"),
+        ]),
     );
-    input(out, "Possession and onset evidence", "source", "", "text");
-    checked(
-        out,
-        "This possession actually exists",
-        "actual_possession",
-        false,
-    );
-    out.push_str("<button>Record actual possession without granting it</button></form>");
     for (host, possession) in &d.class_play.spirit.spirit_possessions {
-        begin(out, id, d.class_play.revision, "spirit_possession_end");
-        input(out, "Actual possessed host", "host", host, "text");
-        input(
-            out,
-            "Actual ongoing possessor",
-            "possessor",
-            &possession.possessor,
-            "text",
+        ui.form(
+            FormSpec::new(
+                "spirit_possession_end",
+                "Record actual possession ending (no new ban)",
+            )
+            .text("Actual possessed host", "host", host)
+            .text(
+                "Actual ongoing possessor",
+                "possessor",
+                &possession.possessor,
+            )
+            .defs(&[
+                F::Text("Actual resolved ending evidence", "source"),
+                F::Check(
+                    "Possession has actually ended by its own resolved source rules",
+                    "actual_end",
+                ),
+            ]),
         );
-        input(out, "Actual resolved ending evidence", "source", "", "text");
-        checked(
-            out,
-            "Possession has actually ended by its own resolved source rules",
-            "actual_end",
-            false,
-        );
-        out.push_str("<button>Record actual possession ending (no new ban)</button></form>");
     }
     if !d.class_play.spirit.ended_spirit_possessions.is_empty() {
-        out.push_str("<details><summary>Ended possession history</summary>");
-        for record in &d.class_play.spirit.ended_spirit_possessions {
-            out.push_str(&format!("<p>Host {}; possessor {}; onset {}; ended {}; native Exorcism {}; ending source {}.</p>",super::ui::escape(&record.host),super::ui::escape(&record.possession.possessor),record.possession.recorded_at,record.ended,record.exorcism.as_deref().map(super::ui::escape).unwrap_or_else(||"none".into()),super::ui::escape(&record.source)));
-        }
-        out.push_str("</details>");
+        ui.details("Ended possession history", |ui| {
+            ui.status_items(
+                d.class_play
+                    .spirit
+                    .ended_spirit_possessions
+                    .iter()
+                    .map(|record| {
+                        format!(
+                            "Host {}; possessor {}; onset {}; ended {}; native Exorcism {}; ending source {}.",
+                            record.host,
+                            record.possession.possessor,
+                            record.possession.recorded_at,
+                            record.ended,
+                            record.exorcism.as_deref().unwrap_or("none"),
+                            record.source
+                        )
+                    }),
+            );
+        });
     }
-    begin(
-        out,
-        id,
-        d.class_play.revision,
+}
+
+fn render_baselines_and_categories(ui: &mut FormCtx) {
+    ui.form_defs(
         "spirit_blessing_ac_baseline",
+        "Bind current AC deflection baseline",
+        &[
+            F::NumVal(
+                "Deflection bonus already included in derived normal/touch AC",
+                "included",
+                "0",
+            ),
+            F::Text("Current AC component evidence", "source"),
+        ],
     );
-    input(
-        out,
-        "Deflection bonus already included in derived normal/touch AC",
-        "included",
-        "0",
-        "number",
+    ui.form(
+        FormSpec::new("spirit_blessing_save_baseline", "Bind resistance save baseline")
+            .note("Record resistance components already included in actual self save totals. Re-record after those totals/components change. This does not grant a bonus by itself.")
+            .defs(&[
+                F::NumVal("Included Fortitude resistance", "fort", "0"),
+                F::NumVal("Included Reflex resistance", "reflex", "0"),
+                F::NumVal("Included Will resistance", "will", "0"),
+                F::Text("Current typed-component evidence", "source"),
+            ]),
     );
-    input(out, "Current AC component evidence", "source", "", "text");
-    out.push_str("<button>Bind current AC deflection baseline</button></form>");
-    begin(
-        out,
-        id,
-        d.class_play.revision,
-        "spirit_blessing_save_baseline",
-    );
-    out.push_str("<p>Record resistance components already included in actual self save totals. Re-record after those totals/components change. This does not grant a bonus by itself.</p>");
-    for (label, key) in [
-        ("Included Fortitude resistance", "fort"),
-        ("Included Reflex resistance", "reflex"),
-        ("Included Will resistance", "will"),
-    ] {
-        input(out, label, key, "0", "number");
-    }
-    input(
-        out,
-        "Current typed-component evidence",
-        "source",
-        "",
-        "text",
-    );
-    out.push_str("<button>Bind resistance save baseline</button></form>");
-    out.push_str("<details><summary>Additional spirit-source categories</summary><p>Record temporary astral/spell-created status before casting; original spirit classification freezes on native spell/SLA records. Creature/body changes invalidate these additional facts.</p>");
-    begin(out, id, d.class_play.revision, "spirit_category_evidence");
-    input(out, "Registered creature actor", "target", "", "text");
-    out.push_str("<label>Actual category<select name=\"category\"><option value=\"astral\">Astral form/body</option><option value=\"folk\">Spirit folk</option><option value=\"telthor\">Telthor</option><option value=\"spell\">Spell-created spirit</option><option value=\"clear\">Clear ended additional category</option></select></label>");
-    input(
-        out,
-        "Actual expiration encounter second (required for temporary status)",
-        "expires",
-        "",
-        "number",
-    );
-    input(out, "Actual category/source evidence", "source", "", "text");
-    out.push_str(
-        "<button>Record actual category without granting it</button></form></details></details>",
+    ui.details_form(
+        "Additional spirit-source categories",
+        "Record temporary astral/spell-created status before casting; original spirit classification freezes on native spell/SLA records. Creature/body changes invalidate these additional facts.",
+        FormSpec::new(
+            "spirit_category_evidence",
+            "Record actual category without granting it",
+        )
+        .defs(&[
+            F::Text("Registered creature actor", "target"),
+            F::Sel("Actual category", "category", SPIRIT_CATEGORIES),
+            F::Num(
+                "Actual expiration encounter second (required for temporary status)",
+                "expires",
+            ),
+            F::Text("Actual category/source evidence", "source"),
+        ]),
     );
 }
 pub(super) fn execute(
@@ -257,13 +279,15 @@ pub(super) fn execute(
     match value(f, "op")? {
         "spirit_blessing_dispel" => engine.dispel_spirit_blessing(
             d,
-            value(f, "event")?,
-            value(f, "attacker")?,
-            number(f, "caster_level")?,
-            number(f, "die")?,
-            f.contains_key("greater"),
-            value(f, "source")?,
-            f.contains_key("casting_resolved"),
+            ExternalSpiritDispel {
+                event: value(f, "event")?,
+                attacker: value(f, "attacker")?,
+                caster_level: number(f, "caster_level")?,
+                die: number(f, "die")?,
+                greater: f.contains_key("greater"),
+                source: value(f, "source")?,
+                casting_resolved: f.contains_key("casting_resolved"),
+            },
         ),
         "spirit_blessing_begin" => {
             let die = f

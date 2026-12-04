@@ -1,11 +1,29 @@
 //! HTML rendering and GET handler for the `/class-play` encounter desk.
 
-use crate::forms::{begin, check, input};
+use crate::form_spec::{
+    FieldBuilder, FieldDef as F, FormCtx, FormSpec, SectionSpec, SelectOption, StatusList,
+};
 use crate::ui::{escape, url};
 use crate::{AppState, CharacterDraft, Engine};
 use axum::extract::{Query, State};
 use pcgen_core::class_play::{ControlMode, ControlledSpell, SpellController};
+use pcgen_engine::snapshot::SnapshotDomain;
 use std::fmt::Write;
+
+const AIR_MODES: &[(&str, &str)] = &[
+    ("turn_earth", "Turn or destroy earth creatures"),
+    ("rebuke_air", "Rebuke or command air creatures"),
+    ("bolster_air", "Bolster air creatures"),
+    ("dispel_turning", "Dispel turning on air creatures"),
+];
+
+const AIR_OPERATIONS: &[(&str, &str)] = &[
+    ("advance", "Advance timed Air effects"),
+    ("order", "Give a mental order (standard action)"),
+    ("release", "Relinquish a commanded creature"),
+    ("approach", "Approach a turned creature within 10 feet"),
+    ("new_day", "Start a new day"),
+];
 
 #[derive(Default, serde::Deserialize)]
 pub(crate) struct EncounterQuery {
@@ -80,7 +98,10 @@ fn compute_anchors(
         if has_cast {
             anchors.push(("cast", "Cast a spell"));
         }
-        show_non_vancian = crate::non_vancian_forms::has_active_subsystems(snap, d);
+        show_non_vancian = crate::non_vancian_forms::has_active_subsystems(snap, d)
+            || snap
+                .domain_diagnostics
+                .contains_key(&SnapshotDomain::NonVancian);
         if show_non_vancian {
             anchors.push(("non-vancian", "Non-Vancian"));
         }
@@ -138,7 +159,13 @@ fn render_sub_nav(out: &mut String, id: &str, active_view: &str) {
     out.push_str("</nav>");
 }
 
-fn render_overview(out: &mut String, id: &str, d: &CharacterDraft, vis: &SectionVisibility) {
+fn render_overview(
+    out: &mut String,
+    id: &str,
+    d: &CharacterDraft,
+    vis: &SectionVisibility,
+    snap: Option<&pcgen_engine::CharacterSnapshot>,
+) {
     let classes_summary = d
         .class_levels()
         .into_iter()
@@ -147,7 +174,7 @@ fn render_overview(out: &mut String, id: &str, d: &CharacterDraft, vis: &Section
         .join(" / ");
     let _ = write!(
         out,
-        "<section id=\"overview\" class=\"overview\"><div class=\"section-heading\"><div><p class=\"eyebrow\">CURRENT CHARACTER · {}</p><h2>{}</h2></div><div class=\"context-links\"><a class=\"text-link\" href=\"/build?id={}\">Build studio →</a><a class=\"text-link\" href=\"/spellcasting?id={}\">Spellcasting →</a><a class=\"text-link\" href=\"/editor?id={}\">Edit character →</a></div></div><div class=\"metrics\">",
+        "<section id=\"overview\" class=\"overview\"><div class=\"section-heading\"><div><p class=\"eyebrow\">CURRENT CHARACTER · {}</p><h2>{}</h2></div><div class=\"context-links\"><a class=\"text-link\" href=\"/build?id={}\">Build studio →</a><a class=\"text-link\" href=\"/spellcasting?id={}\">Spellcasting →</a><a class=\"text-link\" href=\"/editor?id={}\">Edit character →</a></div></div>",
         escape(if classes_summary.is_empty() {
             "No class levels"
         } else {
@@ -158,6 +185,20 @@ fn render_overview(out: &mut String, id: &str, d: &CharacterDraft, vis: &Section
         url(id),
         url(id)
     );
+    if let Some(s) = snap {
+        if !s.is_available() {
+            if s.any_domain_available() {
+                crate::ui::partial_domain_summary(out, s);
+            } else {
+                crate::ui::domain_warning_banner(
+                    out,
+                    SnapshotDomain::CoreStats,
+                    &s.domain_validity(SnapshotDomain::CoreStats),
+                );
+            }
+        }
+    }
+    out.push_str("<div class=\"metrics\">");
     let scene_href = if vis.show_scene {
         "#scene".to_string()
     } else {
@@ -209,86 +250,85 @@ pub(super) fn render_air_section(
     engine: &Engine,
     rev: u64,
 ) {
-    out.push_str("<section id=\"air\"><h2>Air domain</h2>");
-    match engine.air_pool(d) {
-        Ok(pool) => {
-            let effective_level = pool
-                .effective_level
-                .map_or_else(|| "Unavailable".to_string(), |n| n.to_string());
-            let _ = write!(
-                out,
-                "<div class=\"facts\"><p><strong>{}</strong>uses remaining</p><p><strong>{}</strong>daily allowance</p><p><strong>{}</strong>effective Cleric level</p></div><p>{}</p>",
-                pool.remaining,
-                pool.total,
-                effective_level,
-                escape(&pool.basis)
-            );
-            begin(out, id, rev, "air");
-            out.push_str("<label>Action<select name=\"mode\"><option value=\"turn_earth\">Turn or destroy earth creatures</option><option value=\"rebuke_air\">Rebuke or command air creatures</option><option value=\"bolster_air\">Bolster air creatures</option><option value=\"dispel_turning\">Dispel turning on air creatures</option></select></label><div class=\"grid\">");
-            input(out, "Turning d20 roll", "roll", "10", "number");
-            input(out, "Turning damage d6 #1", "die1", "3", "number");
-            input(out, "Turning damage d6 #2", "die2", "4", "number");
-            input(
-                out,
-                "Original turning check total (dispel only)",
-                "original_check",
-                "",
-                "number",
-            );
-            out.push_str("</div><details><summary>Targets · blank rows are ignored</summary>");
-            for i in 0..8 {
-                let _ = write!(out, "<fieldset><legend>Target {}</legend>", i + 1);
-                input(out, "Target ID", &format!("target_{i}"), "", "text");
-                input(out, "Hit Dice", &format!("hd_{i}"), "1", "number");
-                input(
-                    out,
-                    "Turning resistance",
-                    &format!("resistance_{i}"),
-                    "0",
-                    "number",
+    SectionSpec::new("air", "Air domain").render(out, |out| {
+        match engine.air_pool(d) {
+            Ok(pool) => {
+                let effective_level = pool
+                    .effective_level
+                    .map_or_else(|| "Unavailable".to_string(), |n| n.to_string());
+                StatusList::new()
+                    .labeled("uses remaining", pool.remaining.to_string())
+                    .labeled("daily allowance", pool.total.to_string())
+                    .labeled("effective Cleric level", effective_level)
+                    .render_strip(out);
+                let mut ui = FormCtx::new(out, id, rev);
+                ui.p(&pool.basis);
+                ui.form(
+                    FormSpec::new("air", "Resolve & spend one Air use")
+                        .defs(&[F::Sel("Action", "mode", AIR_MODES)])
+                        .div("grid", |g| {
+                            g.defs(&[
+                                F::NumVal("Turning d20 roll", "roll", "10"),
+                                F::NumVal("Turning damage d6 #1", "die1", "3"),
+                                F::NumVal("Turning damage d6 #2", "die2", "4"),
+                                F::Num(
+                                    "Original turning check total (dispel only)",
+                                    "original_check",
+                                ),
+                            ])
+                        })
+                        .details("Targets · blank rows are ignored", |targets| {
+                            targets.for_each(0..8, |g, i| {
+                                let suffix = format!("_{i}");
+                                g.fieldset(format!("Target {}", i + 1), |fs| {
+                                    fs.suffixed(
+                                        &suffix,
+                                        &[
+                                            F::Text("Target ID", "target"),
+                                            F::NumVal("Hit Dice", "hd", "1"),
+                                            F::NumVal("Turning resistance", "resistance", "0"),
+                                            F::NumVal("Distance in feet", "distance", "30"),
+                                            F::Check("Air subtype", "air"),
+                                            F::Check("Earth subtype", "earth"),
+                                            F::Check("Total cover / no line of effect", "cover"),
+                                        ],
+                                    )
+                                })
+                            })
+                        }),
                 );
-                input(
-                    out,
-                    "Distance in feet",
-                    &format!("distance_{i}"),
-                    "30",
-                    "number",
-                );
-                check(out, "Air subtype", &format!("air_{i}"));
-                check(out, "Earth subtype", &format!("earth_{i}"));
-                check(
-                    out,
-                    "Total cover / no line of effect",
-                    &format!("cover_{i}"),
-                );
-                out.push_str("</fieldset>");
+                ui.form(FormSpec::new("air_manage", "Apply operation").fieldset(
+                    "Resource and effect management",
+                    |fs| {
+                        fs.defs(&[
+                            F::Sel("Operation", "operation", AIR_OPERATIONS),
+                            F::Text("Target ID (when relevant)", "target"),
+                            F::NumVal("Rounds elapsed", "rounds", "1"),
+                        ])
+                    },
+                ));
+                out.push_str("<h3>Commanded creatures</h3>");
+                let mut commanded = StatusList::new();
+                for (target_id, hd) in &d.class_play.divine.air_commands {
+                    commanded.push_item(format!("{target_id}: {hd} HD"));
+                }
+                commanded.render_list(out);
+                out.push_str("<h3>Timed effects</h3>");
+                let mut timed = StatusList::new();
+                for (target_id, effect) in &d.class_play.divine.air_effects {
+                    timed.push_item(format!(
+                        "{target_id}: {}, {} rounds remain",
+                        effect.outcome, effect.rounds
+                    ));
+                }
+                timed.render_list(out);
             }
-            out.push_str("</details><button>Resolve &amp; spend one Air use</button></form>");
-            begin(out, id, rev, "air_manage");
-            out.push_str("<fieldset><legend>Resource and effect management</legend><label>Operation<select name=\"operation\"><option value=\"advance\">Advance timed Air effects</option><option value=\"order\">Give a mental order (standard action)</option><option value=\"release\">Relinquish a commanded creature</option><option value=\"approach\">Approach a turned creature within 10 feet</option><option value=\"new_day\">Start a new day</option></select></label>");
-            input(out, "Target ID (when relevant)", "target", "", "text");
-            input(out, "Rounds elapsed", "rounds", "1", "number");
-            out.push_str("</fieldset><button>Apply operation</button></form><h3>Commanded creatures</h3><ul>");
-            for (target_id, hd) in &d.class_play.divine.air_commands {
-                let _ = write!(out, "<li>{}: {} HD</li>", escape(target_id), hd);
+            Err(error) => {
+                let _ = write!(out, "<p class=\"muted\">{}</p>", escape(&error));
             }
-            out.push_str("</ul><h3>Timed effects</h3><ul>");
-            for (target_id, effect) in &d.class_play.divine.air_effects {
-                let _ = write!(
-                    out,
-                    "<li>{}: {}, {} rounds remain</li>",
-                    escape(target_id),
-                    escape(&effect.outcome),
-                    effect.rounds
-                );
-            }
-            out.push_str("</ul>");
         }
-        Err(error) => {
-            let _ = write!(out, "<p class=\"muted\">{}</p>", escape(&error));
-        }
-    }
-    out.push_str("<p class=\"muted\">Air uses are independent of undead turning and Divine Metamagic. <a href=\"https://www.d20srd.org/srd/spellLists/clericDomains.htm#airDomain\">Air domain</a> · <a href=\"https://www.d20srd.org/srd/combat/specialAttacks.htm#turnOrRebukeUndead\">Turning rules</a></p></section>");
+        out.push_str("<p class=\"muted\">Air uses are independent of undead turning and Divine Metamagic. <a href=\"https://www.d20srd.org/srd/spellLists/clericDomains.htm#airDomain\">Air domain</a> · <a href=\"https://www.d20srd.org/srd/combat/specialAttacks.htm#turnOrRebukeUndead\">Turning rules</a></p>");
+    });
 }
 
 pub(super) fn control_events_for_spell(
@@ -329,114 +369,93 @@ pub(super) fn control_events_for_spell(
 }
 
 pub(super) fn render_control_section(out: &mut String, id: &str, d: &CharacterDraft, rev: u64) {
-    out.push_str("<section id=\"control\"><h2>Spell control</h2><p>Seize Concentration and Snatch Spell preserve the original caster's variables and remaining duration. A divine caster receives +2 on opposed caster-level checks.</p>");
-    for (effect_id, spell) in &d.class_play.arcane.spells {
-        let remaining_rounds = spell.remaining_rounds.map_or_else(
-            || "Concentration / no fixed limit".to_string(),
-            |n| n.to_string(),
-        );
-        let _ = write!(
-            out,
-            "<article class=\"effect-card\"><h3>{} · {}</h3><p>Controller: {:?} · Status: {} · Remaining rounds: {}</p><p>Original caster: {}, CL {}, spell level {}. Reassertion pending: {}.</p>",
-            escape(effect_id),
-            escape(&spell.spell),
-            spell.controller,
-            escape(spell.ended.as_deref().unwrap_or("Active")),
-            remaining_rounds,
-            escape(&spell.original_caster),
-            spell.original_caster_level,
-            spell.spell_level,
-            spell.awaiting_reassertion
-        );
-        for (key, val) in &spell.variables {
-            let _ = write!(out, "<p>{}: {}</p>", escape(key), escape(val));
-        }
-        if spell.ended.is_none() {
-            begin(out, id, rev, "control");
-            let _ = write!(
-                out,
-                "<input type=\"hidden\" name=\"effect\" value=\"{}\">",
-                escape(effect_id)
-            );
-            out.push_str("<div class=\"grid\"><label>Event<select name=\"event\">");
-            for (val, label) in control_events_for_spell(spell) {
-                let _ = write!(out, "<option value=\"{val}\">{label}</option>");
+    SectionSpec::new("control", "Spell control")
+        .intro("Seize Concentration and Snatch Spell preserve the original caster's variables and remaining duration. A divine caster receives +2 on opposed caster-level checks.")
+        .render(out, |out| {
+            let mut ui = FormCtx::new(out, id, rev);
+            for (effect_id, spell) in &d.class_play.arcane.spells {
+                let remaining_rounds = spell.remaining_rounds.map_or_else(
+                    || "Concentration / no fixed limit".to_string(),
+                    |n| n.to_string(),
+                );
+                let _ = write!(
+                    ui.out,
+                    "<article class=\"effect-card\"><h3>{} · {}</h3><p>Controller: {:?} · Status: {} · Remaining rounds: {}</p><p>Original caster: {}, CL {}, spell level {}. Reassertion pending: {}.</p>",
+                    escape(effect_id),
+                    escape(&spell.spell),
+                    spell.controller,
+                    escape(spell.ended.as_deref().unwrap_or("Active")),
+                    remaining_rounds,
+                    escape(&spell.original_caster),
+                    spell.original_caster_level,
+                    spell.spell_level,
+                    spell.awaiting_reassertion
+                );
+                for (key, val) in &spell.variables {
+                    ui.p(format!("{key}: {val}"));
+                }
+                if spell.ended.is_none() {
+                    let event_opts = control_events_for_spell(spell)
+                        .into_iter()
+                        .map(|(v, l)| SelectOption::new(v, l));
+                    ui.form(
+                        FormSpec::new("control", "Resolve & record transition")
+                            .hidden("effect", effect_id)
+                            .div("grid", |g| {
+                                g.select("Event", "event", event_opts).defs(&[
+                                    F::TextVal("Your casting track", "track", "Warmage"),
+                                    F::NumVal(
+                                        "Your d20 (or original caster's reassertion roll)",
+                                        "roll",
+                                        "10",
+                                    ),
+                                    F::NumVal("Original caster's opposed d20", "original_roll", "10"),
+                                    F::NumVal(
+                                        "Distance: to caster for Seize, to effect for Snatch",
+                                        "distance",
+                                        "30",
+                                    ),
+                                    F::NumVal("Rounds elapsed", "rounds", "1"),
+                                    F::Check(
+                                        "Original caster willingly transfers concentration",
+                                        "willing",
+                                    ),
+                                ])
+                            }),
+                    );
+                }
+                ui.out.push_str("</article>");
             }
-            out.push_str("</select></label>");
-            input(out, "Your casting track", "track", "Warmage", "text");
-            input(
-                out,
-                "Your d20 (or original caster's reassertion roll)",
-                "roll",
-                "10",
-                "number",
+            ui.details_form(
+                "Register an existing spell effect",
+                "Enter the original casting facts. Registration does not spend your spell slots or change control.",
+                FormSpec::new("register", "Register effect")
+                    .div("grid", |g| {
+                        g.defs(&[
+                            F::Text("Effect ID", "effect"),
+                            F::Text("Spell", "spell"),
+                            F::Text("Original caster", "original_caster"),
+                            F::NumVal("Original caster level", "original_cl", "1"),
+                            F::NumVal("Spell level", "spell_level", "1"),
+                            F::Num("Remaining rounds (blank: no fixed limit)", "remaining"),
+                            F::NumVal("Rounds persisting after concentration ends", "tail", "0"),
+                            F::Check("Original spell is divine", "divine"),
+                            F::Check("Requires concentration", "concentration"),
+                            F::Check("Responds to caster control", "controllable"),
+                            F::Check("Dismissible", "dismissible"),
+                        ])
+                    })
+                    .details("Variables fixed at original casting", |vars| {
+                        vars.for_each(0..4, |g, i| {
+                            g.div("grid", |row| {
+                                row.text("Variable (e.g. save DC)", format!("variable_{i}"), "")
+                                    .text("Original value", format!("value_{i}"), "")
+                            })
+                        })
+                    }),
             );
-            input(
-                out,
-                "Original caster's opposed d20",
-                "original_roll",
-                "10",
-                "number",
-            );
-            input(
-                out,
-                "Distance: to caster for Seize, to effect for Snatch",
-                "distance",
-                "30",
-                "number",
-            );
-            input(out, "Rounds elapsed", "rounds", "1", "number");
-            check(
-                out,
-                "Original caster willingly transfers concentration",
-                "willing",
-            );
-            out.push_str("</div><button>Resolve &amp; record transition</button></form>");
-        }
-        out.push_str("</article>");
-    }
-    out.push_str("<details><summary>Register an existing spell effect</summary><p>Enter the original casting facts. Registration does not spend your spell slots or change control.</p>");
-    begin(out, id, rev, "register");
-    out.push_str("<div class=\"grid\">");
-    for (label, name, val, kind) in [
-        ("Effect ID", "effect", "", "text"),
-        ("Spell", "spell", "", "text"),
-        ("Original caster", "original_caster", "", "text"),
-        ("Original caster level", "original_cl", "1", "number"),
-        ("Spell level", "spell_level", "1", "number"),
-        (
-            "Remaining rounds (blank: no fixed limit)",
-            "remaining",
-            "",
-            "number",
-        ),
-        (
-            "Rounds persisting after concentration ends",
-            "tail",
-            "0",
-            "number",
-        ),
-    ] {
-        input(out, label, name, val, kind);
-    }
-    check(out, "Original spell is divine", "divine");
-    check(out, "Requires concentration", "concentration");
-    check(out, "Responds to caster control", "controllable");
-    check(out, "Dismissible", "dismissible");
-    out.push_str("</div><details><summary>Variables fixed at original casting</summary>");
-    for i in 0..4 {
-        out.push_str("<div class=\"grid\">");
-        input(
-            out,
-            "Variable (e.g. save DC)",
-            &format!("variable_{i}"),
-            "",
-            "text",
-        );
-        input(out, "Original value", &format!("value_{i}"), "", "text");
-        out.push_str("</div>");
-    }
-    out.push_str("</details><button>Register effect</button></form></details><p class=\"muted\"><a href=\"https://arkalseif.info/classes/players-guide-to-faerun--22/incantatrix/index.html\">Player's Guide to Faerun, pp.61–62</a></p></section>");
+            ui.out.push_str("<p class=\"muted\"><a href=\"https://arkalseif.info/classes/players-guide-to-faerun--22/incantatrix/index.html\">Player's Guide to Faerun, pp.61–62</a></p>");
+        });
 }
 
 pub(super) fn render(
@@ -496,12 +515,32 @@ pub(super) fn render(
     };
     let d = &env.character;
     let rev = d.class_play.revision;
+    crate::ui::history_bar(
+        &mut out,
+        state,
+        id,
+        "/class-play",
+        &[("view", vis.hidden_view())],
+    );
     render_sub_nav(&mut out, id, &vis.active_view);
-    render_overview(&mut out, id, d, &vis);
+    render_overview(&mut out, id, d, &vis, snap.as_ref());
     crate::class_resource_forms::render(&mut out, id, d, &engine, &vis.active_view);
     if vis.show_casting && show_non_vancian {
         if let Some(snap) = &snap {
-            crate::non_vancian_forms::render(&mut out, id, d, &engine, snap, vis.hidden_view());
+            if !snap.is_domain_available(SnapshotDomain::NonVancian)
+                && snap.is_domain_available(SnapshotDomain::CoreStats)
+            {
+                SectionSpec::new("non-vancian", "Non-Vancian subsystems").render(&mut out, |out| {
+                    crate::ui::domain_warning_banner(
+                        out,
+                        SnapshotDomain::NonVancian,
+                        &snap.domain_validity(SnapshotDomain::NonVancian),
+                    );
+                });
+            }
+            if snap.is_domain_available(SnapshotDomain::NonVancian) {
+                crate::non_vancian_forms::render(&mut out, id, d, &engine, snap, vis.hidden_view());
+            }
         }
     }
     if vis.show_defenses && show_air_section {
