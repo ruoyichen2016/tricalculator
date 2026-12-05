@@ -1,0 +1,13 @@
+# Opt-In External Extension Pack: Pathfinder CRPG Ruleset Presets.
+# Lives strictly outside crates/ and core data/ under namespace `ext:pf1_crpg:*`.
+
+format = "gladius.extension"
+pack_id = "pf1_crpg"
+semver = "1.0.0"
+description = "Opt-in Pathfinder CRPG extension pack providing Owlcat Pathfinder: Kingmaker's 11-skill consolidated RuleLens (`ext:pf1_crpg:11skill`)."
+lens_files = [
+  "lenses/pf1_crpg_11skill.toml",
+]
+exports = [
+  "ext:pf1_crpg:11skill",
+]

@@ -1,0 +1,136 @@
+# Opt-In External Lens: Owlcat Pathfinder: Kingmaker 11-Skill Consolidated Cut.
+# Strictly namespaced under `ext:pf1_crpg:11skill`.
+
+format = "gladius.lens"
+id = "ext:pf1_crpg:11skill"
+name = "Pathfinder CRPG 11-Skill Cut (Kingmaker)"
+edition = "pf1_crpg"
+description = "Owlcat Pathfinder: Kingmaker 11-skill consolidated projection (Mobility absorbs Escape Artist; Lore: Religion absorbs Heal) over standard Pathfinder 1e frame and horizon mechanics."
+
+[frame]
+skill_rank_model = "pf1_class_bonus"
+favored_class = { mode = "pf1_bonus", allowed_count = 1 }
+prc_save = "reduced_startup"
+
+[horizon]
+skill_cut = "ext:pf1_crpg:11skill"
+feat_cadence = "every2_levels"
+aggregation = "tabular_per_class"
+contest = "pf1_cmb_cmd"
+crit_stack = "non_stacking"
+die_size_chart = "pf1_unified2015"
+concentration = "caster_check"
+dr_closure = "pf1_enhancement_closure"
+
+[cut]
+id = "ext:pf1_crpg:11skill"
+name = "Pathfinder CRPG 11 Consolidated Skills"
+
+[[cut.skills]]
+id = "athletics"
+name = "Athletics"
+facets = ["climb", "jump", "swim"]
+key_ability = "STR"
+armor_check_penalty = true
+trained_only = false
+
+[[cut.skills]]
+id = "mobility"
+name = "Mobility"
+facets = ["balance", "tumble", "escape_artist", "fly", "ride"]
+key_ability = "DEX"
+armor_check_penalty = true
+trained_only = false
+
+[[cut.skills]]
+id = "trickery"
+name = "Trickery"
+facets = ["disable_device", "open_lock", "sleight_of_hand"]
+key_ability = "DEX"
+armor_check_penalty = true
+trained_only = true
+
+[[cut.skills]]
+id = "stealth"
+name = "Stealth"
+facets = ["hide", "move_silently"]
+key_ability = "DEX"
+armor_check_penalty = true
+trained_only = false
+
+[[cut.skills]]
+id = "knowledge_arcana"
+name = "Knowledge: Arcana"
+facets = ["knowledge_arcana", "spellcraft"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "knowledge_world"
+name = "Knowledge: World"
+facets = [
+  "appraise",
+  "decipher_script",
+  "forgery",
+  "speak_language",
+  "knowledge_dungeoneering",
+  "knowledge_engineering",
+  "knowledge_geography",
+  "knowledge_history",
+  "knowledge_local",
+  "knowledge_nobility",
+  "knowledge_planes",
+]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "lore_nature"
+name = "Lore: Nature"
+facets = ["handle_animal", "knowledge_nature", "survival", "intuit_direction"]
+key_ability = "WIS"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "lore_religion"
+name = "Lore: Religion"
+facets = ["knowledge_religion", "heal"]
+key_ability = "WIS"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "perception"
+name = "Perception"
+facets = ["listen", "search", "spot", "read_lips"]
+key_ability = "WIS"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "persuasion"
+name = "Persuasion"
+facets = [
+  "bluff",
+  "innuendo",
+  "diplomacy",
+  "gather_information",
+  "intimidate",
+  "sense_motive",
+  "disguise",
+  "perform",
+]
+key_ability = "CHA"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "use_magic_device"
+name = "Use Magic Device"
+facets = ["use_magic_device"]
+key_ability = "CHA"
+armor_check_penalty = false
+trained_only = true

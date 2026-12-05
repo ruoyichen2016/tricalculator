@@ -1,0 +1,141 @@
+//! Canonical `SlotPath` partitioning (`chassis.*` vs `features.*`) and hierarchy utilities.
+
+use crate::coords::SlotPath;
+use serde::{Deserialize, Serialize};
+
+/// Canonical `chassis.*` slot paths populated on every class [`crate::slot_algebra::SlotTree`].
+pub const CHASSIS_CONTAINER_KIND: &str = "chassis.container_kind";
+pub const CHASSIS_HIT_DIE: &str = "chassis.hit_die";
+pub const CHASSIS_BAB_GRADE: &str = "chassis.bab_grade";
+pub const CHASSIS_SAVE_GRADES: &str = "chassis.save_grades";
+pub const CHASSIS_SKILL_POINTS: &str = "chassis.skill_points";
+pub const CHASSIS_CLASS_SKILLS: &str = "chassis.class_skills";
+
+/// Explicit top-level root partition of every class `SlotTree`.
+///
+/// Separating per-frame `Chassis` properties from `Features` progression allows
+/// prestige classes such as *Evangelist (Aligned Class)* to advance
+/// `effective_level(target_class, features)` cleanly without altering `chassis.*`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SlotPartition {
+    /// Per-frame class chassis (`hit_die`, `bab_grade`, `save_grades`, `skill_points`, `class_skills`).
+    Chassis,
+    /// Class feature progression (`FeatureGrant`, `DecisionSlot`, `MagicTrack`, `ScalingTrackGrant`, `Container`).
+    Features,
+}
+
+impl SlotPartition {
+    /// Canonical root segment name (`"chassis"` or `"features"`).
+    pub const fn root_segment(self) -> &'static str {
+        match self {
+            Self::Chassis => "chassis",
+            Self::Features => "features",
+        }
+    }
+}
+
+/// Validate a hierarchical [`SlotPath`] and return its root [`SlotPartition`].
+///
+/// Valid paths have at least two dot-separated segments (`<partition>.<segment>...`),
+/// where `<partition>` is strictly `"chassis"` or `"features"` and every segment
+/// is non-empty and consists of ASCII alphanumerics, `_`, `-`, or `:`.
+pub fn validate_slot_path(path: &SlotPath) -> Result<SlotPartition, String> {
+    let raw = path.as_str();
+    if raw.is_empty() {
+        return Err("slot path must not be empty".to_string());
+    }
+
+    let mut segments = raw.split('.');
+    let root = match segments.next() {
+        Some(seg) => seg,
+        None => return Err("slot path is missing root partition".to_string()),
+    };
+
+    let partition = match root {
+        "chassis" => SlotPartition::Chassis,
+        "features" => SlotPartition::Features,
+        other => {
+            return Err(format!(
+                "slot path '{raw}' must start with 'chassis.' or 'features.', found '{other}'"
+            ));
+        }
+    };
+
+    let mut count = 1usize;
+    for seg in segments {
+        if seg.is_empty() {
+            return Err(format!("slot path '{raw}' contains an empty segment"));
+        }
+        if !seg
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b':'))
+        {
+            return Err(format!(
+                "slot path '{raw}' contains invalid characters in segment '{seg}'"
+            ));
+        }
+        count += 1;
+    }
+
+    if count < 2 {
+        return Err(format!(
+            "slot path '{raw}' must contain at least one segment under '{root}.'"
+        ));
+    }
+
+    Ok(partition)
+}
+
+/// Return the root [`SlotPartition`] for a valid path, or `None` if invalid.
+pub fn slot_partition(path: &SlotPath) -> Option<SlotPartition> {
+    validate_slot_path(path).ok()
+}
+
+/// Number of dot-separated segments in `path` (e.g. `features.ki_pool` has depth 2).
+pub fn path_depth(path: &SlotPath) -> usize {
+    if path.is_empty() {
+        0
+    } else {
+        path.as_str().split('.').count()
+    }
+}
+
+/// Return the immediate parent [`SlotPath`] for nodes nested below depth 2
+/// (e.g. `features.ki_pool.ki_power_12` -> `Some(features.ki_pool)`).
+///
+/// Direct children of the root partitions (`chassis.*` or `features.*` at depth 2)
+/// return `None` because the two root partitions always exist implicitly.
+pub fn parent_path(path: &SlotPath) -> Option<SlotPath> {
+    let raw = path.as_str();
+    let (prefix, _) = raw.rsplit_once('.')?;
+    if prefix.contains('.') {
+        Some(SlotPath::new(prefix))
+    } else {
+        None
+    }
+}
+
+/// True iff `ancestor` is a strict dot-segment prefix of `descendant`.
+///
+/// For example, `features.ki_pool` is a strict ancestor of `features.ki_pool.ki_power_12`,
+/// whereas `features.ki` is NOT an ancestor of `features.ki_pool`.
+pub fn is_strict_ancestor(ancestor: &SlotPath, descendant: &SlotPath) -> bool {
+    let anc = ancestor.as_str();
+    let desc = descendant.as_str();
+    desc.len() > anc.len() && desc.starts_with(anc) && desc.as_bytes()[anc.len()] == b'.'
+}
+
+/// Collect all strict ancestor [`SlotPath`]s of `path` from shallowest (depth 2)
+/// down to its immediate parent.
+pub fn ancestor_paths(path: &SlotPath) -> Vec<SlotPath> {
+    let mut ancestors = Vec::new();
+    let mut cursor = parent_path(path);
+    while let Some(parent) = cursor {
+        let next = parent_path(&parent);
+        ancestors.push(parent);
+        cursor = next;
+    }
+    ancestors.reverse();
+    ancestors
+}

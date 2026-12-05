@@ -3,6 +3,36 @@
 //! Architectural isolation: `pcgen-tex` depends strictly on `pcgen-core` and
 //! `pcgen-engine-core` (never on `pcgen-engine`, `pcgen-import`, `pcgen-ir`,
 //! `pcgen-output`, `pcgen-builder`, `pcgen-web`, or `pcgen-cli`).
+//!
+//! Security model (4-Wall Sandbox):
+//! 1. Single-pass TeX text escaping ([`escape::encode_tex_text`]) neutralizes all
+//!    active/special TeX characters, brackets, `^^` hex escapes, and control bytes.
+//! 2. `gladius-sheet.cls` + `gladius-draw.lua` seal Lua globals (`os`, `io`, `debug`,
+//!    `dofile`, `loadfile`, `load`, `loadstring`, `lfs`, `kpse`, `package.loadlib`)
+//!    and TeX I/O / Lua-exec primitives (`\input`, `\openin`, `\openout`, `\read`,
+//!    `\directlua`, `\latelua`) BEFORE any character data macros are expanded.
+//! 3. [`compiler`] writes assets into an ephemeral `0o700` RAII `SecureTempDir` and
+//!    invokes `lualatex --interaction=nonstopmode --halt-on-error --no-shell-escape`
+//!    with `openin_any=r`, `openout_any=p`, `SOURCE_DATE_EPOCH=0`, and
+//!    `FORCE_SOURCE_DATE=1`.
+//! 4. Pure-Rust FIPS 180-4 [`sha256`] produces deterministic trailer IDs and PDF digests.
+
+pub mod compiler;
+pub mod escape;
+pub mod pages;
+pub mod sha256;
+pub mod view_model;
+
+pub use compiler::{
+    compile_raw_tex_bytes, compile_tex_document, CompileConfig, CompiledPdf, SecureTempDir,
+    GLADIUS_DRAW_LUA, GLADIUS_SHEET_CLS,
+};
+pub use escape::{contains_cjk, encode_tex_clamped, encode_tex_text};
+pub use sha256::{pdf_trailer_id_hex, sha256_bytes, sha256_hex};
+pub use view_model::{
+    ArcanistRackView, ChargeSlotView, CurrencyPurse, DomainSection, FeatureTreeEntry,
+    MechanismCardView, SheetExtras, SheetViewModel, SituationalSkillMod, SubordinateStratumView,
+};
 
 use pcgen_core::rule_lens::RuleLens;
 use pcgen_engine_core::{CharacterSnapshot, SnapshotDomain};
@@ -18,7 +48,7 @@ pub enum SheetTheme {
     /// Default warm ivory aesthetic (`#FAF6EE`) with obsidian & champagne-gold vector hairlines.
     #[default]
     NeoArcane,
-    /// Print-friendly pure white background (`#FFFFFF`).
+    /// Print-friendly pure white background (`#FFFFFF`) with crisp obsidian & muted slate rules.
     InkSaver,
 }
 
@@ -41,12 +71,25 @@ impl SheetTheme {
 }
 
 /// Configuration options controlling `.tex` / `.pdf` character sheet rendering.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TexExportConfig {
     #[serde(default)]
     pub theme: SheetTheme,
-    #[serde(default)]
+    #[serde(default = "default_include_chronicle")]
     pub include_chronicle: bool,
+}
+
+const fn default_include_chronicle() -> bool {
+    true
+}
+
+impl Default for TexExportConfig {
+    fn default() -> Self {
+        Self {
+            theme: SheetTheme::default(),
+            include_chronicle: true,
+        }
+    }
 }
 
 /// Rendered deterministic `.tex` source output.
@@ -62,32 +105,75 @@ pub struct TexDocument {
 pub enum TexError {
     #[error("character snapshot is missing a display name")]
     MissingCharacterName,
+    #[error("sandbox I/O error during {context}: {message}")]
+    Io { context: String, message: String },
+    #[error("failed to invoke LuaLaTeX binary `{binary}`: {message}")]
+    CompilerSpawn { binary: String, message: String },
+    #[error("LuaLaTeX compilation failed (exit code {exit_code:?}):\n{log_excerpt}")]
+    CompilationFailed {
+        exit_code: Option<i32>,
+        log_excerpt: String,
+    },
+    #[error("invalid PDF output: {0}")]
+    InvalidPdfOutput(String),
 }
 
 /// Escape user-controlled text so TeX control sequences and active characters
 /// cannot break out into macro expansion or Lua execution.
 pub fn escape_tex(raw: &str) -> String {
-    let mut out = String::with_capacity(raw.len());
-    for ch in raw.chars() {
-        match ch {
-            '\\' => out.push_str("\\textbackslash{}"),
-            '{' => out.push_str("\\{"),
-            '}' => out.push_str("\\}"),
-            '$' => out.push_str("\\$"),
-            '&' => out.push_str("\\&"),
-            '#' => out.push_str("\\#"),
-            '%' => out.push_str("\\%"),
-            '_' => out.push_str("\\_"),
-            '^' => out.push_str("\\textasciicircum{}"),
-            '~' => out.push_str("\\textasciitilde{}"),
-            '\x00'..='\x1F' | '\x7F' => out.push(' '),
-            other => out.push(other),
-        }
-    }
-    out
+    encode_tex_text(raw)
 }
 
-/// Render a minimal compilable `.tex` skeleton from a [`CharacterSnapshot`] and [`RuleLens`].
+/// Render a complete 4-page BG3-inspired Neo-Arcane or Ink-Saver `.tex` folio
+/// from a [`CharacterSnapshot`] and [`RuleLens`].
+pub fn render_sheet(
+    snapshot: &CharacterSnapshot,
+    lens: &RuleLens,
+    config: &TexExportConfig,
+) -> Result<TexDocument, TexError> {
+    render_sheet_with_extras(snapshot, lens, config, &SheetExtras::default())
+}
+
+/// Render a complete 4-page `.tex` folio enriched with optional structured
+/// [`SheetExtras`] (multi-modal [`pcgen_core::weapon_modes::WeaponSpec`]s,
+/// [`pcgen_core::facet_mask::CutSpec`] projections, `ArcanistHybrid` racks,
+/// `SlotTree` features, coinage/charges, 3-stratum subordinates, and `BuildHistory`).
+pub fn render_sheet_with_extras(
+    snapshot: &CharacterSnapshot,
+    lens: &RuleLens,
+    config: &TexExportConfig,
+    extras: &SheetExtras,
+) -> Result<TexDocument, TexError> {
+    if snapshot.name.trim().is_empty() {
+        return Err(TexError::MissingCharacterName);
+    }
+
+    let vm = view_model::build_view_model(snapshot, lens, config.include_chronicle, extras);
+    let body = pages::render_four_pages(&vm);
+    let trailer_id = pdf_trailer_id_hex(
+        format!("{}|{}|{}", config.theme.as_str(), lens.id.as_str(), body).as_bytes(),
+    );
+
+    let safe_lens = encode_tex_text(lens.id.as_str());
+    let source = format!(
+        "% Gladius Neo-Arcane Folio (theme={theme}, bg={bg}, lens={safe_lens})\n\
+         \\documentclass[{theme}]{{gladius-sheet}}\n\
+         \\pdfvariable trailerid {{[<{trailer_id}> <{trailer_id}>]}}\n\
+         \\begin{{document}}\n\
+         {body}\n\
+         \\end{{document}}\n",
+        theme = config.theme.as_str(),
+        bg = config.theme.background_hex(),
+    );
+
+    Ok(TexDocument {
+        theme: config.theme,
+        source,
+        suppressed_domains: vm.suppressed_domains,
+    })
+}
+
+/// Render a minimal compilable `.tex` skeleton (preserved for P0 compatibility).
 pub fn render_skeleton(
     snapshot: &CharacterSnapshot,
     lens: &RuleLens,
@@ -103,8 +189,8 @@ pub fn render_skeleton(
         .filter(|&domain| !snapshot.is_domain_available(domain))
         .collect();
 
-    let safe_name = escape_tex(&snapshot.name);
-    let safe_lens = escape_tex(lens.id.as_str());
+    let safe_name = encode_tex_text(&snapshot.name);
+    let safe_lens = encode_tex_text(lens.id.as_str());
     let source = format!(
         "% Gladius Sheet ({theme}, bg={bg}, lens={safe_lens})\n\
          \\documentclass{{article}}\n\
@@ -121,6 +207,37 @@ pub fn render_skeleton(
         source,
         suppressed_domains,
     })
+}
+
+/// Compile a rendered [`TexDocument`] into a deterministic 4-page PDF via sandboxed LuaLaTeX.
+pub fn compile_pdf(
+    doc: &TexDocument,
+    compile_config: &CompileConfig,
+) -> Result<CompiledPdf, TexError> {
+    compile_tex_document(doc, compile_config)
+}
+
+/// Render and compile a 4-page character sheet PDF in one call.
+pub fn compile_sheet_pdf(
+    snapshot: &CharacterSnapshot,
+    lens: &RuleLens,
+    export_config: &TexExportConfig,
+    compile_config: &CompileConfig,
+) -> Result<CompiledPdf, TexError> {
+    let doc = render_sheet(snapshot, lens, export_config)?;
+    compile_tex_document(&doc, compile_config)
+}
+
+/// Render and compile a 4-page character sheet PDF with [`SheetExtras`].
+pub fn compile_sheet_pdf_with_extras(
+    snapshot: &CharacterSnapshot,
+    lens: &RuleLens,
+    export_config: &TexExportConfig,
+    extras: &SheetExtras,
+    compile_config: &CompileConfig,
+) -> Result<CompiledPdf, TexError> {
+    let doc = render_sheet_with_extras(snapshot, lens, export_config, extras)?;
+    compile_tex_document(&doc, compile_config)
 }
 
 #[cfg(test)]

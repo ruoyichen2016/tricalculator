@@ -1,0 +1,402 @@
+# D&D 3.5e Core Tabletop RuleLens & Skill Cut (PHB 3.5e Table 4-2).
+# Pure tabletop RAW: 36 core skill headings (35 distinct skills + 10 Knowledge
+# sub-fields and open sub-track), 4x level-1 skill points, opposed combat
+# maneuvers (Grapple = ReplaceMeleeAttack, Sunder = StandardAction), non-stacking
+# critical threat doublers, Concentration skill checks, and strict 3.5e DR.
+
+format = "gladius.lens"
+id = "dnd35"
+name = "D&D 3.5e Core Tabletop"
+edition = "3.5e"
+description = "Wizards of the Coast Dungeons & Dragons v.3.5 Core Rules (2003): 36 core skill headings, 4x first-level skill points, opposed maneuvers, non-stacking threat doublers, and strict DR."
+
+[frame]
+skill_rank_model = "dnd35_quad_first"
+favored_class = { mode = "dnd35_xp_penalty" }
+prc_save = "same_as_base"
+
+[horizon]
+skill_cut = "dnd35"
+feat_cadence = "every3_levels"
+aggregation = "tabular_per_class"
+contest = "dnd35_opposed"
+crit_stack = "non_stacking"
+die_size_chart = "dnd35_dmg"
+concentration = "skill_on_demand"
+dr_closure = "dnd35_strict"
+
+[cut]
+id = "dnd35"
+name = "D&D 3.5e Core Skills"
+
+[[cut.skills]]
+id = "appraise"
+name = "Appraise"
+facets = ["appraise"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "balance"
+name = "Balance"
+facets = ["balance"]
+key_ability = "DEX"
+armor_check_penalty = true
+trained_only = false
+
+[[cut.skills]]
+id = "bluff"
+name = "Bluff"
+facets = ["bluff", "innuendo"]
+key_ability = "CHA"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "climb"
+name = "Climb"
+facets = ["climb"]
+key_ability = "STR"
+armor_check_penalty = true
+trained_only = false
+
+[[cut.skills]]
+id = "concentration"
+name = "Concentration"
+facets = ["concentration"]
+key_ability = "CON"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "craft"
+name = "Craft"
+facets = ["craft", "alchemy"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = false
+sub_track = "craft"
+
+[[cut.skills]]
+id = "decipher_script"
+name = "Decipher Script"
+facets = ["decipher_script"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "diplomacy"
+name = "Diplomacy"
+facets = ["diplomacy"]
+key_ability = "CHA"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "disable_device"
+name = "Disable Device"
+facets = ["disable_device"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "disguise"
+name = "Disguise"
+facets = ["disguise"]
+key_ability = "CHA"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "escape_artist"
+name = "Escape Artist"
+facets = ["escape_artist"]
+key_ability = "DEX"
+armor_check_penalty = true
+trained_only = false
+
+[[cut.skills]]
+id = "forgery"
+name = "Forgery"
+facets = ["forgery"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "gather_information"
+name = "Gather Information"
+facets = ["gather_information"]
+key_ability = "CHA"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "handle_animal"
+name = "Handle Animal"
+facets = ["handle_animal"]
+key_ability = "CHA"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "heal"
+name = "Heal"
+facets = ["heal"]
+key_ability = "WIS"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "hide"
+name = "Hide"
+facets = ["hide"]
+key_ability = "DEX"
+armor_check_penalty = true
+trained_only = false
+
+[[cut.skills]]
+id = "intimidate"
+name = "Intimidate"
+facets = ["intimidate"]
+key_ability = "CHA"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "jump"
+name = "Jump"
+facets = ["jump"]
+key_ability = "STR"
+armor_check_penalty = true
+trained_only = false
+
+[[cut.skills]]
+id = "knowledge_arcana"
+name = "Knowledge (Arcana)"
+facets = ["knowledge_arcana"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "knowledge_engineering"
+name = "Knowledge (Architecture and Engineering)"
+facets = ["knowledge_engineering"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "knowledge_dungeoneering"
+name = "Knowledge (Dungeoneering)"
+facets = ["knowledge_dungeoneering"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "knowledge_geography"
+name = "Knowledge (Geography)"
+facets = ["knowledge_geography"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "knowledge_history"
+name = "Knowledge (History)"
+facets = ["knowledge_history"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "knowledge_local"
+name = "Knowledge (Local)"
+facets = ["knowledge_local"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "knowledge_nature"
+name = "Knowledge (Nature)"
+facets = ["knowledge_nature"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "knowledge_nobility"
+name = "Knowledge (Nobility and Royalty)"
+facets = ["knowledge_nobility"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "knowledge_religion"
+name = "Knowledge (Religion)"
+facets = ["knowledge_religion"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "knowledge_planes"
+name = "Knowledge (The Planes)"
+facets = ["knowledge_planes"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "knowledge_other"
+name = "Knowledge (Other)"
+facets = ["knowledge_other"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+sub_track = "knowledge"
+
+[[cut.skills]]
+id = "listen"
+name = "Listen"
+facets = ["listen"]
+key_ability = "WIS"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "move_silently"
+name = "Move Silently"
+facets = ["move_silently"]
+key_ability = "DEX"
+armor_check_penalty = true
+trained_only = false
+
+[[cut.skills]]
+id = "open_lock"
+name = "Open Lock"
+facets = ["open_lock"]
+key_ability = "DEX"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "perform"
+name = "Perform"
+facets = ["perform"]
+key_ability = "CHA"
+armor_check_penalty = false
+trained_only = false
+sub_track = "perform"
+
+[[cut.skills]]
+id = "profession"
+name = "Profession"
+facets = ["profession"]
+key_ability = "WIS"
+armor_check_penalty = false
+trained_only = true
+sub_track = "profession"
+
+[[cut.skills]]
+id = "ride"
+name = "Ride"
+facets = ["ride"]
+key_ability = "DEX"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "search"
+name = "Search"
+facets = ["search"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "sense_motive"
+name = "Sense Motive"
+facets = ["sense_motive"]
+key_ability = "WIS"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "sleight_of_hand"
+name = "Sleight of Hand"
+facets = ["sleight_of_hand"]
+key_ability = "DEX"
+armor_check_penalty = true
+trained_only = true
+
+[[cut.skills]]
+id = "speak_language"
+name = "Speak Language"
+facets = ["speak_language"]
+key_ability = "NONE"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "spellcraft"
+name = "Spellcraft"
+facets = ["spellcraft"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "spot"
+name = "Spot"
+facets = ["spot", "read_lips"]
+key_ability = "WIS"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "survival"
+name = "Survival"
+facets = ["survival", "intuit_direction"]
+key_ability = "WIS"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "swim"
+name = "Swim"
+facets = ["swim"]
+key_ability = "STR"
+armor_check_penalty = true
+trained_only = false
+
+[[cut.skills]]
+id = "tumble"
+name = "Tumble"
+facets = ["tumble"]
+key_ability = "DEX"
+armor_check_penalty = true
+trained_only = true
+
+[[cut.skills]]
+id = "use_magic_device"
+name = "Use Magic Device"
+facets = ["use_magic_device"]
+key_ability = "CHA"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "use_rope"
+name = "Use Rope"
+facets = ["use_rope"]
+key_ability = "DEX"
+armor_check_penalty = false
+trained_only = false

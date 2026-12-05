@@ -1,0 +1,125 @@
+# Pathfinder Unchained RuleLens & 12 Consolidated Skills Cut (PFU Chapter 2, pp. 62-65).
+# Pure tabletop RAW: 12 Consolidated Skills (Acrobatics, Athletics, Finesse,
+# Influence, Nature, Perception, Performance, Religion, Society, Spellcraft,
+# Stealth, Survival) paired with Fractional Base Bonuses (`fractional_unified`).
+
+format = "gladius.lens"
+id = "pf1_unchained"
+name = "Pathfinder 1e Unchained Tabletop"
+edition = "pf1_unchained"
+description = "Paizo Pathfinder Unchained (2015): 12 Consolidated Skills, fractional BAB/save progression, +3 class skill mastery, odd-level feats, CMB/CMD maneuvers, and enhancement DR closure."
+
+[frame]
+skill_rank_model = "pf1_class_bonus"
+favored_class = { mode = "pf1_bonus", allowed_count = 1 }
+prc_save = "reduced_startup"
+
+[horizon]
+skill_cut = "pf1_unchained"
+feat_cadence = "every2_levels"
+aggregation = "fractional_unified"
+contest = "pf1_cmb_cmd"
+crit_stack = "non_stacking"
+die_size_chart = "pf1_unified2015"
+concentration = "caster_check"
+dr_closure = "pf1_enhancement_closure"
+
+[cut]
+id = "pf1_unchained"
+name = "Pathfinder Unchained 12 Consolidated Skills"
+
+[[cut.skills]]
+id = "acrobatics"
+name = "Acrobatics"
+facets = ["balance", "tumble", "escape_artist", "fly", "ride"]
+key_ability = "DEX"
+armor_check_penalty = true
+trained_only = false
+
+[[cut.skills]]
+id = "athletics"
+name = "Athletics"
+facets = ["climb", "jump", "swim"]
+key_ability = "STR"
+armor_check_penalty = true
+trained_only = false
+
+[[cut.skills]]
+id = "finesse"
+name = "Finesse"
+facets = ["disable_device", "open_lock", "sleight_of_hand"]
+key_ability = "DEX"
+armor_check_penalty = true
+trained_only = true
+
+[[cut.skills]]
+id = "influence"
+name = "Influence"
+facets = ["bluff", "innuendo", "diplomacy", "gather_information", "intimidate"]
+key_ability = "CHA"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "nature"
+name = "Nature"
+facets = ["handle_animal", "knowledge_dungeoneering", "knowledge_geography", "knowledge_nature"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "perception"
+name = "Perception"
+facets = ["listen", "search", "spot", "read_lips", "sense_motive"]
+key_ability = "WIS"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "performance"
+name = "Performance"
+facets = ["disguise", "perform"]
+key_ability = "CHA"
+armor_check_penalty = false
+trained_only = false
+
+[[cut.skills]]
+id = "religion"
+name = "Religion"
+facets = ["knowledge_planes", "knowledge_religion"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "society"
+name = "Society"
+facets = ["knowledge_history", "knowledge_local", "knowledge_nobility", "decipher_script", "forgery", "speak_language"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "spellcraft"
+name = "Spellcraft"
+facets = ["knowledge_arcana", "spellcraft", "use_magic_device"]
+key_ability = "INT"
+armor_check_penalty = false
+trained_only = true
+
+[[cut.skills]]
+id = "stealth"
+name = "Stealth"
+facets = ["hide", "move_silently"]
+key_ability = "DEX"
+armor_check_penalty = true
+trained_only = false
+
+[[cut.skills]]
+id = "survival"
+name = "Survival"
+facets = ["heal", "survival", "intuit_direction"]
+key_ability = "WIS"
+armor_check_penalty = false
+trained_only = false
