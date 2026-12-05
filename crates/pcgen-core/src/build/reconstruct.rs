@@ -115,6 +115,8 @@ fn prepare_draft_for_replay(
     d.equipment_base_items.clear();
     d.equip_slots.clear();
     d.class_play = Default::default();
+    d.encounter_ledger = Default::default();
+    d.wield_topology = Default::default();
     d
 }
 
@@ -410,6 +412,8 @@ impl CharacterDraft {
         };
         d.preparations = self.preparations.clone();
         d.class_play = self.class_play.clone();
+        d.encounter_ledger = self.encounter_ledger.clone();
+        d.wield_topology = self.wield_topology;
         d.equipment = self.equipment.clone();
         d.equipment_modifiers = self.equipment_modifiers.clone();
         d.equipment_base_items = self.equipment_base_items.clone();
@@ -425,5 +429,51 @@ impl CharacterDraft {
         d.preparations = preparations;
         *self = d;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::build::{Acquisition, BuildEvent, BuildHistory};
+    use crate::weapon_modes::WieldTopology;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn replay_clears_wield_topology_and_encounter_ledger_while_materialized_preserves_them() {
+        let mut draft = CharacterDraft {
+            advancement: vec![crate::AdvancementFrame::single(1, "Fighter", 1, 10, 0)],
+            wield_topology: WieldTopology::BucklerSharedHand {
+                suppress_shield_ac_until_next_turn: true,
+                unhindering: false,
+            },
+            build_history: Some(BuildHistory {
+                initial_stats: BTreeMap::from([("STR".to_string(), 14)]),
+                initial_alignment: "N".to_string(),
+                recorded_through: 1,
+                events: vec![BuildEvent {
+                    level: 1,
+                    action: Acquisition::Feat {
+                        name: "Power Attack".to_string(),
+                    },
+                }],
+            }),
+            ..CharacterDraft::default()
+        };
+        draft.encounter_ledger.clock.round = 7;
+
+        let replayed = match draft.build_at(1, 1) {
+            Ok(d) => d,
+            Err(err) => panic!("build_at(1, 1) failed: {err}"),
+        };
+        assert_eq!(replayed.wield_topology, WieldTopology::OneHanded);
+        assert_eq!(replayed.encounter_ledger.clock.round, 1);
+
+        let mat = match draft.materialized() {
+            Ok(d) => d,
+            Err(err) => panic!("materialized() failed: {err}"),
+        };
+        assert_eq!(mat.wield_topology, draft.wield_topology);
+        assert_eq!(mat.encounter_ledger.clock.round, 7);
     }
 }

@@ -51,10 +51,7 @@ fn lane(with_domain: bool) -> AdvancementLane {
 
 fn cleric_draft(with_domain: bool) -> CharacterDraft {
     CharacterDraft {
-        advancement: vec![AdvancementFrame {
-            character_level: 1,
-            lanes: vec![lane(with_domain)],
-        }],
+        advancement: vec![AdvancementFrame::new(1, vec![lane(with_domain)])],
         stats: BTreeMap::new(),
         ..Default::default()
     }

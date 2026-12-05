@@ -13,6 +13,9 @@
 //! - `engine` adds `pcgen-engine` `OnceLock<Engine>` singletons and synthetic
 //!   `engine_from_records*` constructors on top of `engine-core`.
 
+pub mod legacy_draft_ext;
+pub use legacy_draft_ext::{draft_with_classes, single_lane_frame, LegacyDraftExt};
+
 use pcgen_ir::{RawRecord, RawTag, SourceRef};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -336,10 +339,7 @@ mod engine_core_support {
                     break;
                 }
             }
-            frames.push(AdvancementFrame {
-                character_level,
-                lanes,
-            });
+            frames.push(AdvancementFrame::new(character_level, lanes));
         }
 
         CharacterDraft {

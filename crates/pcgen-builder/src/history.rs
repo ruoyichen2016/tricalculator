@@ -2,6 +2,7 @@
 
 use crate::error::BuilderError;
 use crate::repository::{sanitize_id, write_file_atomic, CharacterRepository, NativeSaveEnvelope};
+use crate::save_migration::upcast_envelope_bytes;
 use pcgen_engine_core::CharacterDraft;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -187,7 +188,7 @@ impl CharacterRepository {
         live: Option<&NativeSaveEnvelope>,
     ) -> Option<CharacterVersion> {
         let bytes = fs::read(path).ok()?;
-        let envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes).ok()?;
+        let (envelope, _) = upcast_envelope_bytes(&bytes).ok()?;
         let saved_at_unix = fs::metadata(path)
             .ok()
             .and_then(|meta| meta.modified().ok())
@@ -209,11 +210,7 @@ impl CharacterRepository {
 
     fn read_snapshot_envelope(path: &Path) -> Result<(Vec<u8>, NativeSaveEnvelope), BuilderError> {
         let bytes = fs::read(path)?;
-        let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes)?;
-        envelope
-            .character
-            .refresh_build_projection()
-            .map_err(BuilderError::DerivedUnavailable)?;
+        let (envelope, _) = upcast_envelope_bytes(&bytes)?;
         Ok((bytes, envelope))
     }
 

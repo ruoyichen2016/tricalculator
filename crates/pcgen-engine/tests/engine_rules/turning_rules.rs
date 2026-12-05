@@ -42,10 +42,7 @@ fn draft(class_levels: &[(&str, u32)]) -> CharacterDraft {
                 break;
             }
         }
-        frames.push(AdvancementFrame {
-            character_level,
-            lanes,
-        });
+        frames.push(AdvancementFrame::new(character_level, lanes));
     }
 
     CharacterDraft {

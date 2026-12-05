@@ -39,6 +39,12 @@ pub struct CampaignProfileFile {
     pub books_dir: String,
     #[serde(default)]
     pub base_campaign: Option<String>,
+    /// Optional default core tabletop [`pcgen_core::coords::LensId`] for this campaign profile.
+    #[serde(default)]
+    pub default_lens: Option<String>,
+    /// Optional relative directory containing core tabletop lens presets (`data/lenses`).
+    #[serde(default)]
+    pub lenses_dir: Option<String>,
 }
 
 fn default_ruleset() -> String {
@@ -137,6 +143,10 @@ pub struct BookManifestFile {
     pub stage: Option<RewriteStage>,
     #[serde(default = "default_ruleset")]
     pub ruleset: String,
+    /// Optional explicit sourcebook lift dialect (`"dnd30"`, `"dnd35"`, `"pf1"`).
+    /// When omitted, inferred deterministically from `edition`.
+    #[serde(default)]
+    pub dialect: Option<String>,
     #[serde(default)]
     pub includes: Vec<String>,
     #[serde(default)]

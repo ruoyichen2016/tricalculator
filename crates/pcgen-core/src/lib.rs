@@ -16,6 +16,7 @@ pub mod consumption_aura;
 pub mod consumption_mantle;
 pub mod coords;
 pub mod corruption_aura;
+pub mod decisions;
 pub mod dragon_aura;
 pub mod druid;
 pub mod encounter_ledger;
@@ -29,6 +30,7 @@ pub mod knight_tumble;
 pub mod loyal_death;
 pub mod lurk;
 pub mod magic_mantle;
+pub mod magic_track;
 pub mod mechanisms;
 pub mod movement;
 pub mod native_powers;
@@ -111,10 +113,10 @@ pub use psionics::{
 };
 pub use rational::{Rational, RationalError};
 pub use rules::{
-    normalize_size, size_at_least, size_at_most, size_rank, AlternateWeaponProfile,
-    BonusTypePolicy, CategoryCoverage, CompiledEntity, Contribution, Effect, EffectAction,
-    EffectPhase, EntityMetadata, Explanation, Modifier, ModifierOperation, Predicate, Provenance,
-    RuleCoverage, StackPolicyKind, TemporaryValue, SIZE_ORDER,
+    normalize_size, parse_stat_dag_bonus_type, size_at_least, size_at_most, size_rank,
+    AlternateWeaponProfile, BonusTypePolicy, CategoryCoverage, CompiledEntity, Contribution,
+    Effect, EffectAction, EffectPhase, EntityMetadata, Explanation, Modifier, ModifierOperation,
+    Predicate, Provenance, RuleCoverage, StackPolicyKind, TemporaryValue, SIZE_ORDER,
 };
 pub use shadow_magic::{MysteryDefinition, MysteryGrade, ShadowMagicClass};
 pub use tagclass::{

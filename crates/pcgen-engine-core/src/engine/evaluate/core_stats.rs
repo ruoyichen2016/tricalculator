@@ -1,6 +1,6 @@
 //! Early evaluation stages: effect pipeline, core stats, equipment defense, gestalt, and faith/spell buffs.
 
-use super::super::equipment_and_skills::equipment_totals;
+use super::super::equipment_and_skills::equipment_totals_with_topology;
 use super::super::stats::{effective_class_levels, size_modifier_from_rank};
 use super::super::validation::collect_divine_tracks;
 use super::super::Engine;
@@ -212,7 +212,7 @@ impl Engine {
                 self.resolve_equipment(draft, diags)
             });
         let (armor_bonus, shield_bonus, max_dex, armor_check_penalty) =
-            equipment_totals(&equipment);
+            equipment_totals_with_topology(&equipment, draft);
         let spirit_form = crate::play_queries::spirit_form::active(&draft.class_play);
         // Ordinary material armor/shields provide no incorporeal defense.
         // Native Shield is a force effect and retains its independent bonus.

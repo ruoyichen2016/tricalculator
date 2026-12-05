@@ -336,7 +336,7 @@ impl ConditionSuppressionMask {
 
 /// Declarative standing guard / prerequisite predicate evaluated live inside `StatDAG`.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum StandingGuard {
     #[default]
     Always,

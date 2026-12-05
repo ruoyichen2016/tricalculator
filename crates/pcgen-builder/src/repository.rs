@@ -1,6 +1,10 @@
 //! File-based native character repository with cross-process locking and atomic writes.
 
 use crate::error::BuilderError;
+use crate::save_migration::{
+    compute_minimal_extension_pins, load_and_verify_bytes, upcast_envelope_bytes, SaveLoadOutcome,
+};
+use pcgen_core::extensions::{ExtensionPackManifest, ExtensionPin};
 use pcgen_engine_core::CharacterDraft;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -14,7 +18,7 @@ static TEMP_SEQ: AtomicU64 = AtomicU64::new(1);
 const REPOSITORY_LOCK_FILE: &str = ".repository.lock";
 
 /// Current native save schema.
-pub const SAVE_SCHEMA: u32 = 2;
+pub const SAVE_SCHEMA: u32 = 3;
 /// Application version written into new envelopes.
 pub const APPLICATION_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -138,6 +142,10 @@ pub struct NativeSaveEnvelope {
     /// character was imported from a `.pcg`.
     #[serde(default)]
     pub pcc: Option<String>,
+    /// Minimal external extension pins required by symbols referenced on this
+    /// character (empty for pure tabletop builds even when extensions are mounted).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_extensions: Vec<ExtensionPin>,
     pub character: CharacterDraft,
 }
 
@@ -147,18 +155,29 @@ impl NativeSaveEnvelope {
         rules_fingerprint: impl Into<String>,
         data_ref: Option<String>,
     ) -> Self {
+        let required_extensions = character.required_extensions.clone();
         Self {
             schema: SAVE_SCHEMA,
             application_version: APPLICATION_VERSION.to_string(),
             rules_fingerprint: rules_fingerprint.into(),
             data_ref,
             pcc: None,
+            required_extensions,
             character,
         }
     }
 
     pub fn with_pcc(mut self, pcc: Option<String>) -> Self {
         self.pcc = pcc;
+        self
+    }
+
+    /// Recompute minimal [`ExtensionPin`]s strictly from external symbols
+    /// referenced by `self.character` against `mounted` manifests.
+    pub fn with_computed_extensions(mut self, mounted: &[ExtensionPackManifest]) -> Self {
+        let pins = compute_minimal_extension_pins(&self.character, mounted);
+        self.required_extensions = pins.clone();
+        self.character.required_extensions = pins;
         self
     }
 }
@@ -289,17 +308,7 @@ impl CharacterRepository {
             return Err(BuilderError::NotFound(id.to_string()));
         }
         let bytes = fs::read(path)?;
-        let mut envelope: NativeSaveEnvelope = serde_json::from_slice(&bytes)?;
-        if envelope.schema != SAVE_SCHEMA {
-            return Err(BuilderError::UnsupportedSchema {
-                found: envelope.schema,
-                max: SAVE_SCHEMA,
-            });
-        }
-        envelope
-            .character
-            .refresh_build_projection()
-            .map_err(BuilderError::DerivedUnavailable)?;
+        let (envelope, _) = upcast_envelope_bytes(&bytes)?;
         Ok(envelope)
     }
 
@@ -309,6 +318,39 @@ impl CharacterRepository {
             return Err(BuilderError::NotFound(id.to_string()));
         }
         self.with_shared_lock(|| self.load_unlocked(id))
+    }
+
+    /// Save `envelope` after computing minimal `required_extensions` strictly
+    /// from external symbols referenced by `envelope.character`.
+    pub fn save_with_extensions(
+        &self,
+        envelope: &NativeSaveEnvelope,
+        mounted: &[ExtensionPackManifest],
+    ) -> Result<NativeSaveEnvelope, BuilderError> {
+        let pinned = envelope.clone().with_computed_extensions(mounted);
+        self.save(&pinned)?;
+        Ok(pinned)
+    }
+
+    /// Load, upcast (`SAVE_SCHEMA 2 -> 3`), and verify extension pins against
+    /// `mounted` manifests without stripping character data on missing extensions.
+    pub fn load_with_extensions(
+        &self,
+        id: &str,
+        mounted: &[ExtensionPackManifest],
+    ) -> Result<SaveLoadOutcome, BuilderError> {
+        if self.live_path.is_none() && !self.root.exists() {
+            let _ = sanitize_id(id)?;
+            return Err(BuilderError::NotFound(id.to_string()));
+        }
+        self.with_shared_lock(|| {
+            let path = self.path_for(id)?;
+            if !path.exists() {
+                return Err(BuilderError::NotFound(id.to_string()));
+            }
+            let bytes = fs::read(path)?;
+            load_and_verify_bytes(&bytes, mounted)
+        })
     }
 
     pub fn list(&self) -> Result<Vec<CharacterSummary>, BuilderError> {
@@ -326,7 +368,7 @@ impl CharacterRepository {
                 let Ok(bytes) = fs::read(&path) else {
                     continue;
                 };
-                let Ok(envelope) = serde_json::from_slice::<NativeSaveEnvelope>(&bytes) else {
+                let Ok((envelope, _)) = upcast_envelope_bytes(&bytes) else {
                     continue;
                 };
                 summaries.push(summary(&envelope));

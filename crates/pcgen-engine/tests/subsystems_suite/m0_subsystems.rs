@@ -26,10 +26,7 @@ fn cloistered_cleric_and_thug_variant_overrides_apply_in_engine() {
         let mut lane = AdvancementLane::new(LaneId::primary(), "Cleric", lvl, 0, 0)
             .with_archetype("ua:variant:cloistered_cleric");
         lane.hit_points_gained = None;
-        cleric_frames.push(AdvancementFrame {
-            character_level: lvl,
-            lanes: vec![lane],
-        });
+        cleric_frames.push(AdvancementFrame::new(lvl, vec![lane]));
     }
     let cleric_draft = CharacterDraft {
         id: "cloistered".into(),
@@ -67,10 +64,7 @@ fn cloistered_cleric_and_thug_variant_overrides_apply_in_engine() {
         race_id: "Elf".into(),
         alignment: "CN".into(),
         stats: base_stats(10),
-        advancement: vec![AdvancementFrame {
-            character_level: 1,
-            lanes: vec![thug_lane],
-        }],
+        advancement: vec![AdvancementFrame::new(1, vec![thug_lane])],
         ..Default::default()
     };
     let thug_snap = engine.evaluate(&thug_draft);
@@ -407,10 +401,7 @@ fn substitution_level_override_hit_die_does_not_leak_across_levels() {
         stats: base_stats(10),
         advancement: vec![
             AdvancementFrame::single(1, "Fighter", 1, 10, 0),
-            AdvancementFrame {
-                character_level: 2,
-                lanes: vec![level2_sub_lane.clone()],
-            },
+            AdvancementFrame::new(2, vec![level2_sub_lane.clone()]),
         ],
         ..Default::default()
     };
@@ -426,10 +417,7 @@ fn substitution_level_override_hit_die_does_not_leak_across_levels() {
         stats: base_stats(10),
         advancement: vec![
             AdvancementFrame::single(1, "Fighter", 1, 6, 0),
-            AdvancementFrame {
-                character_level: 2,
-                lanes: vec![level2_sub_lane.clone()],
-            },
+            AdvancementFrame::new(2, vec![level2_sub_lane.clone()]),
         ],
         ..Default::default()
     };
@@ -449,14 +437,8 @@ fn substitution_level_override_hit_die_does_not_leak_across_levels() {
         alignment: "TN".into(),
         stats: base_stats(10),
         advancement: vec![
-            AdvancementFrame {
-                character_level: 1,
-                lanes: vec![level1_none],
-            },
-            AdvancementFrame {
-                character_level: 2,
-                lanes: vec![level2_sub_lane],
-            },
+            AdvancementFrame::new(1, vec![level1_none]),
+            AdvancementFrame::new(2, vec![level2_sub_lane]),
         ],
         ..Default::default()
     };
@@ -481,14 +463,8 @@ fn substitution_level_override_hit_die_does_not_leak_across_levels() {
         alignment: "TN".into(),
         stats: base_stats(10),
         advancement: vec![
-            AdvancementFrame {
-                character_level: 1,
-                lanes: vec![l1_arch],
-            },
-            AdvancementFrame {
-                character_level: 2,
-                lanes: vec![l2_arch_sub],
-            },
+            AdvancementFrame::new(1, vec![l1_arch]),
+            AdvancementFrame::new(2, vec![l2_arch_sub]),
         ],
         ..Default::default()
     };
@@ -513,14 +489,8 @@ fn substitution_level_override_hit_die_does_not_leak_across_levels() {
         alignment: "TN".into(),
         stats: base_stats(10),
         advancement: vec![
-            AdvancementFrame {
-                character_level: 1,
-                lanes: vec![l1_sub_only],
-            },
-            AdvancementFrame {
-                character_level: 2,
-                lanes: vec![l2_arch_only],
-            },
+            AdvancementFrame::new(1, vec![l1_sub_only]),
+            AdvancementFrame::new(2, vec![l2_arch_only]),
         ],
         ..Default::default()
     };

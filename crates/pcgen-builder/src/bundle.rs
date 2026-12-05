@@ -1,6 +1,7 @@
 //! Bundle validation, grouping, and fingerprint filtering helpers.
 
 use crate::repository::{NativeSaveEnvelope, APPLICATION_VERSION, SAVE_SCHEMA};
+use crate::save_migration::LEGACY_SAVE_SCHEMA;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -53,7 +54,7 @@ pub fn validate_bundle(characters: &[NativeSaveEnvelope]) -> BundleReport {
     let mut report = BundleReport::default();
     for envelope in characters {
         let id = envelope.character.id.clone();
-        if envelope.schema != SAVE_SCHEMA {
+        if !(LEGACY_SAVE_SCHEMA..=SAVE_SCHEMA).contains(&envelope.schema) {
             report.unsupported.push(id.clone());
         }
         if envelope.application_version != APPLICATION_VERSION {

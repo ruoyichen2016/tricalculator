@@ -888,6 +888,108 @@ pub enum StackPolicyKind {
     Lowest,
 }
 
+impl BonusTypePolicy {
+    /// Resolve canonical stacking policy for a v8 [`crate::stat_dag::BonusType`],
+    /// including 3-way Natural Armor (`Base` = Highest, `Increase` = Sum, `Enhancement` = Highest)
+    /// and `Trait` (Highest).
+    pub fn for_stat_dag_bonus(bonus_type: crate::stat_dag::BonusType) -> Self {
+        let positive = if bonus_type.stacks_positives() {
+            StackPolicyKind::Sum
+        } else {
+            StackPolicyKind::Highest
+        };
+        let name = match bonus_type {
+            crate::stat_dag::BonusType::Untyped => "untyped",
+            crate::stat_dag::BonusType::Alchemical => "alchemical",
+            crate::stat_dag::BonusType::Armor => "armor",
+            crate::stat_dag::BonusType::Circumstance => "circumstance",
+            crate::stat_dag::BonusType::Competence => "competence",
+            crate::stat_dag::BonusType::Deflection => "deflection",
+            crate::stat_dag::BonusType::Dodge => "dodge",
+            crate::stat_dag::BonusType::Enhancement => "enhancement",
+            crate::stat_dag::BonusType::Inherent => "inherent",
+            crate::stat_dag::BonusType::Insight => "insight",
+            crate::stat_dag::BonusType::Luck => "luck",
+            crate::stat_dag::BonusType::Morale => "morale",
+            crate::stat_dag::BonusType::NaturalArmorBase => "natural_armor_base",
+            crate::stat_dag::BonusType::NaturalArmorIncrease => "natural_armor_increase",
+            crate::stat_dag::BonusType::NaturalArmorEnhancement => "natural_armor_enhancement",
+            crate::stat_dag::BonusType::Profane => "profane",
+            crate::stat_dag::BonusType::Racial => "racial",
+            crate::stat_dag::BonusType::Resistance => "resistance",
+            crate::stat_dag::BonusType::Sacred => "sacred",
+            crate::stat_dag::BonusType::Shield => "shield",
+            crate::stat_dag::BonusType::Size => "size",
+            crate::stat_dag::BonusType::Trait => "trait",
+            crate::stat_dag::BonusType::Penalty => "penalty",
+        };
+        Self {
+            name: name.to_string(),
+            positive,
+            negative: StackPolicyKind::Sum,
+        }
+    }
+}
+
+/// Normalize a legacy bonus-type label and optional `stack_key` into a canonical
+/// [`crate::stat_dag::BonusType`], preserving 3-way Natural Armor and `Trait`.
+pub fn parse_stat_dag_bonus_type(
+    bonus_type: Option<&str>,
+    stack_key: Option<&str>,
+) -> crate::stat_dag::BonusType {
+    use crate::stat_dag::BonusType;
+    let raw = bonus_type.unwrap_or("").trim().to_ascii_lowercase();
+    let compact = raw.replace([' ', '_', '-'], "");
+    let is_stack = stack_key.is_some_and(|key| key.eq_ignore_ascii_case("stack"))
+        || raw.ends_with(".stack")
+        || compact.ends_with(".stack")
+        || compact == "naturalarmorstack"
+        || compact == "naturalstack";
+    let base = compact
+        .trim_end_matches(".replace")
+        .trim_end_matches(".stack");
+
+    if base.is_empty() || base == "untyped" || base == "type" {
+        return BonusType::Untyped;
+    }
+    if base == "naturalarmorenhancement"
+        || base == "naturalarmor.enhancement"
+        || base == "enhancementnaturalarmor"
+        || (base.contains("natural") && base.contains("enhancement"))
+    {
+        return BonusType::NaturalArmorEnhancement;
+    }
+    if base == "naturalarmorincrease" || ((base == "natural" || base == "naturalarmor") && is_stack)
+    {
+        return BonusType::NaturalArmorIncrease;
+    }
+    if base == "natural" || base == "naturalarmor" || base == "naturalarmorbase" {
+        return BonusType::NaturalArmorBase;
+    }
+    match base {
+        "alchemical" => BonusType::Alchemical,
+        "armor" => BonusType::Armor,
+        "circumstance" => BonusType::Circumstance,
+        "competence" => BonusType::Competence,
+        "deflection" => BonusType::Deflection,
+        "dodge" => BonusType::Dodge,
+        "enhancement" => BonusType::Enhancement,
+        "inherent" => BonusType::Inherent,
+        "insight" => BonusType::Insight,
+        "luck" => BonusType::Luck,
+        "morale" => BonusType::Morale,
+        "profane" => BonusType::Profane,
+        "racial" => BonusType::Racial,
+        "resistance" => BonusType::Resistance,
+        "sacred" => BonusType::Sacred,
+        "shield" => BonusType::Shield,
+        "size" => BonusType::Size,
+        "trait" => BonusType::Trait,
+        "penalty" => BonusType::Penalty,
+        _ => BonusType::Untyped,
+    }
+}
+
 /// Alternate weapon profile used by double weapons (`ALTCRIT*`, `ALTDAMAGE`,
 /// `ALTTYPE`, `ALTEQMOD`, `BASEQTY`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1371,6 +1473,92 @@ pub struct DamageReduction {
     pub condition: Option<Predicate>,
 }
 
+impl DamageReduction {
+    /// Parse this DR entry (`"<amount>/<bypass>"`) into an optional numeric amount
+    /// and a coordinate-free [`crate::abstract_values::BypassFormula`].
+    pub fn to_bypass_formula(&self) -> (Option<i32>, crate::abstract_values::BypassFormula) {
+        use crate::abstract_values::BypassFormula;
+        let Some((amount_raw, bypass_raw)) = self.value.split_once('/') else {
+            return (self.value.trim().parse().ok(), BypassFormula::Untyped);
+        };
+        let amount = amount_raw.trim().parse().ok();
+        let trimmed = bypass_raw.trim();
+        if is_untyped_dr_token(trimmed) {
+            return (amount, BypassFormula::Untyped);
+        }
+        let or_clauses = split_dr_keyword_ci(trimmed, "or");
+        let parsed: Vec<BypassFormula> = or_clauses.into_iter().map(parse_dr_conjunction).collect();
+        let formula = match parsed.len() {
+            0 => BypassFormula::Untyped,
+            1 => parsed.into_iter().next().unwrap_or(BypassFormula::Untyped),
+            _ => BypassFormula::Any(parsed),
+        };
+        (amount, formula)
+    }
+}
+
+fn is_untyped_dr_token(token: &str) -> bool {
+    let trimmed = token.trim();
+    trimmed.is_empty()
+        || trimmed == "-"
+        || trimmed == "—"
+        || trimmed == "–"
+        || trimmed.eq_ignore_ascii_case("none")
+}
+
+fn split_dr_keyword_ci<'a>(text: &'a str, keyword: &str) -> Vec<&'a str> {
+    let lower = text.to_ascii_lowercase();
+    let needle = format!(" {keyword} ");
+    let mut parts = Vec::new();
+    let mut start = 0usize;
+    while let Some(offset) = lower[start..].find(&needle) {
+        let split_at = start + offset;
+        let segment = text[start..split_at].trim().trim_end_matches(',').trim();
+        if !segment.is_empty() {
+            parts.push(segment);
+        }
+        start = split_at + needle.len();
+    }
+    let tail = text[start..].trim().trim_start_matches(',').trim();
+    if !tail.is_empty() {
+        parts.push(tail);
+    }
+    parts
+}
+
+fn parse_dr_conjunction(clause: &str) -> crate::abstract_values::BypassFormula {
+    use crate::abstract_values::BypassFormula;
+    let mut atoms = Vec::new();
+    for part in split_dr_keyword_ci(clause, "and") {
+        for sub in part.split(',') {
+            let trimmed = sub.trim();
+            if !trimmed.is_empty() {
+                atoms.push(normalize_dr_atom(trimmed));
+            }
+        }
+    }
+    match atoms.len() {
+        0 => BypassFormula::Untyped,
+        1 => atoms.into_iter().next().unwrap_or(BypassFormula::Untyped),
+        _ => BypassFormula::All(atoms),
+    }
+}
+
+fn normalize_dr_atom(raw: &str) -> crate::abstract_values::BypassFormula {
+    use crate::abstract_values::BypassFormula;
+    if is_untyped_dr_token(raw) {
+        return BypassFormula::Untyped;
+    }
+    let lower = raw.trim().to_ascii_lowercase();
+    let normalized = match lower.as_str() {
+        "law" => "lawful".to_string(),
+        "chaos" => "chaotic".to_string(),
+        "cold iron" => "cold_iron".to_string(),
+        other => other.split_whitespace().collect::<Vec<_>>().join("_"),
+    };
+    BypassFormula::atom(normalized)
+}
+
 /// UI metadata for a `TEMPVALUE` range associated with a temporary effect.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TemporaryValue {
@@ -1661,4 +1849,82 @@ pub fn size_at_least(size: &str, minimum: &str) -> bool {
 /// True if `size` is at most `maximum` in the canonical size order.
 pub fn size_at_most(size: &str, maximum: &str) -> bool {
     size_rank(size) <= size_rank(maximum)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::abstract_values::BypassFormula;
+    use crate::stat_dag::BonusType;
+
+    #[test]
+    fn parse_stat_dag_bonus_type_handles_natural_armor_replace_and_stack_suffixes() {
+        assert_eq!(
+            parse_stat_dag_bonus_type(Some("NaturalArmor.REPLACE"), None),
+            BonusType::NaturalArmorBase
+        );
+        assert_eq!(
+            parse_stat_dag_bonus_type(Some("Natural.REPLACE"), None),
+            BonusType::NaturalArmorBase
+        );
+        assert_eq!(
+            parse_stat_dag_bonus_type(Some("Natural.STACK"), None),
+            BonusType::NaturalArmorIncrease
+        );
+        assert_eq!(
+            parse_stat_dag_bonus_type(Some("NaturalArmor.STACK"), None),
+            BonusType::NaturalArmorIncrease
+        );
+        assert_eq!(
+            parse_stat_dag_bonus_type(Some("NaturalArmor"), Some("stack")),
+            BonusType::NaturalArmorIncrease
+        );
+        assert_eq!(
+            parse_stat_dag_bonus_type(Some("NaturalArmor.Enhancement"), None),
+            BonusType::NaturalArmorEnhancement
+        );
+        assert_eq!(
+            parse_stat_dag_bonus_type(Some("Trait"), None),
+            BonusType::Trait
+        );
+    }
+
+    #[test]
+    fn damage_reduction_to_bypass_formula_matches_lift_grades_normalization() {
+        let em_dash = DamageReduction {
+            value: "1/—".to_string(),
+            condition: None,
+        };
+        assert_eq!(
+            em_dash.to_bypass_formula(),
+            (Some(1), BypassFormula::Untyped)
+        );
+
+        let en_dash = DamageReduction {
+            value: "2/–".to_string(),
+            condition: None,
+        };
+        assert_eq!(
+            en_dash.to_bypass_formula(),
+            (Some(2), BypassFormula::Untyped)
+        );
+
+        let comma_law = DamageReduction {
+            value: "10/cold iron, law or chaos".to_string(),
+            condition: None,
+        };
+        assert_eq!(
+            comma_law.to_bypass_formula(),
+            (
+                Some(10),
+                BypassFormula::Any(vec![
+                    BypassFormula::All(vec![
+                        BypassFormula::atom("cold_iron"),
+                        BypassFormula::atom("lawful"),
+                    ]),
+                    BypassFormula::atom("chaotic"),
+                ]),
+            )
+        );
+    }
 }

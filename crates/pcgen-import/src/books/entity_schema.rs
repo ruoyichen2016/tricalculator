@@ -239,6 +239,9 @@ pub struct TomlClassFeature {
     pub execution: CoverageState,
     #[serde(default)]
     pub note: String,
+    /// Optional UI series continuity group attached to the lifted `SlotNode`.
+    #[serde(default)]
+    pub slot_tree_group: Option<String>,
 }
 
 fn default_recorded_state() -> CoverageState {
@@ -306,6 +309,9 @@ pub struct TomlClass {
     pub page: Option<u32>,
     #[serde(default)]
     pub supersedes: Vec<String>,
+    /// Optional explicit favored-class family ID (defaults to normalized class ID).
+    #[serde(default)]
+    pub class_family: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

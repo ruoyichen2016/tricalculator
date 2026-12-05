@@ -172,10 +172,13 @@ impl AdvancementLane {
 }
 
 /// One character level, containing one or more parallel lanes.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AdvancementFrame {
     pub character_level: u32,
     pub lanes: Vec<AdvancementLane>,
+    /// Optional per-frame rules lens (`FrameLens[t]`) for mixed-edition advancement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame_lens: Option<crate::rule_lens::FrameLens>,
 }
 
 impl AdvancementFrame {
@@ -183,6 +186,23 @@ impl AdvancementFrame {
         Self {
             character_level,
             lanes,
+            frame_lens: None,
+        }
+    }
+
+    pub fn with_frame_lens(mut self, frame_lens: crate::rule_lens::FrameLens) -> Self {
+        self.frame_lens = Some(frame_lens);
+        self
+    }
+
+    /// Resolve this frame's effective [`crate::rule_lens::FrameLens`], falling back to `campaign_default`.
+    pub const fn effective_frame_lens(
+        &self,
+        campaign_default: crate::rule_lens::FrameLens,
+    ) -> crate::rule_lens::FrameLens {
+        match self.frame_lens {
+            Some(lens) => lens,
+            None => campaign_default,
         }
     }
 

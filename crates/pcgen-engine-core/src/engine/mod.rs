@@ -14,6 +14,11 @@ mod validation;
 #[cfg(test)]
 mod tests;
 
+pub use equipment_and_skills::{
+    build_equipment_topology, build_equipment_topology_with_speed, evaluate_equipment_topology,
+    skill_name_to_facet_and_subtrack,
+};
+pub use evaluate::{collect_active_amplifiers, natural_armor_breakdown};
 pub use stats::lane_summary;
 #[allow(unused_imports)]
 pub use stats::stat_modifier;

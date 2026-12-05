@@ -2,12 +2,22 @@
 
 use super::compile::CompileContext;
 use super::entity_schema::TomlClass;
+use super::lift::skills::SourceDialect;
+use super::lift::{lift_class, LiftedClass};
 use super::manifest_schema::BookManifestFile;
 use super::supersede::{format_citation, record_provenance, SupersessionRequest};
 use crate::error::ImportError;
 use crate::native::power_name;
+use pcgen_core::abstract_values::{BabGrade, SaveGrade};
 use pcgen_core::build::FeatureCoverage;
+use pcgen_core::coords::SlotPath;
 use pcgen_core::magic::{ClassMagic, FeatureLevel};
+use pcgen_core::magic_track::MagicTrackIR;
+use pcgen_core::slot_algebra::{
+    ancestor_paths, AttrValue, ChassisSpec, DecisionSlotSpec, DomainQuery, FeatureGrant,
+    MagicPowerSource, MagicTrackSpec, PrepModel, RebindCadence, SaveGrades, ScalingTrackGrant,
+    SlotNode, SlotPayload, SlotTree,
+};
 use pcgen_core::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -430,6 +440,24 @@ fn lower_single_class(
     );
 
     entity.metadata.class_magic = Some(magic);
+    let dialect = book
+        .dialect
+        .as_deref()
+        .map(SourceDialect::from_edition_str)
+        .unwrap_or_else(|| SourceDialect::from_edition_str(&book.edition));
+    let lifted = lift_class(dialect, cls)?;
+    let (slot_tree, magic_track_ir) =
+        build_lifted_class_kernel(&resolved.effective_id, cls, &lifted)?;
+    pack.lifted_class_skills.insert(
+        resolved.effective_id.clone(),
+        lifted.chassis.class_skills.mask,
+    );
+    pack.slot_trees
+        .insert(resolved.effective_id.clone(), slot_tree);
+    if let Some(track_ir) = magic_track_ir {
+        pack.magic_tracks
+            .insert(resolved.effective_id.clone(), track_ir);
+    }
     pack.progressions.insert(
         resolved.effective_id.clone(),
         ClassProgression::from_class(&class),
@@ -438,6 +466,233 @@ fn lower_single_class(
     pack.classes.insert(resolved.effective_id, class);
     pack.entities.push(entity);
     Ok(true)
+}
+
+fn ensure_slot_ancestors(tree: &mut SlotTree, path: &SlotPath) -> Result<(), ImportError> {
+    for anc in ancestor_paths(path) {
+        if tree.get(&anc).is_none() {
+            let container = SlotNode::new(
+                anc.clone(),
+                1,
+                SlotPayload::Container {
+                    attrs: BTreeMap::new(),
+                },
+            );
+            tree.insert_node(container).map_err(|err| {
+                ImportError::validation(format!("failed inserting slot container '{}': {err}", anc))
+            })?;
+        }
+    }
+    Ok(())
+}
+
+fn allocate_unique_slot_path(tree: &SlotTree, base: &str) -> SlotPath {
+    let candidate = SlotPath::new(base);
+    if tree.get(&candidate).is_none() {
+        return candidate;
+    }
+    let mut suffix = 2u32;
+    loop {
+        let next = SlotPath::new(format!("{base}_{suffix}"));
+        if tree.get(&next).is_none() {
+            return next;
+        }
+        suffix = suffix.saturating_add(1);
+    }
+}
+
+fn map_magic_power_source(power: SpellPowerType) -> MagicPowerSource {
+    match power {
+        SpellPowerType::Arcane | SpellPowerType::Unknown => MagicPowerSource::Arcane,
+        SpellPowerType::Divine => MagicPowerSource::Divine,
+        SpellPowerType::Psionic => MagicPowerSource::Psionic,
+    }
+}
+
+fn map_prep_model(mode: CastingType) -> PrepModel {
+    match mode {
+        CastingType::Prepared | CastingType::Unknown => PrepModel::SlotPrepared,
+        CastingType::Spontaneous | CastingType::Innate => PrepModel::SpontaneousKnown,
+    }
+}
+
+fn insert_lifted_bonus_feat_slots(
+    tree: &mut SlotTree,
+    effective_id: &str,
+    class_slug: &str,
+    cls: &TomlClass,
+) -> Result<(), ImportError> {
+    for track in &cls.bonus_feat_tracks {
+        let track_slug = super::lift::delta_splitter::slugify(&track.id);
+        let base_path = format!("features.{class_slug}.bonus_feats.{track_slug}");
+        let path = allocate_unique_slot_path(tree, &base_path);
+        ensure_slot_ancestors(tree, &path)?;
+        let unlock_level = track.levels.iter().copied().min().unwrap_or(1).max(1);
+        let domain_query = if !track.allowed_feats.is_empty() {
+            DomainQuery::ExplicitSet {
+                options: track.allowed_feats.iter().cloned().collect(),
+            }
+        } else {
+            DomainQuery::EntityTagQuery {
+                category: "FEAT".to_string(),
+                required_tags: track.allowed_types.iter().cloned().collect(),
+                excluded_tags: BTreeSet::new(),
+            }
+        };
+        let slot_spec = DecisionSlotSpec {
+            rebind: RebindCadence::BuildPermanent,
+            domain_query,
+            distinct_from: BTreeSet::new(),
+            allow_unbound_noop: false,
+            daily_choice_lock: false,
+            concurrency_group: None,
+        };
+        tree.insert_node(SlotNode::new(
+            path,
+            unlock_level,
+            SlotPayload::DecisionSlot(slot_spec),
+        ))
+        .map_err(|err| {
+            ImportError::validation(format!(
+                "class '{effective_id}': failed inserting lifted bonus feat slot: {err}"
+            ))
+        })?;
+    }
+    Ok(())
+}
+
+fn insert_lifted_magic_track(
+    tree: &mut SlotTree,
+    effective_id: &str,
+    class_slug: &str,
+    cls: &TomlClass,
+) -> Result<Option<MagicTrackIR>, ImportError> {
+    let Some(casting) = &cls.casting else {
+        return Ok(None);
+    };
+    let max_spell_level = casting
+        .slots
+        .iter()
+        .filter_map(|row| row.slots.len().checked_sub(1))
+        .max()
+        .unwrap_or(0) as u32;
+    let spec = MagicTrackSpec::new(
+        class_slug.to_string(),
+        map_magic_power_source(casting.power),
+        map_prep_model(casting.mode),
+        casting.ability.clone(),
+        effective_id.to_string(),
+        max_spell_level,
+    );
+    let unlock_level = casting
+        .slots
+        .iter()
+        .map(|row| row.level)
+        .min()
+        .unwrap_or(1)
+        .max(1);
+    let magic_path = allocate_unique_slot_path(tree, &format!("features.{class_slug}.magic"));
+    ensure_slot_ancestors(tree, &magic_path)?;
+    let ir = MagicTrackIR::from_spec(magic_path.clone(), &spec);
+    tree.insert_node(SlotNode::new(
+        magic_path,
+        unlock_level,
+        SlotPayload::MagicTrack(spec),
+    ))
+    .map_err(|err| {
+        ImportError::validation(format!(
+            "class '{effective_id}': failed inserting lifted MagicTrack: {err}"
+        ))
+    })?;
+    Ok(Some(ir))
+}
+
+fn build_lifted_class_kernel(
+    effective_id: &str,
+    cls: &TomlClass,
+    lifted: &LiftedClass,
+) -> Result<(SlotTree, Option<MagicTrackIR>), ImportError> {
+    let chassis = ChassisSpec::new(
+        lifted.chassis.container_kind,
+        lifted.chassis.hit_die,
+        lifted.chassis.bab_grade.unwrap_or(BabGrade::Poor),
+        SaveGrades::new(
+            lifted.chassis.fortitude.unwrap_or(SaveGrade::Poor),
+            lifted.chassis.reflex.unwrap_or(SaveGrade::Poor),
+            lifted.chassis.will.unwrap_or(SaveGrade::Poor),
+        ),
+        lifted.chassis.skill_points_per_level,
+        lifted.chassis.class_skills.mask,
+    );
+    let mut tree = SlotTree::new(effective_id, chassis);
+    let class_slug = super::lift::delta_splitter::slugify(effective_id);
+
+    let mut group_by_level_name: BTreeMap<(u32, &str), &str> = BTreeMap::new();
+    for feat in &cls.features {
+        if let Some(group) = feat.slot_tree_group.as_deref() {
+            group_by_level_name.insert((feat.level, feat.name.as_str()), group);
+        }
+    }
+
+    for milestone in &lifted.feature_milestones {
+        let base_path = format!(
+            "features.{class_slug}.L{}.{}",
+            milestone.level,
+            super::lift::delta_splitter::slugify(&milestone.name)
+        );
+        let path = allocate_unique_slot_path(&tree, &base_path);
+        ensure_slot_ancestors(&mut tree, &path)?;
+        let mut grant = FeatureGrant::new(
+            super::lift::delta_splitter::slugify(&milestone.name),
+            milestone.name.clone(),
+        );
+        if let Some(anchor) = &milestone.anchor {
+            grant
+                .attrs
+                .insert("anchor".to_string(), AttrValue::text(anchor.clone()));
+        }
+        let mut node = SlotNode::new(
+            path,
+            milestone.level.max(1),
+            SlotPayload::FeatureGrant(grant),
+        );
+        if let Some(group) = group_by_level_name.get(&(milestone.level, milestone.name.as_str())) {
+            node = node.with_ui_series_group(*group);
+        }
+        tree.insert_node(node).map_err(|err| {
+            ImportError::validation(format!(
+                "class '{effective_id}': failed inserting lifted feature node: {err}"
+            ))
+        })?;
+    }
+
+    insert_lifted_bonus_feat_slots(&mut tree, effective_id, &class_slug, cls)?;
+    let magic_track_ir = insert_lifted_magic_track(&mut tree, effective_id, &class_slug, cls)?;
+
+    for track_id in &lifted.scaling_tracks {
+        let track_slug = super::lift::delta_splitter::slugify(track_id.as_str());
+        let path =
+            allocate_unique_slot_path(&tree, &format!("features.{class_slug}.tracks.{track_slug}"));
+        ensure_slot_ancestors(&mut tree, &path)?;
+        let grant = ScalingTrackGrant::new(track_id.clone(), Rational::ONE, Rational::ZERO);
+        tree.insert_node(SlotNode::new(
+            path,
+            1,
+            SlotPayload::ScalingTrackGrant(grant),
+        ))
+        .map_err(|err| {
+            ImportError::validation(format!(
+                "class '{effective_id}': failed inserting lifted ScalingTrackGrant: {err}"
+            ))
+        })?;
+    }
+
+    tree.validate().map_err(|err| {
+        ImportError::validation(format!(
+            "class '{effective_id}': lifted SlotTree validation failed: {err}"
+        ))
+    })?;
+    Ok((tree, magic_track_ir))
 }
 
 pub(super) fn lower_classes(

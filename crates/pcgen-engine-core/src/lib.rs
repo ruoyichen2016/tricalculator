@@ -24,6 +24,7 @@ pub mod play_queries;
 pub mod pools;
 pub mod progression;
 pub mod snapshot;
+pub mod subordinate_eval;
 pub mod variables;
 pub mod wield_eval;
 

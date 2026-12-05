@@ -11,6 +11,7 @@ mod error;
 mod history;
 pub mod point_buy;
 mod repository;
+pub mod save_migration;
 
 pub use bundle::{
     filter_by_fingerprint, group_by_fingerprint, validate_bundle, validate_bundle_fingerprint,
@@ -26,4 +27,9 @@ pub use history::{CharacterVersion, VersionSummary};
 pub use repository::{
     sanitize_id, summary, CharacterRepository, CharacterSummary, NativeSaveEnvelope,
     APPLICATION_VERSION, SAVE_SCHEMA,
+};
+pub use save_migration::{
+    collect_referenced_external_symbols, compute_minimal_extension_pins,
+    evaluate_extension_quarantine, load_and_verify_bytes, upcast_envelope_bytes, AuditNotice,
+    Diagnostic, DomainQuarantineStatus, SaveLoadOutcome, LEGACY_SAVE_SCHEMA,
 };

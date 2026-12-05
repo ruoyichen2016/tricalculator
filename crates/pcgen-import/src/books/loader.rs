@@ -366,6 +366,16 @@ fn compile_campaign_profile_source(
         active_books,
         summaries,
     )?;
+    if let Some(dir) = &profile.lenses_dir {
+        let loaded = super::presets::load_core_lenses_dir(&resolve_rel(entry_toml, dir))?;
+        for (lens_id, preset) in loaded {
+            pack.skill_cuts.insert(preset.cut.id.clone(), preset.cut);
+            pack.rule_lenses.insert(lens_id, preset.lens);
+        }
+    }
+    if let Some(lens_id) = &profile.default_lens {
+        pack.default_lens_id = Some(pcgen_core::coords::LensId::new(lens_id.clone()));
+    }
 
     pack.header.sources.push(entry_toml.display().to_string());
     Ok(pack)

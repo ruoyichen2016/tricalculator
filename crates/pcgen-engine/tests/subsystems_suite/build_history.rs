@@ -268,13 +268,13 @@ fn gestalt_npc_dual_prestige_generates_npc_tag_and_preserves_evaluation() {
     };
     // 5 levels of Warmage on lane a and lane b
     for lvl in 1..=5 {
-        d.advancement.push(AdvancementFrame {
-            character_level: lvl,
-            lanes: vec![
+        d.advancement.push(AdvancementFrame::new(
+            lvl,
+            vec![
                 AdvancementLane::new("a", "Warmage", lvl, 6, 0),
                 AdvancementLane::new("b", "Warmage", lvl, 6, 0),
             ],
-        });
+        ));
     }
     // Level 6: dual prestige classes: Rainbow Servant and Sacred Exorcist!
     // Also simultaneously advancing Warmage casting track on both lanes.
@@ -283,10 +283,8 @@ fn gestalt_npc_dual_prestige_generates_npc_tag_and_preserves_evaluation() {
     let mut lane_b = AdvancementLane::new("b", "Sacred Exorcist", 1, 8, 0);
     lane_b.advances.push("Warmage".into());
 
-    d.advancement.push(AdvancementFrame {
-        character_level: 6,
-        lanes: vec![lane_a, lane_b],
-    });
+    d.advancement
+        .push(AdvancementFrame::new(6, vec![lane_a, lane_b]));
     d.build_history = Some(BuildHistory {
         initial_stats: d.stats.clone(),
         initial_alignment: "LG".into(),
@@ -661,13 +659,13 @@ fn skill_point_budget_audit_covers_normal_human_int_gestalt_cross_class_and_inco
         race_id: "Dwarf".into(),
         alignment: "LG".into(),
         stats: flat_stats(10),
-        advancement: vec![AdvancementFrame {
-            character_level: 1,
-            lanes: vec![
+        advancement: vec![AdvancementFrame::new(
+            1,
+            vec![
                 AdvancementLane::new("a", "Fighter", 1, 10, 0),
                 AdvancementLane::new("b", "Rogue", 1, 6, 0),
             ],
-        }],
+        )],
         build_history: Some(BuildHistory {
             initial_stats: flat_stats(10),
             initial_alignment: "LG".into(),

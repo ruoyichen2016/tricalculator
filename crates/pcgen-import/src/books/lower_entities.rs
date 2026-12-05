@@ -2,6 +2,8 @@
 
 use super::compile::CompileContext;
 use super::entity_schema::TomlFeat;
+use super::lift::lift_race;
+use super::lift::skills::SourceDialect;
 use super::manifest_schema::BookManifestFile;
 use super::supersede::{
     format_citation, record_provenance, SupersessionOutcome, SupersessionRequest,
@@ -73,6 +75,11 @@ pub(super) fn lower_races(
     book: &BookManifestFile,
     badge: &str,
 ) -> Result<usize, ImportError> {
+    let dialect = book
+        .dialect
+        .as_deref()
+        .map(SourceDialect::from_edition_str)
+        .unwrap_or_else(|| SourceDialect::from_edition_str(&book.edition));
     let mut count = 0usize;
     for race in &book.races {
         let playability = resolve_race_playability(race)?;
@@ -185,6 +192,16 @@ pub(super) fn lower_races(
             entity
                 .facts
                 .insert("BonusFirstLevelFeat".into(), "1".into());
+        }
+        let lifted_race = lift_race(dialect, race)?;
+        if !lifted_race.damage_reduction.is_empty() {
+            let entries: Vec<(i32, pcgen_core::abstract_values::BypassFormula)> = lifted_race
+                .damage_reduction
+                .into_iter()
+                .map(|dr| (dr.amount as i32, dr.bypass))
+                .collect();
+            pack.lifted_race_dr
+                .insert(resolved.effective_id.clone(), entries);
         }
         record_provenance(pack, "race", &resolved.effective_id, &book.id, citation);
         pack.races.insert(resolved.effective_id, def);

@@ -2,9 +2,17 @@
 //! variants), [`rules_fingerprint`], and [`BuildProvenance`].
 
 use super::hasher::{canonical_enum, canonical_struct, CanonicalHash, FingerprintHasher};
+use crate::abstract_values::BypassFormula;
 use crate::class_grant::{ClassGrant, GrantMode};
+use crate::coords::{CutId, LensId};
 use crate::domain::{AttackProgression, BonusFeatTrack, ClassDefinition, ClassProgression};
+use crate::extensions::ExtensionPackManifest;
+use crate::facet_mask::{CutSpec, FacetMask};
+use crate::magic_track::MagicTrackIR;
+use crate::pack::CompiledRulePack;
+use crate::rule_lens::RuleLens;
 use crate::rules::{CompiledEntity, ExchangeLevel};
+use crate::slot_algebra::SlotTree;
 use crate::variants::VariantDefinition;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -181,6 +189,50 @@ pub fn rules_fingerprint(input: &RuleFingerprintInput<'_>) -> String {
 
     hasher.write_named_field("typed", input.typed_digest);
     hasher.finish()
+}
+
+/// Borrowed inputs for exhaustively fingerprinting the v8 abstract-value kernel
+/// layer carried on [`CompiledRulePack`].
+pub struct RulePackKernelFingerprintInput<'a> {
+    pub slot_trees: &'a BTreeMap<String, SlotTree>,
+    pub rule_lenses: &'a BTreeMap<LensId, RuleLens>,
+    pub skill_cuts: &'a BTreeMap<CutId, CutSpec>,
+    pub magic_tracks: &'a BTreeMap<String, MagicTrackIR>,
+    pub lifted_class_skills: &'a BTreeMap<String, FacetMask>,
+    pub lifted_race_dr: &'a BTreeMap<String, Vec<(i32, BypassFormula)>>,
+    pub default_lens_id: Option<&'a LensId>,
+    pub mounted_extensions: &'a [ExtensionPackManifest],
+}
+
+/// Deterministic, `Debug`-free canonical fingerprint of the v8 abstract-value
+/// kernel tables (`SlotTree`s, `RuleLens`es, `CutSpec`s, `MagicTrackIR`s, lifted
+/// class skills, lifted race DR, default lens, and mounted extensions).
+pub fn rules_kernel_fingerprint(input: &RulePackKernelFingerprintInput<'_>) -> String {
+    let mut hasher = FingerprintHasher::new();
+    hasher.write_tag("pcgen-rust/rules-kernel/abstract-u");
+    hasher.write_named_field("slot_trees", input.slot_trees);
+    hasher.write_named_field("rule_lenses", input.rule_lenses);
+    hasher.write_named_field("skill_cuts", input.skill_cuts);
+    hasher.write_named_field("magic_tracks", input.magic_tracks);
+    hasher.write_named_field("lifted_class_skills", input.lifted_class_skills);
+    hasher.write_named_field("lifted_race_dr", input.lifted_race_dr);
+    hasher.write_named_field("default_lens_id", &input.default_lens_id);
+    hasher.write_named_field("mounted_extensions", &input.mounted_extensions);
+    hasher.finish()
+}
+
+/// Deterministic fingerprint of a [`CompiledRulePack`]'s v8 abstract-value kernel layer.
+pub fn compiled_pack_kernel_fingerprint(pack: &CompiledRulePack) -> String {
+    rules_kernel_fingerprint(&RulePackKernelFingerprintInput {
+        slot_trees: &pack.slot_trees,
+        rule_lenses: &pack.rule_lenses,
+        skill_cuts: &pack.skill_cuts,
+        magic_tracks: &pack.magic_tracks,
+        lifted_class_skills: &pack.lifted_class_skills,
+        lifted_race_dr: &pack.lifted_race_dr,
+        default_lens_id: pack.default_lens_id.as_ref(),
+        mounted_extensions: &pack.mounted_extensions,
+    })
 }
 
 /// Human-readable build provenance attached to snapshots and reports.

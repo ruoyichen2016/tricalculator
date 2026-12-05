@@ -15,6 +15,8 @@ pub(crate) use pcgen_engine_core::bonuses;
 pub mod class_play;
 pub mod class_resources;
 mod combat;
+// TEMPORARY P2A/P2B slice-migration bridge — scheduled for deletion in W12.
+pub(crate) mod compat_lens;
 pub mod engine;
 pub mod execution;
 pub mod magic;

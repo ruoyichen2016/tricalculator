@@ -52,10 +52,7 @@ fn multiclass_draft(class_levels: &[(&str, u32)]) -> CharacterDraft {
                 break;
             }
         }
-        frames.push(AdvancementFrame {
-            character_level,
-            lanes,
-        });
+        frames.push(AdvancementFrame::new(character_level, lanes));
     }
 
     CharacterDraft {
@@ -133,20 +130,20 @@ fn raw_gestalt_skill_awards_and_base_save_requirements() {
         race_id: "Human".into(),
         stats: [("INT".into(), 14)].into(),
         advancement: vec![
-            AdvancementFrame {
-                character_level: 1,
-                lanes: vec![
+            AdvancementFrame::new(
+                1,
+                vec![
                     AdvancementLane::new("a", "Fighter", 1, 10, 0),
                     AdvancementLane::new("b", "Rogue", 1, 6, 0),
                 ],
-            },
-            AdvancementFrame {
-                character_level: 2,
-                lanes: vec![
+            ),
+            AdvancementFrame::new(
+                2,
+                vec![
                     AdvancementLane::new("a", "Wizard", 1, 4, 0),
                     AdvancementLane::new("b", "Rogue", 2, 4, 0),
                 ],
-            },
+            ),
         ],
         ..Default::default()
     };

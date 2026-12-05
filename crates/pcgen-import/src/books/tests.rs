@@ -22,6 +22,7 @@ fn minimal_book(id: &str, title: &str, edition: &str, tier: SourceTier) -> BookM
         bahamut_pcc: None,
         stage: None,
         ruleset: "dnd35".into(),
+        dialect: None,
         includes: Vec::new(),
         skills: Vec::new(),
         races: Vec::new(),
@@ -212,10 +213,12 @@ fn sample_class(id: &str, name: &str, hit_die: u32, page: u32) -> TomlClass {
             qualification: Default::default(),
             execution: Default::default(),
             note: String::new(),
+            slot_tree_group: None,
         }],
         pending: Vec::new(),
         page: Some(page),
         supersedes: Vec::new(),
+        class_family: None,
     }
 }
 
@@ -822,4 +825,205 @@ fn wotc_official_and_bahamut_inclusive_compile_deterministically_with_stable_fin
         inclusive_first.classes.len() > official_first.classes.len(),
         "inclusive profile must include opt-in third-party/homebrew classes beyond official"
     );
+}
+
+#[test]
+fn lifted_magic_track_uses_min_casting_slot_level_and_race_dr_respects_supersessions() {
+    use pcgen_core::abstract_values::BypassFormula;
+    use pcgen_core::slot_algebra::SlotPayload;
+
+    let mut book_35 = minimal_book("core_35", "Core 3.5e", "3.5e", SourceTier::WotcCore);
+    let mut paladin = sample_class("Paladin", "Paladin", 10, 42);
+    paladin.magic.first_spell_level = 1;
+    paladin.casting = Some(crate::native::NativeCasting {
+        ability: "WIS".to_string(),
+        mode: pcgen_core::CastingType::Prepared,
+        power: pcgen_core::SpellPowerType::Divine,
+        slots: vec![
+            crate::native::SpellSlotRow {
+                level: 4,
+                slots: vec![0, 0],
+            },
+            crate::native::SpellSlotRow {
+                level: 5,
+                slots: vec![0, 1],
+            },
+        ],
+        known: Vec::new(),
+    });
+    book_35.classes.push(paladin);
+
+    let mut race_35 = sample_race("Stonechild", "Medium", 30, 90, Vec::new());
+    race_35
+        .damage_reduction
+        .push(TomlDamageReduction::Simple("10/adamantine".to_string()));
+    book_35.races.push(race_35);
+
+    // Lower-priority 3.0e book compiles AFTER 3.5e and defines older DR for the same race ID.
+    let mut book_30 = minimal_book("legacy_30", "Legacy 3.0e", "3.0e", SourceTier::WotcLegacy);
+    let mut race_30 = sample_race("Stonechild", "Medium", 30, 12, Vec::new());
+    race_30
+        .damage_reduction
+        .push(TomlDamageReduction::Simple("15/+2".to_string()));
+    book_30.races.push(race_30);
+
+    // 1. StrictCanonical skips the superseded 3.0e race completely and keeps canonical 3.5e DR.
+    let mut strict_pack = empty_d20_pack(
+        "StrictLiftTest",
+        LegacyPolicy::StrictCanonical,
+        vec![SourceTier::WotcCore, SourceTier::WotcLegacy],
+    );
+    if let Err(err) = compile_books_into_pack(
+        &mut strict_pack,
+        "dnd35",
+        LegacyPolicy::StrictCanonical,
+        &ConversionTableFile::default(),
+        vec![book_35.clone(), book_30.clone()],
+        Vec::new(),
+    ) {
+        panic!("strict compile failed: {err}");
+    }
+
+    // Paladin magic track unlocks at class level 4 (min row.level), NOT spell level 1!
+    let paladin_tree = match strict_pack.slot_tree_for_class("Paladin") {
+        Some(t) => t,
+        None => panic!("expected lifted Paladin SlotTree"),
+    };
+    let magic_node = match paladin_tree
+        .nodes
+        .values()
+        .find(|n| matches!(n.payload, SlotPayload::MagicTrack(_)))
+    {
+        Some(n) => n,
+        None => panic!("expected MagicTrack SlotNode on Paladin"),
+    };
+    assert_eq!(magic_node.unlock_level, 4);
+
+    // Canonical 3.5e DR is NOT overwritten by lower-priority 3.0e book; variant skipped!
+    assert_eq!(
+        strict_pack.lifted_race_dr.get("Stonechild"),
+        Some(&vec![(10, BypassFormula::atom("adamantine"))])
+    );
+    assert_eq!(strict_pack.lifted_race_dr.len(), 1);
+
+    // 2. SupersedeToVariant preserves canonical 3.5e DR under "Stonechild" and keys the 3.0e
+    //    variant under its resolved effective_id ("Stonechild (3.0e)").
+    let mut variant_pack = empty_d20_pack(
+        "VariantLiftTest",
+        LegacyPolicy::SupersedeToVariant,
+        vec![SourceTier::WotcCore, SourceTier::WotcLegacy],
+    );
+    if let Err(err) = compile_books_into_pack(
+        &mut variant_pack,
+        "dnd35",
+        LegacyPolicy::SupersedeToVariant,
+        &ConversionTableFile::default(),
+        vec![book_35, book_30],
+        Vec::new(),
+    ) {
+        panic!("variant compile failed: {err}");
+    }
+    assert_eq!(
+        variant_pack.lifted_race_dr.get("Stonechild"),
+        Some(&vec![(10, BypassFormula::atom("adamantine"))])
+    );
+    assert_eq!(
+        variant_pack.lifted_race_dr.get("Stonechild (3.0e)"),
+        Some(&vec![(15, BypassFormula::atom("+2"))])
+    );
+}
+
+#[test]
+fn campaign_profile_lenses_dir_loads_lenses_and_cuts_into_pack() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp = std::env::temp_dir().join(format!(
+        "pcgen_lenses_dir_test_{}_{}",
+        std::process::id(),
+        stamp
+    ));
+    let lenses_dir = tmp.join("lenses");
+    if let Err(err) = std::fs::create_dir_all(&lenses_dir) {
+        panic!("create_dir_all failed: {err}");
+    }
+    let custom_lens_toml = r#"
+format = "gladius.lens"
+id = "custom_tabletop"
+name = "Custom Tabletop Test Lens"
+edition = "pf1_unchained"
+description = "Synthetic custom tabletop lens loaded via profile lenses_dir."
+
+[frame]
+skill_rank_model = "pf1_class_bonus"
+favored_class = { mode = "pf1_bonus", allowed_count = 1 }
+prc_save = "reduced_startup"
+
+[horizon]
+skill_cut = "custom_tabletop_cut"
+feat_cadence = "every2_levels"
+aggregation = "fractional_unified"
+contest = "pf1_cmb_cmd"
+crit_stack = "non_stacking"
+die_size_chart = "pf1_unified2015"
+concentration = "caster_check"
+dr_closure = "pf1_enhancement_closure"
+
+[cut]
+id = "custom_tabletop_cut"
+name = "Custom Tabletop Test Cut"
+
+[[cut.skills]]
+id = "perception"
+name = "Perception"
+facets = ["listen", "search", "spot"]
+key_ability = "WIS"
+armor_check_penalty = false
+trained_only = false
+"#;
+    if let Err(err) = std::fs::write(lenses_dir.join("custom_tabletop.toml"), custom_lens_toml) {
+        panic!("write custom lens failed: {err}");
+    }
+
+    let catalog_path = root.join("data/catalog/bahamut_sources.toml");
+    let conv_path = root.join("data/conversions/edition_30_to_35.toml");
+    let books_dir = root.join("data/books");
+    let profile_path = tmp.join("profile.toml");
+    let profile_toml = format!(
+        "format = \"gladius.profile\"\n\
+         id = \"lenses_dir_probe\"\n\
+         title = \"Lenses Dir Probe\"\n\
+         ruleset = \"dnd35\"\n\
+         catalog = \"{}\"\n\
+         conversion = \"{}\"\n\
+         books_dir = \"{}\"\n\
+         lenses_dir = \"lenses\"\n\
+         default_lens = \"custom_tabletop\"\n\
+         include_books = [\"phb\"]\n",
+        catalog_path.display(),
+        conv_path.display(),
+        books_dir.display()
+    );
+    if let Err(err) = std::fs::write(&profile_path, profile_toml) {
+        panic!("write profile failed: {err}");
+    }
+
+    let compiled = compile_toml_source(&profile_path);
+    let _ = std::fs::remove_dir_all(&tmp);
+    let pack = match compiled {
+        Ok(p) => p,
+        Err(err) => panic!("compile_toml_source with lenses_dir failed: {err}"),
+    };
+    assert_eq!(
+        pack.default_lens_id,
+        Some(pcgen_core::coords::LensId::new("custom_tabletop"))
+    );
+    assert!(pack
+        .rule_lenses
+        .contains_key(&pcgen_core::coords::LensId::new("custom_tabletop")));
+    assert!(pack
+        .skill_cuts
+        .contains_key(&pcgen_core::coords::CutId::new("custom_tabletop_cut")));
 }

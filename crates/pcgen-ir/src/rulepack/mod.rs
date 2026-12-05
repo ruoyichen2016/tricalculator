@@ -127,6 +127,14 @@ pub fn lower_records(
         vestiges: Default::default(),
         mysteries: Default::default(),
         utterances: Default::default(),
+        slot_trees: Default::default(),
+        rule_lenses: Default::default(),
+        skill_cuts: Default::default(),
+        magic_tracks: Default::default(),
+        lifted_class_skills: Default::default(),
+        lifted_race_dr: Default::default(),
+        default_lens_id: None,
+        mounted_extensions: Vec::new(),
         runtime_cache: Default::default(),
     };
     let report = ImportReport {

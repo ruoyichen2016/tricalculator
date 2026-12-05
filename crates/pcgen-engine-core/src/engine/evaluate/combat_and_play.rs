@@ -3,11 +3,14 @@
 
 use super::super::stats::{normalized_name, save_ability_modifier};
 use super::super::Engine;
-use super::typed_bonuses::{attack_bonus_targets, save_bonus_components, skill_bonus_components};
+use super::typed_bonuses::{
+    attack_bonus_targets, save_bonus_components, skill_bonus_components,
+    stacked_components_with_amplifiers, EvaluatedBonuses,
+};
 use crate::bonuses::{stacked_components, BonusPolicy};
 use crate::derived::DiagnosticSink;
 use crate::draft::{CharacterDraft, ClassLevelSummary};
-use crate::effects::{EffectState, TypedBonus};
+use crate::effects::EffectState;
 use crate::snapshot::{AbilityPoolUsage, ClassInteraction, SnapshotDomain, SpellEffectApplication};
 use pcgen_core::{DomainSpell, GestaltPlan, ProhibitedSpell, SaveKind};
 use std::collections::BTreeMap;
@@ -120,7 +123,7 @@ impl Engine {
         effect_state: &EffectState,
         gestalt: Option<&GestaltPlan>,
         stat_mods: &BTreeMap<String, i32>,
-        all_typed_bonuses: &[TypedBonus],
+        bonuses: &EvaluatedBonuses<'_>,
         diagnostics: &mut DiagnosticSink,
     ) -> BTreeMap<String, i32> {
         let mut saves = if let Some(plan) = gestalt {
@@ -162,7 +165,12 @@ impl Engine {
             saves.insert("Will".to_string(), will);
             saves
         };
-        for (save, total) in stacked_components(all_typed_bonuses, save_bonus_components) {
+        for (save, total) in stacked_components_with_amplifiers(
+            bonuses.typed,
+            bonuses.amplifiers,
+            "save",
+            save_bonus_components,
+        ) {
             *saves.entry(save).or_insert(0) += total;
         }
         saves
@@ -196,7 +204,7 @@ impl Engine {
         effect_state: &EffectState,
         stats: &BTreeMap<String, i32>,
         armor_check_penalty: i32,
-        all_typed_bonuses: &[TypedBonus],
+        bonuses: &EvaluatedBonuses<'_>,
         diagnostics: &mut DiagnosticSink,
     ) -> BTreeMap<String, i32> {
         // Recompute ability modifiers for skill math using post-spell stats:
@@ -207,7 +215,12 @@ impl Engine {
         let mut skills = diagnostics.record_for(SnapshotDomain::Skills, |diags| {
             self.skills(draft, &skill_stat_mods, armor_check_penalty, diags)
         });
-        for (skill, total) in stacked_components(all_typed_bonuses, skill_bonus_components) {
+        for (skill, total) in stacked_components_with_amplifiers(
+            bonuses.typed,
+            bonuses.amplifiers,
+            "skill",
+            skill_bonus_components,
+        ) {
             // Apply typed skill bonuses.  Skills already tracked by the draft
             // are updated in place; untrained-but-usable skills that only
             // receive a typed bonus are materialized with their 0-rank base
@@ -656,11 +669,17 @@ pub(super) fn compute_condition_penalty(draft: &CharacterDraft) -> i32 {
 /// Knight Fighting Challenge morale bonuses and negative-level attack penalties.
 pub(super) fn compute_attack_and_insight_bonuses(
     draft: &CharacterDraft,
-    all_typed_bonuses: &[TypedBonus],
+    bonuses: &EvaluatedBonuses<'_>,
     negative_levels: i32,
 ) -> (BTreeMap<String, i32>, BTreeMap<String, i32>) {
-    let mut attack_bonuses = stacked_components(all_typed_bonuses, attack_bonus_targets);
-    let competing_insight = all_typed_bonuses
+    let mut attack_bonuses = stacked_components_with_amplifiers(
+        bonuses.typed,
+        bonuses.amplifiers,
+        "attack",
+        attack_bonus_targets,
+    );
+    let competing_insight = bonuses
+        .typed
         .iter()
         .filter(|bonus| {
             let kind = bonus

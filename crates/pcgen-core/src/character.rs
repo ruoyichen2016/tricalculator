@@ -246,6 +246,39 @@ pub struct CharacterDraft {
     /// Deity-allowed domain catalog (`DEITYDOMAINS`), validation only.
     #[serde(default)]
     pub deity_domains: Vec<String>,
+    /// Optional per-character [`crate::rule_lens::HorizonLens`] override; defaults
+    /// to the active campaign profile's `HorizonLens` when `None`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub horizon_lens: Option<crate::rule_lens::HorizonLens>,
+    /// Optional active [`crate::coords::LensId`] (core tabletop or external extension).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_lens_id: Option<crate::coords::LensId>,
+    /// Minimal external extension pins required by symbols referenced on this character.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_extensions: Vec<crate::extensions::ExtensionPin>,
+    /// Unified permanent, daily, and encounter-leased decision bindings.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub decisions: Vec<crate::decisions::DecisionRecord>,
+    /// Keyed fractional Favored Class Bonus selections.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fcb_choices: Vec<crate::decisions::FcbChoice>,
+    /// Canonical 8-table v8 encounter runtime ledger.
+    #[serde(default, skip_serializing_if = "is_default_encounter_ledger")]
+    pub encounter_ledger: crate::encounter_ledger::EncounterLedger,
+    /// Turn-persisted weapon grip and shield/buckler topology.
+    #[serde(default, skip_serializing_if = "is_default_wield_topology")]
+    pub wield_topology: crate::weapon_modes::WieldTopology,
+    /// 3-stratum acyclic subordinate entities (Animal Companions, Familiars, Eidolons, etc.).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subordinates: Vec<crate::subordinates::SubordinateEntity>,
+}
+
+fn is_default_encounter_ledger(ledger: &crate::encounter_ledger::EncounterLedger) -> bool {
+    *ledger == crate::encounter_ledger::EncounterLedger::default()
+}
+
+fn is_default_wield_topology(topology: &crate::weapon_modes::WieldTopology) -> bool {
+    *topology == crate::weapon_modes::WieldTopology::default()
 }
 
 /// One companion owned by the master (familiar, special mount, ...).
@@ -352,6 +385,14 @@ impl Default for CharacterDraft {
             ardent_priority: BTreeMap::new(),
             domains: Vec::new(),
             deity_domains: Vec::new(),
+            horizon_lens: None,
+            active_lens_id: None,
+            required_extensions: Vec::new(),
+            decisions: Vec::new(),
+            fcb_choices: Vec::new(),
+            encounter_ledger: Default::default(),
+            wield_topology: Default::default(),
+            subordinates: Vec::new(),
         }
     }
 }
@@ -363,6 +404,61 @@ pub const MAX_TRACKED_CLASS_LEVEL: u32 = 1_000;
 impl CharacterDraft {
     pub fn total_level(&self) -> u32 {
         self.advancement.len() as u32
+    }
+
+    /// Resolve this character's effective [`crate::rule_lens::HorizonLens`] using
+    /// the v8 precedence rule: explicit per-character override if set, otherwise
+    /// the active campaign profile's default `HorizonLens`.
+    pub fn effective_horizon_lens<'a>(
+        &'a self,
+        campaign_default: &'a crate::rule_lens::HorizonLens,
+    ) -> &'a crate::rule_lens::HorizonLens {
+        crate::rule_lens::resolve_horizon_lens(campaign_default, self.horizon_lens.as_ref())
+    }
+
+    /// Collect every external extension symbol referenced anywhere on this character.
+    ///
+    /// Pure tabletop characters always return an empty set so save files carry
+    /// `required_extensions: []` even when optional extension packs are mounted.
+    pub fn referenced_external_symbols(&self) -> std::collections::BTreeSet<String> {
+        let mut symbols = std::collections::BTreeSet::new();
+        let mut push_if_ext = |sym: &str| {
+            if crate::extensions::is_external_symbol(sym) {
+                symbols.insert(sym.to_string());
+            }
+        };
+
+        if let Some(lens_id) = &self.active_lens_id {
+            push_if_ext(lens_id.as_str());
+        }
+        if let Some(horizon) = &self.horizon_lens {
+            push_if_ext(horizon.skill_cut.cut_id.as_str());
+        }
+        for decision in &self.decisions {
+            push_if_ext(decision.slot_path.as_str());
+            for val in decision.binding.values() {
+                push_if_ext(val);
+            }
+            for peer in &decision.distinct_from {
+                push_if_ext(peer.as_str());
+            }
+        }
+        for fcb in &self.fcb_choices {
+            push_if_ext(fcb.class_family.as_str());
+            push_if_ext(fcb.option_id.as_str());
+            if let Some(target) = &fcb.target {
+                match target {
+                    crate::decisions::FcbChoiceTarget::Channel(ch) => push_if_ext(ch.as_str()),
+                    crate::decisions::FcbChoiceTarget::DecisionBudget(path) => {
+                        push_if_ext(path.as_str());
+                    }
+                }
+            }
+        }
+        for sub in &self.subordinates {
+            collect_subordinate_external_symbols(sub, &mut push_if_ext);
+        }
+        symbols
     }
 
     pub fn is_gestalt(&self) -> bool {
@@ -416,6 +512,23 @@ fn class_ids_match(left: &str, right: &str) -> bool {
 
 fn normalize_class_id(value: &str) -> String {
     value.trim().to_ascii_lowercase().replace(' ', "_")
+}
+
+fn collect_subordinate_external_symbols(
+    sub: &crate::subordinates::SubordinateEntity,
+    push_if_ext: &mut impl FnMut(&str),
+) {
+    if let Some(track) = &sub.scaling_track {
+        push_if_ext(track.as_str());
+    }
+    for grant in &sub.master_grants {
+        for (ch, _) in &grant.channel_modifiers {
+            push_if_ext(ch.as_str());
+        }
+    }
+    for nested in &sub.nested_subordinates {
+        collect_subordinate_external_symbols(nested, push_if_ext);
+    }
 }
 
 impl CharacterDraft {
@@ -483,26 +596,26 @@ mod tests {
     #[test]
     fn class_levels_caps_hp_allocation_and_saturates_xp() {
         let mut draft = CharacterDraft::default();
-        draft.advancement.push(AdvancementFrame {
-            character_level: 1,
-            lanes: vec![AdvancementLane::new(
+        draft.advancement.push(AdvancementFrame::new(
+            1,
+            vec![AdvancementLane::new(
                 LaneId::primary(),
                 "Fighter",
                 u32::MAX,
                 10,
                 i32::MAX,
             )],
-        });
-        draft.advancement.push(AdvancementFrame {
-            character_level: 2,
-            lanes: vec![AdvancementLane::new(
+        ));
+        draft.advancement.push(AdvancementFrame::new(
+            2,
+            vec![AdvancementLane::new(
                 LaneId::primary(),
                 "Fighter",
                 1,
                 8,
                 1_000,
             )],
-        });
+        ));
         let levels = draft.class_levels();
         assert_eq!(levels.len(), 1);
         assert_eq!(
@@ -511,5 +624,33 @@ mod tests {
         );
         assert_eq!(levels[0].hit_points_by_level[0], Some(8));
         assert_eq!(levels[0].experience_gained, i32::MAX);
+    }
+
+    #[test]
+    fn draft_horizon_override_and_external_symbol_collection() {
+        let mut draft = CharacterDraft::default();
+        let campaign_default = crate::rule_lens::HorizonLens::dnd35();
+        assert_eq!(
+            draft.effective_horizon_lens(&campaign_default),
+            &campaign_default
+        );
+        assert!(draft.referenced_external_symbols().is_empty());
+
+        let custom_cut = format!(
+            "{}:sample_pack:custom_cut",
+            crate::extensions::EXTERNAL_SYMBOL_NAMESPACE
+        );
+        let mut override_horizon = crate::rule_lens::HorizonLens::pf1_core();
+        override_horizon.skill_cut = crate::rule_lens::SkillCutLens::new(custom_cut.clone());
+        draft.horizon_lens = Some(override_horizon.clone());
+        draft.active_lens_id = Some(crate::coords::LensId::new(custom_cut.clone()));
+        assert_eq!(
+            draft.effective_horizon_lens(&campaign_default),
+            &override_horizon
+        );
+        assert_eq!(
+            draft.referenced_external_symbols(),
+            std::collections::BTreeSet::from([custom_cut])
+        );
     }
 }

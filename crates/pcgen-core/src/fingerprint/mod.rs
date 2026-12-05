@@ -17,6 +17,7 @@
 //! (`legacy_tags`, `unsupported_tags`) are deliberately excluded: changing
 //! them must not invalidate a character cache.
 
+pub mod decisions_and_magic;
 mod hasher;
 mod kernel;
 mod magic;
@@ -27,12 +28,18 @@ pub mod slot_algebra;
 pub mod stat_dag;
 mod subsystems;
 
+pub use decisions_and_magic::{
+    decision_record_fingerprint, fcb_choice_fingerprint, magic_track_ir_fingerprint,
+};
 pub use hasher::{hash_parts, stable_fingerprint, FingerprintHasher};
 pub use kernel::{
     cut_spec_fingerprint, extension_manifest_fingerprint, rule_lens_fingerprint,
     weapon_spec_fingerprint,
 };
-pub use pack::{rules_fingerprint, BuildProvenance, RuleFingerprintInput};
+pub use pack::{
+    compiled_pack_kernel_fingerprint, rules_fingerprint, rules_kernel_fingerprint, BuildProvenance,
+    RuleFingerprintInput, RulePackKernelFingerprintInput,
+};
 pub use rules::companion_mod_fingerprint;
 
 #[cfg(test)]

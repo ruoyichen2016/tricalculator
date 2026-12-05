@@ -3,6 +3,7 @@
 mod combat_and_play;
 mod core_stats;
 pub(super) mod typed_bonuses;
+pub use self::typed_bonuses::{collect_active_amplifiers, natural_armor_breakdown};
 
 use self::combat_and_play::{
     compute_attack_and_insight_bonuses, CastingPsionicsOutcome, ProgressionAndPoolsInput,
@@ -12,19 +13,43 @@ use self::core_stats::{
     CoreStatsContext, EquipmentDefenseContext, FaithAndSpellsContext, PreparedEvaluation,
 };
 use self::typed_bonuses::{
-    can_retain_dex_flat_footed, compute_armor_class, ArmorClassSummary, TypedBonusContext,
+    can_retain_dex_flat_footed, compute_armor_class, stacked_components_with_amplifiers,
+    ArmorClassSummary, EvaluatedBonuses, TypedBonusContext,
 };
 use super::casting::is_prepared_book;
 use super::creature_traits::CreatureTraitAccumulator;
 use super::stats::grapple_size_modifier_from_rank;
 use super::Engine;
-use crate::bonuses::stacked_components;
 use crate::derived::DiagnosticSink;
 use crate::draft::{CharacterDraft, ClassLevelSummary};
 use crate::effects::{EffectState, TypedBonus};
 use crate::snapshot::{CharacterSnapshot, CompanionSnapshot, SnapshotDomain};
+use pcgen_core::stat_dag::{AmplifyBonusType, StatDagOverlay};
 use pcgen_core::GestaltPlan;
 use std::collections::BTreeMap;
+
+struct TraitsCompanionsContext<'a> {
+    draft: &'a CharacterDraft,
+    stats: &'a BTreeMap<String, i32>,
+    equipment: &'a [pcgen_core::domain::EquipmentDefinition],
+    base_attack_bonus: i32,
+}
+
+struct FinalizeDerived {
+    explanations: BTreeMap<String, Vec<pcgen_core::Contribution>>,
+    explicit_prepared_count: u32,
+    melee_attack: i32,
+    ranged_attack: i32,
+    grapple_attack: i32,
+    caster_level_bonus: i32,
+    turning: Option<crate::snapshot::TurningSnapshot>,
+    uncanny_dodge: Option<crate::snapshot::UncannyDodgeSnapshot>,
+    non_vancian: crate::non_vancian::evaluate::NonVancianSnapshots,
+    rule_gaps: BTreeMap<String, String>,
+    body_immunities: Vec<pcgen_core::class_play::BodyImmunity>,
+    initiative: i32,
+    active_states: Vec<String>,
+}
 
 struct SnapshotInputs {
     prepared: PreparedEvaluation,
@@ -33,6 +58,7 @@ struct SnapshotInputs {
     gestalt: Option<GestaltPlan>,
     faith_spells: FaithAndSpellsContext,
     all_typed_bonuses: Vec<TypedBonus>,
+    active_amplifiers: Vec<AmplifyBonusType>,
     ac: ArmorClassSummary,
     variant_effects: BTreeMap<String, Vec<String>>,
     negative_levels: i32,
@@ -87,7 +113,7 @@ impl Engine {
         let draft = freedom_context.as_ref().unwrap_or(draft);
         let mut diagnostics = DiagnosticSink::default();
 
-        let prepared = self.prepare_effect_state(draft, &mut diagnostics);
+        let mut prepared = self.prepare_effect_state(draft, &mut diagnostics);
         let mut core = self.resolve_core_stats(
             draft,
             &prepared.effect_state,
@@ -111,6 +137,7 @@ impl Engine {
         );
 
         let retain_dex_flat_footed = can_retain_dex_flat_footed(draft, &prepared.effect_state);
+        let active_amplifiers = collect_active_amplifiers(draft, &prepared.effect_state);
         let all_typed_bonuses = self.collect_all_typed_bonuses(&TypedBonusContext {
             draft,
             effect_state: &prepared.effect_state,
@@ -122,11 +149,15 @@ impl Engine {
             spirit_form: defense.spirit_form,
             running_denies_dex: defense.running_denies_dex,
         });
+        let evaluated_bonuses = EvaluatedBonuses {
+            typed: &all_typed_bonuses,
+            amplifiers: &active_amplifiers,
+        };
         let ac = compute_armor_class(
             draft,
             &core,
             &defense,
-            &all_typed_bonuses,
+            &evaluated_bonuses,
             retain_dex_flat_footed,
         );
         let variant_effects = self.collect_variant_effects(draft);
@@ -134,7 +165,7 @@ impl Engine {
 
         let negative_levels =
             crate::play_queries::necromancy::negative_levels(&draft.class_play, "self");
-        let hit_points = self.compute_hit_points(
+        let mut hit_points = self.compute_hit_points(
             draft,
             &prepared.class_levels,
             gestalt.as_ref(),
@@ -147,7 +178,7 @@ impl Engine {
             &prepared.effect_state,
             gestalt.as_ref(),
             &core.stat_mods,
-            &all_typed_bonuses,
+            &evaluated_bonuses,
             &mut diagnostics,
         );
         let base_attack_bonus =
@@ -157,13 +188,13 @@ impl Engine {
             &prepared.effect_state,
             &core.stats,
             defense.armor_check_penalty,
-            &all_typed_bonuses,
+            &evaluated_bonuses,
             &mut diagnostics,
         );
         let condition_penalty =
             self.apply_save_and_skill_afflictions(draft, negative_levels, &mut saves, &mut skills);
         let (attack_bonuses, insight_bonuses) =
-            compute_attack_and_insight_bonuses(draft, &all_typed_bonuses, negative_levels);
+            compute_attack_and_insight_bonuses(draft, &evaluated_bonuses, negative_levels);
         let casting = self.evaluate_casting_and_psionics(
             draft,
             &prepared.class_levels,
@@ -183,26 +214,17 @@ impl Engine {
             &mut diagnostics,
         );
 
-        let traits = diagnostics.record_for(SnapshotDomain::Combat, |diags| {
-            self.creature_traits(draft, &prepared.effect_state, diags)
-        });
-        let movement = diagnostics.record_for(SnapshotDomain::Combat, |diags| {
-            self.evaluate_movement(
+        let (traits, movement, companions) = self.evaluate_traits_movement_and_companions(
+            TraitsCompanionsContext {
                 draft,
-                &prepared.effect_state,
-                &defense.equipment,
-                &traits.move_clone,
-                &core.stats,
-                diags,
-            )
-        });
-        let mut master_variables = prepared.effect_state.variables.clone();
-        if !prepared.effect_state.unresolved_derived.contains("BAB") {
-            master_variables.insert("BAB".into(), base_attack_bonus);
-        }
-        let companions = diagnostics.record_for(SnapshotDomain::Companions, |diags| {
-            self.companions(draft, &master_variables, diags)
-        });
+                stats: &core.stats,
+                equipment: &defense.equipment,
+                base_attack_bonus,
+            },
+            &mut prepared.effect_state,
+            &mut hit_points,
+            &mut diagnostics,
+        );
         let spell_access_out = self.collect_spell_effects_and_access(
             SpellAccessInput {
                 draft,
@@ -224,6 +246,7 @@ impl Engine {
                 gestalt,
                 faith_spells,
                 all_typed_bonuses,
+                active_amplifiers,
                 ac,
                 variant_effects,
                 negative_levels,
@@ -245,26 +268,120 @@ impl Engine {
         )
     }
 
+    fn compute_finalize_derived(
+        &self,
+        draft: &CharacterDraft,
+        inputs: &mut SnapshotInputs,
+    ) -> FinalizeDerived {
+        let explanations = build_explanations(
+            inputs.base_attack_bonus,
+            inputs.defense.armor_bonus,
+            inputs.defense.shield_bonus,
+            inputs.defense.dex_bonus,
+            inputs.core.size_modifier,
+        );
+        let explicit_prepared_count = draft
+            .spells
+            .iter()
+            .filter(|spell| spell.times_memorized > 0 && is_prepared_book(&spell.book))
+            .map(|spell| spell.times_memorized)
+            .sum();
+        let strength_mod = inputs.core.stat_mods.get("STR").copied().unwrap_or(0);
+        let melee_attack = inputs.base_attack_bonus + strength_mod + inputs.core.size_modifier;
+        let ranged_attack =
+            inputs.base_attack_bonus + inputs.core.dex_mod + inputs.core.size_modifier;
+        let grapple_attack = inputs.base_attack_bonus
+            + strength_mod
+            + grapple_size_modifier_from_rank(inputs.core.size_rank)
+            + crate::play_queries::divine_mind::basic_aura_bonus(
+                draft,
+                "self",
+                pcgen_core::magic::DivineMindAura::PhysicalPower,
+            );
+        let caster_level_bonus = self.domain_caster_level_bonus(draft);
+        let turning = self.turning(
+            draft,
+            &inputs.prepared.effect_state.variables,
+            &inputs.core.stat_mods,
+        );
+        let uncanny_dodge = self.uncanny_dodge(
+            &inputs.prepared.effect_state.active_abilities,
+            &inputs.prepared.effect_state.variables,
+        );
+        let non_vancian = crate::non_vancian::evaluate_non_vancian(
+            self,
+            &crate::non_vancian::NonVancianEvalContext {
+                draft,
+                class_levels: &inputs.prepared.class_levels,
+                effect_state: &inputs.prepared.effect_state,
+                stats: &inputs.core.stats,
+                stat_mods: &inputs.core.stat_mods,
+                skills: &inputs.skills,
+                total_level: inputs.core.total_level,
+            },
+        );
+        if non_vancian.truenaming.is_some() {
+            let skill_reasons = inputs
+                .diagnostics
+                .domain_messages(SnapshotDomain::Skills)
+                .to_vec();
+            inputs
+                .diagnostics
+                .extend(SnapshotDomain::NonVancian, skill_reasons);
+        }
+        let rule_gaps = self.collect_rule_gaps(draft, &inputs.prepared.class_levels);
+        let body_immunities = self.collect_body_immunities(draft, &inputs.prepared.effect_state);
+        let initiative = compute_initiative(
+            draft,
+            inputs.core.dex_mod,
+            &EvaluatedBonuses {
+                typed: &inputs.all_typed_bonuses,
+                amplifiers: &inputs.active_amplifiers,
+            },
+            inputs.negative_levels,
+            inputs.condition_penalty,
+        );
+        let active_states = collect_active_states(draft);
+
+        FinalizeDerived {
+            explanations,
+            explicit_prepared_count,
+            melee_attack,
+            ranged_attack,
+            grapple_attack,
+            caster_level_bonus,
+            turning,
+            uncanny_dodge,
+            non_vancian,
+            rule_gaps,
+            body_immunities,
+            initiative,
+            active_states,
+        }
+    }
+
     fn finalize_snapshot(
         &self,
         draft: &CharacterDraft,
-        inputs: SnapshotInputs,
+        mut inputs: SnapshotInputs,
     ) -> CharacterSnapshot {
+        let derived = self.compute_finalize_derived(draft, &mut inputs);
         let SnapshotInputs {
             prepared,
             core,
             defense,
             gestalt,
             faith_spells,
-            all_typed_bonuses,
+            all_typed_bonuses: _,
+            active_amplifiers: _,
             ac,
             variant_effects,
-            negative_levels,
+            negative_levels: _,
             hit_points,
             saves,
             base_attack_bonus,
             skills,
-            condition_penalty,
+            condition_penalty: _,
             attack_bonuses,
             insight_bonuses,
             casting,
@@ -273,70 +390,13 @@ impl Engine {
             movement,
             companions,
             spell_access_out,
-            mut diagnostics,
+            diagnostics,
         } = inputs;
-
-        let explanations = build_explanations(
-            base_attack_bonus,
-            defense.armor_bonus,
-            defense.shield_bonus,
-            defense.dex_bonus,
-            core.size_modifier,
-        );
-        let explicit_prepared_count = draft
-            .spells
-            .iter()
-            .filter(|spell| spell.times_memorized > 0 && is_prepared_book(&spell.book))
-            .map(|spell| spell.times_memorized)
-            .sum();
-        let strength_mod = core.stat_mods.get("STR").copied().unwrap_or(0);
-        let melee_attack = base_attack_bonus + strength_mod + core.size_modifier;
-        let ranged_attack = base_attack_bonus + core.dex_mod + core.size_modifier;
-        let grapple_attack = base_attack_bonus
-            + strength_mod
-            + grapple_size_modifier_from_rank(core.size_rank)
-            + crate::play_queries::divine_mind::basic_aura_bonus(
-                draft,
-                "self",
-                pcgen_core::magic::DivineMindAura::PhysicalPower,
-            );
-        let caster_level_bonus = self.domain_caster_level_bonus(draft);
-        let turning = self.turning(draft, &prepared.effect_state.variables, &core.stat_mods);
-        let uncanny_dodge = self.uncanny_dodge(
-            &prepared.effect_state.active_abilities,
-            &prepared.effect_state.variables,
-        );
-        let non_vancian = crate::non_vancian::evaluate_non_vancian(
-            self,
-            &crate::non_vancian::NonVancianEvalContext {
-                draft,
-                class_levels: &prepared.class_levels,
-                effect_state: &prepared.effect_state,
-                stats: &core.stats,
-                stat_mods: &core.stat_mods,
-                skills: &skills,
-                total_level: core.total_level,
-            },
-        );
-        if non_vancian.truenaming.is_some() {
-            let skill_reasons = diagnostics.domain_messages(SnapshotDomain::Skills).to_vec();
-            diagnostics.extend(SnapshotDomain::NonVancian, skill_reasons);
-        }
-        let rule_gaps = self.collect_rule_gaps(draft, &prepared.class_levels);
-        let body_immunities = self.collect_body_immunities(draft, &prepared.effect_state);
-        let initiative = compute_initiative(
-            draft,
-            core.dex_mod,
-            &all_typed_bonuses,
-            negative_levels,
-            condition_penalty,
-        );
-        let active_states = collect_active_states(draft);
 
         let mut snapshot = CharacterSnapshot {
             creature_type: prepared.effect_state.race_creature_type.clone(),
-            body_immunities,
-            rule_gaps,
+            body_immunities: derived.body_immunities,
+            rule_gaps: derived.rule_gaps,
             spell_access: spell_access_out.spell_access,
             draft_id: draft.id.clone(),
             name: draft.name.clone(),
@@ -348,9 +408,9 @@ impl Engine {
             skill_points: pools.skill_points,
             feat_slots: pools.feat_slots,
             base_attack_bonus,
-            melee_attack,
-            ranged_attack,
-            grapple_attack,
+            melee_attack: derived.melee_attack,
+            ranged_attack: derived.ranged_attack,
+            grapple_attack: derived.grapple_attack,
             class_interactions: pools.class_interactions,
             prohibited_costs: pools.prohibited_costs,
             ability_lists: pools.ability_lists,
@@ -360,7 +420,7 @@ impl Engine {
             languages: pools.languages,
             class_choices: pools.class_choices,
             deity_domains: draft.deity_domains.clone(),
-            initiative,
+            initiative: derived.initiative,
             armor_class: ac.armor_class,
             armor_bonus: defense.armor_bonus,
             shield_bonus: defense.shield_bonus,
@@ -371,8 +431,8 @@ impl Engine {
             attack_bonuses,
             insight_bonuses,
             caster_levels: casting.caster_levels,
-            caster_level_bonus,
-            explicit_prepared_count,
+            caster_level_bonus: derived.caster_level_bonus,
+            explicit_prepared_count: derived.explicit_prepared_count,
             spell_dcs: casting.spell_dcs,
             spell_slots: casting.spell_slots,
             known_limits: casting.known_limits,
@@ -409,7 +469,7 @@ impl Engine {
             spell_effects: spell_access_out.spell_effects,
             applied_spell_effects: spell_access_out.applied_spell_effects,
             variant_effects,
-            explanations,
+            explanations: derived.explanations,
             diagnostics: diagnostics.diagnostics,
             domain_diagnostics: diagnostics.domain_diagnostics,
             variables: prepared.effect_state.variables,
@@ -417,7 +477,7 @@ impl Engine {
             active_abilities: prepared.effect_state.active_abilities.into_iter().collect(),
             choices: prepared.effect_state.choices,
             choice_bindings: prepared.effect_state.choice_bindings,
-            active_states,
+            active_states: derived.active_states,
             unresolved_choices: prepared.effect_state.unresolved_choices,
             applied_effects: prepared.effect_state.applied_effects,
             provenance: pcgen_core::BuildProvenance::new(
@@ -425,17 +485,94 @@ impl Engine {
                 self.pack.header.data_ref.clone(),
                 self.pack.header.game_mode.clone(),
             ),
-            turning,
-            uncanny_dodge,
-            pact_binding: non_vancian.pact_binding,
-            shadow_magic: non_vancian.shadow_magic,
-            truenaming: non_vancian.truenaming,
-            martial_adept: non_vancian.martial_adept,
-            incarnum: non_vancian.incarnum,
+            turning: derived.turning,
+            uncanny_dodge: derived.uncanny_dodge,
+            pact_binding: derived.non_vancian.pact_binding,
+            shadow_magic: derived.non_vancian.shadow_magic,
+            truenaming: derived.non_vancian.truenaming,
+            martial_adept: derived.non_vancian.martial_adept,
+            incarnum: derived.non_vancian.incarnum,
         };
         let external_modifiers = snapshot.external_modifiers.clone();
         apply_external_modifiers(&mut snapshot, &external_modifiers);
         snapshot
+    }
+
+    fn evaluate_traits_movement_and_companions(
+        &self,
+        ctx: TraitsCompanionsContext<'_>,
+        effect_state: &mut EffectState,
+        hit_points: &mut i32,
+        diagnostics: &mut DiagnosticSink,
+    ) -> (
+        CreatureTraitAccumulator,
+        BTreeMap<String, u32>,
+        Vec<CompanionSnapshot>,
+    ) {
+        let traits = diagnostics.record_for(SnapshotDomain::Combat, |diags| {
+            self.creature_traits(ctx.draft, effect_state, diags)
+        });
+        let movement = diagnostics.record_for(SnapshotDomain::Combat, |diags| {
+            self.evaluate_movement(
+                ctx.draft,
+                effect_state,
+                ctx.equipment,
+                &traits.move_clone,
+                ctx.stats,
+                diags,
+            )
+        });
+        let mut master_variables = effect_state.variables.clone();
+        if !effect_state.unresolved_derived.contains("BAB") {
+            master_variables.insert("BAB".into(), ctx.base_attack_bonus);
+        }
+        let mut companions = diagnostics.record_for(SnapshotDomain::Companions, |diags| {
+            self.companions(ctx.draft, &master_variables, diags)
+        });
+        self.apply_three_stratum_subordinates(
+            ctx.draft,
+            effect_state,
+            hit_points,
+            &mut companions,
+            diagnostics,
+        );
+        (traits, movement, companions)
+    }
+
+    fn apply_three_stratum_subordinates(
+        &self,
+        draft: &CharacterDraft,
+        effect_state: &mut EffectState,
+        hit_points: &mut i32,
+        companions: &mut Vec<CompanionSnapshot>,
+        diagnostics: &mut DiagnosticSink,
+    ) {
+        if draft.subordinates.is_empty() {
+            return;
+        }
+        match self.evaluate_subordinates_three_stratum(draft, &StatDagOverlay::default()) {
+            Ok(eval) => {
+                let hp_grant_delta = eval
+                    .stratum_3_master_effective_hp
+                    .saturating_sub(eval.stratum_1_master_base.master_base_hp);
+                *hit_points = hit_points.saturating_add(hp_grant_delta);
+                for flag in &eval.stratum_3_master_final.active_flags {
+                    effect_state.active_abilities.insert(flag.clone());
+                }
+                for sub_snap in eval.stratum_2_subordinates.values() {
+                    if sub_snap.is_active {
+                        companions.push(
+                            crate::subordinate_eval::project_subordinate_to_companion_snapshot(
+                                sub_snap,
+                            ),
+                        );
+                    }
+                }
+            }
+            Err(error) => {
+                diagnostics.push(SnapshotDomain::Companions, error.to_string());
+            }
+        }
     }
 
     fn collect_variant_effects(&self, draft: &CharacterDraft) -> BTreeMap<String, Vec<String>> {
@@ -556,12 +693,12 @@ fn build_explanations(
 fn compute_initiative(
     draft: &CharacterDraft,
     dex_mod: i32,
-    all_typed_bonuses: &[TypedBonus],
+    bonuses: &EvaluatedBonuses<'_>,
     negative_levels: i32,
     condition_penalty: i32,
 ) -> i32 {
     dex_mod
-        + stacked_components(all_typed_bonuses, |bonus| {
+        + stacked_components_with_amplifiers(bonuses.typed, bonuses.amplifiers, "combat", |bonus| {
             if ["INIT", "INITIATIVE", "COMBAT.INITIATIVE"]
                 .contains(&bonus.target.to_ascii_uppercase().as_str())
             {

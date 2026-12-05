@@ -13,10 +13,74 @@ use super::lower_world::{
 };
 use super::manifest_schema::{BookManifestFile, ConversionTableFile};
 use super::migrate::MigrationTables;
+use super::presets::{parse_core_lens_str, LoadedLensPreset};
 use super::supersede::{book_sort_rank, edition_badge, format_citation, SupersessionIndex};
 use crate::error::ImportError;
+use pcgen_core::coords::{CutId, LensId};
+use pcgen_core::facet_mask::CutSpec;
+use pcgen_core::rule_lens::RuleLens;
 use pcgen_core::*;
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+const CORE_LENS_SOURCES: [(&str, &str); 4] = [
+    (
+        "dnd30.toml",
+        include_str!("../../../../data/lenses/dnd30.toml"),
+    ),
+    (
+        "dnd35.toml",
+        include_str!("../../../../data/lenses/dnd35.toml"),
+    ),
+    (
+        "pf1_core.toml",
+        include_str!("../../../../data/lenses/pf1_core.toml"),
+    ),
+    (
+        "pf1_unchained.toml",
+        include_str!("../../../../data/lenses/pf1_unchained.toml"),
+    ),
+];
+
+fn builtin_core_lenses_and_cuts() -> &'static (BTreeMap<LensId, RuleLens>, BTreeMap<CutId, CutSpec>)
+{
+    static CACHE: OnceLock<(BTreeMap<LensId, RuleLens>, BTreeMap<CutId, CutSpec>)> =
+        OnceLock::new();
+    CACHE.get_or_init(|| {
+        let mut lenses = BTreeMap::new();
+        let mut cuts = BTreeMap::new();
+        for (label, source) in CORE_LENS_SOURCES {
+            if let Ok(LoadedLensPreset { id, lens, cut, .. }) = parse_core_lens_str(label, source) {
+                cuts.insert(cut.id.clone(), cut);
+                lenses.insert(id, lens);
+            }
+        }
+        if lenses.is_empty() {
+            for lens in [
+                RuleLens::dnd30(),
+                RuleLens::dnd35(),
+                RuleLens::pf1_core(),
+                RuleLens::pf1_unchained(),
+            ] {
+                lenses.insert(lens.id.clone(), lens);
+            }
+        }
+        (lenses, cuts)
+    })
+}
+
+fn default_lens_for_ruleset(ruleset: &str) -> LensId {
+    let lower = ruleset.trim().to_ascii_lowercase();
+    if lower == "dnd30" || lower.starts_with("3.0") || lower == "30e" {
+        LensId::new("dnd30")
+    } else if lower == "pf1_unchained" || lower.contains("unchained") {
+        LensId::new("pf1_unchained")
+    } else if lower == "pf1" || lower == "pf1_core" || lower.contains("pathfinder") {
+        LensId::new("pf1_core")
+    } else {
+        LensId::new("dnd35")
+    }
+}
 
 pub(super) struct CompileContext<'a> {
     pub(super) ruleset: &'a str,
@@ -78,6 +142,14 @@ pub(super) fn empty_d20_pack(
         vestiges: BTreeMap::new(),
         mysteries: BTreeMap::new(),
         utterances: BTreeMap::new(),
+        slot_trees: BTreeMap::new(),
+        rule_lenses: builtin_core_lenses_and_cuts().0.clone(),
+        skill_cuts: builtin_core_lenses_and_cuts().1.clone(),
+        magic_tracks: BTreeMap::new(),
+        lifted_class_skills: BTreeMap::new(),
+        lifted_race_dr: BTreeMap::new(),
+        default_lens_id: Some(LensId::new("dnd35")),
+        mounted_extensions: Vec::new(),
         runtime_cache: Default::default(),
     };
     seed_standard_d20_frame(&mut pack);
@@ -370,6 +442,12 @@ pub(super) fn compile_books_into_pack(
 
     summaries.sort_by(|a, b| a.tier.cmp(&b.tier).then_with(|| a.title.cmp(&b.title)));
     pack.books = summaries;
+    pack.default_lens_id = Some(default_lens_for_ruleset(ruleset));
+    if pack.rule_lenses.is_empty() {
+        let (lenses, cuts) = builtin_core_lenses_and_cuts();
+        pack.rule_lenses = lenses.clone();
+        pack.skill_cuts = cuts.clone();
+    }
     let refs: Vec<&str> = fingerprint_parts.iter().map(String::as_str).collect();
     pack.header.rules_fingerprint = stable_fingerprint(refs);
     Ok(())

@@ -192,6 +192,30 @@ pub struct CompiledRulePack {
     /// Truenaming utterance definitions (`[[utterances]]` in RAW TOML).
     #[serde(default)]
     pub utterances: BTreeMap<String, crate::truenaming::UtteranceDefinition>,
+    /// Lifted coordinate-free class `SlotTree`s (`chassis.*` + `features.*`).
+    #[serde(default)]
+    pub slot_trees: BTreeMap<String, crate::slot_algebra::SlotTree>,
+    /// Loaded 8-axis [`crate::rule_lens::RuleLens`] presets (pure tabletop core + optional mounted extensions).
+    #[serde(default)]
+    pub rule_lenses: BTreeMap<crate::coords::LensId, crate::rule_lens::RuleLens>,
+    /// Loaded `FacetMask(u64)` [`crate::facet_mask::CutSpec`] skill partitions paired with `rule_lenses`.
+    #[serde(default)]
+    pub skill_cuts: BTreeMap<crate::coords::CutId, crate::facet_mask::CutSpec>,
+    /// Lifted first-class [`crate::magic_track::MagicTrackIR`] tables keyed by class ID.
+    #[serde(default)]
+    pub magic_tracks: BTreeMap<String, crate::magic_track::MagicTrackIR>,
+    /// Lifted `FacetMask(u64)` class-skill bitmasks keyed by class ID.
+    #[serde(default)]
+    pub lifted_class_skills: BTreeMap<String, crate::facet_mask::FacetMask>,
+    /// Lifted race Damage Reduction `(amount, BypassFormula)` pairs keyed by race ID.
+    #[serde(default)]
+    pub lifted_race_dr: BTreeMap<String, Vec<(i32, crate::abstract_values::BypassFormula)>>,
+    /// Default campaign profile [`crate::coords::LensId`] (defaults to `dnd35` when `None`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_lens_id: Option<crate::coords::LensId>,
+    /// Opt-in external extension manifests mounted into this pack (empty for pure tabletop packs).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mounted_extensions: Vec<crate::extensions::ExtensionPackManifest>,
     /// Opaque runtime cache (not persisted) used by engines for derived pack indexes.
     #[serde(skip)]
     pub runtime_cache: RuntimeCacheSlot,
@@ -305,6 +329,57 @@ impl CompiledRulePack {
         levels.sort_unstable();
         levels.dedup();
         levels
+    }
+
+    /// Resolve this pack's active default [`crate::rule_lens::RuleLens`],
+    /// falling back to [`crate::rule_lens::RuleLens::dnd35`].
+    pub fn active_rule_lens(&self) -> crate::rule_lens::RuleLens {
+        if let Some(id) = &self.default_lens_id {
+            if let Some(lens) = self.rule_lenses.get(id) {
+                return lens.clone();
+            }
+        }
+        if let Some(lens) = self.rule_lenses.get(&crate::coords::LensId::new("dnd35")) {
+            return lens.clone();
+        }
+        crate::rule_lens::RuleLens::dnd35()
+    }
+
+    /// Look up the [`crate::facet_mask::CutSpec`] referenced by `lens.horizon.skill_cut`.
+    pub fn cut_spec_for_lens(
+        &self,
+        lens: &crate::rule_lens::RuleLens,
+    ) -> Option<&crate::facet_mask::CutSpec> {
+        self.skill_cuts.get(&lens.horizon.skill_cut.cut_id)
+    }
+
+    /// Look up a lifted class [`crate::slot_algebra::SlotTree`] by ID (case-insensitive fallback).
+    pub fn slot_tree_for_class(&self, class_id: &str) -> Option<&crate::slot_algebra::SlotTree> {
+        self.slot_trees.get(class_id).or_else(|| {
+            self.slot_trees
+                .iter()
+                .find(|(key, tree)| {
+                    key.eq_ignore_ascii_case(class_id)
+                        || tree.class_id.eq_ignore_ascii_case(class_id)
+                })
+                .map(|(_, tree)| tree)
+        })
+    }
+
+    /// Look up a lifted class [`crate::magic_track::MagicTrackIR`] by ID (case-insensitive fallback).
+    pub fn magic_track_for_class(
+        &self,
+        class_id: &str,
+    ) -> Option<&crate::magic_track::MagicTrackIR> {
+        self.magic_tracks.get(class_id).or_else(|| {
+            self.magic_tracks
+                .iter()
+                .find(|(key, track)| {
+                    key.eq_ignore_ascii_case(class_id)
+                        || track.track_key.eq_ignore_ascii_case(class_id)
+                })
+                .map(|(_, track)| track)
+        })
     }
 }
 
