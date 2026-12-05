@@ -13,6 +13,8 @@
 
 mod compile;
 mod entity_schema;
+pub mod extension_loader;
+pub mod lift;
 mod loader;
 mod lower_classes;
 mod lower_entities;
@@ -20,6 +22,7 @@ mod lower_magic;
 mod lower_world;
 mod manifest_schema;
 mod migrate;
+pub mod presets;
 mod supersede;
 mod validate;
 

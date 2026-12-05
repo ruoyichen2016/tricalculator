@@ -110,6 +110,26 @@ check_present pcgen-builder pcgen-engine-core
 check_present pcgen-cli pcgen-engine-core
 check_present pcgen-output pcgen-engine-core
 
+# Leaf-crate isolation for pcgen-tex: read-only LuaLaTeX exporter depends strictly
+# on pcgen-core and pcgen-engine-core, never on encounter/import/ir/output/builder/web/cli,
+# and no core/engine/import/ir/output/builder crate may depend back on pcgen-tex.
+check_present pcgen-tex pcgen-core
+check_present pcgen-tex pcgen-engine-core
+check_absent pcgen-tex pcgen-engine
+check_absent pcgen-tex pcgen-engine-cases
+check_absent pcgen-tex pcgen-import
+check_absent pcgen-tex pcgen-ir
+check_absent pcgen-tex pcgen-output
+check_absent pcgen-tex pcgen-builder
+check_absent pcgen-tex pcgen-web
+check_absent pcgen-tex pcgen-cli
+check_absent pcgen-engine pcgen-tex
+check_absent pcgen-engine-core pcgen-tex
+check_absent pcgen-import pcgen-tex
+check_absent pcgen-ir pcgen-tex
+check_absent pcgen-output pcgen-tex
+check_absent pcgen-builder pcgen-tex
+
 # 3. Engine and cases source must not branch on raw PCGen category strings; use
 #    pcgen_core::EntityCategory / ChoiceKind instead.
 engine_src="$(find crates/pcgen-engine-core/src crates/pcgen-engine/src crates/pcgen-engine-cases/src -name '*.rs' -print)"
@@ -160,6 +180,229 @@ if [[ -n "$engine_hits" ]]; then
     failures=$((failures + 1))
 else
     echo "OK    engine source has no PCGen syntax"
+fi
+
+# 6. Core-purity guardrail: zero `"ext:` literals or concrete `ext:<pack>:`
+#    symbols may appear in production crate sources (`crates/*/src`), anywhere
+#    in `crates/pcgen-core/src`, or anywhere in core `data/`.
+#
+#    Outside `pcgen-core`, `#[cfg(test)]` skipping is strictly scoped to the
+#    annotated item (`mod tests;` ends at `;`; `fn ... { ... }` / `mod tests { ... }`
+#    ends at its matching `}` with full string/char/comment awareness), and pure
+#    test-module files (`*/tests.rs` or `*/tests/*.rs`) are excluded so non-trailing
+#    `#[cfg(test)]` declarations never blind subsequent production code.
+ext_hits="$(python3 - <<'PY'
+import pathlib, re
+
+EXT_RE = re.compile(r'"ext:|(?:^|[^A-Za-z0-9_])ext:[A-Za-z0-9_-]+:')
+CFG_TEST_RE = re.compile(r'#\[\s*cfg\s*\(\s*test\s*\)\s*\]')
+
+def strip_comments_and_cfg_test(src: str, skip_cfg_test: bool) -> list[tuple[int, str]]:
+    """Return (1-based line_no, code_without_comments) for every non-skipped line."""
+    n = len(src)
+    i = 0
+    line_no = 1
+    out_chars: list[str] = []
+    # State machine for scoped #[cfg(test)] skipping:
+    # 0 = normal, 1 = waiting for item start (; or {), 2 = inside item { ... }
+    skip_state = 0
+    skip_brace_depth = 0
+    skip_bracket_depth = 0
+    block_comment_depth = 0
+
+    def emit(ch: str):
+        if ch == '\n':
+            out_chars.append('\n')
+        elif skip_state == 0:
+            out_chars.append(ch)
+        else:
+            out_chars.append(' ')
+
+    while i < n:
+        ch = src[i]
+
+        # Nested Rust block comments /* ... */
+        if block_comment_depth > 0:
+            if ch == '/' and i + 1 < n and src[i + 1] == '*':
+                block_comment_depth += 1
+                emit(' '); emit(' ')
+                i += 2
+            elif ch == '*' and i + 1 < n and src[i + 1] == '/':
+                block_comment_depth -= 1
+                emit(' '); emit(' ')
+                i += 2
+            else:
+                emit('\n' if ch == '\n' else ' ')
+                if ch == '\n':
+                    line_no += 1
+                i += 1
+            continue
+
+        # Line comment // ...
+        if ch == '/' and i + 1 < n and src[i + 1] == '/':
+            while i < n and src[i] != '\n':
+                emit(' ')
+                i += 1
+            continue
+
+        # Block comment start /*
+        if ch == '/' and i + 1 < n and src[i + 1] == '*':
+            block_comment_depth = 1
+            emit(' '); emit(' ')
+            i += 2
+            continue
+
+        # Raw string literal: r"...", r#"..."#, br"...", cr"..."
+        if ch in ('r', 'b', 'c'):
+            j = i
+            if ch in ('b', 'c') and j + 1 < n and src[j + 1] == 'r':
+                j += 1
+            if src[j] == 'r' and (i == 0 or not (src[i - 1].isalnum() or src[i - 1] == '_')):
+                k = j + 1
+                while k < n and src[k] == '#':
+                    k += 1
+                if k < n and src[k] == '"':
+                    hashes = k - (j + 1)
+                    end_delim = '"' + ('#' * hashes)
+                    # Emit prefix + opening delimiter
+                    for p in range(i, k + 1):
+                        emit(src[p])
+                    i = k + 1
+                    while i < n:
+                        if src.startswith(end_delim, i):
+                            for p in range(i, i + len(end_delim)):
+                                emit(src[p])
+                            i += len(end_delim)
+                            break
+                        if src[i] == '\n':
+                            line_no += 1
+                        emit(src[i])
+                        i += 1
+                    continue
+
+        # Normal string literal "..."
+        if ch == '"':
+            emit(ch)
+            i += 1
+            while i < n:
+                c = src[i]
+                emit(c)
+                if c == '\\' and i + 1 < n:
+                    i += 1
+                    if src[i] == '\n':
+                        line_no += 1
+                    emit(src[i])
+                    i += 1
+                    continue
+                if c == '\n':
+                    line_no += 1
+                i += 1
+                if c == '"':
+                    break
+            continue
+
+        # Char literal ('a', '\n', '\x7f', '\u{...}') vs lifetime ('a)
+        if ch == "'":
+            if i + 1 < n and src[i + 1] == '\\':
+                # Escaped char literal ends at next unescaped '
+                emit(ch)
+                i += 1
+                emit(src[i])
+                i += 1
+                while i < n and src[i] != "'" and src[i] != '\n':
+                    emit(src[i])
+                    i += 1
+                if i < n and src[i] == "'":
+                    emit(src[i])
+                    i += 1
+                continue
+            elif i + 2 < n and src[i + 2] == "'" and src[i + 1] != '\n':
+                emit(src[i]); emit(src[i + 1]); emit(src[i + 2])
+                i += 3
+                continue
+
+        # Detect #[cfg(test)] attribute when skipping is enabled
+        if skip_cfg_test and skip_state == 0 and ch == '#':
+            m = CFG_TEST_RE.match(src, i)
+            if m:
+                skip_state = 1
+                for p in range(i, m.end()):
+                    if src[p] == '\n':
+                        line_no += 1
+                        out_chars.append('\n')
+                    else:
+                        out_chars.append(' ')
+                i = m.end()
+                continue
+
+        if skip_state == 1:
+            if ch == '[':
+                skip_bracket_depth += 1
+            elif ch == ']' and skip_bracket_depth > 0:
+                skip_bracket_depth -= 1
+            elif skip_bracket_depth == 0 and ch == ';':
+                emit(' ')
+                skip_state = 0
+                i += 1
+                continue
+            elif skip_bracket_depth == 0 and ch == '{':
+                emit(' ')
+                skip_state = 2
+                skip_brace_depth = 1
+                i += 1
+                continue
+        elif skip_state == 2:
+            if ch == '{':
+                skip_brace_depth += 1
+            elif ch == '}':
+                skip_brace_depth -= 1
+                if skip_brace_depth == 0:
+                    skip_state = 0
+
+        if ch == '\n':
+            line_no += 1
+        emit(ch)
+        i += 1
+
+    cleaned_lines = ''.join(out_chars).splitlines()
+    return [(idx + 1, line) for idx, line in enumerate(cleaned_lines)]
+
+hits: list[str] = []
+crates_dir = pathlib.Path("crates")
+for rs_file in sorted(crates_dir.glob("*/src/**/*.rs")):
+    rel = rs_file.as_posix()
+    in_core = rel.startswith("crates/pcgen-core/src/")
+    if not in_core and (rs_file.name == "tests.rs" or "/tests/" in rel):
+        continue
+    raw = rs_file.read_text(encoding="utf-8", errors="replace")
+    raw_lines = raw.splitlines()
+    for line_no, cleaned in strip_comments_and_cfg_test(raw, skip_cfg_test=not in_core):
+        if EXT_RE.search(cleaned):
+            orig = raw_lines[line_no - 1] if line_no - 1 < len(raw_lines) else cleaned
+            hits.append(f"{rel}:{line_no}:{orig}")
+
+data_dir = pathlib.Path("data")
+if data_dir.is_dir():
+    for path in sorted(data_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for line_no, line in enumerate(text.splitlines(), 1):
+            if EXT_RE.search(line):
+                hits.append(f"{path.as_posix()}:{line_no}:{line}")
+
+for hit in hits:
+    print(hit)
+PY
+)"
+
+if [[ -n "$ext_hits" ]]; then
+    echo "FAIL  core crates/data contain external extension ('ext:') references:"
+    echo "$ext_hits" | head -10
+    echo "      external extension definitions belong exclusively under extensions/<pack_id>/"
+    failures=$((failures + 1))
+else
+    echo "OK    core crates and data have zero ext: references"
 fi
 
 if [[ "$failures" -ne 0 ]]; then

@@ -15,7 +15,9 @@ pub mod derived;
 pub mod draft;
 pub mod effects;
 pub mod engine;
+pub mod lens_eval;
 pub mod magic;
+pub mod mechanism_eval;
 pub mod native_overrides;
 pub mod non_vancian;
 pub mod play_queries;
@@ -23,6 +25,7 @@ pub mod pools;
 pub mod progression;
 pub mod snapshot;
 pub mod variables;
+pub mod wield_eval;
 
 pub use bab::{compute_bab, derive_prereq_bab};
 pub use draft::{

@@ -566,6 +566,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pcgen-tex"
+version = "0.1.0"
+dependencies = [
+ "pcgen-core",
+ "pcgen-engine-core",
+ "serde",
+ "thiserror",
+]
+
+[[package]]
 name = "pcgen-transpile"
 version = "0.1.0"
 dependencies = [

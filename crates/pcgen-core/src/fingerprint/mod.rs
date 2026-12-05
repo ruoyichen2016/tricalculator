@@ -18,13 +18,20 @@
 //! them must not invalidate a character cache.
 
 mod hasher;
+mod kernel;
 mod magic;
 mod pack;
 mod predicate;
 mod rules;
+pub mod slot_algebra;
+pub mod stat_dag;
 mod subsystems;
 
 pub use hasher::{hash_parts, stable_fingerprint, FingerprintHasher};
+pub use kernel::{
+    cut_spec_fingerprint, extension_manifest_fingerprint, rule_lens_fingerprint,
+    weapon_spec_fingerprint,
+};
 pub use pack::{rules_fingerprint, BuildProvenance, RuleFingerprintInput};
 pub use rules::companion_mod_fingerprint;
 

@@ -5,6 +5,7 @@
 //! importer and a deterministic runtime.  This crate is the runtime
 //! vocabulary; it deliberately contains no PCGen `.lst` parsing.
 
+pub mod abstract_values;
 pub mod advancement;
 pub mod algorithms;
 pub mod ambush;
@@ -13,9 +14,13 @@ pub mod ardent;
 pub mod class_grant;
 pub mod consumption_aura;
 pub mod consumption_mantle;
+pub mod coords;
 pub mod corruption_aura;
 pub mod dragon_aura;
 pub mod druid;
+pub mod encounter_ledger;
+pub mod extensions;
+pub mod facet_mask;
 pub mod fate_granted;
 pub mod fear;
 pub mod hexblade;
@@ -24,18 +29,24 @@ pub mod knight_tumble;
 pub mod loyal_death;
 pub mod lurk;
 pub mod magic_mantle;
+pub mod mechanisms;
 pub mod movement;
 pub mod native_powers;
 pub mod ordinary_casting;
 pub mod pain_mantle;
 pub mod painful_strike;
 pub mod repose;
+pub mod rule_lens;
 pub mod samurai;
 pub mod sensory_ambush;
+pub mod slot_algebra;
 pub mod spirit_shaman;
+pub mod stat_dag;
+pub mod subordinates;
 pub mod sunder;
 pub mod warlock;
 pub mod weaken_heart;
+pub mod weapon_modes;
 
 pub use class_grant::{ClassGrant, GrantMode};
 pub use rules::{

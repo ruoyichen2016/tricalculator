@@ -10,6 +10,7 @@ members = [
     "crates/pcgen-engine-cases",
     "crates/pcgen-builder",
     "crates/pcgen-output",
+    "crates/pcgen-tex",
     "crates/pcgen-cli",
     "crates/pcgen-transpile",
     "crates/pcgen-web",
