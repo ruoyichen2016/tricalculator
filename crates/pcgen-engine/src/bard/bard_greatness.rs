@@ -1,33 +1,48 @@
 //! Inspire Greatness: https://www.d20srd.org/srd/classes/bard.htm#inspireGreatness
-use crate::{CharacterDraft, Engine};
+use crate::bard::performance::{
+    check_target_limit_checked, consume_daily_music_use, finish_checked,
+    refresh_lingering_performances, require_actor, spend_music_start_checked,
+    stop_hearing_in_group_checked, stop_performance_checked, validate_hearing_listener_checked,
+    BardPerformanceEngine, LegacyResultExt, ListenerFilter, OptionErrExt, PerformerRequirement,
+    RefreshContext, INSPIRE_GREATNESS_SPEC,
+};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::class_play::{BodyImmunity, ClassPlay};
+use std::collections::BTreeMap;
+
 pub(crate) use pcgen_engine_core::play_queries::bard_greatness::active;
+
 const TEMPORARY_SOURCE: &str = "Inspire Greatness";
 
+const GREATNESS_PERFORMER_REQ: PerformerRequirement = PerformerRequirement::CapablePhysical {
+    missing_err: "Register self",
+    incapacitated_err: "A capable physical performer is required",
+};
+
+const GREATNESS_LISTENER_FILTER: ListenerFilter = ListenerFilter {
+    require_conscious: true,
+    require_ally: true,
+    max_distance_feet: Some(30),
+    unknown_err: "Unknown ally",
+    ineligible_err: "Choose hearing willing allies within 30 feet and two valid d10 rolls",
+};
+
 impl Engine {
-    pub fn stop_hearing_greatness(
+    pub fn stop_hearing_greatness_checked(
         &self,
         d: &CharacterDraft,
         target: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
-        let mut found = false;
-        for performance in &mut state.bard.greatness {
-            let until = now
-                .checked_add(performance.linger_seconds)
-                .ok_or("Time overflow")?;
-            if let Some(expiry) = performance.listeners.get_mut(target) {
-                found = true;
-                if expiry.is_none() {
-                    *expiry = Some(until);
-                }
-            }
-        }
-        if !found {
-            return Err("Target is not an Inspire Greatness listener".into());
-        }
-        crate::feature_resolution::finish(
+        stop_hearing_in_group_checked(
+            &mut state.bard.greatness,
+            target,
+            now,
+            "Target is not an Inspire Greatness listener",
+            |p| (p.linger_seconds, &mut p.listeners),
+        )?;
+        finish_checked(
             state,
             true,
             vec![format!(
@@ -36,18 +51,29 @@ impl Engine {
         )
     }
 
-    pub fn record_included_competence(
+    pub fn stop_hearing_greatness(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+    ) -> Result<PlayResult, String> {
+        self.stop_hearing_greatness_checked(d, target)
+            .map_err(Into::into)
+    }
+
+    pub fn record_included_competence_checked(
         &self,
         d: &CharacterDraft,
         target: &str,
         attack: i32,
         fortitude: i32,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !d.class_play.scene.actors.contains_key(target) {
-            return Err("Unknown actor".into());
+            return Err(EngineError::invalid_input("Unknown actor"));
         }
         if !(0..=100).contains(&attack) || !(0..=100).contains(&fortitude) {
-            return Err("Included competence components must be between zero and 100".into());
+            return Err(EngineError::invalid_input(
+                "Included competence components must be between zero and 100",
+            ));
         }
         let mut state = d.class_play.clone();
         state
@@ -58,83 +84,74 @@ impl Engine {
             .bard
             .fortitude_competence_included
             .insert(target.into(), fortitude);
-        crate::feature_resolution::finish(state,true,vec![format!(
-            "{target}: recorded existing competence components, attack {attack}, Fortitude {fortitude}; base totals unchanged")])
+        finish_checked(
+            state,
+            true,
+            vec![format!(
+                "{target}: recorded existing competence components, attack {attack}, Fortitude {fortitude}; base totals unchanged"
+            )],
+        )
+    }
+
+    pub fn record_included_competence(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+        attack: i32,
+        fortitude: i32,
+    ) -> Result<PlayResult, String> {
+        self.record_included_competence_checked(d, target, attack, fortitude)
+            .map_err(Into::into)
     }
 
     /// Each willing, hearing target supplies its two bonus d10 results.
-    pub fn start_inspire_greatness(
+    pub fn start_inspire_greatness_checked(
         &self,
         d: &CharacterDraft,
-        targets: &std::collections::BTreeMap<String, [u32; 2]>,
+        targets: &BTreeMap<String, [u32; 2]>,
         deaf_roll: Option<u32>,
-    ) -> Result<crate::class_play::PlayResult, String> {
-        crate::monk_actions::require_action_available(d)?;
-        let level = self.bardic_music_progression_level(d);
-        if level < 9 || !self.bard_perform_qualification(d, None, 12.0)? {
-            return Err("Inspire Greatness requires Bard 9 and twelve Perform ranks".into());
-        }
-        if crate::bard::music_performing(d) {
-            return Err("Stop the current performance first".into());
-        }
-        if targets.is_empty() || targets.len() as u32 > 1 + (level - 9) / 3 {
-            return Err("Invalid number of Inspire Greatness targets".into());
-        }
-        let bard = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register self")?;
-        if crate::bard::performer_incapacitated(&d.class_play) {
-            return Err("A capable physical performer is required".into());
-        }
-        let spent = d
-            .class_play
-            .scene
-            .resources
-            .daily
-            .get("bardic_music")
-            .copied()
-            .unwrap_or(0);
-        if spent >= self.bardic_music_daily_limit(d) {
-            return Err("No bardic music uses remain".into());
-        }
-        let failed = if crate::combat::deafened(&d.class_play, "self") {
-            deaf_roll
-                .filter(|n| (1..=100).contains(n))
-                .ok_or("Supply a percentile roll for deaf performance")?
-                <= 20
-        } else {
-            false
-        };
+    ) -> EngineResult<PlayResult> {
+        let started = BardPerformanceEngine::new(self).start_performance_checked(
+            d,
+            &INSPIRE_GREATNESS_SPEC,
+            None,
+            Some(GREATNESS_PERFORMER_REQ),
+            deaf_roll,
+        )?;
+        check_target_limit_checked(
+            &INSPIRE_GREATNESS_SPEC,
+            started.level,
+            targets.len(),
+            "Invalid number of Inspire Greatness targets",
+        )?;
+        let bard = require_actor(&d.class_play, "self", "Register self")?;
         let mut state = d.class_play.clone();
-        crate::bard::spend_music_start(d, &mut state)?;
-        let mut listeners = std::collections::BTreeMap::new();
+        spend_music_start_checked(d, &mut state)?;
+        let mut listeners = BTreeMap::new();
         let mut facts = Vec::new();
         for (target, dice) in targets {
-            crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
-            let actor = state.scene.actors.get(target).ok_or("Unknown ally")?;
-            if actor.dead
-                || actor.unconscious
-                || (target != "self" && !actor.allied)
-                || crate::targeting::distance(bard, actor) > 30
-                || crate::combat::deafened(&state, target)
-                || dice.iter().any(|die| !(1..=10).contains(die))
-            {
-                return Err(
-                    "Choose hearing willing allies within 30 feet and two valid d10 rolls".into(),
-                );
+            validate_hearing_listener_checked(
+                &d.class_play,
+                Some(bard),
+                target,
+                GREATNESS_LISTENER_FILTER,
+            )?;
+            if dice.iter().any(|die| !(1..=10).contains(die)) {
+                return Err(EngineError::invalid_input(
+                    "Choose hearing willing allies within 30 feet and two valid d10 rolls",
+                ));
             }
-            if failed || crate::combat::immune(&state, target, BodyImmunity::MindAffecting) {
+            if started.deafness_spoiled
+                || crate::combat::immune(&state, target, BodyImmunity::MindAffecting)
+            {
                 continue;
             }
             let constitution = if target == "self" {
                 *crate::feature_resolution::encounter_stats(d)
                     .get("CON")
-                    .ok_or("Constitution unavailable")?
+                    .ok_data("Constitution unavailable")?
             } else {
-                crate::necromancy::score(&state, target, "CON")?
+                crate::necromancy::score(&state, target, "CON").into_engine()?
             };
             let modifier = (constitution - 10).div_euclid(2);
             let hp = dice
@@ -148,40 +165,59 @@ impl Engine {
                 hp,
                 u64::MAX,
                 &mut facts,
-            )?;
+            )
+            .into_engine()?;
             listeners.insert(target.clone(), None);
         }
-        state
-            .scene
-            .resources
-            .daily
-            .insert("bardic_music".into(), spent + 1);
-        if !failed {
+        consume_daily_music_use(&mut state, started.spent);
+        if !started.deafness_spoiled {
             state
                 .bard
                 .greatness
                 .push(pcgen_core::bard::GreatnessPerformance {
-                    linger_seconds: self.bardic_music_linger_seconds(d),
+                    linger_seconds: started.linger_seconds,
                     performing: true,
                     listeners,
                 });
         }
-        facts.push(if failed {"Deafness spoiled Inspire Greatness; daily use spent.".into()} else {"Inspire Greatness begun: two bonus Hit Dice, +2 competence to attacks, +1 competence to Fortitude.".into()});
-        crate::feature_resolution::finish(state, !failed, facts)
+        facts.push(if started.deafness_spoiled {
+            "Deafness spoiled Inspire Greatness; daily use spent.".into()
+        } else {
+            "Inspire Greatness begun: two bonus Hit Dice, +2 competence to attacks, +1 competence to Fortitude.".into()
+        });
+        finish_checked(state, !started.deafness_spoiled, facts)
     }
 
-    pub fn stop_inspire_greatness(
+    pub fn start_inspire_greatness(
         &self,
         d: &CharacterDraft,
-    ) -> Result<crate::class_play::PlayResult, String> {
+        targets: &BTreeMap<String, [u32; 2]>,
+        deaf_roll: Option<u32>,
+    ) -> Result<PlayResult, String> {
+        self.start_inspire_greatness_checked(d, targets, deaf_roll)
+            .map_err(Into::into)
+    }
+
+    pub fn stop_inspire_greatness_checked(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
-        if !state.bard.greatness.iter().any(|p| p.performing) {
-            return Err("No active Inspire Greatness".into());
-        }
-        for p in &mut state.bard.greatness {
-            p.performing = false;
-        }
-        crate::feature_resolution::finish(state,true,vec!["Inspire Greatness stopped; benefits linger for each performance's recorded duration.".into()])
+        let now = state.scene.encounter.seconds;
+        stop_performance_checked(
+            &mut state.bard.greatness,
+            now,
+            "No active Inspire Greatness",
+            |p| (&mut p.performing, p.linger_seconds, &mut p.listeners),
+        )?;
+        finish_checked(
+            state,
+            true,
+            vec![
+                "Inspire Greatness stopped; benefits linger for each performance's recorded duration.".into(),
+            ],
+        )
+    }
+
+    pub fn stop_inspire_greatness(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
+        self.stop_inspire_greatness_checked(d).map_err(Into::into)
     }
 }
 
@@ -231,45 +267,31 @@ pub(crate) fn fortitude_delta(state: &ClassPlay, target: &str) -> i32 {
 impl Engine {
     /// Bonus Hit Dice apply to HD-dependent effects, never to class levels,
     /// skill points, base attack progression, or level advancement.
+    pub fn inspired_hit_dice_checked(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+        base: u32,
+    ) -> EngineResult<u32> {
+        base.checked_add(if active(&d.class_play, target) { 2 } else { 0 })
+            .ok_overflow("Hit Dice overflow")
+    }
+
     pub fn inspired_hit_dice(
         &self,
         d: &CharacterDraft,
         target: &str,
         base: u32,
     ) -> Result<u32, String> {
-        base.checked_add(if active(&d.class_play, target) { 2 } else { 0 })
-            .ok_or("Hit Dice overflow".into())
+        self.inspired_hit_dice_checked(d, target, base)
+            .map_err(Into::into)
     }
 }
 
-pub(crate) fn refresh(state: &mut ClassPlay) {
-    let now = state.scene.encounter.seconds;
-    let unable = crate::bard::performer_incapacitated(state);
-    let deaf: std::collections::BTreeSet<String> = state
-        .scene
-        .actors
-        .keys()
-        .filter(|id| {
-            crate::combat::deafened(state, id)
-                || crate::monk_actions::require_same_plane(state, "self", id).is_err()
-        })
-        .cloned()
-        .collect();
-    for p in &mut state.bard.greatness {
-        if unable {
-            p.performing = false;
-        }
-        for (target, until) in &mut p.listeners {
-            if until.is_none() && (!p.performing || deaf.contains(target)) {
-                *until = Some(now.saturating_add(p.linger_seconds));
-            }
-        }
-        p.listeners.retain(|_, until| until.is_none_or(|n| n > now));
-    }
-    state
-        .bard
-        .greatness
-        .retain(|p| p.performing || !p.listeners.is_empty());
+pub(crate) fn refresh_with_context(state: &mut ClassPlay, ctx: &RefreshContext) {
+    refresh_lingering_performances(ctx, &mut state.bard.greatness, false, |p| {
+        (&mut p.performing, p.linger_seconds, &mut p.listeners)
+    });
     let recipients: Vec<String> = state
         .combat
         .combat_state

@@ -1,39 +1,55 @@
 //! Inspire Heroics; source: https://www.d20srd.org/srd/classes/bard.htm#inspireHeroics
-use crate::{CharacterDraft, Engine};
+use crate::bard::performance::{
+    check_target_limit_checked, checked_time_add, commit_music_start_checked, finish_checked,
+    refresh_lingering_performances, require_actor, require_performer_eligible_checked,
+    require_same_plane_checked, stop_hearing_in_group_checked, stop_performance_checked,
+    validate_hearing_listener_checked, BardPerformanceEngine, ListenerFilter, OptionErrExt,
+    PerformerRequirement, RefreshContext, INSPIRE_HEROICS_SPEC,
+};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineResult};
 use pcgen_core::{
     bard::{HeroicsListener, HeroicsPerformance},
     class_play::{BodyImmunity, ClassPlay},
 };
+use std::collections::BTreeMap;
+
+const HEROICS_PERFORMER_REQ: PerformerRequirement = PerformerRequirement::CapablePhysical {
+    missing_err: "Register self first",
+    incapacitated_err: "A capable physical performer is required",
+};
+
+const HEROICS_LISTENER_FILTER: ListenerFilter = ListenerFilter {
+    require_conscious: true,
+    require_ally: true,
+    max_distance_feet: Some(30),
+    unknown_err: "Unknown listener",
+    ineligible_err: "Choose willing hearing allies within 30 feet",
+};
+
+const HEROICS_RESUME_FILTER: ListenerFilter = ListenerFilter {
+    require_conscious: true,
+    require_ally: true,
+    max_distance_feet: None,
+    unknown_err: "Unknown listener",
+    ineligible_err: "The selected listener must be a conscious hearing ally",
+};
 
 impl Engine {
     /// Hearing is confirmed by the caller; this cannot add a new chosen target.
-    pub fn resume_hearing_heroics(
+    pub fn resume_hearing_heroics_checked(
         &self,
         d: &CharacterDraft,
         target: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
-        crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get(target)
-            .ok_or("Unknown listener")?;
-        let bard = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register self first")?;
-        if actor.dead
-            || actor.unconscious
-            || bard.dead
-            || bard.unconscious
-            || (target != "self" && !actor.allied)
-            || crate::combat::deafened(&d.class_play, target)
-        {
-            return Err("The selected listener must be a conscious hearing ally".into());
-        }
+    ) -> EngineResult<PlayResult> {
+        require_same_plane_checked(&d.class_play, "self", target)?;
+        validate_hearing_listener_checked(&d.class_play, None, target, HEROICS_RESUME_FILTER)?;
+        require_performer_eligible_checked(
+            &d.class_play,
+            PerformerRequirement::Conscious {
+                missing_err: "Register self first",
+                incapacitated_err: "The selected listener must be a conscious hearing ally",
+            },
+        )?;
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
         let listener = state
@@ -42,14 +58,14 @@ impl Engine {
             .iter_mut()
             .find(|p| p.performing)
             .and_then(|p| p.listeners.get_mut(target))
-            .ok_or("Target was not selected for the current performance")?;
+            .ok_rule("Target was not selected for the current performance")?;
         if let Some(until) = listener.expires {
             if until <= now || listener.ready_at > now {
-                listener.ready_at = now.checked_add(6).ok_or("Time overflow")?;
+                listener.ready_at = checked_time_add(now, 6, "Time overflow")?;
             }
             listener.expires = None;
         }
-        crate::feature_resolution::finish(
+        finish_checked(
             state,
             true,
             vec![format!(
@@ -58,33 +74,32 @@ impl Engine {
         )
     }
 
-    /// Record loss of hearing due to distance, silence, or other scene facts.
-    /// Repeating this transition never extends an existing deadline.
-    pub fn stop_hearing_heroics(
+    pub fn resume_hearing_heroics(
         &self,
         d: &CharacterDraft,
         target: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> Result<PlayResult, String> {
+        self.resume_hearing_heroics_checked(d, target)
+            .map_err(Into::into)
+    }
+
+    /// Record loss of hearing due to distance, silence, or other scene facts.
+    /// Repeating this transition never extends an existing deadline.
+    pub fn stop_hearing_heroics_checked(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+    ) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
-        let mut found = false;
-        for performance in &mut state.bard.heroics {
-            if let Some(listener) = performance.listeners.get_mut(target) {
-                found = true;
-                if listener.expires.is_none() {
-                    listener.expires = Some(if now < listener.ready_at {
-                        now
-                    } else {
-                        now.checked_add(performance.linger_seconds)
-                            .ok_or("Time overflow")?
-                    });
-                }
-            }
-        }
-        if !found {
-            return Err("Target is not an Inspire Heroics listener".into());
-        }
-        crate::feature_resolution::finish(
+        stop_hearing_in_group_checked(
+            &mut state.bard.heroics,
+            target,
+            now,
+            "Target is not an Inspire Heroics listener",
+            |p| (p.linger_seconds, &mut p.listeners),
+        )?;
+        finish_checked(
             state,
             true,
             vec![format!(
@@ -93,49 +108,39 @@ impl Engine {
         )
     }
 
+    pub fn stop_hearing_heroics(
+        &self,
+        d: &CharacterDraft,
+        target: &str,
+    ) -> Result<PlayResult, String> {
+        self.stop_hearing_heroics_checked(d, target)
+            .map_err(Into::into)
+    }
+
     /// Selected creatures are explicitly confirmed willing and able to hear.
-    pub fn start_inspire_heroics(
+    pub fn start_inspire_heroics_checked(
         &self,
         d: &CharacterDraft,
         targets: &[String],
         deaf_roll: Option<u32>,
-    ) -> Result<crate::class_play::PlayResult, String> {
-        crate::monk_actions::require_action_available(d)?;
-        let level = self.bardic_music_progression_level(d);
-        if level < 15 || !self.bard_perform_qualification(d, None, 18.0)? {
-            return Err("Inspire Heroics requires Bard 15 and eighteen Perform ranks".into());
-        }
-        if crate::bard::music_performing(d) {
-            return Err("Stop the current performance first".into());
-        }
-        let bard = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register self first")?;
-        if crate::bard::performer_incapacitated(&d.class_play) {
-            return Err("A capable physical performer is required".into());
-        }
-        let now = d.class_play.scene.encounter.seconds;
-        let ready_at = now.checked_add(6).ok_or("Time overflow")?;
-        let mut listeners = std::collections::BTreeMap::new();
+    ) -> EngineResult<PlayResult> {
+        let started = BardPerformanceEngine::new(self).start_performance_checked(
+            d,
+            &INSPIRE_HEROICS_SPEC,
+            None,
+            Some(HEROICS_PERFORMER_REQ),
+            deaf_roll,
+        )?;
+        let bard = require_actor(&d.class_play, "self", "Register self first")?;
+        let ready_at = checked_time_add(started.now, 6, "Time overflow")?;
+        let mut listeners = BTreeMap::new();
         for id in targets {
-            crate::monk_actions::require_same_plane(&d.class_play, "self", id)?;
-            let target = d
-                .class_play
-                .scene
-                .actors
-                .get(id)
-                .ok_or("Unknown listener")?;
-            if target.dead
-                || target.unconscious
-                || (id != "self" && !target.allied)
-                || crate::targeting::distance(bard, target) > 30
-                || crate::combat::deafened(&d.class_play, id)
-            {
-                return Err("Choose willing hearing allies within 30 feet".into());
-            }
+            validate_hearing_listener_checked(
+                &d.class_play,
+                Some(bard),
+                id,
+                HEROICS_LISTENER_FILTER,
+            )?;
             listeners.insert(
                 id.clone(),
                 HeroicsListener {
@@ -144,77 +149,62 @@ impl Engine {
                 },
             );
         }
-        if listeners.is_empty() || listeners.len() as u32 > 1 + (level - 15) / 3 {
-            return Err("Selected listeners exceed the level-based limit or are empty".into());
-        }
-        let spent = d
-            .class_play
-            .scene
-            .resources
-            .daily
-            .get("bardic_music")
-            .copied()
-            .unwrap_or(0);
-        if spent >= self.bardic_music_daily_limit(d) {
-            return Err("No bardic music uses remain".into());
-        }
-        let failed = if crate::combat::deafened(&d.class_play, "self") {
-            deaf_roll
-                .filter(|n| (1..=100).contains(n))
-                .ok_or("Supply a percentile roll for deaf performance")?
-                <= 20
-        } else {
-            false
-        };
+        check_target_limit_checked(
+            &INSPIRE_HEROICS_SPEC,
+            started.level,
+            listeners.len(),
+            "Selected listeners exceed the level-based limit or are empty",
+        )?;
         let mut state = d.class_play.clone();
-        crate::bard::spend_music_start(d, &mut state)?;
-        state
-            .scene
-            .resources
-            .daily
-            .insert("bardic_music".into(), spent + 1);
-        if !failed {
+        commit_music_start_checked(d, &mut state, &started, true)?;
+        if !started.deafness_spoiled {
             state.bard.heroics.push(HeroicsPerformance {
-                linger_seconds: self.bardic_music_linger_seconds(d),
+                linger_seconds: started.linger_seconds,
                 performing: true,
                 listeners,
             });
         }
-        crate::feature_resolution::finish(
+        finish_checked(
             state,
-            !failed,
-            vec![if failed {
+            !started.deafness_spoiled,
+            vec![if started.deafness_spoiled {
                 "Deafness spoiled Inspire Heroics; the daily use is spent.".into()
             } else {
                 "Inspire Heroics started; benefits begin after a full round of hearing.".into()
             }],
         )
     }
-    pub fn stop_inspire_heroics(
+
+    pub fn start_inspire_heroics(
         &self,
         d: &CharacterDraft,
-    ) -> Result<crate::class_play::PlayResult, String> {
+        targets: &[String],
+        deaf_roll: Option<u32>,
+    ) -> Result<PlayResult, String> {
+        self.start_inspire_heroics_checked(d, targets, deaf_roll)
+            .map_err(Into::into)
+    }
+
+    pub fn stop_inspire_heroics_checked(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
-        if !state.bard.heroics.iter().any(|p| p.performing) {
-            return Err("No active Inspire Heroics performance".into());
-        }
         let now = state.scene.encounter.seconds;
-        for performance in &mut state.bard.heroics {
-            if performance.performing {
-                performance.performing = false;
-                for listener in performance.listeners.values_mut() {
-                    if listener.expires.is_none() {
-                        listener.expires = Some(if now < listener.ready_at {
-                            now
-                        } else {
-                            now.checked_add(performance.linger_seconds)
-                                .ok_or("Time overflow")?
-                        });
-                    }
-                }
-            }
-        }
-        crate::feature_resolution::finish(state,true,vec!["Inspire Heroics stopped; established benefits linger for each performance's recorded duration.".into()])
+        stop_performance_checked(
+            &mut state.bard.heroics,
+            now,
+            "No active Inspire Heroics performance",
+            |p| (&mut p.performing, p.linger_seconds, &mut p.listeners),
+        )?;
+        finish_checked(
+            state,
+            true,
+            vec![
+                "Inspire Heroics stopped; established benefits linger for each performance's recorded duration.".into(),
+            ],
+        )
+    }
+
+    pub fn stop_inspire_heroics(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
+        self.stop_inspire_heroics_checked(d).map_err(Into::into)
     }
 }
 
@@ -259,42 +249,10 @@ impl Engine {
     }
 }
 
-pub(crate) fn refresh(state: &mut ClassPlay) {
-    let now = state.scene.encounter.seconds;
-    let unable = crate::bard::performer_incapacitated(state);
-    let deaf: std::collections::BTreeSet<String> = state
-        .scene
-        .actors
-        .keys()
-        .filter(|id| {
-            crate::combat::deafened(state, id)
-                || crate::monk_actions::require_same_plane(state, "self", id).is_err()
-        })
-        .cloned()
-        .collect();
-    for performance in &mut state.bard.heroics {
-        if unable {
-            performance.performing = false;
-        }
-        for (target, listener) in &mut performance.listeners {
-            if listener.expires.is_none() && (!performance.performing || deaf.contains(target)) {
-                listener.expires = Some(if now < listener.ready_at {
-                    now
-                } else {
-                    now.saturating_add(performance.linger_seconds)
-                });
-            }
-        }
-        // Retain selected slots during performance so losing hearing cannot
-        // free a slot for a different creature or erase rejoining eligibility.
-        if !performance.performing {
-            performance
-                .listeners
-                .retain(|_, l| l.expires.is_none_or(|until| until > now));
-        }
-    }
-    state
-        .bard
-        .heroics
-        .retain(|p| p.performing || !p.listeners.is_empty());
+pub(crate) fn refresh_with_context(state: &mut ClassPlay, ctx: &RefreshContext) {
+    // Retain selected slots during performance so losing hearing cannot
+    // free a slot for a different creature or erase rejoining eligibility.
+    refresh_lingering_performances(ctx, &mut state.bard.heroics, true, |p| {
+        (&mut p.performing, p.linger_seconds, &mut p.listeners)
+    });
 }
