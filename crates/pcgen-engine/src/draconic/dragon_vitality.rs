@@ -1,10 +1,37 @@
 //! PHB II p.14: one Touch of Vitality may combine healing and condition cures.
-use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
-use pcgen_core::{
-    class_play::{TargetBody, TargetPath},
-    combat::SpellCondition,
+use crate::{
+    class_play::PlayResult,
+    primitives::{
+        pool::{
+            clear_condition_timers, close_poison_exposures, cure_unblocked_diseases,
+            has_blocked_disease, resolve_touch_healing_pool, spell_condition_matches_name,
+            spend_daily_use, ConditionTimerCleanup, TouchHealingEffect, TouchHealingPoolSpec,
+            TouchHealingRequest, UndeadPoolBehavior,
+        },
+        sla::{
+            finish_checked, resolve_concentration_check, validate_d20, validate_target_present,
+            validate_touch_geometry, ConcentrationCheckRequest, TouchWillingness,
+        },
+        timed::{checked_expiry, is_active_at, require_active_at, TimedWindow},
+    },
+    CharacterDraft, Engine, EngineError, EngineResult,
 };
+use pcgen_core::class_play::TargetBody;
 pub(crate) use pcgen_engine_core::play_queries::dragon_vitality::flight_from_features;
+
+const VITALITY_POOL_KEY: &str = "Dragon Shaman: Touch of Vitality";
+const VITALITY_CONDITIONS: &[&str] = &[
+    "dazed",
+    "fatigued",
+    "sickened",
+    "exhausted",
+    "nauseated",
+    "stunned",
+    "blinded",
+    "deafened",
+    "poisoned",
+    "diseased",
+];
 
 pub(crate) fn end_commune(state: &mut pcgen_core::class_play::ClassPlay, reason: &str) {
     if let Some(session) = state
@@ -17,6 +44,7 @@ pub(crate) fn end_commune(state: &mut pcgen_core::class_play::ClassPlay, reason:
         session.end_reason = Some(reason.into());
     }
 }
+
 pub(crate) fn refresh_commune(state: &mut pcgen_core::class_play::ClassPlay) {
     let Some(session) = state
         .draconic
@@ -26,10 +54,11 @@ pub(crate) fn refresh_commune(state: &mut pcgen_core::class_play::ClassPlay) {
     else {
         return;
     };
-    let reason = if state.scene.encounter.seconds >= session.expires {
+    let now = state.scene.encounter.seconds;
+    let reason = if !is_active_at(session.expires, now, session.ended, false) {
         Some("Commune duration expired")
     } else if session.casting_maintained_until < session.ready_at
-        && state.scene.encounter.seconds > session.casting_maintained_until
+        && now > session.casting_maintained_until
     {
         Some("Continuous casting round was not maintained")
     } else if state
@@ -50,16 +79,6 @@ pub(crate) fn refresh_commune(state: &mut pcgen_core::class_play::ClassPlay) {
     }
 }
 
-fn spell_condition_matches(condition: &SpellCondition, name: &str) -> bool {
-    matches!(
-        (condition, name),
-        (SpellCondition::Nauseated, "nauseated")
-            | (SpellCondition::Blinded, "blinded")
-            | (SpellCondition::Fatigued, "fatigued")
-            | (SpellCondition::Sickened, "sickened")
-    )
-}
-
 #[derive(Debug, Clone, Copy)]
 pub struct TouchDragonVitalityRequest<'a> {
     pub target: &'a str,
@@ -70,26 +89,10 @@ pub struct TouchDragonVitalityRequest<'a> {
     pub selection: Option<(&'a [usize], &'a [usize])>,
 }
 
-struct TouchVitalityRequest<'a> {
-    d: &'a CharacterDraft,
-    target: &'a str,
-    healing: u32,
-    conditions: &'a [String],
-    ability_recovery: &'a std::collections::BTreeMap<String, u32>,
-    negative_levels: u32,
-    selection: Option<(&'a [usize], &'a [usize])>,
-}
-
 struct ValidatedVitalityContext {
-    daily_cap: Option<u32>,
+    daily_cap: u32,
     cure_values: Option<std::collections::BTreeMap<String, i32>>,
     living_construct: bool,
-}
-
-struct VitalityCostPlan<'a> {
-    selected: std::collections::BTreeSet<&'a str>,
-    cost: u32,
-    total: u32,
 }
 
 fn validate_negative_level_selection(
@@ -123,6 +126,7 @@ fn validate_negative_level_selection(
         }
     }
     unique.clear();
+    let now = d.class_play.scene.encounter.seconds;
     for index in timed {
         if !unique.insert(*index)
             || !d
@@ -132,7 +136,7 @@ fn validate_negative_level_selection(
                 .timed_negative_levels
                 .get(*index)
                 .is_some_and(|level| {
-                    level.target == target && level.expires > d.class_play.scene.encounter.seconds
+                    level.target == target && is_active_at(level.expires, now, false, false)
                 })
         {
             return Err(EngineError::invalid_input(
@@ -143,154 +147,6 @@ fn validate_negative_level_selection(
     Ok(())
 }
 
-fn vitality_condition_present(
-    state: &pcgen_core::class_play::ClassPlay,
-    target: &str,
-    name: &str,
-) -> bool {
-    crate::combat::condition(state, target, name)
-        || name == "blinded" && crate::combat::condition(state, target, "blind")
-        || name == "diseased"
-            && state
-                .divine
-                .necromancy
-                .diseases
-                .iter()
-                .any(|case| case.target == target)
-        || name == "poisoned"
-            && state
-                .combat
-                .tactics
-                .poison_exposures
-                .iter()
-                .enumerate()
-                .any(|(index, exposure)| {
-                    exposure.target == target
-                        && (!state
-                            .combat
-                            .tactics
-                            .poison_progress
-                            .get(&index)
-                            .is_some_and(|progress| {
-                                progress.initial_resolved && progress.secondary_resolved
-                            })
-                            || crate::poison_use::has_temporary_effect(state, index))
-                })
-}
-
-fn compute_vitality_point_cost<'a>(
-    req: &'a TouchVitalityRequest<'a>,
-    ctx: &ValidatedVitalityContext,
-) -> EngineResult<VitalityCostPlan<'a>> {
-    let d = req.d;
-    let target = req.target;
-    let mut selected = std::collections::BTreeSet::new();
-    let mut cost = req.healing;
-    for name in req.conditions {
-        if !matches!(
-            name.as_str(),
-            "dazed"
-                | "fatigued"
-                | "sickened"
-                | "exhausted"
-                | "nauseated"
-                | "stunned"
-                | "blinded"
-                | "deafened"
-                | "poisoned"
-                | "diseased"
-        ) || !selected.insert(name.as_str())
-        {
-            return Err(EngineError::invalid_input("Select each supported named condition once; negative levels require their separate cure logic"));
-        }
-        if !vitality_condition_present(&d.class_play, target, name) {
-            return Err(EngineError::rule_failure(format!(
-                "No current native {name} condition on {target}"
-            )));
-        }
-        let points = ctx
-            .cure_values
-            .as_ref()
-            .and_then(|values| values.get(&format!("{name}_cost")))
-            .copied()
-            .ok_or_else(|| EngineError::rule_data("Condition cure cost unavailable"))?;
-        cost = cost
-            .checked_add(
-                u32::try_from(points).map_err(|_| EngineError::rule_data("Invalid cure cost"))?,
-            )
-            .ok_or_else(|| EngineError::overflow("Vitality cost overflow"))?;
-    }
-    if !req.ability_recovery.is_empty() {
-        let point_cost = ctx
-            .cure_values
-            .as_ref()
-            .and_then(|values| values.get("ability_damage_point_cost"))
-            .copied()
-            .ok_or_else(|| EngineError::rule_data("Ability recovery cost unavailable"))?;
-        let point_cost = u32::try_from(point_cost)
-            .map_err(|_| EngineError::rule_data("Invalid ability recovery cost"))?
-            .checked_mul(if ctx.living_construct { 2 } else { 1 })
-            .ok_or_else(|| EngineError::overflow("Ability recovery cost overflow"))?;
-        let actor = d
-            .class_play
-            .divine
-            .necromancy
-            .actors
-            .get(target)
-            .ok_or_else(|| EngineError::missing_evidence("Record recipient ability scores"))?;
-        for (ability, amount) in req.ability_recovery {
-            if !matches!(
-                ability.as_str(),
-                "STR" | "DEX" | "CON" | "INT" | "WIS" | "CHA"
-            ) || *amount == 0
-                || *amount > actor.damage.get(ability).copied().unwrap_or(0)
-            {
-                return Err(EngineError::invalid_input("Recovery must select positive existing ability damage; permanent drain cannot be healed"));
-            }
-            cost = amount
-                .checked_mul(point_cost)
-                .and_then(|points| cost.checked_add(points))
-                .ok_or_else(|| EngineError::overflow("Vitality ability recovery cost overflow"))?;
-        }
-    }
-    if req.negative_levels > 0 {
-        let available = crate::necromancy::negative_levels(&d.class_play, target);
-        if i64::from(req.negative_levels) > i64::from(available) {
-            return Err(EngineError::rule_failure("Removal exceeds current negative levels; permanent experience-level loss cannot be restored"));
-        }
-        let per_level = ctx
-            .cure_values
-            .as_ref()
-            .and_then(|values| values.get("negative_level_cost"))
-            .copied()
-            .ok_or_else(|| EngineError::rule_data("Negative-level cure cost unavailable"))?;
-        let per_level = u32::try_from(per_level)
-            .map_err(|_| EngineError::rule_data("Invalid negative-level cure cost"))?;
-        cost = req
-            .negative_levels
-            .checked_mul(per_level)
-            .and_then(|points| cost.checked_add(points))
-            .ok_or_else(|| EngineError::overflow("Negative-level cure cost overflow"))?;
-    }
-    let key = "Dragon Shaman: Touch of Vitality";
-    let total = d
-        .class_play
-        .scene
-        .resources
-        .daily
-        .get(key)
-        .copied()
-        .unwrap_or(0)
-        .checked_add(cost)
-        .filter(|spent| ctx.daily_cap.is_some_and(|cap| *spent <= cap))
-        .ok_or_else(|| EngineError::rule_failure("Insufficient Touch of Vitality points"))?;
-    Ok(VitalityCostPlan {
-        selected,
-        cost,
-        total,
-    })
-}
-
 fn apply_vitality_condition_cures(
     state: &mut pcgen_core::class_play::ClassPlay,
     target: &str,
@@ -298,18 +154,7 @@ fn apply_vitality_condition_cures(
     living_construct: bool,
     facts: &mut Vec<String>,
 ) {
-    let restricted_disease = state.divine.necromancy.diseases.iter().any(|case| {
-        case.target == target
-            && state
-                .scene
-                .disease_cure_blocks
-                .get(target)
-                .is_some_and(|blocked| {
-                    blocked
-                        .iter()
-                        .any(|name| name.eq_ignore_ascii_case(&case.rule.name))
-                })
-    });
+    let restricted_disease = has_blocked_disease(state, target);
     state.scene.encounter.conditions.retain(|condition| {
         condition.target != target
             || condition.name == "diseased" && restricted_disease
@@ -320,27 +165,19 @@ fn apply_vitality_condition_cures(
         effect.target != target
             || !selected
                 .iter()
-                .any(|name| spell_condition_matches(&effect.condition, name))
+                .any(|name| spell_condition_matches_name(&effect.condition, name))
     });
-    if selected.contains("stunned") {
-        state.combat.tactics.stunned_until.remove(target);
-        crate::monk_actions::end_stunning_fist_stuns(
-            state,
-            target,
-            "Touch of Vitality selected and removed stunned",
-        );
-    }
-    if selected.contains("dazed") {
-        state.combat.tactics.dazed_until.remove(target);
-        crate::class_actions::end_devoted_dazes(
-            state,
-            target,
-            "Touch of Vitality selected and removed dazed",
-        );
-    }
-    if target == "self" && selected.contains("fatigued") {
-        state.scene.encounter.fatigued = false;
-    }
+    clear_condition_timers(
+        state,
+        target,
+        ConditionTimerCleanup {
+            clear_stunned: selected.contains("stunned"),
+            clear_dazed: selected.contains("dazed"),
+            clear_fatigued: selected.contains("fatigued"),
+            stunned_reason: "Touch of Vitality selected and removed stunned",
+            dazed_reason: "Touch of Vitality selected and removed dazed",
+        },
+    );
     if selected.contains("deafened") {
         let ended = crate::sensory_ambush::end_conditions(
             state,
@@ -356,48 +193,15 @@ fn apply_vitality_condition_cures(
         facts.push("Living construct: HP healing points have half effect, rounded down; selected actual ability damage recovery costs twice the ordinary points. Condition and negative-level removal costs are unchanged.".into());
     }
     if selected.contains("poisoned") {
-        let mut closed = 0;
-        let tactics = &mut state.combat.tactics;
-        for (index, exposure) in tactics.poison_exposures.iter().enumerate() {
-            if exposure.target != target {
-                continue;
-            }
-            let progress = tactics.poison_progress.entry(index).or_default();
-            if !progress.initial_resolved || !progress.secondary_resolved {
-                closed += 1;
-            }
-            progress.initial_resolved = true;
-            progress.secondary_resolved = true;
-        }
-        let ended = crate::poison_use::end_temporary_effects(state, target);
+        let (closed, ended) = close_poison_exposures(state, target);
         facts.push(format!(
             "{target}: removed poison from {closed} unresolved recorded exposures and ended {ended} exposure-bound temporary poison conditions. The selected poisoned cure costs its ordinary shared points even when only a temporary effect remains. Prior instantaneous damage, independent conditions and future exposures remain independent; no timed poison immunity is granted."
         ));
     }
     if selected.contains("diseased") {
-        let blocked = state
-            .scene
-            .disease_cure_blocks
-            .get(target)
-            .cloned()
-            .unwrap_or_default();
-        let before = state.divine.necromancy.diseases.len();
-        state.divine.necromancy.diseases.retain(|case| {
-            case.target != target
-                || blocked
-                    .iter()
-                    .any(|name| name.eq_ignore_ascii_case(&case.rule.name))
-        });
-        let remaining = state
-            .divine
-            .necromancy
-            .diseases
-            .iter()
-            .filter(|case| case.target == target)
-            .count();
+        let (removed, remaining) = cure_unblocked_diseases(state, target, None);
         facts.push(format!(
-            "{target}: removed {} recorded diseases; {remaining} special cure-restricted diseases remain. Existing damage and drain are not cured.",
-            before - state.divine.necromancy.diseases.len()
+            "{target}: removed {removed} recorded diseases; {remaining} special cure-restricted diseases remain. Existing damage and drain are not cured."
         ));
     }
 }
@@ -426,6 +230,7 @@ fn apply_vitality_negative_level_recovery(
         }
     });
     let mut index = 0;
+    let now = state.scene.encounter.seconds;
     state
         .divine
         .necromancy
@@ -433,7 +238,7 @@ fn apply_vitality_negative_level_recovery(
         .retain(|level| {
             let remove = selection.map_or(
                 level.target == target
-                    && level.expires > state.scene.encounter.seconds
+                    && is_active_at(level.expires, now, false, false)
                     && remaining > 0,
                 |(_, timed)| timed.contains(&index),
             );
@@ -470,7 +275,136 @@ fn apply_vitality_negative_level_recovery(
     ));
     Ok(())
 }
+
 impl Engine {
+    pub fn check_dragon_commune_distraction_checked(
+        &self,
+        d: &CharacterDraft,
+        kind: pcgen_core::class_play::DragonCommuneDistractionKind,
+        source: &str,
+        die: u32,
+    ) -> EngineResult<PlayResult> {
+        use pcgen_core::class_play::{
+            DragonCommuneDistraction, DragonCommuneDistractionKind as Kind,
+        };
+        if !(1..=20).contains(&die) || source.trim().is_empty() || source.len() > 1000 {
+            return Err(EngineError::invalid_input(
+                "Supply a Concentration d20 and a unique distraction event source",
+            ));
+        }
+        let now = d.class_play.scene.encounter.seconds;
+        let session = d
+            .class_play
+            .draconic
+            .dragon_commune
+            .as_ref()
+            .filter(|session| {
+                is_active_at(session.ready_at, now, session.ended, false)
+                    && now <= session.casting_maintained_until
+            })
+            .ok_or_else(|| {
+                EngineError::rule_failure(
+                    "A distraction check requires active continuous commune casting",
+                )
+            })?;
+        if matches!(&kind, Kind::Grappling) {
+            if !crate::concentration::grappled(&d.class_play) {
+                return Err(EngineError::rule_failure(
+                    "A grapple interruption requires an actual current grapple or pin",
+                ));
+            }
+            let mut state = d.class_play.clone();
+            end_commune(
+                &mut state,
+                "Grappling interrupted the ten-minute casting; a long spell cannot be cast in a grapple",
+            );
+            return finish_checked(
+                state,
+                false,
+                vec!["The ten-minute commune casting ended through actual grappling. No Concentration roll can permit this longer casting; no Repose use or physical-check susceptibility is triggered by an unnecessary roll. Prior resources remain spent.".into()],
+            );
+        }
+        if matches!(&kind, Kind::Entangled)
+            && !crate::combat::condition(&d.class_play, "self", "entangled")
+        {
+            return Err(EngineError::rule_failure(
+                "An entanglement casting check requires the actual current native condition",
+            ));
+        }
+        if session
+            .distractions
+            .iter()
+            .any(|event| event.source == source.trim())
+        {
+            return Err(EngineError::rule_failure(
+                "This distraction event already has a resolved check",
+            ));
+        }
+        let difficulty = match &kind {
+            Kind::VigorousMotion | Kind::WindDebris | Kind::Entangled => 15,
+            Kind::ViolentMotion => 20,
+            Kind::WindRain => 10,
+            Kind::Grappling => {
+                return Err(EngineError::rule_failure(
+                    "Grappling interrupts this long casting instead of permitting a Concentration check",
+                ));
+            }
+            Kind::DistractingSpell { save_dc } => {
+                if *save_dc == 0 || *save_dc > 1_000_000 {
+                    return Err(EngineError::invalid_input(
+                        "Supply the distracting spell's bounded actual or hypothetical save DC",
+                    ));
+                }
+                i64::from(*save_dc) + 5
+            }
+        };
+        let mut state = d.class_play.clone();
+        let mut facts = Vec::new();
+        let event = format!("dragon-commune-distraction:{}", d.class_play.revision);
+        let check = resolve_concentration_check(
+            self,
+            d,
+            &mut state,
+            ConcentrationCheckRequest {
+                die,
+                dc: difficulty,
+                event: &event,
+                source,
+                combat_casting: false,
+            },
+            &mut facts,
+        )?;
+        state
+            .draconic
+            .dragon_commune
+            .as_mut()
+            .ok_or_else(|| EngineError::rule_failure("Commune unavailable"))?
+            .distractions
+            .push(DragonCommuneDistraction {
+                kind,
+                source: source.trim().into(),
+                seconds: now,
+                die: check.die,
+                total: check.total,
+                difficulty: check.dc,
+                passed: check.passed,
+            });
+        if !check.passed {
+            end_commune(
+                &mut state,
+                "Noninjury casting distraction Concentration check failed",
+            );
+        }
+        facts.push(format!(
+            "Commune distraction {}: Concentration {} vs DC {}; maintained {}. No extra action is spent.",
+            source.trim(),
+            check.total,
+            check.dc,
+            check.passed
+        ));
+        finish_checked(state, check.passed, facts)
+    }
+
     pub fn check_dragon_commune_distraction(
         &self,
         d: &CharacterDraft,
@@ -478,220 +412,175 @@ impl Engine {
         source: &str,
         die: u32,
     ) -> Result<PlayResult, String> {
-        use pcgen_core::class_play::{
-            DragonCommuneDistraction, DragonCommuneDistractionKind as Kind,
-        };
-        if !(1..=20).contains(&die) || source.trim().is_empty() || source.len() > 1000 {
-            return Err("Supply a Concentration d20 and a unique distraction event source".into());
-        }
-        let now = d.class_play.scene.encounter.seconds;
-        let session = d
-            .class_play
-            .draconic
-            .dragon_commune
-            .as_ref()
-            .filter(|session| {
-                !session.ended && now < session.ready_at && now <= session.casting_maintained_until
-            })
-            .ok_or("A distraction check requires active continuous commune casting")?;
-        if matches!(&kind, Kind::Grappling) {
-            if !crate::concentration::grappled(&d.class_play) {
-                return Err(
-                    "A grapple interruption requires an actual current grapple or pin".into(),
-                );
-            }
-            let mut state = d.class_play.clone();
-            end_commune(&mut state,"Grappling interrupted the ten-minute casting; a long spell cannot be cast in a grapple");
-            return crate::feature_resolution::finish(state,false,vec!["The ten-minute commune casting ended through actual grappling. No Concentration roll can permit this longer casting; no Repose use or physical-check susceptibility is triggered by an unnecessary roll. Prior resources remain spent.".into()]);
-        }
-        if matches!(&kind, Kind::Entangled)
-            && !crate::combat::condition(&d.class_play, "self", "entangled")
-        {
-            return Err(
-                "An entanglement casting check requires the actual current native condition".into(),
-            );
-        }
-        if session
-            .distractions
-            .iter()
-            .any(|event| event.source == source.trim())
-        {
-            return Err("This distraction event already has a resolved check".into());
-        }
-        let difficulty=match &kind {
-            Kind::VigorousMotion|Kind::WindDebris|Kind::Entangled=>15,
-            Kind::ViolentMotion=>20,
-            Kind::WindRain=>10,
-            Kind::Grappling=>return Err("Grappling interrupts this long casting instead of permitting a Concentration check".into()),
-            Kind::DistractingSpell {save_dc}=>{
-                if *save_dc==0 || *save_dc>1000000 {return Err("Supply the distracting spell's bounded actual or hypothetical save DC".into());}
-                i64::from(*save_dc)+5
-            },
-        };
-        let mut state = d.class_play.clone();
-        let mut facts = Vec::new();
-        let total = self.actual_concentration_total(
-            d,
-            &mut state,
-            crate::concentration::ConcentrationRoll {
-                die,
-                event: &format!("dragon-commune-distraction:{}", d.class_play.revision),
-                source,
-                combat_casting: false,
-            },
-            &mut facts,
-        )?;
-        let passed = total >= difficulty;
-        state
-            .draconic
-            .dragon_commune
-            .as_mut()
-            .ok_or("Commune unavailable")?
-            .distractions
-            .push(DragonCommuneDistraction {
-                kind,
-                source: source.trim().into(),
-                seconds: now,
-                die,
-                total,
-                difficulty,
-                passed,
-            });
-        if !passed {
-            end_commune(
-                &mut state,
-                "Noninjury casting distraction Concentration check failed",
-            );
-        }
-        facts.push(format!("Commune distraction {}: Concentration {total} vs DC {difficulty}; maintained {passed}. No extra action is spent.",source.trim()));
-        crate::feature_resolution::finish(state, passed, facts)
+        self.check_dragon_commune_distraction_checked(d, kind, source, die)
+            .map_err(Into::into)
     }
-    pub fn maintain_dragon_commune_casting(
+
+    pub fn maintain_dragon_commune_casting_checked(
         &self,
         d: &CharacterDraft,
-    ) -> Result<PlayResult, String> {
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
+    ) -> EngineResult<PlayResult> {
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
         let mut session = d
             .class_play
             .draconic
             .dragon_commune
             .clone()
             .filter(|session| !session.ended)
-            .ok_or("Begin an active commune first")?;
+            .ok_or_else(|| EngineError::rule_failure("Begin an active commune first"))?;
         if crate::concentration::grappled(&d.class_play) {
             let mut state = d.class_play.clone();
             end_commune(&mut state, "Grappling interrupted the ten-minute casting");
-            return crate::feature_resolution::finish(state,false,vec!["The actual grapple/pin interrupts this long casting. No continuation action or ineligible Concentration check is performed.".into()]);
+            return finish_checked(
+                state,
+                false,
+                vec!["The actual grapple/pin interrupts this long casting. No continuation action or ineligible Concentration check is performed.".into()],
+            );
         }
         let now = d.class_play.scene.encounter.seconds;
         if session.casting_maintained_until >= session.ready_at
             || now != session.casting_maintained_until
         {
-            return Err("Maintain casting at the next six-second boundary before completing the ten-minute interval".into());
+            return Err(EngineError::rule_failure(
+                "Maintain casting at the next six-second boundary before completing the ten-minute interval",
+            ));
         }
         if session
             .injuries
             .iter()
             .any(|injury| injury.passed != Some(true))
         {
-            return Err("Resolve pending casting injury checks before continuing".into());
+            return Err(EngineError::rule_failure(
+                "Resolve pending casting injury checks before continuing",
+            ));
         }
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register self")?;
+        let actor = validate_target_present(&d.class_play, "self", "Register self")?;
         if actor.dead
             || actor.unconscious
             || ["dazed", "stunned", "paralyzed", "fascinated"]
                 .iter()
                 .any(|name| crate::combat::condition(&d.class_play, "self", name))
         {
-            return Err("The shaman cannot continue casting".into());
+            return Err(EngineError::rule_failure(
+                "The shaman cannot continue casting",
+            ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_full_round_action(&mut state)?;
+        crate::reactive_actions::spend_full_round_action(&mut state)
+            .map_err(EngineError::from_legacy)?;
         // The shared action helper ends other casting. This is the same cast,
         // so restore the validated session after charging its continuation.
-        session.casting_maintained_until = now
-            .checked_add(6)
-            .ok_or("Casting time overflow")?
-            .min(session.ready_at);
+        session.casting_maintained_until =
+            checked_expiry(now, 1, 6, "Casting time overflow")?.min(session.ready_at);
         let until = session.casting_maintained_until;
         state.draconic.dragon_commune = Some(session);
-        crate::feature_resolution::finish(state,true,vec![format!("One full-round casting continuation recorded through time {until}; advance time and actual turns normally. No additional weekly use or cooldown is charged.")])
+        finish_checked(
+            state,
+            true,
+            vec![format!(
+                "One full-round casting continuation recorded through time {until}; advance time and actual turns normally. No additional weekly use or cooldown is charged."
+            )],
+        )
     }
-    pub fn resolve_dragon_commune_injury(
+
+    pub fn maintain_dragon_commune_casting(
+        &self,
+        d: &CharacterDraft,
+    ) -> Result<PlayResult, String> {
+        self.maintain_dragon_commune_casting_checked(d)
+            .map_err(Into::into)
+    }
+
+    pub fn resolve_dragon_commune_injury_checked(
         &self,
         d: &CharacterDraft,
         index: usize,
         die: u32,
-    ) -> Result<PlayResult, String> {
-        if !(1..=20).contains(&die) {
-            return Err("Supply a Concentration d20".into());
-        }
+    ) -> EngineResult<PlayResult> {
+        validate_d20(die, "Supply a Concentration d20")?;
         let session = d
             .class_play
             .draconic
             .dragon_commune
             .as_ref()
-            .filter(|session| {
-                !session.ended && d.class_play.scene.encounter.seconds < session.expires
-            })
-            .ok_or("No active dragon commune")?;
+            .ok_or_else(|| EngineError::rule_failure("No active dragon commune"))?;
+        require_active_at(
+            session.expires,
+            d.class_play.scene.encounter.seconds,
+            session.ended,
+            false,
+            "No active dragon commune",
+        )?;
         let injury = session
             .injuries
             .get(index)
             .filter(|injury| injury.passed.is_none())
-            .ok_or("Choose an unresolved commune injury")?;
+            .ok_or_else(|| EngineError::invalid_input("Choose an unresolved commune injury"))?;
         let dc = 15i64
             .checked_add(if injury.continuous {
                 injury.damage / 2
             } else {
                 injury.damage
             })
-            .ok_or("Commune Concentration DC overflow")?;
+            .ok_or_else(|| EngineError::overflow("Commune Concentration DC overflow"))?;
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
-        let total = self.actual_concentration_total(
+        let event = format!("dragon-commune-injury:{}:{index}", d.class_play.revision);
+        let check = resolve_concentration_check(
+            self,
             d,
             &mut state,
-            crate::concentration::ConcentrationRoll {
+            ConcentrationCheckRequest {
                 die,
-                event: &format!("dragon-commune-injury:{}:{index}", d.class_play.revision),
+                dc,
+                event: &event,
                 source: "Actual dragon commune casting injury",
                 combat_casting: false,
             },
             &mut facts,
         )?;
-        let passed = total >= dc;
         let injury = state
             .draconic
             .dragon_commune
             .as_mut()
             .and_then(|session| session.injuries.get_mut(index))
-            .ok_or("Commune injury unavailable")?;
-        injury.die = Some(die);
-        injury.total = Some(total);
-        injury.passed = Some(passed);
-        if !passed {
+            .ok_or_else(|| EngineError::rule_failure("Commune injury unavailable"))?;
+        injury.die = Some(check.die);
+        injury.total = Some(check.total);
+        injury.passed = Some(check.passed);
+        if !check.passed {
             end_commune(
                 &mut state,
                 "Injury Concentration check failed while casting",
             );
         }
-        facts.push(format!("Dragon commune injury: Concentration {total} vs DC {dc}; maintained {passed}. No extra action or use is spent by this check."));
-        crate::feature_resolution::finish(state, passed, facts)
+        facts.push(format!(
+            "Dragon commune injury: Concentration {} vs DC {}; maintained {}. No extra action or use is spent by this check.",
+            check.total, check.dc, check.passed
+        ));
+        finish_checked(state, check.passed, facts)
     }
-    pub fn end_dragon_commune(
+
+    pub fn resolve_dragon_commune_injury(
+        &self,
+        d: &CharacterDraft,
+        index: usize,
+        die: u32,
+    ) -> Result<PlayResult, String> {
+        self.resolve_dragon_commune_injury_checked(d, index, die)
+            .map_err(Into::into)
+    }
+
+    pub fn end_dragon_commune_checked(
         &self,
         d: &CharacterDraft,
         reason: &str,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if reason.trim().is_empty() || reason.len() > 1000 {
-            return Err("Record a bounded commune interruption or ending reason".into());
+            return Err(EngineError::invalid_input(
+                "Record a bounded commune interruption or ending reason",
+            ));
         }
         if d.class_play
             .draconic
@@ -699,11 +588,11 @@ impl Engine {
             .as_ref()
             .is_none_or(|session| session.ended)
         {
-            return Err("No active commune to end".into());
+            return Err(EngineError::rule_failure("No active commune to end"));
         }
         let mut state = d.class_play.clone();
         end_commune(&mut state, reason.trim());
-        crate::feature_resolution::finish(
+        finish_checked(
             state,
             true,
             vec![format!(
@@ -712,27 +601,37 @@ impl Engine {
             )],
         )
     }
-    pub fn begin_dragon_commune(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
-        crate::dragon_aura::require_power(self.pack(), d)?;
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        crate::native_charge::require_ordinary_action(d)?;
-        let features = self.class_feature_values(d)?;
+
+    pub fn end_dragon_commune(
+        &self,
+        d: &CharacterDraft,
+        reason: &str,
+    ) -> Result<PlayResult, String> {
+        self.end_dragon_commune_checked(d, reason)
+            .map_err(Into::into)
+    }
+
+    pub fn begin_dragon_commune_checked(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")
+            .map_err(EngineError::from_legacy)?;
+        crate::dragon_aura::require_power(self.pack(), d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        let features = self
+            .class_feature_values(d)
+            .map_err(EngineError::from_legacy)?;
         let feature = features
             .iter()
             .find(|feature| {
                 feature.class_id == "Dragon Shaman" && feature.name == "Commune with Dragon Spirit"
             })
-            .ok_or("Acquire Commune with Dragon Spirit first")?;
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::rule_failure("Acquire Commune with Dragon Spirit first"))?;
+        let actor = validate_target_present(&d.class_play, "self", "Register self")?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
-            return Err("A capable conscious shaman is required".into());
+            return Err(EngineError::rule_failure(
+                "A capable conscious shaman is required",
+            ));
         }
         let now = d.class_play.scene.encounter.seconds;
         let key = "Dragon Shaman: Commune with Dragon Spirit";
@@ -741,42 +640,40 @@ impl Engine {
             .encounter
             .cooldowns
             .get(key)
-            .is_some_and(|until| *until > now)
+            .is_some_and(|until| is_active_at(*until, now, false, false))
         {
-            return Err("Seven-day commune recovery has not elapsed".into());
+            return Err(EngineError::rule_failure(
+                "Seven-day commune recovery has not elapsed",
+            ));
         }
         let questions = u32::try_from(
             *feature
                 .values
                 .get("questions")
-                .ok_or("Commune question count unavailable")?,
+                .ok_or_else(|| EngineError::rule_data("Commune question count unavailable"))?,
         )
-        .map_err(|_| "Invalid question count")?;
+        .map_err(|_| EngineError::rule_data("Invalid question count"))?;
         let days = u64::try_from(
             *feature
                 .values
                 .get("recovery_days")
-                .ok_or("Commune recovery unavailable")?,
+                .ok_or_else(|| EngineError::rule_data("Commune recovery unavailable"))?,
         )
-        .map_err(|_| "Invalid recovery")?;
+        .map_err(|_| EngineError::rule_data("Invalid recovery"))?;
         let hd = d
             .class_play
             .scene
             .encounter
             .combat
             .get("self")
-            .ok_or("Record caster Hit Dice")?
+            .ok_or_else(|| EngineError::missing_evidence("Record caster Hit Dice"))?
             .hit_dice;
-        let ready = now.checked_add(600).ok_or("Commune time overflow")?;
-        let expires = ready
-            .checked_add(u64::from(hd) * 6)
-            .ok_or("Commune duration overflow")?;
-        let recovery = days
-            .checked_mul(86400)
-            .and_then(|seconds| now.checked_add(seconds))
-            .ok_or("Commune recovery overflow")?;
+        let ready = checked_expiry(now, 1, 600, "Commune time overflow")?;
+        let expires = checked_expiry(ready, u64::from(hd), 6, "Commune duration overflow")?;
+        let recovery = checked_expiry(now, days, 86400, "Commune recovery overflow")?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_full_round_action(&mut state)?;
+        crate::reactive_actions::spend_full_round_action(&mut state)
+            .map_err(EngineError::from_legacy)?;
         state.scene.encounter.cooldowns.insert(key.into(), recovery);
         state.draconic.dragon_commune = Some(pcgen_core::class_play::DragonCommune {
             distractions: vec![],
@@ -789,57 +686,61 @@ impl Engine {
             ended: false,
             answers: vec![],
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Commune begun: maintain uninterrupted casting for 600 seconds, then ask up to {questions} questions before time {expires}. Recovery ends at {recovery}; no material, focus or XP cost. Continue with a full-round casting action at each six-second boundary; other distractions still require source-specific adjudication.")])
+        finish_checked(
+            state,
+            true,
+            vec![format!(
+                "Commune begun: maintain uninterrupted casting for 600 seconds, then ask up to {questions} questions before time {expires}. Recovery ends at {recovery}; no material, focus or XP cost. Continue with a full-round casting action at each six-second boundary; other distractions still require source-specific adjudication."
+            )],
+        )
     }
-    pub fn answer_dragon_commune(
+
+    pub fn begin_dragon_commune(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
+        self.begin_dragon_commune_checked(d).map_err(Into::into)
+    }
+
+    pub fn answer_dragon_commune_checked(
         &self,
         d: &CharacterDraft,
         question: &str,
         answer: &str,
         source: &str,
         uninterrupted: bool,
-    ) -> Result<PlayResult, String> {
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
+    ) -> EngineResult<PlayResult> {
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
         let session = d
             .class_play
             .draconic
             .dragon_commune
             .as_ref()
-            .ok_or("Begin a dragon commune first")?;
+            .ok_or_else(|| EngineError::rule_failure("Begin a dragon commune first"))?;
         let now = d.class_play.scene.encounter.seconds;
         if session.casting_maintained_until < session.ready_at {
-            return Err(
-                "Complete every full-round casting continuation before receiving answers".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Complete every full-round casting continuation before receiving answers",
+            ));
         }
         if session
             .injuries
             .iter()
             .any(|injury| injury.passed != Some(true))
         {
-            return Err(
-                "Resolve all casting injury Concentration checks before receiving commune answers"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Resolve all casting injury Concentration checks before receiving commune answers",
+            ));
         }
-        if session.ended
-            || now < session.ready_at
-            || now >= session.expires
-            || session.answers.len() >= session.question_limit as usize
-        {
-            return Err(
-                "Commune is not ready, expired, ended or has no questions remaining".into(),
-            );
+        let window = TimedWindow::new(session.ready_at, session.expires, session.ended, false);
+        if !window.is_active_at(now) || session.answers.len() >= session.question_limit as usize {
+            return Err(EngineError::rule_failure(
+                "Commune is not ready, expired, ended or has no questions remaining",
+            ));
         }
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register self")?;
+        let actor = validate_target_present(&d.class_play, "self", "Register self")?;
         if !uninterrupted || actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
-            return Err("Confirm uninterrupted casting and questioning by a capable shaman".into());
+            return Err(EngineError::rule_failure(
+                "Confirm uninterrupted casting and questioning by a capable shaman",
+            ));
         }
         if question.trim().is_empty()
             || question.len() > 2000
@@ -849,14 +750,16 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            return Err("Supply a bounded yes/no question, an adjudicated answer of at most five words and its source".into());
+            return Err(EngineError::invalid_input(
+                "Supply a bounded yes/no question, an adjudicated answer of at most five words and its source",
+            ));
         }
         let mut state = d.class_play.clone();
         let session = state
             .draconic
             .dragon_commune
             .as_mut()
-            .ok_or("Commune unavailable")?;
+            .ok_or_else(|| EngineError::rule_failure("Commune unavailable"))?;
         session
             .answers
             .push(pcgen_core::class_play::DragonCommuneAnswer {
@@ -868,17 +771,45 @@ impl Engine {
             session.ended = true;
             session.end_reason = Some("Question limit reached".into());
         }
-        crate::feature_resolution::finish(state,true,vec!["Dragon commune answer recorded from the supplied adjudication; the engine does not invent the dragon spirit's knowledge or answers.".into()])
+        finish_checked(
+            state,
+            true,
+            vec!["Dragon commune answer recorded from the supplied adjudication; the engine does not invent the dragon spirit's knowledge or answers.".into()],
+        )
     }
+
+    pub fn answer_dragon_commune(
+        &self,
+        d: &CharacterDraft,
+        question: &str,
+        answer: &str,
+        source: &str,
+        uninterrupted: bool,
+    ) -> Result<PlayResult, String> {
+        self.answer_dragon_commune_checked(d, question, answer, source, uninterrupted)
+            .map_err(Into::into)
+    }
+
+    /// PHB II p.14; this queries the acquired wings, not other flight sources.
+    pub fn dragon_shaman_flight_checked(
+        &self,
+        d: &CharacterDraft,
+    ) -> EngineResult<pcgen_core::movement::DraconicFlight> {
+        crate::dragon_aura::require_power(self.pack(), d).map_err(EngineError::from_legacy)?;
+        let features = self
+            .class_feature_values(d)
+            .map_err(EngineError::from_legacy)?;
+        flight_from_features(d, &features).map_err(EngineError::from_legacy)
+    }
+
     /// PHB II p.14; this queries the acquired wings, not other flight sources.
     pub fn dragon_shaman_flight(
         &self,
         d: &CharacterDraft,
     ) -> Result<pcgen_core::movement::DraconicFlight, String> {
-        crate::dragon_aura::require_power(self.pack(), d)?;
-        let features = self.class_feature_values(d)?;
-        flight_from_features(d, &features)
+        self.dragon_shaman_flight_checked(d).map_err(Into::into)
     }
+
     pub fn touch_dragon_vitality(
         &self,
         d: &CharacterDraft,
@@ -894,6 +825,7 @@ impl Engine {
             &std::collections::BTreeMap::new(),
         )
     }
+
     pub fn touch_dragon_vitality_with_ability_recovery(
         &self,
         d: &CharacterDraft,
@@ -904,6 +836,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         self.touch_dragon_vitality_cures(d, target, healing, conditions, ability_recovery, 0)
     }
+
     pub fn touch_dragon_vitality_cures(
         &self,
         d: &CharacterDraft,
@@ -925,15 +858,16 @@ impl Engine {
             },
         )
     }
+
     fn validate_vitality_access_and_recipient(
         &self,
-        req: &TouchVitalityRequest<'_>,
+        d: &CharacterDraft,
+        request: TouchDragonVitalityRequest<'_>,
     ) -> EngineResult<ValidatedVitalityContext> {
-        let d = req.d;
-        let target = req.target;
+        let target = request.target;
         crate::dragon_aura::require_power(self.pack(), d).map_err(EngineError::from_legacy)?;
         crate::spellthief::require_supernatural_use(d, "self").map_err(EngineError::from_legacy)?;
-        validate_negative_level_selection(d, target, req.negative_levels, req.selection)?;
+        validate_negative_level_selection(d, target, request.negative_levels, request.selection)?;
         crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
         crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
         crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
@@ -950,39 +884,30 @@ impl Engine {
             feature.class_id == "Dragon Shaman"
                 && feature.name == "Touch of Vitality (Remove Conditions)"
         });
-        if (!req.conditions.is_empty()
-            || !req.ability_recovery.is_empty()
-            || req.negative_levels > 0)
+        if (!request.conditions.is_empty()
+            || !request.ability_recovery.is_empty()
+            || request.negative_levels > 0)
             && cures.is_none()
         {
             return Err(EngineError::rule_failure(
                 "Condition, ability damage and negative-level removal require Dragon Shaman 11",
             ));
         }
-        if req.conditions.len() > 10
-            || req.ability_recovery.len() > 6
-            || req.healing > 1000000
-            || req.healing == 0
-                && req.conditions.is_empty()
-                && req.ability_recovery.is_empty()
-                && req.negative_levels == 0
+        if request.conditions.len() > 10
+            || request.ability_recovery.len() > 6
+            || request.healing > 1_000_000
+            || request.healing == 0
+                && request.conditions.is_empty()
+                && request.ability_recovery.is_empty()
+                && request.negative_levels == 0
         {
             return Err(EngineError::invalid_input(
                 "Choose positive healing and/or bounded cures",
             ));
         }
-        let caster = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
-        let recipient = d
-            .class_play
-            .scene
-            .actors
-            .get(target)
-            .ok_or_else(|| EngineError::missing_evidence("Register recipient"))?;
+        let caster = validate_target_present(&d.class_play, "self", "Register self")?;
+        let recipient = validate_target_present(&d.class_play, target, "Register recipient")?;
+        let msg = "Require a capable shaman and a supported living willing touch recipient";
         if caster.dead
             || caster.unconscious
             || crate::bard::fascinated(d, "self")
@@ -991,76 +916,111 @@ impl Engine {
                 recipient.body,
                 TargetBody::Living | TargetBody::LivingConstruct
             )
-            || target != "self"
-                && (!recipient.willing()
-                    || crate::targeting::distance(caster, recipient) > caster.touch_reach_feet
-                    || !matches!(recipient.path, TargetPath::Clear | TargetPath::Obscured))
         {
-            return Err(EngineError::rule_failure(
-                "Require a capable shaman and a supported living willing touch recipient",
-            ));
+            return Err(EngineError::rule_failure(msg));
+        }
+        if target != "self" {
+            validate_touch_geometry(
+                caster,
+                recipient,
+                TouchWillingness::WillingOrUnconscious,
+                msg,
+            )?;
         }
         crate::monk_actions::require_same_plane(&d.class_play, "self", target)
             .map_err(EngineError::from_legacy)?;
         Ok(ValidatedVitalityContext {
-            daily_cap: feature.daily_uses,
+            daily_cap: feature.daily_uses.unwrap_or(0),
             cure_values: cures.map(|feature| feature.values.clone()),
             living_construct: recipient.body == TargetBody::LivingConstruct,
         })
     }
 
-    fn touch_dragon_vitality_selected_checked(
+    /// Typed `EngineResult`-native Touch of Vitality resolver delegating
+    /// pool-cost planning, condition exchange, and daily spend to `primitives::pool`.
+    pub fn touch_dragon_vitality_selected_checked(
         &self,
-        req: &TouchVitalityRequest<'_>,
+        d: &CharacterDraft,
+        request: TouchDragonVitalityRequest<'_>,
     ) -> EngineResult<PlayResult> {
-        let ctx = self.validate_vitality_access_and_recipient(req)?;
-        let plan = compute_vitality_point_cost(req, &ctx)?;
-        let mut state = req.d.class_play.clone();
+        let ctx = self.validate_vitality_access_and_recipient(d, request)?;
+        let spec = TouchHealingPoolSpec {
+            pool_key: VITALITY_POOL_KEY,
+            daily_capacity: ctx.daily_cap,
+            max_single_touch: Some(1_000_000),
+            clamp_to_remaining: false,
+            cap_half_hp: false,
+            undead_behavior: UndeadPoolBehavior::Unaffected,
+            living_construct_half_effect: true,
+            condition_costs: ctx.cure_values.as_ref(),
+            supported_conditions: VITALITY_CONDITIONS,
+            ability_damage_point_cost: ctx
+                .cure_values
+                .as_ref()
+                .and_then(|values| values.get("ability_damage_point_cost").copied()),
+            negative_level_cost: ctx
+                .cure_values
+                .as_ref()
+                .and_then(|values| values.get("negative_level_cost").copied()),
+            insufficient_points_message: "Insufficient Touch of Vitality points",
+        };
+        let pool_req = TouchHealingRequest {
+            target: request.target,
+            healing_points: request.healing,
+            conditions: request.conditions,
+            ability_recovery: request.ability_recovery,
+            negative_levels: request.negative_levels,
+        };
+        let outcome = resolve_touch_healing_pool(&d.class_play, &spec, &pool_req)?;
+        let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)
             .map_err(EngineError::from_legacy)?;
-        state
-            .scene
-            .resources
-            .daily
-            .insert("Dragon Shaman: Touch of Vitality".into(), plan.total);
+        let counter = spend_daily_use(
+            &mut state.scene.resources.daily,
+            VITALITY_POOL_KEY,
+            ctx.daily_cap,
+            outcome.total_points_spent,
+            spec.insufficient_points_message,
+        )?;
         crate::dragon_aura::refresh(&mut state);
         let mut facts = vec![format!(
             "Touch of Vitality: one standard action, {} shared daily points spent; selected condition cures {:?}. Existing daily expenditure {}.",
-            plan.cost, req.conditions, plan.total
+            outcome.total_points_spent, request.conditions, counter.spent
         )];
         apply_vitality_condition_cures(
             &mut state,
-            req.target,
-            &plan.selected,
+            request.target,
+            &outcome.selected_conditions,
             ctx.living_construct,
             &mut facts,
         );
-        crate::ability_damage::restore(&mut state, req.target, req.ability_recovery, &mut facts)
-            .map_err(EngineError::from_legacy)?;
-        if req.negative_levels > 0 {
+        crate::ability_damage::restore(
+            &mut state,
+            request.target,
+            request.ability_recovery,
+            &mut facts,
+        )
+        .map_err(EngineError::from_legacy)?;
+        if request.negative_levels > 0 {
             apply_vitality_negative_level_recovery(
                 &mut state,
-                req.target,
-                req.negative_levels,
-                req.selection,
+                request.target,
+                request.negative_levels,
+                request.selection,
                 &mut facts,
             )?;
         }
-        if req.healing > 0 {
+        if let TouchHealingEffect::HealedLiving { effective_hp, .. } = outcome.effect {
             crate::encounter_health::apply_magical_healing(
                 &mut state,
-                req.target,
-                i64::from(if ctx.living_construct {
-                    req.healing / 2
-                } else {
-                    req.healing
-                }),
+                request.target,
+                effective_hp,
                 false,
                 &mut facts,
             )
             .map_err(EngineError::from_legacy)?;
         }
-        crate::feature_resolution::finish(state, true, facts).map_err(EngineError::from_legacy)
+        finish_checked(state, true, facts)
     }
 
     /// Selected indices refer to the current revision's energy-drain and timed
@@ -1070,15 +1030,83 @@ impl Engine {
         d: &CharacterDraft,
         request: TouchDragonVitalityRequest<'_>,
     ) -> Result<PlayResult, String> {
-        self.touch_dragon_vitality_selected_checked(&TouchVitalityRequest {
-            d,
-            target: request.target,
-            healing: request.healing,
-            conditions: request.conditions,
-            ability_recovery: request.ability_recovery,
-            negative_levels: request.negative_levels,
-            selection: request.selection,
-        })
-        .map_err(Into::into)
+        self.touch_dragon_vitality_selected_checked(d, request)
+            .map_err(Into::into)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pcgen_core::class_play::{DragonCommune, DragonCommuneInjury, SceneActor};
+
+    #[test]
+    fn dragon_commune_checked_enforces_timed_window_and_validation() {
+        let engine = Engine::new(pcgen_core::CompiledRulePack::default());
+        let mut d = CharacterDraft::default();
+        d.class_play.scene.actors.insert(
+            "self".into(),
+            SceneActor {
+                body: TargetBody::Living,
+                creature_type: "humanoid".into(),
+                dead: false,
+                allied: true,
+                willing: true,
+                unconscious: false,
+                x: 0,
+                y: 0,
+                space: 5,
+                touch_reach_feet: 5,
+                path: pcgen_core::class_play::TargetPath::Clear,
+            },
+        );
+        assert!(matches!(
+            engine.end_dragon_commune_checked(&d, "   "),
+            Err(EngineError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            engine.end_dragon_commune_checked(&d, "Interrupted"),
+            Err(EngineError::RuleFailure(_))
+        ));
+        assert!(matches!(
+            engine.resolve_dragon_commune_injury_checked(&d, 0, 21),
+            Err(EngineError::InvalidInput(_))
+        ));
+
+        d.class_play.draconic.dragon_commune = Some(DragonCommune {
+            distractions: vec![],
+            casting_maintained_until: 600,
+            injuries: vec![DragonCommuneInjury {
+                damage: 8,
+                continuous: false,
+                die: None,
+                total: None,
+                passed: Some(true),
+            }],
+            end_reason: None,
+            ready_at: 600,
+            expires: 660,
+            question_limit: 2,
+            ended: false,
+            answers: vec![],
+        });
+        // Before ready_at (599) -> RuleFailure.
+        d.class_play.scene.encounter.seconds = 599;
+        assert!(matches!(
+            engine.answer_dragon_commune_checked(&d, "Safe?", "Yes", "GM", true),
+            Err(EngineError::RuleFailure(_))
+        ));
+        // Inside active window [600, 660) -> succeeds.
+        d.class_play.scene.encounter.seconds = 600;
+        let answered = engine
+            .answer_dragon_commune_checked(&d, "Safe?", "Yes", "GM", true)
+            .expect("answer inside window succeeds");
+        assert!(answered.success);
+        // At expiry (660) -> RuleFailure.
+        d.class_play.scene.encounter.seconds = 660;
+        assert!(matches!(
+            engine.answer_dragon_commune_checked(&d, "Safe?", "Yes", "GM", true),
+            Err(EngineError::RuleFailure(_))
+        ));
     }
 }

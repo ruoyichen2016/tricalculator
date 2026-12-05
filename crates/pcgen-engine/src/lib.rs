@@ -19,6 +19,7 @@ pub mod engine;
 pub mod execution;
 pub mod magic;
 pub mod non_vancian;
+pub mod primitives;
 pub mod spell_defenses;
 mod warlock_blast;
 
