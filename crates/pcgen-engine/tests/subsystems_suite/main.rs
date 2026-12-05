@@ -5,6 +5,7 @@ mod bonus_feat_tables;
 mod build_history;
 mod engine_error;
 mod engine_pack_immutability;
+mod golden_anti_patterns;
 mod m0_subsystems;
 mod native_database;
 mod non_vancian_subsystems;

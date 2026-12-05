@@ -226,13 +226,16 @@ impl Engine {
             .first()
             .and_then(|frame| frame.lanes.first())
             .map(|lane| normalized_name(&lane.class_id));
+        let quad_first = self.effective_frame_lens(draft, 1).skill_rank_model
+            == pcgen_core::rule_lens::SkillRankModel::Dnd35QuadFirst;
         let mut total = 0;
         for entry in class_levels {
             let normal = self
                 .skill_points_for_level(draft, &draft.race_id, &entry.class_id, int_mod, false)
                 .unwrap_or(0) as i32;
             total += normal * entry.level as i32;
-            if entry.level > 0
+            if quad_first
+                && entry.level > 0
                 && first_class.as_deref() == Some(normalized_name(&entry.class_id).as_str())
             {
                 total += self
@@ -284,11 +287,16 @@ impl Engine {
     /// one general feat, not one per class.
     pub(super) fn feat_slots(
         &self,
+        draft: &CharacterDraft,
         character_level: u32,
         class_levels: &[ClassLevelSummary],
     ) -> u32 {
         if character_level == 0 {
             return 0;
+        }
+        let feat_cadence = self.effective_rule_lens(draft).horizon.feat_cadence;
+        if feat_cadence == pcgen_core::rule_lens::FeatCadence::Every2Levels {
+            return feat_cadence.general_feat_count(character_level);
         }
         // `LEVELSPERFEAT` is a per-class tag in PCGen, but the SRD's feat
         // progression belongs to the character, so take the step from the first

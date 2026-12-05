@@ -14,6 +14,7 @@ pcgen-engine-core = { path = "../pcgen-engine-core" }
 pcgen-import = { path = "../pcgen-import" }
 pcgen-transpile = { path = "../pcgen-transpile" }
 pcgen-output = { path = "../pcgen-output" }
+pcgen-tex = { path = "../pcgen-tex" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

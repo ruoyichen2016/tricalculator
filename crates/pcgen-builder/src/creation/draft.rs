@@ -48,7 +48,13 @@ fn create_draft_impl(
     let equipment = resolve_equipment(pack, &request.equipment, request.equipment_budget)?;
     let templates = resolve_templates(pack, &request.templates)?;
     let (class_ids, advancement) = build_advancement(pack, request)?;
-    let spent_skill_points = validate_skill_ranks(pack, &advancement, &skills)?;
+    let rank_model = request
+        .active_lens_id
+        .as_ref()
+        .and_then(|id| pack.rule_lenses.get(id))
+        .map(|lens| lens.frame.skill_rank_model)
+        .unwrap_or_else(|| pack.active_rule_lens().frame.skill_rank_model);
+    let spent_skill_points = validate_skill_ranks(pack, &advancement, &skills, rank_model)?;
     let spells = resolve_create_spells(pack, &request.spells, &class_ids)?;
 
     let mut draft = CharacterDraft {
@@ -70,8 +76,12 @@ fn create_draft_impl(
         abilities,
         deity: request.deity.clone(),
         domains: request.domains.clone(),
+        active_lens_id: request.active_lens_id.clone(),
+        horizon_lens: request.horizon_lens.clone(),
         ..CharacterDraft::default()
     };
+    draft.required_extensions =
+        crate::save_migration::compute_minimal_extension_pins(&draft, &pack.mounted_extensions);
 
     validate_skill_budget(pack, engine, &draft, spent_skill_points)?;
     draft.id = crate::sanitize_id(&draft.id).unwrap_or_else(|_| "character".to_string());
@@ -281,6 +291,7 @@ fn validate_skill_ranks(
     pack: &CompiledRulePack,
     advancement: &[AdvancementFrame],
     skills: &BTreeMap<String, f64>,
+    rank_model: pcgen_core::rule_lens::SkillRankModel,
 ) -> Result<f64, BuilderError> {
     let character_level = advancement.len() as u32;
     let skill_context = CharacterDraft {
@@ -293,7 +304,12 @@ fn validate_skill_ranks(
     let mut spent_skill_points = 0.0_f64;
     for (skill, ranks) in skills {
         let class_skill = is_class_skill(skill);
-        let max = pcgen_core::skill_rules::max_rank(character_level, class_skill);
+        let max = match rank_model {
+            pcgen_core::rule_lens::SkillRankModel::Dnd35QuadFirst => {
+                pcgen_core::skill_rules::max_rank(character_level, class_skill)
+            }
+            pcgen_core::rule_lens::SkillRankModel::Pf1ClassBonus => f64::from(character_level),
+        };
         if *ranks > max + 1e-9 {
             return Err(BuilderError::SkillRankExceeded {
                 skill: skill.clone(),
@@ -301,7 +317,12 @@ fn validate_skill_ranks(
                 max,
             });
         }
-        spent_skill_points += pcgen_core::skill_rules::points_for_ranks(*ranks, class_skill);
+        spent_skill_points += match rank_model {
+            pcgen_core::rule_lens::SkillRankModel::Dnd35QuadFirst => {
+                pcgen_core::skill_rules::points_for_ranks(*ranks, class_skill)
+            }
+            pcgen_core::rule_lens::SkillRankModel::Pf1ClassBonus => *ranks,
+        };
     }
     Ok(spent_skill_points)
 }

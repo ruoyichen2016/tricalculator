@@ -463,30 +463,104 @@ pub struct ApplyMarkRequest {
     pub target_cooldown_hours: Option<u32>,
 }
 
+mod entry_map_serde {
+    use serde::de::{DeserializeOwned, MapAccess, SeqAccess, Visitor};
+    use serde::{Deserializer, Serialize, Serializer};
+    use std::collections::BTreeMap;
+    use std::fmt;
+    use std::marker::PhantomData;
+
+    pub fn serialize<S, K, V>(map: &BTreeMap<K, V>, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+        K: Serialize,
+        V: Serialize,
+    {
+        let entries: Vec<(&K, &V)> = map.iter().collect();
+        entries.serialize(serializer)
+    }
+
+    pub fn deserialize<'de, D, K, V>(deserializer: D) -> Result<BTreeMap<K, V>, D::Error>
+    where
+        D: Deserializer<'de>,
+        K: Ord + DeserializeOwned,
+        V: DeserializeOwned,
+    {
+        struct EntryMapVisitor<K, V>(PhantomData<(K, V)>);
+
+        impl<'de, K, V> Visitor<'de> for EntryMapVisitor<K, V>
+        where
+            K: Ord + DeserializeOwned,
+            V: DeserializeOwned,
+        {
+            type Value = BTreeMap<K, V>;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("a sequence of [key, value] pairs or an empty map")
+            }
+
+            fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+            where
+                A: SeqAccess<'de>,
+            {
+                let mut map = BTreeMap::new();
+                while let Some((k, v)) = seq.next_element::<(K, V)>()? {
+                    map.insert(k, v);
+                }
+                Ok(map)
+            }
+
+            fn visit_map<A>(self, mut access: A) -> Result<Self::Value, A::Error>
+            where
+                A: MapAccess<'de>,
+            {
+                let mut map = BTreeMap::new();
+                while let Some((k, v)) = access.next_entry::<K, V>()? {
+                    map.insert(k, v);
+                }
+                Ok(map)
+            }
+        }
+
+        deserializer.deserialize_any(EntryMapVisitor(PhantomData))
+    }
+}
+
 /// Canonical 8-Table Encounter Ledger.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct EncounterLedger {
     /// Table 1: Turn/round clock + monotonic [`LeaseId`] allocator.
+    #[serde(default)]
     pub clock: EncounterClock,
     /// Table 2: Bounded resource pools keyed by `(ActorId, PoolId)`.
+    #[serde(default, with = "entry_map_serde")]
     pub pools: BTreeMap<PoolKey, PoolState>,
     /// Table 3a: Active and lingering sustained clocks keyed by `(ActorId, clock_id)`.
+    #[serde(default, with = "entry_map_serde")]
     pub sustained_clocks: BTreeMap<ClockInstanceKey, SustainedClockState>,
     /// Table 3b: Per-actor concurrency group capacity overrides (defaults to `1`).
+    #[serde(default, with = "entry_map_serde")]
     pub concurrency_caps: BTreeMap<ConcurrencyCapKey, u32>,
     /// Table 4: Directed relational marks keyed strictly by `(Source, Kind, Target)`.
+    #[serde(default, with = "entry_map_serde")]
     pub relational_marks: BTreeMap<RelationalMarkKey, RelationalMarkState>,
     /// Table 5a: Encounter-timed dynamic overlays keyed by monotonic `LeaseId(u64)`.
+    #[serde(default)]
     pub timed_overlays: BTreeMap<LeaseId, TimedOverlayLease>,
     /// Table 5b: Daily choice locks (e.g. *Paragon Surge*).
+    #[serde(default, with = "entry_map_serde")]
     pub daily_choice_locks: BTreeMap<DailyChoiceLockKey, Vec<String>>,
     /// Table 6a: Per-recipient aura consents (`AcceptExternal | UseOwnRageStats | Decline`).
+    #[serde(default, with = "entry_map_serde")]
     pub aura_consents: BTreeMap<AuraConsentKey, AuraConsent>,
     /// Table 6b: Active projected auras keyed by [`AuraSourceKey`].
+    #[serde(default)]
     pub active_auras: BTreeMap<AuraSourceKey, ActiveAuraState>,
     /// Table 7: Target-scoped or self cooldown/24h lockouts.
+    #[serde(default, with = "entry_map_serde")]
     pub cooldown_lockouts: BTreeMap<LockoutKey, CooldownLockout>,
     /// Table 8: Per-actor conditions, non-destructive suppression masks, and HP buffers.
+    #[serde(default)]
     pub conditions: BTreeMap<ActorId, ActorConditionState>,
 }
 
@@ -1966,5 +2040,86 @@ mod tests {
         });
         assert!(matches!(overflow_res, Err(LedgerError::Overflow(_))));
         assert!(ledger.daily_choice_locks.is_empty());
+    }
+
+    #[test]
+    fn encounter_ledger_serde_json_round_trip_with_all_struct_keyed_tables() {
+        let mut ledger = EncounterLedger::new();
+        let hero = ActorId::new("hero");
+        let ally = ActorId::new("ally");
+        let foe = ActorId::new("foe");
+        let group = ConcurrencyGroupId::new("performance");
+
+        ledger.register_pool(
+            hero.clone(),
+            PoolId::new("ki_pool"),
+            5,
+            PoolResetCadence::Daily,
+        );
+        ledger.set_concurrency_cap(hero.clone(), group.clone(), 2);
+        assert!(ledger
+            .start_clock(StartClockRequest {
+                actor: hero.clone(),
+                clock_id: "raging_song".to_string(),
+                mechanism_id: MechanismId::new("raging_song"),
+                display_name: "Raging Song".to_string(),
+                concurrency: Some(ConcurrencySlot::new(group, 1, ReplacePolicy::NormalCease)),
+                max_duration_rounds: Some(10),
+                linger_rounds: 0,
+                on_cease_conditions: Vec::new(),
+                evict_ids: Vec::new(),
+            })
+            .is_ok());
+        assert!(ledger
+            .apply_relational_mark(ApplyMarkRequest {
+                source: hero.clone(),
+                kind: "smite_evil".to_string(),
+                target: foe.clone(),
+                mechanism_id: MechanismId::new("smite_evil"),
+                duration_rounds: Some(10),
+                max_targets_per_source: 1,
+                replace_oldest_on_exceed: true,
+                bypass_dr: true,
+                channel_deltas: vec![ChannelDelta::new("combat.attack", "untyped", 4)],
+                target_cooldown_hours: Some(24),
+            })
+            .is_ok());
+        assert!(ledger
+            .acquire_timed_overlay(AcquireLeaseRequest {
+                actor: hero.clone(),
+                mechanism_id: MechanismId::new("paragon_surge"),
+                overlay_kind: "paragon_surge".to_string(),
+                concurrency: None,
+                granted_choices: vec!["expanded_arcana".to_string()],
+                duration_rounds: 5,
+                action_cost: ActionEconomyCost::Standard,
+                daily_lock_key: Some("paragon_surge".to_string()),
+                evict_ids: Vec::new(),
+            })
+            .is_ok());
+        assert!(ledger
+            .set_aura_consent(
+                ally,
+                AuraSourceKey::new("raging_song"),
+                AuraConsent::AcceptExternal,
+            )
+            .is_ok());
+
+        let json = match serde_json::to_string(&ledger) {
+            Ok(s) => s,
+            Err(err) => panic!("EncounterLedger JSON serialize failed: {err}"),
+        };
+        let restored: EncounterLedger = match serde_json::from_str(&json) {
+            Ok(l) => l,
+            Err(err) => panic!("EncounterLedger JSON deserialize failed: {err}"),
+        };
+        assert_eq!(restored, ledger);
+        assert_eq!(restored.pools.len(), 1);
+        assert_eq!(restored.sustained_clocks.len(), 1);
+        assert_eq!(restored.concurrency_caps.len(), 1);
+        assert_eq!(restored.relational_marks.len(), 1);
+        assert_eq!(restored.daily_choice_locks.len(), 1);
+        assert_eq!(restored.aura_consents.len(), 1);
+        assert_eq!(restored.cooldown_lockouts.len(), 1);
     }
 }

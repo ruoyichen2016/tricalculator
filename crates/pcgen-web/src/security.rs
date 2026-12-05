@@ -4,6 +4,10 @@ use crate::api::api_error;
 use crate::{AppState, WebConfig};
 use axum::extract::State;
 use axum::http::StatusCode;
+use pcgen_import::books::extension_loader::{
+    discover_extension_packs, load_extension_pack, LoadedExtensionPack,
+};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub(crate) const DEFAULT_RULE_PROFILE_REL: &str = "data/profiles/wotc_official.toml";
@@ -244,6 +248,9 @@ pub(crate) fn resolve_rule_path(config: &WebConfig, value: &str) -> PathBuf {
         }
         "wotc_canonical_35e" => Some("data/profiles/wotc_canonical_35e.toml"),
         "bahamut_inclusive" => Some("data/profiles/bahamut_inclusive.toml"),
+        "pf1_core" => Some("data/profiles/pf1_core.toml"),
+        "pf1_unchained" => Some("data/profiles/pf1_unchained.toml"),
+        "pf35_hybrid" => Some("data/profiles/pf35_hybrid.toml"),
         _ => None,
     } {
         let candidate = config.cohort_root.join(profile_rel);
@@ -298,6 +305,21 @@ pub(crate) fn available_rule_profiles(config: &WebConfig) -> Vec<(String, String
             "data/profiles/bahamut_inclusive.toml",
             "Bahamut All-Inclusive (Official + 3rd-Party + Homebrew, TOML)",
         ),
+        (
+            "pf1_core",
+            "data/profiles/pf1_core.toml",
+            "Pathfinder 1e Core Tabletop (35 Skills, RAW TOML)",
+        ),
+        (
+            "pf1_unchained",
+            "data/profiles/pf1_unchained.toml",
+            "Pathfinder 1e Unchained Tabletop (12 Consolidated Skills, RAW TOML)",
+        ),
+        (
+            "pf35_hybrid",
+            "data/profiles/pf35_hybrid.toml",
+            "3.5e / PF1 Mixed-Edition Hybrid Tabletop (RAW TOML)",
+        ),
     ] {
         if config.cohort_root.join(rel).exists() || config.data_root.join(rel).exists() {
             out.push((slug.to_string(), rel.to_string(), label.to_string()));
@@ -311,4 +333,63 @@ pub(crate) fn available_rule_profiles(config: &WebConfig) -> Vec<(String, String
         ));
     }
     out
+}
+
+/// Discover opt-in declarative extension packs residing strictly inside
+/// `data_root/extensions` or `cohort_root/extensions` (confined via canonical path check).
+pub(crate) fn discover_confined_extensions(config: &WebConfig) -> Vec<LoadedExtensionPack> {
+    let mut by_id = BTreeMap::new();
+    for root in [&config.cohort_root, &config.data_root] {
+        let ext_root = root.join("extensions");
+        let Ok(confined_root) = ensure_confined_path(config, ext_root) else {
+            continue;
+        };
+        if let Ok(packs) = discover_extension_packs(&confined_root) {
+            for pack in packs {
+                by_id.entry(pack.manifest.pack_id.clone()).or_insert(pack);
+            }
+        }
+    }
+    by_id.into_values().collect()
+}
+
+/// Load a single opt-in extension pack by pack ID (`extensions/<id>`) or relative
+/// directory path strictly confined under `data_root` or `cohort_root`.
+pub(crate) fn load_confined_extension(
+    config: &WebConfig,
+    raw_spec: &str,
+) -> Result<LoadedExtensionPack, String> {
+    let trimmed = raw_spec.trim();
+    if trimmed.is_empty() {
+        return Err("extension identifier must not be empty".to_string());
+    }
+    let path = Path::new(trimmed);
+    if has_parent_dir(path) {
+        return Err("extension path traversal is not allowed".to_string());
+    }
+    let is_plain_id = trimmed
+        .bytes()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-');
+
+    let mut candidates = Vec::new();
+    if is_plain_id {
+        candidates.push(config.cohort_root.join("extensions").join(trimmed));
+        candidates.push(config.data_root.join("extensions").join(trimmed));
+    } else if path.is_absolute() {
+        candidates.push(path.to_path_buf());
+    } else {
+        candidates.push(config.cohort_root.join(path));
+        candidates.push(config.data_root.join(path));
+    }
+
+    for candidate in candidates {
+        if let Ok(confined) = ensure_confined_path(config, candidate) {
+            if confined.is_dir() && confined.join("extension.toml").is_file() {
+                return load_extension_pack(&confined).map_err(|err| err.to_string());
+            }
+        }
+    }
+    Err(format!(
+        "extension pack `{trimmed}` was not found inside allowed roots"
+    ))
 }

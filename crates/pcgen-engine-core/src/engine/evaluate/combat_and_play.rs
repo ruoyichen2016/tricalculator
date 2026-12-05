@@ -476,7 +476,7 @@ impl Engine {
         } else {
             self.total_skill_points(draft, class_levels, stat_mods)
         };
-        let feat_slots = self.feat_slots(total_level, class_levels);
+        let feat_slots = self.feat_slots(draft, total_level, class_levels);
         let class_interactions = class_levels
             .iter()
             .filter_map(|entry| {

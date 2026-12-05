@@ -19,6 +19,7 @@ pcgen-engine = { path = "../pcgen-engine" }
 pcgen-engine-cases = { path = "../pcgen-engine-cases" }
 pcgen-import = { path = "../pcgen-import" }
 pcgen-output = { path = "../pcgen-output" }
+pcgen-tex = { path = "../pcgen-tex" }
 
 [[bin]]
 name = "pcgen-web"

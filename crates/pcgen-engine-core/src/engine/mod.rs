@@ -323,4 +323,71 @@ impl Engine {
                 .map(|(_, skill)| skill)
         })
     }
+
+    /// Resolve the active 8-axis [`pcgen_core::rule_lens::RuleLens`] for `draft`,
+    /// honoring `draft.active_lens_id` and per-character `draft.horizon_lens`
+    /// precedence (explicit character override > active campaign profile default).
+    pub fn effective_rule_lens(&self, draft: &CharacterDraft) -> pcgen_core::rule_lens::RuleLens {
+        effective_rule_lens_for_pack(&self.pack, draft)
+    }
+
+    /// Resolve the effective per-frame [`pcgen_core::rule_lens::FrameLens`] at 1-based `level`.
+    pub fn effective_frame_lens(
+        &self,
+        draft: &CharacterDraft,
+        level: u32,
+    ) -> pcgen_core::rule_lens::FrameLens {
+        effective_frame_lens_for_pack(&self.pack, draft, level)
+    }
+
+    /// Look up the [`pcgen_core::facet_mask::CutSpec`] backing `draft`'s effective rule lens.
+    pub fn effective_cut_spec(
+        &self,
+        draft: &CharacterDraft,
+    ) -> Option<&pcgen_core::facet_mask::CutSpec> {
+        let lens = self.effective_rule_lens(draft);
+        self.pack.cut_spec_for_lens(&lens)
+    }
+
+    /// Derive multi-modal [`pcgen_core::weapon_modes::WeaponSpec`] entries from resolved equipment.
+    pub fn resolve_multi_modal_weapons(
+        &self,
+        equipment: &[pcgen_core::EquipmentDefinition],
+    ) -> Vec<pcgen_core::weapon_modes::WeaponSpec> {
+        equipment
+            .iter()
+            .filter_map(crate::wield_eval::weapon_spec_from_equipment)
+            .collect()
+    }
+}
+
+pub(crate) fn effective_rule_lens_for_pack(
+    pack: &CompiledRulePack,
+    draft: &CharacterDraft,
+) -> pcgen_core::rule_lens::RuleLens {
+    let base = draft
+        .active_lens_id
+        .as_ref()
+        .and_then(|id| pack.rule_lenses.get(id).cloned())
+        .unwrap_or_else(|| pack.active_rule_lens());
+    let horizon = draft.effective_horizon_lens(&base.horizon).clone();
+    pcgen_core::rule_lens::RuleLens {
+        id: base.id,
+        frame: base.frame,
+        horizon,
+    }
+}
+
+pub(crate) fn effective_frame_lens_for_pack(
+    pack: &CompiledRulePack,
+    draft: &CharacterDraft,
+    level: u32,
+) -> pcgen_core::rule_lens::FrameLens {
+    let campaign_frame = effective_rule_lens_for_pack(pack, draft).frame;
+    draft
+        .advancement
+        .iter()
+        .find(|frame| frame.character_level == level)
+        .map(|frame| frame.effective_frame_lens(campaign_frame))
+        .unwrap_or(campaign_frame)
 }

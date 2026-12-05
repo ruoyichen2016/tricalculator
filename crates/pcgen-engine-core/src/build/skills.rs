@@ -80,7 +80,9 @@ impl Engine {
         int_mod: i32,
     ) -> Option<u32> {
         let race = self.race(&after.race_id);
-        let first_level = frame.character_level == 1;
+        let frame_lens = self.effective_frame_lens(after, frame.character_level);
+        let first_level = frame.character_level == 1
+            && frame_lens.skill_rank_model == pcgen_core::rule_lens::SkillRankModel::Dnd35QuadFirst;
         let mut best: Option<u32> = None;
         for lane in &frame.lanes {
             let suppressed = self.class(&lane.class_id).is_some_and(|c| {
@@ -163,8 +165,13 @@ impl Engine {
             })
             .collect();
 
+        let frame_lens = self.effective_frame_lens(after, level);
+        let pf1_flat_cost =
+            frame_lens.skill_rank_model == pcgen_core::rule_lens::SkillRankModel::Pf1ClassBonus;
         let spent = if level_skills.is_empty() {
             0.0
+        } else if pf1_flat_cost {
+            level_skills.iter().map(|(_, ranks)| *ranks).sum::<f64>()
         } else {
             let has_able_learner = after
                 .abilities
@@ -232,10 +239,17 @@ impl Engine {
         ranks: f64,
     ) -> RuleDecision {
         let state = self.apply_effects(before);
-        let cap = pcgen_core::skill_rules::max_rank(
-            level,
-            state.class_skills.contains(&name.to_ascii_lowercase()),
-        );
+        let frame_lens = self.effective_frame_lens(before, level);
+        let cap = if frame_lens.skill_rank_model
+            == pcgen_core::rule_lens::SkillRankModel::Pf1ClassBonus
+        {
+            f64::from(level)
+        } else {
+            pcgen_core::skill_rules::max_rank(
+                level,
+                state.class_skills.contains(&name.to_ascii_lowercase()),
+            )
+        };
         let total = before.skills.get(name).unwrap_or(&0.0) + ranks;
         decision(
             level,

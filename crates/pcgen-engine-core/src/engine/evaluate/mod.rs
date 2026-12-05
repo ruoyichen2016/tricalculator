@@ -51,6 +51,14 @@ struct FinalizeDerived {
     active_states: Vec<String>,
 }
 
+struct LensSnapshotMetadata {
+    active_rule_lens: pcgen_core::rule_lens::RuleLens,
+    horizon_lens_overridden: bool,
+    projected_skills: Option<crate::lens_eval::ProjectedSkillTable>,
+    multi_modal_weapons: Vec<pcgen_core::weapon_modes::WeaponSpec>,
+    missing_extensions: Vec<pcgen_core::extensions::ExtensionDiagnostic>,
+}
+
 struct SnapshotInputs {
     prepared: PreparedEvaluation,
     core: CoreStatsContext,
@@ -75,6 +83,7 @@ struct SnapshotInputs {
     movement: BTreeMap<String, u32>,
     companions: Vec<CompanionSnapshot>,
     spell_access_out: SpellAccessOutcome,
+    lens_meta: LensSnapshotMetadata,
     diagnostics: DiagnosticSink,
 }
 
@@ -161,7 +170,8 @@ impl Engine {
             retain_dex_flat_footed,
         );
         let variant_effects = self.collect_variant_effects(draft);
-        self.validate_into_sink(draft, &mut diagnostics);
+        let lens_meta =
+            self.resolve_lens_snapshot_metadata(draft, &core.stat_mods, &defense, &mut diagnostics);
 
         let negative_levels =
             crate::play_queries::necromancy::negative_levels(&draft.class_play, "self");
@@ -213,7 +223,6 @@ impl Engine {
             },
             &mut diagnostics,
         );
-
         let (traits, movement, companions) = self.evaluate_traits_movement_and_companions(
             TraitsCompanionsContext {
                 draft,
@@ -236,36 +245,65 @@ impl Engine {
             },
             &mut diagnostics,
         );
+        let inputs = SnapshotInputs {
+            prepared,
+            core,
+            defense,
+            gestalt,
+            faith_spells,
+            all_typed_bonuses,
+            active_amplifiers,
+            ac,
+            variant_effects,
+            negative_levels,
+            hit_points,
+            saves,
+            base_attack_bonus,
+            skills,
+            condition_penalty,
+            attack_bonuses,
+            insight_bonuses,
+            casting,
+            pools,
+            traits,
+            movement,
+            companions,
+            spell_access_out,
+            lens_meta,
+            diagnostics,
+        };
+        self.finalize_snapshot(draft, inputs)
+    }
 
-        self.finalize_snapshot(
-            draft,
-            SnapshotInputs {
-                prepared,
-                core,
-                defense,
-                gestalt,
-                faith_spells,
-                all_typed_bonuses,
-                active_amplifiers,
-                ac,
-                variant_effects,
-                negative_levels,
-                hit_points,
-                saves,
-                base_attack_bonus,
-                skills,
-                condition_penalty,
-                attack_bonuses,
-                insight_bonuses,
-                casting,
-                pools,
-                traits,
-                movement,
-                companions,
-                spell_access_out,
-                diagnostics,
-            },
-        )
+    fn resolve_lens_snapshot_metadata(
+        &self,
+        draft: &CharacterDraft,
+        stat_mods: &BTreeMap<String, i32>,
+        defense: &EquipmentDefenseContext,
+        diagnostics: &mut DiagnosticSink,
+    ) -> LensSnapshotMetadata {
+        let missing_extensions = self.validate_into_sink(draft, diagnostics);
+        let active_rule_lens = self.effective_rule_lens(draft);
+        let horizon_lens_overridden = draft.horizon_lens.is_some();
+        let multi_modal_weapons = self.resolve_multi_modal_weapons(&defense.equipment);
+        let skills_available = diagnostics
+            .domain_messages(SnapshotDomain::Skills)
+            .is_empty()
+            && diagnostics
+                .domain_messages(SnapshotDomain::CoreStats)
+                .is_empty();
+        let projected_skills = if skills_available {
+            self.evaluate_skills_for_active_lens(draft, stat_mods, defense.armor_check_penalty, &[])
+        } else {
+            None
+        };
+        LensSnapshotMetadata {
+            active_rule_lens,
+            horizon_lens_overridden,
+            projected_skills,
+            multi_modal_weapons,
+            missing_extensions,
+        }
     }
 
     fn compute_finalize_derived(
@@ -390,6 +428,7 @@ impl Engine {
             movement,
             companions,
             spell_access_out,
+            lens_meta,
             diagnostics,
         } = inputs;
 
@@ -492,6 +531,11 @@ impl Engine {
             truenaming: derived.non_vancian.truenaming,
             martial_adept: derived.non_vancian.martial_adept,
             incarnum: derived.non_vancian.incarnum,
+            active_rule_lens: lens_meta.active_rule_lens,
+            horizon_lens_overridden: lens_meta.horizon_lens_overridden,
+            projected_skills: lens_meta.projected_skills,
+            multi_modal_weapons: lens_meta.multi_modal_weapons,
+            missing_extensions: lens_meta.missing_extensions,
         };
         let external_modifiers = snapshot.external_modifiers.clone();
         apply_external_modifiers(&mut snapshot, &external_modifiers);

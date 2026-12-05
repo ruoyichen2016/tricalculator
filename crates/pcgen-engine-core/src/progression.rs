@@ -327,6 +327,10 @@ impl pcgen_core::ClassProgressSource for ProgressSource<'_> {
         intelligence_modifier: i32,
         first_level: bool,
     ) -> Option<u32> {
+        let apply_first_level_mult = first_level
+            && crate::engine::effective_frame_lens_for_pack(self.pack, self.draft, 1)
+                .skill_rank_model
+                == pcgen_core::rule_lens::SkillRankModel::Dnd35QuadFirst;
         find_progression(self.pack, class_id).map(|progression| {
             let progression =
                 variant_adjusted_progression(self.pack, self.draft, class_id, progression);
@@ -334,7 +338,7 @@ impl pcgen_core::ClassProgressSource for ProgressSource<'_> {
                 &progression,
                 find_race(self.pack, self.race_id),
                 intelligence_modifier,
-                first_level,
+                apply_first_level_mult,
             )
         })
     }

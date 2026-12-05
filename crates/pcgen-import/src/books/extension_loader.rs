@@ -13,6 +13,7 @@ use pcgen_core::extensions::{
     is_external_symbol, parse_external_symbol, verify_extension_pins, ExtensionDiagnostic,
     ExtensionPackManifest, ExtensionPin, EXTERNAL_SYMBOL_NAMESPACE,
 };
+use pcgen_core::CompiledRulePack;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -508,6 +509,104 @@ pub fn verify_extension_pack_pins(
     verify_extension_pins(pins, &manifests)
 }
 
+/// Mount an opt-in [`LoadedExtensionPack`] onto `pack`, registering its validated
+/// lenses, `FacetMask(u64)` cuts, and [`ExtensionPackManifest`] without colliding
+/// with core tabletop IDs or any other extension pack.
+pub fn mount_extension_pack(
+    pack: &mut CompiledRulePack,
+    extension: &LoadedExtensionPack,
+) -> Result<(), ImportError> {
+    let pack_id = &extension.manifest.pack_id;
+    for (lens_id, preset) in &extension.lenses {
+        validate_extension_symbol(pack_id, lens_id.as_str())?;
+        validate_extension_symbol(pack_id, preset.cut.id.as_str())?;
+        if let Some(existing) = pack.rule_lenses.get(lens_id) {
+            if parse_external_symbol(existing.id.as_str())
+                .is_none_or(|(owner, _)| owner != *pack_id)
+            {
+                return Err(ImportError::duplicate(format!(
+                    "extension lens '{}' collides with an existing non-matching lens",
+                    lens_id
+                )));
+            }
+        }
+        if let Some(existing_cut) = pack.skill_cuts.get(&preset.cut.id) {
+            if parse_external_symbol(existing_cut.id.as_str())
+                .is_none_or(|(owner, _)| owner != *pack_id)
+            {
+                return Err(ImportError::duplicate(format!(
+                    "extension cut '{}' collides with an existing non-matching cut",
+                    preset.cut.id
+                )));
+            }
+        }
+    }
+
+    for (lens_id, preset) in &extension.lenses {
+        pack.rule_lenses
+            .insert(lens_id.clone(), preset.lens.clone());
+        pack.skill_cuts
+            .insert(preset.cut.id.clone(), preset.cut.clone());
+    }
+
+    pack.mounted_extensions
+        .retain(|existing| existing.pack_id != extension.manifest.pack_id);
+    pack.mounted_extensions.push(extension.manifest.clone());
+    pack.mounted_extensions
+        .sort_by(|left, right| left.pack_id.cmp(&right.pack_id));
+    Ok(())
+}
+
+/// Resolve an opt-in `--extension <dir|id>` argument against direct directory paths
+/// or `<root>/extensions/<id>` across `search_roots`.
+pub fn resolve_extension_dir(spec: &str, search_roots: &[&Path]) -> Result<PathBuf, ImportError> {
+    let trimmed = spec.trim();
+    if trimmed.is_empty() {
+        return Err(ImportError::invalid_path(
+            "extension specification must not be empty",
+        ));
+    }
+
+    let direct = Path::new(trimmed);
+    if direct.is_dir() && direct.join("extension.toml").is_file() {
+        return Ok(direct.to_path_buf());
+    }
+    if direct.is_file() && direct.file_name().is_some_and(|n| n == "extension.toml") {
+        if let Some(parent) = direct.parent() {
+            return Ok(parent.to_path_buf());
+        }
+    }
+
+    // If not a direct path on disk, check whether `trimmed` is a valid pack_id
+    // and look under `<root>/extensions/<pack_id>` across `search_roots`.
+    let looks_like_id = trimmed
+        .bytes()
+        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-');
+    if looks_like_id {
+        for root in search_roots {
+            let candidate = root.join("extensions").join(trimmed);
+            if candidate.is_dir() && candidate.join("extension.toml").is_file() {
+                return Ok(candidate);
+            }
+        }
+    } else if direct.is_relative()
+        && !direct
+            .components()
+            .any(|c| matches!(c, Component::ParentDir))
+    {
+        for root in search_roots {
+            let candidate = root.join(direct);
+            if candidate.is_dir() && candidate.join("extension.toml").is_file() {
+                return Ok(candidate);
+            }
+        }
+    }
+
+    Err(ImportError::invalid_path(format!(
+        "extension pack '{trimmed}' not found (expected a directory containing extension.toml or an id under extensions/<id>)"
+    )))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -759,6 +858,85 @@ key_ability = "WIS"
             panic!("write cross-skill lens failed: {err}");
         }
         assert!(load_extension_pack(&tmp).is_err());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn mount_extension_pack_and_resolve_extension_dir_round_trip() {
+        let tmp = make_temp_dir("mount-resolve");
+        let pack_dir = tmp.join("extensions").join("sample_ext");
+        let lenses_sub = pack_dir.join("lenses");
+        if let Err(err) = fs::create_dir_all(&lenses_sub) {
+            panic!("mkdir failed: {err}");
+        }
+        let manifest_toml = r#"
+format = "gladius.extension"
+pack_id = "sample_ext"
+semver = "1.0.0"
+description = "Sample external pack"
+lens_files = ["lenses/sample.toml"]
+"#;
+        let lens_toml = r#"
+format = "gladius.lens"
+id = "ext:sample_ext:custom"
+name = "Sample Custom Lens"
+
+[frame]
+skill_rank_model = "pf1_class_bonus"
+favored_class = { mode = "pf1_bonus", allowed_count = 1 }
+prc_save = "reduced_startup"
+
+[horizon]
+skill_cut = "ext:sample_ext:custom"
+feat_cadence = "every2_levels"
+aggregation = "tabular_per_class"
+contest = "pf1_cmb_cmd"
+crit_stack = "non_stacking"
+die_size_chart = "pf1_unified2015"
+concentration = "caster_check"
+dr_closure = "pf1_enhancement_closure"
+
+[cut]
+id = "ext:sample_ext:custom"
+name = "Sample Cut"
+
+[[cut.skills]]
+id = "perception"
+name = "Perception"
+facets = ["listen", "search", "spot", "read_lips"]
+key_ability = "WIS"
+"#;
+        if let Err(err) = fs::write(pack_dir.join("extension.toml"), manifest_toml) {
+            panic!("write manifest failed: {err}");
+        }
+        if let Err(err) = fs::write(lenses_sub.join("sample.toml"), lens_toml) {
+            panic!("write lens failed: {err}");
+        }
+
+        let resolved_by_id = match resolve_extension_dir("sample_ext", &[tmp.as_path()]) {
+            Ok(p) => p,
+            Err(err) => panic!("resolve_extension_dir by id failed: {err}"),
+        };
+        assert_eq!(resolved_by_id, pack_dir);
+        assert!(resolve_extension_dir("../escape", &[tmp.as_path()]).is_err());
+
+        let loaded = match load_extension_pack(&resolved_by_id) {
+            Ok(p) => p,
+            Err(err) => panic!("load_extension_pack failed: {err}"),
+        };
+        let mut compiled = pcgen_core::CompiledRulePack::default();
+        assert!(mount_extension_pack(&mut compiled, &loaded).is_ok());
+        assert!(compiled
+            .rule_lenses
+            .contains_key(&pcgen_core::coords::LensId::new("ext:sample_ext:custom")));
+        assert!(compiled
+            .skill_cuts
+            .contains_key(&pcgen_core::coords::CutId::new("ext:sample_ext:custom")));
+        assert_eq!(compiled.mounted_extensions.len(), 1);
+        // Re-mounting the same pack is idempotent and keeps a single manifest entry.
+        assert!(mount_extension_pack(&mut compiled, &loaded).is_ok());
+        assert_eq!(compiled.mounted_extensions.len(), 1);
 
         let _ = fs::remove_dir_all(&tmp);
     }

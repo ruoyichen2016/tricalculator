@@ -33,9 +33,13 @@ fn main() -> Result<()> {
         Command::ListVariants(args) => commands::inspect::run_list_variants(args),
         Command::ParsePcg { pcg, format } => commands::evaluate::run_parse_pcg(&pcg, format),
         Command::Recalculate(args) => commands::evaluate::run_recalculate(args),
-        Command::Export { pcg, rules, format } => {
-            commands::evaluate::run_export(&pcg, &rules, format)
-        }
+        Command::Export {
+            pcg,
+            rules,
+            format,
+            theme,
+            out,
+        } => commands::evaluate::run_export(&pcg, &rules, format, theme, out.as_deref()),
         Command::EvaluatePcg { pcg, rules, format } => {
             commands::evaluate::run_evaluate_pcg(&pcg, &rules, format)
         }

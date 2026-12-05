@@ -1,10 +1,15 @@
-use crate::args::EvalRuleSourceArgs;
+use crate::args::{EvalRuleSourceArgs, PackSourceArgs};
 use anyhow::{bail, Context, Result};
+use pcgen_core::coords::LensId;
+use pcgen_core::rule_lens::RuleLens;
 use pcgen_core::{
     AdvancementFrame, AdvancementLane, AttackProgression, ClassDefinition, CompiledRulePack,
     RaceDefinition, SaveProgression,
 };
 use pcgen_engine_core::{CharacterDraft, ClassProgress, Engine};
+use pcgen_import::books::extension_loader::{
+    load_extension_pack, mount_extension_pack, resolve_extension_dir,
+};
 use pcgen_import::{default_cache_dir, load_or_compile_rule_source, lower_records};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -16,6 +21,9 @@ fn named_rule_profile_rel(slug: &str) -> Option<&'static str> {
         "wotc_official" => Some(DEFAULT_RULE_PROFILE_REL),
         "wotc_canonical_35e" => Some("data/profiles/wotc_canonical_35e.toml"),
         "bahamut_inclusive" => Some("data/profiles/bahamut_inclusive.toml"),
+        "pf1_core" => Some("data/profiles/pf1_core.toml"),
+        "pf1_unchained" => Some("data/profiles/pf1_unchained.toml"),
+        "pf35_hybrid" => Some("data/profiles/pf35_hybrid.toml"),
         _ => None,
     }
 }
@@ -206,6 +214,65 @@ fn load_rule_source(path: &Path) -> Result<CompiledRulePack> {
     Ok(loaded.pack)
 }
 
+fn collect_extension_search_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(env_root) = non_empty_env("PCGEN_DATA_ROOT") {
+        roots.push(PathBuf::from(env_root));
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        for ancestor in cwd.ancestors().take(6) {
+            if !roots.iter().any(|existing| existing == ancestor) {
+                roots.push(ancestor.to_path_buf());
+            }
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors().skip(1).take(6) {
+            if !roots.iter().any(|existing| existing == ancestor) {
+                roots.push(ancestor.to_path_buf());
+            }
+        }
+    }
+    roots
+}
+
+/// Mount opt-in `--extension <dir|id>` packs onto `pack` and optionally activate `--lens <id>`.
+pub(crate) fn mount_extensions_and_lens(
+    pack: &mut CompiledRulePack,
+    extensions: &[String],
+    lens: Option<&str>,
+) -> Result<()> {
+    let roots = collect_extension_search_roots();
+    let root_refs: Vec<&Path> = roots.iter().map(PathBuf::as_path).collect();
+    for spec in extensions {
+        let dir = resolve_extension_dir(spec, &root_refs)
+            .map_err(|err| anyhow::anyhow!("{err}"))
+            .with_context(|| format!("failed to locate extension `{spec}`"))?;
+        let loaded = load_extension_pack(&dir)
+            .map_err(|err| anyhow::anyhow!("{err}"))
+            .with_context(|| format!("failed to load extension from `{}`", dir.display()))?;
+        mount_extension_pack(pack, &loaded)
+            .map_err(|err| anyhow::anyhow!("{err}"))
+            .with_context(|| format!("failed to mount extension `{}`", loaded.manifest.pack_id))?;
+    }
+    if let Some(raw_lens) = lens.map(str::trim).filter(|s| !s.is_empty()) {
+        let lens_id = LensId::new(raw_lens);
+        if !pack.rule_lenses.contains_key(&lens_id) {
+            if pack.rule_lenses.is_empty() {
+                bail!("unknown rule lens `{raw_lens}` (no rule lenses loaded in pack)");
+            }
+            let mut available: Vec<&str> = pack.rule_lenses.keys().map(LensId::as_str).collect();
+            available.sort_unstable();
+            bail!(
+                "unknown rule lens `{raw_lens}` (available lenses: {})",
+                available.join(", ")
+            );
+        }
+        pack.default_lens_id = Some(lens_id);
+    }
+    Ok(())
+}
+
 pub(crate) fn load_pack_from_args(
     pcc: Option<&Path>,
     rule_profile: Option<&str>,
@@ -216,15 +283,36 @@ pub(crate) fn load_pack_from_args(
     Ok((source_path, pack))
 }
 
+pub(crate) fn load_pack_from_source_args(
+    rules: &PackSourceArgs,
+    allow_demo_hint: bool,
+) -> Result<(PathBuf, CompiledRulePack)> {
+    let (source_path, mut pack) = load_pack_from_args(
+        rules.pcc.as_deref(),
+        rules.rule_profile.as_deref(),
+        allow_demo_hint,
+    )?;
+    mount_extensions_and_lens(&mut pack, &rules.extensions, rules.lens.as_deref())?;
+    Ok((source_path, pack))
+}
+
 pub(crate) fn resolve_evaluation_engine(rules: &EvalRuleSourceArgs) -> Result<Engine> {
     if rules.demo {
         eprintln!(
             "[demo] evaluating with built-in 2-class demo engine (Fighter/Wizard only); \
 pass `--rule-profile` or `--pcc` for full rules"
         );
-        return Ok(demo_engine());
+        let base = demo_engine();
+        if rules.extensions.is_empty() && rules.lens.is_none() {
+            return Ok(base);
+        }
+        let mut pack = base.into_pack();
+        mount_extensions_and_lens(&mut pack, &rules.extensions, rules.lens.as_deref())?;
+        return Ok(Engine::new(pack));
     }
-    let (_, pack) = load_pack_from_args(rules.pcc.as_deref(), rules.rule_profile.as_deref(), true)?;
+    let (_, mut pack) =
+        load_pack_from_args(rules.pcc.as_deref(), rules.rule_profile.as_deref(), true)?;
+    mount_extensions_and_lens(&mut pack, &rules.extensions, rules.lens.as_deref())?;
     Ok(Engine::new(pack))
 }
 
@@ -285,6 +373,15 @@ pub(crate) fn demo_engine() -> Engine {
             ..ClassProgress::default()
         },
     );
+    for lens in [
+        RuleLens::dnd30(),
+        RuleLens::dnd35(),
+        RuleLens::pf1_core(),
+        RuleLens::pf1_unchained(),
+    ] {
+        pack.rule_lenses.insert(lens.id.clone(), lens);
+    }
+    pack.default_lens_id = Some(LensId::new("dnd35"));
     Engine::new(pack).with_progressions(progressions)
 }
 

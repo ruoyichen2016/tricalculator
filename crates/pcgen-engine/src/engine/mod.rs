@@ -11,10 +11,6 @@ pub use pcgen_engine_core::Engine as CoreEngine;
 use crate::build::BuildAudit;
 use crate::draft::CharacterDraft;
 use crate::progression::ClassProgress;
-use pcgen_core::encounter_ledger::{ApplyMarkRequest, LedgerError};
-use pcgen_core::magic_track::MagicTrackIR;
-use pcgen_core::mechanisms::PoolResetCadence;
-use pcgen_core::rule_lens::{CombatManeuverKind, FrameLens, ManeuverActionRule, RuleLens};
 use pcgen_core::CompiledRulePack;
 use std::collections::BTreeMap;
 use std::ops::Deref;
@@ -107,88 +103,5 @@ impl Engine {
                 )
                 .is_ok()
             })
-    }
-
-    /// Resolve the effective 8-axis [`RuleLens`] for `draft` via the temporary
-    /// P2A/P2B `compat_lens` bridge (migrates directly onto core in W12).
-    pub fn effective_rule_lens(&self, draft: &CharacterDraft) -> RuleLens {
-        crate::compat_lens::effective_rule_lens(self.pack(), draft)
-    }
-
-    /// Resolve the effective per-frame [`FrameLens`] at 1-based `level`.
-    pub fn effective_frame_lens(&self, draft: &CharacterDraft, level: u32) -> FrameLens {
-        crate::compat_lens::effective_frame_lens(self.pack(), draft, level)
-    }
-
-    /// True if `draft` currently resolves combat maneuvers under the PF1 CMB/CMD horizon.
-    pub fn is_pf1_horizon(&self, draft: &CharacterDraft) -> bool {
-        crate::compat_lens::is_pf1_horizon(self.pack(), draft)
-    }
-
-    /// Resolve combat maneuver action-slot legality and `!Prone` guard eligibility.
-    pub fn evaluate_maneuver_legality(
-        &self,
-        draft: &CharacterDraft,
-        maneuver: CombatManeuverKind,
-        target_is_prone: bool,
-    ) -> (ManeuverActionRule, bool) {
-        crate::compat_lens::evaluate_maneuver_legality(
-            self.pack(),
-            draft,
-            maneuver,
-            target_is_prone,
-        )
-    }
-
-    /// Look up the lifted [`MagicTrackIR`] for `class_id`.
-    pub fn resolve_class_magic_track(&self, class_id: &str) -> Option<MagicTrackIR> {
-        crate::compat_lens::resolve_magic_track(self.pack(), class_id)
-    }
-
-    /// Synchronize `draft.encounter_ledger.clock` from legacy `class_play` seconds.
-    pub fn prepare_encounter_ledger(&self, draft: &mut CharacterDraft) {
-        crate::compat_lens::sync_clock_from_class_play(draft);
-    }
-
-    /// Mirror `draft.encounter_ledger.clock` back to legacy `class_play` seconds.
-    pub fn commit_encounter_ledger(&self, draft: &mut CharacterDraft) {
-        crate::compat_lens::sync_clock_to_class_play(draft);
-    }
-
-    /// Sync a resource pool's capacity/spent usage into `draft.encounter_ledger`.
-    pub fn sync_encounter_pool(
-        &self,
-        draft: &mut CharacterDraft,
-        actor: &str,
-        pool_id: &str,
-        capacity: u32,
-        spent: u32,
-        cadence: PoolResetCadence,
-    ) {
-        crate::compat_lens::sync_pool_usage(draft, actor, pool_id, capacity, spent, cadence);
-    }
-
-    /// True if `actor` has an active/lingering Rage in `encounter_ledger` or legacy `class_play`.
-    pub fn is_actor_raging(&self, draft: &CharacterDraft, actor: &str) -> bool {
-        crate::compat_lens::active_rage_present(draft, actor)
-    }
-
-    /// True if `actor` suffers an unsuppressed `condition` in `encounter_ledger` or legacy `class_play`.
-    pub fn is_actor_condition_active(
-        &self,
-        draft: &CharacterDraft,
-        actor: &str,
-        condition: &str,
-    ) -> bool {
-        crate::compat_lens::active_condition_present(draft, actor, condition)
-    }
-
-    /// Record a directed `(Source, Kind, Target)` relational mark in `draft.encounter_ledger`.
-    pub fn record_relational_mark(
-        &self,
-        draft: &mut CharacterDraft,
-        req: ApplyMarkRequest,
-    ) -> Result<(), LedgerError> {
-        crate::compat_lens::record_relational_mark_compat(draft, req)
     }
 }

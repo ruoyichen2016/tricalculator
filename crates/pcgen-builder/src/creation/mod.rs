@@ -97,6 +97,12 @@ pub struct CreateRequest {
     pub deity: Option<String>,
     #[serde(default)]
     pub domains: Vec<String>,
+    /// Optional explicit active [`pcgen_core::coords::LensId`] (core tabletop or mounted extension).
+    #[serde(default)]
+    pub active_lens_id: Option<pcgen_core::coords::LensId>,
+    /// Optional per-character [`pcgen_core::rule_lens::HorizonLens`] override.
+    #[serde(default)]
+    pub horizon_lens: Option<pcgen_core::rule_lens::HorizonLens>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

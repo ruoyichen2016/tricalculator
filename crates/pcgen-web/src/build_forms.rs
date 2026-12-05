@@ -779,6 +779,8 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
         &[
             ("levels", "Levels"),
             ("history", "Acquisitions"),
+            ("lenses", "Lenses & extensions"),
+            ("decisions", "Decision slots"),
             ("audit", "Qualification audit"),
         ]
     };
@@ -845,6 +847,9 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
         } else {
             render_missing_history(&mut out, &q.id, d, rev, n);
         }
+        crate::lens_build_forms::render_lens_and_decisions_sections(
+            &mut out, state, &q.id, d, &e, n,
+        );
         render_audit_section(&mut out, &audit, &snapshot, &validation_diagnostics, n);
         Ok(())
     })();
@@ -1222,6 +1227,8 @@ fn apply_build_op(
             }
             h.events.remove(i);
         }
+        "lens_settings" => crate::lens_build_forms::apply_lens_settings(d, engine, f)?,
+        "bind_decision" => crate::lens_build_forms::apply_bind_decision(d, f)?,
         op => {
             if q_level == 0 || q_level > d.total_level() {
                 return Err("Record the class level before acquisitions".into());
@@ -1322,6 +1329,40 @@ pub(super) async fn save(
     if f.get("op").is_some_and(|op| op == "create") {
         return save_create(state, f, q).await;
     }
+    if let Some(ext_op) = f
+        .get("op")
+        .map(String::as_str)
+        .filter(|op| matches!(*op, "mount_extension" | "unmount_extension"))
+    {
+        let op_owned = ext_op.to_string();
+        let state_for_ext = state.clone();
+        let joined = tokio::task::spawn_blocking(move || {
+            crate::lens_build_forms::apply_extension_mount_op(&state_for_ext, &op_owned, &f)
+        })
+        .await;
+        let (message, is_error) = match joined {
+            Ok(Ok(msg)) => (msg, false),
+            Ok(Err(err)) => (format!("Extension update failed: {err}"), true),
+            Err(err) => (format!("Extension update failed: {err}"), true),
+        };
+        let tok_s = state
+            .flash
+            .put(super::flash::FlashEntry {
+                message,
+                is_error,
+                ..Default::default()
+            })
+            .to_string();
+        let level_s = q.level.to_string();
+        return super::flash::see_other(super::flash::redirect_url(
+            "/build",
+            [
+                ("id", q.id.as_str()),
+                ("level", level_s.as_str()),
+                ("flash", tok_s.as_str()),
+            ],
+        ));
+    }
 
     let preloaded = character_context::preload_engine(&state, &q.id).await.ok();
     let joined = {
@@ -1349,6 +1390,7 @@ pub(super) async fn save(
                 .revision
                 .checked_add(1)
                 .ok_or("Revision overflow")?;
+            let env = env.with_computed_extensions(&state_for_save.mounted_extension_manifests());
             crate::save_with_history(&state_for_save.repository, &env)?;
             Ok(())
         })

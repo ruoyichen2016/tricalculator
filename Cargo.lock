@@ -451,6 +451,7 @@ dependencies = [
  "pcgen-engine-core",
  "pcgen-import",
  "pcgen-output",
+ "pcgen-tex",
  "pcgen-transpile",
  "serde_json",
 ]
@@ -600,6 +601,7 @@ dependencies = [
  "pcgen-engine-cases",
  "pcgen-import",
  "pcgen-output",
+ "pcgen-tex",
  "serde",
  "serde_json",
  "tokio",

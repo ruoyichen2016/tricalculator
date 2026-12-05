@@ -869,6 +869,176 @@ fn clamp_i32(value: i64) -> i32 {
     }
 }
 
+fn parse_equipment_dice_term(raw: Option<&str>) -> DiceTerm {
+    let Some(text) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+        return DiceTerm::new(1, 4, 0);
+    };
+    let primary = text.split('/').next().unwrap_or(text).trim();
+    let Some((count_part, rest)) = primary.split_once(['d', 'D']) else {
+        return DiceTerm::new(1, 4, 0);
+    };
+    let count = count_part.trim().parse::<u32>().unwrap_or(1).max(1);
+    let (sides_str, flat) = if let Some((s, plus)) = rest.split_once('+') {
+        (s, plus.trim().parse::<i32>().unwrap_or(0))
+    } else if let Some((s, minus)) = rest.split_once('-') {
+        (s, -minus.trim().parse::<i32>().unwrap_or(0))
+    } else {
+        (rest, 0)
+    };
+    let sides = sides_str.trim().parse::<u32>().unwrap_or(4).max(1);
+    DiceTerm::new(count, sides, flat)
+}
+
+fn parse_equipment_crit_mult(raw: Option<&str>) -> D20Mult {
+    let parsed = raw
+        .and_then(|s| s.split('/').next())
+        .and_then(|s| s.trim().trim_start_matches(['x', 'X']).parse::<u32>().ok())
+        .unwrap_or(2)
+        .max(2);
+    D20Mult::new(parsed)
+}
+
+fn is_two_hand_power_ineligible_weapon(weapon: &pcgen_core::EquipmentDefinition) -> bool {
+    let is_light = weapon
+        .wield
+        .as_deref()
+        .is_some_and(|w| w.eq_ignore_ascii_case("Light"));
+    if is_light {
+        return true;
+    }
+    let name_lower = weapon.name.to_ascii_lowercase();
+    let id_lower = weapon.id.to_ascii_lowercase();
+    name_lower.contains("rapier")
+        || id_lower.contains("rapier")
+        || name_lower.contains("whip")
+        || id_lower.contains("whip")
+}
+
+/// Lift an equipped [`pcgen_core::EquipmentDefinition`] weapon into a multi-modal
+/// [`WeaponSpec`] (returning `None` for non-weapon gear such as armor/shields/packs).
+pub fn weapon_spec_from_equipment(weapon: &pcgen_core::EquipmentDefinition) -> Option<WeaponSpec> {
+    let is_weapon_tagged = weapon
+        .type_tags
+        .iter()
+        .any(|t| t.eq_ignore_ascii_case("Weapon"));
+    let is_armor_or_shield = weapon
+        .type_tags
+        .iter()
+        .any(|t| t.eq_ignore_ascii_case("Armor") || t.eq_ignore_ascii_case("Shield"));
+    if !is_weapon_tagged && (is_armor_or_shield || weapon.damage.is_none()) {
+        return None;
+    }
+
+    let is_light = weapon
+        .wield
+        .as_deref()
+        .is_some_and(|w| w.eq_ignore_ascii_case("Light"));
+    let is_two_handed_only = weapon
+        .wield
+        .as_deref()
+        .is_some_and(|w| w.eq_ignore_ascii_case("TwoHanded"));
+    let name_lower = weapon.name.to_ascii_lowercase();
+    let is_finesseable = is_light
+        || name_lower.contains("rapier")
+        || name_lower.contains("whip")
+        || name_lower.contains("spiked chain")
+        || name_lower.contains("elven curve blade")
+        || weapon
+            .type_tags
+            .iter()
+            .any(|t| t.eq_ignore_ascii_case("Finesseable"));
+
+    let is_thrown = weapon
+        .type_tags
+        .iter()
+        .any(|t| t.eq_ignore_ascii_case("Thrown"))
+        || [
+            "dagger",
+            "starknife",
+            "shortspear",
+            "spear",
+            "club",
+            "javelin",
+            "shuriken",
+            "dart",
+            "light hammer",
+            "throwing axe",
+            "trident",
+        ]
+        .iter()
+        .any(|known| name_lower == *known);
+
+    let has_melee_tag = weapon
+        .type_tags
+        .iter()
+        .any(|t| t.eq_ignore_ascii_case("Melee"));
+    let has_ranged_tag = weapon
+        .type_tags
+        .iter()
+        .any(|t| t.eq_ignore_ascii_case("Ranged"));
+    let is_melee = has_melee_tag || !has_ranged_tag;
+    let is_projectile = has_ranged_tag && !is_thrown;
+
+    let mut modes = Vec::new();
+    if is_melee {
+        if !is_two_handed_only {
+            modes.push(WeaponUsageMode::MeleeOneHanded);
+        }
+        modes.push(WeaponUsageMode::MeleeTwoHanded {
+            two_hand_power_eligible: !is_two_hand_power_ineligible_weapon(weapon),
+        });
+    }
+    if is_thrown {
+        let draw_action = if name_lower == "shuriken" {
+            DrawAction::FreeLikeAmmo
+        } else {
+            DrawAction::MoveUnlessQuickDraw
+        };
+        let post_throw_state = if weapon
+            .equipment_mods
+            .iter()
+            .any(|m| m.to_ascii_lowercase().contains("returning"))
+        {
+            PostThrowState::ReturnNextTurnStart
+        } else {
+            PostThrowState::DroppedAtTarget
+        };
+        modes.push(WeaponUsageMode::Thrown {
+            range_increment: 10,
+            draw_action,
+            post_throw_state,
+        });
+    }
+    if is_projectile {
+        modes.push(WeaponUsageMode::Projectile {
+            range_increment: 60,
+            composite_cap: None,
+        });
+    }
+    if modes.is_empty() {
+        modes.push(WeaponUsageMode::MeleeOneHanded);
+    }
+
+    let damage_types: Vec<String> = ["Bludgeoning", "Piercing", "Slashing"]
+        .into_iter()
+        .filter(|tag| weapon.type_tags.iter().any(|t| t.eq_ignore_ascii_case(tag)))
+        .map(|tag| tag.to_ascii_lowercase())
+        .collect();
+
+    Some(WeaponSpec {
+        id: weapon.id.clone(),
+        name: weapon.name.clone(),
+        base_damage: parse_equipment_dice_term(weapon.damage.as_deref()),
+        base_size: CreatureSize::Medium,
+        crit_profile: CritProfile::new(weapon.crit_range.unwrap_or(1).max(1) as u32, 0, 0),
+        crit_multiplier: parse_equipment_crit_mult(weapon.crit_mult.as_deref()),
+        is_light,
+        is_finesseable,
+        damage_types,
+        modes,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

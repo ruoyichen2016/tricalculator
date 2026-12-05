@@ -498,7 +498,7 @@ pub(super) fn is_prepared_book(book: &Option<String>) -> bool {
     }
 }
 
-/// Pure tabletop rule-lens resolution for casting rules (zero `compat_lens` dependency).
+/// Pure tabletop rule-lens resolution for casting rules.
 impl Engine {
     /// Resolve the active 8-axis [`RuleLens`] for `draft`, honoring explicit
     /// `draft.active_lens_id` and per-character `draft.horizon_lens` override.

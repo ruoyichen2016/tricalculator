@@ -6,7 +6,13 @@ use crate::derived::DiagnosticSink;
 use crate::draft::CharacterDraft;
 use crate::progression::ProgressSource;
 use crate::snapshot::SnapshotDomain;
+use pcgen_core::coords::ExtensionPackId;
+use pcgen_core::decisions::FcbChoiceTarget;
+use pcgen_core::extensions::{
+    parse_external_symbol, verify_extension_pins, ExtensionDiagnostic, ExtensionPin,
+};
 use pcgen_core::{plan_gestalt, DivineTrack, GestaltPolicy, LaneId};
+use std::collections::{BTreeMap, BTreeSet};
 
 impl Engine {
     /// Validate structural references and Gestalt policy constraints.
@@ -16,7 +22,11 @@ impl Engine {
         sink.diagnostics
     }
 
-    pub(super) fn validate_into_sink(&self, draft: &CharacterDraft, sink: &mut DiagnosticSink) {
+    pub(super) fn validate_into_sink(
+        &self,
+        draft: &CharacterDraft,
+        sink: &mut DiagnosticSink,
+    ) -> Vec<ExtensionDiagnostic> {
         if let Some(race) = self.race(&draft.race_id) {
             if draft.character_type.eq_ignore_ascii_case("PC") {
                 match race.playability {
@@ -98,6 +108,85 @@ impl Engine {
             self.divine_faith_checks(draft),
         );
         sink.extend(SnapshotDomain::CoreStats, self.variant_checks(draft));
+        self.extension_pin_checks(draft, sink)
+    }
+
+    /// Verify external extension pins and referenced external symbols against
+    /// `self.pack.mounted_extensions`, emitting fail-closed quarantine diagnostics
+    /// onto dependent [`SnapshotDomain`]s without stripping character draft inputs.
+    pub(super) fn extension_pin_checks(
+        &self,
+        draft: &CharacterDraft,
+        sink: &mut DiagnosticSink,
+    ) -> Vec<ExtensionDiagnostic> {
+        let mut pins_by_pack: BTreeMap<ExtensionPackId, ExtensionPin> = BTreeMap::new();
+        for pin in &draft.required_extensions {
+            pins_by_pack
+                .entry(pin.pack_id.clone())
+                .or_insert_with(|| pin.clone());
+        }
+        let mut referenced_by_pack: BTreeMap<ExtensionPackId, BTreeSet<String>> = BTreeMap::new();
+        for sym in draft.referenced_external_symbols() {
+            if let Some((pack_id, _)) = parse_external_symbol(&sym) {
+                referenced_by_pack
+                    .entry(pack_id.clone())
+                    .or_default()
+                    .insert(sym);
+                pins_by_pack
+                    .entry(pack_id.clone())
+                    .or_insert_with(|| ExtensionPin {
+                        pack_id,
+                        semver: "0.0.0".to_string(),
+                        content_sha256: String::new(),
+                    });
+            }
+        }
+
+        let all_pins: Vec<ExtensionPin> = pins_by_pack.into_values().collect();
+        let mut missing_diags = Vec::new();
+        let mut missing_pack_ids = BTreeSet::new();
+        for diag in verify_extension_pins(&all_pins, &self.pack.mounted_extensions) {
+            if let ExtensionDiagnostic::MissingExtension {
+                ref pack_id,
+                ref semver,
+            } = diag
+            {
+                missing_pack_ids.insert(pack_id.clone());
+                let domains = dependent_domains_for_external_pack(draft, pack_id);
+                let symbols: Vec<String> = referenced_by_pack
+                    .get(pack_id)
+                    .cloned()
+                    .unwrap_or_default()
+                    .into_iter()
+                    .collect();
+                let reason = if symbols.is_empty() {
+                    format!("missing required extension '{pack_id}' (semver {semver})")
+                } else {
+                    format!(
+                        "missing required extension '{pack_id}' (semver {semver}) for symbols [{}]",
+                        symbols.join(", ")
+                    )
+                };
+                sink.push_many(&domains, reason);
+                missing_diags.push(diag);
+            }
+        }
+
+        if let Some(lens_id) = &draft.active_lens_id {
+            let covered_by_missing_pack = parse_external_symbol(lens_id.as_str())
+                .is_some_and(|(pack_id, _)| missing_pack_ids.contains(&pack_id));
+            if !covered_by_missing_pack
+                && !self.pack.rule_lenses.is_empty()
+                && !self.pack.rule_lenses.contains_key(lens_id)
+            {
+                sink.push_many(
+                    &[SnapshotDomain::Skills, SnapshotDomain::General],
+                    format!("unknown active rule lens `{lens_id}`"),
+                );
+            }
+        }
+
+        missing_diags
     }
 
     /// Diagnose variant selections that cannot be applied as written.
@@ -282,4 +371,91 @@ pub(super) fn collect_divine_tracks(draft: &CharacterDraft) -> Vec<DivineTrack> 
         });
     }
     tracks
+}
+
+fn symbol_belongs_to_pack(sym: &str, pack_id: &ExtensionPackId) -> bool {
+    parse_external_symbol(sym).is_some_and(|(found, _)| found == *pack_id)
+}
+
+fn dependent_domains_for_external_pack(
+    draft: &CharacterDraft,
+    pack_id: &ExtensionPackId,
+) -> Vec<SnapshotDomain> {
+    let mut domains = BTreeSet::new();
+    if draft
+        .active_lens_id
+        .as_ref()
+        .is_some_and(|id| symbol_belongs_to_pack(id.as_str(), pack_id))
+        || draft
+            .horizon_lens
+            .as_ref()
+            .is_some_and(|h| symbol_belongs_to_pack(h.skill_cut.cut_id.as_str(), pack_id))
+    {
+        domains.insert(SnapshotDomain::Skills);
+        domains.insert(SnapshotDomain::General);
+    }
+    for decision in &draft.decisions {
+        let touches = symbol_belongs_to_pack(decision.slot_path.as_str(), pack_id)
+            || decision
+                .binding
+                .values()
+                .iter()
+                .any(|v| symbol_belongs_to_pack(v, pack_id))
+            || decision
+                .distinct_from
+                .iter()
+                .any(|peer| symbol_belongs_to_pack(peer.as_str(), pack_id));
+        if touches {
+            domains.insert(SnapshotDomain::Skills);
+            domains.insert(SnapshotDomain::General);
+        }
+    }
+    for fcb in &draft.fcb_choices {
+        let target_touches = match &fcb.target {
+            Some(FcbChoiceTarget::Channel(channel)) => {
+                symbol_belongs_to_pack(channel.as_str(), pack_id)
+            }
+            Some(FcbChoiceTarget::DecisionBudget(path)) => {
+                symbol_belongs_to_pack(path.as_str(), pack_id)
+            }
+            None => false,
+        };
+        if symbol_belongs_to_pack(fcb.class_family.as_str(), pack_id)
+            || symbol_belongs_to_pack(fcb.option_id.as_str(), pack_id)
+            || target_touches
+        {
+            domains.insert(SnapshotDomain::General);
+        }
+    }
+    if draft
+        .subordinates
+        .iter()
+        .any(|sub| subordinate_touches_pack(sub, pack_id))
+    {
+        domains.insert(SnapshotDomain::Companions);
+    }
+    if domains.is_empty() {
+        domains.insert(SnapshotDomain::Skills);
+        domains.insert(SnapshotDomain::General);
+    }
+    domains.into_iter().collect()
+}
+
+fn subordinate_touches_pack(
+    sub: &pcgen_core::subordinates::SubordinateEntity,
+    pack_id: &ExtensionPackId,
+) -> bool {
+    sub.scaling_track
+        .as_ref()
+        .is_some_and(|track| symbol_belongs_to_pack(track.as_str(), pack_id))
+        || sub.master_grants.iter().any(|grant| {
+            grant
+                .channel_modifiers
+                .iter()
+                .any(|(ch, _)| symbol_belongs_to_pack(ch.as_str(), pack_id))
+        })
+        || sub
+            .nested_subordinates
+            .iter()
+            .any(|nested| subordinate_touches_pack(nested, pack_id))
 }

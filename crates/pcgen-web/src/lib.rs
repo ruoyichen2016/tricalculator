@@ -10,10 +10,14 @@ use axum::{
     Router,
 };
 use pcgen_builder::{BuilderError, CharacterRepository, NativeSaveEnvelope};
+use pcgen_core::coords::ExtensionPackId;
+use pcgen_core::extensions::ExtensionPackManifest;
 use pcgen_engine::{CharacterDraft, Engine};
+use pcgen_import::books::extension_loader::{mount_extension_pack, LoadedExtensionPack};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 
 /// Convert an engine draft back into the `.pcg` compatibility type.
 pub use pcgen_import::{draft_from_pcg, pcg_from_draft};
@@ -63,6 +67,55 @@ pub(crate) struct AppState {
     pub(crate) pack_cache: Arc<rules::RuleStore>,
     /// Bounded one-time flash store for Post-Redirect-Get (`303 See Other`) notices.
     pub(crate) flash: Arc<flash::FlashStore>,
+    /// Opt-in mounted external extension packs (empty by default for pure tabletop operation).
+    pub(crate) mounted_extensions: Arc<RwLock<BTreeMap<ExtensionPackId, LoadedExtensionPack>>>,
+}
+
+impl AppState {
+    pub(crate) fn mounted_extension_manifests(&self) -> Vec<ExtensionPackManifest> {
+        let guard = self
+            .mounted_extensions
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.values().map(|ext| ext.manifest.clone()).collect()
+    }
+
+    pub(crate) fn mount_extension(&self, ext: LoadedExtensionPack) {
+        let mut guard = self
+            .mounted_extensions
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.insert(ext.manifest.pack_id.clone(), ext);
+    }
+
+    pub(crate) fn unmount_extension(&self, pack_id: &str) -> bool {
+        let mut guard = self
+            .mounted_extensions
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        guard.remove(&ExtensionPackId::new(pack_id)).is_some()
+    }
+
+    pub(crate) fn engine_with_mounted_extensions(
+        &self,
+        base: Arc<Engine>,
+    ) -> Result<Arc<Engine>, String> {
+        let mounted: Vec<LoadedExtensionPack> = {
+            let guard = self
+                .mounted_extensions
+                .read()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            if guard.is_empty() {
+                return Ok(base);
+            }
+            guard.values().cloned().collect()
+        };
+        let mut pack = base.pack().clone();
+        for ext in &mounted {
+            mount_extension_pack(&mut pack, ext).map_err(|err| err.to_string())?;
+        }
+        Ok(Arc::new(Engine::new(pack)))
+    }
 }
 
 const FAVICON_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#364f70"/><text x="32" y="45" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="38" fill="#ffffff">G</text></svg>"##;
@@ -170,6 +223,16 @@ fn html_routes() -> Router<AppState> {
         .route("/workbench", get(workbench::page))
         .route("/editor", get(editor::page).post(editor::save))
         .route("/build", get(build_forms::page).post(build_forms::save))
+        .route(
+            "/decisions",
+            get(lens_build_forms::decisions_page).post(lens_build_forms::decisions_post),
+        )
+        .route(
+            "/play-cards",
+            get(lens_build_forms::play_cards_page).post(lens_build_forms::play_cards_post),
+        )
+        .route("/characters/{id}/export/tex", get(tex_export::export_tex))
+        .route("/characters/{id}/export/pdf", get(tex_export::export_pdf))
         .route(
             "/spellcasting",
             get(spellcasting_forms::page).post(spellcasting_forms::action),
@@ -284,6 +347,7 @@ fn build_router(config: WebConfig, warmup: bool) -> Router {
         mutation_lock: Arc::new(tokio::sync::Mutex::new(())),
         pack_cache,
         flash: Arc::new(flash::FlashStore::default()),
+        mounted_extensions: Arc::new(RwLock::new(BTreeMap::new())),
     };
     asset_routes()
         .merge(html_routes())
@@ -308,7 +372,8 @@ pub(crate) fn save_with_history(
 
 pub(crate) fn cached_engine(state: &AppState, pcc_path: &Path) -> Result<Arc<Engine>, String> {
     let confined = ensure_confined_path(&state.config, pcc_path.to_path_buf())?;
-    state.pack_cache.load(&confined)
+    let base = state.pack_cache.load(&confined)?;
+    state.engine_with_mounted_extensions(base)
 }
 
 pub(crate) async fn load_rule_engine(
@@ -358,6 +423,7 @@ mod incarnum_forms;
 mod item_forms;
 mod joker_forms;
 mod knight_defense_forms;
+mod lens_build_forms;
 mod library;
 mod loyal_death_forms;
 mod magic_mantle_forms;
@@ -391,6 +457,7 @@ mod spirit_shaman_forms;
 mod spirit_warding_forms;
 mod sunder_forms;
 mod tactical_forms;
+mod tex_export;
 mod tracking_forms;
 mod ui;
 mod weaken_heart_forms;

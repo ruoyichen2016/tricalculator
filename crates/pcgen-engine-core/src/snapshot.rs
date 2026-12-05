@@ -356,13 +356,18 @@ impl Serialize for CharacterSnapshot {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         use serde::ser::SerializeStruct;
         let non_vancian_ok = self.is_domain_available(SnapshotDomain::NonVancian);
+        let skills_ok = self.is_domain_available(SnapshotDomain::Skills);
+        let combat_ok = self.is_domain_available(SnapshotDomain::Combat);
         let extra_non_vancian = usize::from(non_vancian_ok && self.pact_binding.is_some())
             + usize::from(non_vancian_ok && self.shadow_magic.is_some())
             + usize::from(non_vancian_ok && self.truenaming.is_some())
             + usize::from(non_vancian_ok && self.martial_adept.is_some())
             + usize::from(non_vancian_ok && self.incarnum.is_some());
-        let mut output =
-            serializer.serialize_struct("CharacterSnapshot", 83 + extra_non_vancian)?;
+        let extra_kernel = usize::from(skills_ok && self.projected_skills.is_some())
+            + usize::from(combat_ok && !self.multi_modal_weapons.is_empty())
+            + usize::from(!self.missing_extensions.is_empty());
+        let mut output = serializer
+            .serialize_struct("CharacterSnapshot", 85 + extra_non_vancian + extra_kernel)?;
         self.serialize_identity_core_and_combat(&mut output)?;
         self.serialize_casting_psionics_and_abilities(&mut output)?;
         self.serialize_body_provenance_and_non_vancian(&mut output)?;
@@ -729,6 +734,24 @@ impl CharacterSnapshot {
         {
             output.serialize_field("incarnum", incarnum)?;
         }
+        output.serialize_field("active_rule_lens", &self.active_rule_lens)?;
+        output.serialize_field("horizon_lens_overridden", &self.horizon_lens_overridden)?;
+        if let Some(projected_skills) = self
+            .available_in(SnapshotDomain::Skills, self.projected_skills.as_ref())
+            .flatten()
+        {
+            output.serialize_field("projected_skills", projected_skills)?;
+        }
+        if !self.multi_modal_weapons.is_empty() {
+            if let Some(weapons) =
+                self.available_in(SnapshotDomain::Combat, &self.multi_modal_weapons)
+            {
+                output.serialize_field("multi_modal_weapons", weapons)?;
+            }
+        }
+        if !self.missing_extensions.is_empty() {
+            output.serialize_field("missing_extensions", &self.missing_extensions)?;
+        }
         Ok(())
     }
 }
@@ -888,6 +911,16 @@ pub struct CharacterSnapshot {
     pub martial_adept: Option<MartialAdeptSnapshot>,
     /// Magic of Incarnum state; `None` when the character has no meldshaping or essentia pool.
     pub incarnum: Option<IncarnumSnapshot>,
+    /// Effective 8-axis [`pcgen_core::rule_lens::RuleLens`] resolved for this evaluation.
+    pub active_rule_lens: pcgen_core::rule_lens::RuleLens,
+    /// True when the character explicitly overrides the campaign profile's default `HorizonLens`.
+    pub horizon_lens_overridden: bool,
+    /// `FacetMask(u64)` lens-projected skill table under [`Self::active_rule_lens`], when a cut is available.
+    pub projected_skills: Option<crate::lens_eval::ProjectedSkillTable>,
+    /// Multi-modal [`pcgen_core::weapon_modes::WeaponSpec`]s derived from resolved equipment.
+    pub multi_modal_weapons: Vec<pcgen_core::weapon_modes::WeaponSpec>,
+    /// Missing external extension diagnostics triggering fail-closed domain quarantine.
+    pub missing_extensions: Vec<pcgen_core::extensions::ExtensionDiagnostic>,
 }
 
 /// Uncanny dodge and improved uncanny dodge.

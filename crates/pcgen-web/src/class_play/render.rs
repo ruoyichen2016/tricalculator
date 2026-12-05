@@ -524,6 +524,9 @@ pub(super) fn render(
     );
     render_sub_nav(&mut out, id, &vis.active_view);
     render_overview(&mut out, id, d, &vis, snap.as_ref());
+    if vis.show_scene {
+        crate::lens_build_forms::render_inline_play_cards(&mut out, id, d);
+    }
     crate::class_resource_forms::render(&mut out, id, d, &engine, &vis.active_view);
     if vis.show_casting && show_non_vancian {
         if let Some(snap) = &snap {

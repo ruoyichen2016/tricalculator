@@ -883,3 +883,382 @@ fn export_recalculate_and_create_support_statblock_and_foundry_vtt_formats() {
         "unexpected create --format statblock output:\n{create_sb_text}"
     );
 }
+
+#[test]
+fn export_supports_tex_and_pdf_with_neo_arcane_and_ink_saver_themes() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("tex-pdf-export");
+    let bard_pcg = tmp.path().join("raw_bard.pcg");
+    write_bard_rogue_pcg(&bard_pcg);
+    let pcg_arg = bard_pcg.to_string_lossy().into_owned();
+
+    // 1. Default theme is `neo-arcane` Warm Ivory (#FAF6EE).
+    let tex_default = match pcgen()
+        .current_dir(&root)
+        .env_remove("PCGEN_DATA_ROOT")
+        .env_remove("PCGEN_RULE_PROFILE")
+        .args(["export", &pcg_arg, "--format", "tex"])
+        .output()
+    {
+        Ok(out) => out,
+        Err(err) => panic!("spawn pcgen export --format tex failed: {err}"),
+    };
+    assert!(
+        tex_default.status.success(),
+        "export --format tex failed: stderr={}",
+        String::from_utf8_lossy(&tex_default.stderr)
+    );
+    let tex_default_src = String::from_utf8_lossy(&tex_default.stdout);
+    assert!(tex_default_src.contains("\\documentclass[neo-arcane]{gladius-sheet}"));
+    assert!(tex_default_src.contains("bg=#FAF6EE"));
+    assert!(tex_default_src.contains("RawBard"));
+
+    // 2. `--theme ink-saver` switches to `#FFFFFF`.
+    let tex_ink = match pcgen()
+        .current_dir(&root)
+        .env_remove("PCGEN_DATA_ROOT")
+        .env_remove("PCGEN_RULE_PROFILE")
+        .args([
+            "export",
+            &pcg_arg,
+            "--format",
+            "tex",
+            "--theme",
+            "ink-saver",
+        ])
+        .output()
+    {
+        Ok(out) => out,
+        Err(err) => panic!("spawn pcgen export --format tex --theme ink-saver failed: {err}"),
+    };
+    assert!(
+        tex_ink.status.success(),
+        "export --format tex --theme ink-saver failed: stderr={}",
+        String::from_utf8_lossy(&tex_ink.stderr)
+    );
+    let tex_ink_src = String::from_utf8_lossy(&tex_ink.stdout);
+    assert!(tex_ink_src.contains("\\documentclass[ink-saver]{gladius-sheet}"));
+    assert!(tex_ink_src.contains("bg=#FFFFFF"));
+
+    // 3. Invalid `--theme` is rejected cleanly.
+    let bad_theme = match pcgen()
+        .current_dir(&root)
+        .args([
+            "export",
+            &pcg_arg,
+            "--format",
+            "tex",
+            "--theme",
+            "neon-pink",
+        ])
+        .output()
+    {
+        Ok(out) => out,
+        Err(err) => panic!("spawn pcgen bad theme failed: {err}"),
+    };
+    assert!(!bad_theme.status.success());
+
+    // 4. `--format pdf` compiles deterministic 4-page PDFs for both themes when lualatex is present.
+    if Path::new("/usr/bin/lualatex").is_file() {
+        let pdf_neo_path = tmp.path().join("hero_neo.pdf");
+        let pdf_neo_path_2 = tmp.path().join("hero_neo_2.pdf");
+        let pdf_ink_path = tmp.path().join("hero_ink.pdf");
+
+        for (out_path, theme_args) in [
+            (&pdf_neo_path, vec!["--theme", "neo-arcane"]),
+            (&pdf_neo_path_2, vec![]),
+            (&pdf_ink_path, vec!["--theme", "ink-saver"]),
+        ] {
+            let out_arg = out_path.to_string_lossy().into_owned();
+            let mut argv = vec!["export", &pcg_arg, "--format", "pdf", "--out", &out_arg];
+            argv.extend(theme_args);
+            let res = match pcgen()
+                .current_dir(&root)
+                .env_remove("PCGEN_DATA_ROOT")
+                .env_remove("PCGEN_RULE_PROFILE")
+                .args(&argv)
+                .output()
+            {
+                Ok(out) => out,
+                Err(err) => panic!("spawn pcgen export --format pdf failed: {err}"),
+            };
+            assert!(
+                res.status.success(),
+                "export --format pdf ({argv:?}) failed: stderr={}",
+                String::from_utf8_lossy(&res.stderr)
+            );
+        }
+
+        let neo_bytes_1 = match std::fs::read(&pdf_neo_path) {
+            Ok(b) => b,
+            Err(err) => panic!("read neo pdf 1 failed: {err}"),
+        };
+        let neo_bytes_2 = match std::fs::read(&pdf_neo_path_2) {
+            Ok(b) => b,
+            Err(err) => panic!("read neo pdf 2 failed: {err}"),
+        };
+        let ink_bytes = match std::fs::read(&pdf_ink_path) {
+            Ok(b) => b,
+            Err(err) => panic!("read ink pdf failed: {err}"),
+        };
+
+        assert!(neo_bytes_1.starts_with(b"%PDF-"));
+        assert!(ink_bytes.starts_with(b"%PDF-"));
+        assert_eq!(
+            neo_bytes_1, neo_bytes_2,
+            "default theme PDF must be byte-identical to explicit --theme neo-arcane"
+        );
+        assert_ne!(
+            neo_bytes_1, ink_bytes,
+            "ink-saver PDF must differ from neo-arcane Warm Ivory PDF"
+        );
+    }
+}
+
+fn run_pcgen_ok(root: &Path, args: &[&str]) -> Vec<u8> {
+    let out = match pcgen()
+        .current_dir(root)
+        .env_remove("PCGEN_DATA_ROOT")
+        .env_remove("PCGEN_RULE_PROFILE")
+        .args(args)
+        .output()
+    {
+        Ok(o) => o,
+        Err(err) => panic!("spawn pcgen {args:?} failed: {err}"),
+    };
+    assert!(
+        out.status.success(),
+        "pcgen {args:?} failed: stderr={}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    out.stdout
+}
+
+fn read_json_file(path: &Path) -> Value {
+    let text = match std::fs::read_to_string(path) {
+        Ok(s) => s,
+        Err(err) => panic!("read {} failed: {err}", path.display()),
+    };
+    match serde_json::from_str(&text) {
+        Ok(v) => v,
+        Err(err) => panic!("parse {} failed: {err}", path.display()),
+    }
+}
+
+#[test]
+fn cli_extension_loading_pins_and_quarantine_work_cleanly() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("cli-extension");
+    let pure_save = tmp.path().join("pure_hero.json");
+    let ext_save = tmp.path().join("crpg_hero.json");
+    let ext_dir_arg = root
+        .join("extensions")
+        .join("pf1_crpg")
+        .to_string_lossy()
+        .into_owned();
+    let pure_save_arg = pure_save.to_string_lossy().into_owned();
+    let ext_save_arg = ext_save.to_string_lossy().into_owned();
+
+    // 1. Pure tabletop character created with `--extension pf1_crpg` mounted emits empty `required_extensions`.
+    run_pcgen_ok(
+        &root,
+        &[
+            "create",
+            "--extension",
+            "pf1_crpg",
+            "--name",
+            "Pure Tabletop",
+            "--race",
+            "Human",
+            "--class",
+            "Fighter",
+            "--level",
+            "1",
+            "--out",
+            &pure_save_arg,
+        ],
+    );
+    let pure_json = read_json_file(&pure_save);
+    assert!(
+        pure_json.get("required_extensions").is_none()
+            || pure_json["required_extensions"]
+                .as_array()
+                .is_some_and(Vec::is_empty),
+        "pure tabletop character must not pin optional extensions: {pure_json}"
+    );
+
+    // 2. Character created with `--extension <dir>` + `--lens ext:pf1_crpg:11skill` pins `pf1_crpg`.
+    run_pcgen_ok(
+        &root,
+        &[
+            "create",
+            "--extension",
+            &ext_dir_arg,
+            "--lens",
+            "ext:pf1_crpg:11skill",
+            "--name",
+            "Kingmaker Scout",
+            "--race",
+            "Human",
+            "--class",
+            "Fighter",
+            "--level",
+            "1",
+            "--out",
+            &ext_save_arg,
+        ],
+    );
+    let ext_json = read_json_file(&ext_save);
+    assert_eq!(ext_json["required_extensions"][0]["pack_id"], "pf1_crpg");
+    assert_eq!(
+        ext_json["character"]["active_lens_id"],
+        "ext:pf1_crpg:11skill"
+    );
+
+    // 3. Evaluating WITH `--extension pf1_crpg` projects 11 Kingmaker skills cleanly.
+    let eval_ext_bytes = run_pcgen_ok(
+        &root,
+        &[
+            "evaluate",
+            &ext_save_arg,
+            "--extension",
+            "pf1_crpg",
+            "--format",
+            "json",
+        ],
+    );
+    let snap_with_ext: Value = match serde_json::from_slice(&eval_ext_bytes) {
+        Ok(v) => v,
+        Err(err) => panic!("parse evaluate json failed: {err}"),
+    };
+    assert_eq!(
+        snap_with_ext["active_rule_lens"]["id"],
+        "ext:pf1_crpg:11skill"
+    );
+    assert_eq!(
+        snap_with_ext["domain_validity"]["skills"]["status"],
+        "available"
+    );
+    assert_eq!(
+        snap_with_ext["projected_skills"]["skills"]
+            .as_array()
+            .map(Vec::len),
+        Some(11)
+    );
+
+    // 4. Evaluating WITHOUT `--extension pf1_crpg` triggers fail-closed quarantine on Skills.
+    let eval_q_bytes = run_pcgen_ok(&root, &["evaluate", &ext_save_arg, "--format", "json"]);
+    let snap_quarantined: Value = match serde_json::from_slice(&eval_q_bytes) {
+        Ok(v) => v,
+        Err(err) => panic!("parse quarantined json failed: {err}"),
+    };
+    assert_eq!(
+        snap_quarantined["domain_validity"]["skills"]["status"],
+        "unavailable"
+    );
+    assert_eq!(
+        snap_quarantined["domain_validity"]["combat"]["status"],
+        "available"
+    );
+    assert_eq!(
+        snap_quarantined["missing_extensions"][0]["kind"],
+        "missing_extension"
+    );
+    assert_eq!(
+        snap_quarantined["missing_extensions"][0]["pack_id"],
+        "pf1_crpg"
+    );
+
+    // 5. Unknown `--extension` fails cleanly with non-zero exit status.
+    let missing_ext_flag = match pcgen()
+        .current_dir(&root)
+        .args([
+            "evaluate",
+            &pure_save_arg,
+            "--extension",
+            "nonexistent_ext_pack",
+        ])
+        .output()
+    {
+        Ok(out) => out,
+        Err(err) => panic!("spawn bad extension failed: {err}"),
+    };
+    assert!(!missing_ext_flag.status.success());
+}
+
+#[test]
+fn cli_level_up_lens_recomputes_pins_and_demo_rejects_unknown_lens() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("cli-levelup-lens");
+    let pure_save = tmp.path().join("pure_hero.json");
+    let leveled_save = tmp.path().join("leveled_ext.json");
+    let pure_save_arg = pure_save.to_string_lossy().into_owned();
+    let leveled_save_arg = leveled_save.to_string_lossy().into_owned();
+
+    run_pcgen_ok(
+        &root,
+        &[
+            "create",
+            "--name",
+            "Pure Tabletop",
+            "--race",
+            "Human",
+            "--class",
+            "Fighter",
+            "--level",
+            "1",
+            "--out",
+            &pure_save_arg,
+        ],
+    );
+
+    // `level-up --extension pf1_crpg --lens ext:pf1_crpg:11skill` activates the lens AND recomputes extension pins.
+    let _ = run_pcgen_ok(
+        &root,
+        &[
+            "level-up",
+            &pure_save_arg,
+            "--class",
+            "Fighter",
+            "--hp",
+            "6",
+            "--extension",
+            "pf1_crpg",
+            "--lens",
+            "ext:pf1_crpg:11skill",
+            "--out",
+            &leveled_save_arg,
+        ],
+    );
+    let leveled_json = read_json_file(&leveled_save);
+    assert_eq!(
+        leveled_json["character"]["active_lens_id"],
+        "ext:pf1_crpg:11skill"
+    );
+    assert_eq!(
+        leveled_json["required_extensions"][0]["pack_id"],
+        "pf1_crpg"
+    );
+
+    // `--demo --lens <bogus>` rejects unknown lenses explicitly instead of silently ignoring them.
+    let bogus_demo_lens = match pcgen()
+        .current_dir(&root)
+        .args([
+            "evaluate",
+            &pure_save_arg,
+            "--demo",
+            "--lens",
+            "bogus_lens_id",
+        ])
+        .output()
+    {
+        Ok(out) => out,
+        Err(err) => panic!("spawn bogus demo lens failed: {err}"),
+    };
+    assert!(!bogus_demo_lens.status.success());
+    let bogus_stderr = String::from_utf8_lossy(&bogus_demo_lens.stderr);
+    assert!(
+        bogus_stderr.contains("unknown rule lens"),
+        "expected unknown rule lens error under --demo, got: {bogus_stderr}"
+    );
+}

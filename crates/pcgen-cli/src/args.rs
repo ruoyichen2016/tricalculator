@@ -2,6 +2,7 @@ use anyhow::{bail, Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use pcgen_builder::CreateSpell;
 use pcgen_output::OutputFormat;
+use pcgen_tex::SheetTheme;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -12,10 +13,16 @@ pub(crate) struct PackSourceArgs {
     /// Path to a `.pcc` campaign or RAW `.toml` rule profile.
     #[arg(long, conflicts_with = "rule_profile")]
     pub(crate) pcc: Option<PathBuf>,
-    /// Built-in RAW rule profile (`wotc_official`, `wotc_canonical_35e`, `bahamut_inclusive`)
-    /// or path to a `.toml` / `.pcc` rule source.
+    /// Built-in RAW rule profile (`wotc_official`, `wotc_canonical_35e`, `bahamut_inclusive`,
+    /// `pf1_core`, `pf1_unchained`, `pf35_hybrid`) or path to a `.toml` / `.pcc` rule source.
     #[arg(long = "rule-profile", alias = "profile", conflicts_with = "pcc")]
     pub(crate) rule_profile: Option<String>,
+    /// Opt-in declarative extension pack directory or pack ID under `extensions/<id>`; repeatable.
+    #[arg(long = "extension")]
+    pub(crate) extensions: Vec<String>,
+    /// Explicit active rule lens ID (core tabletop or mounted extension lens).
+    #[arg(long = "lens")]
+    pub(crate) lens: Option<String>,
 }
 
 /// Rule-source selection for evaluation and export commands.
@@ -28,13 +35,40 @@ pub(crate) struct EvalRuleSourceArgs {
     /// Path to a `.pcc` campaign or RAW `.toml` rule profile.
     #[arg(long, conflicts_with_all = ["rule_profile", "demo"])]
     pub(crate) pcc: Option<PathBuf>,
-    /// Built-in RAW rule profile (`wotc_official`, `wotc_canonical_35e`, `bahamut_inclusive`)
-    /// or path to a `.toml` / `.pcc` rule source.
+    /// Built-in RAW rule profile (`wotc_official`, `wotc_canonical_35e`, `bahamut_inclusive`,
+    /// `pf1_core`, `pf1_unchained`, `pf35_hybrid`) or path to a `.toml` / `.pcc` rule source.
     #[arg(long = "rule-profile", alias = "profile", conflicts_with_all = ["pcc", "demo"])]
     pub(crate) rule_profile: Option<String>,
     /// Explicitly evaluate with the built-in 2-class demo engine (Fighter/Wizard only).
     #[arg(long, conflicts_with_all = ["pcc", "rule_profile"])]
     pub(crate) demo: bool,
+    /// Opt-in declarative extension pack directory or pack ID under `extensions/<id>`; repeatable.
+    #[arg(long = "extension")]
+    pub(crate) extensions: Vec<String>,
+    /// Explicit active rule lens ID (core tabletop or mounted extension lens).
+    #[arg(long = "lens")]
+    pub(crate) lens: Option<String>,
+}
+
+/// Visual theme for `--format tex` and `--format pdf` character sheet export.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, ValueEnum)]
+pub(crate) enum CliSheetTheme {
+    /// Warm ivory Neo-Arcane aesthetic (`#FAF6EE`, default).
+    #[default]
+    #[value(name = "neo-arcane")]
+    NeoArcane,
+    /// Print-friendly pure white Ink-Saver aesthetic (`#FFFFFF`).
+    #[value(name = "ink-saver")]
+    InkSaver,
+}
+
+impl From<CliSheetTheme> for SheetTheme {
+    fn from(value: CliSheetTheme) -> Self {
+        match value {
+            CliSheetTheme::NeoArcane => SheetTheme::NeoArcane,
+            CliSheetTheme::InkSaver => SheetTheme::InkSaver,
+        }
+    }
 }
 
 /// Output format for subcommands that render either plain text or JSON.
@@ -72,18 +106,24 @@ pub(crate) enum CliOutputFormat {
         alias = "d35e"
     )]
     FoundryVtt,
+    /// 4-page LuaLaTeX character sheet source (alias: latex).
+    #[value(alias = "latex")]
+    Tex,
+    /// 4-page sandboxed LuaLaTeX PDF character sheet.
+    Pdf,
 }
 
-impl From<CliOutputFormat> for OutputFormat {
-    fn from(value: CliOutputFormat) -> Self {
-        match value {
-            CliOutputFormat::Text => OutputFormat::Text,
-            CliOutputFormat::Markdown => OutputFormat::Markdown,
-            CliOutputFormat::Csv => OutputFormat::Csv,
-            CliOutputFormat::Json => OutputFormat::Json,
-            CliOutputFormat::Html => OutputFormat::Html,
-            CliOutputFormat::Statblock => OutputFormat::Statblock,
-            CliOutputFormat::FoundryVtt => OutputFormat::FoundryVtt,
+impl CliOutputFormat {
+    pub(crate) const fn to_output_format(self) -> Option<OutputFormat> {
+        match self {
+            CliOutputFormat::Text => Some(OutputFormat::Text),
+            CliOutputFormat::Markdown => Some(OutputFormat::Markdown),
+            CliOutputFormat::Csv => Some(OutputFormat::Csv),
+            CliOutputFormat::Json => Some(OutputFormat::Json),
+            CliOutputFormat::Html => Some(OutputFormat::Html),
+            CliOutputFormat::Statblock => Some(OutputFormat::Statblock),
+            CliOutputFormat::FoundryVtt => Some(OutputFormat::FoundryVtt),
+            CliOutputFormat::Tex | CliOutputFormat::Pdf => None,
         }
     }
 }
@@ -141,6 +181,12 @@ pub(crate) struct RecalculateArgs {
     pub(crate) summary: bool,
     #[arg(long, value_enum, ignore_case = true, default_value_t = CliOutputFormat::Json)]
     pub(crate) format: CliOutputFormat,
+    /// Visual theme for `--format tex` / `--format pdf` (default: `neo-arcane`).
+    #[arg(long, value_enum, ignore_case = true, default_value_t = CliSheetTheme::NeoArcane)]
+    pub(crate) theme: CliSheetTheme,
+    /// Optional output file path (recommended for `--format pdf`).
+    #[arg(long)]
+    pub(crate) out: Option<PathBuf>,
 }
 
 #[derive(Debug, Args)]
@@ -189,6 +235,9 @@ pub(crate) struct CreateArgs {
     pub(crate) domains: Vec<String>,
     #[arg(long, value_enum, ignore_case = true, default_value_t = CliOutputFormat::Json)]
     pub(crate) format: CliOutputFormat,
+    /// Visual theme for `--format tex` / `--format pdf` (default: `neo-arcane`).
+    #[arg(long, value_enum, ignore_case = true, default_value_t = CliSheetTheme::NeoArcane)]
+    pub(crate) theme: CliSheetTheme,
     /// Write a native save envelope instead of printing the snapshot.
     #[arg(long)]
     pub(crate) out: Option<PathBuf>,
@@ -327,7 +376,8 @@ pub(crate) enum Command {
     },
     /// Recalculate a `.pcg` against a rule pack (defaults to `data/profiles/wotc_official.toml`).
     Recalculate(RecalculateArgs),
-    /// Export a `.pcg` character to text, Markdown, CSV, JSON, HTML, statblock, or Foundry VTT JSON
+    /// Export a `.pcg` or native `.json` character to text, Markdown, CSV, JSON, HTML, statblock,
+    /// Foundry VTT JSON, LuaLaTeX `.tex`, or compiled `.pdf`
     /// (defaults to `data/profiles/wotc_official.toml`; pass `--demo` explicitly for the built-in demo engine).
     Export {
         pcg: PathBuf,
@@ -335,6 +385,12 @@ pub(crate) enum Command {
         rules: EvalRuleSourceArgs,
         #[arg(long, value_enum, ignore_case = true, default_value_t = CliOutputFormat::Text)]
         format: CliOutputFormat,
+        /// Visual theme for `--format tex` / `--format pdf` (default: `neo-arcane`).
+        #[arg(long, value_enum, ignore_case = true, default_value_t = CliSheetTheme::NeoArcane)]
+        theme: CliSheetTheme,
+        /// Optional output file path (recommended for `--format pdf`).
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
     /// Evaluate a draft `.pcg` file against a rule pack
     /// (defaults to `data/profiles/wotc_official.toml`; pass `--demo` explicitly for the built-in demo engine).
@@ -639,30 +695,75 @@ mod tests {
         }
 
         assert_eq!(
-            OutputFormat::from(CliOutputFormat::Markdown),
-            OutputFormat::Markdown
+            CliOutputFormat::Markdown.to_output_format(),
+            Some(OutputFormat::Markdown)
         );
         assert_eq!(
-            OutputFormat::from(CliOutputFormat::Html),
-            OutputFormat::Html
-        );
-        assert_eq!(OutputFormat::from(CliOutputFormat::Csv), OutputFormat::Csv);
-        assert_eq!(
-            OutputFormat::from(CliOutputFormat::Json),
-            OutputFormat::Json
+            CliOutputFormat::Html.to_output_format(),
+            Some(OutputFormat::Html)
         );
         assert_eq!(
-            OutputFormat::from(CliOutputFormat::Text),
-            OutputFormat::Text
+            CliOutputFormat::Csv.to_output_format(),
+            Some(OutputFormat::Csv)
         );
         assert_eq!(
-            OutputFormat::from(CliOutputFormat::Statblock),
-            OutputFormat::Statblock
+            CliOutputFormat::Json.to_output_format(),
+            Some(OutputFormat::Json)
         );
         assert_eq!(
-            OutputFormat::from(CliOutputFormat::FoundryVtt),
-            OutputFormat::FoundryVtt
+            CliOutputFormat::Text.to_output_format(),
+            Some(OutputFormat::Text)
         );
+        assert_eq!(
+            CliOutputFormat::Statblock.to_output_format(),
+            Some(OutputFormat::Statblock)
+        );
+        assert_eq!(
+            CliOutputFormat::FoundryVtt.to_output_format(),
+            Some(OutputFormat::FoundryVtt)
+        );
+        assert_eq!(CliOutputFormat::Tex.to_output_format(), None);
+        assert_eq!(CliOutputFormat::Pdf.to_output_format(), None);
+
+        let tex_parsed = match Cli::try_parse_from([
+            "pcgen",
+            "export",
+            "a.pcg",
+            "--format",
+            "tex",
+            "--theme",
+            "ink-saver",
+            "--extension",
+            "sample_pack",
+        ]) {
+            Ok(parsed) => parsed,
+            Err(err) => panic!("tex format + theme + extension should parse: {err}"),
+        };
+        let Command::Export {
+            format,
+            theme,
+            rules,
+            ..
+        } = tex_parsed.command
+        else {
+            panic!("expected Export");
+        };
+        assert_eq!(format, CliOutputFormat::Tex);
+        assert_eq!(theme, CliSheetTheme::InkSaver);
+        assert_eq!(SheetTheme::from(theme), SheetTheme::InkSaver);
+        assert_eq!(rules.extensions, vec!["sample_pack".to_string()]);
+
+        let pdf_default = match Cli::try_parse_from(["pcgen", "export", "a.pcg", "--format", "pdf"])
+        {
+            Ok(parsed) => parsed,
+            Err(err) => panic!("pdf format should default to neo-arcane: {err}"),
+        };
+        let Command::Export { format, theme, .. } = pdf_default.command else {
+            panic!("expected Export");
+        };
+        assert_eq!(format, CliOutputFormat::Pdf);
+        assert_eq!(theme, CliSheetTheme::NeoArcane);
+        assert_eq!(SheetTheme::from(theme), SheetTheme::NeoArcane);
     }
 
     #[test]

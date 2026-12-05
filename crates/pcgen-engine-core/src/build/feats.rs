@@ -29,8 +29,11 @@ impl Engine {
         level: u32,
     ) -> (u32, u32, u32) {
         let class_levels = crate::engine::effective_class_levels(self.pack(), after);
+        let feat_cadence = self.effective_rule_lens(after).horizon.feat_cadence;
         let base_slots = if level == 0 {
             0
+        } else if feat_cadence == pcgen_core::rule_lens::FeatCadence::Every2Levels {
+            feat_cadence.general_feat_count(level)
         } else {
             let step = class_levels
                 .iter()
