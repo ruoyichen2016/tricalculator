@@ -113,6 +113,7 @@ impl Engine {
         domain_payment: Option<&crate::spontaneous_domain::DomainConversionPayment>,
         accum: &mut MetamagicRuleAccum<'_>,
     ) -> EngineResult<()> {
+        let mut slot_adjustments = Vec::new();
         for rule in &request.metamagic {
             if accum.applied.contains(rule) {
                 return Err(EngineError::invalid_input(
@@ -155,7 +156,7 @@ impl Engine {
                     "Sudden Quicken cannot use this selected spontaneous-delay ruling",
                 ));
             }
-            let adjustment = crate::metamagic::transform(
+            let base_cost = crate::metamagic::transform(
                 self.pack(),
                 ctx.spell,
                 *rule,
@@ -168,7 +169,13 @@ impl Engine {
                 },
             )
             .map_err(EngineError::from_legacy)?;
-            let adjustment = crate::class_features::improved_cost(self.pack(), draft, adjustment);
+            let per_feat = crate::metamagic::per_feat_metamagic_adjustment(
+                self.pack(),
+                draft,
+                *rule,
+                base_cost,
+            );
+            let adjustment = per_feat.effective_delta().max(0) as u32;
             if (sudden || instant) && request.divine_metamagic == Some(*rule) {
                 return Err(EngineError::invalid_input(
                     "Choose only one payment method for each metamagic application",
@@ -178,8 +185,18 @@ impl Engine {
                 self.validate_divine_metamagic_binding(draft, &ctx.state, ctx.access.power, *rule)?;
                 *accum.turning_cost = 1 + adjustment;
             } else if !sudden && !instant {
-                *accum.slot += adjustment;
+                slot_adjustments.push(per_feat);
             }
+        }
+        if !slot_adjustments.is_empty() {
+            let spell_reduction =
+                crate::metamagic::collect_spell_metamagic_reduction(draft, &ctx.spell.name);
+            let eval = crate::metamagic::evaluate_two_floor_metamagic(
+                *accum.slot,
+                &slot_adjustments,
+                spell_reduction,
+            );
+            *accum.slot = eval.effective_slot_level;
         }
         Ok(())
     }
@@ -358,6 +375,11 @@ impl Engine {
                 "The surrendered ordinary preparation is too low for the domain spell's adjusted metamagic slot requirement",
             ));
         }
+        let unlimited_cantrip = self.cantrips_are_unlimited(draft)
+            && transformed.slot == 0
+            && !request.versatile
+            && domain_payment.is_none()
+            && !domain_slot;
         let (paid_slot_level, paid_slots) = if let Some(payment) = domain_payment {
             (payment.preparation.level, 1)
         } else if request.versatile {
@@ -368,6 +390,11 @@ impl Engine {
                 ));
             }
             (transformed.slot - 1, 2)
+        } else if unlimited_cantrip {
+            (0, 0)
+        } else if self.is_pf1_casting_rules(draft) && ctx.class.id.eq_ignore_ascii_case("Wizard") {
+            let cost = self.wizard_preparation_slot_cost(draft, &ctx.spell.school)?;
+            (transformed.slot, cost)
         } else {
             (transformed.slot, 1)
         };
@@ -378,7 +405,14 @@ impl Engine {
         self.validate_sudden_and_instant_metamagic(draft, request, ctx, stats, transformed.slot)?;
         self.validate_slot_capacity(draft, request, ctx, stats.modifier, payment, options)?;
         if ctx.class.casting_type == CastingType::Prepared {
-            self.validate_prepared_cast_copy(draft, request, ctx, domain_payment, domain_slot)?;
+            self.validate_prepared_cast_copy(
+                draft,
+                request,
+                ctx,
+                domain_payment,
+                domain_slot,
+                unlimited_cantrip,
+            )?;
         }
         Ok(payment)
     }
@@ -531,6 +565,12 @@ impl Engine {
                     "Stolen energy funds one known Spellthief spell of the same level or lower, from class level four",
                 ));
             }
+        } else if paid_slots == 0 && paid_slot_level == 0 {
+            if base == 0 {
+                return Err(EngineError::rule_failure(
+                    "Character has no 0-level cantrip or orison slots on this casting track",
+                ));
+            }
         } else if spent > base + bonus || paid_slots > base + bonus - spent {
             return Err(EngineError::rule_failure("Insufficient spell slots"));
         }
@@ -544,6 +584,7 @@ impl Engine {
         ctx: &CastAccessContext<'_>,
         domain_payment: Option<&crate::spontaneous_domain::DomainConversionPayment>,
         domain_slot: bool,
+        unlimited_cantrip: bool,
     ) -> EngineResult<()> {
         if domain_payment.is_none()
             && (!request.metamagic.is_empty() || request.heighten_to.is_some() || request.versatile)
@@ -571,7 +612,13 @@ impl Engine {
             .get(&key)
             .copied()
             .unwrap_or(0);
-        if copies <= used {
+        if unlimited_cantrip {
+            if copies == 0 {
+                return Err(EngineError::rule_failure(
+                    "Prepare this 0-level cantrip or orison before casting it at will",
+                ));
+            }
+        } else if copies <= used {
             return Err(EngineError::rule_failure(
                 "No unspent prepared copy of this spell",
             ));
@@ -604,5 +651,265 @@ impl Engine {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pcgen_core::advancement::{AdvancementFrame, AdvancementLane};
+    use pcgen_core::rule_lens::HorizonLens;
+    use pcgen_core::{
+        ClassDefinition, ClassProgression, CompiledEntity, CompiledRulePack, CreatureTraits,
+        DraftSpell, EntityCategory, EntityId, EntityMetadata, SpellDefinition,
+    };
+    use std::collections::BTreeMap;
+
+    fn add_class_levels(draft: &mut CharacterDraft, class_id: &str, hit_die: i32, count: u32) {
+        let start_total = draft.total_level();
+        let start_class = draft.level_in_class(class_id);
+        for step in 1..=count {
+            draft.advancement.push(AdvancementFrame::new(
+                start_total + step,
+                vec![AdvancementLane::primary(
+                    class_id,
+                    start_class + step,
+                    hit_die,
+                    0,
+                )],
+            ));
+        }
+    }
+
+    fn cantrip_and_school_pack() -> CompiledRulePack {
+        let mut pack = CompiledRulePack::default();
+
+        let mut wizard = ClassDefinition::new("Wizard", "Wizard");
+        wizard.casting_type = CastingType::Prepared;
+        wizard.spell_power = SpellPowerType::Arcane;
+        wizard.spellcasting_ability = Some("INT".to_string());
+        wizard.spell_slots.insert(3, vec![4, 2, 1]);
+        pack.classes.insert("Wizard".to_string(), wizard);
+
+        let mut sorcerer = ClassDefinition::new("Sorcerer", "Sorcerer");
+        sorcerer.casting_type = CastingType::Spontaneous;
+        sorcerer.spell_power = SpellPowerType::Arcane;
+        sorcerer.spellcasting_ability = Some("CHA".to_string());
+        sorcerer.spell_slots.insert(3, vec![5, 5]);
+        pack.classes.insert("Sorcerer".to_string(), sorcerer);
+
+        let arcane_prog = ClassProgression {
+            base_attack_bonus: vec![0, 1, 1],
+            fortitude: vec![0, 0, 1],
+            reflex: vec![0, 0, 1],
+            will: vec![2, 3, 3],
+            skill_points_per_level: 2,
+            first_level_skill_points: 8,
+            hit_die: "d4".to_string(),
+            skill_multiplier: 4,
+            levels_per_feat: 3,
+            ..ClassProgression::default()
+        };
+        pack.progressions
+            .insert("Wizard".to_string(), arcane_prog.clone());
+        pack.progressions
+            .insert("Sorcerer".to_string(), arcane_prog);
+
+        let mut ray = SpellDefinition::new("ray_of_frost", "Ray of Frost");
+        ray.school = "Evocation".to_string();
+        ray.class_levels.insert("Wizard".to_string(), 0);
+        ray.class_levels.insert("Sorcerer".to_string(), 0);
+        ray.profile.verbal = Some(true);
+        ray.profile.somatic = Some(true);
+        pack.spells.insert("ray_of_frost".to_string(), ray);
+
+        let mut ray_enfeeb = SpellDefinition::new("ray_of_enfeeblement", "Ray of Enfeeblement");
+        ray_enfeeb.school = "Necromancy".to_string();
+        ray_enfeeb.class_levels.insert("Wizard".to_string(), 1);
+        ray_enfeeb.profile.verbal = Some(true);
+        ray_enfeeb.profile.somatic = Some(true);
+        pack.spells
+            .insert("ray_of_enfeeblement".to_string(), ray_enfeeb);
+
+        let meta = EntityMetadata {
+            spell_rule: Some(SpellRule::Silent),
+            metamagic_cost: Some(pcgen_core::magic::MetamagicCost {
+                slot_increase: 1,
+                casting_only: false,
+            }),
+            ..EntityMetadata::default()
+        };
+        pack.entities.push(CompiledEntity {
+            id: EntityId::new("pf1", "core", "feat", "silent_spell"),
+            category: EntityCategory::Feat,
+            name: "Silent Spell".to_string(),
+            type_tags: vec!["Metamagic".to_string()],
+            effects: Vec::new(),
+            requirements: Vec::new(),
+            legacy_tags: Vec::new(),
+            unsupported_tags: Vec::new(),
+            source: "test".to_string(),
+            ability_category: None,
+            temporary_value: None,
+            facts: BTreeMap::new(),
+            traits: CreatureTraits::default(),
+            metadata: meta,
+        });
+
+        pack
+    }
+
+    #[test]
+    fn pf1_cantrips_are_unlimited_while_35e_cantrips_consume_slots() {
+        let engine = Engine::new(cantrip_and_school_pack());
+
+        // PF1 Wizard prepares 1 copy of Ray of Frost and casts it even after spending copies/slots.
+        let mut pf1_wiz = CharacterDraft {
+            horizon_lens: Some(HorizonLens::pf1_core()),
+            ..Default::default()
+        };
+        pf1_wiz.stats.insert("INT".to_string(), 16);
+        add_class_levels(&mut pf1_wiz, "Wizard", 4, 3);
+        let ray_entry = DraftSpell {
+            name: "Ray of Frost".to_string(),
+            level: 0,
+            class_id: Some("Wizard".to_string()),
+            times_memorized: 1,
+            book: None,
+        };
+        pf1_wiz.spells.push(ray_entry.clone());
+        pf1_wiz.preparations.push(ray_entry);
+        pf1_wiz
+            .class_play
+            .scene
+            .resources
+            .prepared_spent
+            .insert("wizard|ray of frost".to_string(), 5);
+
+        let req = CastRequest {
+            class_id: "Wizard".to_string(),
+            spell: "Ray of Frost".to_string(),
+            slots_spent: BTreeMap::from([(0, 4)]),
+            ..Default::default()
+        };
+        let pf1_res = match engine.cast_preview(&pf1_wiz, &req) {
+            Ok(res) => res,
+            Err(err) => panic!("PF1 unlimited cantrip should succeed: {err}"),
+        };
+        assert_eq!(pf1_res.paid_slot_level, 0);
+        assert_eq!(pf1_res.paid_slots, 0);
+
+        // Same setup under 3.5e fails because 0-level slots are exhausted.
+        let mut dnd35_wiz = pf1_wiz;
+        dnd35_wiz.horizon_lens = Some(HorizonLens::dnd35());
+        assert!(engine.cast_preview(&dnd35_wiz, &req).is_err());
+
+        // PF1 spontaneous Sorcerer applying Silent Spell (+1) to a 0-level cantrip pays a level-1 slot!
+        let mut pf1_sorc = CharacterDraft {
+            horizon_lens: Some(HorizonLens::pf1_core()),
+            ..Default::default()
+        };
+        pf1_sorc.stats.insert("CHA".to_string(), 16);
+        add_class_levels(&mut pf1_sorc, "Sorcerer", 4, 3);
+        pf1_sorc
+            .abilities
+            .push(("feat".to_string(), "Silent Spell".to_string()));
+        pf1_sorc.spells.push(DraftSpell {
+            name: "Ray of Frost".to_string(),
+            level: 0,
+            class_id: Some("Sorcerer".to_string()),
+            times_memorized: 0,
+            book: None,
+        });
+        let silent_req = CastRequest {
+            class_id: "Sorcerer".to_string(),
+            spell: "Ray of Frost".to_string(),
+            metamagic: vec![SpellRule::Silent],
+            ..Default::default()
+        };
+        let silent_res = match engine.cast_preview(&pf1_sorc, &silent_req) {
+            Ok(res) => res,
+            Err(err) => panic!("Metamagicked cantrip should use a 1st-level slot: {err}"),
+        };
+        assert_eq!(silent_res.paid_slot_level, 1);
+        assert_eq!(silent_res.paid_slots, 1);
+    }
+
+    #[test]
+    fn pf1_opposition_school_casts_for_two_slots_while_35e_prohibited_blocks() {
+        let engine = Engine::new(cantrip_and_school_pack());
+
+        // PF1 Wizard Evoker opposing Necromancy + Enchantment:
+        // Level 3 Wizard with INT 16 (+3) has 2 base + 1 bonus = 3 level-1 slots.
+        let mut pf1_wiz = CharacterDraft {
+            horizon_lens: Some(HorizonLens::pf1_core()),
+            ..Default::default()
+        };
+        pf1_wiz.stats.insert("INT".to_string(), 16);
+        add_class_levels(&mut pf1_wiz, "Wizard", 4, 3);
+        pf1_wiz = match engine.select_pf1_arcane_school(
+            &pf1_wiz,
+            Some("Evocation"),
+            &["Necromancy".to_string(), "Enchantment".to_string()],
+        ) {
+            Ok(d) => d,
+            Err(err) => panic!("PF1 Arcane School selection failed: {err}"),
+        };
+        let enfeeb = DraftSpell {
+            name: "Ray of Enfeeblement".to_string(),
+            level: 1,
+            class_id: Some("Wizard".to_string()),
+            times_memorized: 1,
+            book: None,
+        };
+        pf1_wiz.spells.push(enfeeb.clone());
+        pf1_wiz.preparations.push(enfeeb.clone());
+
+        let ok_req = CastRequest {
+            class_id: "Wizard".to_string(),
+            spell: "Ray of Enfeeblement".to_string(),
+            slots_spent: BTreeMap::from([(1, 1)]), // 2 remaining -> enough for 2-slot cost
+            ..Default::default()
+        };
+        let res = match engine.cast_preview(&pf1_wiz, &ok_req) {
+            Ok(r) => r,
+            Err(err) => panic!("PF1 opposition spell with 2 free slots should succeed: {err}"),
+        };
+        assert_eq!(res.paid_slot_level, 1);
+        assert_eq!(res.paid_slots, 2);
+
+        // With only 1 remaining level-1 slot (spent = 2 of 3), 2-slot opposition spell fails.
+        let tight_req = CastRequest {
+            slots_spent: BTreeMap::from([(1, 2)]),
+            ..ok_req
+        };
+        assert!(engine.cast_preview(&pf1_wiz, &tight_req).is_err());
+
+        // Under 3.5e, Necromancy as a prohibited school is completely blocked even with full slots.
+        let mut dnd35_wiz = CharacterDraft {
+            horizon_lens: Some(HorizonLens::dnd35()),
+            ..Default::default()
+        };
+        dnd35_wiz.stats.insert("INT".to_string(), 16);
+        add_class_levels(&mut dnd35_wiz, "Wizard", 4, 1);
+        dnd35_wiz = match engine.select_wizard_specialization(
+            &dnd35_wiz,
+            Some("Evocation"),
+            &["Necromancy".to_string(), "Enchantment".to_string()],
+            "PHB p.57",
+            true,
+        ) {
+            Ok(d) => d,
+            Err(err) => panic!("3.5e specialization failed: {err}"),
+        };
+        add_class_levels(&mut dnd35_wiz, "Wizard", 4, 2);
+        dnd35_wiz.spells.push(enfeeb.clone());
+        dnd35_wiz.preparations.push(enfeeb);
+        let dnd35_req = CastRequest {
+            class_id: "Wizard".to_string(),
+            spell: "Ray of Enfeeblement".to_string(),
+            ..Default::default()
+        };
+        assert!(engine.cast_preview(&dnd35_wiz, &dnd35_req).is_err());
     }
 }

@@ -1,12 +1,50 @@
 //! Eldritch essence secondary effects applied after blast damage delivery.
 
 use crate::{CharacterDraft, Engine, EngineError, EngineResult};
+use pcgen_core::encounter_ledger::EncounterLedger;
+use pcgen_core::mechanisms::{ActorId, ConditionId};
 use pcgen_core::{
     class_play::*,
     combat::{ActiveSpell, SpellCondition},
     magic::SaveKind,
     warlock::{BlastEssence, BrimstoneBurn, EldritchBlastDelivery, RepellingImpact, VitriolicAcid},
 };
+
+/// Record a failed-save Warlock Blast essence condition directly into `EncounterLedger` Table 8
+/// so non-destructive suppression masks (*Remove Fear*, *Unbreakable Heart*, *Death Ward*)
+/// can suppress and later resume the condition cleanly without erasing its duration.
+pub fn apply_blast_essence_condition_to_ledger(
+    ledger: &mut EncounterLedger,
+    casting: &str,
+    target: &ActorId,
+    essence: BlastEssence,
+) -> EngineResult<Option<ConditionId>> {
+    let (cond_name, duration_rounds, count, source) = match essence {
+        BlastEssence::FrightfulBlast => ("shaken", Some(10u32), 1usize, "Frightful Blast"),
+        BlastEssence::BewitchingBlast => ("confused", Some(1u32), 1usize, "Bewitching Blast"),
+        BlastEssence::UtterdarkBlast => ("negative_level", Some(600u32), 2usize, "Utterdark Blast"),
+        BlastEssence::NoxiousBlast => ("nauseated", Some(10u32), 1usize, "Noxious Blast"),
+        BlastEssence::BeshadowedBlast => ("blinded", Some(1u32), 1usize, "Beshadowed Blast"),
+        BlastEssence::SickeningBlast => ("sickened", Some(10u32), 1usize, "Sickening Blast"),
+        BlastEssence::RepellingBlast => ("prone", None, 1usize, "Repelling Blast"),
+        BlastEssence::BrimstoneBlast
+        | BlastEssence::HellrimeBlast
+        | BlastEssence::VitriolicBlast => return Ok(None),
+    };
+    let cond_id = ConditionId::new(cond_name);
+    for idx in 0..count {
+        ledger
+            .apply_condition(
+                target.clone(),
+                format!("blast:{casting}:{cond_name}:{idx}"),
+                cond_id.clone(),
+                source.to_string(),
+                duration_rounds,
+            )
+            .map_err(|err| EngineError::rule_failure(err.to_string()))?;
+    }
+    Ok(Some(cond_id))
+}
 
 pub(super) struct BlastEssenceContext<'a> {
     pub(super) draft: &'a CharacterDraft,

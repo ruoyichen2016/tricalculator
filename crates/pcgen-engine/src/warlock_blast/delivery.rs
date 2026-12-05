@@ -1,10 +1,150 @@
 //! Eldritch Blast ray delivery: validation, attack/touch-AC calculation,
 //! concealment/incorporeal/critical resolution, and spell-damage handoff.
 
+use crate::mechanism_vm::{
+    resolve_damage_pipeline, DamageDefenseContext, DamagePipelineReport, DamagePipelineRequest,
+    DamageSplitRule, InvocationParams, MechanismVm, RawDamageComponent, RollPipelineConfig,
+    SaveMitigationInput, TargetHpState, VmInvokeRequest, VmStep,
+};
 use crate::{
     class_play::PlayResult, CharacterDraft, CharacterSnapshot, Engine, EngineError, EngineResult,
 };
-use pcgen_core::{class_play::*, warlock::EldritchBlastDelivery};
+use pcgen_core::abstract_values::DiceTerm;
+use pcgen_core::encounter_ledger::EncounterLedger;
+use pcgen_core::mechanisms::{
+    ActionEconomyCost, ActorId, DamageKindTag, DamageStageHook, DamageTransformSpec, MechanismAtom,
+    MechanismSpec,
+};
+use pcgen_core::rule_lens::DrClosureLens;
+use pcgen_core::{
+    class_play::*,
+    warlock::{BlastEssence, EldritchBlastDelivery},
+};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Map a Warlock Eldritch Essence to its canonical 6-stage [`DamageKindTag`].
+pub const fn warlock_blast_damage_kind(essence: Option<BlastEssence>) -> DamageKindTag {
+    match essence {
+        Some(BlastEssence::BrimstoneBlast) => DamageKindTag::Fire,
+        Some(BlastEssence::HellrimeBlast) => DamageKindTag::Cold,
+        Some(BlastEssence::VitriolicBlast) => DamageKindTag::Acid,
+        Some(BlastEssence::UtterdarkBlast) => DamageKindTag::Negative,
+        _ => DamageKindTag::Untyped,
+    }
+}
+
+/// Request to resolve a Warlock Eldritch Blast (including orthogonal *Empower* + *Maximize*
+/// SLA metamagic) through the canonical 6-stage damage pipeline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WarlockBlastPipelineRequest {
+    pub label: String,
+    pub essence: Option<BlastEssence>,
+    pub dice: DiceTerm,
+    pub rolled_dice_sum: i32,
+    pub empowered: bool,
+    pub maximized: bool,
+    pub save: Option<SaveMitigationInput>,
+    #[serde(default)]
+    pub vulnerabilities: BTreeSet<DamageKindTag>,
+    #[serde(default)]
+    pub immunities: BTreeSet<DamageKindTag>,
+    #[serde(default)]
+    pub absorb_pools: BTreeMap<DamageKindTag, u32>,
+    #[serde(default)]
+    pub energy_resistances: BTreeMap<DamageKindTag, u32>,
+    #[serde(default)]
+    pub splits: Vec<DamageSplitRule>,
+    pub target_hp: TargetHpState,
+}
+
+/// Request to launch a resumable 4-hook roll + 6-stage damage Eldritch Blast via [`MechanismVm`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WarlockBlastVmRequest {
+    pub caster: ActorId,
+    pub target: ActorId,
+    pub label: String,
+    pub essence: Option<BlastEssence>,
+    pub dice: DiceTerm,
+    pub empowered: bool,
+    pub maximized: bool,
+    pub roll_config: RollPipelineConfig,
+    pub damage_defense: DamageDefenseContext,
+}
+
+/// Resolve an Eldritch Blast damage packet through all 6 canonical damage stages
+/// (`Raw [orthogonal Empower+Maximize] -> Save/Evasion -> Vulnerability ->
+/// Immunity/Absorb -> DR/Energy Resist -> Split -> TempHP/Lethal`).
+pub fn resolve_eldritch_blast_six_stage(
+    req: &WarlockBlastPipelineRequest,
+) -> EngineResult<DamagePipelineReport> {
+    let kind = warlock_blast_damage_kind(req.essence);
+    let pipeline_req = DamagePipelineRequest {
+        components: vec![RawDamageComponent {
+            label: req.label.clone(),
+            dice: req.dice,
+            rolled_dice_sum: req.rolled_dice_sum,
+            empowered: req.empowered,
+            maximized: req.maximized,
+            kind,
+            bypass_traits: BTreeSet::from(["magic".to_string()]),
+            weapon_enhancement: 0,
+            dr_closure: DrClosureLens::Dnd35Strict,
+        }],
+        save: req.save,
+        vulnerabilities: req.vulnerabilities.clone(),
+        immunities: req.immunities.clone(),
+        absorb_pools: req.absorb_pools.clone(),
+        dr_entries: Vec::new(),
+        energy_resistances: req.energy_resistances.clone(),
+        splits: req.splits.clone(),
+        target_hp: req.target_hp,
+    };
+    resolve_damage_pipeline(&pipeline_req)
+}
+
+/// Launch a resumable Eldritch Blast through [`MechanismVm`], combining the 4-hook roll
+/// pipeline (PreRollPool / ConcealmentGate / Roll / PostRollInterrupt) with orthogonal
+/// *Empower + Maximize* 6-stage damage resolution.
+pub fn start_eldritch_blast_vm(
+    ledger: &EncounterLedger,
+    req: &WarlockBlastVmRequest,
+) -> EngineResult<VmStep> {
+    let kind = warlock_blast_damage_kind(req.essence);
+    let mut spec = MechanismSpec::new(
+        "warlock_eldritch_blast",
+        req.label.clone(),
+        ActionEconomyCost::Standard,
+    );
+    spec.atoms
+        .push(MechanismAtom::DamageTransform(DamageTransformSpec {
+            transform_id: "eldritch_blast_raw".to_string(),
+            stage: DamageStageHook::RawDice {
+                term: req.dice,
+                empowered: req.empowered,
+                maximized: req.maximized,
+                damage_kind: kind,
+                bypass_traits: BTreeSet::from(["magic".to_string()]),
+                weapon_enhancement: 0,
+            },
+        }));
+    MechanismVm::start(
+        ledger,
+        VmInvokeRequest {
+            actor: req.caster.clone(),
+            spec,
+            open_riders: Vec::new(),
+            owned_features: BTreeSet::new(),
+            flex_catalog: Vec::new(),
+            params: InvocationParams {
+                target: Some(req.target.clone()),
+                roll_config: Some(req.roll_config.clone()),
+                damage_defense: Some(req.damage_defense.clone()),
+                ..InvocationParams::default()
+            },
+        },
+    )
+}
 
 struct ValidatedBlastDelivery<'a> {
     cast: &'a CastEffect,
@@ -53,6 +193,24 @@ impl Engine {
         r: &EldritchBlastDelivery,
     ) -> Result<PlayResult, String> {
         self.deliver_eldritch_blast_with_concealment_components(d, r, 0, r.concealment)
+    }
+
+    /// Resolve a Warlock Eldritch Blast damage packet (supporting orthogonal Empower + Maximize)
+    /// through the canonical 6-stage damage pipeline.
+    pub fn resolve_eldritch_blast_six_stage(
+        &self,
+        req: &WarlockBlastPipelineRequest,
+    ) -> EngineResult<DamagePipelineReport> {
+        resolve_eldritch_blast_six_stage(req)
+    }
+
+    /// Start a resumable 4-hook roll + 6-stage damage Eldritch Blast via `MechanismVm`.
+    pub fn start_eldritch_blast_vm(
+        &self,
+        ledger: &EncounterLedger,
+        req: &WarlockBlastVmRequest,
+    ) -> EngineResult<VmStep> {
+        start_eldritch_blast_vm(ledger, req)
     }
 
     pub fn deliver_eldritch_blast_with_concealment_components(

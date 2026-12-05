@@ -1,0 +1,218 @@
+format = "gladius.module"
+
+# Pathfinder 1e Core & Iconic Spells (Pure Vancian)
+
+[[spells]]
+id = "Acid Splash"
+name = "Acid Splash"
+school = "Conjuration"
+subschool = "Creation"
+descriptors = ["Acid"]
+class_levels = { Magus = 0, Sorcerer = 0, Summoner = 0, Wizard = 0 }
+summary = "Ranged touch orb deals 1d3 acid damage; no SR."
+page = 239
+profile = { verbal = true, somatic = true, casting_time = "standard", range = "close", duration = "Instantaneous", instantaneous = true, ranged_touch = true, hit_point_damage = true, variable_numeric_effect = true, targets_creatures = true, affects_objects = true, energy = "acid", damage_kind = { kind = "energy", energy = "acid" }, damage = { dice = "1", die_sides = 3, flat = "0", packets = "1", area = false }, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = false } }
+
+[[spells]]
+id = "Detect Magic"
+name = "Detect Magic"
+school = "Divination"
+class_levels = { Bard = 0, Cleric = 0, Druid = 0, Inquisitor = 0, Magus = 0, Shaman = 0, Sorcerer = 0, Summoner = 0, Wizard = 0 }
+summary = "Detects magical auras in a 60-ft. cone for up to 1 min/level (concentration)."
+page = 267
+profile = { verbal = true, somatic = true, casting_time = "standard", range = "close", duration = "Concentration, up to 1 min./level (D)", instantaneous = false, hit_point_damage = false, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = false } }
+
+[[spells]]
+id = "Guidance"
+name = "Guidance"
+school = "Divination"
+class_levels = { Cleric = 0, Druid = 0, Inquisitor = 0, Shaman = 0, Summoner = 0 }
+summary = "+1 competence bonus on one attack roll, saving throw, or skill check within 1 minute."
+page = 292
+profile = { verbal = true, somatic = true, casting_time = "standard", range = "touch", duration = "1 minute or until discharged", instantaneous = false, discharged = true, harmless_or_willing = true, targets_creatures = true, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = true } }
+
+[[spells]]
+id = "Bless"
+name = "Bless"
+school = "Enchantment"
+subschool = "Compulsion"
+descriptors = ["Mind-Affecting"]
+class_levels = { Cleric = 1, Inquisitor = 1, Paladin = 1, Shaman = 1 }
+summary = "Allies within 50 ft. gain +1 morale bonus on attack rolls and saves against fear for 1 min/level."
+page = 249
+profile = { verbal = true, somatic = true, material_or_focus = true, casting_time = "standard", range = "close", duration = "1 min./level", instantaneous = false, harmless_or_willing = true, targets_creatures = true, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = true } }
+
+[[spells]]
+id = "Cure Light Wounds"
+name = "Cure Light Wounds"
+school = "Conjuration"
+subschool = "Healing"
+class_levels = { Bard = 1, Cleric = 1, Druid = 1, Inquisitor = 1, Paladin = 1, Ranger = 2, Shaman = 1 }
+summary = "Restores 1d8 + 1/caster level (max +5) hit points on a touched living creature."
+page = 263
+profile = { verbal = true, somatic = true, casting_time = "standard", range = "touch", duration = "Instantaneous", instantaneous = true, harmless_or_willing = true, targets_creatures = true, defense = { save = "will", on_save = "half", harmless = true, spell_resistance = true } }
+
+[[spells]]
+id = "Enlarge Person"
+name = "Enlarge Person"
+school = "Transmutation"
+class_levels = { Magus = 1, Sorcerer = 1, Summoner = 1, Wizard = 1 }
+summary = "Target humanoid grows one size category (+2 size Str, -2 size Dex, -1 attack/AC; suppressed by active Polymorph)."
+page = 278
+profile = { verbal = true, somatic = true, material_or_focus = true, casting_time = "full_round", range = "close", duration = "1 min./level (D)", instantaneous = false, harmless_or_willing = true, targets_creatures = true, defense = { save = "fortitude", on_save = "negates", harmless = true, spell_resistance = true } }
+
+[[spells]]
+id = "Grease"
+name = "Grease"
+school = "Conjuration"
+subschool = "Creation"
+class_levels = { Bard = 1, Magus = 1, Sorcerer = 1, Summoner = 1, Wizard = 1 }
+summary = "Coats a 10-ft. square or object in slippery grease (Reflex negates falling prone)."
+page = 291
+profile = { verbal = true, somatic = true, material_or_focus = true, casting_time = "standard", range = "close", duration = "1 min./level (D)", instantaneous = false, defense = { save = "reflex", on_save = "negates", harmless = false, spell_resistance = false } }
+
+[[spells]]
+id = "Lead Blades"
+name = "Lead Blades"
+school = "Transmutation"
+class_levels = { Ranger = 1 }
+summary = "Melee weapons wielded by caster deal damage as if one virtual size category larger (+1 virtual size step)."
+page = 230
+profile = { verbal = true, somatic = true, casting_time = "standard", range = "personal", duration = "1 min./level", instantaneous = false, harmless_or_willing = true, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false } }
+
+[[spells]]
+id = "Mage Armor"
+name = "Mage Armor"
+school = "Conjuration"
+subschool = "Creation"
+descriptors = ["Force"]
+class_levels = { Sorcerer = 1, Summoner = 1, Wizard = 1 }
+summary = "+4 armor bonus to AC (applies against incorporeal touch attacks) for 1 hour/level."
+page = 306
+profile = { verbal = true, somatic = true, material_or_focus = true, casting_time = "standard", range = "touch", duration = "1 hour/level (D)", instantaneous = false, harmless_or_willing = true, targets_creatures = true, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = false } }
+
+[[spells]]
+id = "Magic Missile"
+name = "Magic Missile"
+school = "Evocation"
+descriptors = ["Force"]
+class_levels = { Magus = 1, Sorcerer = 1, Wizard = 1 }
+summary = "Unerring force bolts dealing 1d4+1 force damage each (1 missile + 1 per 2 levels above 1st, max 5)."
+page = 309
+profile = { verbal = true, somatic = true, casting_time = "standard", range = "medium", duration = "Instantaneous", instantaneous = true, hit_point_damage = true, variable_numeric_effect = true, targets_creatures = true, damage_kind = { kind = "untyped" }, damage = { dice = "1", die_sides = 4, flat = "1", packets = "min(5,1+floor((CASTERLEVEL-1)/2))", area = false }, defense = { save = "none", on_save = "none", harmless = false, spell_resistance = true } }
+
+[[spells]]
+id = "Shield"
+name = "Shield"
+school = "Abjuration"
+descriptors = ["Force"]
+class_levels = { Magus = 1, Sorcerer = 1, Summoner = 1, Wizard = 1 }
+summary = "+4 shield bonus to AC (blocks Magic Missile and applies to incorporeal touch attacks) for 1 min/level."
+page = 342
+profile = { verbal = true, somatic = true, casting_time = "standard", range = "personal", duration = "1 min./level (D)", instantaneous = false, harmless_or_willing = true, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false } }
+
+[[spells]]
+id = "Barkskin"
+name = "Barkskin"
+school = "Transmutation"
+class_levels = { Druid = 2, Ranger = 2, Shaman = 2, Summoner = 2 }
+summary = "Grants +2 enhancement bonus to natural armor (+1 per 3 levels above 3rd, max +5) for 10 min/level."
+page = 247
+profile = { verbal = true, somatic = true, material_or_focus = true, casting_time = "standard", range = "touch", duration = "10 min./level", instantaneous = false, harmless_or_willing = true, targets_creatures = true, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = true } }
+
+[[spells]]
+id = "Mirror Image"
+name = "Mirror Image"
+school = "Illusion"
+subschool = "Figment"
+class_levels = { Bard = 2, Magus = 2, Sorcerer = 2, Wizard = 2 }
+summary = "Creates 1d4 + 1 per 3 levels (max 8) illusory decoys protecting the caster for 1 min/level."
+page = 314
+profile = { verbal = true, somatic = true, casting_time = "standard", range = "personal", duration = "1 min./level", instantaneous = false, harmless_or_willing = true, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false } }
+
+[[spells]]
+id = "Fireball"
+name = "Fireball"
+school = "Evocation"
+descriptors = ["Fire"]
+class_levels = { Magus = 3, Sorcerer = 3, Wizard = 3 }
+summary = "20-ft.-radius spread deals 1d6 fire damage per caster level (max 10d6); Reflex half."
+page = 283
+profile = { verbal = true, somatic = true, material_or_focus = true, casting_time = "standard", range = "long", duration = "Instantaneous", instantaneous = true, hit_point_damage = true, variable_numeric_effect = true, widenable = true, targets_creatures = true, affects_objects = true, energy = "fire", damage_kind = { kind = "energy", energy = "fire" }, damage = { dice = "min(10,CASTERLEVEL)", die_sides = 6, flat = "0", packets = "1", area = true }, defense = { save = "reflex", on_save = "half", harmless = false, spell_resistance = true } }
+
+[[spells]]
+id = "Fly"
+name = "Fly"
+school = "Transmutation"
+class_levels = { Magus = 3, Shaman = 3, Sorcerer = 3, Summoner = 3, Wizard = 3 }
+summary = "Target gains 60-ft. fly speed (good maneuverability) and +1/2 CL bonus on Fly checks for 1 min/level."
+page = 284
+profile = { verbal = true, somatic = true, material_or_focus = true, casting_time = "standard", range = "touch", duration = "1 min./level", instantaneous = false, harmless_or_willing = true, targets_creatures = true, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true } }
+
+[[spells]]
+id = "Haste"
+name = "Haste"
+school = "Transmutation"
+class_levels = { Bard = 3, Magus = 3, Sorcerer = 3, Summoner = 2, Wizard = 3 }
+summary = "1 creature/level gains +1 attack, +1 dodge AC and Reflex, +30 ft. speed, and one extra full-attack strike for 1 round/level."
+page = 293
+profile = { verbal = true, somatic = true, material_or_focus = true, casting_time = "standard", range = "close", duration = "1 round/level", instantaneous = false, harmless_or_willing = true, targets_creatures = true, defense = { save = "fortitude", on_save = "negates", harmless = true, spell_resistance = true } }
+
+[[spells]]
+id = "Heroism"
+name = "Heroism"
+school = "Enchantment"
+subschool = "Compulsion"
+descriptors = ["Mind-Affecting"]
+class_levels = { Bard = 2, Inquisitor = 3, Sorcerer = 3, Summoner = 3, Wizard = 3 }
+summary = "+2 morale bonus on attack rolls, saving throws, and skill checks for 10 min/level."
+page = 294
+profile = { verbal = true, somatic = true, casting_time = "standard", range = "touch", duration = "10 min./level", instantaneous = false, harmless_or_willing = true, targets_creatures = true, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true } }
+
+[[spells]]
+id = "Paragon Surge"
+name = "Paragon Surge"
+school = "Transmutation"
+subschool = "Polymorph"
+class_levels = { Bard = 3, Cleric = 3, Sorcerer = 3, Wizard = 3 }
+summary = "Half-elf caster gains +2 enhancement Dex/Int and one qualified feat for 1 min/level (locked via daily_choice_lock for all castings that day)."
+page = 46
+profile = { verbal = true, somatic = true, casting_time = "standard", range = "personal", duration = "1 min./level", instantaneous = false, harmless_or_willing = true, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false } }
+
+[[spells]]
+id = "Death Ward"
+name = "Death Ward"
+school = "Necromancy"
+class_levels = { Cleric = 4, Druid = 5, Inquisitor = 4, Paladin = 4, Shaman = 4 }
+summary = "+4 morale bonus vs. death spells, immune to energy drain and negative energy, suppresses negative levels for 1 min/level."
+page = 264
+profile = { verbal = true, somatic = true, material_or_focus = true, casting_time = "standard", range = "touch", duration = "1 min./level", instantaneous = false, harmless_or_willing = true, targets_creatures = true, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true } }
+
+[[spells]]
+id = "Dimension Door"
+name = "Dimension Door"
+school = "Conjuration"
+subschool = "Teleportation"
+class_levels = { Bard = 4, Magus = 4, Sorcerer = 4, Summoner = 3, Wizard = 4 }
+summary = "Teleports caster and willing touched allies up to 400 ft. + 40 ft./level."
+page = 269
+profile = { verbal = true, somatic = false, casting_time = "standard", range = "long", duration = "Instantaneous", instantaneous = true, harmless_or_willing = true, defense = { save = "none", on_save = "none", harmless = true, spell_resistance = false } }
+
+[[spells]]
+id = "Freedom of Movement"
+name = "Freedom of Movement"
+school = "Abjuration"
+class_levels = { Bard = 4, Cleric = 4, Druid = 4, Inquisitor = 4, Ranger = 4, Shaman = 4 }
+summary = "Moves and attacks normally despite magic impeding movement; automatically succeeds on grapple escape checks for 10 min/level."
+page = 286
+profile = { verbal = true, somatic = true, material_or_focus = true, casting_time = "standard", range = "touch", duration = "10 min./level", instantaneous = false, harmless_or_willing = true, targets_creatures = true, defense = { save = "will", on_save = "negates", harmless = true, spell_resistance = true } }
+
+[[spells]]
+id = "Heal"
+name = "Heal"
+school = "Conjuration"
+subschool = "Healing"
+class_levels = { Cleric = 6, Druid = 7, Inquisitor = 6, Shaman = 6 }
+summary = "Restores 10 HP/caster level (max 150) and cures ability damage, blinded, confused, dazed, dazzled, deafened, diseased, exhausted, fatigued, feebleminded, insanity, nauseated, poisoned, sickened, and stunned."
+page = 293
+profile = { verbal = true, somatic = true, casting_time = "standard", range = "touch", duration = "Instantaneous", instantaneous = true, harmless_or_willing = true, targets_creatures = true, defense = { save = "will", on_save = "half", harmless = true, spell_resistance = true } }

@@ -540,4 +540,63 @@ impl Engine {
     pub fn draconic_aura_bonus(&self, d: &CharacterDraft, target: &str, aura: DraconicAura) -> u32 {
         bonus(self.pack(), d, target, aura)
     }
+
+    /// Bridge `d`'s Dragon Shaman aura state and *Double Draconic Aura* capacity onto a cloned
+    /// [`pcgen_core::encounter_ledger::EncounterLedger`].
+    pub fn sync_draconic_aura_encounter_ledger(
+        &self,
+        d: &CharacterDraft,
+    ) -> crate::EngineResult<(
+        pcgen_core::encounter_ledger::EncounterLedger,
+        crate::dragon_adaptation::aura_concurrency::DraconicAuraLedgerSync,
+    )> {
+        let mut ledger = d.encounter_ledger.clone();
+        let summary = crate::dragon_adaptation::aura_concurrency::sync_draconic_aura_to_ledger(
+            self.pack(),
+            d,
+            &mut ledger,
+        )?;
+        Ok((ledger, summary))
+    }
+
+    /// Activate `aura` directly inside `d.encounter_ledger` via `MechanismVm`, honoring
+    /// `cap = 1` radio auto-replace or `cap = 2` (*Double Draconic Aura*) explicit eviction.
+    pub fn activate_draconic_aura_ledger(
+        &self,
+        d: &CharacterDraft,
+        aura: DraconicAura,
+        evict_ids: &[String],
+    ) -> crate::EngineResult<crate::dragon_adaptation::aura_concurrency::DraconicAuraLedgerOutcome>
+    {
+        if !conscious_source(&d.class_play) {
+            return Err(crate::EngineError::rule_failure(
+                "A conscious Dragon Shaman is required",
+            ));
+        }
+        let ds_level = d.level_in_class("Dragon Shaman");
+        if ds_level == 0 || !d.draconic_auras.contains(&aura) || !compatible_totem(self.pack(), d) {
+            return Err(crate::EngineError::rule_failure(
+                "Acquire this Draconic Aura and select an alignment-compatible totem",
+            ));
+        }
+        let has_double_feat = d
+            .abilities
+            .iter()
+            .any(|(_, key)| key.trim().eq_ignore_ascii_case("Double Draconic Aura"));
+        let cap = crate::dragon_adaptation::aura_concurrency::draconic_aura_concurrency_cap(
+            ds_level,
+            d.total_level(),
+            has_double_feat,
+        );
+        let aura_bonus =
+            crate::dragon_adaptation::aura_concurrency::draconic_aura_bonus_for_level(ds_level);
+        crate::dragon_adaptation::aura_concurrency::activate_draconic_aura_in_ledger(
+            &d.encounter_ledger,
+            &pcgen_core::mechanisms::ActorId::new("self"),
+            aura,
+            aura_bonus,
+            cap,
+            evict_ids,
+        )
+    }
 }

@@ -1029,15 +1029,17 @@ pub(crate) fn damage_range(
     let mut packets = vec![];
     for index in 0..count {
         let bonus = if index == 0 { edge } else { 0 };
-        let low = dice as i64 + flat as i64 + bonus as i64;
-        let high = dice as i64 * profile.die_sides as i64 + flat as i64 + bonus as i64;
-        // Maximize and Empower have separate benefits, not 1.5 * maximum.
-        let (minimum, maximum) = match (empower, maximize) {
-            (true, true) => (high + low.div_euclid(2), high + high.div_euclid(2)),
-            (true, false) => (low + low.div_euclid(2), high + high.div_euclid(2)),
-            (false, true) => (high, high),
-            (false, false) => (low, high),
-        };
+        let term = pcgen_core::abstract_values::DiceTerm::new(
+            dice as u32,
+            profile.die_sides,
+            flat.saturating_add(bonus),
+        );
+        // Orthogonal Maximize + Empower via DiceTerm:
+        // (count * sides + flat_attached) + floor((roll + flat_attached) / 2).
+        let min_roll = dice;
+        let max_roll = dice.saturating_mul(profile.die_sides as i32);
+        let minimum = term.resolve_empower_maximize(min_roll, empower, maximize);
+        let maximum = term.resolve_empower_maximize(max_roll, empower, maximize);
         packets.push(DamagePacket {
             dice: dice as u32,
             die_sides: profile.die_sides,

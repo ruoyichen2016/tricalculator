@@ -1041,4 +1041,110 @@ impl Engine {
             )],
         })
     }
+
+    // =========================================================================
+    // Unified `PrepModel::PointOrFocusPool` / Non-Vancian EncounterLedger Pools
+    // =========================================================================
+
+    /// Register a `PrepModel::PointOrFocusPool` (or non-Vancian mental focus /
+    /// psychic / ki / power-point pool) in `EncounterLedger` Table 2.
+    pub fn register_point_or_focus_pool(
+        &self,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
+        actor: &pcgen_core::mechanisms::ActorId,
+        prep_model: &pcgen_core::magic_track::PrepModel,
+        capacity: u32,
+        cadence: pcgen_core::mechanisms::PoolResetCadence,
+    ) -> EngineResult<pcgen_core::mechanisms::PoolId> {
+        let pcgen_core::magic_track::PrepModel::PointOrFocusPool { pool_id } = prep_model else {
+            return Err(EngineError::invalid_input(
+                "register_point_or_focus_pool requires PrepModel::PointOrFocusPool",
+            ));
+        };
+        if pool_id.trim().is_empty() {
+            return Err(EngineError::invalid_input("Pool ID cannot be empty"));
+        }
+        let pid = pcgen_core::mechanisms::PoolId::new(pool_id.clone());
+        ledger.register_pool(actor.clone(), pid.clone(), capacity, cadence);
+        Ok(pid)
+    }
+
+    /// Spend points from a `PrepModel::PointOrFocusPool` tracked in `EncounterLedger` Table 2,
+    /// returning `(spent_now, remaining_after)`.
+    pub fn spend_point_or_focus_pool(
+        &self,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
+        actor: &pcgen_core::mechanisms::ActorId,
+        prep_model: &pcgen_core::magic_track::PrepModel,
+        cost: u32,
+    ) -> EngineResult<(u32, u32)> {
+        let pcgen_core::magic_track::PrepModel::PointOrFocusPool { pool_id } = prep_model else {
+            return Err(EngineError::invalid_input(
+                "spend_point_or_focus_pool requires PrepModel::PointOrFocusPool",
+            ));
+        };
+        let pid = pcgen_core::mechanisms::PoolId::new(pool_id.clone());
+        let spent = ledger
+            .spend_pool(actor, &pid, cost, false)
+            .map_err(|err| EngineError::rule_failure(err.to_string()))?;
+        let key = pcgen_core::encounter_ledger::PoolKey::new(actor.clone(), pid);
+        let remaining = ledger.pools.get(&key).map(|s| s.remaining()).unwrap_or(0);
+        Ok((spent, remaining))
+    }
+}
+
+#[cfg(test)]
+mod point_pool_tests {
+    use super::*;
+    use pcgen_core::encounter_ledger::EncounterLedger;
+    use pcgen_core::magic_track::PrepModel;
+    use pcgen_core::mechanisms::{ActorId, PoolResetCadence};
+    use pcgen_core::CompiledRulePack;
+
+    #[test]
+    fn point_or_focus_pool_registers_spends_and_resets_via_encounter_ledger() {
+        let engine = Engine::new(CompiledRulePack::default());
+        let mut ledger = EncounterLedger::new();
+        let actor = ActorId::new("self");
+        let model = PrepModel::PointOrFocusPool {
+            pool_id: "occultist_mental_focus".to_string(),
+        };
+
+        let id = match engine.register_point_or_focus_pool(
+            &mut ledger,
+            &actor,
+            &model,
+            8,
+            PoolResetCadence::Daily,
+        ) {
+            Ok(id) => id,
+            Err(err) => panic!("register pool failed: {err}"),
+        };
+        assert_eq!(id.as_str(), "occultist_mental_focus");
+
+        let (spent, rem) = match engine.spend_point_or_focus_pool(&mut ledger, &actor, &model, 3) {
+            Ok(v) => v,
+            Err(err) => panic!("spend 3 failed: {err}"),
+        };
+        assert_eq!((spent, rem), (3, 5));
+
+        // Overspend fails cleanly.
+        assert!(engine
+            .spend_point_or_focus_pool(&mut ledger, &actor, &model, 6)
+            .is_err());
+
+        // Non-PointOrFocusPool models are rejected.
+        assert!(engine
+            .spend_point_or_focus_pool(&mut ledger, &actor, &PrepModel::SlotPrepared, 1)
+            .is_err());
+
+        // Daily reset restores full capacity.
+        ledger.reset_cadence(PoolResetCadence::Daily);
+        let (spent2, rem2) = match engine.spend_point_or_focus_pool(&mut ledger, &actor, &model, 8)
+        {
+            Ok(v) => v,
+            Err(err) => panic!("post-reset spend failed: {err}"),
+        };
+        assert_eq!((spent2, rem2), (8, 0));
+    }
 }

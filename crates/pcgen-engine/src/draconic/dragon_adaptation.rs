@@ -1,4 +1,7 @@
 //! PHB II p.13: self-only brass/copper spell-like adaptation transactions.
+#[path = "aura_concurrency.rs"]
+pub mod aura_concurrency;
+
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::dragon_aura::{DraconicAdaptation, DraconicAdaptationEffect};
 pub(crate) use pcgen_engine_core::play_queries::dragon_adaptation::{

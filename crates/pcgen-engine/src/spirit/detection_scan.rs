@@ -1,16 +1,59 @@
 //! Unified `EngineResult`-native state machine for 3-round concentration
 //! detection cones (Detect Evil, Detect Magic, and Detect Spirits).
 
-use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
+use crate::{
+    class_play::PlayResult,
+    mechanism_vm::{InvocationParams, MechanismVm, VmInvokeRequest, VmStep},
+    CharacterDraft, Engine, EngineError, EngineResult,
+};
 use pcgen_core::{
     class_play::{ClassPlay, EncounterCondition},
+    encounter_ledger::{
+        ClockInstanceKey, EncounterLedger, LedgerError, PoolKey, StartClockRequest,
+        SECONDS_PER_ROUND,
+    },
+    mechanisms::{
+        ActionEconomyCost, ActorId, ClockSpec, ConcurrencyGroupId, ConcurrencySlot, ConditionId,
+        MechanismAtom, MechanismId, MechanismSpec, ParamSpec, PoolId, PoolKind, PoolResetCadence,
+        PoolSpec, RelationalMarkSpec, ReplacePolicy,
+    },
+    rule_lens::{ConcentrationLens, ContestLens, RuleLens},
     spelltheft::{SpellLikeActivationInjury, SpellLikeEnvironmentCheck},
     spirit_shaman::SpiritDetection,
     tactics::{DetectionConcentrationDamage, EvilDetection},
 };
+use std::collections::BTreeSet;
+
+/// Concurrency group for an actor's own active concentration detection spell/SLA (cap 1).
+pub const DETECTION_CONCURRENCY_GROUP: &str = "concentration_detection";
+/// Concurrency group for a Spirit Shaman's *Guide Magic* maintained effect (cap 1, separate from self).
+pub const GUIDE_MAGIC_CONCURRENCY_GROUP: &str = "guide_magic_concentration";
+/// Relational mark kind for PF1 Paladin Move-action single-target *Detect Evil* focus.
+pub const DETECT_EVIL_FOCUS_MARK_KIND: &str = "detect_evil_focus";
 
 /// Seconds per d6 pip for SRD lingering/residual aura decay (faint..=overwhelming).
 pub(crate) const LINGERING_SECONDS_PER_DIE: [u64; 4] = [6, 60, 600, 86_400];
+
+/// Action-economy mode for concentration detection cones and PF1 Paladin focus.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DetectionActionMode {
+    /// Standard 3-round 60-ft cone concentration (`ActionEconomyCost::Standard`).
+    StandardCone,
+    /// PF1 Paladin at-will Move-action single-target focus yielding immediate Round-3 aura strength.
+    Pf1MoveFocus,
+}
+
+/// Paired `ClassPlay` + `EncounterLedger` result for bridged 3-round detection cones.
+#[derive(Debug)]
+pub struct DetectionLedgerResult {
+    pub play: PlayResult,
+    pub ledger: EncounterLedger,
+    pub action_cost: ActionEconomyCost,
+    pub studied_rounds: u32,
+    pub clock_active: bool,
+    pub guided: bool,
+    pub evicted_clocks: Vec<String>,
+}
 
 /// Identifies which native 3-round concentration detection cone owns a session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +116,39 @@ impl DetectionSlot {
         match self {
             Self::Evil => 600,
             Self::Magic | Self::Spirits => 60,
+        }
+    }
+
+    pub(crate) fn clock_id(self) -> &'static str {
+        match self {
+            Self::Evil => "detect_evil",
+            Self::Magic => "detect_magic",
+            Self::Spirits => "detect_spirits",
+        }
+    }
+
+    pub(crate) fn mechanism_id(self, mode: DetectionActionMode) -> &'static str {
+        match (self, mode) {
+            (Self::Evil, DetectionActionMode::StandardCone) => "paladin_detect_evil_cone",
+            (Self::Evil, DetectionActionMode::Pf1MoveFocus) => "paladin_detect_evil_move_focus",
+            (Self::Magic, _) => "detect_magic_cone",
+            (Self::Spirits, _) => "detect_spirits_cone",
+        }
+    }
+
+    pub(crate) fn display_name(self, mode: DetectionActionMode) -> &'static str {
+        match (self, mode) {
+            (Self::Evil, DetectionActionMode::StandardCone) => "Detect Evil (60-ft Cone)",
+            (Self::Evil, DetectionActionMode::Pf1MoveFocus) => "Detect Evil (Move-Action Focus)",
+            (Self::Magic, _) => "Detect Magic (60-ft Cone)",
+            (Self::Spirits, _) => "Detect Spirits (60-ft Cone)",
+        }
+    }
+
+    pub(crate) fn max_duration_rounds(self, caster_level: u32) -> u32 {
+        match self {
+            Self::Evil => caster_level.saturating_mul(100),
+            Self::Magic | Self::Spirits => caster_level.saturating_mul(10),
         }
     }
 
@@ -1027,6 +1103,310 @@ impl DetectionScanEngine {
         let mut state = d.class_play.clone();
         profile.slot.clear(&mut state);
         Self::finish(state, true, vec![profile.end_fact.into()])
+    }
+
+    /// True if `d` currently evaluates under a Pathfinder 1e rule lens (`Pf1CmbCmd` / `CasterCheck`).
+    pub(crate) fn is_pf1_detection_lens(
+        pack: &pcgen_core::CompiledRulePack,
+        d: &CharacterDraft,
+    ) -> bool {
+        let base = d
+            .active_lens_id
+            .as_ref()
+            .and_then(|id| pack.rule_lenses.get(id).cloned())
+            .unwrap_or_else(|| pack.active_rule_lens());
+        let horizon = d.effective_horizon_lens(&base.horizon);
+        let lens = RuleLens {
+            id: base.id,
+            frame: base.frame,
+            horizon: horizon.clone(),
+        };
+        matches!(lens.horizon.contest, ContestLens::Pf1CmbCmd)
+            || matches!(lens.horizon.concentration, ConcentrationLens::CasterCheck)
+    }
+
+    /// Build a declarative `MechanismIR` spec for a 3-round concentration detection cone
+    /// or PF1 Paladin Move-action single-target focus.
+    pub(crate) fn build_mechanism_spec(
+        slot: DetectionSlot,
+        caster_level: u32,
+        mode: DetectionActionMode,
+        daily_pool: Option<(PoolId, u32)>,
+    ) -> MechanismSpec {
+        let action_cost = match mode {
+            DetectionActionMode::StandardCone => ActionEconomyCost::Standard,
+            DetectionActionMode::Pf1MoveFocus => ActionEconomyCost::Move,
+        };
+        let mut spec = MechanismSpec::new(
+            slot.mechanism_id(mode),
+            slot.display_name(mode),
+            action_cost,
+        );
+        if let Some((pool_id, max_charges)) = daily_pool {
+            spec.atoms.push(MechanismAtom::Pool(PoolSpec {
+                pool_id,
+                max_charges,
+                spend_cost: 1,
+                cadence: PoolResetCadence::Daily,
+                kind: PoolKind::DiscreteUses,
+                clamp_to_remaining: false,
+            }));
+        }
+        spec.atoms.push(MechanismAtom::Clock(ClockSpec {
+            clock_id: slot.clock_id().to_string(),
+            display_name: slot.display_name(mode).to_string(),
+            max_duration_rounds: Some(slot.max_duration_rounds(caster_level).max(1)),
+            upkeep_pool: None,
+            upkeep_cost_per_round: 0,
+            linger_rounds: 0,
+            concurrency: Some(ConcurrencySlot::new(
+                DETECTION_CONCURRENCY_GROUP,
+                1,
+                ReplacePolicy::SkipLinger,
+            )),
+            on_cease_conditions: Vec::new(),
+        }));
+        if mode == DetectionActionMode::Pf1MoveFocus {
+            spec.params.push(ParamSpec::TargetActor {
+                name: "target".to_string(),
+                label: "Focused Creature or Item".to_string(),
+                required: true,
+                allow_self: false,
+            });
+            spec.atoms
+                .push(MechanismAtom::RelationalMark(RelationalMarkSpec {
+                    kind: DETECT_EVIL_FOCUS_MARK_KIND.to_string(),
+                    duration_rounds: Some(1),
+                    max_targets_per_source: 1,
+                    replace_oldest_on_exceed: true,
+                    bypass_dr: false,
+                    channel_deltas: Vec::new(),
+                    target_cooldown_hours: None,
+                }));
+        }
+        spec
+    }
+
+    pub(crate) fn sync_clock_from_seconds(ledger: &mut EncounterLedger, seconds: u64) {
+        if seconds > ledger.clock.elapsed_seconds {
+            ledger.clock.elapsed_seconds = seconds;
+        }
+        let derived_round = ledger
+            .clock
+            .elapsed_seconds
+            .checked_div(SECONDS_PER_ROUND)
+            .unwrap_or(0)
+            .saturating_add(1);
+        if derived_round > ledger.clock.round {
+            ledger.clock.round = derived_round;
+        }
+    }
+
+    /// Execute a detection `MechanismSpec` through `MechanismVm`, starting the sustained clock
+    /// (and spending daily pool uses / installing focus marks / evicting competing unguided
+    /// detection clocks via `ConcurrencySlot`).
+    pub(crate) fn start_ledger_session(
+        ledger: &EncounterLedger,
+        spec: MechanismSpec,
+        target: Option<ActorId>,
+        encounter_seconds: u64,
+        prior_pool_spend: Option<(PoolId, u32, u32)>,
+    ) -> EngineResult<(EncounterLedger, Vec<String>)> {
+        let mut staged = ledger.clone();
+        Self::sync_clock_from_seconds(&mut staged, encounter_seconds);
+        let actor = ActorId::new("self");
+        if let Some((pool_id, capacity, spent)) = prior_pool_spend {
+            staged.register_pool(
+                actor.clone(),
+                pool_id.clone(),
+                capacity,
+                PoolResetCadence::Daily,
+            );
+            if let Some(pool) = staged.pools.get_mut(&PoolKey::new(actor.clone(), pool_id)) {
+                pool.spent = spent.min(capacity);
+            }
+        }
+        let installs_focus_mark = spec.atoms.iter().any(|atom| {
+            matches!(
+                atom,
+                MechanismAtom::RelationalMark(mark) if mark.kind == DETECT_EVIL_FOCUS_MARK_KIND
+            )
+        });
+        let step = MechanismVm::start(
+            &staged,
+            VmInvokeRequest {
+                actor,
+                spec,
+                open_riders: Vec::new(),
+                owned_features: BTreeSet::new(),
+                flex_catalog: Vec::new(),
+                params: InvocationParams {
+                    target,
+                    ..InvocationParams::default()
+                },
+            },
+        )?;
+        match step {
+            VmStep::Complete(mut out) => {
+                if !installs_focus_mark
+                    && out
+                        .evicted_occupants
+                        .iter()
+                        .any(|id| id == "clock:detect_evil")
+                {
+                    out.ledger.relational_marks.retain(|key, _| {
+                        !(key.source.as_str() == "self" && key.kind == DETECT_EVIL_FOCUS_MARK_KIND)
+                    });
+                }
+                Ok((out.ledger, out.evicted_occupants))
+            }
+            VmStep::AwaitRoll { request, .. } => Err(EngineError::rule_failure(format!(
+                "Unexpected roll prompt '{}' while starting detection session",
+                request.request_id
+            ))),
+        }
+    }
+
+    /// Mirror a completed study round (progress, session cessation, or overwhelming-aura stun)
+    /// from `ClassPlay` onto `EncounterLedger`.
+    pub(crate) fn sync_study_outcome_to_ledger(
+        ledger: &EncounterLedger,
+        slot: DetectionSlot,
+        play: &PlayResult,
+        caster_level: u32,
+    ) -> EngineResult<(EncounterLedger, u32, bool, bool)> {
+        let mut next = ledger.clone();
+        Self::sync_clock_from_seconds(&mut next, play.state.scene.encounter.seconds);
+        let actor = ActorId::new("self");
+        if let Some(snap) = slot.snapshot(&play.state) {
+            let group = if snap.guided {
+                GUIDE_MAGIC_CONCURRENCY_GROUP
+            } else {
+                DETECTION_CONCURRENCY_GROUP
+            };
+            let key = ClockInstanceKey::new(actor.clone(), slot.clock_id());
+            let group_id = ConcurrencyGroupId::new(group);
+            let needs_start = match next.sustained_clocks.get(&key) {
+                None => true,
+                Some(existing) if !existing.active => true,
+                Some(existing) => existing
+                    .concurrency
+                    .as_ref()
+                    .is_some_and(|c| c.group != group_id),
+            };
+            if needs_start {
+                let _ = next.cease_clock(&actor, slot.clock_id());
+                next.start_clock(StartClockRequest {
+                    actor,
+                    clock_id: slot.clock_id().to_string(),
+                    mechanism_id: MechanismId::new(
+                        slot.mechanism_id(DetectionActionMode::StandardCone),
+                    ),
+                    display_name: slot
+                        .display_name(DetectionActionMode::StandardCone)
+                        .to_string(),
+                    concurrency: Some(ConcurrencySlot::new(group_id, 1, ReplacePolicy::SkipLinger)),
+                    max_duration_rounds: Some(slot.max_duration_rounds(caster_level).max(1)),
+                    linger_rounds: 0,
+                    on_cease_conditions: Vec::new(),
+                    evict_ids: Vec::new(),
+                })
+                .map_err(map_detection_ledger_err)?;
+            }
+            return Ok((next, snap.rounds, true, snap.guided));
+        }
+        next.cease_clock(&actor, slot.clock_id())
+            .map_err(map_detection_ledger_err)?;
+        if let Some(stun_cond) = play
+            .state
+            .scene
+            .encounter
+            .conditions
+            .iter()
+            .rev()
+            .find(|c| c.target == "self" && c.name == "stunned")
+        {
+            next.apply_condition(
+                actor,
+                format!("overwhelming_stun:{}:{}", slot.clock_id(), next.clock.round),
+                ConditionId::new("stunned"),
+                stun_cond.source.clone(),
+                Some(1),
+            )
+            .map_err(map_detection_ledger_err)?;
+        }
+        Ok((next, 0, false, false))
+    }
+
+    /// Reassign an active detection clock in `EncounterLedger` between self concentration
+    /// (`concentration_detection`) and Spirit Shaman *Guide Magic* (`guide_magic_concentration`).
+    pub(crate) fn reassign_guided_clock_in_ledger(
+        ledger: &EncounterLedger,
+        slot: DetectionSlot,
+        caster_level: u32,
+        guided: bool,
+        encounter_seconds: u64,
+    ) -> EngineResult<(EncounterLedger, Vec<String>)> {
+        let mut next = ledger.clone();
+        Self::sync_clock_from_seconds(&mut next, encounter_seconds);
+        let actor = ActorId::new("self");
+        next.cease_clock(&actor, slot.clock_id())
+            .map_err(map_detection_ledger_err)?;
+        let group = if guided {
+            ConcurrencyGroupId::new(GUIDE_MAGIC_CONCURRENCY_GROUP)
+        } else {
+            ConcurrencyGroupId::new(DETECTION_CONCURRENCY_GROUP)
+        };
+        let evicted = next
+            .start_clock(StartClockRequest {
+                actor,
+                clock_id: slot.clock_id().to_string(),
+                mechanism_id: MechanismId::new(
+                    slot.mechanism_id(DetectionActionMode::StandardCone),
+                ),
+                display_name: slot
+                    .display_name(DetectionActionMode::StandardCone)
+                    .to_string(),
+                concurrency: Some(ConcurrencySlot::new(group, 1, ReplacePolicy::SkipLinger)),
+                max_duration_rounds: Some(slot.max_duration_rounds(caster_level).max(1)),
+                linger_rounds: 0,
+                on_cease_conditions: Vec::new(),
+                evict_ids: Vec::new(),
+            })
+            .map_err(map_detection_ledger_err)?;
+        Ok((next, evicted))
+    }
+
+    /// Cease a detection slot's sustained clock in `EncounterLedger` when the session ends.
+    pub(crate) fn end_ledger_session(
+        ledger: &EncounterLedger,
+        slot: DetectionSlot,
+        encounter_seconds: u64,
+    ) -> EngineResult<EncounterLedger> {
+        let mut next = ledger.clone();
+        Self::sync_clock_from_seconds(&mut next, encounter_seconds);
+        let actor = ActorId::new("self");
+        next.cease_clock(&actor, slot.clock_id())
+            .map_err(map_detection_ledger_err)?;
+        Ok(next)
+    }
+
+    pub(crate) fn map_ledger_error(err: LedgerError) -> EngineError {
+        map_detection_ledger_err(err)
+    }
+}
+
+fn map_detection_ledger_err(err: LedgerError) -> EngineError {
+    match err {
+        LedgerError::Overflow(msg) => EngineError::overflow(msg),
+        LedgerError::InvalidEvictionTarget { .. } => EngineError::invalid_input(err.to_string()),
+        LedgerError::InsufficientPool { .. }
+        | LedgerError::ConcurrencyEvictionRequired { .. }
+        | LedgerError::LockedOut { .. }
+        | LedgerError::DailyChoiceLocked { .. }
+        | LedgerError::ConsentOverrideDisallowed { .. }
+        | LedgerError::MarkNotFound { .. }
+        | LedgerError::MarkTargetCapExceeded { .. } => EngineError::rule_failure(err.to_string()),
     }
 }
 

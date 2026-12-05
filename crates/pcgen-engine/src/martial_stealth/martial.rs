@@ -1,4 +1,30 @@
 //! Martial advancement and bounded action replay. No final attack count is accepted as input.
+pub use crate::combat::{
+    active_evil_eye_penalty, apply_condition_suppression, apply_mark_of_justice,
+    apply_pf1_smite_evil, apply_witch_hex, build_pf1_smite_evil_mechanism, cackle_extend_hexes,
+    effective_attack_condition_penalty, effective_condition_active,
+    effective_negative_level_penalty, evaluate_smite_combat_bonus, parse_dr_rule_formula,
+    pf1_smite_evil_daily_uses, physical_reduction_to_dr_rule, pre_roll_pool_for_actor,
+    resolve_physical_damage_six_stage, resolve_weapon_and_precision_six_stage,
+    weapon_traits_to_bypass_atoms, CackleOutcome, ConditionSuppressionPreset, DrEditionClosure,
+    EffectiveSizeSnapshot, EvilEyeFacet, MarkOfJusticeOutcome, MarkOfJusticeRequest,
+    Pf1SmiteEvilOutcome, Pf1SmiteEvilRequest, PolymorphSizeTracker, SizeEffectKind,
+    SmiteCombatEvaluation, TimedSizeEffect, WeaponPrecisionPipelineRequest, WitchHexKind,
+    WitchHexOutcome, WitchHexRequest,
+};
+pub use crate::swashbuckler::{
+    evaluate_flying_blade_throw, resolve_opportune_parry_and_riposte, FlyingBladeThrowEvaluation,
+    FlyingBladeThrowRequest, OpportuneParryRequest, OpportuneParryResolution,
+    POOL_SWASHBUCKLER_PANACHE,
+};
+pub use crate::warlock_blast::{
+    apply_blast_essence_condition_to_ledger, resolve_eldritch_blast_six_stage,
+    start_eldritch_blast_vm, warlock_blast_damage_kind, WarlockBlastPipelineRequest,
+    WarlockBlastVmRequest,
+};
+pub use crate::weapon_finesse::{
+    evaluate_two_hand_power_attack, weapon_spec_from_equipment, TwoHandPowerEvaluation,
+};
 use crate::{CharacterDraft, Engine};
 use pcgen_core::actions::{ActionCost, TurnBudget};
 use pcgen_core::martial::*;

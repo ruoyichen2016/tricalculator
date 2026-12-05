@@ -559,4 +559,37 @@ impl Engine {
         }
         Ok(())
     }
+
+    /// Evaluate a spell's `DiceTerm` under orthogonal *Empower* + *Maximize*:
+    /// - Neither: `rolled_dice_sum + flat_attached`
+    /// - Empower only: `(rolled_dice_sum + flat_attached) + floor((rolled_dice_sum + flat_attached) / 2)`
+    /// - Maximize only: `count * sides + flat_attached`
+    /// - Empower + Maximize (orthogonal): `(count * sides + flat_attached) + floor((rolled_dice_sum + flat_attached) / 2)`
+    pub fn resolve_spell_dice_empower_maximize(
+        &self,
+        dice: pcgen_core::abstract_values::DiceTerm,
+        rolled_dice_sum: i32,
+        metamagic: &[SpellRule],
+    ) -> i64 {
+        let empowered = metamagic.contains(&SpellRule::Empower);
+        let maximized = metamagic.contains(&SpellRule::Maximize);
+        dice.resolve_empower_maximize(rolled_dice_sum, empowered, maximized)
+    }
+
+    /// Route a spell's damage components through the canonical 6-stage damage pipeline
+    /// (`Raw [orthogonal Empower+Maximize] -> Save/Evasion -> Vulnerability ->
+    /// Immunity/Absorb -> DR/Energy Resist -> Split & TempHP/Lethal`), applying the
+    /// draft's active `RuleLens::dr_closure` policy automatically.
+    pub fn resolve_spell_damage_pipeline_for_draft(
+        &self,
+        draft: &CharacterDraft,
+        request: &crate::mechanism_vm::damage_pipeline::DamagePipelineRequest,
+    ) -> crate::EngineResult<crate::mechanism_vm::damage_pipeline::DamagePipelineReport> {
+        let lens = self.effective_casting_rule_lens(draft);
+        let mut effective = request.clone();
+        for comp in &mut effective.components {
+            comp.dr_closure = lens.horizon.dr_closure;
+        }
+        crate::mechanism_vm::damage_pipeline::resolve_damage_pipeline(&effective)
+    }
 }

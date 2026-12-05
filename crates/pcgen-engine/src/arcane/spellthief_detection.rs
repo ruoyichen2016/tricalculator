@@ -1,4 +1,5 @@
 //! CAd p.15 Detect Magic; SRD Detect Magic staged aura information.
+pub use crate::spirit_detection::{DetectionActionMode, DetectionLedgerResult};
 use crate::{
     class_play::PlayResult,
     spirit_detection::detection_scan::{
@@ -8,7 +9,14 @@ use crate::{
     },
     CharacterDraft, Engine, EngineError, EngineResult,
 };
-use pcgen_core::tactics::{DetectMagicAura, SpellthiefDetectMagic};
+use pcgen_core::{
+    encounter_ledger::EncounterLedger,
+    mechanisms::{ActionEconomyCost, MechanismSpec, PoolId},
+    tactics::{DetectMagicAura, SpellthiefDetectMagic},
+};
+
+/// Canonical `EncounterLedger` pool ID for limited-use class *Detect Magic* (Spellthief / Duskblade).
+pub const DETECT_MAGIC_POOL_ID: &str = "detect_magic";
 
 const DETECT_MAGIC: DetectionProfile = DetectionProfile {
     slot: DetectionSlot::Magic,
@@ -750,6 +758,168 @@ impl Engine {
         self.end_spellthief_detect_magic_checked(d)
             .map_err(Into::into)
     }
+
+    /// Build a declarative `MechanismIR` spec for class *Detect Magic* (at-will for Warlock;
+    /// daily-pool backed for Spellthief / Duskblade).
+    pub fn detect_magic_mechanism_spec(
+        &self,
+        d: &CharacterDraft,
+        class: &str,
+    ) -> EngineResult<MechanismSpec> {
+        if !matches!(class, "Spellthief" | "Warlock" | "Duskblade") {
+            return Err(EngineError::invalid_input(
+                "Choose Spellthief, Warlock or Duskblade as the native Detect Magic source",
+            ));
+        }
+        let level = d.level_in_class(class);
+        let min_level = if class == "Duskblade" { 1 } else { 2 };
+        if level < min_level {
+            return Err(EngineError::rule_failure(format!(
+                "{class} Detect Magic requires class level {min_level}"
+            )));
+        }
+        let at_will = class == "Warlock";
+        let caster_level = hampered_sla_caster_level(
+            &d.class_play,
+            level,
+            "Detect Magic caster level overflow",
+            "Invalid Detect Magic caster level",
+        )?;
+        let daily_pool = if at_will {
+            None
+        } else {
+            let (cap, _, _) = self.detect_magic_daily_pool_checked(d, class, false)?;
+            Some((PoolId::new(DETECT_MAGIC_POOL_ID), cap))
+        };
+        Ok(DetectionScanEngine::build_mechanism_spec(
+            DetectionSlot::Magic,
+            caster_level,
+            DetectionActionMode::StandardCone,
+            daily_pool,
+        ))
+    }
+
+    /// Activate class *Detect Magic* with Round-1 initial auras and mirror its pool/clock onto
+    /// `EncounterLedger` via `MechanismVm`.
+    pub fn activate_detect_magic_with_ledger_checked(
+        &self,
+        d: &CharacterDraft,
+        ledger: &EncounterLedger,
+        req: DetectMagicInitialAurasRequest<'_>,
+    ) -> EngineResult<DetectionLedgerResult> {
+        let at_will = req.class == "Warlock";
+        let prior_pool = if !at_will && matches!(req.class, "Spellthief" | "Duskblade") {
+            let (cap, _, spent) = self.detect_magic_daily_pool_checked(d, req.class, false)?;
+            Some((PoolId::new(DETECT_MAGIC_POOL_ID), cap, spent))
+        } else {
+            None
+        };
+        let play = self.activate_detect_magic_with_initial_auras_checked(d, req)?;
+        if !play.success {
+            return Ok(DetectionLedgerResult {
+                play,
+                ledger: ledger.clone(),
+                action_cost: ActionEconomyCost::Standard,
+                studied_rounds: 0,
+                clock_active: false,
+                guided: false,
+                evicted_clocks: Vec::new(),
+            });
+        }
+        let caster_level = play
+            .state
+            .combat
+            .tactics
+            .spellthief_detect_magic
+            .as_ref()
+            .map(|s| s.caster_level)
+            .unwrap_or(1);
+        let daily_pool = prior_pool.as_ref().map(|(id, cap, _)| (id.clone(), *cap));
+        let spec = DetectionScanEngine::build_mechanism_spec(
+            DetectionSlot::Magic,
+            caster_level,
+            DetectionActionMode::StandardCone,
+            daily_pool,
+        );
+        let (next_ledger, evicted_clocks) = DetectionScanEngine::start_ledger_session(
+            ledger,
+            spec,
+            None,
+            play.state.scene.encounter.seconds,
+            prior_pool,
+        )?;
+        Ok(DetectionLedgerResult {
+            play,
+            ledger: next_ledger,
+            action_cost: ActionEconomyCost::Standard,
+            studied_rounds: 1,
+            clock_active: true,
+            guided: false,
+            evicted_clocks,
+        })
+    }
+
+    /// Study an ongoing *Detect Magic* cone (Rounds 2–3) and mirror progression or cessation
+    /// onto `EncounterLedger`.
+    pub fn study_detect_magic_with_ledger_checked(
+        &self,
+        d: &CharacterDraft,
+        ledger: &EncounterLedger,
+        req: DetectMagicStudyRequest<'_>,
+    ) -> EngineResult<DetectionLedgerResult> {
+        let caster_level = d
+            .class_play
+            .combat
+            .tactics
+            .spellthief_detect_magic
+            .as_ref()
+            .map(|s| s.caster_level)
+            .unwrap_or(1);
+        let play = self.study_spellthief_detect_magic_with_context_checked(d, req)?;
+        let (next_ledger, studied_rounds, clock_active, guided) =
+            DetectionScanEngine::sync_study_outcome_to_ledger(
+                ledger,
+                DetectionSlot::Magic,
+                &play,
+                caster_level,
+            )?;
+        Ok(DetectionLedgerResult {
+            play,
+            ledger: next_ledger,
+            action_cost: if guided {
+                ActionEconomyCost::NonAction
+            } else {
+                ActionEconomyCost::Standard
+            },
+            studied_rounds,
+            clock_active,
+            guided,
+            evicted_clocks: Vec::new(),
+        })
+    }
+
+    /// End *Detect Magic* in both `ClassPlay` and `EncounterLedger`, ceasing its sustained clock.
+    pub fn end_detect_magic_with_ledger_checked(
+        &self,
+        d: &CharacterDraft,
+        ledger: &EncounterLedger,
+    ) -> EngineResult<DetectionLedgerResult> {
+        let play = self.end_spellthief_detect_magic_checked(d)?;
+        let next_ledger = DetectionScanEngine::end_ledger_session(
+            ledger,
+            DetectionSlot::Magic,
+            play.state.scene.encounter.seconds,
+        )?;
+        Ok(DetectionLedgerResult {
+            play,
+            ledger: next_ledger,
+            action_cost: ActionEconomyCost::Free,
+            studied_rounds: 0,
+            clock_active: false,
+            guided: false,
+            evicted_clocks: Vec::new(),
+        })
+    }
 }
 
 fn visible_magic_aura_power(
@@ -790,4 +960,227 @@ fn collect_visible_detect_magic_auras<'a>(
         }
     }
     Ok(visible)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pcgen_core::{
+        class_play::{SceneActor, TargetBody, TargetPath},
+        encounter_ledger::{ClockInstanceKey, PoolKey},
+        mechanisms::{ActorId, MechanismAtom},
+        AdvancementFrame,
+    };
+    use std::collections::BTreeMap;
+
+    fn magic_detector_draft(class: &str, levels: u32) -> CharacterDraft {
+        let mut d = CharacterDraft {
+            id: class.to_ascii_lowercase(),
+            name: class.into(),
+            race_id: "Human".into(),
+            alignment: "CN".into(),
+            stats: BTreeMap::from([
+                ("STR".into(), 10),
+                ("DEX".into(), 14),
+                ("CON".into(), 12),
+                ("INT".into(), 14),
+                ("WIS".into(), 10),
+                ("CHA".into(), 16),
+            ]),
+            ..CharacterDraft::default()
+        };
+        for lvl in 1..=levels {
+            d.advancement
+                .push(AdvancementFrame::single(lvl, class, lvl, 6, 0));
+        }
+        d.class_play.scene.actors.insert(
+            "self".into(),
+            SceneActor {
+                body: TargetBody::Living,
+                creature_type: "Humanoid".into(),
+                dead: false,
+                allied: true,
+                willing: true,
+                unconscious: false,
+                x: 0,
+                y: 0,
+                space: 5,
+                touch_reach_feet: 5,
+                path: TargetPath::Clear,
+            },
+        );
+        d
+    }
+
+    #[test]
+    fn detect_magic_bridges_daily_pool_warlock_at_will_and_concurrency_eviction_to_ledger() {
+        let engine = Engine::new(pcgen_test_support::official_pack().clone());
+
+        // 1. Spellthief 4 (CHA 16 -> 3/day pool): activates Detect Magic and studies Rounds 1->2->3.
+        let mut thief = magic_detector_draft("Spellthief", 4);
+        let thief_spec = match engine.detect_magic_mechanism_spec(&thief, "Spellthief") {
+            Ok(s) => s,
+            Err(err) => panic!("spellthief spec failed: {err}"),
+        };
+        assert!(thief_spec
+            .atoms
+            .iter()
+            .any(|a| matches!(a, MechanismAtom::Pool(_))));
+
+        let ring_aura = DetectMagicAura {
+            id: "ring".into(),
+            source: "Ring of Protection".into(),
+            school: "Abjuration".into(),
+            spell_level: None,
+            item_caster_level: Some(5),
+            distance_feet: 20,
+            within_cone: true,
+            stone_inches: 0,
+            metal_inches: 0,
+            lead_sheet: false,
+            wood_or_dirt_inches: 0,
+            in_line_of_sight: true,
+            spellcraft_die: None,
+        };
+        let r1 = match engine.activate_detect_magic_with_ledger_checked(
+            &thief,
+            &EncounterLedger::new(),
+            DetectMagicInitialAurasRequest {
+                class: "Spellthief",
+                area: "treasury",
+                standard_available: true,
+                suppressed: false,
+                activation: &Default::default(),
+                auras: std::slice::from_ref(&ring_aura),
+            },
+        ) {
+            Ok(res) => res,
+            Err(err) => panic!("spellthief r1 failed: {err}"),
+        };
+        assert_eq!(r1.studied_rounds, 1);
+        assert!(r1.clock_active);
+        assert_eq!(
+            r1.ledger
+                .pools
+                .get(&PoolKey::new(
+                    ActorId::new("self"),
+                    PoolId::new(DETECT_MAGIC_POOL_ID),
+                ))
+                .map(|p| (p.remaining(), p.capacity)),
+            Some((2, 3))
+        );
+
+        thief.class_play = r1.play.state;
+        thief.class_play.scene.encounter.seconds = 6;
+        let r2 = match engine.study_detect_magic_with_ledger_checked(
+            &thief,
+            &r1.ledger,
+            DetectMagicStudyRequest {
+                area: "treasury",
+                auras: std::slice::from_ref(&ring_aura),
+                standard_available: true,
+                sla_suppressed: false,
+                grapple_die: None,
+                environment: &[],
+            },
+        ) {
+            Ok(res) => res,
+            Err(err) => panic!("spellthief r2 failed: {err}"),
+        };
+        assert_eq!(r2.studied_rounds, 2);
+        assert!(r2.clock_active);
+
+        thief.class_play = r2.play.state;
+        thief.class_play.scene.encounter.seconds = 12;
+        let r3 = match engine.study_detect_magic_with_ledger_checked(
+            &thief,
+            &r2.ledger,
+            DetectMagicStudyRequest {
+                area: "treasury",
+                auras: &[ring_aura],
+                standard_available: true,
+                sla_suppressed: false,
+                grapple_die: None,
+                environment: &[],
+            },
+        ) {
+            Ok(res) => res,
+            Err(err) => panic!("spellthief r3 failed: {err}"),
+        };
+        assert_eq!(r3.studied_rounds, 3);
+        assert!(r3.clock_active);
+
+        // 2. Warlock 4 (at-will, no Pool atom): evicts prior unguided detect_evil clock cleanly.
+        let warlock = magic_detector_draft("Warlock", 4);
+        let warlock_spec = match engine.detect_magic_mechanism_spec(&warlock, "Warlock") {
+            Ok(s) => s,
+            Err(err) => panic!("warlock spec failed: {err}"),
+        };
+        assert!(!warlock_spec
+            .atoms
+            .iter()
+            .any(|a| matches!(a, MechanismAtom::Pool(_))));
+
+        // Seed an active unguided detect_evil clock in EncounterLedger.
+        let evil_spec = DetectionScanEngine::build_mechanism_spec(
+            DetectionSlot::Evil,
+            4,
+            DetectionActionMode::StandardCone,
+            None,
+        );
+        let (seeded_ledger, _) = match DetectionScanEngine::start_ledger_session(
+            &EncounterLedger::new(),
+            evil_spec,
+            None,
+            0,
+            None,
+        ) {
+            Ok(v) => v,
+            Err(err) => panic!("seed detect_evil clock failed: {err}"),
+        };
+        let warlock_r1 = match engine.activate_detect_magic_with_ledger_checked(
+            &warlock,
+            &seeded_ledger,
+            DetectMagicInitialAurasRequest {
+                class: "Warlock",
+                area: "sanctum",
+                standard_available: true,
+                suppressed: false,
+                activation: &Default::default(),
+                auras: &[],
+            },
+        ) {
+            Ok(res) => res,
+            Err(err) => panic!("warlock detect magic failed: {err}"),
+        };
+        assert_eq!(
+            warlock_r1.evicted_clocks,
+            vec!["clock:detect_evil".to_string()]
+        );
+        assert!(warlock_r1
+            .ledger
+            .sustained_clocks
+            .get(&ClockInstanceKey::new("self", "detect_magic"))
+            .is_some_and(|c| c.active));
+        assert!(warlock_r1
+            .ledger
+            .sustained_clocks
+            .get(&ClockInstanceKey::new("self", "detect_evil"))
+            .is_some_and(|c| !c.active));
+        assert!(warlock_r1.ledger.pools.is_empty());
+
+        let mut ended_warlock = warlock;
+        ended_warlock.class_play = warlock_r1.play.state;
+        let ended =
+            match engine.end_detect_magic_with_ledger_checked(&ended_warlock, &warlock_r1.ledger) {
+                Ok(res) => res,
+                Err(err) => panic!("end detect magic failed: {err}"),
+            };
+        assert!(!ended.clock_active);
+        assert!(ended
+            .ledger
+            .sustained_clocks
+            .get(&ClockInstanceKey::new("self", "detect_magic"))
+            .is_some_and(|c| !c.active));
+    }
 }

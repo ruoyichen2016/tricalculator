@@ -1,0 +1,21 @@
+# Mixed-Edition 3.5e / Pathfinder 1e Hybrid Tabletop Profile.
+
+format = "gladius.profile"
+id = "pf35_hybrid"
+title = "D&D 3.5e / Pathfinder 1e Hybrid Tabletop"
+description = "Pure tabletop mixed-edition profile combining official D&D 3.5e sourcebooks with Pathfinder 1e Core & Unchained classes, archetypes, and feats under the Pathfinder 1e Core RuleLens (with per-character HorizonLens overrides supported)."
+ruleset = "pf1"
+legacy_policy = "supersede_to_variant"
+include_tiers = [
+  "wotc_core",
+  "wotc_supplement",
+  "wotc_setting",
+  "wotc_legacy",
+  "dragon_magazine",
+]
+include_books = ["pf1_crb"]
+catalog = "../catalog/bahamut_sources.toml"
+conversion = "../conversions/edition_30_to_35.toml"
+books_dir = "../books"
+lenses_dir = "../lenses"
+default_lens = "pf1_core"

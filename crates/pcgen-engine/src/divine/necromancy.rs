@@ -1,10 +1,29 @@
 //! RAW afflictions and rebuking share the encounter ledger and atomic commit path.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{
+    class_play::PlayResult,
+    mechanism_vm::{
+        resolve_damage_pipeline, DamageDefenseContext, DamagePipelineReport, DamagePipelineRequest,
+        InvocationParams, MechanismVm, RawDamageComponent, RollAnswer, SaveMitigationInput,
+        TargetHpState, VmEvent, VmInvokeRequest, VmStep,
+    },
+    CharacterDraft, Engine, EngineError, EngineResult,
+};
 /// Origin matters for Purity of Body and inherited ordinary-disease cures.
 pub use pcgen_core::necromancy::DiseaseOrigin;
-use pcgen_core::{class_play::*, necromancy::*};
+use pcgen_core::{
+    abstract_values::DiceTerm,
+    class_play::*,
+    encounter_ledger::{EncounterLedger, PoolKey},
+    mechanisms::{
+        ActionEconomyCost, ActorId, ChoiceItem, ConditionId, DamageKindTag, DamageStageHook,
+        DamageTransformSpec, HookTag, MechanismAtom, MechanismSpec, ParamSpec, PoolId, PoolKind,
+        PoolResetCadence, PoolSpec, RiderHookSpec, SaveDamageEffect,
+    },
+    necromancy::*,
+    rule_lens::DrClosureLens,
+};
 pub use pcgen_engine_core::play_queries::necromancy::negative_levels;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) fn require_turning_action(d: &CharacterDraft) -> Result<(), String> {
     crate::spellthief::require_supernatural_use(d, "self")?;
@@ -3038,5 +3057,1302 @@ impl Engine {
             );
         }
         Ok(())
+    }
+}
+
+/// Canonical `EncounterLedger` pool ID for PF1 Cleric Channel Energy.
+pub const CHANNEL_ENERGY_POOL_ID: &str = "channel_energy";
+/// Canonical `EncounterLedger` pool ID for 3.5e Turn/Rebuke Undead parity.
+pub const TURN_UNDEAD_POOL_ID: &str = "turn_undead";
+/// Canonical open `InvokeHook` tag emitted by Channel Energy invocations.
+pub const CHANNEL_ENERGY_HOOK_TAG: &str = "channel_energy";
+/// Standard PF1 Channel Energy burst radius in feet.
+pub const CHANNEL_ENERGY_RADIUS_FEET: u32 = 30;
+
+/// Energy polarity channeled by a Cleric (PF1 CRB p.40).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ChannelPolarity {
+    Positive,
+    Negative,
+}
+
+/// Whether a Channel Energy burst heals or harms its matching creature category.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ChannelIntent {
+    Heal,
+    Harm,
+}
+
+/// Resolved PF1 Channel Energy scaling, daily pool, DC, and feat modifiers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChannelEnergyProfile {
+    pub cleric_level: u32,
+    pub polarity: ChannelPolarity,
+    pub charisma_mod: i32,
+    pub extra_channel_feats: u32,
+    pub daily_uses: u32,
+    pub dice_count: u32,
+    pub save_dc: i32,
+    pub has_selective_channel: bool,
+    pub max_selective_exclusions: usize,
+    pub has_quick_channel: bool,
+}
+
+/// One creature inside or around a PF1 Channel Energy 30-ft burst.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChannelEnergyTarget {
+    pub actor_id: ActorId,
+    pub body: TargetBody,
+    pub distance_feet: u32,
+    pub has_line_of_effect: bool,
+    pub same_plane: bool,
+    /// Required (`Some(true/false)`) for any non-excluded in-range creature harmed by the burst.
+    pub will_save_succeeded: Option<bool>,
+    /// Optional explicit 6-stage damage defense context; when `None`, derived from `EncounterLedger`.
+    pub defense: Option<DamageDefenseContext>,
+}
+
+/// Caller request for PF1 Channel Energy resolved through `MechanismIR` and `MechanismVm`.
+#[derive(Debug, Clone)]
+pub struct ChannelEnergyRequest<'a> {
+    pub polarity: ChannelPolarity,
+    pub intent: ChannelIntent,
+    /// When `true`, uses *Quick Channel* (Move action, spends 2 daily uses).
+    pub quick_channel: bool,
+    pub dice_rolls: &'a [u32],
+    pub targets: &'a [ChannelEnergyTarget],
+    /// Targets excluded via *Selective Channeling* (up to Charisma modifier).
+    pub excluded_targets: &'a [ActorId],
+    /// Independent open riders subscribing to `HookTag("channel_energy")`.
+    pub open_riders: &'a [RiderHookSpec],
+    pub owned_features: &'a BTreeSet<String>,
+}
+
+/// Per-target resolution outcome for a Channel Energy burst.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ChannelTargetDisposition {
+    ExcludedBySelectiveChannel,
+    OutOfRangeOrBlocked,
+    UnaffectedBodyType,
+    Healed {
+        amount: i64,
+    },
+    Harmed {
+        save_succeeded: bool,
+        raw_damage: i64,
+        applied_damage: i64,
+        report: DamagePipelineReport,
+    },
+}
+
+/// Recorded effect of Channel Energy on one actor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChannelTargetOutcome {
+    pub actor_id: ActorId,
+    pub disposition: ChannelTargetDisposition,
+}
+
+/// Deterministic outcome of PF1 Channel Energy through `MechanismVm`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChannelEnergyOutcome {
+    pub ledger: EncounterLedger,
+    pub polarity: ChannelPolarity,
+    pub intent: ChannelIntent,
+    pub action_cost: ActionEconomyCost,
+    pub uses_spent: u32,
+    pub uses_remaining: u32,
+    pub uses_capacity: u32,
+    pub dice_count: u32,
+    pub dice_sum: i64,
+    pub save_dc: i32,
+    pub excluded_targets: Vec<ActorId>,
+    pub target_outcomes: Vec<ChannelTargetOutcome>,
+    pub triggered_riders: Vec<String>,
+    pub events: Vec<VmEvent>,
+}
+
+/// Paired `ClassPlay` + `EncounterLedger` result for 3.5e Turn/Rebuke Undead parity.
+#[derive(Debug)]
+pub struct TurningLedgerOutcome {
+    pub play: PlayResult,
+    pub ledger: EncounterLedger,
+    pub uses_remaining: u32,
+    pub uses_capacity: u32,
+}
+
+fn has_channel_feat(d: &CharacterDraft, owned_features: &BTreeSet<String>, names: &[&str]) -> bool {
+    d.abilities.iter().any(|(_, ability)| {
+        let trimmed = ability.trim();
+        names.iter().any(|n| trimmed.eq_ignore_ascii_case(n))
+    }) || owned_features.iter().any(|feat| {
+        let trimmed = feat.trim();
+        names.iter().any(|n| trimmed.eq_ignore_ascii_case(n))
+    })
+}
+
+fn extra_channel_count(d: &CharacterDraft) -> u32 {
+    d.abilities
+        .iter()
+        .filter(|(_, name)| {
+            let trimmed = name.trim();
+            trimmed.eq_ignore_ascii_case("Extra Channel")
+                || trimmed.eq_ignore_ascii_case("extra_channel")
+        })
+        .count() as u32
+}
+
+/// Build a declarative `MechanismIR` spec for PF1 Channel Energy.
+///
+/// - Standard Channel: `ActionEconomyCost::Standard`, `spend_cost: 1`
+/// - Quick Channel: `ActionEconomyCost::Move`, `spend_cost: 2`
+/// - Emits open `InvokeHook("channel_energy")` so feats/archetype riders attach declaratively.
+pub fn pf1_channel_energy_spec(
+    profile: &ChannelEnergyProfile,
+    intent: ChannelIntent,
+    quick_channel: bool,
+) -> MechanismSpec {
+    let action_cost = if quick_channel {
+        ActionEconomyCost::Move
+    } else {
+        ActionEconomyCost::Standard
+    };
+    let spend_cost = if quick_channel { 2 } else { 1 };
+    let label = match (profile.polarity, intent) {
+        (ChannelPolarity::Positive, ChannelIntent::Heal) => "Channel Positive Energy (Heal Living)",
+        (ChannelPolarity::Positive, ChannelIntent::Harm) => "Channel Positive Energy (Harm Undead)",
+        (ChannelPolarity::Negative, ChannelIntent::Heal) => "Channel Negative Energy (Heal Undead)",
+        (ChannelPolarity::Negative, ChannelIntent::Harm) => "Channel Negative Energy (Harm Living)",
+    };
+    let mut spec = MechanismSpec::new("cleric_channel_energy", label, action_cost);
+    spec.emits_invoke_hooks
+        .push(HookTag::new(CHANNEL_ENERGY_HOOK_TAG));
+    spec.params.push(ParamSpec::Select {
+        name: "intent".to_string(),
+        label: "Channel Mode".to_string(),
+        options: vec![
+            ChoiceItem::new("heal", "Heal"),
+            ChoiceItem::new("harm", "Harm (Will half)"),
+        ],
+        required: true,
+    });
+    spec.params.push(ParamSpec::Boolean {
+        name: "quick_channel".to_string(),
+        label: "Quick Channel (Move action, 2 uses)".to_string(),
+        default_checked: quick_channel,
+    });
+    if profile.has_selective_channel {
+        spec.params.push(ParamSpec::Integer {
+            name: "selective_exclusions".to_string(),
+            label: "Selective Channel Exclusions".to_string(),
+            min: 0,
+            max: i32::try_from(profile.max_selective_exclusions).unwrap_or(i32::MAX),
+            default_value: 0,
+        });
+    }
+    spec.atoms.push(MechanismAtom::Pool(PoolSpec {
+        pool_id: PoolId::new(CHANNEL_ENERGY_POOL_ID),
+        max_charges: profile.daily_uses,
+        spend_cost,
+        cadence: PoolResetCadence::Daily,
+        kind: PoolKind::DiscreteUses,
+        clamp_to_remaining: false,
+    }));
+    if intent == ChannelIntent::Harm && profile.dice_count > 0 {
+        let damage_kind = match profile.polarity {
+            ChannelPolarity::Positive => DamageKindTag::Positive,
+            ChannelPolarity::Negative => DamageKindTag::Negative,
+        };
+        spec.atoms
+            .push(MechanismAtom::DamageTransform(DamageTransformSpec {
+                transform_id: "channel_energy_burst".to_string(),
+                stage: DamageStageHook::RawDice {
+                    term: DiceTerm::dice_only(profile.dice_count, 6),
+                    empowered: false,
+                    maximized: false,
+                    damage_kind,
+                    bypass_traits: BTreeSet::new(),
+                    weapon_enhancement: 0,
+                },
+            }));
+    }
+    spec
+}
+
+/// Declarative `MechanismIR` spec for 3.5e Turn / Rebuke Undead pool parity.
+pub fn dnd35_turning_mechanism_spec(max_uses: u32, rebuke: bool) -> MechanismSpec {
+    let (id, name) = if rebuke {
+        ("cleric_rebuke_undead", "Rebuke Undead")
+    } else {
+        ("cleric_turn_undead", "Turn Undead")
+    };
+    let mut spec = MechanismSpec::new(id, name, ActionEconomyCost::Standard);
+    spec.atoms.push(MechanismAtom::Pool(PoolSpec {
+        pool_id: PoolId::new(TURN_UNDEAD_POOL_ID),
+        max_charges: max_uses,
+        spend_cost: 1,
+        cadence: PoolResetCadence::Daily,
+        kind: PoolKind::DiscreteUses,
+        clamp_to_remaining: false,
+    }));
+    spec
+}
+
+fn channel_body_matches(
+    polarity: ChannelPolarity,
+    intent: ChannelIntent,
+    body: TargetBody,
+) -> bool {
+    match (polarity, intent) {
+        (ChannelPolarity::Positive, ChannelIntent::Heal)
+        | (ChannelPolarity::Negative, ChannelIntent::Harm) => matches!(body, TargetBody::Living),
+        (ChannelPolarity::Positive, ChannelIntent::Harm)
+        | (ChannelPolarity::Negative, ChannelIntent::Heal) => matches!(body, TargetBody::Undead),
+    }
+}
+
+fn require_capable_channeler(d: &CharacterDraft, ledger: &EncounterLedger) -> EngineResult<()> {
+    if d.class_play
+        .scene
+        .actors
+        .get("self")
+        .is_some_and(|a| a.dead || a.unconscious)
+    {
+        return Err(EngineError::rule_failure(
+            "An unconscious or dead Cleric cannot Channel Energy",
+        ));
+    }
+    let actor = ActorId::new("self");
+    for cond in ["unconscious", "paralyzed", "dazed", "stunned"] {
+        if ledger.has_effective_condition(&actor, &ConditionId::new(cond)) {
+            return Err(EngineError::rule_failure(format!(
+                "Cannot Channel Energy while {cond}"
+            )));
+        }
+    }
+    Ok(())
+}
+
+fn validate_channel_request(
+    profile: &ChannelEnergyProfile,
+    req: &ChannelEnergyRequest<'_>,
+) -> EngineResult<BTreeSet<ActorId>> {
+    if req.quick_channel && !profile.has_quick_channel {
+        return Err(EngineError::rule_failure(
+            "Quick Channel feat is required to channel energy as a move action",
+        ));
+    }
+    let mut excluded_set = BTreeSet::new();
+    let mut selective_count = 0usize;
+    for id in req.excluded_targets {
+        if id.is_empty() || !excluded_set.insert(id.clone()) {
+            return Err(EngineError::invalid_input(
+                "Selective Channeling exclusions must contain distinct non-empty actor IDs",
+            ));
+        }
+        // PF1 CRB p.40: a Cleric may always choose whether to include herself without Selective Channeling.
+        if id.as_str() != "self" {
+            selective_count += 1;
+        }
+    }
+    if selective_count > 0 {
+        if !profile.has_selective_channel {
+            return Err(EngineError::rule_failure(
+                "Selective Channeling feat is required to exclude targets from Channel Energy",
+            ));
+        }
+        if selective_count > profile.max_selective_exclusions {
+            return Err(EngineError::rule_failure(format!(
+                "Selective Channeling allows excluding at most {} target(s) (Charisma modifier), requested {}",
+                profile.max_selective_exclusions,
+                selective_count
+            )));
+        }
+    }
+    if req.dice_rolls.len() != profile.dice_count as usize
+        || req.dice_rolls.iter().any(|&die| !(1..=6).contains(&die))
+    {
+        return Err(EngineError::invalid_input(format!(
+            "Channel Energy requires {} d6 roll(s) in 1..=6",
+            profile.dice_count
+        )));
+    }
+    let mut seen_targets = BTreeSet::new();
+    for target in req.targets {
+        if target.actor_id.is_empty() || !seen_targets.insert(target.actor_id.clone()) {
+            return Err(EngineError::invalid_input(
+                "Channel Energy targets must have distinct non-empty actor IDs",
+            ));
+        }
+        let in_burst = target.distance_feet <= CHANNEL_ENERGY_RADIUS_FEET
+            && target.has_line_of_effect
+            && target.same_plane;
+        if req.intent == ChannelIntent::Harm
+            && in_burst
+            && !excluded_set.contains(&target.actor_id)
+            && channel_body_matches(req.polarity, req.intent, target.body)
+            && target.will_save_succeeded.is_none()
+        {
+            return Err(EngineError::missing_evidence(format!(
+                "Record Will save outcome (DC {}) for harmed target '{}'",
+                profile.save_dc, target.actor_id
+            )));
+        }
+    }
+    Ok(excluded_set)
+}
+
+fn resolve_channel_target(
+    ledger: &mut EncounterLedger,
+    profile: &ChannelEnergyProfile,
+    req: &ChannelEnergyRequest<'_>,
+    excluded: &BTreeSet<ActorId>,
+    dice_sum: i64,
+    target: &ChannelEnergyTarget,
+) -> EngineResult<ChannelTargetOutcome> {
+    if excluded.contains(&target.actor_id) {
+        return Ok(ChannelTargetOutcome {
+            actor_id: target.actor_id.clone(),
+            disposition: ChannelTargetDisposition::ExcludedBySelectiveChannel,
+        });
+    }
+    if target.distance_feet > CHANNEL_ENERGY_RADIUS_FEET
+        || !target.has_line_of_effect
+        || !target.same_plane
+    {
+        return Ok(ChannelTargetOutcome {
+            actor_id: target.actor_id.clone(),
+            disposition: ChannelTargetDisposition::OutOfRangeOrBlocked,
+        });
+    }
+    if !channel_body_matches(req.polarity, req.intent, target.body) {
+        return Ok(ChannelTargetOutcome {
+            actor_id: target.actor_id.clone(),
+            disposition: ChannelTargetDisposition::UnaffectedBodyType,
+        });
+    }
+    if req.intent == ChannelIntent::Heal {
+        let healed = crate::heal::apply_ledger_healing(ledger, &target.actor_id, dice_sum);
+        return Ok(ChannelTargetOutcome {
+            actor_id: target.actor_id.clone(),
+            disposition: ChannelTargetDisposition::Healed { amount: healed },
+        });
+    }
+    let saved = target.will_save_succeeded.ok_or_else(|| {
+        EngineError::missing_evidence(format!(
+            "Missing Will save outcome for target '{}'",
+            target.actor_id
+        ))
+    })?;
+    let damage_kind = match req.polarity {
+        ChannelPolarity::Positive => DamageKindTag::Positive,
+        ChannelPolarity::Negative => DamageKindTag::Negative,
+    };
+    let defense = target.defense.clone().unwrap_or_else(|| {
+        let existing = ledger
+            .conditions
+            .get(&target.actor_id)
+            .cloned()
+            .unwrap_or_default();
+        let current_temp: i64 = existing
+            .temp_hp_pools
+            .values()
+            .fold(0i64, |acc, p| acc.saturating_add(p.remaining.max(0)));
+        DamageDefenseContext {
+            save: Some(SaveMitigationInput {
+                saved,
+                effect: SaveDamageEffect::Half,
+            }),
+            vulnerabilities: BTreeSet::new(),
+            immunities: BTreeSet::new(),
+            absorb_pools: BTreeMap::new(),
+            dr_entries: Vec::new(),
+            energy_resistances: BTreeMap::new(),
+            splits: Vec::new(),
+            target_hp: TargetHpState {
+                max_hp: existing.max_hp,
+                current_hp: existing.current_hp,
+                current_temp_hp: current_temp,
+                con_score: 10,
+                rage_hp_mode: None,
+            },
+            dr_closure: DrClosureLens::Pf1EnhancementClosure,
+        }
+    });
+    let save_input = defense.save.or(Some(SaveMitigationInput {
+        saved,
+        effect: SaveDamageEffect::Half,
+    }));
+    let report = resolve_damage_pipeline(&DamagePipelineRequest {
+        components: vec![RawDamageComponent {
+            label: "Channel Energy".to_string(),
+            dice: DiceTerm::dice_only(profile.dice_count, 6),
+            rolled_dice_sum: i32::try_from(dice_sum).unwrap_or(i32::MAX),
+            empowered: false,
+            maximized: false,
+            kind: damage_kind,
+            bypass_traits: BTreeSet::new(),
+            weapon_enhancement: 0,
+            dr_closure: defense.dr_closure,
+        }],
+        save: save_input,
+        vulnerabilities: defense.vulnerabilities,
+        immunities: defense.immunities,
+        absorb_pools: defense.absorb_pools,
+        dr_entries: defense.dr_entries,
+        energy_resistances: defense.energy_resistances,
+        splits: defense.splits,
+        target_hp: defense.target_hp,
+    })?;
+    crate::heal::apply_ledger_damage_report(ledger, &target.actor_id, &report);
+    Ok(ChannelTargetOutcome {
+        actor_id: target.actor_id.clone(),
+        disposition: ChannelTargetDisposition::Harmed {
+            save_succeeded: saved,
+            raw_damage: dice_sum,
+            applied_damage: report.pre_split_total,
+            report,
+        },
+    })
+}
+
+impl Engine {
+    /// Resolve a Cleric's PF1 Channel Energy profile (daily uses, dice, Will DC,
+    /// Selective Channeling exclusion cap, and Quick Channel availability).
+    pub fn pf1_channel_energy_profile_checked(
+        &self,
+        d: &CharacterDraft,
+        polarity: ChannelPolarity,
+        owned_features: &BTreeSet<String>,
+    ) -> EngineResult<ChannelEnergyProfile> {
+        let cleric_level = crate::cleric_faith::validate_cleric_channel_faith(d, polarity)?;
+        let snapshot = self.evaluate(d);
+        if !snapshot.is_available() {
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
+        }
+        let cha = snapshot.stats.get("CHA").copied().unwrap_or(10);
+        let charisma_mod = (cha - 10).div_euclid(2);
+        let extra_channel_feats = extra_channel_count(d);
+        let base_uses = (3i32.saturating_add(charisma_mod)).max(0) as u32;
+        let daily_uses = base_uses.saturating_add(extra_channel_feats.saturating_mul(2));
+        let dice_count = cleric_level.saturating_add(1) / 2;
+        let save_dc = 10i32
+            .saturating_add(i32::try_from(cleric_level / 2).unwrap_or(i32::MAX))
+            .saturating_add(charisma_mod);
+        let has_selective_channel = has_channel_feat(
+            d,
+            owned_features,
+            &[
+                "Selective Channeling",
+                "Selective Channel",
+                "selective_channeling",
+                "selective_channel",
+            ],
+        );
+        let has_quick_channel =
+            has_channel_feat(d, owned_features, &["Quick Channel", "quick_channel"]);
+        let max_selective_exclusions = if has_selective_channel {
+            usize::try_from(charisma_mod.max(0)).unwrap_or(0)
+        } else {
+            0
+        };
+        Ok(ChannelEnergyProfile {
+            cleric_level,
+            polarity,
+            charisma_mod,
+            extra_channel_feats,
+            daily_uses,
+            dice_count,
+            save_dc,
+            has_selective_channel,
+            max_selective_exclusions,
+            has_quick_channel,
+        })
+    }
+
+    /// Execute PF1 Positive/Negative Channel Energy through `MechanismIR` and `MechanismVm`,
+    /// enforcing faith/alignment gates, Selective Channeling exclusion limits (<= CHA mod),
+    /// and Quick Channel (Move action, 2 uses).
+    pub fn pf1_channel_energy_checked(
+        &self,
+        d: &CharacterDraft,
+        ledger: &EncounterLedger,
+        req: ChannelEnergyRequest<'_>,
+    ) -> EngineResult<ChannelEnergyOutcome> {
+        require_capable_channeler(d, ledger)?;
+        let profile =
+            self.pf1_channel_energy_profile_checked(d, req.polarity, req.owned_features)?;
+        let excluded_set = validate_channel_request(&profile, &req)?;
+        let spec = pf1_channel_energy_spec(&profile, req.intent, req.quick_channel);
+        let action_cost = spec.action_cost;
+        let uses_spent = if req.quick_channel { 2 } else { 1 };
+        let actor_id = ActorId::new("self");
+        let mut owned = req.owned_features.clone();
+        for (_, name) in &d.abilities {
+            owned.insert(name.trim().to_string());
+            owned.insert(name.trim().to_ascii_lowercase().replace(' ', "_"));
+        }
+        let step = MechanismVm::start(
+            ledger,
+            VmInvokeRequest {
+                actor: actor_id.clone(),
+                spec,
+                open_riders: req.open_riders.to_vec(),
+                owned_features: owned,
+                flex_catalog: Vec::new(),
+                params: InvocationParams {
+                    booleans: BTreeMap::from([("quick_channel".to_string(), req.quick_channel)]),
+                    ..InvocationParams::default()
+                },
+            },
+        )?;
+        let mut vm_outcome = match step {
+            VmStep::Complete(out) => *out,
+            VmStep::AwaitRoll {
+                request,
+                continuation,
+            } => {
+                let resumed = MechanismVm::resume(
+                    *continuation,
+                    RollAnswer::new(request.request_id, req.dice_rolls.to_vec()),
+                )?;
+                match resumed {
+                    VmStep::Complete(out) => *out,
+                    VmStep::AwaitRoll { request: extra, .. } => {
+                        return Err(EngineError::rule_failure(format!(
+                            "Unexpected extra roll prompt '{}' during Channel Energy",
+                            extra.request_id
+                        )));
+                    }
+                }
+            }
+        };
+        let dice_sum: i64 = req
+            .dice_rolls
+            .iter()
+            .fold(0i64, |acc, &die| acc.saturating_add(i64::from(die)));
+        let mut target_outcomes = Vec::with_capacity(req.targets.len());
+        for target in req.targets {
+            let outcome = resolve_channel_target(
+                &mut vm_outcome.ledger,
+                &profile,
+                &req,
+                &excluded_set,
+                dice_sum,
+                target,
+            )?;
+            target_outcomes.push(outcome);
+        }
+        let pool_key = PoolKey::new(actor_id, PoolId::new(CHANNEL_ENERGY_POOL_ID));
+        let (uses_remaining, uses_capacity) = vm_outcome
+            .ledger
+            .pools
+            .get(&pool_key)
+            .map(|p| (p.remaining(), p.capacity))
+            .unwrap_or((0, profile.daily_uses));
+        Ok(ChannelEnergyOutcome {
+            ledger: vm_outcome.ledger,
+            polarity: req.polarity,
+            intent: req.intent,
+            action_cost,
+            uses_spent,
+            uses_remaining,
+            uses_capacity,
+            dice_count: profile.dice_count,
+            dice_sum,
+            save_dc: profile.save_dc,
+            excluded_targets: excluded_set.into_iter().collect(),
+            target_outcomes,
+            triggered_riders: vm_outcome.triggered_riders,
+            events: vm_outcome.events,
+        })
+    }
+
+    /// Execute 3.5e Turn or Rebuke Undead bit-identically against `ClassPlay` and mirror
+    /// its daily turning pool spend onto `EncounterLedger` via `MechanismVm`.
+    pub fn turn_or_rebuke_undead_with_ledger_checked(
+        &self,
+        d: &CharacterDraft,
+        ledger: &EncounterLedger,
+        check: u32,
+        dice: [u32; 2],
+        rebuke: bool,
+    ) -> EngineResult<TurningLedgerOutcome> {
+        let snap = self.evaluate(d);
+        let max_uses = snap
+            .turning
+            .as_ref()
+            .map(|t| t.times_per_day.max(0) as u32)
+            .unwrap_or(0);
+        let spent_before = d.class_play.scene.resources.turning_spent;
+        let play = if rebuke {
+            self.rebuke_undead(d, check, dice, &[])
+        } else {
+            self.turn_undead(d, check, dice)
+        }
+        .map_err(EngineError::from_legacy)?;
+        let actor_id = ActorId::new("self");
+        let mut next_ledger = ledger.clone();
+        next_ledger.register_pool(
+            actor_id.clone(),
+            PoolId::new(TURN_UNDEAD_POOL_ID),
+            max_uses,
+            PoolResetCadence::Daily,
+        );
+        if let Some(p) = next_ledger.pools.get_mut(&PoolKey::new(
+            actor_id.clone(),
+            PoolId::new(TURN_UNDEAD_POOL_ID),
+        )) {
+            p.spent = spent_before.min(max_uses);
+        }
+        let spec = dnd35_turning_mechanism_spec(max_uses, rebuke);
+        let step = MechanismVm::start(
+            &next_ledger,
+            VmInvokeRequest {
+                actor: actor_id.clone(),
+                spec,
+                open_riders: Vec::new(),
+                owned_features: BTreeSet::new(),
+                flex_catalog: Vec::new(),
+                params: InvocationParams::default(),
+            },
+        )?;
+        if let VmStep::Complete(out) = step {
+            next_ledger = out.ledger;
+        }
+        let prior_count = d.class_play.scene.encounter.conditions.len();
+        for (idx, cond) in play
+            .state
+            .scene
+            .encounter
+            .conditions
+            .iter()
+            .skip(prior_count)
+            .enumerate()
+        {
+            if matches!(cond.name.as_str(), "turned" | "cowering") {
+                let rounds = cond.remaining_seconds.map(|secs| (secs / 6).max(1));
+                next_ledger
+                    .apply_condition(
+                        ActorId::new(&cond.target),
+                        format!("turning:{}:{idx}", next_ledger.clock.round),
+                        ConditionId::new(&cond.name),
+                        cond.source.clone(),
+                        rounds,
+                    )
+                    .map_err(|err| EngineError::rule_failure(err.to_string()))?;
+            }
+        }
+        let pool_key = PoolKey::new(actor_id, PoolId::new(TURN_UNDEAD_POOL_ID));
+        let (uses_remaining, uses_capacity) = next_ledger
+            .pools
+            .get(&pool_key)
+            .map(|p| (p.remaining(), p.capacity))
+            .unwrap_or((0, max_uses));
+        Ok(TurningLedgerOutcome {
+            play,
+            ledger: next_ledger,
+            uses_remaining,
+            uses_capacity,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pcgen_core::{
+        mechanisms::{HookTrigger, RiderPayload},
+        AdvancementFrame,
+    };
+
+    fn cleric_engine() -> Engine {
+        let mut pack = pcgen_core::CompiledRulePack::default();
+        let mut cleric = pcgen_core::domain::ClassDefinition::new("Cleric", "Cleric");
+        cleric.hit_die = "d8".into();
+        cleric.attack_progression = pcgen_core::AttackProgression::ThreeQuarter;
+        cleric.fortitude = pcgen_core::SaveProgression::Good;
+        cleric.reflex = pcgen_core::SaveProgression::Poor;
+        cleric.will = pcgen_core::SaveProgression::Good;
+        pack.classes.insert("Cleric".into(), cleric);
+        pack.progressions.insert(
+            "Cleric".into(),
+            pcgen_core::domain::ClassProgression {
+                base_attack_bonus: vec![0, 1, 2, 3, 3, 4],
+                fortitude: vec![2, 3, 3, 4, 4, 5],
+                reflex: vec![0, 0, 1, 1, 1, 2],
+                will: vec![2, 3, 3, 4, 4, 5],
+                hit_die: "d8".into(),
+                levels_per_feat: 2,
+                ..Default::default()
+            },
+        );
+        for dom in ["Good", "Sun", "Evil", "Death"] {
+            pack.domains.insert(
+                dom.into(),
+                pcgen_core::domain::DomainDefinition::new(dom, dom),
+            );
+        }
+        let mut pelor = pcgen_core::domain::DeityDefinition::new("Pelor", "Pelor");
+        pelor.alignment = Some("NG".into());
+        pelor.domains = vec!["Good".into(), "Sun".into()];
+        pack.deities.insert("Pelor".into(), pelor);
+        let mut nerull = pcgen_core::domain::DeityDefinition::new("Nerull", "Nerull");
+        nerull.alignment = Some("NE".into());
+        nerull.domains = vec!["Evil".into(), "Death".into()];
+        pack.deities.insert("Nerull".into(), nerull);
+        Engine::new(pack)
+    }
+
+    fn channel_cleric_draft(alignment: &str, level: u32, cha: i32) -> CharacterDraft {
+        let (deity, domains) = if alignment.eq_ignore_ascii_case("NE") {
+            ("Nerull", vec!["Evil".into(), "Death".into()])
+        } else {
+            ("Pelor", vec!["Good".into(), "Sun".into()])
+        };
+        let mut d = CharacterDraft {
+            alignment: alignment.into(),
+            deity: Some(deity.into()),
+            domains,
+            ..CharacterDraft::default()
+        };
+        for (stat, val) in [
+            ("STR", 12),
+            ("DEX", 10),
+            ("CON", 14),
+            ("INT", 10),
+            ("WIS", 16),
+            ("CHA", cha),
+        ] {
+            d.stats.insert(stat.into(), val);
+        }
+        for lvl in 1..=level {
+            d.advancement
+                .push(AdvancementFrame::single(lvl, "Cleric", lvl, 8, 0));
+        }
+        d
+    }
+
+    fn set_ledger_hp(ledger: &mut EncounterLedger, id: &str, current: i64, max: i64) {
+        let entry = ledger.conditions.entry(ActorId::new(id)).or_default();
+        entry.current_hp = current;
+        entry.max_hp = max;
+    }
+
+    fn channel_target(
+        id: &str,
+        body: TargetBody,
+        distance_feet: u32,
+        will_save_succeeded: Option<bool>,
+    ) -> ChannelEnergyTarget {
+        ChannelEnergyTarget {
+            actor_id: ActorId::new(id),
+            body,
+            distance_feet,
+            has_line_of_effect: true,
+            same_plane: true,
+            will_save_succeeded,
+            defense: None,
+        }
+    }
+
+    fn good_channel_cleric() -> CharacterDraft {
+        let mut cleric = channel_cleric_draft("NG", 5, 16);
+        cleric
+            .abilities
+            .push(("FEAT".into(), "Selective Channeling".into()));
+        cleric
+            .abilities
+            .push(("FEAT".into(), "Quick Channel".into()));
+        cleric
+            .abilities
+            .push(("FEAT".into(), "Extra Channel".into()));
+        cleric
+    }
+
+    #[test]
+    fn pf1_channel_energy_positive_heal_and_selective_channel_cap() {
+        let engine = cleric_engine();
+        let good_cleric = good_channel_cleric();
+        let owned = BTreeSet::from(["purifying_channel_rider".to_string()]);
+        let profile = match engine.pf1_channel_energy_profile_checked(
+            &good_cleric,
+            ChannelPolarity::Positive,
+            &owned,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("profile failed: {err}"),
+        };
+        // 3 + CHA(+3) + Extra Channel(+2) = 8 uses; L5 -> 3d6; DC 10 + 2 + 3 = 15; Selective cap 3.
+        assert_eq!(profile.daily_uses, 8);
+        assert_eq!(profile.dice_count, 3);
+        assert_eq!(profile.save_dc, 15);
+        assert!(profile.has_selective_channel);
+        assert_eq!(profile.max_selective_exclusions, 3);
+        assert!(profile.has_quick_channel);
+
+        let mut ledger = EncounterLedger::new();
+        set_ledger_hp(&mut ledger, "ally_near", 10, 40);
+        set_ledger_hp(&mut ledger, "bandit_excluded", 10, 40);
+        set_ledger_hp(&mut ledger, "ally_far", 10, 40);
+        set_ledger_hp(&mut ledger, "skeleton_1", 30, 30);
+        let heal_targets = vec![
+            channel_target("ally_near", TargetBody::Living, 20, None),
+            channel_target("bandit_excluded", TargetBody::Living, 15, None),
+            channel_target("ally_far", TargetBody::Living, 35, None),
+            channel_target("skeleton_1", TargetBody::Undead, 10, None),
+        ];
+
+        // 1. Standard Positive Heal Living with Selective Channeling excluding enemy bandit.
+        let healed = match engine.pf1_channel_energy_checked(
+            &good_cleric,
+            &ledger,
+            ChannelEnergyRequest {
+                polarity: ChannelPolarity::Positive,
+                intent: ChannelIntent::Heal,
+                quick_channel: false,
+                dice_rolls: &[4, 5, 6],
+                targets: &heal_targets,
+                excluded_targets: &[ActorId::new("bandit_excluded")],
+                open_riders: &[],
+                owned_features: &owned,
+            },
+        ) {
+            Ok(o) => o,
+            Err(err) => panic!("positive heal failed: {err}"),
+        };
+        assert_eq!(healed.action_cost, ActionEconomyCost::Standard);
+        assert_eq!(healed.uses_spent, 1);
+        assert_eq!(healed.uses_remaining, 7);
+        assert_eq!(healed.dice_sum, 15);
+        assert_eq!(
+            healed
+                .ledger
+                .conditions
+                .get(&ActorId::new("ally_near"))
+                .map(|s| s.current_hp),
+            Some(25)
+        );
+        assert_eq!(
+            healed
+                .ledger
+                .conditions
+                .get(&ActorId::new("bandit_excluded"))
+                .map(|s| s.current_hp),
+            Some(10)
+        );
+        assert_eq!(
+            healed.target_outcomes[1].disposition,
+            ChannelTargetDisposition::ExcludedBySelectiveChannel
+        );
+        assert_eq!(
+            healed.target_outcomes[2].disposition,
+            ChannelTargetDisposition::OutOfRangeOrBlocked
+        );
+        assert_eq!(
+            healed.target_outcomes[3].disposition,
+            ChannelTargetDisposition::UnaffectedBodyType
+        );
+
+        // 2. Exceeding Selective Channeling cap (> CHA mod 3) is rejected atomically;
+        // excluding "self" is free per PF1 CRB p.40 and does not consume a Selective slot.
+        let too_many_excluded = [
+            ActorId::new("e1"),
+            ActorId::new("e2"),
+            ActorId::new("e3"),
+            ActorId::new("e4"),
+        ];
+        assert!(engine
+            .pf1_channel_energy_checked(
+                &good_cleric,
+                &healed.ledger,
+                ChannelEnergyRequest {
+                    polarity: ChannelPolarity::Positive,
+                    intent: ChannelIntent::Heal,
+                    quick_channel: false,
+                    dice_rolls: &[3, 3, 3],
+                    targets: &[],
+                    excluded_targets: &too_many_excluded,
+                    open_riders: &[],
+                    owned_features: &owned,
+                },
+            )
+            .is_err());
+
+        let self_plus_three = [
+            ActorId::new("self"),
+            ActorId::new("e1"),
+            ActorId::new("e2"),
+            ActorId::new("e3"),
+        ];
+        let with_self_excl = match engine.pf1_channel_energy_checked(
+            &good_cleric,
+            &healed.ledger,
+            ChannelEnergyRequest {
+                polarity: ChannelPolarity::Positive,
+                intent: ChannelIntent::Heal,
+                quick_channel: false,
+                dice_rolls: &[3, 3, 3],
+                targets: &[],
+                excluded_targets: &self_plus_three,
+                open_riders: &[],
+                owned_features: &owned,
+            },
+        ) {
+            Ok(o) => o,
+            Err(err) => panic!("free self exclusion failed: {err}"),
+        };
+        assert_eq!(with_self_excl.uses_remaining, 6);
+
+        // 3. Incapacitated (stunned) Cleric cannot Channel Energy.
+        let mut stunned_ledger = with_self_excl.ledger;
+        assert!(stunned_ledger
+            .apply_condition(
+                ActorId::new("self"),
+                "stun_1".to_string(),
+                ConditionId::new("stunned"),
+                "Test".to_string(),
+                Some(1),
+            )
+            .is_ok());
+        assert!(engine
+            .pf1_channel_energy_checked(
+                &good_cleric,
+                &stunned_ledger,
+                ChannelEnergyRequest {
+                    polarity: ChannelPolarity::Positive,
+                    intent: ChannelIntent::Heal,
+                    quick_channel: false,
+                    dice_rolls: &[3, 3, 3],
+                    targets: &[],
+                    excluded_targets: &[],
+                    open_riders: &[],
+                    owned_features: &owned,
+                },
+            )
+            .is_err());
+    }
+
+    #[test]
+    fn pf1_channel_energy_quick_channel_move_action_two_uses_and_open_rider() {
+        let engine = cleric_engine();
+        let good_cleric = good_channel_cleric();
+        let owned = BTreeSet::from(["purifying_channel_rider".to_string()]);
+        let mut ledger = EncounterLedger::new();
+        set_ledger_hp(&mut ledger, "skeleton_1", 30, 30);
+        set_ledger_hp(&mut ledger, "skeleton_2", 20, 20);
+        set_ledger_hp(&mut ledger, "ally_near", 25, 40);
+
+        let channel_rider = RiderHookSpec {
+            rider_id: "channel_bless_temp_hp".to_string(),
+            label: "Blessed Channel Temp HP".to_string(),
+            trigger: HookTrigger::InvokeHook {
+                hook_tag: HookTag::new(CHANNEL_ENERGY_HOOK_TAG),
+            },
+            required_features: vec!["purifying_channel_rider".to_string()],
+            payload: RiderPayload::GrantTempHp {
+                pool_name: "channel_ward".to_string(),
+                amount: 5,
+            },
+        };
+        let harm_targets = vec![
+            channel_target("skeleton_1", TargetBody::Undead, 15, Some(false)),
+            channel_target("skeleton_2", TargetBody::Undead, 20, Some(true)),
+            channel_target("ally_near", TargetBody::Living, 10, None),
+        ];
+        let quick = match engine.pf1_channel_energy_checked(
+            &good_cleric,
+            &ledger,
+            ChannelEnergyRequest {
+                polarity: ChannelPolarity::Positive,
+                intent: ChannelIntent::Harm,
+                quick_channel: true,
+                dice_rolls: &[5, 4, 3],
+                targets: &harm_targets,
+                excluded_targets: &[],
+                open_riders: &[channel_rider],
+                owned_features: &owned,
+            },
+        ) {
+            Ok(o) => o,
+            Err(err) => panic!("quick channel harm failed: {err}"),
+        };
+        assert_eq!(quick.action_cost, ActionEconomyCost::Move);
+        assert_eq!(quick.uses_spent, 2);
+        assert_eq!(quick.uses_remaining, 6);
+        assert_eq!(quick.dice_sum, 12);
+        // Skeleton 1 failed Will save -> 12 damage (30 -> 18); Skeleton 2 saved -> 6 damage (20 -> 14).
+        assert_eq!(
+            quick
+                .ledger
+                .conditions
+                .get(&ActorId::new("skeleton_1"))
+                .map(|s| s.current_hp),
+            Some(18)
+        );
+        assert_eq!(
+            quick
+                .ledger
+                .conditions
+                .get(&ActorId::new("skeleton_2"))
+                .map(|s| s.current_hp),
+            Some(14)
+        );
+        assert_eq!(
+            quick.triggered_riders,
+            vec!["channel_bless_temp_hp".to_string()]
+        );
+
+        // Quick Channel fails when only 1 use remains in pool.
+        let mut low_ledger = quick.ledger.clone();
+        if let Some(pool) = low_ledger.pools.get_mut(&PoolKey::new(
+            ActorId::new("self"),
+            PoolId::new(CHANNEL_ENERGY_POOL_ID),
+        )) {
+            pool.spent = 7; // 1 remaining
+        }
+        assert!(engine
+            .pf1_channel_energy_checked(
+                &good_cleric,
+                &low_ledger,
+                ChannelEnergyRequest {
+                    polarity: ChannelPolarity::Positive,
+                    intent: ChannelIntent::Heal,
+                    quick_channel: true,
+                    dice_rolls: &[3, 3, 3],
+                    targets: &[],
+                    excluded_targets: &[],
+                    open_riders: &[],
+                    owned_features: &owned,
+                },
+            )
+            .is_err());
+    }
+
+    #[test]
+    fn pf1_channel_energy_negative_polarity_and_missing_feat_rejection() {
+        let engine = cleric_engine();
+        let evil_cleric = channel_cleric_draft("NE", 3, 14);
+        let empty_features = BTreeSet::new();
+        let base_ledger = EncounterLedger::new();
+        assert!(engine
+            .pf1_channel_energy_checked(
+                &evil_cleric,
+                &base_ledger,
+                ChannelEnergyRequest {
+                    polarity: ChannelPolarity::Negative,
+                    intent: ChannelIntent::Harm,
+                    quick_channel: true,
+                    dice_rolls: &[4, 4],
+                    targets: &[],
+                    excluded_targets: &[],
+                    open_riders: &[],
+                    owned_features: &empty_features,
+                },
+            )
+            .is_err());
+        assert!(engine
+            .pf1_channel_energy_checked(
+                &evil_cleric,
+                &base_ledger,
+                ChannelEnergyRequest {
+                    polarity: ChannelPolarity::Negative,
+                    intent: ChannelIntent::Harm,
+                    quick_channel: false,
+                    dice_rolls: &[4, 4],
+                    targets: &[],
+                    excluded_targets: &[ActorId::new("ally_near")],
+                    open_riders: &[],
+                    owned_features: &empty_features,
+                },
+            )
+            .is_err());
+        let mut neg_ledger = EncounterLedger::new();
+        set_ledger_hp(&mut neg_ledger, "hero", 30, 30);
+        set_ledger_hp(&mut neg_ledger, "ghoul", 10, 30);
+        let neg_targets = vec![
+            ChannelEnergyTarget {
+                actor_id: ActorId::new("hero"),
+                body: TargetBody::Living,
+                distance_feet: 15,
+                has_line_of_effect: true,
+                same_plane: true,
+                will_save_succeeded: Some(false),
+                defense: None,
+            },
+            ChannelEnergyTarget {
+                actor_id: ActorId::new("ghoul"),
+                body: TargetBody::Undead,
+                distance_feet: 15,
+                has_line_of_effect: true,
+                same_plane: true,
+                will_save_succeeded: None,
+                defense: None,
+            },
+        ];
+        let neg_harm = match engine.pf1_channel_energy_checked(
+            &evil_cleric,
+            &neg_ledger,
+            ChannelEnergyRequest {
+                polarity: ChannelPolarity::Negative,
+                intent: ChannelIntent::Harm,
+                quick_channel: false,
+                dice_rolls: &[5, 6],
+                targets: &neg_targets,
+                excluded_targets: &[],
+                open_riders: &[],
+                owned_features: &empty_features,
+            },
+        ) {
+            Ok(o) => o,
+            Err(err) => panic!("negative harm failed: {err}"),
+        };
+        assert_eq!(neg_harm.uses_capacity, 5);
+        assert_eq!(neg_harm.uses_remaining, 4);
+        assert_eq!(
+            neg_harm
+                .ledger
+                .conditions
+                .get(&ActorId::new("hero"))
+                .map(|s| s.current_hp),
+            Some(19)
+        );
+        assert_eq!(
+            neg_harm
+                .ledger
+                .conditions
+                .get(&ActorId::new("ghoul"))
+                .map(|s| s.current_hp),
+            Some(10)
+        );
+        let neg_heal = match engine.pf1_channel_energy_checked(
+            &evil_cleric,
+            &neg_harm.ledger,
+            ChannelEnergyRequest {
+                polarity: ChannelPolarity::Negative,
+                intent: ChannelIntent::Heal,
+                quick_channel: false,
+                dice_rolls: &[6, 4],
+                targets: &neg_targets,
+                excluded_targets: &[],
+                open_riders: &[],
+                owned_features: &empty_features,
+            },
+        ) {
+            Ok(o) => o,
+            Err(err) => panic!("negative heal undead failed: {err}"),
+        };
+        assert_eq!(neg_heal.uses_remaining, 3);
+        assert_eq!(
+            neg_heal
+                .ledger
+                .conditions
+                .get(&ActorId::new("ghoul"))
+                .map(|s| s.current_hp),
+            Some(20)
+        );
+        assert_eq!(
+            neg_heal
+                .ledger
+                .conditions
+                .get(&ActorId::new("hero"))
+                .map(|s| s.current_hp),
+            Some(19)
+        );
+    }
+
+    #[test]
+    fn dnd35_turning_ledger_parity_preserves_classic_turn_undead() {
+        let engine = Engine::new(pcgen_test_support::official_pack().clone());
+        let mut d = channel_cleric_draft("NG", 4, 14);
+        d.race_id = "Human".into();
+        d.deity = None;
+        d.domains.clear();
+        d.class_play.scene.actors.insert(
+            "self".into(),
+            SceneActor {
+                body: TargetBody::Living,
+                creature_type: "Humanoid".into(),
+                dead: false,
+                allied: true,
+                willing: true,
+                unconscious: false,
+                x: 0,
+                y: 0,
+                space: 1,
+                touch_reach_feet: 5,
+                path: TargetPath::Clear,
+            },
+        );
+        d.class_play.scene.actors.insert(
+            "zombie".into(),
+            SceneActor {
+                body: TargetBody::Undead,
+                creature_type: "Undead".into(),
+                dead: false,
+                allied: false,
+                willing: false,
+                unconscious: false,
+                x: 4,
+                y: 0,
+                space: 1,
+                touch_reach_feet: 5,
+                path: TargetPath::Clear,
+            },
+        );
+        d.class_play.scene.encounter.combat.insert(
+            "zombie".into(),
+            CombatFacts {
+                fear_immune: true,
+                touch_ac: 10,
+                hit_dice: 3,
+                intelligence: 0,
+                sense_motive: 0,
+                base_attack_bonus: 1,
+            },
+        );
+        d.class_play
+            .divine
+            .necromancy
+            .actors
+            .insert("zombie".into(), AfflictedActor::default());
+
+        let ledger = EncounterLedger::new();
+        let turned = match engine.turn_or_rebuke_undead_with_ledger_checked(
+            &d,
+            &ledger,
+            18,
+            [5, 5],
+            false,
+        ) {
+            Ok(o) => o,
+            Err(err) => panic!("3.5e bridged turn undead failed: {err}"),
+        };
+        assert_eq!(turned.play.state.scene.resources.turning_spent, 1);
+        assert!(turned
+            .play
+            .state
+            .scene
+            .encounter
+            .conditions
+            .iter()
+            .any(|c| c.target == "zombie" && c.name == "turned"));
+        // Cleric with CHA 14 (+2) -> 5 uses/day -> 4 remaining in EncounterLedger.
+        assert_eq!(turned.uses_capacity, 5);
+        assert_eq!(turned.uses_remaining, 4);
+        assert_eq!(
+            turned
+                .ledger
+                .pools
+                .get(&PoolKey::new(
+                    ActorId::new("self"),
+                    PoolId::new(TURN_UNDEAD_POOL_ID),
+                ))
+                .map(|p| p.remaining()),
+            Some(4)
+        );
+        assert!(!turned.ledger.conditions.contains_key(&ActorId::new("self")));
+        assert!(turned
+            .ledger
+            .has_effective_condition(&ActorId::new("zombie"), &ConditionId::new("turned")));
     }
 }

@@ -1,6 +1,10 @@
 //! Native core Bard rules; requests contain rule facts, not imported tag syntax.
+#[path = "concurrency_performance.rs"]
+pub mod concurrency_performance;
 #[path = "performance.rs"]
 pub(crate) mod performance;
+#[path = "skald_rage.rs"]
+pub mod skald_rage;
 
 use crate::bard::performance::{
     advance_concentration_round_checked, check_deafness_activation_checked,

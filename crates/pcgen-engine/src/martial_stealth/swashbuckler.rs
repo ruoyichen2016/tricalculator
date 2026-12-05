@@ -1,6 +1,306 @@
-//! Complete Warrior pp.11-12: native base-class defensive and critical features.
-use crate::CharacterDraft;
+//! Complete Warrior pp.11-12: native base-class defensive and critical features,
+//! plus PF1 Flying Blade Swashbuckler multi-modal thrown Dagger and off-turn
+//! *Opportune Parry and Riposte* via `wield_eval` + 4-hook `RollPipelineState`.
+use crate::mechanism_vm::{
+    ConcealmentGateConfig, InvocationParams, MechanismVm, PostRollEvent, PostRollInterruptConfig,
+    PreRollPoolConfig, RollAnswer, RollOutcome, RollPipelineConfig, RollPipelineState, RollStep,
+    VmInvokeRequest, VmStep,
+};
+use crate::{CharacterDraft, EngineError, EngineResult};
+use pcgen_core::encounter_ledger::{EncounterLedger, PoolKey};
+use pcgen_core::mechanisms::{
+    ActionEconomyCost, ActorId, MechanismAtom, MechanismSpec, PoolId, PoolKind, PoolResetCadence,
+    PoolSpec,
+};
+use pcgen_core::weapon_modes::{AttackDelivery, CreatureSize, WeaponSpec, WieldTopology};
 pub(crate) use pcgen_engine_core::play_queries::swashbuckler::lightly_equipped;
+use pcgen_engine_core::wield_eval::{
+    evaluate_weapon_modes, query_off_turn_melee_reaction, OffTurnReactionEvaluation,
+    OffTurnReactionQuery, ThrownActionEconomy, WeaponEvalContext,
+};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
+
+pub const POOL_SWASHBUCKLER_PANACHE: &str = "panache";
+
+/// Input request for evaluating a PF1 Flying Blade Swashbuckler thrown attack
+/// on a multi-modal [`WeaponSpec`] without cloning or mutating blueprints.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FlyingBladeThrowRequest {
+    pub swashbuckler: ActorId,
+    pub weapon: WeaponSpec,
+    pub eval_ctx: WeaponEvalContext,
+    pub swashbuckler_level: u32,
+    pub distance_feet: u32,
+    pub current_panache: u32,
+    pub has_backup_weapon_in_hand: bool,
+}
+
+/// Complete multi-modal evaluation of a Flying Blade Swashbuckler thrown attack
+/// and immediate off-turn *Opportune Parry* readiness on the exact same [`WeaponSpec`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FlyingBladeThrowEvaluation {
+    pub attack_ability: String,
+    pub attack_ability_mod: i32,
+    pub damage_ability: String,
+    pub damage_ability_mod: i32,
+    pub precise_strike_bonus: i32,
+    pub thrown_economy: ThrownActionEconomy,
+    pub off_turn_parry_readiness: OffTurnReactionEvaluation,
+}
+
+/// Evaluate a Flying Blade Swashbuckler thrown weapon profile (e.g. Dagger with
+/// *Returning* vs *Blinkback Belt*, even when multiclassed with Unchained Rogue
+/// *Finesse Training* so DEX-to-damage does NOT leak onto `AttackDelivery::Thrown`).
+pub fn evaluate_flying_blade_throw(
+    req: &FlyingBladeThrowRequest,
+) -> EngineResult<FlyingBladeThrowEvaluation> {
+    let eval = evaluate_weapon_modes(&req.weapon, &req.eval_ctx);
+    let thrown = eval.thrown().ok_or_else(|| {
+        EngineError::rule_failure(format!(
+            "Weapon '{}' does not expose a Thrown usage mode",
+            req.weapon.name
+        ))
+    })?;
+    let economy = thrown.thrown_economy.ok_or_else(|| {
+        EngineError::rule_failure("Thrown usage mode missing action economy metadata")
+    })?;
+    let precise_strike_bonus =
+        if req.swashbuckler_level >= 3 && req.current_panache >= 1 && req.distance_feet <= 30 {
+            i32::try_from(req.swashbuckler_level).unwrap_or(i32::MAX)
+        } else {
+            0
+        };
+    let off_turn_parry_readiness = query_off_turn_melee_reaction(
+        &req.weapon,
+        OffTurnReactionQuery {
+            last_attack_delivery: Some(AttackDelivery::Thrown),
+            last_thrown_post_state: Some(economy.post_throw_state),
+            has_backup_weapon_in_hand: req.has_backup_weapon_in_hand,
+            active_topology: WieldTopology::OneHanded,
+        },
+    );
+    Ok(FlyingBladeThrowEvaluation {
+        attack_ability: thrown.attack_ability.clone(),
+        attack_ability_mod: thrown.attack_ability_mod,
+        damage_ability: thrown.damage_ability.clone(),
+        damage_ability_mod: thrown.damage_ability_bonus,
+        precise_strike_bonus,
+        thrown_economy: economy,
+        off_turn_parry_readiness,
+    })
+}
+
+/// Request to execute off-turn Swashbuckler *Opportune Parry and Riposte* against an
+/// incoming melee attack using a multi-modal [`WeaponSpec`] with zero blueprint/state swap.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpportuneParryRequest {
+    pub defender: ActorId,
+    pub weapon: WeaponSpec,
+    pub reaction_query: OffTurnReactionQuery,
+    pub defender_size: CreatureSize,
+    pub attacker_size: CreatureSize,
+    pub parry_attack_bonus: i32,
+    pub incoming_attack_label: String,
+    pub incoming_attack_bonus: i32,
+    pub defender_ac: i32,
+    pub remaining_aoos: u32,
+    pub defender_has_immediate_action: bool,
+    #[serde(default)]
+    pub incoming_pre_roll: PreRollPoolConfig,
+    pub incoming_concealment: Option<ConcealmentGateConfig>,
+}
+
+/// Deterministic outcome of an off-turn *Opportune Parry and Riposte* reaction.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpportuneParryResolution {
+    pub reaction_eval: OffTurnReactionEvaluation,
+    pub size_diff_penalty: i32,
+    pub panache_spent: u32,
+    pub remaining_panache: u32,
+    pub aoo_spent: bool,
+    pub parried: bool,
+    pub riposte_permitted: bool,
+    pub roll_outcome: RollOutcome,
+}
+
+/// Resolve off-turn *Opportune Parry and Riposte* directly via `wield_eval::query_off_turn_melee_reaction`,
+/// `EncounterLedger` Panache pool (`MechanismVm`), and the canonical 4-hook `RollPipelineState`.
+pub fn resolve_opportune_parry_and_riposte(
+    ledger: &mut EncounterLedger,
+    req: &OpportuneParryRequest,
+    incoming_d20_rolls: Vec<u32>,
+    parry_d20_roll: Option<u32>,
+    concealment_d100_roll: Option<u32>,
+) -> EngineResult<OpportuneParryResolution> {
+    let reaction_eval = query_off_turn_melee_reaction(&req.weapon, req.reaction_query);
+    if !reaction_eval.can_parry_or_react_melee {
+        return Err(EngineError::rule_failure(format!(
+            "Opportune Parry unavailable with '{}': {:?}",
+            req.weapon.name, reaction_eval.denied_reason
+        )));
+    }
+    if req.remaining_aoos == 0 {
+        return Err(EngineError::rule_failure(
+            "Opportune Parry requires at least one remaining Attack of Opportunity",
+        ));
+    }
+
+    // Spend 1 Panache through MechanismVm (validates pool existence & remaining charges).
+    let pool_key = PoolKey::new(req.defender.clone(), PoolId::new(POOL_SWASHBUCKLER_PANACHE));
+    let current_cap = ledger
+        .pools
+        .get(&pool_key)
+        .map_or(0, |state| state.capacity);
+    if current_cap == 0 {
+        return Err(EngineError::rule_failure(
+            "Defender has no registered Panache pool for Opportune Parry",
+        ));
+    }
+    let mut parry_spec = MechanismSpec::new(
+        "swashbuckler_opportune_parry",
+        "Opportune Parry and Riposte",
+        ActionEconomyCost::NonAction,
+    );
+    parry_spec.atoms.push(MechanismAtom::Pool(PoolSpec {
+        pool_id: PoolId::new(POOL_SWASHBUCKLER_PANACHE),
+        max_charges: current_cap,
+        spend_cost: 1,
+        cadence: PoolResetCadence::Daily,
+        kind: PoolKind::DiscreteUses,
+        clamp_to_remaining: false,
+    }));
+    let vm_step = MechanismVm::start(
+        ledger,
+        VmInvokeRequest {
+            actor: req.defender.clone(),
+            spec: parry_spec,
+            open_riders: Vec::new(),
+            owned_features: BTreeSet::new(),
+            flex_catalog: Vec::new(),
+            params: InvocationParams::default(),
+        },
+    )?;
+    let staged_ledger = match vm_step {
+        VmStep::Complete(out) => out.ledger,
+        VmStep::AwaitRoll { .. } => {
+            return Err(EngineError::rule_failure(
+                "Panache pool deduction must complete immediately",
+            ))
+        }
+    };
+
+    let size_diff_penalty = req
+        .attacker_size
+        .step_index()
+        .saturating_sub(req.defender_size.step_index())
+        .max(0)
+        .saturating_mul(2);
+    let parry_interrupt = PostRollInterruptConfig::opportune_parry_from_weapon(
+        &req.weapon,
+        req.parry_attack_bonus,
+        size_diff_penalty,
+        true,
+    );
+    let mut pipe = RollPipelineState::new(RollPipelineConfig {
+        label: req.incoming_attack_label.clone(),
+        delivery: AttackDelivery::Melee,
+        base_modifier: req.incoming_attack_bonus,
+        target_dc: Some(req.defender_ac),
+        crit_profile: None,
+        stack_crit_doublers: false,
+        pre_roll: req.incoming_pre_roll.clone(),
+        concealment: req.incoming_concealment,
+        post_roll_interrupts: vec![parry_interrupt],
+    });
+
+    let mut step = pipe.step(None)?;
+    let mut used_primary = false;
+    let mut used_parry = false;
+    let mut used_concealment = false;
+
+    let roll_outcome = loop {
+        match step {
+            RollStep::Resolved(outcome) => break outcome,
+            RollStep::AwaitRoll(roll_req) => {
+                let dice = match &roll_req.purpose {
+                    crate::mechanism_vm::RollPurpose::ConcealmentMissChance { .. } => {
+                        if used_concealment {
+                            return Err(EngineError::invalid_input(
+                                "Unexpected second concealment roll request",
+                            ));
+                        }
+                        used_concealment = true;
+                        let die = concealment_d100_roll.ok_or_else(|| {
+                            EngineError::invalid_input(
+                                "Supply concealment d100 roll for incoming attack",
+                            )
+                        })?;
+                        vec![die]
+                    }
+                    crate::mechanism_vm::RollPurpose::PreRollD20Pool { .. } => {
+                        if used_primary {
+                            return Err(EngineError::invalid_input(
+                                "Primary attack d20 pool already consumed",
+                            ));
+                        }
+                        used_primary = true;
+                        incoming_d20_rolls.clone()
+                    }
+                    crate::mechanism_vm::RollPurpose::OpportuneParryOpposed { .. } => {
+                        if used_parry {
+                            return Err(EngineError::invalid_input(
+                                "Parry opposed d20 roll already consumed",
+                            ));
+                        }
+                        used_parry = true;
+                        let die = parry_d20_roll.ok_or_else(|| {
+                            EngineError::invalid_input(
+                                "Supply defender's Opportune Parry opposed d20 roll",
+                            )
+                        })?;
+                        vec![die]
+                    }
+                    other => {
+                        return Err(EngineError::rule_failure(format!(
+                            "Unexpected roll request in Opportune Parry pipeline: {other:?}"
+                        )));
+                    }
+                };
+                step = pipe.step(Some(RollAnswer::new(roll_req.request_id, dice)))?;
+            }
+        }
+    };
+
+    *ledger = staged_ledger;
+    let remaining_panache = ledger.pools.get(&pool_key).map_or(0, |p| p.remaining());
+    let parried = roll_outcome
+        .post_roll_events
+        .iter()
+        .any(|evt| matches!(evt, PostRollEvent::Parried { .. }));
+    let riposte_available = roll_outcome.post_roll_events.iter().any(|evt| {
+        matches!(
+            evt,
+            PostRollEvent::Parried {
+                riposte_available: true,
+                ..
+            }
+        )
+    });
+    let riposte_permitted =
+        riposte_available && remaining_panache >= 1 && req.defender_has_immediate_action;
+
+    Ok(OpportuneParryResolution {
+        reaction_eval,
+        size_diff_penalty,
+        panache_spent: 1,
+        remaining_panache,
+        aoo_spent: true,
+        parried,
+        riposte_permitted,
+        roll_outcome,
+    })
+}
 
 pub(crate) fn insightful_strike(
     d: &CharacterDraft,
@@ -950,5 +1250,253 @@ impl crate::Engine {
     ) -> Result<crate::class_play::PlayResult, String> {
         let bonus = self.swashbuckler_dodge_bonus(d, attacker, melee, denied_dexterity)?;
         crate::feature_resolution::finish(d.class_play.clone(),true,vec![format!("Swashbuckler Dodge against {attacker}: +{bonus} dodge AC for this attack; melee {melee}, attack-specific Dexterity denial {denied_dexterity}. Applies to qualifying melee touch attacks as well. Add once to the corresponding AC; this is not a global AC increase or an attack-roll resolution. Other dodge sources stack independently.")])
+    }
+
+    /// Evaluate a PF1 Flying Blade Swashbuckler thrown attack and off-turn *Opportune Parry*
+    /// readiness directly from a multi-modal [`WeaponSpec`] with zero blueprint mutation.
+    pub fn evaluate_flying_blade_throw(
+        &self,
+        req: &FlyingBladeThrowRequest,
+    ) -> EngineResult<FlyingBladeThrowEvaluation> {
+        evaluate_flying_blade_throw(req)
+    }
+
+    /// Execute PF1 Swashbuckler off-turn *Opportune Parry and Riposte* via `wield_eval`,
+    /// `EncounterLedger` Panache pool, and the 4-hook `RollPipelineState`.
+    pub fn resolve_opportune_parry_and_riposte(
+        &self,
+        ledger: &mut EncounterLedger,
+        req: &OpportuneParryRequest,
+        incoming_d20_rolls: Vec<u32>,
+        parry_d20_roll: Option<u32>,
+        concealment_d100_roll: Option<u32>,
+    ) -> EngineResult<OpportuneParryResolution> {
+        resolve_opportune_parry_and_riposte(
+            ledger,
+            req,
+            incoming_d20_rolls,
+            parry_d20_roll,
+            concealment_d100_roll,
+        )
+    }
+}
+
+#[cfg(test)]
+mod flying_blade_parry_tests {
+    use super::*;
+    use pcgen_core::abstract_values::{CritProfile, D20Mult, DiceTerm};
+    use pcgen_core::weapon_modes::{DrawAction, PostThrowState, WeaponUsageMode};
+    use pcgen_engine_core::wield_eval::{
+        try_switch_grip, OffTurnReactionDenied, WieldTopologyState, WieldTransitionError,
+    };
+    use std::collections::BTreeMap;
+
+    fn multi_modal_dagger(post_throw_state: PostThrowState) -> WeaponSpec {
+        WeaponSpec {
+            id: "dagger".to_string(),
+            name: "Dagger".to_string(),
+            base_damage: DiceTerm::dice_only(1, 4),
+            base_size: CreatureSize::Medium,
+            crit_profile: CritProfile::new(2, 0, 0),
+            crit_multiplier: D20Mult::DOUBLE,
+            is_light: true,
+            is_finesseable: true,
+            damage_types: vec!["piercing".to_string(), "slashing".to_string()],
+            modes: vec![
+                WeaponUsageMode::MeleeOneHanded,
+                WeaponUsageMode::MeleeTwoHanded {
+                    two_hand_power_eligible: false,
+                },
+                WeaponUsageMode::Thrown {
+                    range_increment: 10,
+                    draw_action: DrawAction::MoveUnlessQuickDraw,
+                    post_throw_state,
+                },
+            ],
+        }
+    }
+
+    #[test]
+    fn flying_blade_blinkback_dagger_throws_without_finesse_leak_and_parries_off_turn_zero_swap() {
+        let swash = ActorId::new("flying_blade_swashbuckler");
+        let dagger = multi_modal_dagger(PostThrowState::ImmediateReturn);
+        let original_dagger = dagger.clone();
+
+        // Multiclassed Flying Blade Swashbuckler 5 / Unchained Rogue 3 with Finesse Training (Dagger):
+        // STR +1, DEX +5. Thrown Dagger must NOT leak Rogue Finesse Training DEX-to-damage!
+        let eval_ctx = WeaponEvalContext {
+            ability_mods: BTreeMap::from([("STR".to_string(), 1), ("DEX".to_string(), 5)]),
+            has_weapon_finesse: true,
+            has_quick_draw: true,
+            stat_replacements: vec![crate::rogue::finesse_training_rule("dagger")],
+            ..WeaponEvalContext::default()
+        };
+
+        let throw_eval = match evaluate_flying_blade_throw(&FlyingBladeThrowRequest {
+            swashbuckler: swash.clone(),
+            weapon: dagger.clone(),
+            eval_ctx,
+            swashbuckler_level: 5,
+            distance_feet: 20,
+            current_panache: 3,
+            has_backup_weapon_in_hand: false,
+        }) {
+            Ok(v) => v,
+            Err(err) => panic!("flying blade throw eval failed: {err}"),
+        };
+
+        // Thrown delivery: DEX +5 attack, STR +1 damage (ZERO DEX-to-damage leak!), +5 Precise Strike!
+        assert_eq!(throw_eval.attack_ability, "DEX");
+        assert_eq!(throw_eval.attack_ability_mod, 5);
+        assert_eq!(throw_eval.damage_ability, "STR");
+        assert_eq!(throw_eval.damage_ability_mod, 1);
+        assert_eq!(throw_eval.precise_strike_bonus, 5);
+        // Blinkback Belt ImmediateReturn: ready for iteratives AND immediately in hand off-turn!
+        assert!(throw_eval.thrown_economy.same_weapon_ready_for_iteratives);
+        assert!(throw_eval.thrown_economy.weapon_in_hand_after_throw);
+        assert!(throw_eval.off_turn_parry_readiness.can_parry_or_react_melee);
+        assert!(!throw_eval.off_turn_parry_readiness.required_state_swap);
+
+        // Immediately off-turn, a Large Ogre attacks in melee (+12 vs AC 20, rolls 14 -> total 26 hits).
+        // Swashbuckler executes Opportune Parry & Riposte via MeleeOneHanded query (ZERO blueprint swap!).
+        let mut ledger = EncounterLedger::new();
+        ledger.register_pool(
+            swash.clone(),
+            PoolId::new(POOL_SWASHBUCKLER_PANACHE),
+            3,
+            PoolResetCadence::Daily,
+        );
+        let parry_req = OpportuneParryRequest {
+            defender: swash,
+            weapon: dagger.clone(),
+            reaction_query: OffTurnReactionQuery {
+                last_attack_delivery: Some(AttackDelivery::Thrown),
+                last_thrown_post_state: Some(PostThrowState::ImmediateReturn),
+                has_backup_weapon_in_hand: false,
+                active_topology: WieldTopology::OneHanded,
+            },
+            defender_size: CreatureSize::Medium,
+            attacker_size: CreatureSize::Large, // 1 size larger -> -2 parry penalty!
+            parry_attack_bonus: 13,
+            incoming_attack_label: "Ogre Greatclub".to_string(),
+            incoming_attack_bonus: 12,
+            defender_ac: 20,
+            remaining_aoos: 2,
+            defender_has_immediate_action: true,
+            incoming_pre_roll: PreRollPoolConfig::default(),
+            incoming_concealment: None,
+        };
+        // Parry die 16 + (13 - 2) = 27 >= incoming 14 + 12 = 26 -> PARRIED & RIPOSTE PERMITTED!
+        let parry_res = match resolve_opportune_parry_and_riposte(
+            &mut ledger,
+            &parry_req,
+            vec![14],
+            Some(16),
+            None,
+        ) {
+            Ok(v) => v,
+            Err(err) => panic!("opportune parry failed: {err}"),
+        };
+        assert!(parry_res.parried);
+        assert!(parry_res.riposte_permitted);
+        assert!(!parry_res.roll_outcome.hit);
+        assert_eq!(parry_res.size_diff_penalty, 2);
+        assert_eq!(parry_res.panache_spent, 1);
+        assert_eq!(parry_res.remaining_panache, 2);
+        assert!(!parry_res.reaction_eval.required_state_swap);
+        assert_eq!(
+            parry_res.reaction_eval.reaction_mode,
+            Some(WeaponUsageMode::MeleeOneHanded)
+        );
+        // Zero weapon blueprint mutation!
+        assert_eq!(dagger, original_dagger);
+
+        // Grip switch off-turn is strictly blocked (free action on own turn only).
+        assert_eq!(
+            try_switch_grip(
+                WieldTopologyState::new(WieldTopology::OneHanded),
+                &dagger,
+                WieldTopology::TwoHanded,
+                false,
+            ),
+            Err(WieldTransitionError::GripSwitchNotOwnTurn)
+        );
+    }
+
+    #[test]
+    fn returning_dagger_is_once_per_round_and_blocks_parry_without_backup_weapon() {
+        let swash = ActorId::new("flying_blade_returning");
+        let returning_dagger = multi_modal_dagger(PostThrowState::ReturnNextTurnStart);
+        let eval_ctx = WeaponEvalContext {
+            ability_mods: BTreeMap::from([("STR".to_string(), 2), ("DEX".to_string(), 4)]),
+            has_weapon_finesse: true,
+            ..WeaponEvalContext::default()
+        };
+
+        let throw_eval = match evaluate_flying_blade_throw(&FlyingBladeThrowRequest {
+            swashbuckler: swash.clone(),
+            weapon: returning_dagger.clone(),
+            eval_ctx,
+            swashbuckler_level: 5,
+            distance_feet: 15,
+            current_panache: 2,
+            has_backup_weapon_in_hand: false,
+        }) {
+            Ok(v) => v,
+            Err(err) => panic!("returning throw eval failed: {err}"),
+        };
+        // Returning returns only at next turn start -> NOT ready for iteratives and NOT in hand off-turn!
+        assert!(!throw_eval.thrown_economy.same_weapon_ready_for_iteratives);
+        assert!(throw_eval.thrown_economy.returns_at_next_turn_start);
+        assert!(!throw_eval.thrown_economy.weapon_in_hand_after_throw);
+        assert!(!throw_eval.off_turn_parry_readiness.can_parry_or_react_melee);
+        assert_eq!(
+            throw_eval.off_turn_parry_readiness.denied_reason,
+            Some(OffTurnReactionDenied::WeaponNotInHand)
+        );
+
+        let mut ledger = EncounterLedger::new();
+        ledger.register_pool(
+            swash.clone(),
+            PoolId::new(POOL_SWASHBUCKLER_PANACHE),
+            2,
+            PoolResetCadence::Daily,
+        );
+        let denied = resolve_opportune_parry_and_riposte(
+            &mut ledger,
+            &OpportuneParryRequest {
+                defender: swash,
+                weapon: returning_dagger,
+                reaction_query: OffTurnReactionQuery {
+                    last_attack_delivery: Some(AttackDelivery::Thrown),
+                    last_thrown_post_state: Some(PostThrowState::ReturnNextTurnStart),
+                    has_backup_weapon_in_hand: false,
+                    active_topology: WieldTopology::OneHanded,
+                },
+                defender_size: CreatureSize::Medium,
+                attacker_size: CreatureSize::Medium,
+                parry_attack_bonus: 11,
+                incoming_attack_label: "Bandit Rapier".to_string(),
+                incoming_attack_bonus: 9,
+                defender_ac: 18,
+                remaining_aoos: 1,
+                defender_has_immediate_action: true,
+                incoming_pre_roll: PreRollPoolConfig::default(),
+                incoming_concealment: None,
+            },
+            vec![15],
+            Some(18),
+            None,
+        );
+        assert!(matches!(denied, Err(EngineError::RuleFailure(_))));
+        // Failed parry must NOT spend Panache!
+        let remaining = ledger
+            .pools
+            .get(&PoolKey::new(
+                ActorId::new("flying_blade_returning"),
+                PoolId::new(POOL_SWASHBUCKLER_PANACHE),
+            ))
+            .map(|p| p.remaining());
+        assert_eq!(remaining, Some(2));
     }
 }

@@ -1,6 +1,8 @@
 //! Complete Psionic pp.9–12: native Divine Mind patron qualification.
 #[path = "aura_engine.rs"]
 pub(crate) mod aura_engine;
+#[path = "weighted_concurrency.rs"]
+pub mod weighted_concurrency;
 
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use aura_engine::{

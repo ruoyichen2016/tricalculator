@@ -1326,4 +1326,95 @@ impl Engine {
         }
         crate::feature_resolution::finish(state,passed,vec![format!("Ghost Sound Listen {event}: {total} vs DC {dc} (base {base_dc}, distance {distance} feet, doors {doors}, stone walls {walls}, distracted {distracted}); heard {passed}. Retry {retry}, new movement-based reactive context {reactive_from_movement}; external retry actions are source-resolved. Hearing alone gives no ordinary disbelief save; a heard DC-80 result recognizes the auditory illusion. No reaction, speech understanding or target compelled action is invented. Source: {source}")])
     }
+
+    /// Return the Duskblade's unified [`pcgen_core::magic_track::WeaponChannelAdapter`]
+    /// if the character has unlocked Arcane Channeling (Duskblade 3+ single attack,
+    /// Duskblade 13+ full-attack channeling).
+    pub fn duskblade_channel_adapter(
+        &self,
+        draft: &CharacterDraft,
+    ) -> Option<pcgen_core::magic_track::WeaponChannelAdapter> {
+        let level = draft.level_in_class("Duskblade");
+        if level < 3 {
+            return None;
+        }
+        Some(duskblade_arcane_channeling_adapter(level))
+    }
+}
+
+/// Canonical PHB II p.20 Duskblade *Arcane Channeling* [`WeaponChannelAdapter`].
+///
+/// Unlike PF1 Magus *Spellstrike*, Duskblade Arcane Channeling:
+/// - Unlocks at Duskblade level 3 (single melee touch delivery) and upgrades at
+///   level 13 to `allows_full_attack_channel = true`;
+/// - Does NOT inherit the weapon's expanded critical threat range for the spell
+///   (`inherits_weapon_crit_threat = false`, spell crits only on natural 20 at x2).
+pub fn duskblade_arcane_channeling_adapter(
+    duskblade_level: u32,
+) -> pcgen_core::magic_track::WeaponChannelAdapter {
+    pcgen_core::magic_track::WeaponChannelAdapter {
+        id: "duskblade_arcane_channeling".to_string(),
+        label: if duskblade_level >= 13 {
+            "Arcane Channeling (Full Attack)".to_string()
+        } else {
+            "Arcane Channeling".to_string()
+        },
+        allowed_deliveries: std::collections::BTreeSet::from([
+            pcgen_core::weapon_modes::AttackDelivery::Melee,
+        ]),
+        requires_touch_spell: true,
+        allows_full_attack_channel: duskblade_level >= 13,
+        inherits_weapon_crit_threat: false,
+        spell_crit_multiplier: pcgen_core::abstract_values::D20Mult::DOUBLE,
+        unlocks_at_level: 3,
+    }
+}
+
+#[cfg(test)]
+mod arcane_channeling_tests {
+    use super::*;
+    use pcgen_core::abstract_values::D20Mult;
+    use pcgen_core::advancement::{AdvancementFrame, AdvancementLane};
+    use pcgen_core::weapon_modes::AttackDelivery;
+    use pcgen_core::CompiledRulePack;
+
+    #[test]
+    fn duskblade_adapter_scales_from_level_3_single_to_level_13_full_attack() {
+        let engine = Engine::new(CompiledRulePack::default());
+        let mut draft = CharacterDraft::default();
+        for lvl in 1..=2 {
+            draft.advancement.push(AdvancementFrame::new(
+                lvl,
+                vec![AdvancementLane::primary("Duskblade", lvl, 8, 0)],
+            ));
+        }
+        assert!(engine.duskblade_channel_adapter(&draft).is_none());
+
+        draft.advancement.push(AdvancementFrame::new(
+            3,
+            vec![AdvancementLane::primary("Duskblade", 3, 8, 0)],
+        ));
+        let l3 = match engine.duskblade_channel_adapter(&draft) {
+            Some(adapter) => adapter,
+            None => panic!("Duskblade 3 must unlock Arcane Channeling"),
+        };
+        assert!(l3.can_channel(AttackDelivery::Melee, true, 3));
+        assert!(!l3.can_channel(AttackDelivery::Projectile, true, 3));
+        assert!(!l3.allows_full_attack_channel);
+        assert!(!l3.inherits_weapon_crit_threat);
+        assert_eq!(l3.spell_crit_multiplier, D20Mult::DOUBLE);
+
+        for lvl in 4..=13 {
+            draft.advancement.push(AdvancementFrame::new(
+                lvl,
+                vec![AdvancementLane::primary("Duskblade", lvl, 8, 0)],
+            ));
+        }
+        let l13 = match engine.duskblade_channel_adapter(&draft) {
+            Some(adapter) => adapter,
+            None => panic!("Duskblade 13 must upgrade Arcane Channeling"),
+        };
+        assert!(l13.allows_full_attack_channel);
+        assert!(!l13.inherits_weapon_crit_threat);
+    }
 }

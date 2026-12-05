@@ -233,4 +233,72 @@ impl Engine {
             casting_proof: cast,
         })
     }
+
+    /// Evaluate query-driven prestige class entry against `target_tree`'s
+    /// `DomainQuery::ActiveMagicTracks` decision slots BEFORE acquiring `target_tree`,
+    /// enforcing `distinct_from` peer disjointness and `AllowUnboundNoOp` (SLA early entry).
+    pub fn evaluate_prestige_track_entry(
+        &self,
+        draft: &CharacterDraft,
+        target_tree: &pcgen_core::slot_algebra::SlotTree,
+        patched_base_trees: &std::collections::BTreeMap<String, pcgen_core::slot_algebra::SlotTree>,
+        proposed_decisions: &[pcgen_core::decisions::DecisionRecord],
+    ) -> EngineResult<EntryReport> {
+        let mut preview = draft.clone();
+        preview.decisions.extend(proposed_decisions.iter().cloned());
+        let next_char_level = preview.total_level().saturating_add(1);
+        preview
+            .advancement
+            .push(pcgen_core::advancement::AdvancementFrame::new(
+                next_char_level,
+                vec![pcgen_core::advancement::AdvancementLane::primary(
+                    target_tree.class_id.clone(),
+                    1,
+                    6,
+                    0,
+                )],
+            ));
+        let mut trees = patched_base_trees.clone();
+        trees.insert(target_tree.class_id.clone(), target_tree.clone());
+
+        let mut checks = Vec::new();
+        match self
+            .as_core()
+            .validate_magic_track_decisions(&preview, &trees)
+        {
+            Ok(bound) => {
+                for (slot_path, binding) in bound {
+                    let desc = match binding {
+                        Some(track) => {
+                            format!("Slot '{slot_path}' bound to active track '{track}'")
+                        }
+                        None => {
+                            format!("Slot '{slot_path}' satisfied via AllowUnboundNoOp (SLA entry)")
+                        }
+                    };
+                    checks.push(EntryRequirement {
+                        requirement: desc,
+                        satisfied: Some(true),
+                    });
+                }
+            }
+            Err(errors) => {
+                for err in errors {
+                    checks.push(EntryRequirement {
+                        requirement: err.to_string(),
+                        satisfied: Some(false),
+                    });
+                }
+            }
+        }
+        let requirements_met = checks.iter().all(|c| c.satisfied == Some(true));
+        Ok(EntryReport {
+            class_id: target_tree.class_id.clone(),
+            qualified: requirements_met,
+            requirements_met,
+            conditional: false,
+            checks,
+            casting_proof: None,
+        })
+    }
 }

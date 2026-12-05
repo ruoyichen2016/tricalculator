@@ -1,5 +1,12 @@
 //! PHB II p.28. Commit absorption after a confirmed physical weapon hit and
 //! before supplying damage dice. Spell damage is outside this event channel.
+#[path = "dynamic_flex.rs"]
+pub mod dynamic_flex;
+#[path = "maneuver_contest.rs"]
+pub mod maneuver_contest;
+#[path = "teamwork.rs"]
+pub mod teamwork;
+
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
 use pcgen_core::tactics::*;
 

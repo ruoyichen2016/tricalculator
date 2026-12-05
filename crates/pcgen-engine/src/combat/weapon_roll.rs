@@ -4,9 +4,10 @@
 
 use super::concealment::{blind_melee_missed, ranged_concealment_with_lurk};
 use super::conditions::{
-    attack_condition_penalty, blinded_ac_delta, helpless_ac_delta, helpless_melee_bonus,
+    blinded_ac_delta, effective_attack_condition_penalty, helpless_ac_delta, helpless_melee_bonus,
     prone_ac_delta, prone_melee_penalty, stunned_ac_delta,
 };
+use super::relational_marks::draft_active_smite_against;
 use super::weapon_attack::{PreparedWeaponAttack, WeaponDeliveryContext};
 use crate::{CharacterDraft, Engine};
 use pcgen_core::{class_play::*, combat::*, tactics::*};
@@ -16,6 +17,7 @@ pub(super) struct SmiteTerms {
     pub effective: bool,
     pub attack: i32,
     pub damage: u32,
+    pub bypass_dr: bool,
 }
 
 pub(super) struct AttackModifiers {
@@ -361,11 +363,24 @@ impl Engine {
         } else {
             0
         };
+        if !smiting {
+            let mark_eval = draft_active_smite_against(d, &ctx.strike.target);
+            if mark_eval.active {
+                return Ok(SmiteTerms {
+                    smiting: false,
+                    effective: true,
+                    attack: mark_eval.attack_bonus,
+                    damage: u32::try_from(mark_eval.damage_bonus.max(0)).unwrap_or(0),
+                    bypass_dr: mark_eval.bypass_dr,
+                });
+            }
+        }
         Ok(SmiteTerms {
             smiting,
             effective,
             attack,
             damage,
+            bypass_dr: false,
         })
     }
 
@@ -580,7 +595,9 @@ impl Engine {
                 d,
                 &prepared.snap,
                 ctx.eq,
-                ctx.setup.two_handed && !ctx.manufactured_off_hand,
+                ctx.setup.two_handed
+                    && !ctx.manufactured_off_hand
+                    && !crate::weapon_finesse::is_two_hand_power_ineligible_equipment(ctx.eq),
                 ctx.natural.is_some(),
             )
         } else {
@@ -633,7 +650,7 @@ impl Engine {
             - if proficient { 0 } else { 4 }
             + ctx.setup.enhancement.max(u32::from(masterwork)) as i32
             - ctx.iterative
-            - attack_condition_penalty(&d.class_play, "self")
+            - effective_attack_condition_penalty(d, "self")
             - if !is_ranged {
                 prone_melee_penalty(&d.class_play, "self")
             } else {

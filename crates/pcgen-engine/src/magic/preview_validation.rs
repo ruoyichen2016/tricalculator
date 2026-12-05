@@ -118,22 +118,29 @@ impl Engine {
             access.known = true;
             access.power = SpellPowerType::Divine;
         }
-        if access.prohibited {
-            return Err(EngineError::rule_failure(
-                "Focused Studies prohibits this spell school",
-            ));
-        }
-        if !access.known {
-            return Err(EngineError::rule_failure(
-                "Spell is not known at the current progression; Versatile Spellcaster does not grant knowledge",
-            ));
-        }
         let spell = self
             .pack()
             .spells
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(&access.spell))
             .ok_or_else(|| EngineError::rule_data("Missing spell definition"))?;
+        if access.prohibited {
+            let pf1_opposition_allowed = self.is_pf1_casting_rules(draft)
+                && request.class_id.eq_ignore_ascii_case("Wizard")
+                && !super::native_prohibited_schools(self.pack(), draft)?
+                    .iter()
+                    .any(|school| school.eq_ignore_ascii_case(&spell.school));
+            if !pf1_opposition_allowed {
+                return Err(EngineError::rule_failure(
+                    "Focused Studies prohibits this spell school",
+                ));
+            }
+        }
+        if !access.known {
+            return Err(EngineError::rule_failure(
+                "Spell is not known at the current progression; Versatile Spellcaster does not grant knowledge",
+            ));
+        }
         let base_class = find_class(self.pack(), &request.class_id)
             .ok_or_else(|| EngineError::invalid_input("Unknown casting class"))?;
         let class = match self

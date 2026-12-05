@@ -1,0 +1,143 @@
+format = "gladius.module"
+
+# Pathfinder 1e Core Rulebook Chapter 2: Core Races (7)
+
+[[races]]
+id = "Human"
+name = "Human"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+subtypes = ["Human"]
+favored_class = "Any"
+extra_skill_points_per_level = 1
+bonus_first_level_feat = true
+playable = true
+playability = "playable"
+level_adjustment = 0
+summary = "Medium Humanoid (Human); +2 to one ability score of choice; base speed 30 ft.; Bonus Feat at 1st level; Skilled (+1 skill rank per level); Languages: Common."
+page = 27
+effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "ABILITYPOOL.FEAT", operation = "add", value = { numerator = 1, denominator = 1 }, bonus_type = "Untyped", source = { source = "PF1 CRB", reason = "Human Bonus Feat" } } }, source = { source = "PF1 CRB", reason = "Human Bonus Feat" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Human Bonus Ability (+2 to One Ability Score)" }, source = { source = "PF1 CRB", reason = "Human racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Skilled (+1 skill rank per level)" }, source = { source = "PF1 CRB", reason = "Human racial trait" } },
+]
+
+[[races]]
+id = "Dwarf"
+name = "Dwarf"
+size = "M"
+speed_feet = 20
+creature_type = "Humanoid"
+subtypes = ["Dwarf"]
+ability_adjustments = { CON = 2, WIS = 2, CHA = -2 }
+vision = ["Darkvision (60 ft.)"]
+playable = true
+playability = "playable"
+level_adjustment = 0
+summary = "Medium Humanoid (Dwarf); +2 Con, +2 Wis, -2 Cha; Slow and Steady (20 ft., never modified by armor or encumbrance); Darkvision 60 ft.; Defensive Training (+4 dodge AC vs. giants); Greed (+2 Appraise on nonmagical metals/gemstones); Hatred (+1 attack vs. orcs and goblinoids); Hardy (+2 saves vs. poison, spells, SLAs); Stability (+4 CMD vs. bull rush and trip); Stonecunning (+2 Perception on unusual stonework)."
+page = 21
+effects = [
+  { phase = "race", action = { action = "grant_special_ability", name = "Slow and Steady" }, source = { source = "PF1 CRB", reason = "Dwarf racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Hardy (+2 saves vs. poison, spells, SLAs)" }, source = { source = "PF1 CRB", reason = "Dwarf racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Stability (+4 CMD vs. bull rush and trip)" }, source = { source = "PF1 CRB", reason = "Dwarf racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Stonecunning (+2 Perception on stonework)" }, source = { source = "PF1 CRB", reason = "Dwarf racial trait" } },
+]
+
+[[races]]
+id = "Elf"
+name = "Elf"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+subtypes = ["Elf"]
+ability_adjustments = { DEX = 2, INT = 2, CON = -2 }
+vision = ["Low-Light"]
+playable = true
+playability = "playable"
+level_adjustment = 0
+summary = "Medium Humanoid (Elf); +2 Dex, +2 Int, -2 Con; 30 ft.; Low-Light Vision; Elven Immunities (immune to magic sleep, +2 saves vs. enchantment); Elven Magic (+2 caster level checks vs. SR, +2 Spellcraft to identify magic items); Keen Senses (+2 racial Perception); Weapon Familiarity (longbows, longswords, rapiers, shortbows)."
+page = 22
+effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Perception", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "PF1 CRB", reason = "Elf Keen Senses" } } }, source = { source = "PF1 CRB", reason = "Elf Keen Senses" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Elven Immunities" }, source = { source = "PF1 CRB", reason = "Elf racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Elven Magic" }, source = { source = "PF1 CRB", reason = "Elf racial trait" } },
+]
+
+[[races]]
+id = "Gnome"
+name = "Gnome"
+size = "S"
+speed_feet = 20
+creature_type = "Humanoid"
+subtypes = ["Gnome"]
+ability_adjustments = { CON = 2, CHA = 2, STR = -2 }
+vision = ["Low-Light"]
+playable = true
+playability = "playable"
+level_adjustment = 0
+summary = "Small Humanoid (Gnome); +2 Con, +2 Cha, -2 Str; 20 ft.; Low-Light Vision; Defensive Training (+4 dodge AC vs. giants); Gnome Magic (+1 DC on illusion spells; dancing lights, ghost sound, prestidigitation, speak with animals 1/day); Hatred (+1 attack vs. reptilian/goblinoid); Illusion Resistance (+2 saves vs. illusions); Keen Senses (+2 Perception); Obsessive (+2 on one Craft or Profession)."
+page = 23
+effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Perception", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "PF1 CRB", reason = "Gnome Keen Senses" } } }, source = { source = "PF1 CRB", reason = "Gnome Keen Senses" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Stealth", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Size", source = { source = "PF1 CRB", reason = "Small size Stealth bonus" } } }, source = { source = "PF1 CRB", reason = "Small size Stealth bonus" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "DC.SCHOOL.Illusion", operation = "add", value = { numerator = 1, denominator = 1 }, bonus_type = "Racial", source = { source = "PF1 CRB", reason = "Gnome Magic" } } }, source = { source = "PF1 CRB", reason = "Gnome Magic" } },
+]
+
+[[races]]
+id = "Half-Elf"
+name = "Half-Elf"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+subtypes = ["Elf", "Human"]
+vision = ["Low-Light"]
+playable = true
+playability = "playable"
+level_adjustment = 0
+summary = "Medium Humanoid (Elf, Human); +2 to one ability score of choice; 30 ft.; Low-Light Vision; Adaptability (Skill Focus bonus feat at 1st level); Elf Blood; Elven Immunities (immune to sleep, +2 vs. enchantment); Keen Senses (+2 Perception); Multitalented (two favored classes)."
+page = 24
+effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Perception", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "PF1 CRB", reason = "Half-Elf Keen Senses" } } }, source = { source = "PF1 CRB", reason = "Half-Elf Keen Senses" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Adaptability (Skill Focus)" }, source = { source = "PF1 CRB", reason = "Half-Elf racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Multitalented (Two Favored Classes)" }, source = { source = "PF1 CRB", reason = "Half-Elf racial trait" } },
+]
+
+[[races]]
+id = "Half-Orc"
+name = "Half-Orc"
+size = "M"
+speed_feet = 30
+creature_type = "Humanoid"
+subtypes = ["Human", "Orc"]
+vision = ["Darkvision (60 ft.)"]
+playable = true
+playability = "playable"
+level_adjustment = 0
+summary = "Medium Humanoid (Human, Orc); +2 to one ability score of choice; 30 ft.; Darkvision 60 ft.; Intimidating (+2 racial Intimidate); Orc Blood; Orc Ferocity (1/day fight 1 round below 0 HP); Weapon Familiarity (greataxes, falchions, orc weapons)."
+page = 25
+effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Intimidate", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "PF1 CRB", reason = "Half-Orc Intimidating" } } }, source = { source = "PF1 CRB", reason = "Half-Orc Intimidating" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Orc Ferocity" }, source = { source = "PF1 CRB", reason = "Half-Orc racial trait" } },
+]
+
+[[races]]
+id = "Halfling"
+name = "Halfling"
+size = "S"
+speed_feet = 20
+creature_type = "Humanoid"
+subtypes = ["Halfling"]
+ability_adjustments = { DEX = 2, CHA = 2, STR = -2 }
+playable = true
+playability = "playable"
+level_adjustment = 0
+summary = "Small Humanoid (Halfling); +2 Dex, +2 Cha, -2 Str; 20 ft.; Fearless (+2 racial saves vs. fear); Halfling Luck (+1 racial bonus on all saving throws); Keen Senses (+2 Perception); Sure-Footed (+2 Acrobatics and Climb); Weapon Familiarity (slings)."
+page = 26
+effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "SAVE.Fortitude,Reflex,Will", operation = "add", value = { numerator = 1, denominator = 1 }, bonus_type = "Racial", source = { source = "PF1 CRB", reason = "Halfling Luck" } } }, source = { source = "PF1 CRB", reason = "Halfling Luck" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Perception", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "PF1 CRB", reason = "Halfling Keen Senses" } } }, source = { source = "PF1 CRB", reason = "Halfling Keen Senses" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Acrobatics", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "PF1 CRB", reason = "Halfling Sure-Footed" } } }, source = { source = "PF1 CRB", reason = "Halfling Sure-Footed" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Climb", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "PF1 CRB", reason = "Halfling Sure-Footed" } } }, source = { source = "PF1 CRB", reason = "Halfling Sure-Footed" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Stealth", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Size", source = { source = "PF1 CRB", reason = "Small size Stealth bonus" } } }, source = { source = "PF1 CRB", reason = "Small size Stealth bonus" } },
+]

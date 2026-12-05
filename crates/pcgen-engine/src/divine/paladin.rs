@@ -1,6 +1,10 @@
 //! Core Paladin class actions using persistent daily/weekly resources.
 use crate::{
     class_play::PlayResult,
+    mechanism_vm::{
+        DamageDefenseContext, DamagePipelineReport, InvocationParams, MechanismVm, RollAnswer,
+        VmEvent, VmInvokeRequest, VmStep,
+    },
     primitives::{
         pool::{
             cure_unblocked_diseases, resolve_touch_healing_pool, spend_daily_use, DailyCounter,
@@ -17,13 +21,362 @@ use crate::{
     spell_saves::SpellSaveAdjustments,
     CharacterDraft, Engine, EngineError, EngineResult,
 };
-use pcgen_core::class_play::{TargetBody, TargetPath};
+use pcgen_core::{
+    abstract_values::DiceTerm,
+    class_play::{TargetBody, TargetPath},
+    encounter_ledger::{EncounterLedger, PoolKey},
+    mechanisms::{
+        ActionEconomyCost, ActorId, ConditionId, DamageKindTag, DamageStageHook,
+        DamageTransformSpec, HookTag, HookTrigger, MechanismAtom, MechanismSpec, ParamSpec, PoolId,
+        PoolKind, PoolResetCadence, PoolSpec, RiderHookSpec, RiderPayload,
+    },
+    rule_lens::{ContestLens, RuleLens},
+};
 pub(crate) use pcgen_engine_core::play_queries::paladin::{
     active, divine_grace_bonus, standing_allows,
 };
+use std::collections::BTreeSet;
 
 const MOUNT_DEATH_WINDOW_SECONDS: u64 = 30 * 86400;
 const LAY_ON_HANDS_POOL_KEY: &str = "Paladin: Lay on Hands";
+/// Canonical `EncounterLedger` pool ID for Paladin Lay on Hands (both 3.5e point-pool and PF1 uses).
+pub const PF1_LAY_ON_HANDS_POOL_ID: &str = "lay_on_hands";
+/// Canonical open `InvokeHook` tag emitted by PF1 Lay on Hands so Mercies attach declaratively.
+pub const PF1_LAY_ON_HANDS_HOOK_TAG: &str = "lay_on_hands";
+
+/// Resolved PF1 Lay on Hands pool capacity and healing/damage die progression.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pf1LayOnHandsProfile {
+    pub paladin_level: u32,
+    pub charisma_mod: i32,
+    pub extra_lay_on_hands_feats: u32,
+    pub daily_uses: u32,
+    pub dice_count: u32,
+}
+
+/// Optional non-destructive condition suppression mask attached to a PF1 Lay on Hands touch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pf1MercySuppressionMask {
+    pub mask_id: String,
+    pub label: String,
+    pub required_feature: String,
+    pub suppressed_conditions: BTreeSet<ConditionId>,
+    pub duration_rounds: Option<u32>,
+}
+
+/// Caller request for PF1 Lay on Hands evaluated via `MechanismIR` / `MechanismVm`.
+#[derive(Debug, Clone)]
+pub struct Pf1LayOnHandsRequest<'a> {
+    pub target: &'a str,
+    pub target_is_undead: bool,
+    pub dice_rolls: &'a [u32],
+    pub open_riders: &'a [RiderHookSpec],
+    pub owned_features: &'a BTreeSet<String>,
+    pub suppression_masks: &'a [Pf1MercySuppressionMask],
+    pub target_defense: Option<DamageDefenseContext>,
+}
+
+/// Deterministic outcome of invoking PF1 Lay on Hands through `MechanismVm`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pf1LayOnHandsOutcome {
+    pub ledger: EncounterLedger,
+    pub action_cost: ActionEconomyCost,
+    pub pool_remaining: u32,
+    pub pool_capacity: u32,
+    pub dice_count: u32,
+    pub dice_sum: i64,
+    pub healed_hp: i64,
+    pub damage_report: Option<DamagePipelineReport>,
+    pub triggered_riders: Vec<String>,
+    pub applied_suppression_masks: Vec<String>,
+    pub events: Vec<VmEvent>,
+}
+
+/// Paired `ClassPlay` + `EncounterLedger` result for 3.5e point-pool Lay on Hands.
+#[derive(Debug)]
+pub struct PaladinLayOnHandsLedgerOutcome {
+    pub play: PlayResult,
+    pub ledger: EncounterLedger,
+    pub points_spent: u32,
+    pub pool_remaining: u32,
+    pub pool_capacity: u32,
+}
+
+fn resolve_paladin_rule_lens(pack: &pcgen_core::CompiledRulePack, d: &CharacterDraft) -> RuleLens {
+    let base = d
+        .active_lens_id
+        .as_ref()
+        .and_then(|id| pack.rule_lenses.get(id).cloned())
+        .unwrap_or_else(|| pack.active_rule_lens());
+    let horizon = d.effective_horizon_lens(&base.horizon).clone();
+    RuleLens {
+        id: base.id,
+        frame: base.frame,
+        horizon,
+    }
+}
+
+/// Count stackable *Extra Lay on Hands* feat instances recorded on `d`.
+pub fn extra_lay_on_hands_count(d: &CharacterDraft) -> u32 {
+    d.abilities
+        .iter()
+        .filter(|(_, name)| {
+            let trimmed = name.trim();
+            trimmed.eq_ignore_ascii_case("Extra Lay on Hands")
+                || trimmed.eq_ignore_ascii_case("extra_lay_on_hands")
+        })
+        .count() as u32
+}
+
+fn normalize_feature_token(raw: &str) -> String {
+    let mut out = String::new();
+    let mut prev_sep = false;
+    for ch in raw.trim().chars() {
+        if ch.is_ascii_alphanumeric() {
+            out.push(ch.to_ascii_lowercase());
+            prev_sep = false;
+        } else if !prev_sep && !out.is_empty() {
+            out.push('_');
+            prev_sep = true;
+        }
+    }
+    while out.ends_with('_') {
+        out.pop();
+    }
+    out
+}
+
+fn require_capable_paladin_actor(d: &CharacterDraft, ledger: &EncounterLedger) -> EngineResult<()> {
+    if d.class_play
+        .scene
+        .actors
+        .get("self")
+        .is_some_and(|a| a.dead || a.unconscious)
+    {
+        return Err(EngineError::rule_failure(
+            "An unconscious or dead Paladin cannot use Lay on Hands",
+        ));
+    }
+    let self_id = ActorId::new("self");
+    for cond in ["unconscious", "paralyzed", "dazed", "stunned"] {
+        if ledger.has_effective_condition(&self_id, &ConditionId::new(cond)) {
+            return Err(EngineError::rule_failure(format!(
+                "An incapacitated Paladin ({cond}) cannot use Lay on Hands"
+            )));
+        }
+    }
+    Ok(())
+}
+fn has_hands_of_a_healer(d: &CharacterDraft) -> bool {
+    d.abilities.iter().any(|(_, name)| {
+        let trimmed = name.trim();
+        trimmed.eq_ignore_ascii_case("Hands of a Healer")
+            || trimmed.eq_ignore_ascii_case("hands_of_a_healer")
+    })
+}
+
+/// Compact declarative PF1 Lay on Hands base `MechanismSpec`.
+///
+/// Emits `HookTag("lay_on_hands")` so Mercies subscribe openly via [`RiderHookSpec`] with
+/// zero monolithic `If-HasFact` chains inside base Lay on Hands.
+pub fn pf1_lay_on_hands_spec(
+    max_uses: u32,
+    dice_count: u32,
+    self_target: bool,
+    harm_undead: bool,
+) -> MechanismSpec {
+    let action = if self_target {
+        ActionEconomyCost::Swift
+    } else {
+        ActionEconomyCost::Standard
+    };
+    let mut spec = MechanismSpec::new("paladin_lay_on_hands", "Lay on Hands", action);
+    spec.emits_invoke_hooks
+        .push(HookTag::new(PF1_LAY_ON_HANDS_HOOK_TAG));
+    spec.params.push(ParamSpec::TargetActor {
+        name: "target".to_string(),
+        label: "Target".to_string(),
+        required: true,
+        allow_self: true,
+    });
+    spec.atoms.push(MechanismAtom::Pool(PoolSpec {
+        pool_id: PoolId::new(PF1_LAY_ON_HANDS_POOL_ID),
+        max_charges: max_uses,
+        spend_cost: 1,
+        cadence: PoolResetCadence::Daily,
+        kind: PoolKind::DiscreteUses,
+        clamp_to_remaining: false,
+    }));
+    if harm_undead && dice_count > 0 {
+        spec.atoms
+            .push(MechanismAtom::DamageTransform(DamageTransformSpec {
+                transform_id: "lay_on_hands_positive_damage".to_string(),
+                stage: DamageStageHook::RawDice {
+                    term: DiceTerm::dice_only(dice_count, 6),
+                    empowered: false,
+                    maximized: false,
+                    damage_kind: DamageKindTag::Positive,
+                    bypass_traits: BTreeSet::new(),
+                    weapon_enhancement: 0,
+                },
+            }));
+    }
+    spec
+}
+
+/// Declarative 3.5e Point-Pool Lay on Hands `MechanismSpec` (divisible HP point spending).
+pub fn dnd35_lay_on_hands_spec(
+    capacity: u32,
+    spend_points: u32,
+    clamp_to_remaining: bool,
+) -> MechanismSpec {
+    let mut spec = MechanismSpec::new(
+        "paladin_lay_on_hands_point_pool",
+        "Lay on Hands (Point Pool)",
+        ActionEconomyCost::Standard,
+    );
+    spec.params.push(ParamSpec::TargetActor {
+        name: "target".to_string(),
+        label: "Target".to_string(),
+        required: true,
+        allow_self: true,
+    });
+    spec.params.push(ParamSpec::Integer {
+        name: "points".to_string(),
+        label: "HP Points to Spend".to_string(),
+        min: 1,
+        max: i32::try_from(capacity.max(1)).unwrap_or(i32::MAX),
+        default_value: i32::try_from(spend_points.max(1)).unwrap_or(1),
+    });
+    spec.atoms.push(MechanismAtom::Pool(PoolSpec {
+        pool_id: PoolId::new(PF1_LAY_ON_HANDS_POOL_ID),
+        max_charges: capacity,
+        spend_cost: spend_points,
+        cadence: PoolResetCadence::Daily,
+        kind: PoolKind::PointPool,
+        clamp_to_remaining,
+    }));
+    spec
+}
+
+/// Build an independent declarative PF1 Mercy rider subscribing to `InvokeHook("lay_on_hands")`.
+///
+/// Any new Mercy attaches purely by constructing a [`RiderHookSpec`] through this helper
+/// without modifying base Lay on Hands logic.
+pub fn pf1_mercy_rider(
+    rider_id: impl Into<String>,
+    label: impl Into<String>,
+    required_feature: impl Into<String>,
+    cured_conditions: &[&str],
+) -> RiderHookSpec {
+    RiderHookSpec {
+        rider_id: rider_id.into(),
+        label: label.into(),
+        trigger: HookTrigger::InvokeHook {
+            hook_tag: HookTag::new(PF1_LAY_ON_HANDS_HOOK_TAG),
+        },
+        required_features: vec![required_feature.into()],
+        payload: RiderPayload::CureConditions {
+            conditions: cured_conditions
+                .iter()
+                .map(|name| ConditionId::new(*name))
+                .collect(),
+        },
+    }
+}
+
+/// Wrap an open Mercy [`RiderHookSpec`] into a rider-only [`MechanismSpec`] so
+/// `evaluate_mechanism_desk` projects it onto the Lay on Hands play card automatically.
+pub fn pf1_mercy_mechanism_spec(rider: RiderHookSpec) -> MechanismSpec {
+    let mut spec = MechanismSpec::new(
+        rider.rider_id.clone(),
+        rider.label.clone(),
+        ActionEconomyCost::NonAction,
+    );
+    spec.atoms.push(MechanismAtom::OpenRider(rider));
+    spec
+}
+
+/// Core PF1 Paladin Mercies (levels 3, 6, 9, and 12) expressed as open-hook riders.
+pub fn standard_pf1_mercy_riders() -> Vec<RiderHookSpec> {
+    vec![
+        pf1_mercy_rider(
+            "mercy_fatigued",
+            "Mercy: Fatigued",
+            "mercy_fatigued",
+            &["fatigued"],
+        ),
+        pf1_mercy_rider("mercy_shaken", "Mercy: Shaken", "mercy_shaken", &["shaken"]),
+        pf1_mercy_rider(
+            "mercy_sickened",
+            "Mercy: Sickened",
+            "mercy_sickened",
+            &["sickened"],
+        ),
+        pf1_mercy_rider("mercy_dazed", "Mercy: Dazed", "mercy_dazed", &["dazed"]),
+        pf1_mercy_rider(
+            "mercy_diseased",
+            "Mercy: Diseased",
+            "mercy_diseased",
+            &["diseased"],
+        ),
+        pf1_mercy_rider(
+            "mercy_staggered",
+            "Mercy: Staggered",
+            "mercy_staggered",
+            &["staggered"],
+        ),
+        pf1_mercy_rider("mercy_cursed", "Mercy: Cursed", "mercy_cursed", &["cursed"]),
+        pf1_mercy_rider(
+            "mercy_exhausted",
+            "Mercy: Exhausted",
+            "mercy_exhausted",
+            &["exhausted", "fatigued"],
+        ),
+        pf1_mercy_rider(
+            "mercy_frightened",
+            "Mercy: Frightened",
+            "mercy_frightened",
+            &["frightened", "shaken"],
+        ),
+        pf1_mercy_rider(
+            "mercy_nauseated",
+            "Mercy: Nauseated",
+            "mercy_nauseated",
+            &["nauseated"],
+        ),
+        pf1_mercy_rider(
+            "mercy_poisoned",
+            "Mercy: Poisoned",
+            "mercy_poisoned",
+            &["poisoned"],
+        ),
+        pf1_mercy_rider(
+            "mercy_blinded",
+            "Mercy: Blinded",
+            "mercy_blinded",
+            &["blinded"],
+        ),
+        pf1_mercy_rider(
+            "mercy_deafened",
+            "Mercy: Deafened",
+            "mercy_deafened",
+            &["deafened"],
+        ),
+        pf1_mercy_rider(
+            "mercy_paralyzed",
+            "Mercy: Paralyzed",
+            "mercy_paralyzed",
+            &["paralyzed"],
+        ),
+        pf1_mercy_rider(
+            "mercy_stunned",
+            "Mercy: Stunned",
+            "mercy_stunned",
+            &["stunned"],
+        ),
+    ]
+}
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PaladinRemoveDiseaseRequest<'a> {
@@ -1370,8 +1723,9 @@ impl Engine {
         Ok(true)
     }
 
-    /// Queries the Paladin's daily Lay on Hands healing pool counter (`level * CHA mod`),
-    /// validating active Paladin >= 2 and current Charisma >= 12.
+    /// Queries the Paladin's daily 3.5e Lay on Hands healing point pool (`level * CHA mod`),
+    /// scaling with *Extra Lay on Hands* (`+2 * CHA mod` per feat instance) and
+    /// *Hands of a Healer* (`+2` effective Charisma) while preserving bit-identical baseline math.
     pub fn paladin_lay_on_hands_pool_checked(
         &self,
         d: &CharacterDraft,
@@ -1387,12 +1741,16 @@ impl Engine {
             return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let cha = snapshot.stats.get("CHA").copied().unwrap_or(0);
-        if cha < 12 {
+        let hands_healer = has_hands_of_a_healer(d);
+        let extra_feats = extra_lay_on_hands_count(d);
+        let effective_cha = cha.saturating_add(if hands_healer { 2 } else { 0 });
+        if effective_cha < 12 {
             return Err(EngineError::rule_failure(
                 "Lay on Hands requires current Charisma 12 or higher",
             ));
         }
-        let capacity = self
+        let cha_mod = ((effective_cha - 10).div_euclid(2)).max(0) as u32;
+        let base_capacity = self
             .class_feature_values(d)
             .ok()
             .and_then(|features| {
@@ -1403,11 +1761,280 @@ impl Engine {
                 })
             })
             .unwrap_or_else(|| level.saturating_mul(((cha - 10).div_euclid(2)).max(0) as u32));
+        let hands_bonus = if hands_healer { level } else { 0 };
+        let extra_bonus = extra_feats.saturating_mul(2).saturating_mul(cha_mod);
+        let capacity = base_capacity
+            .saturating_add(hands_bonus)
+            .saturating_add(extra_bonus);
         Ok(DailyCounter::from_map(
             &d.class_play.scene.resources.daily,
             LAY_ON_HANDS_POOL_KEY,
             capacity,
         ))
+    }
+
+    /// Resolve a Paladin's PF1 Lay on Hands discrete-use pool (`level / 2 + CHA mod + 2 * Extra Lay on Hands`)
+    /// and `(level / 2)d6` dice count.
+    pub fn pf1_lay_on_hands_profile_checked(
+        &self,
+        d: &CharacterDraft,
+    ) -> EngineResult<Pf1LayOnHandsProfile> {
+        let level = d.level_in_class("Paladin");
+        if level < 2 || !active(d) {
+            return Err(EngineError::rule_failure(
+                "Lay on Hands requires an active Paladin of level 2 or higher",
+            ));
+        }
+        let snapshot = self.evaluate(d);
+        if !snapshot.is_available() {
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
+        }
+        let cha = snapshot.stats.get("CHA").copied().unwrap_or(10);
+        let charisma_mod = (cha - 10).div_euclid(2);
+        let extra_feats = extra_lay_on_hands_count(d);
+        let base_uses = (i32::try_from(level / 2).unwrap_or(i32::MAX) + charisma_mod).max(0) as u32;
+        let daily_uses = base_uses.saturating_add(extra_feats.saturating_mul(2));
+        Ok(Pf1LayOnHandsProfile {
+            paladin_level: level,
+            charisma_mod,
+            extra_lay_on_hands_feats: extra_feats,
+            daily_uses,
+            dice_count: level / 2,
+        })
+    }
+
+    /// Build the edition-appropriate Lay on Hands [`MechanismSpec`] using the character's
+    /// effective [`RuleLens`] (`Pf1CmbCmd` -> PF1 open-hook discrete uses; `Dnd35Opposed` -> 3.5e point pool).
+    pub fn lay_on_hands_mechanism_spec(
+        &self,
+        d: &CharacterDraft,
+        self_target: bool,
+        harm_undead: bool,
+        dnd35_spend_points: u32,
+    ) -> EngineResult<MechanismSpec> {
+        let lens = resolve_paladin_rule_lens(self.pack(), d);
+        if matches!(lens.horizon.contest, ContestLens::Pf1CmbCmd) {
+            let profile = self.pf1_lay_on_hands_profile_checked(d)?;
+            Ok(pf1_lay_on_hands_spec(
+                profile.daily_uses,
+                profile.dice_count,
+                self_target,
+                harm_undead,
+            ))
+        } else {
+            let pool = self.paladin_lay_on_hands_pool_checked(d)?;
+            Ok(dnd35_lay_on_hands_spec(
+                pool.capacity,
+                dnd35_spend_points.max(1),
+                false,
+            ))
+        }
+    }
+
+    /// Execute PF1 Lay on Hands via `MechanismIR` + `MechanismVm`, firing all unlocked open
+    /// `InvokeHook("lay_on_hands")` Mercy riders and updating `EncounterLedger`.
+    pub fn pf1_lay_on_hands_checked(
+        &self,
+        d: &CharacterDraft,
+        ledger: &EncounterLedger,
+        req: Pf1LayOnHandsRequest<'_>,
+    ) -> EngineResult<Pf1LayOnHandsOutcome> {
+        if req.target.trim().is_empty() {
+            return Err(EngineError::invalid_input(
+                "Lay on Hands requires a non-empty target actor ID",
+            ));
+        }
+        require_capable_paladin_actor(d, ledger)?;
+        let profile = self.pf1_lay_on_hands_profile_checked(d)?;
+        if req.dice_rolls.len() != profile.dice_count as usize
+            || req.dice_rolls.iter().any(|&die| !(1..=6).contains(&die))
+        {
+            return Err(EngineError::invalid_input(format!(
+                "PF1 Lay on Hands requires {} d6 roll(s) in 1..=6",
+                profile.dice_count
+            )));
+        }
+        let self_target = req.target == "self" && !req.target_is_undead;
+        let spec = pf1_lay_on_hands_spec(
+            profile.daily_uses,
+            profile.dice_count,
+            self_target,
+            req.target_is_undead,
+        );
+        let action_cost = spec.action_cost;
+        let mut owned = req.owned_features.clone();
+        for (_, name) in &d.abilities {
+            owned.insert(name.trim().to_string());
+            let norm = normalize_feature_token(name);
+            if !norm.is_empty() {
+                owned.insert(norm);
+            }
+        }
+        // PF1 Mercies curing conditions apply only when healing living targets, not harming undead.
+        let active_riders: Vec<RiderHookSpec> = if req.target_is_undead {
+            req.open_riders
+                .iter()
+                .filter(|r| !matches!(r.payload, RiderPayload::CureConditions { .. }))
+                .cloned()
+                .collect()
+        } else {
+            req.open_riders.to_vec()
+        };
+        let target_id = ActorId::new(req.target);
+        let actor_id = ActorId::new("self");
+        let step = MechanismVm::start(
+            ledger,
+            VmInvokeRequest {
+                actor: actor_id.clone(),
+                spec,
+                open_riders: active_riders,
+                owned_features: owned.clone(),
+                flex_catalog: Vec::new(),
+                params: InvocationParams {
+                    target: Some(target_id.clone()),
+                    damage_defense: req.target_defense,
+                    ..InvocationParams::default()
+                },
+            },
+        )?;
+        let mut outcome = match step {
+            VmStep::Complete(out) => *out,
+            VmStep::AwaitRoll {
+                request,
+                continuation,
+            } => {
+                let resumed = MechanismVm::resume(
+                    *continuation,
+                    RollAnswer::new(request.request_id, req.dice_rolls.to_vec()),
+                )?;
+                match resumed {
+                    VmStep::Complete(out) => *out,
+                    VmStep::AwaitRoll { request: extra, .. } => {
+                        return Err(EngineError::rule_failure(format!(
+                            "Unexpected extra roll prompt '{}' during Lay on Hands",
+                            extra.request_id
+                        )));
+                    }
+                }
+            }
+        };
+        let dice_sum: i64 = req
+            .dice_rolls
+            .iter()
+            .fold(0i64, |acc, &d6| acc.saturating_add(i64::from(d6)));
+        let mut healed_hp = 0i64;
+        let mut applied_suppression_masks = Vec::new();
+        if !req.target_is_undead {
+            healed_hp =
+                crate::heal::apply_ledger_healing(&mut outcome.ledger, &target_id, dice_sum);
+            for mask in req.suppression_masks {
+                if owned.contains(&mask.required_feature) {
+                    crate::heal::suppress_ledger_conditions(
+                        &mut outcome.ledger,
+                        &target_id,
+                        &mask.mask_id,
+                        mask.suppressed_conditions.clone(),
+                        &mask.label,
+                        mask.duration_rounds,
+                    )?;
+                    applied_suppression_masks.push(mask.mask_id.clone());
+                }
+            }
+        } else if let Some(report) = &outcome.damage_report {
+            crate::heal::apply_ledger_damage_report(&mut outcome.ledger, &target_id, report);
+        }
+        let pool_key = PoolKey::new(actor_id, PoolId::new(PF1_LAY_ON_HANDS_POOL_ID));
+        let (pool_remaining, pool_capacity) = outcome
+            .ledger
+            .pools
+            .get(&pool_key)
+            .map(|p| (p.remaining(), p.capacity))
+            .unwrap_or((0, profile.daily_uses));
+        Ok(Pf1LayOnHandsOutcome {
+            ledger: outcome.ledger,
+            action_cost,
+            pool_remaining,
+            pool_capacity,
+            dice_count: profile.dice_count,
+            dice_sum,
+            healed_hp,
+            damage_report: outcome.damage_report,
+            triggered_riders: outcome.triggered_riders,
+            applied_suppression_masks,
+            events: outcome.events,
+        })
+    }
+
+    /// Execute 3.5e Point-Pool Lay on Hands and mirror the pool spend and resulting HP onto
+    /// `EncounterLedger` via `MechanismVm` while keeping `ClassPlay` 100% bit-identical.
+    pub fn paladin_lay_on_hands_35_with_ledger_checked(
+        &self,
+        d: &CharacterDraft,
+        ledger: &EncounterLedger,
+        request: PaladinLayOnHandsRequest<'_>,
+    ) -> EngineResult<PaladinLayOnHandsLedgerOutcome> {
+        let pool_before = self.paladin_lay_on_hands_pool_checked(d)?;
+        let play = self.paladin_lay_on_hands_checked(d, request)?;
+        let spent_after = play
+            .state
+            .scene
+            .resources
+            .daily
+            .get(LAY_ON_HANDS_POOL_KEY)
+            .copied()
+            .unwrap_or(pool_before.spent);
+        let points_spent = spent_after.saturating_sub(pool_before.spent);
+        let mut next_ledger = ledger.clone();
+        let actor_id = ActorId::new("self");
+        let target_id = ActorId::new(request.target);
+        next_ledger.register_pool(
+            actor_id.clone(),
+            PoolId::new(PF1_LAY_ON_HANDS_POOL_ID),
+            pool_before.capacity,
+            PoolResetCadence::Daily,
+        );
+        if let Some(p) = next_ledger.pools.get_mut(&PoolKey::new(
+            actor_id.clone(),
+            PoolId::new(PF1_LAY_ON_HANDS_POOL_ID),
+        )) {
+            p.spent = pool_before.spent.min(pool_before.capacity);
+        }
+        if play.success && points_spent > 0 {
+            let spec = dnd35_lay_on_hands_spec(
+                pool_before.capacity,
+                points_spent,
+                request.clamp_to_remaining,
+            );
+            let step = MechanismVm::start(
+                &next_ledger,
+                VmInvokeRequest {
+                    actor: actor_id,
+                    spec,
+                    open_riders: Vec::new(),
+                    owned_features: BTreeSet::new(),
+                    flex_catalog: Vec::new(),
+                    params: InvocationParams {
+                        target: Some(target_id.clone()),
+                        ..InvocationParams::default()
+                    },
+                },
+            )?;
+            if let VmStep::Complete(out) = step {
+                next_ledger = out.ledger;
+            }
+            if let Some(hp) = play.state.scene.health.get(request.target) {
+                let entry = next_ledger.conditions.entry(target_id).or_default();
+                entry.max_hp = hp.maximum;
+                entry.current_hp = hp.current;
+            }
+        }
+        Ok(PaladinLayOnHandsLedgerOutcome {
+            play,
+            ledger: next_ledger,
+            points_spent,
+            pool_remaining: pool_before.capacity.saturating_sub(spent_after),
+            pool_capacity: pool_before.capacity,
+        })
     }
 
     /// Typed `EngineResult`-native Paladin Lay on Hands resolver delegating
@@ -1957,5 +2584,453 @@ mod tests {
         assert!(hit.success);
         assert_eq!(hit.state.scene.health["undead"].current, 23);
         assert_eq!(hit.state.scene.resources.daily[LAY_ON_HANDS_POOL_KEY], 12);
+    }
+
+    fn minimal_paladin_engine(levels: u32) -> Engine {
+        let mut pack = pcgen_core::CompiledRulePack::default();
+        let mut paladin = pcgen_core::domain::ClassDefinition::new("Paladin", "Paladin");
+        paladin.hit_die = "d10".into();
+        paladin.attack_progression = pcgen_core::AttackProgression::Full;
+        paladin.fortitude = pcgen_core::SaveProgression::Good;
+        paladin.reflex = pcgen_core::SaveProgression::Poor;
+        paladin.will = pcgen_core::SaveProgression::Poor;
+        pack.classes.insert("Paladin".into(), paladin);
+        pack.abilities.insert(
+            "extra_lay_on_hands".into(),
+            pcgen_core::domain::AbilityDefinition {
+                id: "extra_lay_on_hands".into(),
+                name: "Extra Lay on Hands".into(),
+                category: Some("FEAT".into()),
+                type_tags: vec!["General".into()],
+                stack: Some(true),
+                multi: Some(true),
+                choose: None,
+            },
+        );
+        pack.progressions.insert(
+            "Paladin".into(),
+            pcgen_core::domain::ClassProgression {
+                base_attack_bonus: (1..=levels as i32).collect(),
+                fortitude: (1..=levels as i32).map(|lvl| 2 + lvl / 2).collect(),
+                reflex: (1..=levels as i32).map(|lvl| lvl / 3).collect(),
+                will: (1..=levels as i32).map(|lvl| lvl / 3).collect(),
+                hit_die: "d10".into(),
+                levels_per_feat: 2,
+                ..Default::default()
+            },
+        );
+        Engine::new(pack)
+    }
+
+    #[test]
+    fn pf1_lay_on_hands_open_hook_mercies_extensibility_and_suppression() {
+        use crate::mechanism_vm::{evaluate_mechanism_card, MechanismEvalContext};
+        use pcgen_core::rule_lens::HorizonLens;
+        use std::collections::BTreeMap;
+
+        let engine = minimal_paladin_engine(6);
+        let mut d = paladin_draft();
+        for lvl in 5..=6 {
+            d.advancement
+                .push(AdvancementFrame::single(lvl, "Paladin", lvl, 10, 0));
+        }
+        d.horizon_lens = Some(HorizonLens::pf1_core());
+        // Two copies of Extra Lay on Hands: base (6/2 + 3 = 6) + 2*2 = 10 uses/day, 3d6 healing.
+        d.abilities
+            .push(("FEAT".into(), "Extra Lay on Hands".into()));
+        d.abilities
+            .push(("FEAT".into(), "Extra Lay on Hands".into()));
+
+        let profile = match engine.pf1_lay_on_hands_profile_checked(&d) {
+            Ok(p) => p,
+            Err(err) => panic!("pf1 profile failed: {err}"),
+        };
+        assert_eq!(profile.daily_uses, 10);
+        assert_eq!(profile.dice_count, 3);
+        assert_eq!(profile.extra_lay_on_hands_feats, 2);
+
+        // Build unmodified base LoH spec and attach a brand-new Mercy declaratively via InvokeHook.
+        let base_self_spec =
+            pf1_lay_on_hands_spec(profile.daily_uses, profile.dice_count, true, false);
+        assert_eq!(base_self_spec.action_cost, ActionEconomyCost::Swift);
+        let base_ally_spec =
+            pf1_lay_on_hands_spec(profile.daily_uses, profile.dice_count, false, false);
+        assert_eq!(base_ally_spec.action_cost, ActionEconomyCost::Standard);
+
+        let custom_mercy = pf1_mercy_rider(
+            "mercy_confused",
+            "Mercy: Confused",
+            "mercy_confused",
+            &["confused"],
+        );
+        let mut all_riders = standard_pf1_mercy_riders();
+        all_riders.push(custom_mercy.clone());
+
+        let mut all_mechanisms = vec![base_ally_spec.clone()];
+        for r in &all_riders {
+            all_mechanisms.push(pf1_mercy_mechanism_spec(r.clone()));
+        }
+
+        let owned = BTreeSet::from([
+            "mercy_fatigued".to_string(),
+            "mercy_confused".to_string(),
+            "mercy_ward_fear".to_string(),
+        ]);
+
+        let paladin_actor = ActorId::new("self");
+        let ally = ActorId::new("fighter");
+        let mut ledger = EncounterLedger::new();
+        {
+            let entry = ledger.conditions.entry(ally.clone()).or_default();
+            entry.max_hp = 50;
+            entry.current_hp = 20;
+        }
+        for (inst, cond) in [
+            ("c1", "fatigued"),
+            ("c2", "confused"),
+            ("c3", "shaken"),
+            ("c4", "blinded"),
+        ] {
+            assert!(ledger
+                .apply_condition(
+                    ally.clone(),
+                    inst.to_string(),
+                    ConditionId::new(cond),
+                    "Test".to_string(),
+                    Some(6),
+                )
+                .is_ok());
+        }
+
+        // Static mechanism card projection automatically discovers both standard & newly added Mercies.
+        let catalogs = BTreeMap::new();
+        let known = vec![paladin_actor.clone(), ally.clone()];
+        let card = evaluate_mechanism_card(
+            &MechanismEvalContext {
+                actor: &paladin_actor,
+                mechanisms: &all_mechanisms,
+                ledger: &ledger,
+                known_actors: &known,
+                owned_features: &owned,
+                flex_catalogs: &catalogs,
+            },
+            &base_ally_spec,
+        );
+        let projected_ids: BTreeSet<&str> = card
+            .active_riders
+            .iter()
+            .map(|r| r.rider_id.as_str())
+            .collect();
+        assert!(projected_ids.contains("mercy_fatigued"));
+        assert!(projected_ids.contains("mercy_confused"));
+        assert!(!projected_ids.contains("mercy_blinded"));
+
+        let suppression = Pf1MercySuppressionMask {
+            mask_id: "mask:mercy_ward_fear".to_string(),
+            label: "Mercy Ward: Fear".to_string(),
+            required_feature: "mercy_ward_fear".to_string(),
+            suppressed_conditions: BTreeSet::from([ConditionId::new("shaken")]),
+            duration_rounds: Some(3),
+        };
+        let outcome = match engine.pf1_lay_on_hands_checked(
+            &d,
+            &ledger,
+            Pf1LayOnHandsRequest {
+                target: "fighter",
+                target_is_undead: false,
+                dice_rolls: &[4, 5, 6],
+                open_riders: &all_riders,
+                owned_features: &owned,
+                suppression_masks: &[suppression],
+                target_defense: None,
+            },
+        ) {
+            Ok(o) => o,
+            Err(err) => panic!("pf1 lay on hands failed: {err}"),
+        };
+        assert_eq!(outcome.action_cost, ActionEconomyCost::Standard);
+        assert_eq!(outcome.dice_sum, 15);
+        assert_eq!(outcome.healed_hp, 15);
+        assert_eq!(outcome.pool_remaining, 9);
+        assert_eq!(outcome.pool_capacity, 10);
+        assert_eq!(
+            outcome.ledger.conditions.get(&ally).map(|s| s.current_hp),
+            Some(35)
+        );
+        assert!(outcome
+            .triggered_riders
+            .contains(&"mercy_fatigued".to_string()));
+        assert!(outcome
+            .triggered_riders
+            .contains(&"mercy_confused".to_string()));
+        assert!(!outcome
+            .triggered_riders
+            .contains(&"mercy_blinded".to_string()));
+        assert_eq!(
+            outcome.applied_suppression_masks,
+            vec!["mask:mercy_ward_fear".to_string()]
+        );
+
+        // Fatigued & custom Confused cleared permanently; Shaken suppressed non-destructively; Blinded intact.
+        let mut next = outcome.ledger;
+        assert!(!next.has_effective_condition(&ally, &ConditionId::new("fatigued")));
+        assert!(!next.has_effective_condition(&ally, &ConditionId::new("confused")));
+        assert!(next.is_condition_suppressed(&ally, &ConditionId::new("shaken")));
+        assert!(!next.has_effective_condition(&ally, &ConditionId::new("shaken")));
+        assert!(next.has_effective_condition(&ally, &ConditionId::new("blinded")));
+
+        // After 3 rounds the suppression mask expires and shaken returns, while cleared conditions stay gone.
+        assert!(next.advance_rounds(3).is_ok());
+        assert!(!next.has_effective_condition(&ally, &ConditionId::new("confused")));
+        assert!(next.has_effective_condition(&ally, &ConditionId::new("shaken")));
+    }
+
+    #[test]
+    fn pf1_lay_on_hands_swift_self_mercy_formatting_and_incapacitated_guard() {
+        use pcgen_core::rule_lens::HorizonLens;
+
+        let engine = minimal_paladin_engine(6);
+        let mut self_paladin = paladin_draft();
+        for lvl in 5..=6 {
+            self_paladin
+                .advancement
+                .push(AdvancementFrame::single(lvl, "Paladin", lvl, 10, 0));
+        }
+        self_paladin.horizon_lens = Some(HorizonLens::pf1_core());
+        self_paladin
+            .abilities
+            .push(("SPECIAL".into(), "Mercy (Fatigued)".into()));
+        let paladin_actor = ActorId::new("self");
+        let all_riders = standard_pf1_mercy_riders();
+        let mut self_ledger = EncounterLedger::new();
+        {
+            let entry = self_ledger
+                .conditions
+                .entry(paladin_actor.clone())
+                .or_default();
+            entry.max_hp = 60;
+            entry.current_hp = 30;
+        }
+        assert!(self_ledger
+            .apply_condition(
+                paladin_actor.clone(),
+                "self_fatigued".to_string(),
+                ConditionId::new("fatigued"),
+                "Forced March".to_string(),
+                None,
+            )
+            .is_ok());
+        let self_loh = match engine.pf1_lay_on_hands_checked(
+            &self_paladin,
+            &self_ledger,
+            Pf1LayOnHandsRequest {
+                target: "self",
+                target_is_undead: false,
+                dice_rolls: &[3, 4, 5],
+                open_riders: &all_riders,
+                owned_features: &BTreeSet::new(),
+                suppression_masks: &[],
+                target_defense: None,
+            },
+        ) {
+            Ok(o) => o,
+            Err(err) => panic!("swift self LoH failed: {err}"),
+        };
+        assert_eq!(self_loh.action_cost, ActionEconomyCost::Swift);
+        assert_eq!(self_loh.healed_hp, 12);
+        assert!(!self_loh
+            .ledger
+            .has_effective_condition(&paladin_actor, &ConditionId::new("fatigued")));
+
+        let mut stunned_ledger = self_loh.ledger.clone();
+        assert!(stunned_ledger
+            .apply_condition(
+                paladin_actor,
+                "self_stun".to_string(),
+                ConditionId::new("stunned"),
+                "Monk".to_string(),
+                Some(1),
+            )
+            .is_ok());
+        assert!(engine
+            .pf1_lay_on_hands_checked(
+                &self_paladin,
+                &stunned_ledger,
+                Pf1LayOnHandsRequest {
+                    target: "self",
+                    target_is_undead: false,
+                    dice_rolls: &[3, 3, 3],
+                    open_riders: &[],
+                    owned_features: &BTreeSet::new(),
+                    suppression_masks: &[],
+                    target_defense: None,
+                },
+            )
+            .is_err());
+    }
+
+    #[test]
+    fn pf1_lay_on_hands_undead_harm_and_35e_point_pool_extra_scaling_parity() {
+        use crate::mechanism_vm::TargetHpState;
+        use pcgen_core::rule_lens::{DrClosureLens, HorizonLens};
+        use std::collections::BTreeMap;
+
+        let engine = minimal_paladin_engine(4);
+        let mut d = paladin_draft();
+
+        // 3.5e lens: PointPool mode with Extra Lay on Hands (+2*CHA_mod) & Hands of a Healer (+level).
+        let spec_35 = match engine.lay_on_hands_mechanism_spec(&d, false, false, 5) {
+            Ok(s) => s,
+            Err(err) => panic!("3.5e spec failed: {err}"),
+        };
+        assert!(matches!(
+            spec_35.atoms.first(),
+            Some(MechanismAtom::Pool(PoolSpec {
+                kind: PoolKind::PointPool,
+                max_charges: 12,
+                ..
+            }))
+        ));
+
+        d.abilities
+            .push(("FEAT".into(), "Extra Lay on Hands".into()));
+        let pool_extra = match engine.paladin_lay_on_hands_pool_checked(&d) {
+            Ok(p) => p,
+            Err(err) => panic!("3.5e extra loh pool failed: {err}"),
+        };
+        assert_eq!(pool_extra.capacity, 18);
+
+        d.abilities
+            .push(("FEAT".into(), "Hands of a Healer".into()));
+        let pool_both = match engine.paladin_lay_on_hands_pool_checked(&d) {
+            Ok(p) => p,
+            Err(err) => panic!("3.5e hands+extra pool failed: {err}"),
+        };
+        // Base 12 + Hands of a Healer (+4) + Extra LoH (2 * effective CHA mod 4 = 8) = 24.
+        assert_eq!(pool_both.capacity, 24);
+
+        // BoED p. 44: CHA 10–11 Paladin without Hands of a Healer is rejected; with Hands of a Healer
+        // (effective CHA 12–13 -> +1 mod) unlocks capacity == level, while CHA 9 (effective 11) stays rejected.
+        let mut cha10 = paladin_draft();
+        cha10.stats.insert("CHA".into(), 10);
+        assert!(engine.paladin_lay_on_hands_pool_checked(&cha10).is_err());
+        cha10
+            .abilities
+            .push(("FEAT".into(), "Hands of a Healer".into()));
+        let cha10_healer = match engine.paladin_lay_on_hands_pool_checked(&cha10) {
+            Ok(p) => p,
+            Err(err) => panic!("CHA 10 + Hands of a Healer failed: {err}"),
+        };
+        assert_eq!(cha10_healer.capacity, 4);
+        cha10.stats.insert("CHA".into(), 11);
+        let cha11_healer = match engine.paladin_lay_on_hands_pool_checked(&cha10) {
+            Ok(p) => p,
+            Err(err) => panic!("CHA 11 + Hands of a Healer failed: {err}"),
+        };
+        assert_eq!(cha11_healer.capacity, 4);
+        cha10.stats.insert("CHA".into(), 9);
+        assert!(engine.paladin_lay_on_hands_pool_checked(&cha10).is_err());
+
+        // 3.5e bridged ledger execution spends exact points and updates EncounterLedger HP.
+        let ledger = EncounterLedger::new();
+        let bridged = match engine.paladin_lay_on_hands_35_with_ledger_checked(
+            &d,
+            &ledger,
+            PaladinLayOnHandsRequest {
+                target: "self",
+                points: 9,
+                ..Default::default()
+            },
+        ) {
+            Ok(r) => r,
+            Err(err) => panic!("3.5e bridged loh failed: {err}"),
+        };
+        assert_eq!(bridged.points_spent, 9);
+        assert_eq!(bridged.pool_remaining, 15);
+        assert_eq!(
+            bridged
+                .ledger
+                .conditions
+                .get(&ActorId::new("self"))
+                .map(|s| s.current_hp),
+            Some(29)
+        );
+
+        // Switch to PF1 horizon: DiscreteUses + undead positive-energy damage via 6-stage pipeline.
+        d.horizon_lens = Some(HorizonLens::pf1_core());
+        let spec_pf1 = match engine.lay_on_hands_mechanism_spec(&d, true, false, 1) {
+            Ok(s) => s,
+            Err(err) => panic!("pf1 spec failed: {err}"),
+        };
+        assert_eq!(spec_pf1.action_cost, ActionEconomyCost::Swift);
+        assert!(matches!(
+            spec_pf1.atoms.first(),
+            Some(MechanismAtom::Pool(PoolSpec {
+                kind: PoolKind::DiscreteUses,
+                ..
+            }))
+        ));
+
+        let undead_id = ActorId::new("undead");
+        let mut pf1_ledger = EncounterLedger::new();
+        assert!(pf1_ledger
+            .apply_condition(
+                undead_id.clone(),
+                "u1".to_string(),
+                ConditionId::new("fatigued"),
+                "Test".to_string(),
+                None,
+            )
+            .is_ok());
+        let riders = standard_pf1_mercy_riders();
+        let owned = BTreeSet::from(["mercy_fatigued".to_string()]);
+        let harm = match engine.pf1_lay_on_hands_checked(
+            &d,
+            &pf1_ledger,
+            Pf1LayOnHandsRequest {
+                target: "undead",
+                target_is_undead: true,
+                dice_rolls: &[5, 6],
+                open_riders: &riders,
+                owned_features: &owned,
+                suppression_masks: &[],
+                target_defense: Some(DamageDefenseContext {
+                    save: None,
+                    vulnerabilities: BTreeSet::new(),
+                    immunities: BTreeSet::new(),
+                    absorb_pools: BTreeMap::new(),
+                    dr_entries: Vec::new(),
+                    energy_resistances: BTreeMap::new(),
+                    splits: Vec::new(),
+                    target_hp: TargetHpState {
+                        max_hp: 30,
+                        current_hp: 30,
+                        current_temp_hp: 0,
+                        con_score: 10,
+                        rage_hp_mode: None,
+                    },
+                    dr_closure: DrClosureLens::Pf1EnhancementClosure,
+                }),
+            },
+        ) {
+            Ok(o) => o,
+            Err(err) => panic!("pf1 undead harm failed: {err}"),
+        };
+        assert_eq!(harm.action_cost, ActionEconomyCost::Standard);
+        assert_eq!(harm.dice_sum, 11);
+        assert_eq!(harm.healed_hp, 0);
+        assert_eq!(
+            harm.damage_report.as_ref().map(|r| r.lethal_hp_applied),
+            Some(11)
+        );
+        assert_eq!(
+            harm.ledger.conditions.get(&undead_id).map(|s| s.current_hp),
+            Some(19)
+        );
+        // CureConditions Mercy must NOT cure the harmed undead target!
+        assert!(harm.triggered_riders.is_empty());
+        assert!(harm
+            .ledger
+            .has_effective_condition(&undead_id, &ConditionId::new("fatigued")));
     }
 }

@@ -3,8 +3,28 @@
 use super::stats::normalized_name;
 use super::Engine;
 use crate::draft::{CharacterDraft, DraftCompanion};
+use crate::lens_eval::progression::{
+    evaluate_progression, FrameTrack, ProgressionFrame, ProgressionProjection,
+};
 use crate::snapshot::CompanionSnapshot;
-use std::collections::BTreeMap;
+use crate::subordinate_eval::evaluate_character_subordinates;
+use pcgen_core::abstract_values::{BabGrade, ContainerKind, SaveGrade};
+use pcgen_core::coords::ScalingTrackId;
+use pcgen_core::rational::Rational;
+use pcgen_core::rule_lens::{AggLens, FeatCadence, PrCSaveLens};
+use pcgen_core::slot_algebra::SlotPayload;
+use pcgen_core::stat_dag::{ScalingTrackSnapshot, ScalingTrackSpec, StatDagOverlay, TrackBoost};
+use pcgen_core::subordinates::{
+    SubordinateEntity, SubordinateError, SubordinateKind, ThreeStratumEvaluation,
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Canonical `ScalingTrackId` strings for tabletop subordinate progressions.
+pub(crate) const TRACK_ANIMAL_COMPANION: &str = "track.animal_companion";
+pub(crate) const TRACK_FAMILIAR: &str = "track.familiar";
+pub(crate) const TRACK_EIDOLON: &str = "track.eidolon";
+pub(crate) const TRACK_MOUNT: &str = "track.mount";
+pub(crate) const TRACK_PHANTOM: &str = "track.phantom";
 
 impl Engine {
     /// Derive companion states from the master's companions and the typed
@@ -435,5 +455,584 @@ fn merge_companion_traits(
         if merged.spell_resistance.is_none() {
             merged.spell_resistance = Some(raw.clone());
         }
+    }
+}
+
+/// Canonical semantic [`ScalingTrackId`] for a tabletop [`SubordinateKind`].
+pub fn canonical_subordinate_track(kind: SubordinateKind) -> ScalingTrackId {
+    match kind {
+        SubordinateKind::AnimalCompanion => ScalingTrackId::new(TRACK_ANIMAL_COMPANION),
+        SubordinateKind::Familiar => ScalingTrackId::new(TRACK_FAMILIAR),
+        SubordinateKind::Eidolon => ScalingTrackId::new(TRACK_EIDOLON),
+        SubordinateKind::Mount => ScalingTrackId::new(TRACK_MOUNT),
+        SubordinateKind::Phantom => ScalingTrackId::new(TRACK_PHANTOM),
+        SubordinateKind::Cohort => ScalingTrackId::new("track.cohort"),
+        SubordinateKind::BondedWeapon => ScalingTrackId::new("track.bonded_weapon"),
+    }
+}
+
+fn fold_token(raw: &str) -> String {
+    raw.chars()
+        .filter(|ch| ch.is_ascii_alphanumeric())
+        .map(|ch| ch.to_ascii_lowercase())
+        .collect()
+}
+
+fn draft_has_feat_name(draft: &CharacterDraft, target_name: &str) -> bool {
+    let wanted = fold_token(target_name);
+    let in_abilities = draft.abilities.iter().any(|(cat, key)| {
+        (cat.eq_ignore_ascii_case("FEAT") || cat.eq_ignore_ascii_case("ABILITY"))
+            && (key.eq_ignore_ascii_case(target_name) || fold_token(key) == wanted)
+    });
+    if in_abilities {
+        return true;
+    }
+    draft.decisions.iter().any(|rec| {
+        rec.binding
+            .values()
+            .into_iter()
+            .any(|val| val.eq_ignore_ascii_case(target_name) || fold_token(val) == wanted)
+    })
+}
+
+fn variant_grants_companion_track(variant_id: &str, variant_name: &str, track_id: &str) -> bool {
+    let id_norm = fold_token(variant_id);
+    let name_norm = fold_token(variant_name);
+    match track_id {
+        TRACK_ANIMAL_COMPANION => {
+            id_norm.contains("sacredhuntsmaster")
+                || name_norm.contains("sacredhuntsmaster")
+                || id_norm.contains("ravenerhunter")
+                || name_norm.contains("ravenerhunter")
+                || id_norm.contains("maddog")
+                || name_norm.contains("maddog")
+                || id_norm.contains("sylvan")
+                || name_norm.contains("sylvan")
+        }
+        TRACK_MOUNT => id_norm.contains("beastmaster") || name_norm.contains("beastmaster"),
+        TRACK_FAMILIAR => id_norm.contains("eldritchguardian") || name_norm.contains("familiar"),
+        _ => false,
+    }
+}
+
+fn class_frame_rate_for_track(
+    class_id: &str,
+    class_level: u32,
+    total_class_level: u32,
+    track_id: &str,
+) -> Option<Rational> {
+    let key = fold_token(class_id);
+    match track_id {
+        TRACK_ANIMAL_COMPANION => match key.as_str() {
+            "druid" | "hunter" | "beastmaster" => Some(Rational::ONE),
+            "ranger" if class_level >= 4 => Some(Rational::ONE),
+            _ => None,
+        },
+        TRACK_FAMILIAR => match key.as_str() {
+            "wizard" | "sorcerer" | "witch" | "arcanist" | "shaman" | "bloodrager" => {
+                Some(Rational::ONE)
+            }
+            "hexblade" if class_level >= 4 => Some(Rational::ONE),
+            _ => None,
+        },
+        TRACK_EIDOLON => match key.as_str() {
+            "summoner" | "unchainedsummoner" | "summonerunchained" => Some(Rational::ONE),
+            _ => None,
+        },
+        TRACK_MOUNT => match key.as_str() {
+            "cavalier" | "samurai" => Some(Rational::ONE),
+            // PF1 CRB p. 63: Divine Bond Mount unlocks at Paladin 5 and scales at full Paladin level.
+            "paladin" if total_class_level >= 5 => Some(Rational::ONE),
+            _ => None,
+        },
+        TRACK_PHANTOM => match key.as_str() {
+            "spiritualist" => Some(Rational::ONE),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+impl Engine {
+    /// Derive a semantic companion [`ScalingTrackSpec`] with `per_frame_rate_cap = Some(1)`.
+    ///
+    /// Multiple grants on the same advancement frame (e.g. *Sacred Huntsmaster* +
+    /// *Ravener Hunter* stacking on the same Inquisitor levels) coalesce via per-frame `max`
+    /// capped at `1`, eliminating `2xLvl` double-scaling bugs. *Boon Companion* adds a `+4`
+    /// `HdCapped` boost satisfying `max(raw, min(character_hd, raw + 4))`.
+    pub fn derive_companion_scaling_track(
+        &self,
+        draft: &CharacterDraft,
+        track_id: &ScalingTrackId,
+        extra_boosts: &[TrackBoost],
+    ) -> ScalingTrackSpec {
+        let mut spec =
+            ScalingTrackSpec::new(track_id.clone()).with_per_frame_cap(Some(Rational::ONE));
+        let mut total_class_levels: BTreeMap<String, u32> = BTreeMap::new();
+        for frame in &draft.advancement {
+            for lane in &frame.lanes {
+                let entry = total_class_levels
+                    .entry(fold_token(&lane.class_id))
+                    .or_insert(0);
+                *entry = entry.saturating_add(1);
+            }
+        }
+        let mut class_level_counts: BTreeMap<String, u32> = BTreeMap::new();
+        let track_key = track_id.as_str();
+
+        for (idx, frame) in draft.advancement.iter().enumerate() {
+            let char_level = if frame.character_level > 0 {
+                frame.character_level
+            } else {
+                (idx + 1) as u32
+            };
+            for lane in &frame.lanes {
+                let class_key = lane.class_id.to_ascii_lowercase();
+                let class_level = {
+                    let entry = class_level_counts.entry(class_key).or_insert(0);
+                    *entry = entry.saturating_add(1);
+                    *entry
+                };
+
+                if let Some(tree) = self.pack.slot_tree_for_class(&lane.class_id) {
+                    for node in tree.nodes.values() {
+                        if node.unlock_level > class_level {
+                            continue;
+                        }
+                        if let SlotPayload::ScalingTrackGrant(grant) = &node.payload {
+                            if &grant.track_id == track_id {
+                                if grant.startup != Rational::ZERO && spec.startup == Rational::ZERO
+                                {
+                                    spec.startup = grant.startup;
+                                }
+                                let src = format!("class:{}:{}", lane.class_id, node.path.as_str());
+                                spec.add_frame_rate(char_level, src, grant.rate);
+                            }
+                        }
+                    }
+                }
+
+                let total_class_level = total_class_levels
+                    .get(&fold_token(&lane.class_id))
+                    .copied()
+                    .unwrap_or(class_level);
+                if let Some(rate) = class_frame_rate_for_track(
+                    &lane.class_id,
+                    class_level,
+                    total_class_level,
+                    track_key,
+                ) {
+                    let src = format!("class:{}", lane.class_id);
+                    spec.add_frame_rate(char_level, src, rate);
+                }
+
+                for variant in self.variants_for(lane, &lane.class_id) {
+                    if variant_grants_companion_track(&variant.id, &variant.name, track_key) {
+                        let src = format!("archetype:{}", variant.id);
+                        spec.add_frame_rate(char_level, src, Rational::ONE);
+                    }
+                }
+                for raw_tag in lane
+                    .archetype
+                    .iter()
+                    .chain(lane.substitution_level.iter())
+                    .chain(lane.subclass.iter())
+                    .chain(lane.domains.iter())
+                {
+                    for piece in raw_tag.split([',', '+', '/']) {
+                        let trimmed = piece.trim();
+                        if !trimmed.is_empty()
+                            && variant_grants_companion_track(trimmed, trimmed, track_key)
+                        {
+                            let src = format!("archetype_lane:{trimmed}");
+                            spec.add_frame_rate(char_level, src, Rational::ONE);
+                        }
+                    }
+                }
+                for rec in &draft.decisions {
+                    if rec.acquired_at_level > char_level {
+                        continue;
+                    }
+                    let matches_class = rec
+                        .owner_class_id
+                        .as_deref()
+                        .is_none_or(|cid| cid.eq_ignore_ascii_case(&lane.class_id));
+                    if !matches_class {
+                        continue;
+                    }
+                    for val in rec.binding.values() {
+                        if variant_grants_companion_track(val, val, track_key) {
+                            let src = format!("archetype_decision:{}:{}", rec.slot_path, val);
+                            spec.add_frame_rate(char_level, src, Rational::ONE);
+                        }
+                    }
+                }
+            }
+        }
+
+        if matches!(
+            track_key,
+            TRACK_ANIMAL_COMPANION | TRACK_FAMILIAR | TRACK_MOUNT
+        ) && draft_has_feat_name(draft, "Boon Companion")
+        {
+            spec.add_boost(TrackBoost::hd_capped(
+                "feat:boon_companion",
+                "Boon Companion",
+                Rational::from_integer(4),
+            ));
+        }
+
+        for boost in extra_boosts {
+            spec.add_boost(boost.clone());
+        }
+
+        spec
+    }
+
+    /// Evaluate a semantic companion scaling track against `draft`'s total character HD.
+    pub fn evaluate_companion_scaling_track(
+        &self,
+        draft: &CharacterDraft,
+        track_id: &ScalingTrackId,
+        extra_boosts: &[TrackBoost],
+    ) -> ScalingTrackSnapshot {
+        let spec = self.derive_companion_scaling_track(draft, track_id, extra_boosts);
+        let hd = Rational::from_integer(i64::from(draft.total_level()));
+        spec.evaluate(&[], hd, &BTreeSet::new())
+    }
+
+    /// Evaluate a `ContainerKind::RacialHd` subordinate chassis progression (Animal Companion,
+    /// Eidolon, Mount, or Phantom) using symbolic `BabGrade` and `SaveGrade` tables.
+    pub fn evaluate_racial_hd_progression(
+        racial_hd: u32,
+        bab_grade: BabGrade,
+        fort: SaveGrade,
+        reflex: SaveGrade,
+        will: SaveGrade,
+    ) -> ProgressionProjection {
+        let frames: Vec<ProgressionFrame> = (1..=racial_hd)
+            .map(|hd| {
+                let track = FrameTrack::new(
+                    "racial_hd",
+                    ContainerKind::RacialHd,
+                    bab_grade,
+                    fort,
+                    reflex,
+                    will,
+                    PrCSaveLens::SameAsBase,
+                );
+                ProgressionFrame::single(hd, track, FeatCadence::Every2Levels)
+            })
+            .collect();
+        evaluate_progression(&frames, AggLens::TabularPerClass, None)
+    }
+
+    /// Execute full 3-stratum acyclic evaluation for `subordinates`, automatically injecting
+    /// coalesced companion `ScalingTrackSpec`s (`PerFrameRateCap = 1` + *Boon Companion* clamp)
+    /// into Stratum 1 resting master inputs.
+    pub fn evaluate_subordinates_with_tracks(
+        &self,
+        draft: &CharacterDraft,
+        subordinates: &[SubordinateEntity],
+        encounter_overlay: &StatDagOverlay,
+        extra_boosts: &BTreeMap<ScalingTrackId, Vec<TrackBoost>>,
+    ) -> Result<ThreeStratumEvaluation, SubordinateError> {
+        let mut inputs = self.master_stratum1_inputs(draft);
+        let mut track_ids: BTreeSet<ScalingTrackId> = [
+            ScalingTrackId::new(TRACK_ANIMAL_COMPANION),
+            ScalingTrackId::new(TRACK_FAMILIAR),
+            ScalingTrackId::new(TRACK_EIDOLON),
+            ScalingTrackId::new(TRACK_MOUNT),
+            ScalingTrackId::new(TRACK_PHANTOM),
+        ]
+        .into_iter()
+        .collect();
+
+        for sub in subordinates {
+            let tid = sub
+                .scaling_track
+                .clone()
+                .unwrap_or_else(|| canonical_subordinate_track(sub.kind));
+            track_ids.insert(tid);
+        }
+        for tid in extra_boosts.keys() {
+            track_ids.insert(tid.clone());
+        }
+
+        inputs
+            .scaling_tracks
+            .retain(|existing| !track_ids.contains(&existing.track_id));
+        for tid in track_ids {
+            let boosts = extra_boosts.get(&tid).map(Vec::as_slice).unwrap_or(&[]);
+            let spec = self.derive_companion_scaling_track(draft, &tid, boosts);
+            inputs.scaling_tracks.push(spec);
+        }
+
+        evaluate_character_subordinates(&inputs, subordinates, encounter_overlay)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pcgen_core::advancement::{AdvancementFrame, AdvancementLane};
+    use pcgen_core::domain::ClassDefinition;
+    use pcgen_core::stat_dag::{
+        AbilityBlock, AbilityKind, BonusType, ChannelModifier, StatDag, CHANNEL_HP_TEMP,
+    };
+    use pcgen_core::subordinates::SubordinateHpRule;
+    use pcgen_core::CompiledRulePack;
+
+    fn make_class(id: &str, hd: &str, sp: u32) -> ClassDefinition {
+        let mut cls = ClassDefinition::new(id, id);
+        cls.hit_die = hd.to_string();
+        cls.skill_points_per_level = sp;
+        cls
+    }
+
+    #[test]
+    fn sacred_huntsmaster_plus_ravener_hunter_coalesces_to_one_x_lvl_and_boon_companion_clamps() {
+        let mut pack = CompiledRulePack::default();
+        pack.classes
+            .insert("Inquisitor".into(), make_class("Inquisitor", "8", 6));
+        pack.classes
+            .insert("Ranger".into(), make_class("Ranger", "10", 6));
+        pack.classes
+            .insert("Druid".into(), make_class("Druid", "8", 4));
+        pack.classes
+            .insert("Fighter".into(), make_class("Fighter", "10", 2));
+        let engine = Engine::new(pack);
+
+        // 1. Inquisitor 5 with BOTH Sacred Huntsmaster AND Ravener Hunter on every frame:
+        // PerFrameRateCap = 1 coalesces dual rate=1 grants to 5 (NEVER 10!).
+        let mut inq = CharacterDraft::default();
+        inq.decisions.push(
+            pcgen_core::decisions::DecisionRecord::permanent(
+                "features.inquisitor.archetype.primary",
+                1,
+                "pf1_crb:archetype:sacred_huntsmaster",
+            )
+            .with_owner_class("Inquisitor"),
+        );
+        inq.decisions.push(
+            pcgen_core::decisions::DecisionRecord::permanent(
+                "features.inquisitor.archetype.secondary",
+                1,
+                "pf1_crb:archetype:ravener_hunter",
+            )
+            .with_owner_class("Inquisitor"),
+        );
+        for lvl in 1..=5 {
+            let mut lane = AdvancementLane::primary("Inquisitor", lvl, 6, 0);
+            lane.archetype = Some("Sacred Huntsmaster + Ravener Hunter".into());
+            inq.advancement.push(AdvancementFrame::new(lvl, vec![lane]));
+        }
+        let pet_track = ScalingTrackId::new(TRACK_ANIMAL_COMPANION);
+        let inq_snap = engine.evaluate_companion_scaling_track(&inq, &pet_track, &[]);
+        assert_eq!(inq_snap.raw_level, Rational::from_integer(5));
+        assert_eq!(inq_snap.effective_floor, 5);
+
+        // 2. Ranger 6 (raw = 3) + Boon Companion (+4 HD-capped) -> max(3, min(6, 7)) = 6!
+        let mut ranger = CharacterDraft::default();
+        for lvl in 1..=6 {
+            ranger.advancement.push(AdvancementFrame::new(
+                lvl,
+                vec![AdvancementLane::primary("Ranger", lvl, 7, 0)],
+            ));
+        }
+        let ranger_base = engine.evaluate_companion_scaling_track(&ranger, &pet_track, &[]);
+        assert_eq!(ranger_base.effective_floor, 3);
+        ranger
+            .abilities
+            .push(("FEAT".into(), "Boon Companion".into()));
+        let ranger_boon = engine.evaluate_companion_scaling_track(&ranger, &pet_track, &[]);
+        assert_eq!(ranger_boon.raw_level, Rational::from_integer(3));
+        assert_eq!(ranger_boon.effective_floor, 6);
+
+        // 3. Druid 4 / Fighter 4 (HD 8, raw = 4) + Boon Companion -> max(4, min(8, 8)) = 8!
+        let mut multiclass = CharacterDraft::default();
+        for lvl in 1..=4 {
+            multiclass.advancement.push(AdvancementFrame::new(
+                lvl,
+                vec![AdvancementLane::primary("Druid", lvl, 6, 0)],
+            ));
+        }
+        for idx in 1..=4 {
+            multiclass.advancement.push(AdvancementFrame::new(
+                4 + idx,
+                vec![AdvancementLane::primary("Fighter", idx, 8, 0)],
+            ));
+        }
+        multiclass
+            .abilities
+            .push(("FEAT".into(), "Boon Companion".into()));
+        let mc_snap = engine.evaluate_companion_scaling_track(&multiclass, &pet_track, &[]);
+        assert_eq!(mc_snap.raw_level, Rational::from_integer(4));
+        assert_eq!(mc_snap.effective_floor, 8);
+
+        // 4. Ur-Priest / innate raw > HD safety: startup raw = 10 at HD 6 + Boon Companion stays 10!
+        let mut innate_spec =
+            ScalingTrackSpec::new(pet_track).with_startup(Rational::from_integer(10));
+        innate_spec.add_boost(TrackBoost::hd_capped(
+            "feat:boon_companion",
+            "Boon Companion",
+            Rational::from_integer(4),
+        ));
+        let innate_snap = innate_spec.evaluate(&[], Rational::from_integer(6), &BTreeSet::new());
+        assert_eq!(innate_snap.raw_level, Rational::from_integer(10));
+        assert_eq!(innate_snap.effective_floor, 10);
+
+        // 5. Paladin Divine Bond Mount: 0 at L4, full Paladin level once unlocked at L5 and L11!
+        let mount_track = ScalingTrackId::new(TRACK_MOUNT);
+        let mut paladin = CharacterDraft::default();
+        for lvl in 1..=4 {
+            paladin.advancement.push(AdvancementFrame::new(
+                lvl,
+                vec![AdvancementLane::primary("Paladin", lvl, 7, 0)],
+            ));
+        }
+        assert_eq!(
+            engine
+                .evaluate_companion_scaling_track(&paladin, &mount_track, &[])
+                .effective_floor,
+            0
+        );
+        paladin.advancement.push(AdvancementFrame::new(
+            5,
+            vec![AdvancementLane::primary("Paladin", 5, 7, 0)],
+        ));
+        assert_eq!(
+            engine
+                .evaluate_companion_scaling_track(&paladin, &mount_track, &[])
+                .effective_floor,
+            5
+        );
+        for lvl in 6..=11 {
+            paladin.advancement.push(AdvancementFrame::new(
+                lvl,
+                vec![AdvancementLane::primary("Paladin", lvl, 7, 0)],
+            ));
+        }
+        assert_eq!(
+            engine
+                .evaluate_companion_scaling_track(&paladin, &mount_track, &[])
+                .effective_floor,
+            11
+        );
+    }
+
+    #[test]
+    fn racial_hd_progressions_and_three_stratum_toad_rage_acyclicity() {
+        // Animal Companion 6 RHD: Medium BAB (+4), Good Fort (+5), Good Ref (+5), Poor Will (+2)
+        let animal = Engine::evaluate_racial_hd_progression(
+            6,
+            BabGrade::Medium,
+            SaveGrade::Good,
+            SaveGrade::Good,
+            SaveGrade::Poor,
+        );
+        assert_eq!(animal.bab, 4);
+        assert_eq!(animal.fortitude, 5);
+        assert_eq!(animal.reflex, 5);
+        assert_eq!(animal.will, 2);
+
+        // Eidolon 6 RHD (Biped): Full BAB (+6), Good Fort (+5), Poor Ref (+2), Good Will (+5)
+        let eidolon = Engine::evaluate_racial_hd_progression(
+            6,
+            BabGrade::Full,
+            SaveGrade::Good,
+            SaveGrade::Poor,
+            SaveGrade::Good,
+        );
+        assert_eq!(eidolon.bab, 6);
+        assert_eq!(eidolon.fortitude, 5);
+        assert_eq!(eidolon.reflex, 2);
+        assert_eq!(eidolon.will, 5);
+
+        // Three-stratum Toad Familiar + Barbarian Rage acyclicity via evaluate_subordinates_with_tracks
+        let mut pack = CompiledRulePack::default();
+        pack.classes
+            .insert("Barbarian".into(), make_class("Barbarian", "12", 4));
+        let mut draft = CharacterDraft {
+            name: "Krag".into(),
+            stats: BTreeMap::from([
+                ("STR".into(), 18),
+                ("DEX".into(), 14),
+                ("CON".into(), 14),
+                ("INT".into(), 10),
+                ("WIS".into(), 10),
+                ("CHA".into(), 10),
+            ]),
+            ..CharacterDraft::default()
+        };
+        for lvl in 1..=4 {
+            draft.advancement.push(AdvancementFrame::new(
+                lvl,
+                vec![AdvancementLane::primary("Barbarian", lvl, 8, 0)],
+            ));
+        }
+
+        let toad = SubordinateEntity::toad_familiar("fam:toad", "Warty");
+        let eidolon_entity = SubordinateEntity {
+            id: "eid:biped".into(),
+            name: "Astra".into(),
+            kind: SubordinateKind::Eidolon,
+            is_active: true,
+            within_master_reach: true,
+            scaling_track: Some(canonical_subordinate_track(SubordinateKind::Eidolon)),
+            level_offset: 0,
+            hp_rule: SubordinateHpRule::OwnHitDice {
+                racial_hd_count: 6,
+                hit_die_sides: 10,
+                rolled_hp: 34,
+                flat_bonus_hp: 0,
+            },
+            share_master_bab: false,
+            share_master_base_saves: false,
+            stat_dag: StatDag {
+                character_hd: 6,
+                abilities: AbilityBlock::from_scores(16, 12, 14, 7, 10, 11),
+                ..StatDag::default()
+            },
+            master_grants: Vec::new(),
+            nested_subordinates: Vec::new(),
+        };
+
+        let mut rage = StatDagOverlay::default();
+        rage.add_modifier(
+            AbilityKind::Con.score_channel_id(),
+            ChannelModifier::new("rage:con", "Barbarian Rage", BonusType::Morale, 4),
+        );
+        rage.add_modifier(
+            pcgen_core::coords::ChannelId::new(CHANNEL_HP_TEMP),
+            ChannelModifier::new("rage:temp", "Unchained Temp HP", BonusType::Untyped, 6),
+        );
+
+        let engine = Engine::new(pack);
+        let eval = match engine.evaluate_subordinates_with_tracks(
+            &draft,
+            &[toad, eidolon_entity],
+            &rage,
+            &BTreeMap::new(),
+        ) {
+            Ok(v) => v,
+            Err(err) => panic!("evaluate_subordinates_with_tracks failed: {err}"),
+        };
+
+        assert_eq!(eval.stratum_1_master_base.master_base_hp, 40);
+        let toad_snap = match eval.stratum_2_subordinates.get("fam:toad") {
+            Some(s) => s,
+            None => panic!("expected toad snapshot"),
+        };
+        assert_eq!(toad_snap.effective_hp, 20);
+        assert_eq!(eval.stratum_3_master_effective_hp, 51);
+        assert_eq!(eval.stratum_3_master_temp_hp, 6);
+
+        let eid_snap = match eval.stratum_2_subordinates.get("eid:biped") {
+            Some(s) => s,
+            None => panic!("expected eidolon snapshot"),
+        };
+        // 34 rolled + 6 * (+2 CON) = 46 HP
+        assert_eq!(eid_snap.effective_hp, 46);
     }
 }

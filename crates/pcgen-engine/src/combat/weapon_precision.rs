@@ -3,11 +3,21 @@
 //! substitutions, and Ambush feat precision-dice substitutions.
 
 use super::conditions::immune;
+use super::reductions::{resolve_physical_damage_six_stage, DrEditionClosure};
 use super::weapon_attack::{PreparedWeaponAttack, WeaponDeliveryContext};
 use super::weapon_roll::AttackCommitOutcome;
-use crate::{CharacterDraft, Engine};
+use crate::mechanism_vm::{
+    DamagePipelineReport, DamagePipelineRequest, DamageSplitRule, RawDamageComponent,
+    SaveMitigationInput, TargetHpState,
+};
+use crate::{CharacterDraft, Engine, EngineResult};
+use pcgen_core::abstract_values::{D20Mult, DiceTerm};
 use pcgen_core::ambush::AmbushPrecisionPool;
 use pcgen_core::class_play::BodyImmunity;
+use pcgen_core::mechanisms::{DamageKindTag, DrRule};
+use pcgen_core::rule_lens::DrClosureLens;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) type BurningLinkPacket = (String, [u32; 2], i64);
 
@@ -693,5 +703,214 @@ impl Engine {
             lacerate_paid,
             burning_link_packet,
         })
+    }
+
+    /// Resolve a physical weapon strike + optional precision dice (Sneak Attack / Skirmish /
+    /// Sudden Strike) + optional bonus energy riders through the canonical 6-stage damage pipeline.
+    pub fn resolve_weapon_and_precision_six_stage(
+        &self,
+        req: &WeaponPrecisionPipelineRequest,
+    ) -> EngineResult<DamagePipelineReport> {
+        resolve_weapon_and_precision_six_stage(req)
+    }
+}
+
+/// Request for resolving a weapon hit with optional precision damage and energy riders
+/// through the canonical 6-stage damage pipeline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WeaponPrecisionPipelineRequest {
+    pub weapon_label: String,
+    pub weapon_dice: DiceTerm,
+    /// Total rolled base weapon dice (already summed across `crit_multiplier` rolls if critical).
+    pub weapon_rolled_dice_sum: i32,
+    pub crit_multiplier: D20Mult,
+    pub weapon_empowered: bool,
+    pub weapon_maximized: bool,
+    pub bypass_traits: BTreeSet<String>,
+    pub weapon_enhancement: i32,
+    pub edition_closure: DrEditionClosure,
+    /// True when an active Paladin *Smite Evil* / *Mark of Justice* mark bypasses all DR.
+    pub bypass_all_dr: bool,
+    /// Optional precision damage dice (NEVER multiplied on critical hits; zeroed if target has
+    /// `DamageKindTag::Precision` immunity; shares physical DR with the weapon strike).
+    pub precision_dice: Option<(DiceTerm, i32)>,
+    #[serde(default)]
+    pub energy_riders: Vec<RawDamageComponent>,
+    pub save: Option<SaveMitigationInput>,
+    #[serde(default)]
+    pub vulnerabilities: BTreeSet<DamageKindTag>,
+    #[serde(default)]
+    pub immunities: BTreeSet<DamageKindTag>,
+    #[serde(default)]
+    pub absorb_pools: BTreeMap<DamageKindTag, u32>,
+    #[serde(default)]
+    pub dr_entries: Vec<DrRule>,
+    #[serde(default)]
+    pub energy_resistances: BTreeMap<DamageKindTag, u32>,
+    #[serde(default)]
+    pub splits: Vec<DamageSplitRule>,
+    pub target_hp: TargetHpState,
+}
+
+/// Execute the canonical 6-stage damage pipeline for a weapon strike carrying optional
+/// precision damage and energy riders.
+///
+/// Exact tabletop physics:
+/// - Base weapon dice & attached flat damage multiply by `crit_multiplier` (`D20Mult`);
+/// - Precision dice NEVER multiply on critical hits and are blocked by `DamageKindTag::Precision` immunity;
+/// - Surviving physical precision damage pools with the physical weapon damage before DR applies once
+///   (or bypasses DR completely when `bypass_all_dr` is true, e.g. Smite Evil);
+/// - Energy riders pass independently through Vulnerability -> Immunity/Absorb -> Energy Resist;
+/// - All surviving damage enters Stage 6a Split (*Shield Other*) and Stage 6b TempHP / Lethal HP.
+pub fn resolve_weapon_and_precision_six_stage(
+    req: &WeaponPrecisionPipelineRequest,
+) -> EngineResult<DamagePipelineReport> {
+    let mult = req.crit_multiplier.factor();
+    let crit_weapon_dice = DiceTerm::new(
+        req.weapon_dice.count.saturating_mul(mult),
+        req.weapon_dice.sides,
+        req.crit_multiplier.apply(req.weapon_dice.flat_attached),
+    );
+    let weapon_raw = crit_weapon_dice
+        .resolve_empower_maximize(
+            req.weapon_rolled_dice_sum,
+            req.weapon_empowered,
+            req.weapon_maximized,
+        )
+        .max(0);
+
+    let precision_raw = match req.precision_dice {
+        Some((term, rolled)) if !req.immunities.contains(&DamageKindTag::Precision) => {
+            term.resolve_empower_maximize(rolled, false, false).max(0)
+        }
+        _ => 0,
+    };
+
+    let combined_physical_flat =
+        i32::try_from(weapon_raw.saturating_add(precision_raw)).unwrap_or(i32::MAX);
+    let mut components = vec![RawDamageComponent {
+        label: if precision_raw > 0 {
+            format!("{} (+Precision)", req.weapon_label)
+        } else {
+            req.weapon_label.clone()
+        },
+        dice: DiceTerm::new(0, 0, combined_physical_flat),
+        rolled_dice_sum: 0,
+        empowered: false,
+        maximized: false,
+        kind: DamageKindTag::Physical,
+        bypass_traits: req.bypass_traits.clone(),
+        weapon_enhancement: req.weapon_enhancement,
+        dr_closure: DrClosureLens::Dnd35Strict,
+    }];
+    components.extend(req.energy_riders.iter().cloned());
+
+    let pipeline_req = DamagePipelineRequest {
+        components,
+        save: req.save,
+        vulnerabilities: req.vulnerabilities.clone(),
+        immunities: req.immunities.clone(),
+        absorb_pools: req.absorb_pools.clone(),
+        dr_entries: req.dr_entries.clone(),
+        energy_resistances: req.energy_resistances.clone(),
+        splits: req.splits.clone(),
+        target_hp: req.target_hp,
+    };
+    resolve_physical_damage_six_stage(&pipeline_req, req.edition_closure, req.bypass_all_dr)
+}
+
+#[cfg(test)]
+mod precision_pipeline_tests {
+    use super::*;
+    use pcgen_core::abstract_values::BypassFormula;
+    use pcgen_core::mechanisms::ActorId;
+
+    #[test]
+    fn critical_weapon_plus_non_multiplied_precision_and_flaming_rider_through_six_stages() {
+        let hp = TargetHpState {
+            max_hp: 80,
+            current_hp: 80,
+            current_temp_hp: 6,
+            con_score: 14,
+            rage_hp_mode: None,
+        };
+        // Critical x2 Rapier (1d6+4 -> 2d6+8, rolled 9 -> 17) + 3d6 Sneak Attack (rolled 12, NOT multiplied)
+        // Combined physical = 29 vs DR 10/cold_iron and good:
+        //   - Under 3.5e strict with +5 Rapier: DR 10 applies ONCE -> 19 physical.
+        //   - Plus 1d6 Flaming Fire (rolled 6) vs Fire Vulnerability (x1.5 -> 9) and Fire Absorb 4 -> 5 fire.
+        // Total pre-split = 19 + 5 = 24; Shield Other 1/2 -> 12 transferred, 12 to target;
+        // Temp HP 6 absorbs 6 -> 6 lethal HP applied (80 -> 74)!
+        let req = WeaponPrecisionPipelineRequest {
+            weapon_label: "+5 Flaming Rapier".to_string(),
+            weapon_dice: DiceTerm::new(1, 6, 4),
+            weapon_rolled_dice_sum: 9,
+            crit_multiplier: D20Mult::DOUBLE,
+            weapon_empowered: false,
+            weapon_maximized: false,
+            bypass_traits: BTreeSet::from(["piercing".to_string()]),
+            weapon_enhancement: 5,
+            edition_closure: DrEditionClosure::Dnd35Strict,
+            bypass_all_dr: false,
+            precision_dice: Some((DiceTerm::dice_only(3, 6), 12)),
+            energy_riders: vec![RawDamageComponent {
+                label: "Flaming".to_string(),
+                dice: DiceTerm::dice_only(1, 6),
+                rolled_dice_sum: 6,
+                empowered: false,
+                maximized: false,
+                kind: DamageKindTag::Fire,
+                bypass_traits: BTreeSet::new(),
+                weapon_enhancement: 0,
+                dr_closure: DrClosureLens::Dnd35Strict,
+            }],
+            save: None,
+            vulnerabilities: BTreeSet::from([DamageKindTag::Fire]),
+            immunities: BTreeSet::new(),
+            absorb_pools: BTreeMap::from([(DamageKindTag::Fire, 4)]),
+            dr_entries: vec![DrRule::new(
+                10,
+                BypassFormula::All(vec![
+                    BypassFormula::atom("cold_iron"),
+                    BypassFormula::atom("good"),
+                ]),
+            )],
+            energy_resistances: BTreeMap::new(),
+            splits: vec![DamageSplitRule {
+                linked_actor: ActorId::new("cleric"),
+                fraction_numerator: 1,
+                fraction_denominator: 2,
+                label: "Shield Other".to_string(),
+            }],
+            target_hp: hp,
+        };
+
+        let rep_35 = match resolve_weapon_and_precision_six_stage(&req) {
+            Ok(r) => r,
+            Err(err) => panic!("3.5e precision pipeline failed: {err}"),
+        };
+        assert_eq!(rep_35.component_traces[0].stage_1_raw, 29);
+        assert_eq!(rep_35.component_traces[0].dr_reduced, 10);
+        assert_eq!(rep_35.component_traces[0].stage_5_after_dr_resist, 19);
+        assert_eq!(rep_35.component_traces[1].stage_3_after_vulnerability, 9);
+        assert_eq!(rep_35.component_traces[1].absorbed_amount, 4);
+        assert_eq!(rep_35.component_traces[1].stage_5_after_dr_resist, 5);
+        assert_eq!(rep_35.pre_split_total, 24);
+        assert_eq!(rep_35.split_transfers[0].amount, 12);
+        assert_eq!(rep_35.temp_hp_absorbed, 6);
+        assert_eq!(rep_35.lethal_hp_applied, 6);
+        assert_eq!(rep_35.resulting_hp.current_hp, 74);
+
+        // Precision immunity (Construct / Elemental / Ooze) zeroes Sneak Attack while keeping weapon + flaming!
+        let mut immune_req = req;
+        immune_req.immunities.insert(DamageKindTag::Precision);
+        immune_req.edition_closure = DrEditionClosure::Pf1EnhancementClosure;
+        let rep_immune = match resolve_weapon_and_precision_six_stage(&immune_req) {
+            Ok(r) => r,
+            Err(err) => panic!("PF1 precision-immune pipeline failed: {err}"),
+        };
+        // Weapon only = 17 (Sneak Attack 12 blocked!), PF1 +5 bypasses DR 10/cold_iron and good -> DR 0!
+        assert_eq!(rep_immune.component_traces[0].stage_1_raw, 17);
+        assert_eq!(rep_immune.component_traces[0].dr_reduced, 0);
+        assert_eq!(rep_immune.pre_split_total, 22); // 17 physical + 5 fire
     }
 }

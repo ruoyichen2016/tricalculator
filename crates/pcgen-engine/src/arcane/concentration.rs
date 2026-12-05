@@ -746,4 +746,157 @@ impl Engine {
             .checked_add(if combat_casting { 4 } else { 0 })
             .ok_or("Defensive Concentration total overflow".into())
     }
+
+    /// Compute the edition-exact defensive casting Concentration DC:
+    /// - D&D 3.0 / 3.5e (`ConcentrationLens::SkillOnDemand`): `15 + spell_level`
+    /// - PF1 (`ConcentrationLens::CasterCheck`): `15 + 2 * spell_level`
+    pub fn defensive_concentration_dc_by_lens(
+        &self,
+        draft: &CharacterDraft,
+        spell_level: u32,
+    ) -> i64 {
+        let lens = self
+            .effective_casting_rule_lens(draft)
+            .horizon
+            .concentration;
+        match lens {
+            pcgen_core::rule_lens::ConcentrationLens::SkillOnDemand => 15 + i64::from(spell_level),
+            pcgen_core::rule_lens::ConcentrationLens::CasterCheck => {
+                15 + 2 * i64::from(spell_level)
+            }
+        }
+    }
+
+    /// Resolve a defensive casting Concentration check using the active `RuleLens`:
+    /// - 3.5e (`SkillOnDemand`): Concentration skill check (`+4` Combat Casting) vs `15 + spell_level`
+    /// - PF1 (`CasterCheck`): `d20 + caster_level + casting_ability_mod (+4 Combat Casting)` vs `15 + 2 * spell_level`
+    pub fn resolve_defensive_concentration_by_lens(
+        &self,
+        draft: &CharacterDraft,
+        class_id: &str,
+        spell_level: u32,
+        die: u32,
+    ) -> crate::EngineResult<crate::magic::ConcentrationCheckOutcome> {
+        if !(1..=20).contains(&die) {
+            return Err(crate::EngineError::invalid_input(
+                "Defensive Concentration requires a d20 from 1 to 20",
+            ));
+        }
+        let lens = self
+            .effective_casting_rule_lens(draft)
+            .horizon
+            .concentration;
+        let dc = self.defensive_concentration_dc_by_lens(draft, spell_level);
+        let has_combat_casting = self.pack().entities.iter().any(|feat| {
+            feat.name.eq_ignore_ascii_case("Combat Casting")
+                && crate::effects::ability_matches_draft(self.pack(), draft, feat)
+        }) || draft
+            .abilities
+            .iter()
+            .any(|(_, name)| name.eq_ignore_ascii_case("Combat Casting"));
+        let combat_casting_bonus = if has_combat_casting { 4 } else { 0 };
+
+        match lens {
+            pcgen_core::rule_lens::ConcentrationLens::SkillOnDemand => {
+                let total = self
+                    .defensive_concentration_total(draft, die)
+                    .map_err(crate::EngineError::from_legacy)?;
+                let bonus = total - i64::from(die);
+                Ok(crate::magic::ConcentrationCheckOutcome {
+                    lens,
+                    die,
+                    bonus,
+                    total,
+                    dc,
+                    passed: total >= dc,
+                    combat_casting_bonus,
+                })
+            }
+            pcgen_core::rule_lens::ConcentrationLens::CasterCheck => {
+                let snap = self.evaluate(draft);
+                let caster_level = snap
+                    .caster_levels
+                    .iter()
+                    .find(|(k, _)| k.eq_ignore_ascii_case(class_id))
+                    .map(|(_, &v)| v)
+                    .unwrap_or_else(|| draft.level_in_class(class_id) as i32);
+                let ability_key = self
+                    .pack()
+                    .classes
+                    .values()
+                    .find(|c| c.id.eq_ignore_ascii_case(class_id))
+                    .and_then(|c| c.spellcasting_ability.as_deref())
+                    .unwrap_or("INT");
+                let ability_score = snap
+                    .stats
+                    .get(ability_key)
+                    .copied()
+                    .or_else(|| draft.stats.get(ability_key).copied())
+                    .unwrap_or(10);
+                let ability_mod = (ability_score - 10).div_euclid(2);
+                let bonus = i64::from(caster_level) + i64::from(ability_mod) + combat_casting_bonus;
+                let total = i64::from(die) + bonus;
+                Ok(crate::magic::ConcentrationCheckOutcome {
+                    lens,
+                    die,
+                    bonus,
+                    total,
+                    dc,
+                    passed: total >= dc,
+                    combat_casting_bonus,
+                })
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod lens_tests {
+    use super::*;
+    use pcgen_core::advancement::{AdvancementFrame, AdvancementLane};
+    use pcgen_core::rule_lens::{ConcentrationLens, HorizonLens};
+    use pcgen_core::{CastingType, ClassDefinition, CompiledRulePack, SpellPowerType};
+
+    #[test]
+    fn concentration_lens_switches_between_35e_skill_and_pf1_caster_check() {
+        let mut pack = CompiledRulePack::default();
+        let mut wizard = ClassDefinition::new("Wizard", "Wizard");
+        wizard.casting_type = CastingType::Prepared;
+        wizard.spell_power = SpellPowerType::Arcane;
+        wizard.spellcasting_ability = Some("INT".to_string());
+        wizard.spell_slots.insert(5, vec![4, 3, 2, 1]);
+        pack.classes.insert("Wizard".to_string(), wizard);
+        let engine = Engine::new(pack);
+
+        let mut pf1 = CharacterDraft {
+            horizon_lens: Some(HorizonLens::pf1_core()),
+            ..Default::default()
+        };
+        pf1.stats.insert("INT".to_string(), 18); // +4
+        for lvl in 1..=5 {
+            pf1.advancement.push(AdvancementFrame::new(
+                lvl,
+                vec![AdvancementLane::primary("Wizard", lvl, 4, 0)],
+            ));
+        }
+        pf1.abilities
+            .push(("feat".to_string(), "Combat Casting".to_string()));
+
+        // PF1 level-3 spell: DC 15 + 2*3 = 21. Bonus = 5 + 4 + 4 = 13. Die 8 -> 21 passes!
+        assert_eq!(engine.defensive_concentration_dc_by_lens(&pf1, 3), 21);
+        let pf1_out = match engine.resolve_defensive_concentration_by_lens(&pf1, "Wizard", 3, 8) {
+            Ok(o) => o,
+            Err(err) => panic!("PF1 concentration check failed: {err}"),
+        };
+        assert_eq!(pf1_out.lens, ConcentrationLens::CasterCheck);
+        assert_eq!(pf1_out.bonus, 13);
+        assert_eq!(pf1_out.total, 21);
+        assert_eq!(pf1_out.dc, 21);
+        assert!(pf1_out.passed);
+
+        // 3.5e level-3 spell: DC 15 + 3 = 18.
+        let mut dnd35 = pf1;
+        dnd35.horizon_lens = Some(HorizonLens::dnd35());
+        assert_eq!(engine.defensive_concentration_dc_by_lens(&dnd35, 3), 18);
+    }
 }

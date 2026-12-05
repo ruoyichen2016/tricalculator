@@ -6,7 +6,12 @@ use pcgen_core::{class_play::*, combat::*};
 use std::collections::BTreeSet;
 
 pub(crate) fn active_confusion_sources(d: &CharacterDraft, state: &ClassPlay) -> BTreeSet<String> {
-    if crate::mantle_confusion::protected_in_state(d, state, "self") {
+    if crate::mantle_confusion::protected_in_state(d, state, "self")
+        || d.encounter_ledger.is_condition_suppressed(
+            &pcgen_core::mechanisms::ActorId::new("self"),
+            &pcgen_core::mechanisms::ConditionId::new("confused"),
+        )
+    {
         return BTreeSet::new();
     }
     state

@@ -30,18 +30,18 @@ fn recurring_rounds_handles_metamagic_formulas_and_error_kinds() {
         Ok(14400)
     );
 
-    let formula_err = compute_recurring_rounds(Some("1 + * 2"), 6, &[])
-        .expect_err("malformed recurring formula must fail");
-    assert!(matches!(formula_err, EngineError::Formula(_)));
-
-    let invalid_err =
-        compute_recurring_rounds(Some("0"), 6, &[]).expect_err("zero recurring rounds must fail");
-    assert!(matches!(invalid_err, EngineError::InvalidInput(_)));
-
-    let overflow_err =
-        compute_recurring_rounds(Some("CASTERLEVEL"), i32::MAX, &[SpellRule::Extend])
-            .expect_err("extended duration overflow must fail");
-    assert!(matches!(overflow_err, EngineError::ArithmeticOverflow(_)));
+    assert!(matches!(
+        compute_recurring_rounds(Some("1 + * 2"), 6, &[]),
+        Err(EngineError::Formula(_))
+    ));
+    assert!(matches!(
+        compute_recurring_rounds(Some("0"), 6, &[]),
+        Err(EngineError::InvalidInput(_))
+    ));
+    assert!(matches!(
+        compute_recurring_rounds(Some("CASTERLEVEL"), i32::MAX, &[SpellRule::Extend]),
+        Err(EngineError::ArithmeticOverflow(_))
+    ));
 }
 
 #[test]
@@ -137,4 +137,86 @@ fn defense_bounds_and_d20_validation_return_invalid_input() {
             Err(EngineError::InvalidInput(_))
         ));
     }
+}
+
+#[test]
+fn spell_damage_pipeline_enforces_orthogonal_empower_maximize_and_defenses() {
+    use crate::mechanism_vm::damage_pipeline::{
+        DamagePipelineRequest, RawDamageComponent, SaveMitigationInput, TargetHpState,
+    };
+    use crate::{CharacterDraft, Engine};
+    use pcgen_core::abstract_values::DiceTerm;
+    use pcgen_core::mechanisms::{DamageKindTag, SaveDamageEffect};
+    use pcgen_core::rule_lens::{DrClosureLens, HorizonLens};
+    use pcgen_core::CompiledRulePack;
+    use std::collections::{BTreeMap, BTreeSet};
+
+    let engine = Engine::new(CompiledRulePack::default());
+    let draft = CharacterDraft {
+        horizon_lens: Some(HorizonLens::pf1_core()),
+        ..Default::default()
+    };
+
+    // 2d8 + 10 with roll=10: Maximize = 26, Empower bonus = floor((10 + 10) / 2) = 10 -> 36.
+    let dice = DiceTerm::new(2, 8, 10);
+    assert_eq!(
+        engine.resolve_spell_dice_empower_maximize(
+            dice,
+            10,
+            &[SpellRule::Empower, SpellRule::Maximize]
+        ),
+        36
+    );
+    assert_eq!(
+        engine.resolve_spell_dice_empower_maximize(dice, 10, &[SpellRule::Maximize]),
+        26
+    );
+    assert_eq!(
+        engine.resolve_spell_dice_empower_maximize(dice, 10, &[SpellRule::Empower]),
+        30
+    );
+
+    let req = DamagePipelineRequest {
+        components: vec![RawDamageComponent {
+            label: "Empowered Maximized Fireball".to_string(),
+            dice,
+            rolled_dice_sum: 10,
+            empowered: true,
+            maximized: true,
+            kind: DamageKindTag::Fire,
+            bypass_traits: BTreeSet::new(),
+            weapon_enhancement: 0,
+            dr_closure: DrClosureLens::Dnd35Strict,
+        }],
+        save: Some(SaveMitigationInput {
+            saved: true,
+            effect: SaveDamageEffect::Half,
+        }),
+        vulnerabilities: BTreeSet::from([DamageKindTag::Fire]),
+        immunities: BTreeSet::new(),
+        absorb_pools: BTreeMap::from([(DamageKindTag::Fire, 10)]),
+        dr_entries: Vec::new(),
+        energy_resistances: BTreeMap::from([(DamageKindTag::Fire, 5)]),
+        splits: Vec::new(),
+        target_hp: TargetHpState {
+            max_hp: 50,
+            current_hp: 40,
+            current_temp_hp: 4,
+            con_score: 14,
+            rage_hp_mode: None,
+        },
+    };
+    let report = match engine.resolve_spell_damage_pipeline_for_draft(&draft, &req) {
+        Ok(r) => r,
+        Err(err) => panic!("spell damage pipeline failed: {err}"),
+    };
+    // Raw 36 -> Save(half) 18 -> Vuln(x1.5) 27 -> Absorb(10) 17 -> Resist(5) 12 -> TempHP(4) + Lethal(8)
+    assert_eq!(report.component_traces[0].stage_1_raw, 36);
+    assert_eq!(report.component_traces[0].stage_2_after_save, 18);
+    assert_eq!(report.component_traces[0].stage_3_after_vulnerability, 27);
+    assert_eq!(report.component_traces[0].stage_4_after_immunity_absorb, 17);
+    assert_eq!(report.component_traces[0].stage_5_after_dr_resist, 12);
+    assert_eq!(report.temp_hp_absorbed, 4);
+    assert_eq!(report.lethal_hp_applied, 8);
+    assert_eq!(report.resulting_hp.current_hp, 32);
 }

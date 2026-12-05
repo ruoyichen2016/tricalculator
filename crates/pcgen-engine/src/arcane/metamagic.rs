@@ -1,8 +1,11 @@
-//! One metamagic transformation path for casting and supernatural applications.
+//! One metamagic transformation path for casting and supernatural applications,
+//! including the v8 two-floor metamagic cost law and orthogonal `Empower + Maximize`
+//! evaluation over `DiceTerm { count, sides, flat_attached }`.
 use crate::{CharacterDraft, Engine};
+use pcgen_core::abstract_values::{DiceTerm, MetamagicAdjustment, TwoFloorMetamagic};
 use pcgen_core::magic::*;
 use pcgen_core::{CompiledRulePack, SpellDefinition};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub(crate) fn cost(pack: &CompiledRulePack, rule: SpellRule) -> Result<MetamagicCost, String> {
     pack.entities
@@ -344,5 +347,248 @@ impl Engine {
             applied,
             source: feature.source.clone(),
         })
+    }
+}
+
+/// Complete breakdown of the v8 two-floor metamagic cost law:
+/// `c'(f) = max(feat_floor(f), c(f) - delta_feat(f))`,
+/// `L_eff = L_base + max(0, sum c'(f) - delta_spell)`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TwoFloorMetamagicEvaluation {
+    pub base_spell_level: u32,
+    pub per_feat_effective_deltas: Vec<i32>,
+    pub raw_feat_sum: i32,
+    pub spell_reduction: i32,
+    pub net_slot_delta: i32,
+    pub effective_slot_level: u32,
+}
+
+/// Evaluate the v8 two-floor metamagic cost equation deterministically.
+pub fn evaluate_two_floor_metamagic(
+    base_spell_level: u32,
+    adjustments: &[MetamagicAdjustment],
+    spell_reduction: i32,
+) -> TwoFloorMetamagicEvaluation {
+    let per_feat_effective_deltas: Vec<i32> = adjustments
+        .iter()
+        .map(|adj| adj.effective_delta())
+        .collect();
+    let raw_feat_sum = per_feat_effective_deltas
+        .iter()
+        .copied()
+        .fold(0i32, i32::saturating_add);
+    let model = TwoFloorMetamagic::new(adjustments.to_vec(), spell_reduction, 0);
+    let net_slot_delta = model.total_delta();
+    let effective_slot_level = model.effective_slot_level(base_spell_level as i32) as u32;
+    TwoFloorMetamagicEvaluation {
+        base_spell_level,
+        per_feat_effective_deltas,
+        raw_feat_sum,
+        spell_reduction,
+        net_slot_delta,
+        effective_slot_level,
+    }
+}
+
+/// Canonical display label for matching per-feat metamagic reducers
+/// (*Easy Metamagic*, *Practical Metamagic*) in `draft.abilities` / `draft.choices`.
+fn spell_rule_feat_label(rule: SpellRule) -> &'static str {
+    match rule {
+        SpellRule::Empower => "Empower Spell",
+        SpellRule::Enlarge => "Enlarge Spell",
+        SpellRule::Extend => "Extend Spell",
+        SpellRule::Heighten => "Heighten Spell",
+        SpellRule::Maximize => "Maximize Spell",
+        SpellRule::Persistent => "Persistent Spell",
+        SpellRule::Quicken => "Quicken Spell",
+        SpellRule::Sanctum => "Sanctum Spell",
+        SpellRule::Silent => "Silent Spell",
+        SpellRule::Still => "Still Spell",
+        SpellRule::Widen => "Widen Spell",
+        SpellRule::Earth => "Earth Spell",
+        SpellRule::Versatile => "Versatile Spellcaster",
+        SpellRule::DivineMetamagic => "Divine Metamagic",
+    }
+}
+
+fn rule_reducer_matches_draft(
+    draft: &CharacterDraft,
+    reducer_prefix: &str,
+    rule: SpellRule,
+) -> bool {
+    let rule_name = spell_rule_feat_label(rule);
+    let short_name = crate::magic::serde_rule_name(rule);
+    let matches_target =
+        |val: &str| val.eq_ignore_ascii_case(rule_name) || val.eq_ignore_ascii_case(short_name);
+    let in_choices = draft
+        .choices
+        .iter()
+        .any(|(k, v)| k.eq_ignore_ascii_case(reducer_prefix) && matches_target(v));
+    if in_choices {
+        return true;
+    }
+    let full_paren = format!("{reducer_prefix} ({rule_name})");
+    let short_paren = format!("{reducer_prefix} ({short_name})");
+    draft.abilities.iter().any(|(_, feat)| {
+        feat.eq_ignore_ascii_case(&full_paren) || feat.eq_ignore_ascii_case(&short_paren)
+    })
+}
+
+/// Build the per-feat [`MetamagicAdjustment`] for `rule`, collecting `Improved Metamagic`,
+/// *Easy Metamagic*, and *Practical Metamagic* reductions with exact per-feat floor
+/// (`feat_floor = 1` for positive-cost feats, `0` for +0 feats).
+pub(crate) fn per_feat_metamagic_adjustment(
+    pack: &CompiledRulePack,
+    draft: &CharacterDraft,
+    rule: SpellRule,
+    base_cost: u32,
+) -> MetamagicAdjustment {
+    let mut delta_feat = 0i32;
+    let has_improved = crate::engine::effective_class_levels(pack, draft)
+        .iter()
+        .any(|l| {
+            crate::magic::class_magic(pack, &l.class_id)
+                .is_some_and(|m| m.improved_metamagic.is_some_and(|n| l.level >= n))
+        });
+    if has_improved {
+        delta_feat = delta_feat.saturating_add(1);
+    }
+    if rule_reducer_matches_draft(draft, "Easy Metamagic", rule) {
+        delta_feat = delta_feat.saturating_add(1);
+    }
+    if rule_reducer_matches_draft(draft, "Practical Metamagic", rule) {
+        delta_feat = delta_feat.saturating_add(1);
+    }
+    let feat_floor = if base_cost > 0 { 1 } else { 0 };
+    MetamagicAdjustment::new(base_cost as i32, delta_feat, feat_floor)
+}
+
+/// Collect spell-scoped metamagic reductions (`delta_spell`) targeting `spell_name`
+/// from *Magical Lineage*, *Wayang Spellhunter*, and *Metamagic Master*.
+pub fn collect_spell_metamagic_reduction(draft: &CharacterDraft, spell_name: &str) -> i32 {
+    const SPELL_REDUCERS: &[&str] = &["Magical Lineage", "Wayang Spellhunter", "Metamagic Master"];
+    let mut total = 0i32;
+    for prefix in SPELL_REDUCERS {
+        let in_choice = draft
+            .choices
+            .iter()
+            .any(|(k, v)| k.eq_ignore_ascii_case(prefix) && v.eq_ignore_ascii_case(spell_name));
+        let paren = format!("{prefix} ({spell_name})");
+        let in_ability = draft
+            .abilities
+            .iter()
+            .any(|(_, name)| name.eq_ignore_ascii_case(&paren));
+        if in_choice || in_ability {
+            total = total.saturating_add(1);
+        }
+    }
+    total
+}
+
+/// Evaluate orthogonal *Empower* + *Maximize* on `DiceTerm { count, sides, flat_attached }`:
+/// `(count * sides + flat_attached) + floor((rolled_dice_sum + flat_attached) / 2)`.
+pub fn resolve_orthogonal_empower_maximize(
+    term: DiceTerm,
+    rolled_dice_sum: i32,
+    applied: &[SpellRule],
+) -> i64 {
+    let empowered = applied.contains(&SpellRule::Empower);
+    let maximized = applied.contains(&SpellRule::Maximize);
+    term.resolve_empower_maximize(rolled_dice_sum, empowered, maximized)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_floor_metamagic_enforces_per_feat_floor_and_spell_delta_floor() {
+        // Silent (+1, Easy Metamagic -1, floor 1 -> 1) + Empower (+2, Practical -1, floor 1 -> 1)
+        // + Magical Lineage (-1 spell reduction) => L_base(3) + max(0, (1 + 1) - 1) = 4.
+        let eval = evaluate_two_floor_metamagic(
+            3,
+            &[
+                MetamagicAdjustment::new(1, 1, 1),
+                MetamagicAdjustment::new(2, 1, 1),
+            ],
+            1,
+        );
+        assert_eq!(eval.per_feat_effective_deltas, vec![1, 1]);
+        assert_eq!(eval.raw_feat_sum, 2);
+        assert_eq!(eval.net_slot_delta, 1);
+        assert_eq!(eval.effective_slot_level, 4);
+
+        // Stacking Magical Lineage (-1) + Wayang Spellhunter (-1) on a +1 feat
+        // hits the second floor `max(0, 1 - 2) = 0`, never dropping below L_base!
+        let floored = evaluate_two_floor_metamagic(2, &[MetamagicAdjustment::new(1, 0, 1)], 2);
+        assert_eq!(floored.net_slot_delta, 0);
+        assert_eq!(floored.effective_slot_level, 2);
+    }
+
+    #[test]
+    fn draft_reduction_collectors_read_easy_practical_magical_lineage_and_wayang() {
+        let pack = CompiledRulePack::default();
+        let mut draft = CharacterDraft::default();
+        draft
+            .choices
+            .insert("Easy Metamagic".to_string(), "Empower Spell".to_string());
+        draft.abilities.push((
+            "FEAT".to_string(),
+            "Practical Metamagic (Silent Spell)".to_string(),
+        ));
+        draft
+            .choices
+            .insert("Magical Lineage".to_string(), "Fireball".to_string());
+        draft.abilities.push((
+            "TRAIT".to_string(),
+            "Wayang Spellhunter (Fireball)".to_string(),
+        ));
+
+        let empower_adj = per_feat_metamagic_adjustment(&pack, &draft, SpellRule::Empower, 2);
+        assert_eq!(empower_adj.effective_delta(), 1);
+        let silent_adj = per_feat_metamagic_adjustment(&pack, &draft, SpellRule::Silent, 1);
+        assert_eq!(silent_adj.effective_delta(), 1); // feat_floor = 1 holds!
+
+        let spell_red = collect_spell_metamagic_reduction(&draft, "Fireball");
+        assert_eq!(spell_red, 2);
+        assert_eq!(
+            collect_spell_metamagic_reduction(&draft, "Magic Missile"),
+            0
+        );
+
+        let eval = evaluate_two_floor_metamagic(3, &[empower_adj, silent_adj], spell_red);
+        assert_eq!(eval.net_slot_delta, 0);
+        assert_eq!(eval.effective_slot_level, 3);
+    }
+
+    #[test]
+    fn orthogonal_empower_maximize_golden_dice_term_2d8_plus_10() {
+        // Golden blueprint law: 2d8 + 10 -> 26 + floor((roll + 10) / 2)
+        let term = DiceTerm::new(2, 8, 10);
+        assert_eq!(resolve_orthogonal_empower_maximize(term, 9, &[]), 19);
+        assert_eq!(
+            resolve_orthogonal_empower_maximize(term, 9, &[SpellRule::Maximize]),
+            26
+        );
+        assert_eq!(
+            resolve_orthogonal_empower_maximize(term, 9, &[SpellRule::Empower]),
+            28
+        );
+        assert_eq!(
+            resolve_orthogonal_empower_maximize(
+                term,
+                9,
+                &[SpellRule::Empower, SpellRule::Maximize]
+            ),
+            35
+        );
+        assert_eq!(
+            resolve_orthogonal_empower_maximize(
+                term,
+                10,
+                &[SpellRule::Empower, SpellRule::Maximize]
+            ),
+            36
+        );
     }
 }

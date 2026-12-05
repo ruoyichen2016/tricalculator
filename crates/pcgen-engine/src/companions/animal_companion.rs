@@ -1,5 +1,8 @@
 //! Native SRD animal companion qualification and advancement.
 //! Sources: SRD Druid / Animal Companion and Ranger / Animal Companion.
+#[path = "subordinates.rs"]
+pub mod subordinates;
+
 use crate::{CharacterDraft, Engine};
 use pcgen_core::druid::{AnimalCompanionGrowth, AnimalCompanionSelection};
 pub use pcgen_engine_core::play_queries::animal_companion::CORE_ANIMAL_COMPANIONS;

@@ -128,7 +128,11 @@ fn book_is_selected(
         return true;
     }
     if profile.include_tiers.is_empty() {
-        tier.is_official_focus()
+        if profile.include_books.is_empty() {
+            tier.is_official_focus()
+        } else {
+            false
+        }
     } else {
         profile.include_tiers.contains(&tier)
     }
@@ -413,5 +417,100 @@ pub(crate) fn compile_toml_source_with_loader(
             entry_toml,
             format!("unsupported TOML format '{other}'"),
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn minimal_profile(
+        include_tiers: Vec<SourceTier>,
+        include_books: Vec<&str>,
+    ) -> CampaignProfileFile {
+        CampaignProfileFile {
+            format: "gladius.profile".to_string(),
+            id: "test_selection".to_string(),
+            title: "Test Selection".to_string(),
+            description: String::new(),
+            ruleset: "pf1".to_string(),
+            legacy_policy: LegacyPolicy::StrictCanonical,
+            include_tiers,
+            include_books: include_books.into_iter().map(String::from).collect(),
+            exclude_books: Vec::new(),
+            catalog: None,
+            conversion: None,
+            books_dir: "../books".to_string(),
+            base_campaign: None,
+            default_lens: None,
+            lenses_dir: None,
+        }
+    }
+
+    #[test]
+    fn book_is_selected_honors_explicit_book_only_profiles_and_official_fallback() {
+        // Explicit include_books with empty include_tiers selects ONLY listed books!
+        let pf1_only = minimal_profile(Vec::new(), vec!["pf1_crb"]);
+        assert!(book_is_selected(
+            &pf1_only,
+            "pf1_crb",
+            SourceTier::ThirdParty,
+            false
+        ));
+        assert!(!book_is_selected(
+            &pf1_only,
+            "phb",
+            SourceTier::WotcCore,
+            false
+        ));
+        assert!(!book_is_selected(
+            &pf1_only,
+            "dmg",
+            SourceTier::WotcCore,
+            false
+        ));
+
+        // Empty include_tiers AND empty include_books retains official-focus fallback!
+        let default_official = minimal_profile(Vec::new(), Vec::new());
+        assert!(book_is_selected(
+            &default_official,
+            "phb",
+            SourceTier::WotcCore,
+            false
+        ));
+        assert!(!book_is_selected(
+            &default_official,
+            "pf1_crb",
+            SourceTier::ThirdParty,
+            false
+        ));
+
+        // Hybrid profile with both include_tiers and include_books selects union minus excludes!
+        let mut hybrid = minimal_profile(vec![SourceTier::WotcCore], vec!["pf1_crb"]);
+        hybrid.exclude_books.push("mm".to_string());
+        assert!(book_is_selected(
+            &hybrid,
+            "phb",
+            SourceTier::WotcCore,
+            false
+        ));
+        assert!(book_is_selected(
+            &hybrid,
+            "pf1_crb",
+            SourceTier::ThirdParty,
+            false
+        ));
+        assert!(!book_is_selected(
+            &hybrid,
+            "mm",
+            SourceTier::WotcCore,
+            false
+        ));
+        assert!(!book_is_selected(
+            &hybrid,
+            "umbrella_book",
+            SourceTier::WotcCore,
+            true
+        ));
     }
 }

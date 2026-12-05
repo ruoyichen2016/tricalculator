@@ -33,8 +33,8 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
     assert_eq!(pack.header.legacy_policy, LegacyPolicy::SupersedeToVariant);
     assert_eq!(
         pack.books.len(),
-        125,
-        "all 125 Bahamut + WotC/Dragon manifests must be catalogued"
+        126,
+        "all 126 Bahamut + WotC/Dragon + PF1 CRB manifests must be catalogued"
     );
     for complete_id in [
         "phb",
@@ -244,8 +244,23 @@ fn strict_canonical_and_inclusive_profiles_enforce_edition_and_third_party_bound
         .filter(|b| b.stage == RewriteStage::Rewritten && b.authored_entities > 0)
         .count();
     assert_eq!(
-        rewritten_count, 113,
-        "all 113 distinct sourcebooks across all 8 SourceTiers must be RewriteStage::Rewritten"
+        rewritten_count, 114,
+        "all 114 distinct sourcebooks across all 8 SourceTiers (113 3.x + pf1_crb) must be RewriteStage::Rewritten"
+    );
+
+    assert!(
+        official
+            .books
+            .iter()
+            .any(|b| b.id == "pf1_crb" && !b.active_in_profile),
+        "pf1_crb must stay isolated (inactive) in wotc_official"
+    );
+    assert!(
+        strict
+            .books
+            .iter()
+            .any(|b| b.id == "pf1_crb" && !b.active_in_profile),
+        "pf1_crb must stay isolated (inactive) in wotc_canonical_35e"
     );
 
     for opt_in_id in [
@@ -976,5 +991,129 @@ name = "Power Attack""#,
     assert!(
         validate_catalog_parity(&cat, &[(PathBuf::from("trap_test/book.toml"), book)]).is_err(),
         "book with authored entities cannot remain stage = indexed in catalog"
+    );
+}
+
+#[test]
+fn pf1_core_unchained_and_hybrid_profiles_compile_and_lift_cleanly() {
+    let root = workspace_root();
+    let profiles_dir = root.join("data/profiles");
+
+    // 1. Pure tabletop PF1 Core profile (`pf1_core.toml`)
+    let pf1_core = match compile_toml_source(&profiles_dir.join("pf1_core.toml")) {
+        Ok(p) => p,
+        Err(err) => panic!("compile pf1_core.toml failed: {err}"),
+    };
+    assert_eq!(
+        pf1_core.default_lens_id.as_ref().map(|id| id.as_str()),
+        Some("pf1_core")
+    );
+    assert!(pf1_core
+        .rule_lenses
+        .contains_key(&pcgen_core::coords::LensId::new("pf1_core")));
+    assert!(pf1_core
+        .rule_lenses
+        .contains_key(&pcgen_core::coords::LensId::new("pf1_unchained")));
+    assert!(
+        !pf1_core.classes.contains_key("Warblade"),
+        "pure PF1 Core profile must not leak 3.5e Tome of Battle classes"
+    );
+    for expected_class in [
+        "Barbarian",
+        "Bard",
+        "Cleric",
+        "Druid",
+        "Fighter",
+        "Monk",
+        "Paladin",
+        "Ranger",
+        "Rogue",
+        "Sorcerer",
+        "Wizard",
+        "Barbarian (Unchained)",
+        "Monk (Unchained)",
+        "Rogue (Unchained)",
+        "Inquisitor",
+        "Magus",
+        "Brawler",
+        "Cavalier",
+        "Shaman",
+        "Summoner",
+    ] {
+        assert!(
+            pf1_core.classes.contains_key(expected_class),
+            "pf1_core profile missing class {expected_class}"
+        );
+        assert!(
+            pf1_core.slot_trees.contains_key(expected_class),
+            "pf1_core profile missing lifted SlotTree for {expected_class}"
+        );
+    }
+    for expected_race in [
+        "Human", "Elf", "Dwarf", "Gnome", "Half-Elf", "Half-Orc", "Halfling",
+    ] {
+        assert!(
+            pf1_core.races.contains_key(expected_race),
+            "pf1_core profile missing core race {expected_race}"
+        );
+    }
+    for expected_archetype in [
+        "pf1_crb:archetype:scaled_fist",
+        "pf1_crb:archetype:eldritch_scion",
+        "pf1_crb:archetype:two_handed_fighter",
+        "pf1_crb:archetype:tower_shield_specialist",
+        "pf1_crb:archetype:sacred_huntsmaster",
+        "pf1_crb:archetype:ravener_hunter",
+    ] {
+        assert!(
+            pf1_core.variants.contains_key(expected_archetype),
+            "pf1_core profile missing archetype {expected_archetype}"
+        );
+    }
+    assert!(pf1_core.skills.contains_key("Perception"));
+    assert!(pf1_core.skills.contains_key("Acrobatics"));
+    assert!(pf1_core.skills.contains_key("Stealth"));
+    assert!(pf1_core.spells.contains_key("Paragon Surge"));
+    assert!(pf1_core.equipment.contains_key("Gloves of Dueling"));
+
+    // 2. Pure tabletop PF1 Unchained profile (`pf1_unchained.toml`)
+    let pf1_unchained = match compile_toml_source(&profiles_dir.join("pf1_unchained.toml")) {
+        Ok(p) => p,
+        Err(err) => panic!("compile pf1_unchained.toml failed: {err}"),
+    };
+    assert_eq!(
+        pf1_unchained.default_lens_id.as_ref().map(|id| id.as_str()),
+        Some("pf1_unchained")
+    );
+    assert!(pf1_unchained.classes.contains_key("Monk (Unchained)"));
+    assert!(pf1_unchained.classes.contains_key("Rogue (Unchained)"));
+    assert!(pf1_unchained.classes.contains_key("Barbarian (Unchained)"));
+
+    // 3. Mixed-edition 3.5e / PF1 Hybrid profile (`pf35_hybrid.toml`)
+    let hybrid = match compile_toml_source(&profiles_dir.join("pf35_hybrid.toml")) {
+        Ok(p) => p,
+        Err(err) => panic!("compile pf35_hybrid.toml failed: {err}"),
+    };
+    assert_eq!(
+        hybrid.default_lens_id.as_ref().map(|id| id.as_str()),
+        Some("pf1_core")
+    );
+    assert!(
+        hybrid.classes.contains_key("Warblade"),
+        "pf35_hybrid must include 3.5e Tome of Battle Warblade"
+    );
+    assert!(
+        hybrid.classes.contains_key("Magus"),
+        "pf35_hybrid must include PF1 Magus"
+    );
+    assert!(
+        hybrid.classes.contains_key("Inquisitor"),
+        "pf35_hybrid must include PF1 Inquisitor"
+    );
+    assert!(
+        hybrid
+            .variants
+            .contains_key("pf1_crb:archetype:eldritch_scion"),
+        "pf35_hybrid must include PF1 Eldritch Scion archetype"
     );
 }

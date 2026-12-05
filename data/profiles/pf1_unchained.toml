@@ -1,0 +1,13 @@
+# Pathfinder 1st Edition Unchained Tabletop Profile (12 Consolidated Skills + Fractional Base Bonuses).
+
+format = "gladius.profile"
+id = "pf1_unchained"
+title = "Pathfinder 1e Unchained Tabletop (Consolidated Skills + Fractional)"
+description = "Pure tabletop Pathfinder Unchained profile using the 12 Consolidated Skills cut, fractional BAB and saving throw aggregation, Unchained Barbarian/Monk/Rogue, and CMB/CMD combat maneuvers."
+ruleset = "pf1_unchained"
+legacy_policy = "strict_canonical"
+include_books = ["pf1_crb"]
+catalog = "../catalog/bahamut_sources.toml"
+books_dir = "../books"
+lenses_dir = "../lenses"
+default_lens = "pf1_unchained"

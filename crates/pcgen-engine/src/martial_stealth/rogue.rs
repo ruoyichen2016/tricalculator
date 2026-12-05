@@ -1,5 +1,78 @@
-//! Rogue delayed enchantment defenses.
+//! Rogue delayed enchantment defenses and PF1 Unchained Rogue *Finesse Training*
+//! multi-modal delivery-scoped DEX-to-damage evaluation.
 use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use pcgen_core::weapon_modes::{AttackDelivery, WeaponSpec};
+use pcgen_engine_core::wield_eval::{
+    evaluate_weapon_modes, FeatureDeliveryScope, MultiModalWeaponEvaluation, StatReplacementRule,
+    WeaponEvalContext,
+};
+use serde::{Deserialize, Serialize};
+
+/// Construct a PF1 Unchained Rogue *Finesse Training* rule strictly scoped to
+/// `AttackDelivery::Melee` so DEX-to-damage NEVER leaks onto `AttackDelivery::Thrown`.
+pub fn finesse_training_rule(trained_weapon_id: impl Into<String>) -> StatReplacementRule {
+    StatReplacementRule {
+        source: "Unchained Rogue: Finesse Training".to_string(),
+        weapon_id_filter: Some(trained_weapon_id.into()),
+        scope: FeatureDeliveryScope::OnlyDelivery(AttackDelivery::Melee),
+        replaces_attack: false,
+        replaces_damage: true,
+        ability: "DEX".to_string(),
+    }
+}
+
+/// Construct *Desna's Shooting Star* (*Way of the Shooting Star*) scoped across
+/// `AnyWeaponDelivery`, applying CHA to both melee and thrown Starknife attacks.
+pub fn way_of_shooting_star_rule() -> StatReplacementRule {
+    StatReplacementRule {
+        source: "Divine Fighting Technique: Way of the Shooting Star".to_string(),
+        weapon_id_filter: Some("starknife".to_string()),
+        scope: FeatureDeliveryScope::AnyWeaponDelivery,
+        replaces_attack: true,
+        replaces_damage: true,
+        ability: "CHA".to_string(),
+    }
+}
+
+/// Multi-modal evaluation summary for an Unchained Rogue's *Finesse Training* weapon.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RogueFinesseTrainingEvaluation {
+    pub evaluation: MultiModalWeaponEvaluation,
+    pub melee_attack_ability: Option<String>,
+    pub melee_damage_ability: Option<String>,
+    pub melee_damage_bonus: Option<i32>,
+    pub thrown_attack_ability: Option<String>,
+    pub thrown_damage_ability: Option<String>,
+    pub thrown_damage_bonus: Option<i32>,
+}
+
+/// Evaluate `weapon` with Unchained Rogue *Finesse Training* applied for `trained_weapons`.
+///
+/// Guarantees that DEX-to-damage applies ONLY to `AttackDelivery::Melee` and NEVER leaks
+/// onto `AttackDelivery::Thrown` (even on a dual-mode Dagger or Starknife!).
+pub fn evaluate_rogue_finesse_training(
+    weapon: &WeaponSpec,
+    base_ctx: &WeaponEvalContext,
+    trained_weapons: &[String],
+) -> RogueFinesseTrainingEvaluation {
+    let mut ctx = base_ctx.clone();
+    ctx.has_weapon_finesse = true;
+    for trained in trained_weapons {
+        ctx.stat_replacements.push(finesse_training_rule(trained));
+    }
+    let evaluation = evaluate_weapon_modes(weapon, &ctx);
+    let melee = evaluation.first_for_delivery(AttackDelivery::Melee);
+    let thrown = evaluation.first_for_delivery(AttackDelivery::Thrown);
+    RogueFinesseTrainingEvaluation {
+        melee_attack_ability: melee.map(|m| m.attack_ability.clone()),
+        melee_damage_ability: melee.map(|m| m.damage_ability.clone()),
+        melee_damage_bonus: melee.map(|m| m.damage_ability_bonus),
+        thrown_attack_ability: thrown.map(|m| m.attack_ability.clone()),
+        thrown_damage_ability: thrown.map(|m| m.damage_ability.clone()),
+        thrown_damage_bonus: thrown.map(|m| m.damage_ability_bonus),
+        evaluation,
+    }
+}
 pub(crate) fn require_slippery_retry_clock(
     state: &pcgen_core::class_play::ClassPlay,
     next: u64,
@@ -943,5 +1016,108 @@ impl Engine {
         state.scene.resources.daily.insert(key.into(), 1);
         facts.push(format!("Defensive Roll: {} + {bonus} vs damage DC {}; saved {saved}; final damage {damage}. Evasion does not apply.",r.reflex_roll,r.damage));
         Ok((damage, saved))
+    }
+
+    /// Evaluate a multi-modal weapon under PF1 Unchained Rogue *Finesse Training*,
+    /// enforcing melee-only DEX-to-damage with zero leak onto thrown delivery.
+    pub fn evaluate_rogue_finesse_training(
+        &self,
+        weapon: &WeaponSpec,
+        base_ctx: &WeaponEvalContext,
+        trained_weapons: &[String],
+    ) -> RogueFinesseTrainingEvaluation {
+        evaluate_rogue_finesse_training(weapon, base_ctx, trained_weapons)
+    }
+}
+
+#[cfg(test)]
+mod finesse_training_tests {
+    use super::*;
+    use pcgen_core::abstract_values::{CritProfile, D20Mult, DiceTerm};
+    use pcgen_core::weapon_modes::{CreatureSize, DrawAction, PostThrowState, WeaponUsageMode};
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn rogue_finesse_training_applies_dex_on_melee_with_zero_leak_on_thrown_dagger() {
+        let dagger = WeaponSpec {
+            id: "dagger".to_string(),
+            name: "Dagger".to_string(),
+            base_damage: DiceTerm::dice_only(1, 4),
+            base_size: CreatureSize::Medium,
+            crit_profile: CritProfile::new(2, 0, 0),
+            crit_multiplier: D20Mult::DOUBLE,
+            is_light: true,
+            is_finesseable: true,
+            damage_types: vec!["piercing".to_string(), "slashing".to_string()],
+            modes: vec![
+                WeaponUsageMode::MeleeOneHanded,
+                WeaponUsageMode::Thrown {
+                    range_increment: 10,
+                    draw_action: DrawAction::MoveUnlessQuickDraw,
+                    post_throw_state: PostThrowState::ImmediateReturn,
+                },
+            ],
+        };
+        let base_ctx = WeaponEvalContext {
+            ability_mods: BTreeMap::from([("STR".to_string(), 1), ("DEX".to_string(), 5)]),
+            ..WeaponEvalContext::default()
+        };
+
+        let eval = evaluate_rogue_finesse_training(&dagger, &base_ctx, &["dagger".to_string()]);
+        // Melee: DEX +5 attack AND DEX +5 damage!
+        assert_eq!(eval.melee_attack_ability.as_deref(), Some("DEX"));
+        assert_eq!(eval.melee_damage_ability.as_deref(), Some("DEX"));
+        assert_eq!(eval.melee_damage_bonus, Some(5));
+        // Thrown: DEX +5 attack, STR +1 damage — ZERO DEX-to-damage leak!
+        assert_eq!(eval.thrown_attack_ability.as_deref(), Some("DEX"));
+        assert_eq!(eval.thrown_damage_ability.as_deref(), Some("STR"));
+        assert_eq!(eval.thrown_damage_bonus, Some(1));
+    }
+
+    #[test]
+    fn way_of_shooting_star_applies_cha_across_both_melee_and_thrown_starknife() {
+        let starknife = WeaponSpec {
+            id: "starknife".to_string(),
+            name: "Starknife".to_string(),
+            base_damage: DiceTerm::dice_only(1, 4),
+            base_size: CreatureSize::Medium,
+            crit_profile: CritProfile::NATURAL_20,
+            crit_multiplier: D20Mult::TRIPLE,
+            is_light: true,
+            is_finesseable: true,
+            damage_types: vec!["piercing".to_string()],
+            modes: vec![
+                WeaponUsageMode::MeleeOneHanded,
+                WeaponUsageMode::Thrown {
+                    range_increment: 20,
+                    draw_action: DrawAction::MoveUnlessQuickDraw,
+                    post_throw_state: PostThrowState::ImmediateReturn,
+                },
+            ],
+        };
+        let ctx = WeaponEvalContext {
+            ability_mods: BTreeMap::from([
+                ("STR".to_string(), 0),
+                ("DEX".to_string(), 2),
+                ("CHA".to_string(), 5),
+            ]),
+            stat_replacements: vec![way_of_shooting_star_rule()],
+            ..WeaponEvalContext::default()
+        };
+        let eval = evaluate_weapon_modes(&starknife, &ctx);
+        let melee = match eval.melee_one_handed() {
+            Some(m) => m,
+            None => panic!("expected melee mode"),
+        };
+        let thrown = match eval.thrown() {
+            Some(m) => m,
+            None => panic!("expected thrown mode"),
+        };
+        assert_eq!(melee.attack_ability, "CHA");
+        assert_eq!(melee.damage_ability, "CHA");
+        assert_eq!(melee.damage_ability_bonus, 5);
+        assert_eq!(thrown.attack_ability, "CHA");
+        assert_eq!(thrown.damage_ability, "CHA");
+        assert_eq!(thrown.damage_ability_bonus, 5);
     }
 }

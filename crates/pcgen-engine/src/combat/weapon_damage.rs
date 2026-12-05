@@ -4,7 +4,10 @@
 //! application).
 
 use super::conditions::{condition, immune};
-use super::reductions::physical_after_dr;
+use super::reductions::{
+    physical_after_dr_with_closure, physical_reduction_to_dr_rule, weapon_traits_to_bypass_atoms,
+    DrEditionClosure,
+};
 use super::weapon_attack::{PreparedWeaponAttack, WeaponDeliveryContext, WeaponHitResolution};
 use super::weapon_roll::{AttackCommitOutcome, AttackModifiers, HitResolution};
 use crate::{CharacterDraft, Engine, EngineError, EngineResult};
@@ -58,11 +61,7 @@ fn compute_str_damage(
         && !prepared.unarmed
         && !ctx.flurry_attack
         && strength > 0
-        && !ctx
-            .eq
-            .wield
-            .as_deref()
-            .is_some_and(|w| w.eq_ignore_ascii_case("Light"))
+        && !crate::weapon_finesse::is_two_hand_power_ineligible_equipment(ctx.eq)
     {
         strength * 3 / 2
     } else {
@@ -433,7 +432,18 @@ impl Engine {
             &mut rules,
             &mut commit.facts,
         )?;
-        let after_dr = physical_after_dr(&rules, &traits_outcome.traits, damage, &mut commit.facts);
+        let dr_rules: Vec<_> = rules.iter().map(physical_reduction_to_dr_rule).collect();
+        let bypass_atoms = weapon_traits_to_bypass_atoms(&traits_outcome.traits);
+        let closure = resolve_draft_dr_closure(self.pack(), d);
+        let after_dr = physical_after_dr_with_closure(
+            &dr_rules,
+            &bypass_atoms,
+            ctx.setup.enhancement as i32,
+            closure,
+            modifiers.smite.bypass_dr,
+            damage,
+            &mut commit.facts,
+        );
         let amount = if prepared.nonlethal_weapon
             && immune(&commit.state, target, BodyImmunity::NonlethalDamage)
         {
@@ -491,14 +501,163 @@ impl Engine {
     }
 }
 
+pub(crate) fn resolve_draft_dr_closure(
+    pack: &pcgen_core::CompiledRulePack,
+    d: &CharacterDraft,
+) -> DrEditionClosure {
+    let base_lens = d
+        .active_lens_id
+        .as_ref()
+        .and_then(|id| pack.rule_lenses.get(id))
+        .cloned()
+        .unwrap_or_else(|| pack.active_rule_lens());
+    DrEditionClosure::from_horizon_lens(d.effective_horizon_lens(&base_lens.horizon))
+}
+
 #[cfg(test)]
 mod weapon_damage_tests {
     use super::*;
+    use crate::CharacterSnapshot;
+    use pcgen_core::coords::LensId;
+    use pcgen_core::rule_lens::{HorizonLens, RuleLens};
+    use pcgen_core::tactics::MeleeStrike;
+    use pcgen_core::{CompiledRulePack, EquipmentDefinition};
+
+    fn sample_prepared_with_str(str_score: i32) -> PreparedWeaponAttack {
+        let mut snap = CharacterSnapshot::default();
+        snap.stats.insert("STR".to_string(), str_score);
+        PreparedWeaponAttack {
+            granted_fate: 0,
+            snap,
+            unarmed: false,
+            monk_unarmed: false,
+            default_nonlethal: false,
+            nonlethal_weapon: false,
+            mode_penalty: 0,
+            monk_dice: None,
+            dice_count: 1,
+            dice_sides: 8,
+            distance_feet: 5,
+            target_body: TargetBody::Living,
+            target_creature_type: "Humanoid".to_string(),
+        }
+    }
 
     #[test]
     fn energy_damage_overflow_maps_to_arithmetic_overflow_error() {
-        let err =
-            checked_add_energy_damage(i64::MAX, 1).expect_err("i64::MAX + 1 must report overflow");
-        assert!(matches!(err, EngineError::ArithmeticOverflow(_)));
+        assert!(matches!(
+            checked_add_energy_damage(i64::MAX, 1),
+            Err(EngineError::ArithmeticOverflow(_))
+        ));
+    }
+
+    #[test]
+    fn compute_str_damage_denies_1_5x_str_for_rapier_and_light_weapons_in_two_handed_grip() {
+        let prepared = sample_prepared_with_str(18); // STR +4 (1H = +4, 2H = +6)
+        let strike = MeleeStrike {
+            target: "ogre".to_string(),
+            roll: 12,
+            confirmation_roll: None,
+            weapon_dice_roll: 5,
+            critical_dice_roll: None,
+            spell: Default::default(),
+        };
+        let setup_2h = WeaponSetup {
+            equipment: "weapon".to_string(),
+            enhancement: 0,
+            masterwork: false,
+            two_handed: true,
+            material: WeaponMaterial::Ordinary,
+            alignments: Vec::new(),
+        };
+
+        // Longsword 2H -> 1.5x STR (+6)
+        let mut longsword = EquipmentDefinition::new("longsword", "Longsword");
+        longsword.wield = Some("OneHanded".to_string());
+        longsword.type_tags = vec![
+            "Weapon".to_string(),
+            "Melee".to_string(),
+            "Slashing".to_string(),
+        ];
+        let ctx_ls = WeaponDeliveryContext {
+            strike: &strike,
+            iterative: 0,
+            flurry_attack: false,
+            setup: &setup_2h,
+            eq: &longsword,
+            manufactured_off_hand: false,
+            natural: None,
+            ranged: None,
+        };
+        assert_eq!(compute_str_damage(&ctx_ls, &prepared), Ok(6));
+
+        // Rapier 2H -> DENIED 1.5x STR -> stays 1x STR (+4)!
+        let mut rapier = EquipmentDefinition::new("rapier", "Rapier");
+        rapier.wield = Some("OneHanded".to_string());
+        rapier.type_tags = vec![
+            "Weapon".to_string(),
+            "Melee".to_string(),
+            "Piercing".to_string(),
+        ];
+        let ctx_rapier = WeaponDeliveryContext {
+            eq: &rapier,
+            ..ctx_ls
+        };
+        assert_eq!(compute_str_damage(&ctx_rapier, &prepared), Ok(4));
+
+        // Light Dagger 2H -> DENIED 1.5x STR -> stays 1x STR (+4)!
+        let mut dagger = EquipmentDefinition::new("dagger", "Dagger");
+        dagger.wield = Some("Light".to_string());
+        dagger.type_tags = vec![
+            "Weapon".to_string(),
+            "Melee".to_string(),
+            "Piercing".to_string(),
+        ];
+        let ctx_dagger = WeaponDeliveryContext {
+            eq: &dagger,
+            ..ctx_ls
+        };
+        assert_eq!(compute_str_damage(&ctx_dagger, &prepared), Ok(4));
+    }
+
+    #[test]
+    fn resolve_draft_dr_closure_honors_active_lens_id_and_horizon_override() {
+        let mut pack = CompiledRulePack {
+            default_lens_id: Some(LensId::new("dnd35")),
+            ..Default::default()
+        };
+        pack.rule_lenses
+            .insert(LensId::new("dnd30"), RuleLens::dnd30());
+        pack.rule_lenses
+            .insert(LensId::new("dnd35"), RuleLens::dnd35());
+        pack.rule_lenses
+            .insert(LensId::new("pf1_core"), RuleLens::pf1_core());
+
+        let mut draft = CharacterDraft::default();
+        assert_eq!(
+            resolve_draft_dr_closure(&pack, &draft),
+            DrEditionClosure::Dnd35Strict
+        );
+
+        // Character selects PF1 core lens on a default 3.5e pack (with horizon_lens == None).
+        draft.active_lens_id = Some(LensId::new("pf1_core"));
+        assert_eq!(
+            resolve_draft_dr_closure(&pack, &draft),
+            DrEditionClosure::Pf1EnhancementClosure
+        );
+
+        // Character selects D&D 3.0e lens on a default 3.5e pack (with horizon_lens == None).
+        draft.active_lens_id = Some(LensId::new("dnd30"));
+        assert_eq!(
+            resolve_draft_dr_closure(&pack, &draft),
+            DrEditionClosure::Dnd30Enhancement
+        );
+
+        // Explicit per-character horizon_lens override takes highest precedence over active_lens_id.
+        draft.horizon_lens = Some(HorizonLens::pf1_core());
+        assert_eq!(
+            resolve_draft_dr_closure(&pack, &draft),
+            DrEditionClosure::Pf1EnhancementClosure
+        );
     }
 }
