@@ -1,0 +1,1655 @@
+//! Unified `EngineResult`-native state machine for 3-round concentration
+//! detection cones (Detect Evil, Detect Magic, and Detect Spirits).
+
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
+use pcgen_core::{
+    class_play::{ClassPlay, EncounterCondition},
+    spelltheft::{SpellLikeActivationInjury, SpellLikeEnvironmentCheck},
+    spirit_shaman::SpiritDetection,
+    tactics::{DetectionConcentrationDamage, EvilDetection},
+};
+
+/// Seconds per d6 pip for SRD lingering/residual aura decay (faint..=overwhelming).
+pub(crate) const LINGERING_SECONDS_PER_DIE: [u64; 4] = [6, 60, 600, 86_400];
+
+/// Identifies which native 3-round concentration detection cone owns a session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DetectionSlot {
+    Evil,
+    Magic,
+    Spirits,
+}
+
+/// Read-only snapshot of the shared fields carried by every detection session.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct SessionSnapshot<'a> {
+    pub(crate) guided: bool,
+    pub(crate) area: &'a str,
+    pub(crate) expires: u64,
+    pub(crate) next_study: u64,
+    pub(crate) concentration_until: u64,
+    pub(crate) rounds: u32,
+    pub(crate) injuries: &'a [DetectionConcentrationDamage],
+}
+
+macro_rules! with_slot_mut {
+    ($slot:expr, $state:expr, |$s:ident| $body:expr) => {
+        match $slot {
+            DetectionSlot::Evil => $state
+                .combat
+                .tactics
+                .paladin_evil_detection
+                .as_mut()
+                .map(|$s| $body),
+            DetectionSlot::Magic => $state
+                .combat
+                .tactics
+                .spellthief_detect_magic
+                .as_mut()
+                .map(|$s| $body),
+            DetectionSlot::Spirits => $state.spirit.spirit_detection.as_mut().map(|$s| $body),
+        }
+    };
+}
+
+impl DetectionSlot {
+    pub(crate) fn from_kind(kind: &str) -> Option<Self> {
+        match kind {
+            "detect_magic" => Some(Self::Magic),
+            "detect_evil" => Some(Self::Evil),
+            "detect_spirits" => Some(Self::Spirits),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn spell_level(self) -> u32 {
+        match self {
+            Self::Magic => 0,
+            Self::Evil | Self::Spirits => 1,
+        }
+    }
+
+    pub(crate) fn duration_seconds_per_cl(self) -> u64 {
+        match self {
+            Self::Evil => 600,
+            Self::Magic | Self::Spirits => 60,
+        }
+    }
+
+    pub(crate) fn snapshot(self, state: &ClassPlay) -> Option<SessionSnapshot<'_>> {
+        macro_rules! snap {
+            ($opt:expr) => {
+                $opt.as_ref().map(|s| SessionSnapshot {
+                    guided: s.guide_source.is_some(),
+                    area: &s.area,
+                    expires: s.expires,
+                    next_study: s.next_study,
+                    concentration_until: s.concentration_until,
+                    rounds: s.rounds,
+                    injuries: &s.injuries,
+                })
+            };
+        }
+        match self {
+            Self::Evil => snap!(state.combat.tactics.paladin_evil_detection),
+            Self::Magic => snap!(state.combat.tactics.spellthief_detect_magic),
+            Self::Spirits => snap!(state.spirit.spirit_detection),
+        }
+    }
+
+    pub(crate) fn is_guided(self, state: &ClassPlay) -> bool {
+        self.snapshot(state).is_some_and(|s| s.guided)
+    }
+
+    pub(crate) fn clear(self, state: &mut ClassPlay) {
+        match self {
+            Self::Evil => state.combat.tactics.paladin_evil_detection = None,
+            Self::Magic => state.combat.tactics.spellthief_detect_magic = None,
+            Self::Spirits => state.spirit.spirit_detection = None,
+        }
+    }
+
+    pub(crate) fn spend_maintenance_standard_action(
+        self,
+        state: &mut ClassPlay,
+    ) -> EngineResult<()> {
+        let res = match self {
+            Self::Evil => crate::reactive_actions::spend_detection_standard_action(state, false),
+            Self::Magic => crate::reactive_actions::spend_detection_standard_action(state, true),
+            Self::Spirits => {
+                let saved = state.spirit.spirit_detection.take();
+                let spent = crate::reactive_actions::spend_standard_action(state);
+                state.spirit.spirit_detection = saved;
+                spent
+            }
+        };
+        res.map_err(EngineError::rule_failure)
+    }
+}
+
+/// Declarative RAW parameters for a 3-round concentration detection cone.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct DetectionProfile {
+    pub(crate) slot: DetectionSlot,
+    pub(crate) title: &'static str,
+    pub(crate) slug: &'static str,
+    pub(crate) residual_name: &'static str,
+    pub(crate) fallback_name: &'static str,
+    pub(crate) trim_area: bool,
+    pub(crate) spend_standard_first: bool,
+    pub(crate) end_fact: &'static str,
+}
+
+impl DetectionProfile {
+    fn deadline_overflow_msg(self) -> &'static str {
+        match self.slot {
+            DetectionSlot::Evil => "Detection time overflow",
+            DetectionSlot::Magic => "Time overflow",
+            DetectionSlot::Spirits => "Detection deadline overflow",
+        }
+    }
+
+    pub(crate) fn timing_window_msg(self) -> &'static str {
+        match self.slot {
+            DetectionSlot::Evil => {
+                "Maintain uninterrupted Detect Evil on the actual next concentration round"
+            }
+            DetectionSlot::Magic => {
+                "Detection requires an unexpired, uninterrupted concentration round and an available standard action"
+            }
+            DetectionSlot::Spirits => {
+                "Maintain an uninterrupted current detection round after resolving injury checks"
+            }
+        }
+    }
+
+    pub(crate) fn area_invalid_msg(self) -> &'static str {
+        if self.slot == DetectionSlot::Magic {
+            "Supply a bounded study area and aura list"
+        } else {
+            self.timing_window_msg()
+        }
+    }
+
+    fn missing_grapple_msg(self) -> &'static str {
+        match self.slot {
+            DetectionSlot::Evil => {
+                "Maintaining Detect Evil while grappling or pinned requires a Concentration d20"
+            }
+            DetectionSlot::Magic => {
+                "Maintaining Detect Magic while grappling or pinned requires a Concentration d20"
+            }
+            DetectionSlot::Spirits => {
+                "Grappled/pinned maintenance requires its own Concentration d20; do not provide one outside an actual grapple"
+            }
+        }
+    }
+
+    fn unexpected_grapple_msg(self) -> &'static str {
+        if self.slot == DetectionSlot::Spirits {
+            self.missing_grapple_msg()
+        } else {
+            "A grapple maintenance die requires an actual current grappled or pinned condition"
+        }
+    }
+
+    fn grapple_facts(self, total: i64, dc: i64, passed: bool) -> Vec<String> {
+        if self.slot == DetectionSlot::Spirits {
+            return vec![if passed {
+                format!("Grappled maintenance Concentration {total} vs DC {dc}; no Combat Casting maintenance bonus.")
+            } else {
+                format!("Grappled Detect Spirits maintenance: Concentration {total} vs DC {dc}, failed. Standard action spent; detection ended with no new aura report.")
+            }];
+        }
+        let (lvl_note, fail_tail) = if self.slot == DetectionSlot::Evil {
+            (
+                "Includes spell level one",
+                "Concentration standard action spent; detection ends without new aura information.",
+            )
+        } else {
+            (
+                "Spell level zero",
+                "Concentration standard action spent; detection ends without aura information or a daily-use refund.",
+            )
+        };
+        let head = format!(
+            "Grappled/pinned {} maintenance: Concentration {total} vs DC {dc}; passed {passed}. {lvl_note}; Combat Casting does not apply to maintaining an existing effect.",
+            self.title
+        );
+        if passed {
+            vec![head]
+        } else {
+            vec![head, fail_tail.into()]
+        }
+    }
+
+    fn injury_fact(self, index: usize, total: i64, dc: i64, passed: bool) -> String {
+        match self.slot {
+            DetectionSlot::Evil => format!(
+                "Detect Evil injury {index}: Concentration {total} vs DC {dc}; maintained {passed}. Existing damage is not applied again; Combat Casting does not apply to injury checks."
+            ),
+            DetectionSlot::Magic => format!(
+                "Detect Magic injury {index}: Concentration {total} vs DC {dc}; maintained {passed}. No HP change and no daily use refund; a failed check ends detection."
+            ),
+            DetectionSlot::Spirits => format!(
+                "Detect Spirits injury: Concentration {total} vs DC {dc}, maintained {passed}; spell level one included, existing damage not replayed."
+            ),
+        }
+    }
+}
+
+/// SRD 60-ft cone and barrier penetration inputs shared across detection cones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ConeBarrierCheck {
+    pub(crate) within_cone: bool,
+    pub(crate) distance_feet: u32,
+    pub(crate) stone_inches: u32,
+    pub(crate) metal_inches: u32,
+    pub(crate) lead_sheet: bool,
+    pub(crate) wood_or_dirt_inches: u32,
+}
+
+impl ConeBarrierCheck {
+    pub(crate) fn barriers_clear(self) -> bool {
+        self.within_cone
+            && self.stone_inches < 12
+            && self.metal_inches < 1
+            && !self.lead_sheet
+            && self.wood_or_dirt_inches < 36
+    }
+
+    pub(crate) fn penetrates_cone(self) -> bool {
+        self.barriers_clear() && self.distance_feet <= 60
+    }
+}
+
+/// Inputs for validating and computing a frozen d6 lingering/residual aura expiry.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct LingeringAuraSpec<'a> {
+    pub(crate) id: &'a str,
+    pub(crate) source: &'a str,
+    pub(crate) max_source_len: usize,
+    pub(crate) ended_at: u64,
+    pub(crate) die: u32,
+    pub(crate) already_recorded: bool,
+    pub(crate) invalid_message: &'static str,
+    pub(crate) overflow_message: &'static str,
+}
+
+/// Activation Concentration inputs for [`DetectionScanEngine::run_activation_concentration`].
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ActivationChecks<'a> {
+    pub(crate) defensive_die: Option<u32>,
+    pub(crate) injuries: &'a [SpellLikeActivationInjury],
+    pub(crate) environment: &'a [SpellLikeEnvironmentCheck],
+    pub(crate) clear_other_unguided: Option<DetectionSlot>,
+}
+
+/// Validated session timing `(expires, next_study)` produced when a detection starts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct SessionTiming {
+    pub(crate) expires: u64,
+    pub(crate) next_study: u64,
+}
+
+/// Validated study-round window metadata.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct StudySessionContext {
+    pub(crate) guided: bool,
+    pub(crate) rounds: u32,
+    pub(crate) now: u64,
+}
+
+/// Inputs for executing a validated study round.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct StudyExecutionInput<'a> {
+    pub(crate) area: &'a str,
+    pub(crate) grapple_die: Option<u32>,
+    pub(crate) environment: &'a [SpellLikeEnvironmentCheck],
+    pub(crate) context: StudySessionContext,
+}
+
+/// Outcome returned by a detection module's staged round disclosure hook.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum StudyOutcome {
+    Continue,
+    OverwhelmingStun {
+        source: &'static str,
+        fact: &'static str,
+    },
+}
+
+/// Inputs for immediate round-1 activation (Detect Evil & Detect Spirits).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ImmediateRound1Input<'a> {
+    pub(crate) area: &'a str,
+    pub(crate) caster_level: u32,
+    pub(crate) checks: ActivationChecks<'a>,
+    pub(crate) success_fact: &'a str,
+    pub(crate) failure_fact: &'static str,
+}
+
+/// Inputs for returning a guide-maintained detection session to self concentration.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct ResumeGuideRequest<'a> {
+    pub(crate) source: &'a str,
+    pub(crate) grapple_die: Option<u32>,
+    pub(crate) environment: &'a [SpellLikeEnvironmentCheck],
+    pub(crate) missing_session_msg: &'static str,
+}
+
+pub(crate) fn tier_from_thresholds(value: u32, thresholds: [u32; 3]) -> u32 {
+    1 + thresholds.iter().filter(|t| value > **t).count() as u32
+}
+
+pub(crate) fn aura_power_name(
+    power: u32,
+    residual_label: &'static str,
+    fallback: &'static str,
+) -> &'static str {
+    match power {
+        0 => residual_label,
+        1 => "faint",
+        2 => "moderate",
+        3 => "strong",
+        4 => "overwhelming",
+        _ => fallback,
+    }
+}
+
+pub(crate) fn lingering_duration_unit(original_power: u32) -> Option<u64> {
+    original_power
+        .checked_sub(1)
+        .and_then(|idx| LINGERING_SECONDS_PER_DIE.get(idx as usize).copied())
+}
+
+pub(crate) fn compute_lingering_expiry<F>(
+    now: u64,
+    spec: LingeringAuraSpec<'_>,
+    resolve_power: F,
+) -> EngineResult<(u32, u64)>
+where
+    F: FnOnce() -> EngineResult<u32>,
+{
+    if spec.id.trim().is_empty()
+        || spec.id.len() > 200
+        || spec.source.trim().is_empty()
+        || spec.source.len() > spec.max_source_len
+        || spec.already_recorded
+        || !(1..=6).contains(&spec.die)
+        || spec.ended_at > now
+    {
+        return Err(EngineError::invalid_input(spec.invalid_message));
+    }
+    let power = resolve_power()?;
+    let unit = lingering_duration_unit(power)
+        .ok_or_else(|| EngineError::invalid_input(spec.invalid_message))?;
+    let expires = spec
+        .ended_at
+        .checked_add(u64::from(spec.die) * unit)
+        .ok_or_else(|| EngineError::overflow(spec.overflow_message))?;
+    Ok((power, expires))
+}
+
+pub(crate) fn is_good_alignment(alignment: &str) -> bool {
+    matches!(
+        alignment.trim().to_ascii_lowercase().as_str(),
+        "lg" | "ng" | "cg" | "lawful good" | "neutral good" | "chaotic good"
+    )
+}
+
+pub(crate) fn has_overwhelming_stun_trigger(
+    observer_level: u32,
+    auras: impl IntoIterator<Item = (u32, u32)>,
+) -> bool {
+    let threshold = u64::from(observer_level).saturating_mul(2);
+    auras
+        .into_iter()
+        .any(|(power, level_or_hd)| power == 4 && u64::from(level_or_hd) >= threshold)
+}
+
+pub(crate) fn next_study_round(
+    previous_area: &str,
+    current_area: &str,
+    previous_rounds: u32,
+) -> u32 {
+    if current_area == previous_area {
+        previous_rounds.saturating_add(1).min(3)
+    } else {
+        1
+    }
+}
+
+pub(crate) fn strongest_aura_name(
+    powers: impl IntoIterator<Item = u32>,
+    profile: &DetectionProfile,
+) -> &'static str {
+    powers
+        .into_iter()
+        .max()
+        .map(|power| aura_power_name(power, profile.residual_name, profile.fallback_name))
+        .unwrap_or("none")
+}
+
+pub(crate) fn self_cannot_concentrate(d: &CharacterDraft) -> bool {
+    d.class_play.scene.encounter.rage.is_some()
+        || d.class_play
+            .scene
+            .actors
+            .get("self")
+            .is_none_or(|actor| actor.dead || actor.unconscious)
+        || crate::bard::fascinated(d, "self")
+}
+
+pub(crate) fn hampered_sla_caster_level(
+    state: &ClassPlay,
+    base_level: u32,
+    overflow_msg: &'static str,
+    invalid_msg: &'static str,
+) -> EngineResult<u32> {
+    let base = i32::try_from(base_level).map_err(|_| EngineError::overflow(overflow_msg))?;
+    let hampered = crate::spellthief::hampered_caster_level(state, "self", base)
+        .map_err(EngineError::rule_failure)?;
+    u32::try_from(hampered).map_err(|_| EngineError::rule_failure(invalid_msg))
+}
+
+/// Shared `EngineResult`-native state machine for 3-round concentration detection cones.
+pub(crate) struct DetectionScanEngine;
+
+impl DetectionScanEngine {
+    pub(crate) fn finish(
+        state: ClassPlay,
+        success: bool,
+        facts: Vec<String>,
+    ) -> EngineResult<PlayResult> {
+        crate::feature_resolution::finish(state, success, facts).map_err(classify_legacy_error)
+    }
+
+    pub(crate) fn map_concentration_err(message: String) -> EngineError {
+        if message.contains("overflow") {
+            EngineError::overflow(message)
+        } else if message.contains("d20 from 1 to 20") {
+            EngineError::invalid_input(message)
+        } else {
+            EngineError::from_legacy(message)
+        }
+    }
+
+    pub(crate) fn require_activation_guards(
+        d: &CharacterDraft,
+        require_ordinary: bool,
+        require_confusion_spell: bool,
+    ) -> EngineResult<()> {
+        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")
+            .map_err(EngineError::rule_failure)?;
+        if require_ordinary {
+            crate::native_charge::require_ordinary_action(d).map_err(EngineError::rule_failure)?;
+        }
+        crate::combat::require_confusion_nonattack_action(d).map_err(EngineError::rule_failure)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::rule_failure)?;
+        crate::combat::require_attention(d).map_err(EngineError::rule_failure)?;
+        if require_confusion_spell {
+            crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::rule_failure)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn compute_session_timing(
+        now: u64,
+        caster_level: u32,
+        profile: &DetectionProfile,
+    ) -> EngineResult<SessionTiming> {
+        let next_study = now
+            .checked_add(6)
+            .ok_or_else(|| EngineError::overflow(profile.deadline_overflow_msg()))?;
+        let expiry_msg = match profile.slot {
+            DetectionSlot::Evil => "Detection duration overflow",
+            DetectionSlot::Magic => "Time overflow",
+            DetectionSlot::Spirits => "Detection expiry overflow",
+        };
+        let expires = now
+            .checked_add(u64::from(caster_level) * profile.slot.duration_seconds_per_cl())
+            .ok_or_else(|| EngineError::overflow(expiry_msg))?;
+        Ok(SessionTiming {
+            expires,
+            next_study,
+        })
+    }
+
+    pub(crate) fn run_activation_concentration(
+        engine: &Engine,
+        d: &CharacterDraft,
+        state: &mut ClassPlay,
+        profile: &DetectionProfile,
+        checks: ActivationChecks<'_>,
+        facts: &mut Vec<String>,
+    ) -> EngineResult<bool> {
+        let spell_level = profile.slot.spell_level();
+        let defensive_dc = 15 + i64::from(spell_level);
+        let magic_facts = profile.slot == DetectionSlot::Magic;
+        let mut passed = if let Some(die) = checks.defensive_die {
+            let total = engine
+                .actual_concentration_total(
+                    d,
+                    state,
+                    crate::concentration::ConcentrationRoll {
+                        die,
+                        event: &format!("{}-defensive:{}", profile.slug, d.class_play.revision),
+                        source: &format!("Actual defensive {} activation", profile.title),
+                        combat_casting: true,
+                    },
+                    facts,
+                )
+                .map_err(Self::map_concentration_err)?;
+            let ok = total >= defensive_dc;
+            if magic_facts {
+                facts.push(format!(
+                    "Defensive Detect Magic Concentration {total} vs DC {defensive_dc} (spell level zero); passed {ok}. No opportunity attack is provoked by defensive activation."
+                ));
+            }
+            ok
+        } else {
+            if magic_facts {
+                facts.push("Ordinary spell-like activation provokes opportunity attacks; resolve any resulting damage before committing this activation.".into());
+            }
+            true
+        };
+        if profile.spend_standard_first {
+            crate::reactive_actions::spend_standard_action(state)
+                .map_err(EngineError::rule_failure)?;
+        }
+        passed &= engine
+            .resolve_sla_activation_injuries(d, state, spell_level, checks.injuries, facts)
+            .map_err(classify_legacy_error)?;
+        passed &= engine
+            .resolve_sla_environment_checks(d, state, spell_level, checks.environment, facts)
+            .map_err(classify_legacy_error)?;
+        if !profile.spend_standard_first {
+            crate::reactive_actions::spend_standard_action(state)
+                .map_err(EngineError::rule_failure)?;
+        }
+        if let Some(other) = checks.clear_other_unguided {
+            if !other.is_guided(state) {
+                other.clear(state);
+            }
+        }
+        passed &= engine
+            .resolve_grappled_casting_check(d, state, i64::from(spell_level), facts)
+            .map_err(classify_legacy_error)?;
+        Ok(passed)
+    }
+
+    pub(crate) fn activate_immediate_round1(
+        engine: &Engine,
+        d: &CharacterDraft,
+        profile: &DetectionProfile,
+        input: ImmediateRound1Input<'_>,
+    ) -> EngineResult<PlayResult> {
+        let mut state = d.class_play.clone();
+        let mut facts = Vec::new();
+        let passed = Self::run_activation_concentration(
+            engine,
+            d,
+            &mut state,
+            profile,
+            input.checks,
+            &mut facts,
+        )?;
+        if passed {
+            let timing = Self::compute_session_timing(
+                state.scene.encounter.seconds,
+                input.caster_level,
+                profile,
+            )?;
+            let area: String = if profile.trim_area {
+                input.area.trim().into()
+            } else {
+                input.area.into()
+            };
+            match profile.slot {
+                DetectionSlot::Evil => {
+                    state.combat.tactics.paladin_evil_detection = Some(EvilDetection {
+                        guide_source: None,
+                        injuries: Vec::new(),
+                        area,
+                        caster_level: input.caster_level,
+                        expires: timing.expires,
+                        next_study: timing.next_study,
+                        concentration_until: timing.next_study,
+                        rounds: 1,
+                    });
+                }
+                DetectionSlot::Spirits => {
+                    state.spirit.spirit_detection = Some(SpiritDetection {
+                        guide_source: None,
+                        area,
+                        caster_level: input.caster_level,
+                        expires: timing.expires,
+                        next_study: timing.next_study,
+                        concentration_until: timing.next_study,
+                        rounds: 1,
+                        injuries: Vec::new(),
+                    });
+                }
+                DetectionSlot::Magic => {
+                    return Err(EngineError::rule_failure(
+                        "Detect Magic uses deferred initial-round reporting",
+                    ));
+                }
+            }
+            facts.push(input.success_fact.into());
+        } else {
+            facts.push(input.failure_fact.into());
+        }
+        Self::finish(state, passed, facts)
+    }
+
+    pub(crate) fn validate_study_session<F>(
+        d: &CharacterDraft,
+        profile: &DetectionProfile,
+        area: &str,
+        extra_guard: F,
+    ) -> EngineResult<StudySessionContext>
+    where
+        F: FnOnce(bool) -> EngineResult<()>,
+    {
+        let session = profile.slot.snapshot(&d.class_play).ok_or_else(|| {
+            EngineError::rule_failure(format!("Activate {} first", profile.title))
+        })?;
+        if !session.guided {
+            crate::combat::require_confusion_nonattack_action(d)
+                .map_err(EngineError::rule_failure)?;
+            crate::native_charge::require_ordinary_action(d).map_err(EngineError::rule_failure)?;
+        }
+        if session.injuries.iter().any(|i| i.passed != Some(true)) {
+            let msg = match profile.slot {
+                DetectionSlot::Evil => {
+                    "Resolve pending Detect Evil concentration injuries before further study"
+                }
+                DetectionSlot::Magic => {
+                    "Resolve all pending damage Concentration checks before studying auras"
+                }
+                DetectionSlot::Spirits => profile.timing_window_msg(),
+            };
+            return Err(EngineError::rule_failure(msg));
+        }
+        let now = d.class_play.scene.encounter.seconds;
+        if now >= session.expires
+            || !session.guided && now > session.concentration_until
+            || now < session.next_study
+        {
+            return Err(EngineError::rule_failure(profile.timing_window_msg()));
+        }
+        extra_guard(session.guided)?;
+        if area.trim().is_empty() || area.len() > 1000 {
+            return Err(EngineError::invalid_input(profile.area_invalid_msg()));
+        }
+        let current_area = if profile.trim_area { area.trim() } else { area };
+        Ok(StudySessionContext {
+            guided: session.guided,
+            rounds: next_study_round(session.area, current_area, session.rounds),
+            now,
+        })
+    }
+
+    pub(crate) fn execute_study_round<F>(
+        engine: &Engine,
+        d: &CharacterDraft,
+        profile: &DetectionProfile,
+        input: StudyExecutionInput<'_>,
+        disclose: F,
+    ) -> EngineResult<PlayResult>
+    where
+        F: FnOnce(&mut ClassPlay, u32, &mut Vec<String>) -> EngineResult<(String, StudyOutcome)>,
+    {
+        let StudyExecutionInput {
+            area,
+            grapple_die,
+            environment,
+            context,
+        } = input;
+        let grappled = !context.guided && crate::concentration::grappled(&d.class_play);
+        let is_spirits = profile.slot == DetectionSlot::Spirits;
+        if is_spirits && grappled != grapple_die.is_some() {
+            return Err(if grappled {
+                EngineError::missing_evidence(profile.missing_grapple_msg())
+            } else {
+                EngineError::invalid_input(profile.unexpected_grapple_msg())
+            });
+        }
+        if context.guided && !environment.is_empty() {
+            return Err(EngineError::rule_failure(
+                if profile.slot == DetectionSlot::Magic {
+                    "Guide Magic owns this concentration; do not submit the shaman's maintenance distractions through the self-concentration path"
+                } else {
+                    "Guide-owned concentration does not use self environmental checks"
+                },
+            ));
+        }
+        let mut state = d.class_play.clone();
+        let mut check_facts = Vec::new();
+        let spell_level = profile.slot.spell_level();
+        if !context.guided
+            && !engine
+                .resolve_ongoing_environment_checks(
+                    d,
+                    &mut state,
+                    spell_level,
+                    environment,
+                    &mut check_facts,
+                )
+                .map_err(classify_legacy_error)?
+        {
+            profile.slot.spend_maintenance_standard_action(&mut state)?;
+            profile.slot.clear(&mut state);
+            check_facts.push(match profile.slot {
+                DetectionSlot::Evil => "Environmental distraction ended Detect Evil; maintenance action spent without new aura information.".into(),
+                DetectionSlot::Magic => "Environmental distraction broke Detect Magic maintenance. Standard action spent; no aura information or daily-use refund.".into(),
+                DetectionSlot::Spirits => "Environmental distraction ended Detect Spirits; maintenance action spent without new aura information.".into(),
+            });
+            return Self::finish(state, false, check_facts);
+        }
+        let grapple_fact = match resolve_study_grapple(
+            engine,
+            d,
+            &mut state,
+            profile,
+            grappled,
+            grapple_die,
+            &mut check_facts,
+        )? {
+            GrappleStep::Failed => return Self::finish(state, false, check_facts),
+            GrappleStep::Passed(fact) => fact,
+        };
+        let mut round_facts = Vec::new();
+        let (round1_fact, outcome) = disclose(&mut state, context.rounds, &mut round_facts)?;
+        let mut facts = Vec::new();
+        if !is_spirits {
+            facts.extend(grapple_fact);
+            facts.push(round1_fact);
+            facts.extend(check_facts);
+        } else {
+            facts.push(round1_fact);
+            facts.extend(check_facts);
+            facts.extend(grapple_fact);
+        }
+        facts.extend(round_facts);
+        if !context.guided {
+            profile.slot.spend_maintenance_standard_action(&mut state)?;
+        }
+        match outcome {
+            StudyOutcome::OverwhelmingStun { source, fact } => {
+                profile.slot.clear(&mut state);
+                state.scene.encounter.conditions.push(EncounterCondition {
+                    source: source.into(),
+                    target: "self".into(),
+                    name: "stunned".into(),
+                    remaining_seconds: Some(6),
+                    aura_radius_feet: None,
+                });
+                facts.push(fact.into());
+                Self::finish(state, false, facts)
+            }
+            StudyOutcome::Continue => {
+                let next_study = context
+                    .now
+                    .checked_add(6)
+                    .ok_or_else(|| EngineError::overflow(profile.deadline_overflow_msg()))?;
+                let stored_area: String = if profile.trim_area {
+                    area.trim().into()
+                } else {
+                    area.into()
+                };
+                with_slot_mut!(profile.slot, state, |s| {
+                    s.area = stored_area;
+                    s.rounds = context.rounds;
+                    s.next_study = next_study;
+                    s.concentration_until = next_study;
+                })
+                .ok_or_else(|| {
+                    EngineError::rule_failure(if is_spirits {
+                        "Detection disappeared"
+                    } else {
+                        "Detection unavailable"
+                    })
+                })?;
+                Self::finish(state, true, facts)
+            }
+        }
+    }
+
+    pub(crate) fn resolve_injury_checked(
+        engine: &Engine,
+        d: &CharacterDraft,
+        index: usize,
+        die: u32,
+        profile: &DetectionProfile,
+    ) -> EngineResult<PlayResult> {
+        let injury = validate_injury_target(d, index, die, profile)?;
+        let event_prefix = match profile.slot {
+            DetectionSlot::Evil => "detect-evil-injury",
+            DetectionSlot::Magic => "detect-magic-ongoing-injury",
+            DetectionSlot::Spirits => "detect-spirits-injury",
+        };
+        let mut state = d.class_play.clone();
+        let mut facts = Vec::new();
+        let total = engine
+            .actual_concentration_total(
+                d,
+                &mut state,
+                crate::concentration::ConcentrationRoll {
+                    die,
+                    event: &format!("{event_prefix}:{}:{index}", d.class_play.revision),
+                    source: &format!("Actual ongoing {} injury", profile.title),
+                    combat_casting: false,
+                },
+                &mut facts,
+            )
+            .map_err(Self::map_concentration_err)?;
+        let basis = if injury.continuous {
+            injury.damage / 2
+        } else {
+            injury.damage
+        };
+        let dc = basis
+            .checked_add(10 + i64::from(profile.slot.spell_level()))
+            .ok_or_else(|| {
+                EngineError::overflow(if profile.slot == DetectionSlot::Spirits {
+                    "Detection injury DC overflow"
+                } else {
+                    "Concentration DC overflow"
+                })
+            })?;
+        let passed = total >= dc;
+        if passed {
+            let updated = with_slot_mut!(profile.slot, state, |s| {
+                s.injuries.get_mut(index).map(|item| {
+                    item.die = Some(die);
+                    item.passed = Some(true);
+                })
+            });
+            match updated {
+                Some(Some(())) => {}
+                Some(None) => {
+                    return Err(EngineError::rule_failure(
+                        if profile.slot == DetectionSlot::Spirits {
+                            "Injury disappeared"
+                        } else {
+                            "Injury unavailable"
+                        },
+                    ));
+                }
+                None => {
+                    return Err(EngineError::rule_failure(
+                        if profile.slot == DetectionSlot::Spirits {
+                            "Injury disappeared"
+                        } else {
+                            "Detection unavailable"
+                        },
+                    ));
+                }
+            }
+        } else {
+            profile.slot.clear(&mut state);
+        }
+        facts.push(profile.injury_fact(index, total, dc, passed));
+        Self::finish(state, passed, facts)
+    }
+
+    pub(crate) fn assign_guide_checked(
+        d: &CharacterDraft,
+        slot: DetectionSlot,
+        source: &str,
+        missing_session_msg: &'static str,
+        invalid_state_msg: &'static str,
+        fact: String,
+    ) -> EngineResult<PlayResult> {
+        let now = d.class_play.scene.encounter.seconds;
+        let session = slot
+            .snapshot(&d.class_play)
+            .ok_or_else(|| EngineError::rule_failure(missing_session_msg))?;
+        if session.guided
+            || session.expires <= now
+            || session.concentration_until < now
+            || session.injuries.iter().any(|i| i.passed != Some(true))
+        {
+            return Err(EngineError::rule_failure(invalid_state_msg));
+        }
+        let mut state = d.class_play.clone();
+        with_slot_mut!(slot, state, |s| s.guide_source = Some(source.trim().into()))
+            .ok_or_else(|| EngineError::rule_failure("Detection disappeared"))?;
+        Self::finish(state, true, vec![fact])
+    }
+
+    pub(crate) fn resume_guided_session_checked<F>(
+        engine: &Engine,
+        d: &CharacterDraft,
+        slot: DetectionSlot,
+        req: ResumeGuideRequest<'_>,
+        format_fact: F,
+    ) -> EngineResult<PlayResult>
+    where
+        F: FnOnce(bool, Option<i64>, i64) -> String,
+    {
+        let is_spirits = slot == DetectionSlot::Spirits;
+        let now = d.class_play.scene.encounter.seconds;
+        let session = slot
+            .snapshot(&d.class_play)
+            .ok_or_else(|| EngineError::rule_failure(req.missing_session_msg))?;
+        if !session.guided || session.expires <= now {
+            return Err(EngineError::rule_failure(if is_spirits {
+                "Resume an unexpired guide-maintained session; ended magic cannot be recreated by handover"
+            } else {
+                "Return only an unexpired guide-maintained detection; this cannot recreate a spell or extend its duration"
+            }));
+        }
+        let grappled = crate::concentration::grappled(&d.class_play);
+        if grappled != req.grapple_die.is_some() {
+            let msg = if is_spirits {
+                "Supply a maintenance Concentration d20 only when the shaman is actually grappled/pinned"
+            } else {
+                "Supply an actual grapple/pin maintenance d20 only when currently required"
+            };
+            return Err(if grappled {
+                EngineError::missing_evidence(msg)
+            } else {
+                EngineError::invalid_input(msg)
+            });
+        }
+        let mut state = d.class_play.clone();
+        let mut facts = Vec::new();
+        let prefix = if is_spirits {
+            "detect-spirits-resume"
+        } else {
+            "class-detection-resume"
+        };
+        let total = req
+            .grapple_die
+            .map(|die| {
+                engine
+                    .actual_concentration_total(
+                        d,
+                        &mut state,
+                        crate::concentration::ConcentrationRoll {
+                            die,
+                            event: &format!("{prefix}:{}", d.class_play.revision),
+                            source: req.source,
+                            combat_casting: false,
+                        },
+                        &mut facts,
+                    )
+                    .map_err(Self::map_concentration_err)
+            })
+            .transpose()?;
+        let level = slot.spell_level();
+        let env_ok = engine
+            .resolve_ongoing_environment_checks(d, &mut state, level, req.environment, &mut facts)
+            .map_err(classify_legacy_error)?;
+        let dc = 20 + i64::from(level);
+        let passed = total.is_none_or(|value| value >= dc) && env_ok;
+        let deadline = now.checked_add(6).ok_or_else(|| {
+            EngineError::overflow(if is_spirits {
+                "Concentration handover deadline overflow"
+            } else {
+                "Handover time overflow"
+            })
+        })?;
+        if is_spirits {
+            slot.spend_maintenance_standard_action(&mut state)?;
+        } else {
+            crate::reactive_actions::spend_standard_action(&mut state)
+                .map_err(EngineError::rule_failure)?;
+        }
+        if passed {
+            with_slot_mut!(slot, state, |s| {
+                s.guide_source = None;
+                s.concentration_until = deadline;
+                s.next_study = s.next_study.max(deadline);
+            })
+            .ok_or_else(|| {
+                EngineError::rule_failure(if is_spirits {
+                    "Detection disappeared during handover"
+                } else {
+                    "Detection disappeared"
+                })
+            })?;
+        } else {
+            slot.clear(&mut state);
+        }
+        facts.push(format_fact(passed, total, dc));
+        Self::finish(state, passed, facts)
+    }
+
+    pub(crate) fn end_session_checked(
+        d: &CharacterDraft,
+        profile: &DetectionProfile,
+    ) -> EngineResult<PlayResult> {
+        let mut state = d.class_play.clone();
+        profile.slot.clear(&mut state);
+        Self::finish(state, true, vec![profile.end_fact.into()])
+    }
+}
+
+enum GrappleStep {
+    Passed(Option<String>),
+    Failed,
+}
+
+fn resolve_study_grapple(
+    engine: &Engine,
+    d: &CharacterDraft,
+    state: &mut ClassPlay,
+    profile: &DetectionProfile,
+    grappled: bool,
+    grapple_die: Option<u32>,
+    check_facts: &mut Vec<String>,
+) -> EngineResult<GrappleStep> {
+    if !grappled {
+        if grapple_die.is_some() {
+            return Err(EngineError::invalid_input(profile.unexpected_grapple_msg()));
+        }
+        return Ok(GrappleStep::Passed(None));
+    }
+    let die =
+        grapple_die.ok_or_else(|| EngineError::missing_evidence(profile.missing_grapple_msg()))?;
+    if profile.slot != DetectionSlot::Spirits && !(1..=20).contains(&die) {
+        return Err(EngineError::invalid_input(profile.missing_grapple_msg()));
+    }
+    let total = engine
+        .actual_concentration_total(
+            d,
+            state,
+            crate::concentration::ConcentrationRoll {
+                die,
+                event: &format!("{}-maintenance:{}", profile.slug, d.class_play.revision),
+                source: &format!("Actual grappled {} maintenance", profile.title),
+                combat_casting: false,
+            },
+            check_facts,
+        )
+        .map_err(DetectionScanEngine::map_concentration_err)?;
+    let dc = 20 + i64::from(profile.slot.spell_level());
+    if total < dc {
+        crate::reactive_actions::spend_standard_action(state).map_err(EngineError::rule_failure)?;
+        profile.slot.clear(state);
+        check_facts.extend(profile.grapple_facts(total, dc, false));
+        return Ok(GrappleStep::Failed);
+    }
+    Ok(GrappleStep::Passed(
+        profile.grapple_facts(total, dc, true).into_iter().next(),
+    ))
+}
+
+fn validate_injury_target<'a>(
+    d: &'a CharacterDraft,
+    index: usize,
+    die: u32,
+    profile: &DetectionProfile,
+) -> EngineResult<&'a DetectionConcentrationDamage> {
+    let missing_msg = match profile.slot {
+        DetectionSlot::Evil => "No ongoing Detect Evil",
+        DetectionSlot::Magic => "No ongoing Spellthief Detect Magic",
+        DetectionSlot::Spirits => "No ongoing Detect Spirits",
+    };
+    let session = profile
+        .slot
+        .snapshot(&d.class_play)
+        .ok_or_else(|| EngineError::rule_failure(missing_msg))?;
+    let now = d.class_play.scene.encounter.seconds;
+    let expired = session.expires <= now || session.concentration_until < now;
+    match profile.slot {
+        DetectionSlot::Spirits => {
+            if expired {
+                return Err(EngineError::rule_failure(
+                    "Detection concentration expired before injury resolution",
+                ));
+            }
+            session
+                .injuries
+                .get(index)
+                .filter(|item| item.passed.is_none())
+                .ok_or_else(|| {
+                    EngineError::invalid_input("Choose an unresolved actual detection injury")
+                })
+        }
+        DetectionSlot::Evil => {
+            let item = session
+                .injuries
+                .get(index)
+                .filter(|item| item.passed.is_none())
+                .ok_or_else(|| {
+                    EngineError::invalid_input("Choose an unresolved detection injury")
+                })?;
+            if expired {
+                return Err(EngineError::rule_failure(
+                    "Supply a valid Concentration die during the ongoing detection",
+                ));
+            }
+            if !(1..=20).contains(&die) {
+                return Err(EngineError::invalid_input(
+                    "Supply a valid Concentration die during the ongoing detection",
+                ));
+            }
+            Ok(item)
+        }
+        DetectionSlot::Magic => {
+            let item = session
+                .injuries
+                .get(index)
+                .ok_or_else(|| EngineError::invalid_input("Unknown concentration injury"))?;
+            if item.passed.is_some() {
+                return Err(EngineError::rule_failure(
+                    "This concentration injury has already been resolved",
+                ));
+            }
+            if expired {
+                return Err(EngineError::rule_failure(
+                    "Concentration already expired; end the detection session",
+                ));
+            }
+            Ok(item)
+        }
+    }
+}
+
+fn classify_legacy_error(message: String) -> EngineError {
+    if message.contains("overflow") {
+        EngineError::overflow(message)
+    } else {
+        EngineError::from_legacy(message)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        paladin_detection::PaladinDetectEvilRequest,
+        spellthief_detection::{
+            DetectMagicInitialAurasRequest, DetectMagicStudyRequest, LingeringMagicAuraRecord,
+        },
+        spirit_detection::{DetectSpiritsStartRequest, SpiritResidualAuraRecord},
+    };
+    use pcgen_core::{
+        build::DecisionStatus,
+        class_play::{CombatFacts, EncounterPlane, SceneActor, TargetBody, TargetPath},
+        spelltheft::SpellLikeEnvironmentCheck,
+        spirit_shaman::SpiritObservation,
+        tactics::{DetectMagicAura, DetectionEnvironment, EvilAura, EvilAuraKind},
+        AdvancementFrame,
+    };
+    use std::collections::BTreeMap;
+
+    fn test_engine() -> &'static Engine {
+        static ENGINE: std::sync::OnceLock<Engine> = std::sync::OnceLock::new();
+        ENGINE.get_or_init(|| Engine::new(pcgen_test_support::official_pack().clone()))
+    }
+
+    fn observer(class: &str, levels: u32, alignment: &str) -> CharacterDraft {
+        let mut draft = CharacterDraft {
+            id: "observer".into(),
+            name: "Observer".into(),
+            race_id: "Human".into(),
+            alignment: alignment.into(),
+            stats: BTreeMap::from([
+                ("STR".into(), 12),
+                ("DEX".into(), 12),
+                ("CON".into(), 14),
+                ("INT".into(), 14),
+                ("WIS".into(), 14),
+                ("CHA".into(), 16),
+            ]),
+            ..Default::default()
+        };
+        for level in 1..=levels {
+            draft
+                .advancement
+                .push(AdvancementFrame::single(level, class, level, 4, 0));
+        }
+        draft.class_play.scene.actors.insert(
+            "self".into(),
+            SceneActor {
+                body: TargetBody::Living,
+                creature_type: "Humanoid".into(),
+                dead: false,
+                allied: true,
+                willing: true,
+                unconscious: false,
+                x: 0,
+                y: 0,
+                space: 1,
+                touch_reach_feet: 5,
+                path: TargetPath::Clear,
+            },
+        );
+        draft
+    }
+
+    #[test]
+    fn shared_tiering_barriers_and_lingering_expiry_follow_raw() {
+        assert_eq!(tier_from_thresholds(10, [10, 25, 50]), 1);
+        assert_eq!(tier_from_thresholds(11, [10, 25, 50]), 2);
+        assert_eq!(tier_from_thresholds(51, [10, 25, 50]), 4);
+        assert_eq!(tier_from_thresholds(0, [3, 6, 9]), 1);
+        assert_eq!(tier_from_thresholds(21, [5, 11, 20]), 4);
+        assert_eq!(aura_power_name(0, "dim", "unknown"), "dim");
+        assert_eq!(aura_power_name(0, "dim residual", "none"), "dim residual");
+        assert_eq!(lingering_duration_unit(1), Some(6));
+        assert_eq!(lingering_duration_unit(4), Some(86_400));
+        assert_eq!(lingering_duration_unit(5), None);
+
+        let spec = LingeringAuraSpec {
+            id: "a1",
+            source: "Ended spell",
+            max_source_len: 1000,
+            ended_at: 100,
+            die: 4,
+            already_recorded: false,
+            invalid_message: "bad",
+            overflow_message: "overflow",
+        };
+        assert_eq!(
+            compute_lingering_expiry(120, spec, || Ok(3)).expect("valid"),
+            (3, 2500)
+        );
+        let bad_die = compute_lingering_expiry(120, LingeringAuraSpec { die: 7, ..spec }, || Ok(2))
+            .expect_err("die > 6");
+        assert_eq!(bad_die.decision_status(), DecisionStatus::Failed);
+        assert!(matches!(bad_die, EngineError::InvalidInput(_)));
+        let ovf = compute_lingering_expiry(
+            u64::MAX,
+            LingeringAuraSpec {
+                ended_at: u64::MAX,
+                die: 1,
+                ..spec
+            },
+            || Ok(4),
+        )
+        .expect_err("overflow");
+        assert!(matches!(ovf, EngineError::ArithmeticOverflow(_)));
+
+        let clear = ConeBarrierCheck {
+            within_cone: true,
+            distance_feet: 60,
+            stone_inches: 11,
+            metal_inches: 0,
+            lead_sheet: false,
+            wood_or_dirt_inches: 35,
+        };
+        assert!(clear.penetrates_cone());
+        assert!(!ConeBarrierCheck {
+            distance_feet: 65,
+            ..clear
+        }
+        .penetrates_cone());
+        assert!(!ConeBarrierCheck {
+            stone_inches: 12,
+            ..clear
+        }
+        .barriers_clear());
+        assert!(!ConeBarrierCheck {
+            metal_inches: 1,
+            ..clear
+        }
+        .barriers_clear());
+        assert!(!ConeBarrierCheck {
+            lead_sheet: true,
+            ..clear
+        }
+        .barriers_clear());
+        assert!(!ConeBarrierCheck {
+            wood_or_dirt_inches: 36,
+            ..clear
+        }
+        .barriers_clear());
+        assert!(is_good_alignment("LG") && !is_good_alignment("TN"));
+        assert!(has_overwhelming_stun_trigger(6, [(4, 12)]));
+        assert!(!has_overwhelming_stun_trigger(6, [(4, 11)]));
+        assert_eq!(next_study_round("hall", "hall", 2), 3);
+        assert_eq!(next_study_round("hall", "crypt", 3), 1);
+    }
+
+    #[test]
+    fn paladin_magic_and_spirits_classify_failed_missing_evidence_and_needs_ruling() {
+        let engine = test_engine();
+
+        // 1. Paladin Detect Evil: MissingEvidence (threats), overwhelming stun, Failed (no session).
+        let paladin = observer("Paladin", 5, "LG");
+        let fiend = EvilAura {
+            id: "fiend".into(),
+            source: "Pit fiend".into(),
+            categories: vec![(EvilAuraKind::Outsider, 11)],
+            distance_feet: 30,
+            within_cone: true,
+            in_line_of_sight: true,
+            stone_inches: 0,
+            metal_inches: 0,
+            lead_sheet: false,
+            wood_or_dirt_inches: 0,
+        };
+        let req = PaladinDetectEvilRequest {
+            area: "nave",
+            auras: std::slice::from_ref(&fiend),
+            suppressed: false,
+            defensive_die: None,
+            threats_resolved: false,
+            injuries: &[],
+            environment: &[],
+        };
+        let missing = engine
+            .activate_paladin_detect_evil_with_context_checked(&paladin, req)
+            .expect_err("missing threats");
+        assert_eq!(missing.decision_status(), DecisionStatus::MissingEvidence);
+        let started = engine
+            .activate_paladin_detect_evil_with_context_checked(
+                &paladin,
+                PaladinDetectEvilRequest {
+                    threats_resolved: true,
+                    ..req
+                },
+            )
+            .expect("round 1");
+        let mut r2 = paladin.clone();
+        r2.class_play = started.state;
+        r2.class_play.scene.encounter.seconds = 6;
+        let stunned = engine
+            .study_paladin_detect_evil_with_context_checked(&r2, "nave", &[fiend], false, None, &[])
+            .expect("stun");
+        assert!(
+            !stunned.success
+                && stunned
+                    .state
+                    .combat
+                    .tactics
+                    .paladin_evil_detection
+                    .is_none()
+        );
+        let no_sess = engine
+            .study_paladin_detect_evil_with_context_checked(&paladin, "nave", &[], false, None, &[])
+            .expect_err("no session");
+        assert_eq!(no_sess.decision_status(), DecisionStatus::Failed);
+
+        // 2. Detect Magic: grappled MissingEvidence + round-3 residual school NeedsRuling.
+        let mut warlock = observer("Warlock", 4, "CN");
+        warlock.class_play.scene.encounter.seconds = 60;
+        warlock.class_play = engine
+            .record_lingering_magic_aura_checked(
+                &warlock,
+                LingeringMagicAuraRecord {
+                    id: "ward",
+                    source: "Glyph",
+                    spell_level: Some(4),
+                    item_level: None,
+                    ended_at: 60,
+                    die: 3,
+                },
+            )
+            .expect("linger")
+            .state;
+        warlock.class_play = engine
+            .activate_detect_magic_with_initial_auras_checked(
+                &warlock,
+                DetectMagicInitialAurasRequest {
+                    class: "Warlock",
+                    area: "vault",
+                    standard_available: true,
+                    suppressed: false,
+                    activation: &Default::default(),
+                    auras: &[],
+                },
+            )
+            .expect("activate")
+            .state;
+        let study = DetectMagicStudyRequest {
+            area: "vault",
+            auras: &[],
+            standard_available: true,
+            sla_suppressed: false,
+            grapple_die: None,
+            environment: &[],
+        };
+        let mut grappled = warlock.clone();
+        grappled.class_play.scene.encounter.seconds = 66;
+        grappled
+            .class_play
+            .scene
+            .encounter
+            .conditions
+            .push(EncounterCondition {
+                source: "Ogre".into(),
+                target: "self".into(),
+                name: "grappled".into(),
+                remaining_seconds: None,
+                aura_radius_feet: None,
+            });
+        assert_eq!(
+            engine
+                .study_spellthief_detect_magic_with_context_checked(&grappled, study)
+                .expect_err("missing grapple die")
+                .decision_status(),
+            DecisionStatus::MissingEvidence
+        );
+        warlock.class_play.scene.encounter.seconds = 66;
+        warlock.class_play = engine
+            .study_spellthief_detect_magic_with_context_checked(&warlock, study)
+            .expect("r2")
+            .state;
+        warlock.class_play.scene.encounter.seconds = 72;
+        let residual = DetectMagicAura {
+            id: "ward".into(),
+            source: "Glyph".into(),
+            school: "Abjuration".into(),
+            spell_level: None,
+            item_caster_level: None,
+            distance_feet: 15,
+            within_cone: true,
+            stone_inches: 0,
+            metal_inches: 0,
+            lead_sheet: false,
+            wood_or_dirt_inches: 0,
+            in_line_of_sight: true,
+            spellcraft_die: Some(12),
+        };
+        let ruling = engine
+            .study_spellthief_detect_magic_with_context_checked(
+                &warlock,
+                DetectMagicStudyRequest {
+                    auras: &[residual],
+                    ..study
+                },
+            )
+            .expect_err("needs ruling");
+        assert!(matches!(ruling, EngineError::NeedsRuling(_)));
+        assert_eq!(ruling.decision_status(), DecisionStatus::NeedsRuling);
+
+        // 3. Detect Spirits: unregistered target MissingEvidence, injury fail, env fail, end.
+        let mut shaman = observer("Spirit Shaman", 3, "NG");
+        shaman.class_play.scene.encounter.combat.insert(
+            "self".into(),
+            CombatFacts {
+                fear_immune: false,
+                touch_ac: 11,
+                hit_dice: 3,
+                intelligence: 14,
+                sense_motive: 2,
+                base_attack_bonus: 2,
+            },
+        );
+        let obs = SpiritObservation {
+            target: "ghost".into(),
+            source: "Corridor".into(),
+            within_cone: true,
+            in_line_of_sight: true,
+            stone_inches: 0,
+            metal_inches: 0,
+            wood_or_dirt_inches: 0,
+            lead_sheet: false,
+            additional: None,
+        };
+        let start_req = DetectSpiritsStartRequest {
+            area: "shrine",
+            observations: &[obs],
+            suppressed: false,
+            defensive_die: None,
+            threats_resolved: true,
+            injuries: &[],
+            environment: &[],
+        };
+        assert_eq!(
+            engine
+                .start_detect_spirits_with_context_checked(&shaman, start_req)
+                .expect_err("unregistered")
+                .decision_status(),
+            DecisionStatus::MissingEvidence
+        );
+        assert_eq!(
+            engine
+                .record_spirit_residual_aura_checked(
+                    &shaman,
+                    SpiritResidualAuraRecord {
+                        id: "ash",
+                        original_power: 2,
+                        ended_at: 0,
+                        x: 10,
+                        y: 0,
+                        plane: EncounterPlane::Material,
+                        die: 3,
+                        destroyed_spirit_confirmed: false,
+                        source: "Rumor",
+                    },
+                )
+                .expect_err("unconfirmed")
+                .decision_status(),
+            DecisionStatus::MissingEvidence
+        );
+        let empty_start = DetectSpiritsStartRequest {
+            observations: &[],
+            ..start_req
+        };
+        shaman.class_play = engine
+            .start_detect_spirits_with_context_checked(&shaman, empty_start)
+            .expect("start")
+            .state;
+        if let Some(session) = shaman.class_play.spirit.spirit_detection.as_mut() {
+            session.injuries.push(DetectionConcentrationDamage {
+                damage: 30,
+                continuous: false,
+                die: None,
+                passed: None,
+            });
+        }
+        let inj = engine
+            .resolve_detect_spirits_injury_checked(&shaman, 0, 1)
+            .expect("injury");
+        assert!(!inj.success && inj.state.spirit.spirit_detection.is_none());
+        shaman.class_play = inj.state;
+        shaman.class_play = engine
+            .start_detect_spirits_with_context_checked(&shaman, empty_start)
+            .expect("restart")
+            .state;
+        shaman.class_play.scene.encounter.seconds = 6;
+        let env = engine
+            .study_detect_spirits_with_context_checked(
+                &shaman,
+                "shrine",
+                &[],
+                false,
+                None,
+                &[SpellLikeEnvironmentCheck {
+                    kind: DetectionEnvironment::ExtraordinaryMotion,
+                    source: "Quake".into(),
+                    die: 1,
+                    actual_during_activation: true,
+                    spell: None,
+                }],
+            )
+            .expect("env fail");
+        assert!(!env.success && env.state.spirit.spirit_detection.is_none());
+        assert!(
+            engine
+                .end_detect_spirits_checked(&shaman)
+                .expect("end")
+                .success
+        );
+    }
+
+    #[test]
+    fn spirit_guide_handover_and_legacy_string_bridges_preserve_raw() {
+        let engine = test_engine();
+        let mut shaman = observer("Spirit Shaman", 10, "NG");
+        shaman.class_play.scene.encounter.combat.insert(
+            "self".into(),
+            CombatFacts {
+                fear_immune: false,
+                touch_ac: 11,
+                hit_dice: 10,
+                intelligence: 14,
+                sense_motive: 2,
+                base_attack_bonus: 7,
+            },
+        );
+        shaman.class_play = engine
+            .start_detect_spirits_with_context_checked(
+                &shaman,
+                DetectSpiritsStartRequest {
+                    area: "grove",
+                    observations: &[],
+                    suppressed: false,
+                    defensive_die: None,
+                    threats_resolved: true,
+                    injuries: &[],
+                    environment: &[],
+                },
+            )
+            .expect("start")
+            .state;
+        shaman.class_play = engine
+            .guide_detect_spirits_checked(&shaman, "Guide takes watch", false)
+            .expect("assign guide")
+            .state;
+        assert!(DetectionSlot::Spirits.is_guided(&shaman.class_play));
+
+        shaman.class_play.scene.encounter.seconds = 12;
+        let guide_env_err = engine
+            .study_detect_spirits_with_context_checked(
+                &shaman,
+                "grove",
+                &[],
+                false,
+                None,
+                &[SpellLikeEnvironmentCheck {
+                    kind: DetectionEnvironment::VigorousMotion,
+                    source: "Boat".into(),
+                    die: 15,
+                    actual_during_activation: true,
+                    spell: None,
+                }],
+            )
+            .expect_err("guide-owned session rejects self environmental checks");
+        assert_eq!(guide_env_err.decision_status(), DecisionStatus::Failed);
+
+        let resumed = engine
+            .resume_detect_spirits_with_environment_checked(&shaman, "Shaman resumes", None, &[])
+            .expect("resume");
+        assert!(resumed.success);
+        assert!(!DetectionSlot::Spirits.is_guided(&resumed.state));
+
+        // Legacy Result<_, String> bridges preserve exact inner error messages.
+        let legacy_err = engine
+            .resolve_detect_evil_injury(&shaman, 0, 10)
+            .expect_err("no ongoing Detect Evil");
+        assert!(legacy_err.contains("No ongoing Detect Evil"));
+        assert!(
+            engine
+                .end_paladin_detect_evil(&shaman)
+                .expect("end evil")
+                .success
+        );
+        assert!(
+            engine
+                .end_spellthief_detect_magic(&shaman)
+                .expect("end magic")
+                .success
+        );
+    }
+}

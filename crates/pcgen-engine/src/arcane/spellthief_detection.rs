@@ -1,41 +1,51 @@
 //! CAd p.15 Detect Magic; SRD Detect Magic staged aura information.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{
+    class_play::PlayResult,
+    spirit_detection::detection_scan::{
+        aura_power_name, compute_lingering_expiry, hampered_sla_caster_level, strongest_aura_name,
+        tier_from_thresholds, ActivationChecks, ConeBarrierCheck, DetectionProfile,
+        DetectionScanEngine, DetectionSlot, LingeringAuraSpec, StudyExecutionInput, StudyOutcome,
+    },
+    CharacterDraft, Engine, EngineError, EngineResult,
+};
 use pcgen_core::tactics::{DetectMagicAura, SpellthiefDetectMagic};
-pub(crate) fn strength(aura: &DetectMagicAura) -> Result<u32, String> {
+
+const DETECT_MAGIC: DetectionProfile = DetectionProfile {
+    slot: DetectionSlot::Magic,
+    title: "Detect Magic",
+    slug: "detect-magic",
+    residual_name: "dim",
+    fallback_name: "unknown",
+    trim_area: false,
+    spend_standard_first: false,
+    end_fact: "Spellthief Detect Magic ended; daily expenditure retained.",
+};
+
+pub(crate) fn strength(aura: &DetectMagicAura) -> EngineResult<u32> {
     if aura.id.trim().is_empty() || aura.source.trim().is_empty() {
-        return Err("Supply each aura's identity and source".into());
+        return Err(EngineError::invalid_input(
+            "Supply each aura's identity and source",
+        ));
     }
     original_strength(aura.spell_level, aura.item_caster_level)
 }
-pub(crate) fn original_strength(spell: Option<u32>, item: Option<u32>) -> Result<u32, String> {
-    let spell = spell.map(|level| match level {
-        0..=3 => 1,
-        4..=6 => 2,
-        7..=9 => 3,
-        _ => 4,
-    });
-    let item = item.map(|level| match level {
-        0..=5 => 1,
-        6..=11 => 2,
-        12..=20 => 3,
-        _ => 4,
-    });
-    spell
-        .into_iter()
-        .chain(item)
-        .max()
-        .ok_or_else(|| "Supply a functioning spell level or magic-item caster level".into())
+
+pub(crate) fn original_strength(spell: Option<u32>, item: Option<u32>) -> EngineResult<u32> {
+    let spell = spell.map(|level| tier_from_thresholds(level, [3, 6, 9]));
+    let item = item.map(|level| tier_from_thresholds(level, [5, 11, 20]));
+    spell.into_iter().chain(item).max().ok_or_else(|| {
+        EngineError::missing_evidence("Supply a functioning spell level or magic-item caster level")
+    })
 }
+
 pub(crate) fn name(power: u32) -> &'static str {
-    match power {
-        0 => "dim",
-        1 => "faint",
-        2 => "moderate",
-        3 => "strong",
-        4 => "overwhelming",
-        _ => "unknown",
-    }
+    aura_power_name(
+        power,
+        DETECT_MAGIC.residual_name,
+        DETECT_MAGIC.fallback_name,
+    )
 }
+
 #[derive(Debug, Clone, Copy)]
 pub struct DetectMagicInitialAurasRequest<'a> {
     pub class: &'a str,
@@ -66,12 +76,36 @@ pub struct DetectMagicStudyRequest<'a> {
     pub environment: &'a [pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
 }
 
+fn aura_cone_check(aura: &DetectMagicAura) -> ConeBarrierCheck {
+    ConeBarrierCheck {
+        within_cone: aura.within_cone,
+        distance_feet: aura.distance_feet,
+        stone_inches: aura.stone_inches,
+        metal_inches: aura.metal_inches,
+        lead_sheet: aura.lead_sheet,
+        wood_or_dirt_inches: aura.wood_or_dirt_inches,
+    }
+}
+
+fn require_self_capable(d: &CharacterDraft, incapable_msg: &'static str) -> EngineResult<()> {
+    let actor = d
+        .class_play
+        .scene
+        .actors
+        .get("self")
+        .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
+    if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
+        return Err(EngineError::rule_failure(incapable_msg));
+    }
+    Ok(())
+}
+
 impl Engine {
-    pub fn activate_detect_magic_with_initial_auras(
+    pub fn activate_detect_magic_with_initial_auras_checked(
         &self,
         d: &CharacterDraft,
         req: DetectMagicInitialAurasRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let DetectMagicInitialAurasRequest {
             class,
             area,
@@ -81,11 +115,11 @@ impl Engine {
             auras,
         } = req;
         if !matches!(class, "Spellthief" | "Warlock" | "Duskblade") {
-            return Err(
-                "Choose Spellthief, Warlock or Duskblade as the native Detect Magic source".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Choose Spellthief, Warlock or Duskblade as the native Detect Magic source",
+            ));
         }
-        let activated = self.activate_class_detect_magic(
+        let activated = self.activate_class_detect_magic_checked(
             d,
             class,
             area,
@@ -98,69 +132,65 @@ impl Engine {
         }
         let mut pending = d.clone();
         pending.class_play = activated.state;
-        let mut reported = self.report_detect_magic_initial_round(&pending, auras, suppressed)?;
+        let mut reported =
+            self.report_detect_magic_initial_round_checked(&pending, auras, suppressed)?;
         let mut facts = activated.facts;
         facts.extend(reported.facts);
         reported.facts = facts;
         Ok(reported)
     }
+
+    pub fn activate_detect_magic_with_initial_auras(
+        &self,
+        d: &CharacterDraft,
+        req: DetectMagicInitialAurasRequest<'_>,
+    ) -> Result<PlayResult, String> {
+        self.activate_detect_magic_with_initial_auras_checked(d, req)
+            .map_err(Into::into)
+    }
+
     /// Complete the information step of the already paid activation action.
-    pub fn report_detect_magic_initial_round(
+    pub fn report_detect_magic_initial_round_checked(
         &self,
         d: &CharacterDraft,
         auras: &[DetectMagicAura],
         suppressed: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let session = d
             .class_play
             .combat
             .tactics
             .spellthief_detect_magic
             .as_ref()
-            .ok_or("Activate Detect Magic first")?;
+            .ok_or_else(|| EngineError::rule_failure("Activate Detect Magic first"))?;
         let now = d.class_play.scene.encounter.seconds;
+        let too_many = auras.len() > 1000;
         if suppressed
             || !crate::dragon_aura::conscious_source(&d.class_play)
             || session.rounds != 0
             || session.next_study.checked_sub(6) != Some(now)
             || session.expires <= now
-            || session
-                .injuries
-                .iter()
-                .any(|injury| injury.passed != Some(true))
-            || auras.len() > 1000
+            || session.injuries.iter().any(|i| i.passed != Some(true))
+            || too_many
         {
-            return Err("Report the first-round aura facts once, at the successful activation's current second, after resolving any concentration injuries".into());
+            let msg = "Report the first-round aura facts once, at the successful activation's current second, after resolving any concentration injuries";
+            return Err(if too_many {
+                EngineError::invalid_input(msg)
+            } else {
+                EngineError::rule_failure(msg)
+            });
         }
         let mut ids = std::collections::BTreeSet::new();
         let mut present = false;
         for aura in auras {
             if !ids.insert(&aura.id) || aura.spellcraft_die.is_some() {
-                return Err("Use distinct aura identities without school-identification dice in the first round".into());
+                return Err(EngineError::invalid_input(
+                    "Use distinct aura identities without school-identification dice in the first round",
+                ));
             }
-            if !aura.within_cone
-                || aura.distance_feet > 60
-                || aura.stone_inches >= 12
-                || aura.metal_inches >= 1
-                || aura.lead_sheet
-                || aura.wood_or_dirt_inches >= 36
-            {
-                continue;
+            if visible_magic_aura_power(d, aura, now)?.is_some() {
+                present = true;
             }
-            if let Some(residual) = d
-                .class_play
-                .combat
-                .tactics
-                .lingering_magic_auras
-                .get(&aura.id)
-            {
-                if residual.expires <= now {
-                    continue;
-                }
-            } else {
-                strength(aura)?;
-            }
-            present = true;
         }
         let mut state = d.class_play.clone();
         state
@@ -168,81 +198,51 @@ impl Engine {
             .tactics
             .spellthief_detect_magic
             .as_mut()
-            .ok_or("Detection unavailable")?
+            .ok_or_else(|| EngineError::rule_failure("Detection unavailable"))?
             .rounds = 1;
-        crate::feature_resolution::finish(state,true,vec![format!("Detect Magic first round: magical auras present {present}. Information belongs to the activation action already spent; no second action or daily use. Aura count, strength, location and schools are not yet revealed.")])
+        DetectionScanEngine::finish(
+            state,
+            true,
+            vec![format!(
+                "Detect Magic first round: magical auras present {present}. Information belongs to the activation action already spent; no second action or daily use. Aura count, strength, location and schools are not yet revealed."
+            )],
+        )
     }
+
+    pub fn report_detect_magic_initial_round(
+        &self,
+        d: &CharacterDraft,
+        auras: &[DetectMagicAura],
+        suppressed: bool,
+    ) -> Result<PlayResult, String> {
+        self.report_detect_magic_initial_round_checked(d, auras, suppressed)
+            .map_err(Into::into)
+    }
+
+    pub fn resolve_detect_magic_injury_checked(
+        &self,
+        d: &CharacterDraft,
+        index: usize,
+        die: u32,
+    ) -> EngineResult<PlayResult> {
+        DetectionScanEngine::resolve_injury_checked(self, d, index, die, &DETECT_MAGIC)
+    }
+
     pub fn resolve_detect_magic_injury(
         &self,
         d: &CharacterDraft,
         index: usize,
         die: u32,
     ) -> Result<PlayResult, String> {
-        let session = d
-            .class_play
-            .combat
-            .tactics
-            .spellthief_detect_magic
-            .as_ref()
-            .ok_or("No ongoing Spellthief Detect Magic")?;
-        let injury = session
-            .injuries
-            .get(index)
-            .ok_or("Unknown concentration injury")?;
-        if injury.passed.is_some() {
-            return Err("This concentration injury has already been resolved".into());
-        }
-        if session.expires <= d.class_play.scene.encounter.seconds
-            || session.concentration_until < d.class_play.scene.encounter.seconds
-        {
-            return Err("Concentration already expired; end the detection session".into());
-        }
-        let mut state = d.class_play.clone();
-        let mut facts = Vec::new();
-        let total = self.actual_concentration_total(
-            d,
-            &mut state,
-            crate::concentration::ConcentrationRoll {
-                die,
-                event: &format!(
-                    "detect-magic-ongoing-injury:{}:{index}",
-                    d.class_play.revision
-                ),
-                source: "Actual ongoing Detect Magic injury",
-                combat_casting: false,
-            },
-            &mut facts,
-        )?;
-        let basis = if injury.continuous {
-            injury.damage / 2
-        } else {
-            injury.damage
-        };
-        let dc = basis.checked_add(10).ok_or("Concentration DC overflow")?;
-        let passed = total >= dc;
-        if passed {
-            let injury = state
-                .combat
-                .tactics
-                .spellthief_detect_magic
-                .as_mut()
-                .ok_or("Detection unavailable")?
-                .injuries
-                .get_mut(index)
-                .ok_or("Injury unavailable")?;
-            injury.die = Some(die);
-            injury.passed = Some(true);
-        } else {
-            state.combat.tactics.spellthief_detect_magic = None;
-        }
-        facts.push(format!("Detect Magic injury {index}: Concentration {total} vs DC {dc}; maintained {passed}. No HP change and no daily use refund; a failed check ends detection."));
-        crate::feature_resolution::finish(state, passed, facts)
+        self.resolve_detect_magic_injury_checked(d, index, die)
+            .map_err(Into::into)
     }
-    pub fn record_lingering_magic_aura(
+
+    pub fn record_lingering_magic_aura_checked(
         &self,
         d: &CharacterDraft,
         req: LingeringMagicAuraRecord<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let LingeringMagicAuraRecord {
             id,
             source,
@@ -251,30 +251,25 @@ impl Engine {
             ended_at,
             die,
         } = req;
-        if id.trim().is_empty()
-            || id.len() > 200
-            || source.trim().is_empty()
-            || source.len() > 4000
-            || ended_at > d.class_play.scene.encounter.seconds
-            || !(1..=6).contains(&die)
-            || d.class_play
-                .combat
-                .tactics
-                .lingering_magic_auras
-                .contains_key(id)
-        {
-            return Err("Supply a unique ended-aura identity, source, actual past ending time and one duration d6; recorded durations cannot be rerolled".into());
-        }
-        let power = original_strength(spell_level, item_level)?;
-        let unit = match power {
-            1 => 6,
-            2 => 60,
-            3 => 600,
-            _ => 86400,
-        };
-        let expires = ended_at
-            .checked_add(u64::from(die) * unit)
-            .ok_or("Lingering aura time overflow")?;
+        let (power, expires) = compute_lingering_expiry(
+            d.class_play.scene.encounter.seconds,
+            LingeringAuraSpec {
+                id,
+                source,
+                max_source_len: 4000,
+                ended_at,
+                die,
+                already_recorded: d
+                    .class_play
+                    .combat
+                    .tactics
+                    .lingering_magic_auras
+                    .contains_key(id),
+                invalid_message: "Supply a unique ended-aura identity, source, actual past ending time and one duration d6; recorded durations cannot be rerolled",
+                overflow_message: "Lingering aura time overflow",
+            },
+            || original_strength(spell_level, item_level),
+        )?;
         let mut state = d.class_play.clone();
         state.combat.tactics.lingering_magic_auras.insert(
             id.into(),
@@ -286,8 +281,25 @@ impl Engine {
                 duration_die: die,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Ended aura {id}: original {}, one frozen d6 {die}, dim residual expires at second {expires}. This record is residual evidence, not an active spell or item power.",name(power))])
+        DetectionScanEngine::finish(
+            state,
+            true,
+            vec![format!(
+                "Ended aura {id}: original {}, one frozen d6 {die}, dim residual expires at second {expires}. This record is residual evidence, not an active spell or item power.",
+                name(power)
+            )],
+        )
     }
+
+    pub fn record_lingering_magic_aura(
+        &self,
+        d: &CharacterDraft,
+        req: LingeringMagicAuraRecord<'_>,
+    ) -> Result<PlayResult, String> {
+        self.record_lingering_magic_aura_checked(d, req)
+            .map_err(Into::into)
+    }
+
     pub fn start_spellthief_detect_magic(
         &self,
         d: &CharacterDraft,
@@ -303,15 +315,16 @@ impl Engine {
             &Default::default(),
         )
     }
-    pub fn activate_spellthief_detect_magic(
+
+    pub fn activate_spellthief_detect_magic_checked(
         &self,
         d: &CharacterDraft,
         area: &str,
         standard_available: bool,
         sla_suppressed: bool,
         activation: &pcgen_core::tactics::DetectMagicActivation,
-    ) -> Result<PlayResult, String> {
-        self.activate_class_detect_magic(
+    ) -> EngineResult<PlayResult> {
+        self.activate_class_detect_magic_checked(
             d,
             "Spellthief",
             area,
@@ -320,7 +333,8 @@ impl Engine {
             activation,
         )
     }
-    pub fn activate_warlock_detect_magic(
+
+    pub fn activate_spellthief_detect_magic(
         &self,
         d: &CharacterDraft,
         area: &str,
@@ -328,7 +342,25 @@ impl Engine {
         sla_suppressed: bool,
         activation: &pcgen_core::tactics::DetectMagicActivation,
     ) -> Result<PlayResult, String> {
-        self.activate_class_detect_magic(
+        self.activate_spellthief_detect_magic_checked(
+            d,
+            area,
+            standard_available,
+            sla_suppressed,
+            activation,
+        )
+        .map_err(Into::into)
+    }
+
+    pub fn activate_warlock_detect_magic_checked(
+        &self,
+        d: &CharacterDraft,
+        area: &str,
+        standard_available: bool,
+        sla_suppressed: bool,
+        activation: &pcgen_core::tactics::DetectMagicActivation,
+    ) -> EngineResult<PlayResult> {
+        self.activate_class_detect_magic_checked(
             d,
             "Warlock",
             area,
@@ -337,7 +369,26 @@ impl Engine {
             activation,
         )
     }
-    fn activate_class_detect_magic(
+
+    pub fn activate_warlock_detect_magic(
+        &self,
+        d: &CharacterDraft,
+        area: &str,
+        standard_available: bool,
+        sla_suppressed: bool,
+        activation: &pcgen_core::tactics::DetectMagicActivation,
+    ) -> Result<PlayResult, String> {
+        self.activate_warlock_detect_magic_checked(
+            d,
+            area,
+            standard_available,
+            sla_suppressed,
+            activation,
+        )
+        .map_err(Into::into)
+    }
+
+    fn activate_class_detect_magic_checked(
         &self,
         d: &CharacterDraft,
         class: &str,
@@ -345,56 +396,132 @@ impl Engine {
         standard_available: bool,
         sla_suppressed: bool,
         activation: &pcgen_core::tactics::DetectMagicActivation,
-    ) -> Result<PlayResult, String> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
-        crate::combat::require_confusion_nonattack_action(d)?;
-        crate::native_charge::require_ordinary_action(d)?;
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
+    ) -> EngineResult<PlayResult> {
+        DetectionScanEngine::require_activation_guards(d, true, false)?;
         let level = d.level_in_class(class);
         let at_will = class == "Warlock";
+        let area_invalid = area.trim().is_empty() || area.len() > 1000;
         if level < if class == "Duskblade" { 1 } else { 2 }
             || !standard_available
             || sla_suppressed
-            || area.trim().is_empty()
-            || area.len() > 1000
+            || area_invalid
             || d.class_play.scene.encounter.rage.is_some()
         {
-            return Err("Detect Magic requires its actual source-class acquisition level and an available standard action, an unsuppressed spell-like ability, concentration and an area identity".into());
+            let msg = "Detect Magic requires its actual source-class acquisition level and an available standard action, an unsuppressed spell-like ability, concentration and an area identity";
+            return Err(if area_invalid {
+                EngineError::invalid_input(msg)
+            } else {
+                EngineError::rule_failure(msg)
+            });
         }
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register self")?;
-        if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
-            return Err("The actor cannot activate this mental spell-like ability".into());
-        }
+        require_self_capable(
+            d,
+            "The actor cannot activate this mental spell-like ability",
+        )?;
         if d.class_play
             .combat
             .tactics
             .spellthief_detect_magic
             .is_some()
         {
-            return Err("End the existing detection first".into());
+            return Err(EngineError::rule_failure(
+                "End the existing detection first",
+            ));
         }
+        let (cap, resource_key, spent) = self.detect_magic_daily_pool_checked(d, class, at_will)?;
+        let caster_level = hampered_sla_caster_level(
+            &d.class_play,
+            level,
+            "Detect Magic caster level overflow",
+            "Invalid Detect Magic caster level",
+        )?;
+        let injuries = activation
+            .injuries
+            .iter()
+            .map(|i| pcgen_core::spelltheft::SpellLikeActivationInjury {
+                hit_id: i.hit_id.clone(),
+                die: i.die,
+            })
+            .collect::<Vec<_>>();
+        let mut facts = vec![];
+        let mut state = d.class_play.clone();
+        let succeeded = DetectionScanEngine::run_activation_concentration(
+            self,
+            d,
+            &mut state,
+            &DETECT_MAGIC,
+            ActivationChecks {
+                defensive_die: activation.defensive_die,
+                injuries: &injuries,
+                environment: &activation.environment,
+                clear_other_unguided: Some(DetectionSlot::Evil),
+            },
+            &mut facts,
+        )?;
+        if !at_will {
+            state
+                .scene
+                .resources
+                .daily
+                .insert(resource_key.into(), spent + 1);
+        }
+        if succeeded {
+            let timing = DetectionScanEngine::compute_session_timing(
+                state.scene.encounter.seconds,
+                caster_level,
+                &DETECT_MAGIC,
+            )?;
+            state.combat.tactics.spellthief_detect_magic = Some(SpellthiefDetectMagic {
+                guide_source: None,
+                school_results: Default::default(),
+                source_class: Some(class.into()),
+                injuries: vec![],
+                caster_level,
+                expires: timing.expires,
+                concentration_until: timing.next_study,
+                area: area.into(),
+                rounds: 0,
+                next_study: timing.next_study,
+            });
+        }
+        let resource = if at_will {
+            "at-will Warlock ability; no daily use spent".into()
+        } else {
+            format!(
+                "{class} daily pool {resource_key}: use {}/{cap} spent even on failure",
+                spent + 1
+            )
+        };
+        facts.push(format!(
+            "Detect Magic activation success {succeeded}: {resource}, caster level {caster_level} including Hamper Magic, standard action. No components, armor failure or spell slots; successful concentration lasts up to {caster_level} minutes."
+        ));
+        DetectionScanEngine::finish(state, succeeded, facts)
+    }
+
+    fn detect_magic_daily_pool_checked(
+        &self,
+        d: &CharacterDraft,
+        class: &str,
+        at_will: bool,
+    ) -> EngineResult<(u32, &'static str, u32)> {
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::missing_evidence(
+                snapshot.diagnostics.join("; "),
+            ));
         }
         let cap = if class == "Duskblade" {
-            (3 + (*snapshot
+            let int = snapshot
                 .stats
                 .get("INT")
-                .ok_or("Intelligence unavailable")?
-                - 10)
-                .div_euclid(2))
-            .max(0) as u32
+                .ok_or_else(|| EngineError::missing_evidence("Intelligence unavailable"))?;
+            (3 + (*int - 10).div_euclid(2)).max(0) as u32
         } else {
-            (*snapshot.stats.get("CHA").ok_or("Charisma unavailable")? - 10)
-                .div_euclid(2)
-                .max(1) as u32
+            let cha = snapshot
+                .stats
+                .get("CHA")
+                .ok_or_else(|| EngineError::missing_evidence("Charisma unavailable"))?;
+            (*cha - 10).div_euclid(2).max(1) as u32
         };
         let resource_key = if class == "Duskblade" {
             "Duskblade: Arcane Attunement"
@@ -410,91 +537,13 @@ impl Engine {
             .copied()
             .unwrap_or(0);
         if !at_will && spent >= cap {
-            return Err("No uses remain in the selected Detect Magic source's daily pool".into());
+            return Err(EngineError::rule_failure(
+                "No uses remain in the selected Detect Magic source's daily pool",
+            ));
         }
-        let caster_level = u32::try_from(crate::spellthief::hampered_caster_level(
-            &d.class_play,
-            "self",
-            i32::try_from(level).map_err(|_| "Detect Magic caster level overflow")?,
-        )?)
-        .map_err(|_| "Invalid Detect Magic caster level")?;
-        let mut succeeded = true;
-        let mut facts = vec![];
-        let mut state = d.class_play.clone();
-        if let Some(die) = activation.defensive_die {
-            let total = self.actual_concentration_total(
-                d,
-                &mut state,
-                crate::concentration::ConcentrationRoll {
-                    die,
-                    event: &format!("detect-magic-defensive:{}", d.class_play.revision),
-                    source: "Actual defensive Detect Magic activation",
-                    combat_casting: true,
-                },
-                &mut facts,
-            )?;
-            succeeded = total >= 15;
-            facts.push(format!("Defensive Detect Magic Concentration {total} vs DC 15 (spell level zero); passed {succeeded}. No opportunity attack is provoked by defensive activation."));
-        } else {
-            facts.push("Ordinary spell-like activation provokes opportunity attacks; resolve any resulting damage before committing this activation.".into());
-        }
-        let injuries = activation
-            .injuries
-            .iter()
-            .map(|injury| pcgen_core::spelltheft::SpellLikeActivationInjury {
-                hit_id: injury.hit_id.clone(),
-                die: injury.die,
-            })
-            .collect::<Vec<_>>();
-        succeeded &=
-            self.resolve_sla_activation_injuries(d, &mut state, 0, &injuries, &mut facts)?;
-        let now = state.scene.encounter.seconds;
-        succeeded &= self.resolve_sla_environment_checks(
-            d,
-            &mut state,
-            0,
-            &activation.environment,
-            &mut facts,
-        )?;
-        crate::reactive_actions::spend_standard_action(&mut state)?;
-        if !crate::spirit_detection::detection_is_guided(&state, "detect_evil") {
-            state.combat.tactics.paladin_evil_detection = None;
-        }
-        succeeded &= self.resolve_grappled_casting_check(d, &mut state, 0, &mut facts)?;
-        if !at_will {
-            state
-                .scene
-                .resources
-                .daily
-                .insert(resource_key.into(), spent + 1);
-        }
-        if succeeded {
-            state.combat.tactics.spellthief_detect_magic = Some(SpellthiefDetectMagic {
-                guide_source: None,
-                school_results: Default::default(),
-                source_class: Some(class.into()),
-                injuries: vec![],
-                caster_level,
-                expires: now
-                    .checked_add(u64::from(caster_level) * 60)
-                    .ok_or("Time overflow")?,
-                concentration_until: now.checked_add(6).ok_or("Time overflow")?,
-                area: area.into(),
-                rounds: 0,
-                next_study: now.checked_add(6).ok_or("Time overflow")?,
-            });
-        }
-        let resource = if at_will {
-            "at-will Warlock ability; no daily use spent".into()
-        } else {
-            format!(
-                "{class} daily pool {resource_key}: use {}/{cap} spent even on failure",
-                spent + 1
-            )
-        };
-        facts.push(format!("Detect Magic activation success {succeeded}: {resource}, caster level {caster_level} including Hamper Magic, standard action. No components, armor failure or spell slots; successful concentration lasts up to {caster_level} minutes."));
-        crate::feature_resolution::finish(state, succeeded, facts)
+        Ok((cap, resource_key, spent))
     }
+
     pub fn study_spellthief_detect_magic(
         &self,
         d: &CharacterDraft,
@@ -512,6 +561,7 @@ impl Engine {
             None,
         )
     }
+
     pub fn study_spellthief_detect_magic_with_grapple(
         &self,
         d: &CharacterDraft,
@@ -533,11 +583,12 @@ impl Engine {
             },
         )
     }
-    pub fn study_spellthief_detect_magic_with_context(
+
+    pub fn study_spellthief_detect_magic_with_context_checked(
         &self,
         d: &CharacterDraft,
         req: DetectMagicStudyRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let DetectMagicStudyRequest {
             area,
             auras,
@@ -546,154 +597,90 @@ impl Engine {
             grapple_die,
             environment,
         } = req;
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        let session = d
+        crate::monk_actions::require_action_available(d).map_err(EngineError::rule_failure)?;
+        crate::combat::require_attention(d).map_err(EngineError::rule_failure)?;
+        let context =
+            DetectionScanEngine::validate_study_session(d, &DETECT_MAGIC, area, |guided| {
+                if (!guided && !standard_available)
+                    || sla_suppressed
+                    || d.class_play.scene.encounter.rage.is_some()
+                {
+                    return Err(EngineError::rule_failure(DETECT_MAGIC.timing_window_msg()));
+                }
+                require_self_capable(d, "The actor cannot concentrate")?;
+                if auras.len() > 1000 {
+                    return Err(EngineError::invalid_input(DETECT_MAGIC.area_invalid_msg()));
+                }
+                Ok(())
+            })?;
+        let initial_schools = d
             .class_play
             .combat
             .tactics
             .spellthief_detect_magic
             .as_ref()
-            .ok_or("Activate Detect Magic first")?;
-        if session.guide_source.is_none() {
-            crate::combat::require_confusion_nonattack_action(d)?;
-            crate::native_charge::require_ordinary_action(d)?;
-        }
-        let now = d.class_play.scene.encounter.seconds;
-        if session
-            .injuries
-            .iter()
-            .any(|injury| injury.passed.is_none())
-        {
-            return Err(
-                "Resolve all pending damage Concentration checks before studying auras".into(),
-            );
-        }
-        if now >= session.expires
-            || session.guide_source.is_none() && now > session.concentration_until
-            || now < session.next_study
-            || session.guide_source.is_none() && !standard_available
-            || sla_suppressed
-            || d.class_play.scene.encounter.rage.is_some()
-        {
-            return Err("Detection requires an unexpired, uninterrupted concentration round and an available standard action".into());
-        }
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register self")?;
-        if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
-            return Err("The actor cannot concentrate".into());
-        }
-        if area.trim().is_empty() || area.len() > 1000 || auras.len() > 1000 {
-            return Err("Supply a bounded study area and aura list".into());
-        }
-        let mut state = d.class_play.clone();
-        let mut check_facts = Vec::new();
-        if session.guide_source.is_some() && !environment.is_empty() {
-            return Err("Guide Magic owns this concentration; do not submit the shaman's maintenance distractions through the self-concentration path".into());
-        }
-        if session.guide_source.is_none()
-            && !self.resolve_ongoing_environment_checks(
-                d,
-                &mut state,
-                0,
+            .map(|s| s.school_results.clone())
+            .unwrap_or_default();
+        DetectionScanEngine::execute_study_round(
+            self,
+            d,
+            &DETECT_MAGIC,
+            StudyExecutionInput {
+                area,
+                grapple_die,
                 environment,
-                &mut check_facts,
-            )?
-        {
-            crate::reactive_actions::spend_detection_standard_action(&mut state, true)?;
-            state.combat.tactics.spellthief_detect_magic = None;
-            check_facts.push("Environmental distraction broke Detect Magic maintenance. Standard action spent; no aura information or daily-use refund.".into());
-            return crate::feature_resolution::finish(state, false, check_facts);
-        }
-        let grapple_fact = if session.guide_source.is_none()
-            && crate::concentration::grappled(&d.class_play)
-        {
-            let die = grapple_die.filter(|die| (1..=20).contains(die)).ok_or(
-                "Maintaining Detect Magic while grappling or pinned requires a Concentration d20",
-            )?;
-            let total = self.actual_concentration_total(
-                d,
-                &mut state,
-                crate::concentration::ConcentrationRoll {
-                    die,
-                    event: &format!("detect-magic-maintenance:{}", d.class_play.revision),
-                    source: "Actual grappled Detect Magic maintenance",
-                    combat_casting: false,
-                },
-                &mut check_facts,
-            )?;
-            let passed = total >= 20;
-            let fact=format!("Grappled/pinned Detect Magic maintenance: Concentration {total} vs DC 20; passed {passed}. Spell level zero; Combat Casting does not apply to maintaining an existing effect.");
-            if !passed {
-                crate::reactive_actions::spend_standard_action(&mut state)?;
-                state.combat.tactics.spellthief_detect_magic = None;
-                check_facts.extend([fact,"Concentration standard action spent; detection ends without aura information or a daily-use refund.".into()]);
-                return crate::feature_resolution::finish(state, false, check_facts);
-            }
-            Some(fact)
-        } else {
-            if grapple_die.is_some() {
-                return Err("A grapple maintenance die requires an actual current grappled or pinned condition".into());
-            }
-            None
-        };
-        let rounds = if area == session.area {
-            session.rounds.saturating_add(1).min(3)
-        } else {
-            1
-        };
-        let mut school_results = session.school_results.clone();
-        let visible = collect_visible_detect_magic_auras(d, auras, now)?;
-        let mut facts = vec![format!(
-            "Detect Magic study round {rounds}; magical auras present: {}.",
-            !visible.is_empty()
-        )];
-        facts.extend(check_facts);
-        if let Some(fact) = grapple_fact {
-            facts.insert(0, fact);
-        }
-        if rounds >= 2 {
-            facts.push(format!(
-                "Aura count {}; strongest {}.",
-                visible.len(),
-                visible
-                    .iter()
-                    .map(|(_, power)| *power)
-                    .max()
-                    .map(name)
-                    .unwrap_or("none")
-            ));
-        }
-        if rounds >= 3 {
-            self.append_detect_magic_round3_facts(d, &visible, &mut school_results, &mut facts)?;
-        }
-        if session.guide_source.is_none() {
-            crate::reactive_actions::spend_detection_standard_action(&mut state, true)?;
-        }
-        let session = state
-            .combat
-            .tactics
-            .spellthief_detect_magic
-            .as_mut()
-            .ok_or("Detection unavailable")?;
-        session.school_results = school_results;
-        session.area = area.into();
-        session.rounds = rounds;
-        session.next_study = now.checked_add(6).ok_or("Time overflow")?;
-        session.concentration_until = session.next_study;
-        crate::feature_resolution::finish(state, true, facts)
+                context,
+            },
+            |state, rounds, round_facts| {
+                let mut school_results = initial_schools;
+                let visible = collect_visible_detect_magic_auras(d, auras, context.now)?;
+                let round1 = format!(
+                    "Detect Magic study round {rounds}; magical auras present: {}.",
+                    !visible.is_empty()
+                );
+                if rounds >= 2 {
+                    round_facts.push(format!(
+                        "Aura count {}; strongest {}.",
+                        visible.len(),
+                        strongest_aura_name(visible.iter().map(|(_, p)| *p), &DETECT_MAGIC)
+                    ));
+                }
+                if rounds >= 3 {
+                    self.append_detect_magic_round3_facts(
+                        d,
+                        &visible,
+                        &mut school_results,
+                        round_facts,
+                    )?;
+                }
+                state
+                    .combat
+                    .tactics
+                    .spellthief_detect_magic
+                    .as_mut()
+                    .ok_or_else(|| EngineError::rule_failure("Detection unavailable"))?
+                    .school_results = school_results;
+                Ok((round1, StudyOutcome::Continue))
+            },
+        )
     }
+
+    pub fn study_spellthief_detect_magic_with_context(
+        &self,
+        d: &CharacterDraft,
+        req: DetectMagicStudyRequest<'_>,
+    ) -> Result<PlayResult, String> {
+        self.study_spellthief_detect_magic_with_context_checked(d, req)
+            .map_err(Into::into)
+    }
+
     fn append_detect_magic_round3_facts(
         &self,
         d: &CharacterDraft,
         visible: &[(&DetectMagicAura, u32)],
         school_results: &mut std::collections::BTreeMap<String, Option<String>>,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         for &(aura, power) in visible {
             facts.push(format!(
                 "Aura {} at {}: {}.",
@@ -703,24 +690,31 @@ impl Engine {
             ));
             if let Some(die) = aura.spellcraft_die {
                 if school_results.contains_key(&aura.id) {
-                    return Err("This aura already has a school-identification result in this Detect Magic activation; omit another die".into());
+                    return Err(EngineError::invalid_input(
+                        "This aura already has a school-identification result in this Detect Magic activation; omit another die",
+                    ));
                 }
                 if power == 0 {
-                    return Err("This school-identification path covers functioning auras; residual-aura identification needs its own source-specific adjudication".into());
+                    return Err(EngineError::needs_ruling(
+                        "This school-identification path covers functioning auras; residual-aura identification needs its own source-specific adjudication",
+                    ));
                 }
                 if !aura.in_line_of_sight {
-                    return Err("School identification requires line of sight to the aura-bearing item or creature".into());
+                    return Err(EngineError::rule_failure(
+                        "School identification requires line of sight to the aura-bearing item or creature",
+                    ));
                 }
                 let dc = 15
                     + if let Some(level) = aura.spell_level {
                         i64::from(level)
                     } else {
-                        i64::from(
-                            aura.item_caster_level
-                                .ok_or("Aura caster level unavailable")?,
-                        ) / 2
+                        i64::from(aura.item_caster_level.ok_or_else(|| {
+                            EngineError::missing_evidence("Aura caster level unavailable")
+                        })?) / 2
                     };
-                let total = self.skill_check_total(d, "Spellcraft", Some(die), true)?;
+                let total = self
+                    .skill_check_total(d, "Spellcraft", Some(die), true)
+                    .map_err(DetectionScanEngine::map_concentration_err)?;
                 school_results.insert(
                     aura.id.clone(),
                     if total >= dc {
@@ -744,49 +738,54 @@ impl Engine {
         }
         Ok(())
     }
-    pub fn end_spellthief_detect_magic(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        let mut state = d.class_play.clone();
-        state.combat.tactics.spellthief_detect_magic = None;
-        crate::feature_resolution::finish(
-            state,
-            true,
-            vec!["Spellthief Detect Magic ended; daily expenditure retained.".into()],
-        )
+
+    pub fn end_spellthief_detect_magic_checked(
+        &self,
+        d: &CharacterDraft,
+    ) -> EngineResult<PlayResult> {
+        DetectionScanEngine::end_session_checked(d, &DETECT_MAGIC)
     }
+
+    pub fn end_spellthief_detect_magic(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
+        self.end_spellthief_detect_magic_checked(d)
+            .map_err(Into::into)
+    }
+}
+
+fn visible_magic_aura_power(
+    d: &CharacterDraft,
+    aura: &DetectMagicAura,
+    now: u64,
+) -> EngineResult<Option<u32>> {
+    if !aura_cone_check(aura).penetrates_cone() {
+        return Ok(None);
+    }
+    if let Some(lingering) = d
+        .class_play
+        .combat
+        .tactics
+        .lingering_magic_auras
+        .get(&aura.id)
+    {
+        return Ok((lingering.expires > now).then_some(0));
+    }
+    strength(aura).map(Some)
 }
 
 fn collect_visible_detect_magic_auras<'a>(
     d: &CharacterDraft,
     auras: &'a [DetectMagicAura],
     now: u64,
-) -> Result<Vec<(&'a DetectMagicAura, u32)>, String> {
+) -> EngineResult<Vec<(&'a DetectMagicAura, u32)>> {
     let mut visible = vec![];
     let mut ids = std::collections::BTreeSet::new();
     for aura in auras {
         if !ids.insert(&aura.id) {
-            return Err("Each aura must have a distinct identity".into());
+            return Err(EngineError::invalid_input(
+                "Each aura must have a distinct identity",
+            ));
         }
-        if aura.within_cone
-            && aura.distance_feet <= 60
-            && aura.stone_inches < 12
-            && aura.metal_inches < 1
-            && !aura.lead_sheet
-            && aura.wood_or_dirt_inches < 36
-        {
-            let power = if let Some(lingering) = d
-                .class_play
-                .combat
-                .tactics
-                .lingering_magic_auras
-                .get(&aura.id)
-            {
-                if lingering.expires <= now {
-                    continue;
-                }
-                0
-            } else {
-                strength(aura)?
-            };
+        if let Some(power) = visible_magic_aura_power(d, aura, now)? {
             visible.push((aura, power));
         }
     }
