@@ -1,4 +1,4 @@
-//! Full-stack `pcgen-engine` v8 golden regression suite exercising encounter-level
+//! Full-stack `pcgen-engine` golden regression suite exercising encounter-level
 //! Owlcat & 3PP-Mod anti-pattern immunity end-to-end:
 //! - Multi-Paladin Smite Evil `(Source, Kind, Target)` coexistence & Deflection `max` vs *Ring of Protection +2*
 //! - Multi-modal Flying Blade Dagger Thrown + off-turn *Opportune Parry* via `MeleeOneHanded`

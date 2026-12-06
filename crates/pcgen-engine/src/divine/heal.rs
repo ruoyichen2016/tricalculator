@@ -281,7 +281,7 @@ pub(crate) fn build_condition_suppression_spec(
 
 /// Execute native *Heal* against both `ClassPlay` and `EncounterLedger`, preserving all
 /// 3.5e `apply` validations while clearing cured conditions and mirroring HP on
-/// the v8 ledger.
+/// the encounter ledger.
 pub(crate) fn apply_with_ledger_checked(
     state: &mut ClassPlay,
     ledger: &mut EncounterLedger,
@@ -304,7 +304,7 @@ pub(crate) fn apply_with_ledger_checked(
 
 impl Engine {
     /// Execute native *Heal* against both `ClassPlay` and `EncounterLedger`, preserving all
-    /// 3.5e validations while mirroring HP and cleared conditions onto the v8 ledger.
+    /// 3.5e validations while mirroring HP and cleared conditions onto the encounter ledger.
     pub fn heal_with_ledger_checked(
         &self,
         state: &mut ClassPlay,

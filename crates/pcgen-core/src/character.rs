@@ -262,7 +262,7 @@ pub struct CharacterDraft {
     /// Keyed fractional Favored Class Bonus selections.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fcb_choices: Vec<crate::decisions::FcbChoice>,
-    /// Canonical 8-table v8 encounter runtime ledger.
+    /// Canonical 8-table encounter runtime ledger.
     #[serde(default, skip_serializing_if = "is_default_encounter_ledger")]
     pub encounter_ledger: crate::encounter_ledger::EncounterLedger,
     /// Turn-persisted weapon grip and shield/buckler topology.
@@ -407,7 +407,7 @@ impl CharacterDraft {
     }
 
     /// Resolve this character's effective [`crate::rule_lens::HorizonLens`] using
-    /// the v8 precedence rule: explicit per-character override if set, otherwise
+    /// the canonical precedence rule: explicit per-character override if set, otherwise
     /// the active campaign profile's default `HorizonLens`.
     pub fn effective_horizon_lens<'a>(
         &'a self,

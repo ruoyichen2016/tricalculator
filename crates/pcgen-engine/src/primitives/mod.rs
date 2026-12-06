@@ -1,4 +1,4 @@
-//! Shared `EngineResult`-native rule primitives and thin v8 `EncounterLedger`
+//! Shared `EngineResult`-native rule primitives and thin `EncounterLedger`
 //! adapters for timed effect lifecycles, SLA/supernatural activation pipelines,
 //! and daily-use / touch-healing pools.
 
@@ -9,7 +9,7 @@ pub mod pool;
 pub mod sla;
 pub mod timed;
 
-/// Canonical mapping from v8 [`LedgerError`] to typed [`EngineError`].
+/// Canonical mapping from [`LedgerError`] to typed [`EngineError`].
 ///
 /// Shared across `primitives`, `mechanism_vm`, `divine`, `spirit`, and other
 /// ledger-backed engine subsystems so every ledger violation classifies

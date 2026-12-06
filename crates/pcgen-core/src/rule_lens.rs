@@ -488,7 +488,7 @@ impl RuleLens {
 /// Resolve the effective [`HorizonLens`] for a character (including mixed-edition
 /// characters whose advancement frames span multiple [`FrameLens`] dialects).
 ///
-/// Locked-in v8 precedence:
+/// Canonical precedence:
 /// 1. Explicit per-character override (e.g. from `/build`), when present;
 /// 2. Otherwise the active campaign profile's [`HorizonLens`].
 pub fn resolve_horizon_lens<'a>(

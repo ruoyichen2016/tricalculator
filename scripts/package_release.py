@@ -18,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RAW_TOML_DIRS = (
     "data/books",
+    "data/lenses",
     "data/profiles",
     "data/catalog",
     "data/conversions",
@@ -219,7 +220,7 @@ def main() -> int:
     parser.add_argument(
         "--no-raw-toml",
         action="store_true",
-        help="omit self-contained RAW TOML data (data/books, data/profiles, data/catalog, data/conversions)",
+        help="omit self-contained RAW TOML data (data/books, data/lenses, data/profiles, data/catalog, data/conversions)",
     )
     parser.add_argument(
         "--no-precompile",

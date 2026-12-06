@@ -881,7 +881,7 @@ pub fn resolve_single_d20_pipeline(
 }
 
 /// Resolves a saving throw combining `Engine::effective_save_bonus` +
-/// `SpellSaveAdjustments` with v8 4-hook roll modifiers (Fortune/Misfortune
+/// `SpellSaveAdjustments` with 4-hook roll modifiers (Fortune/Misfortune
 /// pools and once-only rerolls) through [`RollPipelineState`].
 pub fn resolve_save_with_roll_hooks(
     engine: &Engine,
@@ -919,7 +919,7 @@ pub fn resolve_save_with_roll_hooks(
     Ok((save_outcome, roll_outcome))
 }
 
-/// Resolves an SR-style Spell Immunity / Spell Resistance check with v8 4-hook
+/// Resolves an SR-style Spell Immunity / Spell Resistance check with 4-hook
 /// roll modifiers (`D20NaturalRule::TotalOnly`) through [`RollPipelineState`].
 pub fn resolve_sr_with_roll_hooks(
     engine: &Engine,
@@ -969,7 +969,7 @@ pub fn resolve_sr_with_roll_hooks(
 }
 
 /// Resolves a Concentration check through `Engine::actual_concentration_total`
-/// composed with v8 4-hook roll modifiers (`D20NaturalRule::TotalOnly`).
+/// composed with 4-hook roll modifiers (`D20NaturalRule::TotalOnly`).
 pub fn resolve_concentration_with_roll_hooks(
     engine: &Engine,
     d: &CharacterDraft,

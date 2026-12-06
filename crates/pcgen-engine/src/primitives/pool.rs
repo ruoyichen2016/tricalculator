@@ -1,4 +1,4 @@
-//! Thin v8 `EncounterLedger` pool adapters alongside touch-healing point-pool
+//! Thin `EncounterLedger` pool adapters alongside touch-healing point-pool
 //! resolution (remaining pool, clamping, half-HP thresholds, undead damage
 //! branch, condition-cure exchange tables, ability-damage recovery) and shared
 //! disease/poison/condition cleanup helpers.
@@ -30,7 +30,7 @@ impl DailyCounter {
         Self { spent, capacity }
     }
 
-    /// Adapts a v8 [`PoolState`] snapshot into a [`DailyCounter`].
+    /// Adapts a [`PoolState`] snapshot into a [`DailyCounter`].
     pub const fn from_pool_state(state: &PoolState) -> Self {
         Self {
             spent: state.spent,
@@ -38,7 +38,7 @@ impl DailyCounter {
         }
     }
 
-    /// Converts this counter into a v8 [`PoolState`] for the given reset cadence.
+    /// Converts this counter into a [`PoolState`] for the given reset cadence.
     pub const fn to_pool_state(&self, cadence: PoolResetCadence) -> PoolState {
         PoolState {
             capacity: self.capacity,
@@ -92,7 +92,7 @@ impl DailyCounter {
     }
 }
 
-/// Request to spend from a v8 [`EncounterLedger`] pool (registering it if absent).
+/// Request to spend from an [`EncounterLedger`] pool (registering it if absent).
 #[derive(Debug, Clone, Copy)]
 pub struct LedgerPoolSpendRequest<'a> {
     pub actor: &'a ActorId,

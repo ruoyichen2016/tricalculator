@@ -1,4 +1,4 @@
-//! Ergonomic legacy/v8 test draft builder extension trait.
+//! Ergonomic abstract-kernel test draft builder extension trait.
 //!
 //! Keeps convenient test-only draft mutation helpers outside `pcgen-core` so
 //! `pcgen-core` stays 100% pure domain types with zero test/legacy shims.

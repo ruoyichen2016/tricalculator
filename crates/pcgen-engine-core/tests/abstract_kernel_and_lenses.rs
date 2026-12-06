@@ -1,4 +1,4 @@
-//! Full-stack v8 golden regression suite verifying Owlcat Kingmaker/WotR and
+//! Full-stack golden regression suite verifying Owlcat Kingmaker/WotR and
 //! 3PP-Mod anti-pattern immunity across `pcgen-core` and `pcgen-engine-core`:
 //!
 //! 1. *Scaled Fist* L12 Ki Power retention under container-level `ki_pool.key_ability = CHA`;

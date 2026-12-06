@@ -110,8 +110,10 @@ def main() -> int:
         "--dry-run",
     )
     for needle in (
+        "raw-toml: data/lenses",
         "--precompile-dir",
         "gladpack: data/profiles/wotc_official.gladpack",
+        "gladpack: data/profiles/pf1_core.gladpack",
         "profile:     dist",
         "precompiled: yes",
         ".zip",

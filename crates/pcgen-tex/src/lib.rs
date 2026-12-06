@@ -173,7 +173,7 @@ pub fn render_sheet_with_extras(
     })
 }
 
-/// Render a minimal compilable `.tex` skeleton (preserved for P0 compatibility).
+/// Render a minimal compilable `.tex` skeleton for layout sanity checks.
 pub fn render_skeleton(
     snapshot: &CharacterSnapshot,
     lens: &RuleLens,

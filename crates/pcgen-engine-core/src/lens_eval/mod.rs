@@ -48,7 +48,7 @@ impl LensEvaluator {
     }
 
     /// Construct an evaluator combining `campaign_lens` with an optional per-character
-    /// [`HorizonLens`] override per the locked-in v8 precedence law.
+    /// [`HorizonLens`] override per the canonical precedence law.
     pub fn with_horizon_override(
         campaign_lens: &RuleLens,
         character_override: Option<&HorizonLens>,

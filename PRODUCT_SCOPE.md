@@ -2,16 +2,13 @@
 
 ## 目标
 
-- D&D 3.0 / 3.5e 个人角色规则引擎。
-- Pathfinder 1e **结果级**：正式延后（可复议），见 `ROADMAP.md` P4-DEC-3。
-- Pathfinder 1e **作为 3.5e 扩展的变体层（重写，有损）**：已提供 ALPHA 切片；
-  只补 PF 的 archetype/职业变体，基础职业复用 3.5e RSRD，
-  见 [`docs/PF35E_EXTENSION.md`](docs/PF35E_EXTENSION.md)。
+- 多版本 d20 桌面角色规则引擎：原生支持 **D&D 3.0e**、**D&D 3.5e**、**Pathfinder 1e Core（35 技能）**、**Pathfinder 1e Unchained（12 合并技能）** 与**逐级混版（3.P）**，通过无坐标抽象值内核（$\mathcal{U}$）与 8 轴正交 `RuleLens`（$\Pi$）直接投影，不做版本间 AST 互转。
+- 严格隔离的可选外部扩展包（`extensions/<pack_id>/`，如 `extensions/pf1_crpg/` 提供 `ext:pf1_crpg:11skill`），核心代码与 `data/` 保持纯桌面官方规则、零 `ext:` 引用。
 - 玩家角色 1–20 级。
-- 属性、种族、职业、专长、技能、豁免、BAB、AC、HP、装备、法术、灵能。
-- Gestalt、双进阶职业、archetype/substitution、faith/divine lanes。
-- 仓内自包含的模块化 RAW TOML 规则库（`data/books/` + `data/profiles/*.toml`），以及 PCGen `.pcc/.lst/.pcg` 导入与导出。
-- CLI + Snapshot JSON + 文本/Markdown/HTML 输出。
+- 属性、种族、职业、专长、技能、豁免、BAB、AC、HP、多模态武器与握持拓扑、装备、法术（含奥术师混合施法与非 Vancian 五大子系统）、灵能、三层随从与遭遇状态机。
+- Gestalt、双进阶职业、可交换变体组合（`SlotTree`）、archetype/substitution、faith/divine lanes。
+- 仓内自包含的模块化 RAW TOML 规则库（`data/books/` + `data/lenses/` + `data/profiles/*.toml`，含 `pf1_crb` 与 `pf1_core`/`pf1_unchained`/`pf35_hybrid`），以及 PCGen `.pcc/.lst/.pcg` 导入与导出。
+- CLI + 零 JS Web 工作台 + Snapshot JSON + 文本/Markdown/HTML/Statblock/FoundryVTT + 外部只读 LuaLaTeX 四页矢量人物卡（`pcgen-tex`，Neo-Arcane / Ink-Saver）。
 
 ## 明确包含
 

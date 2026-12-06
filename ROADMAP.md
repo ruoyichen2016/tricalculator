@@ -5,19 +5,19 @@
 > 数字来自固定数据 `scripts/testdata.lock.json`
 > （ref `f91bd03f2dbe1145d5526b52aa3e48fcd0f2fc8d`）。
 
-## Gladius v8 + PF1e + `pcgen-tex` 与 A+B 架构收敛闭环（2026-12）
+## Gladius 多版本无坐标内核、PF1e、`pcgen-tex` 与单一内核收敛（滚动状态）
 
-- **14-crate 工作区、v8 无坐标抽象内核与外部叶子隔离**：新增 `pcgen-tex` 只读 LuaLaTeX/PDF 叶子 crate（严格仅依赖 `pcgen-core` + `pcgen-engine-core`，4 页 Neo-Arcane / Ink-Saver 零 TikZ 沙盒渲染）、8 轴正交 `RuleLens`（3.0e / 3.5e / PF1e Core / PF1e Unchained / 混合）、`SAVE_SCHEMA = 3` 确定性升级与 `ext:<pack>:*` 隔离扩展包；`scripts/check_architecture.sh` 扩展至 **45/45** 条护栏；`pcgen-validate` 校验通过 **126 catalog / 114 authored books / 6 profiles**（含 `pf1_crb` 与 `pf1_core`/`pf1_unchained`/`pf35_hybrid`）。
-- **Track A：v8 内核去重收敛（单一 `EncounterLedger` + `MechanismVM` 内核）**：
+- **14-crate 工作区、无坐标抽象内核与外部叶子隔离**：新增 `pcgen-tex` 只读 LuaLaTeX/PDF 叶子 crate（严格仅依赖 `pcgen-core` + `pcgen-engine-core`，4 页 Neo-Arcane / Ink-Saver 零 TikZ 沙盒渲染）、8 轴正交 `RuleLens`（3.0e / 3.5e / PF1e Core / PF1e Unchained / 混合）、`SAVE_SCHEMA = 3` 确定性升级与 `ext:<pack>:*` 隔离扩展包；`scripts/check_architecture.sh` 扩展至 **45/45** 条护栏；`pcgen-validate` 校验通过 **126 catalog / 114 authored books / 6 profiles**（含 `pf1_crb` 与 `pf1_core`/`pf1_unchained`/`pf35_hybrid`）。
+- **内核去重收敛（单一 `EncounterLedger` + `MechanismVM` 内核）**：
   - `bard/`（`performance` + `concurrency_performance` + `skald_rage`）去重合并至单一 `EncounterLedger` 持续演出/余韵并发内核；
   - `draconic/`（`dragon_aura` + `aura_concurrency`）去重合并至单一 `EncounterLedger` 龙脉灵气配置、并发、范围与授权核心；
   - `psionics/`（`aura_engine` + `weighted_concurrency`）去重合并至单一 `EncounterLedger` 灵能灵气/斗篷/专注/资源池核心，并完成其余 7 个灵能模块的 `EngineResult` 收敛；
   - `primitives/`（`timed`/`pool` → `EncounterLedger`，`sla` → `mechanism_vm::roll_pipeline`）统一 d20 检定、时钟与资源池原语，并统一 `DetectionScanEngine` 与 3 个侦测调用方。
-- **Track B：精准伤害、战术、伙伴与 Web 表单收口**：
-  - `martial_stealth/precision_pipeline.rs` 接入 `MechanismVM`（`roll_pipeline` 4 钩子检定与隐蔽门控、`damage_pipeline` 6 阶段伤害与精准免疫），统一 10 个 `martial_stealth/` 模块；v8 `tactics/{dynamic_flex,maneuver_contest,teamwork}.rs` 全部清理为 `EngineResult`（`7 → 0`）；
+- **精准伤害、战术、伙伴与 Web 表单收口**：
+  - `martial_stealth/precision_pipeline.rs` 接入 `MechanismVM`（`roll_pipeline` 4 钩子检定与隐蔽门控、`damage_pipeline` 6 阶段伤害与精准免疫），统一 10 个 `martial_stealth/` 模块；`tactics/{dynamic_flex,maneuver_contest,teamwork}.rs` 全部清理为 `EngineResult`（`7 → 0`）；
   - `companions/subordinates.rs` + `bond_lifecycle.rs` 将 6 个旧版伙伴/魔宠模块统一至 `SubordinateEntity` + `EncounterLedger`（`SubordinateBondLedger`）与 `EngineResult`。
-- **Wave 2 切换清零与类型化错误收敛**：
-  - 删除 `pcgen-engine/src` 全部 **487 → 0** 对双轨 `foo` / `foo_checked` 兼容壳（Wave 2 净减 **-5,092 LOC**）；`pcgen-engine/src` `EngineResult` 增长 **657 → 1,164**（`+77.2%`），`Result<_, String>` 下降 **1,354 → 795**（`-41.3%`）；
+- **双轨兼容壳清零与类型化错误收敛**：
+  - 删除 `pcgen-engine/src` 全部 **487 → 0** 对双轨 `foo` / `foo_checked` 兼容壳（净减 **-5,092 LOC**）；`pcgen-engine/src` `EngineResult` 增长 **657 → 1,164**（`+77.2%`），`Result<_, String>` 下降 **1,354 → 795**（`-41.3%`）；
   - `pcgen-web` 引入类型化 `FormError` / `FormResult`（**107** 处，生产 `Result<_, String>` `287 → 186`）与结构化 `DecisionStatus` UI 徽章；6 个灵能灵气/斗篷表单模块合并至 `class_resource_forms/psionic_aura_mantles.rs`，4 个侦测锥形调用方统一至 `detection_cone_forms.rs`。
 - **质量门禁与最新 `[profile.dist]` 滚动二进制**：
   - 全工作区 **14** 个 crate **1,272/1,272** 测试通过（40 个测试二进制 + 13 个 doc-test 套件），**45/45** 架构护栏、fmt、零豁免 clippy（0 告警；生产代码 0 `.unwrap()` / 0 `.expect()` / 0 `unreachable!()`）全部通过；

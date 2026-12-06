@@ -609,7 +609,7 @@ mod tests {
 
     #[test]
     fn four_step_warpriest_enlarged_sacred_weapon_impact_dagger() {
-        // Golden v8 test:
+        // Golden base-die test:
         // Enlarged Large Warpriest 1 with Impact Dagger:
         // 1d4 -> 1d6 (RealSize) -> 1d8 (Large Sacred Weapon) -> 2d6 (Impact VirtualSize)
         let spec = BaseDieSpec {

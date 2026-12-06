@@ -710,7 +710,7 @@ mod tests {
 
     #[test]
     fn dice_term_empower_maximize_is_orthogonal() {
-        // Golden check from v8 blueprint: 2d8 + 10 => (16 + 10) + floor((roll + 10)/2)
+        // Golden check: 2d8 + 10 => (16 + 10) + floor((roll + 10)/2)
         let term = DiceTerm::new(2, 8, 10);
         assert_eq!(term.min_total(), 12);
         assert_eq!(term.max_total(), 26);

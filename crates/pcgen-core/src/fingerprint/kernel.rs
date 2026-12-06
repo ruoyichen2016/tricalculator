@@ -1,4 +1,4 @@
-//! Exhaustive canonical fingerprint encoders for the v8 abstract-value kernel,
+//! Exhaustive canonical fingerprint encoders for the abstract-value kernel,
 //! multi-modal weapons, `FacetMask` cuts, 8-axis `RuleLens`, and extension metadata.
 //!
 //! Zero `Debug` (`{:?}`) formatting is used anywhere in this module. Every struct

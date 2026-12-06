@@ -1,5 +1,5 @@
 //! One metamagic transformation path for casting and supernatural applications,
-//! including the v8 two-floor metamagic cost law and orthogonal `Empower + Maximize`
+//! including the two-floor metamagic cost law and orthogonal `Empower + Maximize`
 //! evaluation over `DiceTerm { count, sides, flat_attached }`.
 use crate::{CharacterDraft, Engine};
 use pcgen_core::abstract_values::{DiceTerm, MetamagicAdjustment, TwoFloorMetamagic};
@@ -350,7 +350,7 @@ impl Engine {
     }
 }
 
-/// Complete breakdown of the v8 two-floor metamagic cost law:
+/// Complete breakdown of the two-floor metamagic cost law:
 /// `c'(f) = max(feat_floor(f), c(f) - delta_feat(f))`,
 /// `L_eff = L_base + max(0, sum c'(f) - delta_spell)`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -363,7 +363,7 @@ pub struct TwoFloorMetamagicEvaluation {
     pub effective_slot_level: u32,
 }
 
-/// Evaluate the v8 two-floor metamagic cost equation deterministically.
+/// Evaluate the two-floor metamagic cost equation deterministically.
 pub fn evaluate_two_floor_metamagic(
     base_spell_level: u32,
     adjustments: &[MetamagicAdjustment],

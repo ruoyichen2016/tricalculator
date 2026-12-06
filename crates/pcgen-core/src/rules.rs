@@ -889,7 +889,7 @@ pub enum StackPolicyKind {
 }
 
 impl BonusTypePolicy {
-    /// Resolve canonical stacking policy for a v8 [`crate::stat_dag::BonusType`],
+    /// Resolve canonical stacking policy for a [`crate::stat_dag::BonusType`],
     /// including 3-way Natural Armor (`Base` = Highest, `Increase` = Sum, `Enhancement` = Highest)
     /// and `Trait` (Highest).
     pub fn for_stat_dag_bonus(bonus_type: crate::stat_dag::BonusType) -> Self {

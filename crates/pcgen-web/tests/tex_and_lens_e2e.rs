@@ -1,4 +1,4 @@
-//! End-to-end HTTP integration tests for v8 `pcgen-web` routes:
+//! End-to-end HTTP integration tests for `pcgen-web` export, lens, decision, and play-card routes:
 //! - `GET /characters/{id}/export/tex` and `GET /characters/{id}/export/pdf`
 //!   (`?theme=neo-arcane` Warm Ivory `#FAF6EE` default & `?theme=ink-saver` `#FFFFFF`)
 //! - `SnapshotDomain` suppression parity on `.tex`/`.pdf` exports
@@ -29,8 +29,10 @@ fn workspace_root() -> PathBuf {
 fn temp_characters_root(label: &str) -> PathBuf {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let seq = COUNTER.fetch_add(1, Ordering::Relaxed);
-    let dir =
-        std::env::temp_dir().join(format!("pcgen-web-v8-{label}-{}-{seq}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "pcgen-web-e2e-{label}-{}-{seq}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     if let Err(err) = std::fs::create_dir_all(&dir) {
         panic!("create temp characters dir failed: {err}");

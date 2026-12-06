@@ -1,5 +1,5 @@
 //! Unified `EngineResult`-native Precision Strike & Ambush pipeline integrated with
-//! v8 `mechanism_vm::{roll_pipeline, damage_pipeline}`.
+//! `mechanism_vm::{roll_pipeline, damage_pipeline}`.
 //!
 //! Centralizes shared precision-strike mechanics across `martial_stealth/`:
 //! - [`PrecisionSourceKind`] (`SneakAttack`, `SuddenStrike`, `Skirmish`, `SwashbucklerInsightful`)
@@ -7,7 +7,7 @@
 //!   30-ft ranged cap, concealment & blindsight gates, precision/crit immunity, and anatomy checks);
 //! - [`AmbushDiceCost`] & [`AmbushDicePayment`]: shared dice-sacrifice budgeting and
 //!   hit-time payment preserving the RAW rule that at least 1d6 precision damage remains;
-//! - Direct v8 integration with [`crate::mechanism_vm::roll_pipeline`] (`ConcealmentGateConfig`,
+//! - Direct integration with [`crate::mechanism_vm::roll_pipeline`] (`ConcealmentGateConfig`,
 //!   `RollPipelineState`, `RollPipelineConfig`) and [`crate::mechanism_vm::damage_pipeline`]
 //!   (`RawDamageComponent`, `DamagePipelineRequest`, `resolve_damage_pipeline`);
 //! - Shared `ClassPlay` precision/ambush validation helpers and ergonomic `EngineResult` combinators.
@@ -255,10 +255,10 @@ impl PrecisionDelivery {
 }
 
 /// Concealment and sensory state entering the precision gate, directly composable with
-/// v8 [`ConcealmentGateConfig`] from `mechanism_vm::roll_pipeline`.
+/// [`ConcealmentGateConfig`] from `mechanism_vm::roll_pipeline`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PrecisionConcealmentState {
-    /// Optional v8 4-hook roll-pipeline concealment configuration (*Improved Precise Shot*
+    /// Optional 4-hook roll-pipeline concealment configuration (*Improved Precise Shot*
     /// automatically clears non-total `< 50%` concealment via `effective_miss_chance()`).
     pub concealment_gate: Option<ConcealmentGateConfig>,
     /// Legacy boolean flag for target concealment when no explicit [`ConcealmentGateConfig`] is set.
@@ -370,7 +370,7 @@ impl PrecisionEvaluation {
         }
     }
 
-    /// Project this precision evaluation into a v8 [`RawDamageComponent`] for the
+    /// Project this precision evaluation into a [`RawDamageComponent`] for the
     /// canonical 6-stage [`resolve_damage_pipeline`].
     pub fn to_damage_component(
         &self,
@@ -546,7 +546,7 @@ pub fn evaluate_precision_trigger(
 }
 
 /// Request bridging a [`PrecisionEvaluation`] (and optional base weapon strike) directly into
-/// v8 [`crate::mechanism_vm::damage_pipeline::resolve_damage_pipeline`].
+/// [`crate::mechanism_vm::damage_pipeline::resolve_damage_pipeline`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PrecisionDamageResolutionRequest {
     /// Optional base physical weapon component. When present and target is not immune to
@@ -631,7 +631,7 @@ pub fn resolve_precision_damage_pipeline(
     })
 }
 
-/// Combined output of executing v8 [`RollPipelineState`] and [`evaluate_precision_trigger`].
+/// Combined output of executing [`RollPipelineState`] and [`evaluate_precision_trigger`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PrecisionRollResolution {
     pub roll_outcome: RollOutcome,
@@ -1296,7 +1296,7 @@ impl Engine {
     }
 
     /// Resolve a [`PrecisionEvaluation`] (standalone or pooled with a base physical weapon hit)
-    /// through the canonical v8 6-stage [`crate::mechanism_vm::damage_pipeline`].
+    /// through the canonical 6-stage [`crate::mechanism_vm::damage_pipeline`].
     pub fn resolve_precision_damage_pipeline(
         &self,
         req: &PrecisionDamageResolutionRequest,
@@ -1304,7 +1304,7 @@ impl Engine {
         resolve_precision_damage_pipeline(req)
     }
 
-    /// Execute the canonical v8 4-hook [`crate::mechanism_vm::roll_pipeline`] with precision
+    /// Execute the canonical 4-hook [`crate::mechanism_vm::roll_pipeline`] with precision
     /// strike gating and [`ConcealmentGateConfig`] propagation.
     pub fn resolve_precision_attack_roll(
         &self,

@@ -9,8 +9,7 @@ PCGen-Rust 是围绕统一 Rule IR、`CharacterDraft` / `CharacterSnapshot`
 
 - **源码**（`crates/`、`scripts/`、文档）：[LGPL-2.1](LICENSE)；
 - **游戏数据**（`raw/`、`data/packs/`）：OGL 1.0a + PCGen 数据条款；
-- **PF 变体扩展**（`extensions/pf35e/`，含 `.lst` 数据）：本项目独立重写，
-  Paizo 内容依 OGL / Community Use。
+- **外部扩展包**（`extensions/pf1_crpg/` 提供可选 11 技能合并透镜 `ext:pf1_crpg:11skill`，`extensions/pf35e/` 提供旧版 `.lst` 变体示例）：严格隔离于核心代码与 `data/` 之外，Paizo 内容依 OGL / Community Use。
 
 三类许可的范围、必须保留的 OGL 署名片段与商标声明见 [`NOTICE.md`](NOTICE.md)。
 
@@ -27,23 +26,24 @@ PCGen-Rust 是围绕统一 Rule IR、`CharacterDraft` / `CharacterSnapshot`
 - [`docs/archive/README.md`](docs/archive/README.md)（历史阶段设计 spike 与 sprint 记录归档，含 P4/P5/P6/P7、M9 进度、tag triage/worklist 与 deep-field 记录）
 - [`RELEASE_NOTES.md`](RELEASE_NOTES.md)
 
-## 工作区（13 个 crate）
+## 工作区（14 个 crate）
 
 | crate | 作用 |
 |---|---|
-| `pcgen-core` | ID、精确有理数、Rule IR、模块化 `fingerprint/`（`CanonicalHash` + 宏，逐字节等价 `pcgen-rust/rules/v2`，净减 1,372 LOC）、拆分后的 `build/`（`build_at` 765 → 28 LOC）、Advancement、Gestalt、图算法、`EntityCategory`/`ChoiceKind`、模块化 `class_play/`（11 个 `Arc` 透明 Copy-on-Write `PlaySection<T>` 领域子结构体，含 `NonVancianPlay` 与顶层 `revision`，`OnceLock` 零分配 `Default`、`ptr_eq` 快速相等、`#[serde(flatten)]` 353 键扁平 JSON 兼容与零缓冲 `MapAccess` 反序列化，保留 344 历史键、`deny_unknown_fields` 及整数键映射） |
+| `pcgen-core` | ID、精确有理数、无坐标抽象值内核（`FacetMask(u64)`、2D `(h, c)` 技能坐标、8 轴 `RuleLens`、`SlotTree`、`StatDAG`、多模态 `WeaponSpec`/`WieldTopology`、`ScalingTrackId`、9 原子 `MechanismIR`、8 表 `EncounterLedger`、`SubordinateEntity`、`ExtensionPin`）、Rule IR、模块化 `fingerprint/`（`CanonicalHash` + 宏，逐字节等价 `pcgen-rust/rules/v2`）、`build/`、Advancement、Gestalt、图算法、`EntityCategory`/`ChoiceKind`、模块化 `class_play/` |
 | `pcgen-formula` | 公式解析与求值（0 生产 `unreachable!()`；含纯 `std` 的 `tests/formula_eval.rs` 集成/边界/随机代数恒等与 fuzz 套件，共 24 项测试） |
 | `pcgen-ir` | 源规则编译：RawRecord、PatchOperation、模块化 `rulepack/`（含按谓词家族拆分的 `rulepack/predicate/`）与公式方言转换（0 生产 `.unwrap()`/`.expect()`） |
-| `pcgen-import` | RAW TOML 书籍/Profile 与 PCGen `.pcc`/`.lst`/`.pcg` 编译（模块化 `books/` 编译器、共享 `SupersessionIndex`、拆分后的 `native.rs` 与结构化 `ImportError`；集成测试合并为 `import_suite` + `toml_books`），双格式 `.gladpack` 快照缓存（本地 `GLADPK02` + 可移植捆绑 `GLADPK03`，含相对 POSIX 依赖路径与 FNV-1a 内容哈希、同目录自动加载及 `pcgen-validate --precompile*`） |
-| `pcgen-engine-core` | 纯核心求值与构建审计引擎（~24.6k LOC，61 文件：`effects/`、深化后的 `build/` 审计含原取得等级重训合法性/Domain+Equipment+EquipMod `requirements`/规则包驱动自发施法已知法术配额、`engine/`、按真实依赖分域的 `SnapshotDomain`/`DomainValidity` 与增量 JSON `domain_validity`、`progression`、`bab`、`bonuses`、`pools`、`variables`、`bonus_feats`、`native_overrides`、只读 `magic/`、`non_vancian/evaluate.rs` 与 8 域 `play_queries/`），与遭遇动作和案例夹具解耦，供 `pcgen-builder`/`pcgen-cli`/`pcgen-output` 独立依赖 |
-| `pcgen-engine` | 完整运行时与遭遇动作引擎（~102.3k LOC，178 文件：重组为 16 个领域目录 + 4 个根文件，通过 `Engine(CoreEngine)` `Deref` 门面保留 100% 公共路径；拆分全部超大函数并清零 147 处 `too_many_arguments` 与 `large_enum_variant`；含五大非 Vancian 子系统遭遇动作、`EngineError`/`EngineResult` 穷尽映射 `DecisionStatus`；集成测试合并为 `engine_rules`/`class_registry`/`subsystems_suite` 3 个二进制） |
-| `pcgen-engine-cases` | 极端案例（Joker / Shadow Pounce / Warforged Umbral）与 78 个 MinMax 构筑结构化断言验证（~1.8k LOC，6 文件：`EngineCasesExt` trait 与独立 `cases_suite` 集成测试二进制），与核心求值、遭遇动作及 CLI/builder/output 严格解耦 |
-| `pcgen-builder` | 模块化原生存档 envelope、角色仓库（`error`/`bundle`/`history`/`repository`/`point_buy` + `creation/`，含跨进程 `flock` 与历史集成测试 `repository_integration`）、建卡/升级应用服务（仅依赖 `pcgen-engine-core`，`create_draft_with_engine` 零整包克隆） |
-| `pcgen-output` | 10 模块渲染引擎（`text`/`markdown`/`csv`/`json`/`html`/`statblock`/`foundry_vtt`/`template`/`helpers`/`lib`），仅依赖 `pcgen-engine-core`，全面支持分域快照渲染、五大非 Vancian 子系统分节、`Statblock` 文本与 `Foundry VTT`（D35E JSON）导出及 `@media print` 打印样式 |
-| `pcgen-cli` | `pcgen` 命令行（仅依赖 `pcgen-engine-core`，按 `args`/`rules`/`helpers`/`commands/` 分模块；支持 `statblock`/`foundry-vtt` 导出格式；求值与建卡默认使用仓内 RAW TOML `data/profiles/wotc_official.toml`，`--demo` 仅显式启用） |
+| `pcgen-import` | RAW TOML 书籍/透镜/Profile（`data/books/`、`data/lenses/`、`data/profiles/`，含 `pf1_crb` 与 `pf1_core`/`pf1_unchained`/`pf35_hybrid`）、无状态方言提升 `books::lift` 与可选扩展加载器 `extension_loader`（`extensions/<pack_id>/`）、PCGen `.pcc`/`.lst`/`.pcg` 编译，双格式 `.gladpack` 快照缓存（`GLADPK02` / `GLADPK03`，`pcgen-validate --precompile*`） |
+| `pcgen-engine-core` | 纯核心求值与构建审计引擎（`lens_eval/`、`wield_eval`、`subordinate_eval`、`mechanism_eval`、`effects/`、`build/`、`engine/`、`SnapshotDomain`/`DomainValidity`、`progression`、`bab`、`bonuses`、`pools`、`variables`、`bonus_feats`、`native_overrides`、只读 `magic/`、`non_vancian/evaluate.rs` 与 8 域 `play_queries/`），供 `pcgen-builder`/`pcgen-cli`/`pcgen-output`/`pcgen-tex` 独立依赖 |
+| `pcgen-engine` | 完整运行时与遭遇动作引擎（15 个领域目录 + `engine`/`mechanism_vm`/`primitives`，`Engine(CoreEngine)` `Deref` 门面；可挂起 `MechanismVM`、4 钩子检定 / 6 阶段伤害管线、`ArcanistHybrid`、`bard/`/`draconic/`/`psionics/`/`primitives/`/`martial_stealth/precision_pipeline`/`companions/subordinates`+`bond_lifecycle` 单一内核收敛，双轨 `foo`/`foo_checked` 兼容壳清零，`EngineResult` 穷尽映射 `DecisionStatus`） |
+| `pcgen-engine-cases` | 极端案例（Joker / Shadow Pounce / Warforged Umbral）与 78 个 MinMax 构筑结构化断言验证（`EngineCasesExt` trait 与独立 `cases_suite`），与核心求值、遭遇动作及 CLI/builder/output/tex 严格解耦 |
+| `pcgen-builder` | 模块化原生存档 envelope（`SAVE_SCHEMA = 3` 与 `save_migration` 确定性 `2 -> 3` 上升转换、`ExtensionPin` 诚实抑制隔离）、角色仓库（跨进程 `flock` 与 `.history/`）、建卡/升级应用服务（仅依赖 `pcgen-engine-core`） |
+| `pcgen-output` | 10 模块渲染引擎（`text`/`markdown`/`csv`/`json`/`html`/`statblock`/`foundry_vtt`/`template`/`helpers`/`lib`），仅依赖 `pcgen-engine-core`，支持分域快照渲染、五大非 Vancian 子系统分节、`Statblock` 与 `Foundry VTT`（D35E JSON）导出 |
+| `pcgen-tex` | 外部只读 LuaLaTeX / PDF 1.7 角色卡叶包（严格仅依赖 `pcgen-core` + `pcgen-engine-core`）：零 TikZ/tcolorbox/eso-pic 自包含 `gladius-sheet.cls` + `gladius-draw.lua`，渲染 4 页 **Neo-Arcane 暖象牙（`#FAF6EE`，默认）** 与 **Ink-Saver 省墨（`#FFFFFF`）** 矢量角色卡，四墙沙箱隔离、`SnapshotDomain` 抑制一致、连续编译 SHA-256 逐字节确定 |
+| `pcgen-cli` | `pcgen` 命令行（依赖 `pcgen-engine-core` + `pcgen-tex`，支持 `--format text\|markdown\|csv\|json\|html\|statblock\|foundry-vtt\|tex\|pdf`、`--theme neo-arcane\|ink-saver`、`--lens` 与 `--extension <dir\|id>`；默认 `data/profiles/wotc_official.toml`，`--demo` 仅显式启用） |
 | `pcgen-transpile` | 构建期转译器：将旧版 PCGen 规则包归一化为磁盘中间格式并验证等价性（测试仅依赖 `pcgen-engine-core`） |
-| `pcgen-web` | 本地 HTTP API + 零 JS 服务端 HTML 页面（axum；**100%** `form_spec` 声明式表单收敛、0 未迁移 HTML 表单模块；HTML 变更表单接入 `.history/` 撤销/重做并提供 `/undo`、`/redo`、`/history/restore`；分域快照告警横幅、ARIA 地标、`@media print` 打印样式、`/classes` 与 `/spellcasting` 服务端分页、`/api/export` 支持 `statblock`/`foundry-vtt`；按 `security`、`api/{dto,characters,options,curated}`、`class_play/`、`class_resource_forms/` 与 `tracking_forms/` 模块化，不直接依赖 `pcgen-ir`，强类型 `serde` 操作分发；含 `wave3_ux_e2e` 端到端测试） |
-| `pcgen-test-support` | 内部 dev-only 测试辅助 crate（`publish = false`）：按 `default`/`import`/`engine-core`/`engine` feature 分层提供 `RawRecord` 构造、`PCGEN_TESTDATA_DIR`/`PCGEN_REQUIRE_DATA` 定位与 `OnceLock` 规则包/核心引擎/完整引擎单例 |
+| `pcgen-web` | 本地 HTTP API + 零 JS 服务端 HTML 页面（axum；**100%** `form_spec` 收敛、类型化 `FormError`/`FormResult` 与 `DecisionStatus` UI 徽章、`/decisions`、`/play-cards`、`/build` `RuleLens`/`HorizonLens` 覆写与扩展挂载、`/characters/{id}/export/{tex,pdf}` 4 页角色卡导出、`.history/` 撤销/重做、分域告警、ARIA 地标、`@media print`、服务端分页，不直接依赖 `pcgen-ir`） |
+| `pcgen-test-support` | 内部 dev-only 测试辅助 crate（`publish = false`）：按 `default`/`import`/`engine-core`/`engine` feature 分层提供 `RawRecord`、`legacy_draft_ext` 与 `OnceLock` 规则包/核心引擎/完整引擎单例 |
 
 ## 构建与测试
 
@@ -94,8 +94,12 @@ GET  /                      # Character 概况（含分域快照横幅、历史�
 POST /undo                  # 零 JS HTML 撤销（回到上一个 .history/ 版本）
 POST /redo                  # 零 JS HTML 重做
 POST /history/restore       # 零 JS HTML 恢复指定历史版本
-GET/POST /build             # 取得历史与逐级资格
+GET/POST /build             # 取得历史、逐级资格、RuleLens/HorizonLens 覆写与扩展包挂载
+GET/POST /decisions         # 零 JS 决策槽位绑定（BuildPermanent / DailyRest / EncounterTimed）
 GET/POST /spellcasting      # 施法轨道、准备、预览与执行（支持 ?q=&page=&per_page=）
+GET/POST /play-cards        # 零 JS 机制卡片、弹性租约与 AuraConsent 面板
+GET  /characters/{id}/export/tex  # 4 页 LuaLaTeX 人物卡源码（?theme=neo-arcane|ink-saver）
+GET  /characters/{id}/export/pdf  # 沙箱编译 4 页矢量 PDF 人物卡（?theme=neo-arcane|ink-saver）
 GET  /classes               # 职业与规则表（支持 ?q=&page=&per_page=）
 GET  /cases                 # 原案、主张、证据与实验入口
 GET  /api/health
@@ -135,7 +139,7 @@ HTML 角色卡与 `Statblock` / `Foundry VTT` 导出。角色卡与工作台均�
 原生角色面板支持导入 / 打开 / 删除，以及升级：选择职业、
 可填 HP、并用模板搜索选择器追加生物模板，升级后立即回写存档并刷新快照。
 
-完整开发检查（fmt → 28 条架构护栏 → 零豁免 clippy → RAW TOML 校验 → 全部 949 项测试 → 打包 smoke → 性能与体积基线 smoke）：
+完整开发检查（fmt → 45 条架构护栏 → 零豁免 clippy → RAW TOML 校验 → 全部 1,272 项测试 → 打包 smoke → 性能与体积基线 smoke）：
 
 ```bash
 bash scripts/check.sh
@@ -158,11 +162,11 @@ python3 scripts/package_release.py --profile dist --packs rsrd35,srd30 --zip
 bash scripts/build-web.sh --dist
 ```
 
-产物：`dist/pcgen-rust-web/`，内含 `run-web.sh` / `run-web.bat`、`LICENSE` / `NOTICE.md`、自包含 RAW TOML（`data/books/`、`data/profiles/` 及同目录预编译 `*.gladpack`、`data/catalog/`、`data/conversions/`）与 `characters/`（可选附带 `data/packs/rsrd35`、`data/packs/srd30`）。Linux 与 Windows 双平台发布构建由 `.github/workflows/release.yml` 自动化产出平台标签 zip 与 `SHA256SUMS`。
+产物：`dist/pcgen-rust-web/`，内含 `run-web.sh` / `run-web.bat`、`LICENSE` / `NOTICE.md`、自包含 RAW TOML（`data/books/`、`data/lenses/`、`data/profiles/` 及同目录预编译 `*.gladpack`、`data/catalog/`、`data/conversions/`）与 `characters/`（可选附带 `data/packs/rsrd35`、`data/packs/srd30`）。Linux 与 Windows 双平台发布构建由 `.github/workflows/release.yml` 自动化产出平台标签 zip 与 `SHA256SUMS`。
 
 ## M9 建卡命令（进行中）
 
-求值与建卡命令（`evaluate` / `evaluate-pcg` / `recalculate` / `export` / `create` / `level-up`）默认加载仓内自包含的 RAW TOML Profile（`data/profiles/wotc_official.toml`），可通过 `--rule-profile <名称|路径>` 或 `--pcc <路径>` 切换；输出格式支持 `text` / `markdown` / `csv` / `json` / `html` / `statblock`（`sb`）/ `foundry-vtt`（`foundry` / `d35e`）；2 职业内置示例引擎仅在 `evaluate` / `evaluate-pcg` / `export` 中显式传入 `--demo`（或运行 `demo` 子命令）时使用，绝不静默回退。
+求值与建卡命令（`evaluate` / `evaluate-pcg` / `recalculate` / `export` / `create` / `level-up`）默认加载仓内自包含的 RAW TOML Profile（`data/profiles/wotc_official.toml`），可通过 `--rule-profile <名称|路径>`（含 `pf1_core`、`pf1_unchained`、`pf35_hybrid`）、`--pcc <路径>`、`--lens <id>` 或 `--extension <dir|id>` 切换；输出格式支持 `text` / `markdown` / `csv` / `json` / `html` / `statblock`（`sb`）/ `foundry-vtt`（`foundry` / `d35e`）/ `tex` / `pdf`（配合 `--theme neo-arcane|ink-saver`）；2 职业内置示例引擎仅在 `evaluate` / `evaluate-pcg` / `export` 中显式传入 `--demo`（或运行 `demo` 子命令）时使用，绝不静默回退。
 
 ```bash
 # 使用默认 RAW TOML profile 3.5e 购点建卡，输出 snapshot（或通过 --pcc / --rule-profile 显式指定规则源）

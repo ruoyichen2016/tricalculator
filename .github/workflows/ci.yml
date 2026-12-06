@@ -65,12 +65,14 @@ jobs:
           TMP_STAGE="$(mktemp -d)"
           trap 'rm -rf "$TMP_STAGE"' EXIT
           mkdir -p "$TMP_STAGE/src/data/profiles"
-          cp -r data/books data/catalog data/conversions "$TMP_STAGE/src/data/"
-          cp data/profiles/wotc_official.toml "$TMP_STAGE/src/data/profiles/"
+          cp -r data/books data/lenses data/catalog data/conversions "$TMP_STAGE/src/data/"
+          cp data/profiles/wotc_official.toml data/profiles/pf1_core.toml "$TMP_STAGE/src/data/profiles/"
           ./target/debug/pcgen-validate --precompile "$TMP_STAGE/src/data/profiles/wotc_official.toml"
-          python3 -c 'import pathlib, sys; p = pathlib.Path(sys.argv[1]); assert p.is_file() and p.read_bytes()[:8] == b"GLADPK03"' "$TMP_STAGE/src/data/profiles/wotc_official.gladpack"
+          ./target/debug/pcgen-validate --precompile "$TMP_STAGE/src/data/profiles/pf1_core.toml"
+          python3 -c 'import pathlib, sys; assert all(pathlib.Path(a).is_file() and pathlib.Path(a).read_bytes()[:8] == b"GLADPK03" for a in sys.argv[1:])' "$TMP_STAGE/src/data/profiles/wotc_official.gladpack" "$TMP_STAGE/src/data/profiles/pf1_core.gladpack"
           mv "$TMP_STAGE/src" "$TMP_STAGE/relocated"
           PCGEN_PACK_CACHE_DIR=off ./target/debug/pcgen-validate "$TMP_STAGE/relocated/data/profiles/wotc_official.toml"
+          PCGEN_PACK_CACHE_DIR=off ./target/debug/pcgen-validate "$TMP_STAGE/relocated/data/profiles/pf1_core.toml"
 
       - name: Performance & binary-size baseline smoke
         run: python3 scripts/bench_baseline.py --smoke

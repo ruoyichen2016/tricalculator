@@ -191,7 +191,7 @@ pub fn rules_fingerprint(input: &RuleFingerprintInput<'_>) -> String {
     hasher.finish()
 }
 
-/// Borrowed inputs for exhaustively fingerprinting the v8 abstract-value kernel
+/// Borrowed inputs for exhaustively fingerprinting the abstract-value kernel
 /// layer carried on [`CompiledRulePack`].
 pub struct RulePackKernelFingerprintInput<'a> {
     pub slot_trees: &'a BTreeMap<String, SlotTree>,
@@ -204,7 +204,7 @@ pub struct RulePackKernelFingerprintInput<'a> {
     pub mounted_extensions: &'a [ExtensionPackManifest],
 }
 
-/// Deterministic, `Debug`-free canonical fingerprint of the v8 abstract-value
+/// Deterministic, `Debug`-free canonical fingerprint of the abstract-value
 /// kernel tables (`SlotTree`s, `RuleLens`es, `CutSpec`s, `MagicTrackIR`s, lifted
 /// class skills, lifted race DR, default lens, and mounted extensions).
 pub fn rules_kernel_fingerprint(input: &RulePackKernelFingerprintInput<'_>) -> String {
@@ -221,7 +221,7 @@ pub fn rules_kernel_fingerprint(input: &RulePackKernelFingerprintInput<'_>) -> S
     hasher.finish()
 }
 
-/// Deterministic fingerprint of a [`CompiledRulePack`]'s v8 abstract-value kernel layer.
+/// Deterministic fingerprint of a [`CompiledRulePack`]'s abstract-value kernel layer.
 pub fn compiled_pack_kernel_fingerprint(pack: &CompiledRulePack) -> String {
     rules_kernel_fingerprint(&RulePackKernelFingerprintInput {
         slot_trees: &pack.slot_trees,

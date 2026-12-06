@@ -1,4 +1,4 @@
-//! Thin v8 `EncounterLedger` adapters for timed-effect lifecycles, round/second
+//! Thin `EncounterLedger` adapters for timed-effect lifecycles, round/second
 //! clocks, cooldown lockouts, sustained clocks, timed overlay leases, map expiry
 //! pruning, and D&D 3.5e caster-level dispel resolution.
 
@@ -68,7 +68,7 @@ impl TimedWindow {
         }
     }
 
-    /// Adapts a v8 [`CooldownLockout`] record (`[started_seconds, expires_seconds)`)
+    /// Adapts a [`CooldownLockout`] record (`[started_seconds, expires_seconds)`)
     /// into a [`TimedWindow`].
     pub fn from_lockout(lockout: &CooldownLockout) -> Self {
         Self::new(
@@ -79,13 +79,13 @@ impl TimedWindow {
         )
     }
 
-    /// Adapts a v8 [`TimedOverlayLease`] record (`[started_round, expires_round)`)
+    /// Adapts a [`TimedOverlayLease`] record (`[started_round, expires_round)`)
     /// into a round-denominated [`TimedWindow`].
     pub fn from_overlay_lease(lease: &TimedOverlayLease) -> Self {
         Self::new(lease.started_round, lease.expires_round, false, false)
     }
 
-    /// Adapts a bounded v8 [`SustainedClockState`] (`[started_round, expires_round)`)
+    /// Adapts a bounded [`SustainedClockState`] (`[started_round, expires_round)`)
     /// into a round-denominated [`TimedWindow`], returning `None` for open-ended clocks.
     pub fn from_sustained_clock(clock: &SustainedClockState) -> Option<Self> {
         clock.expires_round.map(|expires_round| {
@@ -165,7 +165,7 @@ pub fn round_expiry(base: u64, rounds: u64, overflow_context: &str) -> EngineRes
     checked_expiry(base, rounds, SECONDS_PER_ROUND, overflow_context)
 }
 
-/// Advances a v8 [`EncounterLedger`] clock by `rounds` (`SECONDS_PER_ROUND` each),
+/// Advances an [`EncounterLedger`] clock by `rounds` (`SECONDS_PER_ROUND` each),
 /// pruning expired clocks, marks, overlays, lockouts, and conditions.
 pub fn advance_ledger_rounds(ledger: &mut EncounterLedger, rounds: u64) -> EngineResult<()> {
     ledger
@@ -173,14 +173,14 @@ pub fn advance_ledger_rounds(ledger: &mut EncounterLedger, rounds: u64) -> Engin
         .map_err(ledger_error_to_engine_error)
 }
 
-/// Advances a v8 [`EncounterLedger`] raw second clock, pruning expired lockouts.
+/// Advances an [`EncounterLedger`] raw second clock, pruning expired lockouts.
 pub fn advance_ledger_seconds(ledger: &mut EncounterLedger, seconds: u64) -> EngineResult<()> {
     ledger
         .advance_seconds(seconds)
         .map_err(ledger_error_to_engine_error)
 }
 
-/// Synchronizes a v8 [`EncounterLedger`] clock forward to `seconds`, delegating
+/// Synchronizes an [`EncounterLedger`] clock forward to `seconds`, delegating
 /// expiry pruning to [`EncounterLedger::advance_rounds`] and
 /// [`EncounterLedger::advance_seconds`].
 pub fn sync_ledger_clock_from_seconds(
