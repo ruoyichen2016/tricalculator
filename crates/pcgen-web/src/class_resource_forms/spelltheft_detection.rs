@@ -1,11 +1,14 @@
 //! Spellthief (stealing spells/energy/SR/SLAs/effects, Spelleater, Spellskill, Spellgrace),
 //! Detect Magic / Arcane Sight / Lingering Auras, Read Magic, and Duskblade cantrip forms.
 
-use super::super::forms::{number, value};
 use super::serde_form::{
     checkbox, deserialize_form, from_str, magic_aura_facts, non_empty_lines, opt_from_str,
     opt_json, opt_nonempty, opt_parse_enum, opt_scalar, opt_str, parse_enum, scalar,
     spelleater_consumption,
+};
+use crate::{
+    detection_cone_forms::{activation_injuries_lines, env_checks_json, opt_u32, parse_index},
+    forms::{number, value, FormResult},
 };
 use pcgen_engine::{
     class_play::PlayResult,
@@ -155,7 +158,7 @@ fn parse_grid_positions(raw: &str, pair_err: &str) -> Result<Vec<[i32; 2]>, Stri
 fn simple_sla_activation(
     f: &BTreeMap<String, String>,
 ) -> Result<pcgen_core::tactics::DetectMagicActivation, String> {
-    let defensive_die = opt_scalar(f, "defensive_die", "Invalid defensive Concentration d20")?;
+    let defensive_die = opt_u32(f, "defensive_die", "Invalid defensive Concentration d20")?;
     Ok(pcgen_core::tactics::DetectMagicActivation {
         defensive_die,
         injuries: Vec::new(),
@@ -168,43 +171,20 @@ fn execute_detect_start(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
-    let defensive_die = opt_scalar(f, "defensive_die", "Invalid defensive Concentration d20")?;
-    let injuries = f
-        .get("activation_injuries")
-        .map(String::as_str)
-        .unwrap_or("")
-        .lines()
-        .map(str::trim)
-        .filter(|line| !line.is_empty())
-        .map(|line| {
-            let (id, die) = line
-                .rsplit_once('|')
-                .ok_or("Use one hit ID | Concentration d20 per line")?;
-            Ok(pcgen_core::tactics::DetectionInjuryCheck {
-                hit_id: id.trim().into(),
-                die: die
-                    .trim()
-                    .parse()
-                    .map_err(|_| "Invalid injury Concentration d20")?,
-            })
-        })
-        .collect::<Result<Vec<_>, String>>()?;
-    let environment = f
-        .get("activation_environment")
-        .filter(|value| !value.trim().is_empty())
-        .map(|value| {
-            serde_json::from_str(value)
-                .map_err(|error| format!("Invalid detection environment checks: {error}"))
-        })
-        .transpose()?
-        .unwrap_or_default();
+) -> FormResult<PlayResult> {
+    let defensive_die = opt_u32(f, "defensive_die", "Invalid defensive Concentration d20")?;
+    let injuries = activation_injuries_lines(f, "activation_injuries")?;
+    let environment = env_checks_json(
+        f,
+        "activation_environment",
+        "Invalid detection environment checks",
+    )?;
     let activation = pcgen_core::tactics::DetectMagicActivation {
         defensive_die,
         injuries,
         environment,
     };
-    engine.activate_detect_magic_with_initial_auras(
+    Ok(engine.activate_detect_magic_with_initial_auras(
         d,
         DetectMagicInitialAurasRequest {
             class,
@@ -214,7 +194,7 @@ fn execute_detect_start(
             activation: &activation,
             auras: &magic_aura_facts(f)?,
         },
-    )
+    )?)
 }
 
 pub(super) fn execute(
@@ -222,7 +202,7 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use SpelltheftDetectionOp as Op;
     match op {
         Op::SpellskillActivate
@@ -290,45 +270,46 @@ fn execute_spellskill_and_spelleater(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use SpelltheftDetectionOp as Op;
     match op {
-        Op::SpellskillActivate => engine.record_spellskill_activation_with_action(
+        Op::SpellskillActivate => Ok(engine.record_spellskill_activation_with_action(
             d,
             parse_enum(f, "pair", "Invalid Spellskill pair")?,
             parse_enum(f, "activation_action", "Invalid Spellskill action ruling")?,
             value(f, "activation_source")?,
             f.contains_key("actual_spellskill_context"),
-        ),
-        Op::SpellskillSuppression => engine.record_spellskill_suppression(
+        )?),
+        Op::SpellskillSuppression => Ok(engine.record_spellskill_suppression(
             d,
             f.contains_key("spellskill_suppressed"),
             value(f, "suppression_source")?,
             f.contains_key("actual_spellskill_suppression"),
-        ),
-        Op::SpelleaterRemedy => engine.consume_spelleater_remedy(
+        )?),
+        Op::SpelleaterRemedy => Ok(engine.consume_spelleater_remedy(
             d,
             value(f, "stored_id")?,
             parse_enum(f, "remedy", "Invalid Spelleater remedy")?,
-        ),
+        )?),
         Op::SpelleaterRestoration => {
             let req: SpelleaterRestorationForm = deserialize_form(f)?;
-            engine.consume_spelleater_restoration(
+            Ok(engine.consume_spelleater_restoration(
                 d,
                 &req.stored_id,
                 req.drained_ability.as_deref(),
                 req.other_components_resolved,
-            )
+            )?)
         }
-        Op::SpelleaterHeal => engine.consume_spelleater_healing(
+        Op::SpelleaterHeal => Ok(engine.consume_spelleater_healing(
             d,
             value(f, "stored_id")?,
             f.contains_key("spell_like"),
-        ),
+        )?),
         Op::SpellthiefSuppression => {
-            engine.record_spellthief_supernatural_suppression(d, f.contains_key("suppressed"))
+            Ok(engine
+                .record_spellthief_supernatural_suppression(d, f.contains_key("suppressed"))?)
         }
-        Op::SpellthiefSpellgrace => engine.spellgrace_casting_context(d, value(f, "casting")?),
+        Op::SpellthiefSpellgrace => Ok(engine.spellgrace_casting_context(d, value(f, "casting")?)?),
         _ => Err("Unknown operation".into()),
     }
 }
@@ -337,7 +318,7 @@ fn execute_spelltheft_register(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use pcgen_core::spelltheft::*;
     let mut spells = BTreeMap::new();
     for index in 0..8 {
@@ -385,7 +366,7 @@ fn execute_spelltheft_register(
         resources,
     };
     if f.contains_key("external_recovery") {
-        engine.recover_external_caster_spells(
+        Ok(engine.recover_external_caster_spells(
             d,
             value(f, "target")?,
             value(f, "recovery_id")?,
@@ -397,9 +378,9 @@ fn execute_spelltheft_register(
                 .filter(|line| !line.is_empty())
                 .map(str::to_owned)
                 .collect(),
-        )
+        )?)
     } else {
-        engine.register_spelltheft_caster(d, value(f, "target")?, ledger)
+        Ok(engine.register_spelltheft_caster(d, value(f, "target")?, ledger)?)
     }
 }
 
@@ -408,12 +389,12 @@ fn execute_spelltheft_steal(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use SpelltheftDetectionOp as Op;
     match op {
         Op::SpelltheftWilling => {
             let req: SpelltheftWillingForm = deserialize_form(f)?;
-            engine.steal_willing_spell_with_consumption(
+            Ok(engine.steal_willing_spell_with_consumption(
                 d,
                 StealWillingSpell {
                     target: &req.target,
@@ -423,22 +404,22 @@ fn execute_spelltheft_steal(
                     standard_available: req.standard_available,
                     consume: spelleater_consumption(f)?.as_ref(),
                 },
-            )
+            )?)
         }
-        Op::SpelltheftExternalAttempt => engine.record_spelltheft_caster_attempt(
+        Op::SpelltheftExternalAttempt => Ok(engine.record_spelltheft_caster_attempt(
             d,
             value(f, "target")?,
             value(f, "attempt_id")?,
             value(f, "resource")?,
             f.contains_key("committed"),
             f.contains_key("succeeded"),
-        ),
+        )?),
         Op::SpelltheftEnergyTouch | Op::SpelltheftEnergyQueue => {
             let requested = opt_parse_enum(f, "energy", "Invalid energy type")?;
             let random = opt_scalar(f, "random", "Invalid resistance random roll")?;
             let expires = opt_scalar(f, "source_expires", "Invalid temporary resistance expiry")?;
             if op == Op::SpelltheftEnergyQueue {
-                engine.queue_steal_energy_attack(
+                Ok(engine.queue_steal_energy_attack(
                     d,
                     pcgen_core::spelltheft::StealEnergyAttack {
                         target: value(f, "target")?.into(),
@@ -447,9 +428,9 @@ fn execute_spelltheft_steal(
                         source: value(f, "source")?.into(),
                         source_expires: expires,
                     },
-                )
+                )?)
             } else {
-                engine.steal_willing_energy_resistance(
+                Ok(engine.steal_willing_energy_resistance(
                     d,
                     StealWillingEnergyResistance {
                         target: value(f, "target")?,
@@ -459,32 +440,32 @@ fn execute_spelltheft_steal(
                         source_expires: expires,
                         standard_available: f.contains_key("standard_available"),
                     },
-                )
+                )?)
             }
         }
-        Op::SpelltheftEnergyClear => engine.clear_steal_energy_attack(d),
+        Op::SpelltheftEnergyClear => Ok(engine.clear_steal_energy_attack(d)?),
         Op::SpelltheftSrTouch | Op::SpelltheftSrQueue => {
             let expires = opt_scalar(f, "source_expires", "Invalid temporary SR expiration")?;
             if op == Op::SpelltheftSrQueue {
-                engine.queue_steal_sr_attack(
+                Ok(engine.queue_steal_sr_attack(
                     d,
                     pcgen_core::spelltheft::StealSpellResistanceAttack {
                         target: value(f, "target")?.into(),
                         source: value(f, "source")?.into(),
                         source_expires: expires,
                     },
-                )
+                )?)
             } else {
-                engine.steal_willing_spell_resistance(
+                Ok(engine.steal_willing_spell_resistance(
                     d,
                     value(f, "target")?,
                     value(f, "source")?,
                     expires,
                     f.contains_key("standard_available"),
-                )
+                )?)
             }
         }
-        Op::SpelltheftSrClear => engine.clear_steal_sr_attack(d),
+        Op::SpelltheftSrClear => Ok(engine.clear_steal_sr_attack(d)?),
         _ => Err("Unknown operation".into()),
     }
 }
@@ -494,10 +475,10 @@ fn execute_spelltheft_sla_and_effects(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use SpelltheftDetectionOp as Op;
     match op {
-        Op::SpelltheftSlaRegister => engine.register_spell_like_source(
+        Op::SpelltheftSlaRegister => Ok(engine.register_spell_like_source(
             d,
             value(f, "target")?,
             value(f, "ability_id")?,
@@ -515,12 +496,12 @@ fn execute_spelltheft_sla_and_effects(
                 currently_available: f.contains_key("usable"),
                 action: parse_enum(f, "action", "Invalid original SLA action")?,
             },
-        ),
+        )?),
         Op::SpelltheftSlaTouch | Op::SpelltheftSlaQueue => {
             let random = opt_scalar(f, "random", "Invalid SLA random roll")?;
             let consume = spelleater_consumption(f)?;
             if op == Op::SpelltheftSlaQueue {
-                engine.queue_steal_sla_attack(
+                Ok(engine.queue_steal_sla_attack(
                     d,
                     pcgen_core::spelltheft::StealSpellLikeAttack {
                         target: value(f, "target")?.into(),
@@ -528,23 +509,23 @@ fn execute_spelltheft_sla_and_effects(
                         random_roll: random,
                         consume,
                     },
-                )
+                )?)
             } else {
-                engine.steal_willing_spell_like_with_consumption(
+                Ok(engine.steal_willing_spell_like_with_consumption(
                     d,
                     value(f, "target")?,
                     f.get("ability_id").map(String::as_str).unwrap_or(""),
                     random,
                     f.contains_key("standard_available"),
                     consume.as_ref(),
-                )
+                )?)
             }
         }
-        Op::SpelltheftSlaClear => engine.clear_steal_sla_attack(d),
+        Op::SpelltheftSlaClear => Ok(engine.clear_steal_sla_attack(d)?),
         Op::SpelltheftEffectTouch | Op::SpelltheftEffectQueue => {
             let random = opt_scalar(f, "random", "Invalid effect selection roll")?;
             if op == Op::SpelltheftEffectQueue {
-                engine.queue_steal_effect_attack(
+                Ok(engine.queue_steal_effect_attack(
                     d,
                     pcgen_core::spelltheft::StealSpellEffectAttack {
                         target: value(f, "target")?.into(),
@@ -553,9 +534,9 @@ fn execute_spelltheft_sla_and_effects(
                         can_affect_self: f.contains_key("can_affect_self"),
                         dispelable: f.contains_key("dispelable"),
                     },
-                )
+                )?)
             } else {
-                engine.steal_willing_spell_effect(
+                Ok(engine.steal_willing_spell_effect(
                     d,
                     StealWillingSpellEffect {
                         target: value(f, "target")?,
@@ -565,10 +546,10 @@ fn execute_spelltheft_sla_and_effects(
                         dispelable: f.contains_key("dispelable"),
                         standard_available: f.contains_key("standard_available"),
                     },
-                )
+                )?)
             }
         }
-        Op::SpelltheftEffectClear => engine.clear_steal_effect_attack(d),
+        Op::SpelltheftEffectClear => Ok(engine.clear_steal_effect_attack(d)?),
         _ => Err("Unknown operation".into()),
     }
 }
@@ -578,11 +559,11 @@ fn execute_spelltheft_cast_and_use(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use SpelltheftDetectionOp as Op;
     match op {
         Op::SpelltheftSlaUse => {
-            let die = opt_scalar(f, "defensive_die", "Invalid SLA Concentration d20")?;
+            let die = opt_u32(f, "defensive_die", "Invalid SLA Concentration d20")?;
             let mut injuries = vec![];
             for index in 0..4 {
                 let hit_key = format!("sla_injury_{index}");
@@ -602,16 +583,9 @@ fn execute_spelltheft_cast_and_use(
                         .map_err(|_| "Invalid SLA injury Concentration d20")?,
                 });
             }
-            let environment: Vec<pcgen_core::spelltheft::SpellLikeEnvironmentCheck> = f
-                .get("sla_environment")
-                .filter(|value| !value.trim().is_empty())
-                .map(|value| {
-                    serde_json::from_str(value)
-                        .map_err(|error| format!("Invalid SLA environment checks: {error}"))
-                })
-                .transpose()?
-                .unwrap_or_default();
-            engine.use_stolen_spell_like_with_context(
+            let environment =
+                env_checks_json(f, "sla_environment", "Invalid SLA environment checks")?;
+            Ok(engine.use_stolen_spell_like_with_context(
                 d,
                 StolenSpellLikeUse {
                     id: value(f, "stored_id")?,
@@ -621,16 +595,16 @@ fn execute_spelltheft_cast_and_use(
                     injuries: &injuries,
                     environment: &environment,
                 },
-            )
+            )?)
         }
-        Op::SpelltheftSlaSourceUse => engine.consume_source_spell_like(
+        Op::SpelltheftSlaSourceUse => Ok(engine.consume_source_spell_like(
             d,
             value(f, "target")?,
             value(f, "ability_id")?,
             value(f, "attempt_id")?,
             f.contains_key("committed"),
-        ),
-        Op::SpelltheftAttackClear => engine.clear_steal_spell_attack(d),
+        )?),
+        Op::SpelltheftAttackClear => Ok(engine.clear_steal_spell_attack(d)?),
         Op::SpelltheftCast => {
             let optional = |key: &str| opt_scalar::<u32>(f, key, &format!("Invalid {key}"));
             let request = pcgen_core::spelltheft::StolenSpellCast {
@@ -646,7 +620,7 @@ fn execute_spelltheft_cast_and_use(
             };
             let own = f.get("own_spell").map(String::as_str).unwrap_or("").trim();
             if own.is_empty() {
-                engine.cast_stolen_spell(d, value(f, "stored_id")?, &request)
+                Ok(engine.cast_stolen_spell(d, value(f, "stored_id")?, &request)?)
             } else {
                 let armor = pcgen_core::magic::ArmorContext {
                     armor: parse_enum(f, "armor_weight", "Invalid actual armor weight")?,
@@ -654,13 +628,13 @@ fn execute_spelltheft_cast_and_use(
                     armor_failure: request.armor_failure,
                     shield_failure: request.shield_failure,
                 };
-                engine.cast_spellthief_with_stolen_energy(
+                Ok(engine.cast_spellthief_with_stolen_energy(
                     d,
                     value(f, "stored_id")?,
                     own,
                     armor,
                     &request,
-                )
+                )?)
             }
         }
         Op::SpelltheftAttackQueue => {
@@ -674,7 +648,7 @@ fn execute_spelltheft_cast_and_use(
                 .filter(|id| !id.is_empty())
                 .map(str::to_owned)
                 .collect();
-            engine.queue_steal_spell_attack(
+            Ok(engine.queue_steal_spell_attack(
                 d,
                 pcgen_core::spelltheft::StealSpellAttack {
                     target: value(f, "target")?.into(),
@@ -683,7 +657,7 @@ fn execute_spelltheft_cast_and_use(
                     discard,
                     consume: spelleater_consumption(f)?,
                 },
-            )
+            )?)
         }
         _ => Err("Unknown operation".into()),
     }
@@ -694,12 +668,12 @@ fn execute_read_magic_and_ghost_sound(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use SpelltheftDetectionOp as Op;
     match op {
         Op::ReadMagicWardIdentify => {
             let level = opt_scalar(f, "ward_spell_level", "Invalid symbol spell level")?;
-            engine.identify_ward_with_read_magic(
+            Ok(engine.identify_ward_with_read_magic(
                 d,
                 ReadMagicWardIdentification {
                     event: value(f, "reading_event")?,
@@ -711,19 +685,19 @@ fn execute_read_magic_and_ghost_sound(
                     source: value(f, "source")?,
                     actual_context: f.contains_key("actual_context"),
                 },
-            )
+            )?)
         }
-        Op::MagicalInscriptionRegister => engine.register_magical_inscription(
+        Op::MagicalInscriptionRegister => Ok(engine.register_magical_inscription(
             d,
             value(f, "writing")?,
             value(f, "document")?,
             number(f, "pages")?,
             value(f, "source")?,
-        ),
+        )?),
         Op::NativeReadMagicEnd => {
-            engine.end_native_read_magic(d, value(f, "session")?, value(f, "source")?)
+            Ok(engine.end_native_read_magic(d, value(f, "session")?, value(f, "source")?)?)
         }
-        Op::NativeReadMagicDecipher => engine.decipher_with_native_read_magic(
+        Op::NativeReadMagicDecipher => Ok(engine.decipher_with_native_read_magic(
             d,
             NativeReadMagicDecipher {
                 event: value(f, "reading_event")?,
@@ -734,14 +708,14 @@ fn execute_read_magic_and_ghost_sound(
                 source: value(f, "source")?,
                 actual_reading: f.contains_key("actual_context"),
             },
-        ),
+        )?),
         Op::GhostSoundListen => {
             let bonus = opt_scalar(
                 f,
                 "external_listen_bonus",
                 "Invalid external Listen modifier",
             )?;
-            engine.listen_for_native_ghost_sound(
+            Ok(engine.listen_for_native_ghost_sound(
                 d,
                 GhostSoundListenRequest {
                     event: value(f, "listen_event")?,
@@ -757,26 +731,26 @@ fn execute_read_magic_and_ghost_sound(
                     source: value(f, "source")?,
                     actual_context: f.contains_key("actual_context"),
                 },
-            )
+            )?)
         }
-        Op::GhostSoundProof => engine.prove_native_ghost_sound(
+        Op::GhostSoundProof => Ok(engine.prove_native_ghost_sound(
             d,
             value(f, "casting")?,
             value(f, "listener")?,
             value(f, "source")?,
             f.contains_key("actual_context"),
-        ),
-        Op::GhostSoundWarning => engine.warn_native_ghost_sound(
+        )?),
+        Op::GhostSoundWarning => Ok(engine.warn_native_ghost_sound(
             d,
             value(f, "casting")?,
             value(f, "warning_from")?,
             value(f, "listener")?,
             value(f, "source")?,
             f.contains_key("actual_context"),
-        ),
+        )?),
         Op::GhostSoundHear => {
             let die = opt_scalar(f, "will_die", "Invalid Will d20")?;
-            engine.hear_native_ghost_sound_with_warning(
+            Ok(engine.hear_native_ghost_sound_with_warning(
                 d,
                 GhostSoundHearing {
                     casting: value(f, "casting")?,
@@ -787,17 +761,17 @@ fn execute_read_magic_and_ghost_sound(
                     actual_hearing: f.contains_key("actual_context"),
                 },
                 f.contains_key("use_warning"),
-            )
+            )?)
         }
-        Op::GhostSoundDismiss => engine.dismiss_native_ghost_sound(
+        Op::GhostSoundDismiss => Ok(engine.dismiss_native_ghost_sound(
             d,
             value(f, "casting")?,
             value(f, "source")?,
             f.contains_key("actual_context"),
-        ),
+        )?),
         Op::DuskbladeGhostSound => {
             let activation = simple_sla_activation(f)?;
-            engine.activate_duskblade_ghost_sound(
+            Ok(engine.activate_duskblade_ghost_sound(
                 d,
                 [scalar(f, "sound_x")?, scalar(f, "sound_y")?],
                 value(f, "sound_character")?,
@@ -808,7 +782,7 @@ fn execute_read_magic_and_ghost_sound(
                     suppressed: f.contains_key("sla_suppressed"),
                     actual_context: f.contains_key("actual_context"),
                 },
-            )
+            )?)
         }
         _ => Err("Unknown operation".into()),
     }
@@ -819,15 +793,15 @@ fn execute_duskblade_cantrips(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use SpelltheftDetectionOp as Op;
     match op {
-        Op::DancingLightsDismiss => engine.dismiss_dancing_lights(
+        Op::DancingLightsDismiss => Ok(engine.dismiss_dancing_lights(
             d,
             value(f, "casting")?,
             value(f, "source")?,
             f.contains_key("actual_context"),
-        ),
+        )?),
         Op::DancingLightsMove => {
             let positions =
                 parse_grid_positions(value(f, "light_positions")?, "Use x,y grid pairs")?;
@@ -839,7 +813,7 @@ fn execute_duskblade_cantrips(
                         .map_err(|_| "Invalid light path distance")
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            engine.redirect_dancing_lights(
+            Ok(engine.redirect_dancing_lights(
                 d,
                 DancingLightsRedirect {
                     casting: value(f, "casting")?,
@@ -849,7 +823,7 @@ fn execute_duskblade_cantrips(
                     source: value(f, "source")?,
                     actual_routes: f.contains_key("actual_context"),
                 },
-            )
+            )?)
         }
         Op::DuskbladeDancingLights => {
             let positions = parse_grid_positions(
@@ -857,7 +831,7 @@ fn execute_duskblade_cantrips(
                 "Use x,y grid coordinates separated by spaces",
             )?;
             let activation = simple_sla_activation(f)?;
-            engine.activate_duskblade_dancing_lights(
+            Ok(engine.activate_duskblade_dancing_lights(
                 d,
                 [scalar(f, "center_x")?, scalar(f, "center_y")?],
                 positions,
@@ -867,21 +841,21 @@ fn execute_duskblade_cantrips(
                     suppressed: f.contains_key("sla_suppressed"),
                     actual_context: f.contains_key("actual_context"),
                 },
-            )
+            )?)
         }
         Op::DuskbladeReadMagic => {
             let activation = simple_sla_activation(f)?;
-            engine.activate_duskblade_read_magic(
+            Ok(engine.activate_duskblade_read_magic(
                 d,
                 value(f, "source")?,
                 &activation,
                 f.contains_key("sla_suppressed"),
                 f.contains_key("actual_context"),
-            )
+            )?)
         }
         Op::DuskbladeFlare => {
             let activation = simple_sla_activation(f)?;
-            engine.activate_duskblade_flare(
+            Ok(engine.activate_duskblade_flare(
                 d,
                 value(f, "target")?,
                 f.contains_key("sightless"),
@@ -891,7 +865,7 @@ fn execute_duskblade_cantrips(
                     suppressed: f.contains_key("sla_suppressed"),
                     actual_context: f.contains_key("actual_context"),
                 },
-            )
+            )?)
         }
         _ => Err("Unknown operation".into()),
     }
@@ -902,41 +876,41 @@ fn execute_detection(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use SpelltheftDetectionOp as Op;
     match op {
-        Op::DetectionEnvironment => engine.resolve_detection_environment(
+        Op::DetectionEnvironment => Ok(engine.resolve_detection_environment(
             d,
             value(f, "detection")?,
             value(f, "event")?,
             parse_enum(f, "environment", "Invalid detection environment")?,
             value(f, "source")?,
             number(f, "die")?,
-        ),
-        Op::DetectionSpellDistraction => engine.resolve_detection_spell_distraction(
+        )?),
+        Op::DetectionSpellDistraction => Ok(engine.resolve_detection_spell_distraction(
             d,
             value(f, "detection")?,
             value(f, "source_casting")?,
             number(f, "source_round")?,
             number(f, "die")?,
             f.contains_key("actual_distraction"),
-        ),
+        )?),
         Op::SpellthiefDetectStart => execute_detect_start("Spellthief", engine, d, f),
         Op::WarlockDetectStart => execute_detect_start("Warlock", engine, d, f),
         Op::DuskbladeDetectStart => execute_detect_start("Duskblade", engine, d, f),
-        Op::SpellthiefDetectEnd => engine.end_spellthief_detect_magic(d),
-        Op::SpellthiefArcaneStart => engine.start_spellthief_arcane_sight(
+        Op::SpellthiefDetectEnd => Ok(engine.end_spellthief_detect_magic(d)?),
+        Op::SpellthiefArcaneStart => Ok(engine.start_spellthief_arcane_sight(
             d,
             f.contains_key("own_action"),
             f.contains_key("swift_available"),
             f.contains_key("sla_suppressed"),
-        ),
+        )?),
         Op::SpellthiefArcaneEnd => {
-            engine.end_spellthief_arcane_sight(d, f.contains_key("standard_available"))
+            Ok(engine.end_spellthief_arcane_sight(d, f.contains_key("standard_available"))?)
         }
         Op::SpellthiefArcaneFocus => {
             let optional = |key: &str| opt_scalar::<u32>(f, key, &format!("Invalid {key}"));
-            engine.focus_spellthief_arcane_sight(
+            Ok(engine.focus_spellthief_arcane_sight(
                 d,
                 value(f, "target")?,
                 f.contains_key("standard_available"),
@@ -951,14 +925,16 @@ fn execute_detection(
                     available_divine_level: optional("divine_level")?,
                     available_spell_like_level: optional("sla_level")?,
                 },
-            )
+            )?)
         }
-        Op::SpellthiefDetectInjury => {
-            engine.resolve_detect_magic_injury(d, scalar(f, "injury_index")?, number(f, "die")?)
-        }
+        Op::SpellthiefDetectInjury => Ok(engine.resolve_detect_magic_injury(
+            d,
+            parse_index(f, "injury_index", "Invalid injury_index")?,
+            number(f, "die")?,
+        )?),
         Op::LingeringMagicAura => {
             let req: LingeringMagicAuraForm = deserialize_form(f)?;
-            engine.record_lingering_magic_aura(
+            Ok(engine.record_lingering_magic_aura(
                 d,
                 LingeringMagicAuraRecord {
                     id: &req.aura_id,
@@ -968,22 +944,22 @@ fn execute_detection(
                     ended_at: req.ended_at,
                     die: req.duration_die,
                 },
-            )
+            )?)
         }
-        Op::SpellthiefArcaneScan => engine.scan_spellthief_arcane_sight(
+        Op::SpellthiefArcaneScan => Ok(engine.scan_spellthief_arcane_sight(
             d,
             &magic_aura_facts(f)?,
             f.contains_key("sla_suppressed"),
-        ),
-        Op::SpellthiefDetectInitial => engine.report_detect_magic_initial_round(
+        )?),
+        Op::SpellthiefDetectInitial => Ok(engine.report_detect_magic_initial_round(
             d,
             &magic_aura_facts(f)?,
             f.contains_key("sla_suppressed"),
-        ),
+        )?),
         Op::SpellthiefDetectStudy => {
             let auras = magic_aura_facts(f)?;
             let req: SpellthiefDetectStudyForm = deserialize_form(f)?;
-            engine.study_spellthief_detect_magic_with_context(
+            Ok(engine.study_spellthief_detect_magic_with_context(
                 d,
                 DetectMagicStudyRequest {
                     area: &req.area,
@@ -993,7 +969,7 @@ fn execute_detection(
                     grapple_die: req.grapple_die,
                     environment: &req.maintenance_environment,
                 },
-            )
+            )?)
         }
         _ => Err("Unknown operation".into()),
     }

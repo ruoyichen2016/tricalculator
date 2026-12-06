@@ -1,6 +1,6 @@
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption},
-    forms::{number, value},
+    forms::{number, value, FormResult},
 };
 use pcgen_core::{class_play::*, magic::SpellRule};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -396,7 +396,7 @@ pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
         "register_preset" => {
             let mut item = pcgen_engine::item_casting::item_templates()?
@@ -404,7 +404,7 @@ pub(super) fn execute(
                 .cloned()
                 .ok_or("Unknown item template")?;
             item.casting_track = value(f, "item_track")?.into();
-            e.register_trigger_item(d, value(f, "item")?, item)
+            Ok(e.register_trigger_item(d, value(f, "item")?, item)?)
         }
         "register_trigger" => {
             let mut powers = BTreeMap::new();
@@ -428,7 +428,7 @@ pub(super) fn execute(
                     },
                 );
             }
-            e.register_trigger_item(
+            Ok(e.register_trigger_item(
                 d,
                 value(f, "item")?,
                 TriggerItem {
@@ -441,7 +441,7 @@ pub(super) fn execute(
                     casting_track: value(f, "item_track")?.into(),
                     charges: number(f, "charges")?,
                 },
-            )
+            )?)
         }
         "use_trigger" => {
             let meta = f
@@ -452,7 +452,7 @@ pub(super) fn execute(
                         .map_err(|_| "Invalid metamagic".to_string())
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            e.use_trigger_item(d, value(f, "item")?, value(f, "power")?, meta)
+            Ok(e.use_trigger_item(d, value(f, "item")?, value(f, "power")?, meta)?)
         }
         _ => Err("Unknown item action".into()),
     }

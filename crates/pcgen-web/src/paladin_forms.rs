@@ -292,7 +292,7 @@ pub(super) fn smite(
     e: &pcgen_engine::Engine,
     d: &CharacterDraft,
     f: &std::collections::BTreeMap<String, String>,
-) -> Result<pcgen_engine::class_play::PlayResult, String> {
+) -> super::forms::FormResult<pcgen_engine::class_play::PlayResult> {
     let target = super::forms::value(f, "target")?;
     let mut updated = d.clone();
     updated
@@ -300,5 +300,5 @@ pub(super) fn smite(
         .scene
         .actor_evil
         .insert(target.into(), f.contains_key("evil"));
-    e.declare_smite_evil(&updated, target)
+    Ok(e.declare_smite_evil(&updated, target)?)
 }

@@ -1,6 +1,6 @@
 //! Divine Mind, Ardent, psionic mantles/auras, psionic focus/reserve, and Lurk forms.
 
-use super::super::forms::{number, value};
+use super::super::forms::{number, value, FormResult};
 use super::serde_form::{
     checkbox, deserialize_form, from_str, opt_nonempty, opt_scalar, opt_serde_str, opt_str,
     parse_enum, scalar,
@@ -150,7 +150,7 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use PsionicsMantlesOp as Op;
     match op {
         Op::CommunicationRushedDiplomacy
@@ -229,10 +229,10 @@ fn execute_mantle_activation_and_focus(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use PsionicsMantlesOp as Op;
     match op {
-        Op::CommunicationRushedDiplomacy => engine.rushed_communication_diplomacy(
+        Op::CommunicationRushedDiplomacy => Ok(engine.rushed_communication_diplomacy(
             d,
             &pcgen_core::social::RushedDiplomacyRequest {
                 event: value(f, "event")?.into(),
@@ -247,24 +247,24 @@ fn execute_mantle_activation_and_focus(
                 actual_context: f.contains_key("actual_context"),
                 source: value(f, "source")?.into(),
             },
-        ),
-        Op::PhysicalPowerMantle => engine.activate_physical_power_mantle(
+        )?),
+        Op::PhysicalPowerMantle => Ok(engine.activate_physical_power_mantle(
             d,
             parse_enum(f, "physical_ability", "Invalid physical ability")?,
             value(f, "source")?,
             f.contains_key("actual_action"),
-        ),
-        Op::DivineMindSense => engine.select_divine_mind_sense(
+        )?),
+        Op::DivineMindSense => Ok(engine.select_divine_mind_sense(
             d,
             parse_enum(f, "sense_choice", "Invalid mantle sense choice")?,
             value(f, "source")?,
-        ),
-        Op::ArdentSense => engine.select_ardent_sense(
+        )?),
+        Op::ArdentSense => Ok(engine.select_ardent_sense(
             d,
             parse_enum(f, "sense_choice", "Invalid mantle sense choice")?,
             value(f, "source")?,
-        ),
-        Op::DivineMindSenseVisibility => engine.divine_mind_sense_visibility(
+        )?),
+        Op::DivineMindSenseVisibility => Ok(engine.divine_mind_sense_visibility(
             d,
             pcgen_engine::mantle_senses::MantleSenseVisibilityRequest {
                 target: value(f, "target")?,
@@ -276,69 +276,74 @@ fn execute_mantle_activation_and_focus(
                 otherwise_visible: f.contains_key("otherwise_visible"),
                 source: value(f, "source")?,
             },
-        ),
-        Op::EnergyMantleResistance => engine.activate_energy_mantle_resistance_from_class(
+        )?),
+        Op::EnergyMantleResistance => Ok(engine.activate_energy_mantle_resistance_from_class(
             d,
             parse_enum(f, "energy_type", "Invalid energy type")?,
             value(f, "source")?,
             f.contains_key("actual_action"),
             opt_str(f, "energy_class"),
-        ),
-        Op::DivineMindForce => engine.activate_divine_mind_force(
+        )?),
+        Op::DivineMindForce => Ok(engine.activate_divine_mind_force(
             d,
             value(f, "source")?,
             f.contains_key("actual_action"),
-        ),
-        Op::DivineMindAuraHealing => engine.resolve_divine_mind_aura_healing(
+        )?),
+        Op::DivineMindAuraHealing => Ok(engine.resolve_divine_mind_aura_healing(
             d,
             value(f, "target")?,
             parse_enum(f, "healing_aura", "Invalid healing aura")?,
             scalar(f, "started")?,
             value(f, "source")?,
             f.contains_key("actual_continuous"),
-        ),
-        Op::DivineMindEnergy => engine.select_divine_mind_aura_energy(
+        )?),
+        Op::DivineMindEnergy => Ok(engine.select_divine_mind_aura_energy(
             d,
             parse_enum(f, "energy_type", "Invalid energy type")?,
             value(f, "source")?,
             f.contains_key("actual_activation"),
-        ),
-        Op::TimeMantleDelayWeapon => engine.delay_time_mantle_weapon_damage(
+        )?),
+        Op::TimeMantleDelayWeapon => Ok(engine.delay_time_mantle_weapon_damage(
             d,
             value(f, "hit")?,
             value(f, "source")?,
             f.contains_key("actual_context"),
-        ),
+        )?),
         Op::TimeMantleDamageResolve => {
-            engine.resolve_time_mantle_delayed_damage(d, value(f, "hit")?)
+            Ok(engine.resolve_time_mantle_delayed_damage(d, value(f, "hit")?)?)
         }
-        Op::LoyalDeathTime => engine.declare_loyal_death_time(
+        Op::LoyalDeathTime => Ok(engine.declare_loyal_death_time(
             d,
             value(f, "hit")?,
             value(f, "source")?,
             f.contains_key("body_intact"),
-        ),
-        Op::TimeKnightReconcile => engine.reconcile_time_knight_resources(
+        )?),
+        Op::TimeKnightReconcile => Ok(engine.reconcile_time_knight_resources(
             d,
             value(f, "hit")?,
             parse_enum(f, "choice", "Invalid impact/settlement context choice")?,
             value(f, "source")?,
             f.contains_key("actual_ruling"),
-        ),
+        )?),
         Op::PsionicReserveRecord => {
             let req: PsionicReserveRecordForm = deserialize_form(f)?;
-            engine.record_actual_psionic_reserve(d, req.available, &req.source, req.actual_reserve)
+            Ok(engine.record_actual_psionic_reserve(
+                d,
+                req.available,
+                &req.source,
+                req.actual_reserve,
+            )?)
         }
         Op::PsionicFocusGain => {
             let req: PsionicFocusGainForm = deserialize_form(f)?;
-            engine.gain_psionic_focus_with_fate(
+            Ok(engine.gain_psionic_focus_with_fate(
                 d,
                 req.die,
                 &req.source,
                 req.actual_context,
                 req.mantle_element,
                 req.fate_mantle_class.as_deref(),
-            )
+            )?)
         }
         _ => Err("Unknown operation".into()),
     }
@@ -349,33 +354,33 @@ fn execute_divine_mind_state(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use PsionicsMantlesOp as Op;
     match op {
-        Op::DivineMindFall => engine.record_divine_mind_fall(
+        Op::DivineMindFall => Ok(engine.record_divine_mind_fall(
             d,
             value(f, "source")?,
             f.contains_key("actual_gross_violation"),
-        ),
-        Op::DivineMindAtonement => engine.record_divine_mind_atonement(
+        )?),
+        Op::DivineMindAtonement => Ok(engine.record_divine_mind_atonement(
             d,
             value(f, "source")?,
             f.contains_key("actual_completed_atonement"),
-        ),
-        Op::DivineMindGraceBaseline => engine.record_divine_mind_grace_baseline(
+        )?),
+        Op::DivineMindGraceBaseline => Ok(engine.record_divine_mind_grace_baseline(
             d,
             scalar(f, "included")?,
             value(f, "source")?,
             f.contains_key("actual_total"),
-        ),
-        Op::FeintAcProvenance => engine.record_feint_ac_provenance(
+        )?),
+        Op::FeintAcProvenance => Ok(engine.record_feint_ac_provenance(
             d,
             value(f, "target")?,
             scalar(f, "included_dodge")?,
             value(f, "source")?,
             f.contains_key("actual_complete_ac"),
-        ),
-        Op::DivineMindDeceptionFeint => engine.feint_with_deception_aura_action(
+        )?),
+        Op::DivineMindDeceptionFeint => Ok(engine.feint_with_deception_aura_action(
             d,
             pcgen_engine::divine_mind::DeceptionAuraFeintRequest {
                 target: value(f, "target")?,
@@ -386,23 +391,23 @@ fn execute_divine_mind_state(
                 actual_context: f.contains_key("actual_context"),
             },
             opt_str(f, "feint_action"),
-        ),
-        Op::PlanarAuraPinpoint => engine.pinpoint_planar_aura_creature(
+        )?),
+        Op::PlanarAuraPinpoint => Ok(engine.pinpoint_planar_aura_creature(
             d,
             value(f, "event")?,
             value(f, "target")?,
             value(f, "source")?,
             f.contains_key("actual_creature"),
-        ),
-        Op::DeathAuraObserve => engine.observe_death_aura(
+        )?),
+        Op::DeathAuraObserve => Ok(engine.observe_death_aura(
             d,
             value(f, "event")?,
             value(f, "observer")?,
             value(f, "target")?,
             value(f, "source")?,
             f.contains_key("actual_target"),
-        ),
-        Op::AuraMindlinkExchange => engine.record_aura_mindlink_exchange(
+        )?),
+        Op::AuraMindlinkExchange => Ok(engine.record_aura_mindlink_exchange(
             d,
             pcgen_engine::divine_mind::AuraMindlinkExchangeRequest {
                 event: value(f, "event")?,
@@ -412,46 +417,46 @@ fn execute_divine_mind_state(
                 source: value(f, "source")?,
                 actual_exchange: f.contains_key("actual_exchange"),
             },
-        ),
+        )?),
         Op::DivineMindAuraMeditationAbandon => {
-            engine.abandon_divine_mind_aura_meditation(d, value(f, "source")?)
+            Ok(engine.abandon_divine_mind_aura_meditation(d, value(f, "source")?)?)
         }
-        Op::DivineMindSourceAlignment => engine.record_divine_mind_source_alignment(
+        Op::DivineMindSourceAlignment => Ok(engine.record_divine_mind_source_alignment(
             d,
             value(f, "actor")?,
             value(f, "alignment")?,
             value(f, "source")?,
             f.contains_key("actual"),
-        ),
+        )?),
         Op::DivineMindResistanceBaseline => {
             let req: DivineMindResistanceBaselineForm = deserialize_form(f)?;
-            engine.record_divine_mind_resistance_baseline(
+            Ok(engine.record_divine_mind_resistance_baseline(
                 d,
                 &req.target,
                 [req.fortitude, req.reflex, req.will],
                 &req.source,
                 req.conditional_excluded,
-            )
+            )?)
         }
-        Op::DivineMindTimeSaveBaseline => engine.record_divine_mind_time_save_baseline(
+        Op::DivineMindTimeSaveBaseline => Ok(engine.record_divine_mind_time_save_baseline(
             d,
             value(f, "target")?,
             scalar(f, "included")?,
             value(f, "source")?,
             f.contains_key("actual_total"),
-        ),
-        Op::DivineMindAuraSuppression => engine.record_divine_mind_aura_suppression(
+        )?),
+        Op::DivineMindAuraSuppression => Ok(engine.record_divine_mind_aura_suppression(
             d,
             f.contains_key("suppressed"),
             value(f, "source")?,
-        ),
-        Op::DivineMindPowerCost => engine.record_divine_mind_power_cost(
+        )?),
+        Op::DivineMindPowerCost => Ok(engine.record_divine_mind_power_cost(
             d,
             value(f, "power_name")?,
             number(f, "base_pp_cost")?,
             value(f, "source")?,
-        ),
-        Op::PsionicDrainChoices => engine.record_psionic_drain_choices(
+        )?),
+        Op::PsionicDrainChoices => Ok(engine.record_psionic_drain_choices(
             d,
             value(f, "target")?,
             if value(f, "target")? == "self" {
@@ -468,7 +473,7 @@ fn execute_divine_mind_state(
                     .collect()
             },
             value(f, "source")?,
-        ),
+        )?),
         _ => Err("Unknown operation".into()),
     }
 }
@@ -477,7 +482,7 @@ fn execute_divine_mind_basic_auras(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use pcgen_core::magic::DivineMindAura::*;
     let auras = [
         ("attack", Attack),
@@ -519,12 +524,12 @@ fn execute_divine_mind_basic_auras(
     .collect::<Vec<_>>();
     let started = opt_scalar(f, "meditation_started", "Invalid meditation start second")?;
     if value(f, "method")? == "begin_meditation" {
-        engine.begin_divine_mind_aura_meditation(
+        Ok(engine.begin_divine_mind_aura_meditation(
             d,
             &auras,
             value(f, "source")?,
             f.contains_key("actual_context"),
-        )
+        )?)
     } else {
         let energy = if auras.contains(&Energy) {
             Some(parse_enum(
@@ -544,7 +549,7 @@ fn execute_divine_mind_basic_auras(
         } else {
             None
         };
-        engine.change_divine_mind_auras_with_options(
+        Ok(engine.change_divine_mind_auras_with_options(
             d,
             pcgen_engine::divine_mind::DivineMindAuraChangeRequest {
                 auras: &auras,
@@ -555,7 +560,7 @@ fn execute_divine_mind_basic_auras(
             },
             energy,
             element,
-        )
+        )?)
     }
 }
 
@@ -563,7 +568,7 @@ fn execute_grapple_escape_skill(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let mut opponents = Vec::new();
     for index in 0..16 {
         let key = |suffix: &str| format!("opponent_{index}_{suffix}");
@@ -597,7 +602,7 @@ fn execute_grapple_escape_skill(
             modifier,
         });
     }
-    engine.escape_grapple_with_skill_from_mantle(
+    Ok(engine.escape_grapple_with_skill_from_mantle(
         d,
         &GrappleEscapeRequest {
             spend_freedom_focus: f.contains_key("spend_freedom_focus"),
@@ -611,7 +616,7 @@ fn execute_grapple_escape_skill(
             source: value(f, "source")?.into(),
         },
         opt_str(f, "freedom_class"),
-    )
+    )?)
 }
 
 fn execute_mantle_checks(
@@ -619,10 +624,10 @@ fn execute_mantle_checks(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use PsionicsMantlesOp as Op;
     match op {
-        Op::PhysicalPowerCheck => engine.resolve_physical_power_check_from_mantle(
+        Op::PhysicalPowerCheck => Ok(engine.resolve_physical_power_check_from_mantle(
             d,
             &pcgen_core::magic::PhysicalPowerCheckRequest {
                 resist_bull_rush: f.contains_key("resist_bull_rush"),
@@ -653,8 +658,8 @@ fn execute_mantle_checks(
                 actual_context: f.contains_key("actual_context"),
             },
             opt_str(f, "freedom_class"),
-        ),
-        Op::DivineMindKnowledge => engine.resolve_mantle_knowledge_with_fate(
+        )?),
+        Op::DivineMindKnowledge => Ok(engine.resolve_mantle_knowledge_with_fate(
             d,
             &pcgen_core::magic::DivineMindKnowledgeRequest {
                 spend_knowledge_focus: f.contains_key("spend_knowledge_focus"),
@@ -670,10 +675,10 @@ fn execute_mantle_checks(
                 actual_context: f.contains_key("actual_context"),
             },
             opt_str(f, "fate_mantle_class"),
-        ),
+        )?),
         Op::DivineMindAllyPerception => {
             let dc = opt_scalar(f, "dc", "Invalid check DC")?;
-            engine.resolve_divine_mind_ally_perception(
+            Ok(engine.resolve_divine_mind_ally_perception(
                 d,
                 &pcgen_core::magic::DivineMindAllyPerception {
                     included_time_bonus: opt_scalar(
@@ -693,7 +698,7 @@ fn execute_mantle_checks(
                     actual_context: f.contains_key("actual_context"),
                     source: value(f, "source")?.into(),
                 },
-            )
+            )?)
         }
         Op::DivineMindAllyWeaponAttack => {
             let mut traits = Vec::new();
@@ -706,7 +711,7 @@ fn execute_mantle_checks(
                     traits.push(kind);
                 }
             }
-            engine.resolve_divine_mind_ally_weapon_attack(
+            Ok(engine.resolve_divine_mind_ally_weapon_attack(
                 d,
                 &pcgen_core::magic::DivineMindAllyWeaponAttack {
                     included_justice_bonus: opt_scalar(
@@ -744,7 +749,7 @@ fn execute_mantle_checks(
                     actual_context: f.contains_key("actual_context"),
                     source: value(f, "source")?.into(),
                 },
-            )
+            )?)
         }
         _ => Err("Unknown operation".into()),
     }
@@ -755,71 +760,71 @@ fn execute_lurk_core(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use PsionicsMantlesOp as Op;
     match op {
-        Op::LurkSolidActivate => engine.activate_lurk_solid_strike(
+        Op::LurkSolidActivate => Ok(engine.activate_lurk_solid_strike(
             d,
             number(f, "lurk_points")?,
             value(f, "lurk_source")?,
-        ),
+        )?),
         Op::LurkPowerLearn => {
             let req: LurkPowerLearnForm = deserialize_form(f)?;
-            engine.learn_lurk_power(
+            Ok(engine.learn_lurk_power(
                 d,
                 req.lurk_learning_level,
                 &req.lurk_power,
                 req.lurk_learning_intelligence,
                 &req.lurk_learning_source,
                 req.lurk_historical_confirmed,
-            )
+            )?)
         }
-        Op::LurkSolidEnd => engine.end_lurk_solid_strike(d, value(f, "lurk_reason")?),
-        Op::LurkMentalActivate => engine.activate_lurk_mental_assault(
+        Op::LurkSolidEnd => Ok(engine.end_lurk_solid_strike(d, value(f, "lurk_reason")?)?),
+        Op::LurkMentalActivate => Ok(engine.activate_lurk_mental_assault(
             d,
             number(f, "lurk_points")?,
             value(f, "lurk_ability")?,
             value(f, "lurk_source")?,
-        ),
-        Op::LurkMentalEnd => engine.end_lurk_mental_assault(d, value(f, "lurk_reason")?),
-        Op::LurkGhostActivate => engine.activate_lurk_ghost_touch(d, value(f, "lurk_source")?),
-        Op::LurkDeceptiveDefense => engine.record_lurk_deceptive_defense(
+        )?),
+        Op::LurkMentalEnd => Ok(engine.end_lurk_mental_assault(d, value(f, "lurk_reason")?)?),
+        Op::LurkGhostActivate => Ok(engine.activate_lurk_ghost_touch(d, value(f, "lurk_source")?)?),
+        Op::LurkDeceptiveDefense => Ok(engine.record_lurk_deceptive_defense(
             d,
             value(f, "target")?,
             scalar(f, "included_dodge")?,
             f.contains_key("uncanny_dodge"),
             number(f, "effective_rogue_level")?,
             value(f, "source")?,
-        ),
-        Op::LurkDeceptiveEnd => engine.end_lurk_deceptive(d, value(f, "lurk_reason")?),
+        )?),
+        Op::LurkDeceptiveEnd => Ok(engine.end_lurk_deceptive(d, value(f, "lurk_reason")?)?),
         Op::LurkIgnoreConcealmentEnd => {
-            engine.end_lurk_ignore_concealment(d, value(f, "lurk_reason")?)
+            Ok(engine.end_lurk_ignore_concealment(d, value(f, "lurk_reason")?)?)
         }
-        Op::LurkGhostEnd => engine.end_lurk_ghost_touch(d, value(f, "lurk_reason")?),
-        Op::LurkAlignedEnd => engine.end_lurk_aligned_attack(d, value(f, "lurk_reason")?),
+        Op::LurkGhostEnd => Ok(engine.end_lurk_ghost_touch(d, value(f, "lurk_reason")?)?),
+        Op::LurkAlignedEnd => Ok(engine.end_lurk_aligned_attack(d, value(f, "lurk_reason")?)?),
         Op::LurkConstructsEnd => {
-            engine.end_lurk_precision_exception(d, true, value(f, "lurk_reason")?)
+            Ok(engine.end_lurk_precision_exception(d, true, value(f, "lurk_reason")?)?)
         }
         Op::LurkUndeadEnd => {
-            engine.end_lurk_precision_exception(d, false, value(f, "lurk_reason")?)
+            Ok(engine.end_lurk_precision_exception(d, false, value(f, "lurk_reason")?)?)
         }
         Op::ExternalPsionicFocus => {
             let req: ExternalPsionicFocusForm = deserialize_form(f)?;
-            engine.record_external_psionic_focus(
+            Ok(engine.record_external_psionic_focus(
                 d,
                 &req.target,
                 req.actual_pp,
                 req.actual_focus,
                 req.actual_acquisition,
                 &req.source,
-            )
+            )?)
         }
-        Op::LurkPowerCost => engine.record_lurk_power_cost(
+        Op::LurkPowerCost => Ok(engine.record_lurk_power_cost(
             d,
             value(f, "power_name")?,
             number(f, "base_pp_cost")?,
             value(f, "source")?,
-        ),
+        )?),
         _ => Err("Unknown operation".into()),
     }
 }
@@ -829,13 +834,15 @@ fn execute_lurk_augments(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use PsionicsMantlesOp as Op;
     match op {
-        Op::LurkStygianActivate => {
-            engine.activate_lurk_stygian(d, number(f, "stygian_points")?, value(f, "source")?)
-        }
-        Op::LurkStygianResistance => engine.prepare_lurk_stygian_resistance_check(
+        Op::LurkStygianActivate => Ok(engine.activate_lurk_stygian(
+            d,
+            number(f, "stygian_points")?,
+            value(f, "source")?,
+        )?),
+        Op::LurkStygianResistance => Ok(engine.prepare_lurk_stygian_resistance_check(
             d,
             pcgen_engine::lurk_drain::LurkStygianResistanceRequest {
                 target: value(f, "target")?,
@@ -845,44 +852,44 @@ fn execute_lurk_augments(
                 source: value(f, "source")?,
                 reference_policy_confirmed: f.contains_key("stygian_reference_policy"),
             },
-        ),
-        Op::LurkStygianPrepare => engine.prepare_lurk_stygian(
+        )?),
+        Op::LurkStygianPrepare => Ok(engine.prepare_lurk_stygian(
             d,
             value(f, "target")?,
             number(f, "stygian_die")?,
             f.contains_key("stygian_resistance_passed"),
             value(f, "source")?,
-        ),
-        Op::LurkStygianEnd => engine.end_lurk_stygian(d, value(f, "source")?),
-        Op::LurkPowerDrainActivate => engine.activate_lurk_power_drain(
+        )?),
+        Op::LurkStygianEnd => Ok(engine.end_lurk_stygian(d, value(f, "source")?)?),
+        Op::LurkPowerDrainActivate => Ok(engine.activate_lurk_power_drain(
             d,
             f.contains_key("greater_drain"),
             value(f, "source")?,
-        ),
-        Op::LurkPowerDrainEnd => engine.end_lurk_power_drain(d, value(f, "source")?),
-        Op::LurkSynapticPrepare => engine.prepare_lurk_synaptic(
+        )?),
+        Op::LurkPowerDrainEnd => Ok(engine.end_lurk_power_drain(d, value(f, "source")?)?),
+        Op::LurkSynapticPrepare => Ok(engine.prepare_lurk_synaptic(
             d,
             value(f, "target")?,
             number(f, "will_die")?,
             value(f, "source")?,
-        ),
-        Op::LurkSynapticEnd => engine.end_lurk_synaptic(d, value(f, "lurk_reason")?),
-        Op::LurkStunningPrepare => engine.prepare_lurk_stunning(
+        )?),
+        Op::LurkSynapticEnd => Ok(engine.end_lurk_synaptic(d, value(f, "lurk_reason")?)?),
+        Op::LurkStunningPrepare => Ok(engine.prepare_lurk_stunning(
             d,
             value(f, "target")?,
             number(f, "fort_die")?,
             value(f, "source")?,
-        ),
-        Op::LurkStunningEnd => engine.end_lurk_stunning(d, value(f, "lurk_reason")?),
-        Op::LurkUnfocusingPrepare => engine.prepare_lurk_unfocusing(
+        )?),
+        Op::LurkStunningEnd => Ok(engine.end_lurk_stunning(d, value(f, "lurk_reason")?)?),
+        Op::LurkUnfocusingPrepare => Ok(engine.prepare_lurk_unfocusing(
             d,
             value(f, "target")?,
             number(f, "will_die")?,
             f.contains_key("target_focused"),
             value(f, "source")?,
-        ),
-        Op::LurkUnfocusingEnd => engine.end_lurk_unfocusing(d, value(f, "lurk_reason")?),
-        Op::LurkPlanarEnd => engine.end_lurk_planar(d, value(f, "lurk_reason")?),
+        )?),
+        Op::LurkUnfocusingEnd => Ok(engine.end_lurk_unfocusing(d, value(f, "lurk_reason")?)?),
+        Op::LurkPlanarEnd => Ok(engine.end_lurk_planar(d, value(f, "lurk_reason")?)?),
         Op::LurkPlanarRoll => {
             let dice = f
                 .get("planar_dice")
@@ -891,22 +898,22 @@ fn execute_lurk_augments(
                 .split_whitespace()
                 .map(|die| die.parse().map_err(|_| "Invalid Planar Attack d6"))
                 .collect::<Result<Vec<u32>, _>>()?;
-            engine.record_lurk_planar_roll(
+            Ok(engine.record_lurk_planar_roll(
                 d,
                 value(f, "target")?,
                 value(f, "target_alignment")?,
                 dice,
                 value(f, "source")?,
-            )
+            )?)
         }
-        Op::LurkExtraSneakEnd => engine.end_lurk_extra_sneak(d, value(f, "lurk_reason")?),
-        Op::LurkSolidMentalActivate => engine.activate_lurk_solid_and_mental(
+        Op::LurkExtraSneakEnd => Ok(engine.end_lurk_extra_sneak(d, value(f, "lurk_reason")?)?),
+        Op::LurkSolidMentalActivate => Ok(engine.activate_lurk_solid_and_mental(
             d,
             number(f, "solid_points")?,
             number(f, "mental_points")?,
             value(f, "lurk_ability")?,
             value(f, "lurk_source")?,
-        ),
+        )?),
         _ => Err("Unknown operation".into()),
     }
 }
@@ -915,8 +922,8 @@ fn execute_lurk_augments_activate(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
-    engine.activate_lurk_augments(
+) -> FormResult<PlayResult> {
+    Ok(engine.activate_lurk_augments(
         d,
         &pcgen_core::lurk::AugmentSelection {
             stygian_points: if f.contains_key("select_stygian") {
@@ -981,5 +988,5 @@ fn execute_lurk_augments_activate(
             sneak_attack_constructs: f.contains_key("select_constructs"),
         },
         value(f, "lurk_source")?,
-    )
+    )?)
 }

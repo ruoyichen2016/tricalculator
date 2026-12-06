@@ -346,12 +346,12 @@ pub(super) fn defensive(
     e: &pcgen_engine::Engine,
     d: &CharacterDraft,
     f: &std::collections::BTreeMap<String, String>,
-) -> Result<pcgen_engine::class_play::PlayResult, String> {
+) -> super::forms::FormResult<pcgen_engine::class_play::PlayResult> {
     use super::forms::{number, value};
     let source =
         serde_json::from_value(serde_json::Value::String(value(f, "damage_source")?.into()))
             .map_err(|_| "Invalid damage source")?;
-    e.defensive_roll(
+    Ok(e.defensive_roll(
         d,
         &pcgen_core::rogue::DefensiveRollRequest {
             damage: value(f, "damage")?.parse().map_err(|_| "Invalid damage")?,
@@ -365,7 +365,7 @@ pub(super) fn defensive(
                 .map(|s| s.parse().map_err(|_| "Invalid massive damage roll"))
                 .transpose()?,
         },
-    )
+    )?)
 }
 
 pub(super) fn mastery(

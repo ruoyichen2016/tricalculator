@@ -1624,3 +1624,94 @@ fn non_vancian_render_commit_and_character_summary_end_to_end() {
     assert!(!xss_home.contains("<script>"));
     assert!(xss_home.contains("&lt;script&gt;alert(&#39;xss&#39;)&lt;/script&gt;"));
 }
+
+#[test]
+fn apply_commit_op_preserves_typed_engine_error_and_decision_status_banner() {
+    use pcgen_core::build::DecisionStatus;
+    use pcgen_engine::EngineError;
+
+    let engine = Engine::new(CompiledRulePack::default());
+    let mut draft = CharacterDraft::default();
+
+    // Direct AirControlOp errors preserve typed EngineError variants + DecisionStatus.
+    let air_err = apply_commit_op(
+        &engine,
+        &mut draft,
+        &form(&[
+            ("op", "air_manage"),
+            ("operation", "unknown_op"),
+            ("target", "elem"),
+            ("rounds", "1"),
+        ]),
+    )
+    .unwrap_err();
+    assert!(matches!(
+        air_err.engine_error(),
+        Some(EngineError::RuleFailure(_))
+    ));
+    assert_eq!(air_err.decision_status(), Some(DecisionStatus::Failed));
+
+    let ctrl_err = apply_commit_op(
+        &engine,
+        &mut draft,
+        &form(&[
+            ("op", "control"),
+            ("effect", "no-such-effect"),
+            ("event", "dispel"),
+        ]),
+    )
+    .unwrap_err();
+    assert!(matches!(
+        ctrl_err.engine_error(),
+        Some(EngineError::InvalidInput(_))
+    ));
+    assert_eq!(ctrl_err.decision_status(), Some(DecisionStatus::Failed));
+
+    // Delegated consolidated detection cone route preserves EngineError::RuleFailure.
+    let detect_err = apply_commit_op(
+        &engine,
+        &mut draft,
+        &form(&[
+            ("op", "paladin_detect_injury"),
+            ("index", "0"),
+            ("die", "10"),
+        ]),
+    )
+    .unwrap_err();
+    assert!(matches!(
+        detect_err.engine_error(),
+        Some(EngineError::RuleFailure(_))
+    ));
+    assert_eq!(detect_err.decision_status(), Some(DecisionStatus::Failed));
+
+    // Delegated consolidated psionic aura/mantle route preserves typed EngineError.
+    let psionic_err = apply_commit_op(
+        &engine,
+        &mut draft,
+        &form(&[
+            ("op", "consumption_wound_reaction"),
+            ("damage_event", "0"),
+            ("source", "combat log"),
+            ("actual_immediate_trigger", "on"),
+        ]),
+    )
+    .unwrap_err();
+    assert!(psionic_err.engine_error().is_some());
+    assert_eq!(psionic_err.decision_status(), Some(DecisionStatus::Failed));
+
+    // Form-level input validation retains Message variant with decision_status = None.
+    let form_err = apply_commit_op(&engine, &mut draft, &BTreeMap::new()).unwrap_err();
+    assert!(form_err.engine_error().is_none());
+    assert_eq!(form_err.decision_status(), None);
+    assert_eq!(form_err, "Missing op");
+
+    // UI notice renders structured DecisionStatus badge directly when provided.
+    let mut banner = String::new();
+    crate::ui::notice_with_status(
+        &mut banner,
+        "Not recorded: custom text",
+        true,
+        Some(DecisionStatus::NeedsRuling),
+    );
+    assert!(banner.contains(r#"<span class="decision NeedsRuling">Needs ruling</span>"#));
+}

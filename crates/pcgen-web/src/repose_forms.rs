@@ -1,7 +1,7 @@
 //! Shared Repose single-check declaration for actual native consumers.
 use super::{
     form_spec::{FieldDef as F, FormCtx},
-    forms::value,
+    forms::{value, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -65,15 +65,15 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "repose_declare" => engine.declare_repose_check(
+        "repose_declare" => Ok(engine.declare_repose_check(
             d,
             value(f, "source")?,
             f.contains_key("actual_free_action"),
             f.contains_key("before_roll"),
-        ),
-        "repose_clear" => engine.clear_repose_check(d),
+        )?),
+        "repose_clear" => Ok(engine.clear_repose_check(d)?),
         _ => Err("Unknown Repose operation".into()),
     }
 }

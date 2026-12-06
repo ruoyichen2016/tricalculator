@@ -324,7 +324,7 @@ pub(super) fn render_air_section(
                 timed.render_list(out);
             }
             Err(error) => {
-                let _ = write!(out, "<p class=\"muted\">{}</p>", escape(&error));
+                let _ = write!(out, "<p class=\"muted\">{}</p>", escape(&error.to_string()));
             }
         }
         out.push_str("<p class=\"muted\">Air uses are independent of undead turning and Divine Metamagic. <a href=\"https://www.d20srd.org/srd/spellLists/clericDomains.htm#airDomain\">Air domain</a> · <a href=\"https://www.d20srd.org/srd/combat/specialAttacks.htm#turnOrRebukeUndead\">Turning rules</a></p>");
@@ -464,6 +464,7 @@ pub(super) fn render(
     view: &str,
     message: &str,
     is_error: bool,
+    decision_status: Option<pcgen_core::build::DecisionStatus>,
 ) -> String {
     let vis = SectionVisibility::from_view(view);
     let loaded = if id.is_empty() {
@@ -491,7 +492,7 @@ pub(super) fn render(
         "Track the scene, spend resources, and resolve what happens next.",
         &anchors,
     );
-    crate::ui::notice(&mut out, message, is_error);
+    crate::ui::notice_with_status(&mut out, message, is_error, decision_status);
     crate::ui::character_bar(
         &mut out,
         state,
@@ -567,11 +568,11 @@ pub(crate) async fn page(
         id,
         "The encounter desk",
         move || {
-            let (msg, is_err) = match &flash {
-                Some(fl) => (fl.message.as_str(), fl.is_error),
-                None => ("", false),
+            let (msg, is_err, status) = match &flash {
+                Some(fl) => (fl.message.as_str(), fl.is_error, fl.decision_status),
+                None => ("", false, None),
             };
-            render(&state, &q.id, &q.view, msg, is_err)
+            render(&state, &q.id, &q.view, msg, is_err, status)
         },
     )
     .await

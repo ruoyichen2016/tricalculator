@@ -1,7 +1,82 @@
 //! Shared form-parsing helpers and dynamic injury/dispel field renderers backed by [`super::form_spec`].
 
 use super::form_spec::FieldSpec;
+use pcgen_core::build::DecisionStatus;
+use pcgen_engine::EngineError;
 use std::collections::BTreeMap;
+use std::fmt;
+
+/// Structured error returned by Web form execution handlers, preserving typed
+/// [`EngineError`] variants and their [`DecisionStatus`] alongside ordinary
+/// HTTP form parsing/validation messages.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum FormError {
+    Engine(EngineError),
+    Message(String),
+}
+
+pub(crate) type FormResult<T> = Result<T, FormError>;
+
+impl FormError {
+    /// Extract the structured [`DecisionStatus`] when this failure originated from `pcgen-engine`.
+    pub(crate) fn decision_status(&self) -> Option<DecisionStatus> {
+        match self {
+            Self::Engine(err) => Some(err.decision_status()),
+            Self::Message(_) => None,
+        }
+    }
+
+    /// Borrow the underlying typed [`EngineError`], if present.
+    #[cfg(test)]
+    pub(crate) fn engine_error(&self) -> Option<&EngineError> {
+        match self {
+            Self::Engine(err) => Some(err),
+            Self::Message(_) => None,
+        }
+    }
+}
+
+impl fmt::Display for FormError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Engine(err) => err.fmt(f),
+            Self::Message(msg) => f.write_str(msg),
+        }
+    }
+}
+
+impl From<EngineError> for FormError {
+    fn from(err: EngineError) -> Self {
+        Self::Engine(err)
+    }
+}
+
+impl From<String> for FormError {
+    fn from(msg: String) -> Self {
+        Self::Message(msg)
+    }
+}
+
+impl From<&str> for FormError {
+    fn from(msg: &str) -> Self {
+        Self::Message(msg.to_owned())
+    }
+}
+
+impl PartialEq<&str> for FormError {
+    fn eq(&self, other: &&str) -> bool {
+        match self {
+            Self::Message(msg) => msg == other,
+            Self::Engine(err) => err.to_string() == *other,
+        }
+    }
+}
+
+impl PartialEq<String> for FormError {
+    fn eq(&self, other: &String) -> bool {
+        self == &other.as_str()
+    }
+}
 
 pub(super) fn activation_injury_inputs(
     out: &mut String,

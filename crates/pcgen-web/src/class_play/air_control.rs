@@ -1,7 +1,7 @@
 //! Air domain turning/rebuking and Incantatrix spell-control operation handlers.
 
 use super::ops::parse_enum;
-use crate::forms::{number, value};
+use crate::forms::{number, value, FormResult};
 use pcgen_core::class_play::{
     AirRequest, AirTarget, ControlEvent, ControlMode, ControlledSpell, SpellController,
 };
@@ -150,25 +150,25 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match op {
         AirControlOp::Air => {
             let request = parse_air_request(f)?;
-            engine.air_attempt(d, &request)
+            Ok(engine.air_attempt(d, &request)?)
         }
-        AirControlOp::AirManage => engine.air_manage(
+        AirControlOp::AirManage => Ok(engine.air_manage(
             d,
             value(f, "operation")?,
             value(f, "target")?,
             number(f, "rounds")?,
-        ),
+        )?),
         AirControlOp::Register => {
             let (effect_id, spell) = parse_controlled_spell(f)?;
-            engine.register_spell_effect(d, &effect_id, spell)
+            Ok(engine.register_spell_effect(d, &effect_id, spell)?)
         }
         AirControlOp::Control => {
             let event = parse_control_event(f)?;
-            engine.spell_control(d, value(f, "effect")?, &event)
+            Ok(engine.spell_control(d, value(f, "effect")?, &event)?)
         }
     }
 }

@@ -4,7 +4,7 @@
 use super::super::form_spec::{
     FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption, StatusList, TableSpec,
 };
-use super::super::forms::{number, value};
+use super::super::forms::{number, value, FormResult};
 use super::serde_form::{
     append_tapestry_targets, checkbox, deserialize_form, from_str, opt_from_str, parse_enum,
     parse_targets, roll,
@@ -359,7 +359,7 @@ fn render_class_resources(ui: &mut FormCtx, d: &CharacterDraft, engine: &Engine)
                         );
                     }
                 }
-                Err(e) => ui.err(e),
+                Err(e) => ui.err(e.to_string()),
             }
             match engine.class_feature_values(d) {
                 Ok(features) => {
@@ -382,7 +382,7 @@ fn render_class_resources(ui: &mut FormCtx, d: &CharacterDraft, engine: &Engine)
                         });
                     }
                 }
-                Err(e) => ui.err(e),
+                Err(e) => ui.err(&e),
             }
             ui.form_defs(
                 "refresh",
@@ -892,7 +892,7 @@ fn execute_cast_record(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let request = parse_cast_request(f)?;
     validate_cast_delivery_exclusivity(f)?;
     if let Some(mode) = f.get("illumination_mode").filter(|value| !value.is_empty()) {
@@ -910,18 +910,18 @@ fn execute_cast_record(
             return Err("Choose one delivery: direct illumination object touch or familiar/companion/mount delivery; the direct object operation is not a completed foe attack".into());
         }
         return match mode.as_str() {
-            "establish" => engine.cast_native_illumination(
+            "establish" => Ok(engine.cast_native_illumination(
                 d,
                 &request,
                 value(f, "illumination_anchor")?,
                 value(f, "illumination_source")?,
-            ),
-            "dispel" => engine.cast_light_to_dispel(
+            )?),
+            "dispel" => Ok(engine.cast_light_to_dispel(
                 d,
                 &request,
                 value(f, "opposing_illumination")?,
                 value(f, "illumination_source")?,
-            ),
+            )?),
             _ => Err("Invalid illumination use".into()),
         };
     }
@@ -936,12 +936,12 @@ fn execute_cast_record(
         {
             return Err("Familiar touch designation uses its own casting path; simultaneous sharing and completed foe-attack classification are not implemented for this path".into());
         }
-        return engine.cast_familiar_touch_spell(
+        return Ok(engine.cast_familiar_touch_spell(
             d,
             &request,
             familiar.trim(),
             f.contains_key("familiar_touch_contact"),
-        );
+        )?);
     }
     execute_cast_shared_or_ordinary(engine, d, f, &request)
 }
@@ -951,7 +951,7 @@ fn execute_cast_shared_or_ordinary(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
     request: &CastRequest,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     if let Some(mode) = f.get("familiar_spell").filter(|value| !value.is_empty()) {
         if f.contains_key("invisibility_attack") {
             return Err("Familiar sharing is a self/companion delivery path; do not classify it as a completed foe-targeting spell".into());
@@ -968,7 +968,7 @@ fn execute_cast_shared_or_ordinary(
             );
         }
         let mode = parse_enum(f, "familiar_spell", "Invalid familiar spell mode")?;
-        engine.cast_familiar_spell(d, request, mode, animal.is_some(), mount.is_some())
+        Ok(engine.cast_familiar_spell(d, request, mode, animal.is_some(), mount.is_some())?)
     } else if let Some(mode) = f.get("mount_spell").filter(|value| !value.is_empty()) {
         if f.contains_key("invisibility_attack") {
             return Err("Mount sharing is a separate delivery path; do not classify its casting as a completed foe-targeting spell".into());
@@ -977,10 +977,10 @@ fn execute_cast_shared_or_ordinary(
             if mode != "share_self" || companion_mode != "share_self" {
                 return Err("Simultaneous native sharing requires Share Self for both recipients; Personal Instead selects one recipient".into());
             }
-            return engine.cast_companion_and_mount_spell(d, request);
+            return Ok(engine.cast_companion_and_mount_spell(d, request)?);
         }
         let mode = parse_enum(f, "mount_spell", "Invalid mount spell mode")?;
-        engine.cast_paladin_mount_spell(d, request, mode)
+        Ok(engine.cast_paladin_mount_spell(d, request, mode)?)
     } else if f
         .get("companion_spell")
         .is_some_and(|value| !value.is_empty())
@@ -989,7 +989,7 @@ fn execute_cast_shared_or_ordinary(
             return Err("Companion sharing is a separate delivery path; do not classify its casting as a completed foe-targeting spell".into());
         }
         let mode = parse_enum(f, "companion_spell", "Invalid companion spell mode")?;
-        engine.cast_companion_spell(d, request, mode)
+        Ok(engine.cast_companion_spell(d, request, mode)?)
     } else if let Some(origin) = f
         .get("cleric_prepared_origin")
         .filter(|value| !value.is_empty())
@@ -999,7 +999,12 @@ fn execute_cast_shared_or_ordinary(
             "domain" => true,
             _ => return Err("Choose ordinary or domain prepared origin".into()),
         };
-        engine.cast_cleric_prepared_origin(d, request, domain, value(f, "cleric_prepared_source")?)
+        Ok(engine.cast_cleric_prepared_origin(
+            d,
+            request,
+            domain,
+            value(f, "cleric_prepared_source")?,
+        )?)
     } else if let Some(sacrifice) = f
         .get("domain_sacrifice")
         .filter(|name| !name.trim().is_empty())
@@ -1018,28 +1023,28 @@ fn execute_cast_shared_or_ordinary(
             _ => return Err("Invalid Sudden conversion timing ruling".into()),
         };
         if d.class_play.divine.spontaneous_domain_casting.is_some() {
-            engine.cast_spontaneous_domain_with_sudden_timing(
+            Ok(engine.cast_spontaneous_domain_with_sudden_timing(
                 d,
                 request,
                 sacrifice,
                 value(f, "domain_conversion_source")?,
                 timing,
-            )
+            )?)
         } else {
-            engine.cast_spontaneous_cleric_with_sudden_timing(
+            Ok(engine.cast_spontaneous_cleric_with_sudden_timing(
                 d,
                 request,
                 sacrifice,
                 value(f, "domain_conversion_source")?,
                 timing,
-            )
+            )?)
         }
     } else {
-        engine.cast_and_record_with_invisibility_attack(
+        Ok(engine.cast_and_record_with_invisibility_attack(
             d,
             request,
             f.contains_key("invisibility_attack"),
-        )
+        )?)
     }
 }
 
@@ -1047,7 +1052,7 @@ fn execute_class_ability(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let form: ClassAbilityForm = deserialize_form(f)?;
     let (request, victim, possessor) = match form {
         ClassAbilityForm::Wings {
@@ -1112,14 +1117,14 @@ fn execute_class_ability(
             String::new(),
         ),
     };
-    engine.use_class_ability(d, &request, &victim, &possessor)
+    Ok(engine.use_class_ability(d, &request, &victim, &possessor)?)
 }
 
 fn execute_metamagic_use(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let rule = |s: &str| {
         SpellRule::deserialize(s.into_deserializer())
             .map_err(|_: de::value::Error| "Unknown metamagic".to_string())
@@ -1129,7 +1134,7 @@ fn execute_metamagic_use(
         .filter_map(|s| s.strip_prefix("existing_"))
         .map(rule)
         .collect::<Result<Vec<_>, _>>()?;
-    engine.use_metamagic_feature(
+    Ok(engine.use_metamagic_feature(
         d,
         &MetamagicRequest {
             mode: parse_enum(f, "mode", "Unknown ability")?,
@@ -1148,7 +1153,7 @@ fn execute_metamagic_use(
             readied_action: f.contains_key("readied"),
             ongoing_effect: f.contains_key("ongoing"),
         },
-    )
+    )?)
 }
 
 pub(super) fn execute(
@@ -1156,25 +1161,25 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use CastingTapestryOp as Op;
     match op {
         Op::DismissNativeIllumination => {
             let req: DismissIlluminationForm = deserialize_form(f)?;
-            engine.dismiss_native_illumination(d, &req.casting, &req.source)
+            Ok(engine.dismiss_native_illumination(d, &req.casting, &req.source)?)
         }
         Op::CastRecord => execute_cast_record(engine, d, f),
         Op::Refresh => {
             let req: RefreshForm = deserialize_form(f)?;
-            engine.refresh_class_resources(d, &req.period)
+            Ok(engine.refresh_class_resources(d, &req.period)?)
         }
         Op::AdvanceClass => {
             let req: AdvanceClassForm = deserialize_form(f)?;
-            engine.advance_class_time(d, req.seconds)
+            Ok(engine.advance_class_time(d, req.seconds)?)
         }
         Op::Ability => execute_class_ability(engine, d, f),
         Op::MetamagicUse => execute_metamagic_use(engine, d, f),
-        Op::StoreWeaving => engine.store_weaving(
+        Op::StoreWeaving => Ok(engine.store_weaving(
             d,
             &CastRequest {
                 spellguard_touch: f.contains_key("spellguard_touch"),
@@ -1191,7 +1196,7 @@ pub(super) fn execute(
                 tapestry_targets: Some(parse_targets(f, "")?),
                 ..Default::default()
             },
-        ),
+        )?),
         Op::ReleaseWeaving => {
             let n = d
                 .class_play
@@ -1205,35 +1210,37 @@ pub(super) fn execute(
             let targets = (0..n)
                 .map(|i| parse_targets(f, &format!("s{i}_")))
                 .collect::<Result<Vec<_>, _>>()?;
-            engine.release_weaving(d, &targets)
+            Ok(engine.release_weaving(d, &targets)?)
         }
-        Op::CastDeafnessRoll => engine.queue_cast_deafness_roll(d, number(f, "die")?),
-        Op::CastArcaneFailureRoll => engine.queue_cast_arcane_failure_roll(d, number(f, "die")?),
+        Op::CastDeafnessRoll => Ok(engine.queue_cast_deafness_roll(d, number(f, "die")?)?),
+        Op::CastArcaneFailureRoll => {
+            Ok(engine.queue_cast_arcane_failure_roll(d, number(f, "die")?)?)
+        }
         Op::GrappledCastingCheck => {
             let req: GrappledCastingForm = deserialize_form(f)?;
-            engine.queue_grappled_casting_check_with_repose(
+            Ok(engine.queue_grappled_casting_check_with_repose(
                 d,
                 req.die,
                 req.components_in_hand,
                 req.spend_repose_focus,
-            )
+            )?)
         }
-        Op::OrdinaryReading => engine.record_ordinary_reading(
+        Op::OrdinaryReading => Ok(engine.record_ordinary_reading(
             d,
             value(f, "event")?,
             value(f, "document")?,
             value(f, "language")?,
             value(f, "source")?,
             f.contains_key("actual_reading"),
-        ),
-        Op::ScrollCreatorDecipher => engine.decipher_scroll_with_creator(
+        )?),
+        Op::ScrollCreatorDecipher => Ok(engine.decipher_scroll_with_creator(
             d,
             value(f, "scroll_id")?,
             value(f, "creator")?,
             value(f, "source")?,
             f.contains_key("actual_creator"),
-        ),
-        Op::ScrollSpellcraftDecipher => engine.decipher_registered_scroll_check(
+        )?),
+        Op::ScrollSpellcraftDecipher => Ok(engine.decipher_registered_scroll_check(
             d,
             pcgen_engine::magic_domain::ScrollDecipherCheck {
                 id: value(f, "scroll_id")?,
@@ -1251,10 +1258,10 @@ pub(super) fn execute(
                 source: value(f, "source")?,
                 actual: f.contains_key("actual_reading"),
             },
-        ),
+        )?),
         Op::MagicDomainScrollRegister => {
             let req: MagicDomainScrollRegisterForm = deserialize_form(f)?;
-            engine.register_magic_domain_scroll(
+            Ok(engine.register_magic_domain_scroll(
                 d,
                 pcgen_engine::magic_domain::MagicDomainScrollRegistration {
                     id: &req.scroll_id,
@@ -1264,7 +1271,7 @@ pub(super) fn execute(
                     source: &req.source,
                     actual: req.actual_scroll,
                 },
-            )
+            )?)
         }
     }
 }

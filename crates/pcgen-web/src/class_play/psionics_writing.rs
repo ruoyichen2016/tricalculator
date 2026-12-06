@@ -1,7 +1,7 @@
 //! Psionics (Magic Mantle UMD, Ardent, Divine Mind) and Wu Jen spellbook writing commit handlers.
 
 use super::ops::opt_scalar;
-use crate::forms::{number, value};
+use crate::forms::{number, value, FormResult};
 use pcgen_engine::{CharacterDraft, Engine};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -28,7 +28,7 @@ pub(super) fn execute(
     engine: &Engine,
     character: &mut CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<Vec<String>, String> {
+) -> FormResult<Vec<String>> {
     use PsionicsWritingOp as Op;
     match op {
         Op::MagicMantleUmdReconcile => {

@@ -1,6 +1,6 @@
 //! Sourced ammunition quantities; external throw records are not native attacks.
 use super::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec};
-use super::forms::value;
+use super::forms::{value, FormResult};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
@@ -210,9 +210,9 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "five_foot_step" => engine.five_foot_step(
+        "five_foot_step" => Ok(engine.five_foot_step(
             d,
             &pcgen_core::movement::FiveFootStepRequest {
                 event: value(f, "event")?.into(),
@@ -223,8 +223,8 @@ pub(super) fn execute(
                 destination_clear: f.contains_key("clear"),
                 source: value(f, "source")?.into(),
             },
-        ),
-        "attack_ward_record" => engine.record_external_attack_ward(
+        )?),
+        "attack_ward_record" => Ok(engine.record_external_attack_ward(
             d,
             pcgen_engine::attack_wards::ExternalAttackWardRequest {
                 id: value(f, "ward")?,
@@ -237,15 +237,15 @@ pub(super) fn execute(
                 source: value(f, "source")?,
                 actual_effect: f.contains_key("actual"),
             },
-        ),
+        )?),
         "attack_ward_end" => {
-            engine.end_external_attack_ward(d, value(f, "ward")?, value(f, "source")?)
+            Ok(engine.end_external_attack_ward(d, value(f, "ward")?, value(f, "source")?)?)
         }
-        "flurry_of_throws" => engine.flurry_of_throws(
+        "flurry_of_throws" => Ok(engine.flurry_of_throws(
             d,
             &serde_json::from_str::<pcgen_core::ambush::FlurryThrowsRequest>(value(f, "request")?)
                 .map_err(|error| format!("Invalid Flurry of Throws request: {error}"))?,
-        ),
+        )?),
         "shuriken_attack" => {
             let number = |key: &str| -> Result<u32, String> {
                 value(f, key)?.parse().map_err(|_| format!("Invalid {key}"))
@@ -257,7 +257,7 @@ pub(super) fn execute(
                     .transpose()
             };
             let target = value(f, "target")?.to_string();
-            engine.throw_shuriken(
+            Ok(engine.throw_shuriken(
                 d,
                 &pcgen_core::ambush::ShurikenAttack {
                     stock: value(f, "stock")?.into(),
@@ -306,9 +306,9 @@ pub(super) fn execute(
                     opportunities_resolved: f.contains_key("opportunities"),
                     source: value(f, "source")?.into(),
                 },
-            )
+            )?)
         }
-        "shuriken_stock" => engine.register_shuriken_stock(
+        "shuriken_stock" => Ok(engine.register_shuriken_stock(
             d,
             value(f, "stock")?,
             value(f, "equipment")?,
@@ -316,7 +316,7 @@ pub(super) fn execute(
                 .parse()
                 .map_err(|_| "Invalid projectile quantity")?,
             value(f, "source")?,
-        ),
+        )?),
         "shuriken_external_throw" => {
             let hit = f.contains_key("hit");
             let loss_die = f
@@ -324,7 +324,7 @@ pub(super) fn execute(
                 .filter(|text| !text.trim().is_empty())
                 .map(|text| text.parse::<u32>().map_err(|_| "Invalid miss loss d100"))
                 .transpose()?;
-            engine.record_external_shuriken_throw(
+            Ok(engine.record_external_shuriken_throw(
                 d,
                 value(f, "stock")?,
                 pcgen_core::ambush::ShurikenUse {
@@ -338,16 +338,16 @@ pub(super) fn execute(
                     source: value(f, "source")?.into(),
                 },
                 f.contains_key("resolved"),
-            )
+            )?)
         }
-        "shuriken_recover" => engine.recover_shuriken_miss(
+        "shuriken_recover" => Ok(engine.recover_shuriken_miss(
             d,
             value(f, "stock")?,
             value(f, "event")?,
             f.contains_key("reachable"),
             f.contains_key("opportunities"),
             value(f, "source")?,
-        ),
+        )?),
         _ => Err("Unknown shuriken ammunition operation".into()),
     }
 }

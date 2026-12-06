@@ -1,7 +1,7 @@
 //! Source-specific Dragon #344 sensory ambush declarations and outcomes.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{number, value},
+    forms::{number, value, FormResult},
 };
 use pcgen_core::{ambush::AmbushPrecisionPool, sensory_ambush::DazzlingIllumination};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -151,13 +151,13 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let pool = || -> Result<AmbushPrecisionPool, String> {
         serde_json::from_value(serde_json::Value::String(value(f, "precision")?.into()))
             .map_err(|_| "Invalid ambush precision pool".into())
     };
     match value(f, "op")? {
-        "dazzling_strike_queue" => engine.queue_dazzling_strike_attack(
+        "dazzling_strike_queue" => Ok(engine.queue_dazzling_strike_attack(
             d,
             pcgen_engine::sensory_ambush::DazzlingStrikeRequest {
                 target: value(f, "target")?,
@@ -172,8 +172,8 @@ pub(super) fn execute(
                 source_text: value(f, "source")?,
                 declared_before_attack_roll: f.contains_key("declared_before_attack_roll"),
             },
-        ),
-        "ring_the_ear_queue" => engine.queue_ring_the_ear_attack(
+        )?),
+        "ring_the_ear_queue" => Ok(engine.queue_ring_the_ear_attack(
             d,
             pcgen_engine::sensory_ambush::RingTheEarRequest {
                 target: value(f, "target")?,
@@ -184,9 +184,9 @@ pub(super) fn execute(
                 source_text: value(f, "source")?,
                 declared_before_attack_roll: f.contains_key("declared_before_attack_roll"),
             },
-        ),
-        "dazzling_strike_clear" => engine.clear_dazzling_strike_attack(d),
-        "ring_the_ear_clear" => engine.clear_ring_the_ear_attack(d),
+        )?),
+        "dazzling_strike_clear" => Ok(engine.clear_dazzling_strike_attack(d)?),
+        "ring_the_ear_clear" => Ok(engine.clear_ring_the_ear_attack(d)?),
         _ => Err("Unknown Dragon 344 sensory ambush action".into()),
     }
 }

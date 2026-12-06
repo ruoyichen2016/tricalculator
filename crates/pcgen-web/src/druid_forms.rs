@@ -3,7 +3,7 @@ use super::{
     form_spec::{
         FieldBuilder, FieldDef as F, FormCtx, FormSpec, StatusList, SubmitSpec, ABILITIES,
     },
-    forms::{number, value},
+    forms::{number, value, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -464,7 +464,7 @@ pub(super) fn configure_base(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<CharacterDraft, String> {
+) -> FormResult<CharacterDraft> {
     let mut scores = BTreeMap::new();
     for score in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
         scores.insert(
@@ -508,7 +508,7 @@ pub(super) fn configure_base(
             return Err("Duplicate base skill rank".into());
         }
     }
-    e.configure_companion_base_profile(
+    Ok(e.configure_companion_base_profile(
         d,
         pcgen_core::druid::CompanionBaseProfile {
             armor_class: f
@@ -556,7 +556,7 @@ pub(super) fn configure_base(
                 .map(|value| value.parse().map_err(|_| "Invalid bonus d8 roll"))
                 .collect::<Result<Vec<_>, _>>()?,
         },
-    )
+    )?)
 }
 
 fn execute_wild_shape_attacks(
@@ -710,27 +710,29 @@ pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "ascetic_mage_empower" => e.empower_ascetic_mage(d, value(f, "track")?, value(f, "spell")?),
-        "wild_shape_forced_return" => e.record_wild_shape_forced_return(
+        "ascetic_mage_empower" => {
+            Ok(e.empower_ascetic_mage(d, value(f, "track")?, value(f, "spell")?)?)
+        }
+        "wild_shape_forced_return" => Ok(e.record_wild_shape_forced_return(
             d,
             value(f, "source")?,
             f.contains_key("natural_space_clear"),
-        ),
+        )?),
         "companion_shared_end" => {
-            e.record_shared_delivery_ended(d, value(f, "casting")?, value(f, "source")?)
+            Ok(e.record_shared_delivery_ended(d, value(f, "casting")?, value(f, "source")?)?)
         }
-        "druid_fall" => e.record_druid_fall(
+        "druid_fall" => Ok(e.record_druid_fall(
             d,
             serde_json::from_value(serde_json::Value::String(value(f, "reason")?.into()))
                 .map_err(|_| "Invalid Druid loss reason")?,
             value(f, "note")?,
-        ),
+        )?),
         "druid_atonement" => {
-            e.record_druid_atonement(d, value(f, "note")?, f.contains_key("completed"))
+            Ok(e.record_druid_atonement(d, value(f, "note")?, f.contains_key("completed"))?)
         }
-        "druid_equipment_use" => e.record_druid_equipment_use(
+        "druid_equipment_use" => Ok(e.record_druid_equipment_use(
             d,
             value(f, "druid_item")?,
             pcgen_core::druid::DruidEquipmentUse {
@@ -745,18 +747,18 @@ pub(super) fn execute(
                 .map_err(|_| "Choose the actual material")?,
                 in_use: f.contains_key("druid_item_in_use"),
             },
-        ),
+        )?),
         "druid_equipment_violation" => {
-            e.record_druid_prohibited_equipment(d, f.contains_key("prohibited_worn"))
+            Ok(e.record_druid_prohibited_equipment(d, f.contains_key("prohibited_worn"))?)
         }
-        "animal_companion_synchronize" => e.synchronize_animal_companion(d),
-        "animal_companion_enchantment_save" => e.companion_enchantment_save(
+        "animal_companion_synchronize" => Ok(e.synchronize_animal_companion(d)?),
+        "animal_companion_enchantment_save" => Ok(e.companion_enchantment_save(
             d,
             value(f, "companion_target")?,
             value(f, "dc")?.parse().map_err(|_| "Invalid save DC")?,
             number(f, "roll")?,
-        ),
-        "animal_companion_handle" => e.handle_animal_companion(
+        )?),
+        "animal_companion_handle" => Ok(e.handle_animal_companion(
             d,
             pcgen_engine::animal_companion::HandleAnimalCompanionRequest {
                 trick: serde_json::from_value(serde_json::Value::String(value(f, "trick")?.into()))
@@ -768,10 +770,10 @@ pub(super) fn execute(
                 physically_capable: f.contains_key("capable"),
                 injured: f.contains_key("injured"),
             },
-        ),
-        "animal_companion_ceremony_interrupt" => e.interrupt_companion_ceremony(d),
-        "thousand_faces_end" => e.end_thousand_faces(d),
-        "thousand_faces_change" => e.change_thousand_faces(
+        )?),
+        "animal_companion_ceremony_interrupt" => Ok(e.interrupt_companion_ceremony(d)?),
+        "thousand_faces_end" => Ok(e.end_thousand_faces(d)?),
+        "thousand_faces_change" => Ok(e.change_thousand_faces(
             d,
             pcgen_core::druid::ThousandFacesAppearance {
                 description: value(f, "appearance")?.trim().into(),
@@ -781,10 +783,10 @@ pub(super) fn execute(
                 same_body_type: f.contains_key("same_body_type"),
                 used_as_disguise: f.contains_key("disguise"),
             },
-        ),
-        "wild_shape_attacks" => execute_wild_shape_attacks(e, d, f),
-        "wild_shape_end" => e.end_wild_shape(d),
-        "wild_shape_start" => execute_wild_shape_start(e, d, f),
+        )?),
+        "wild_shape_attacks" => Ok(execute_wild_shape_attacks(e, d, f)?),
+        "wild_shape_end" => Ok(e.end_wild_shape(d)?),
+        "wild_shape_start" => Ok(execute_wild_shape_start(e, d, f)?),
         _ => Err("Unknown Druid action".into()),
     }
 }

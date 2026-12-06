@@ -1,6 +1,6 @@
 //! Native object registration and one standard-action sunder attack.
 use super::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec};
-use super::forms::{number, value};
+use super::forms::{number, value, FormResult};
 use pcgen_core::sunder::*;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -230,13 +230,13 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
         "sunder_register" => {
             let kind: SunderObjectKind =
                 serde_json::from_value(serde_json::Value::String(value(f, "kind")?.into()))
                     .map_err(|_| "Invalid object kind")?;
-            engine.register_sunder_object(
+            Ok(engine.register_sunder_object(
                 d,
                 value(f, "object")?,
                 SunderObject {
@@ -264,11 +264,13 @@ pub(super) fn execute(
                     },
                     source: value(f, "source")?.into(),
                 },
-            )
+            )?)
         }
-        "sunder_defending_weapon" => {
-            engine.update_sunder_defending_weapon(d, value(f, "object")?, defending_weapon(f)?)
-        }
+        "sunder_defending_weapon" => Ok(engine.update_sunder_defending_weapon(
+            d,
+            value(f, "object")?,
+            defending_weapon(f)?,
+        )?),
         "sunder_attack" => {
             let optional = |key: &str| -> Result<Option<u32>, String> {
                 f.get(key)
@@ -331,7 +333,7 @@ pub(super) fn execute(
                     })
                 })
                 .transpose()?;
-            engine.resolve_native_sunder(
+            Ok(engine.resolve_native_sunder(
                 d,
                 &NativeSunderRequest {
                     event: value(f, "event")?.into(),
@@ -350,7 +352,7 @@ pub(super) fn execute(
                     destruction_focus,
                     hardness_order,
                 },
-            )
+            )?)
         }
         _ => Err("Unknown sunder action".into()),
     }

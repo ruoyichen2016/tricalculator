@@ -2,7 +2,7 @@
 //! Resilience), Draconic Auras / Adaptation / Voice / Feather Fall / Frightful Presence,
 //! Spider Climb, and Hexblade Dark Companion / Cursed Blow / Hamper Magic / Eldritch Erosion forms.
 
-use super::super::forms::{activation_injuries, number, value};
+use super::super::forms::{activation_injuries, number, value, FormResult};
 use super::serde_form::{
     checkbox, deserialize_form, from_str, opt_from_str, opt_nonempty, opt_parse_enum, opt_scalar,
     opt_str, parse_enum, scalar,
@@ -137,7 +137,7 @@ fn execute_blast_or_ray(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let optional = |key: &str| opt_scalar::<u32>(f, key, &format!("Invalid {key}"));
     let damage_roll = opt_scalar::<i64>(f, "blast_damage", "Invalid blast damage")?;
     let defense = pcgen_core::class_play::DefenseRequest {
@@ -179,21 +179,26 @@ fn execute_blast_or_ray(
     if single_ray {
         let nonvisual = ray.concealment;
         if let Some(visual) = optional("ray_visual_chance")? {
-            engine.deliver_single_ray_with_concealment_components(d, &ray.into(), visual, nonvisual)
+            Ok(engine.deliver_single_ray_with_concealment_components(
+                d,
+                &ray.into(),
+                visual,
+                nonvisual,
+            )?)
         } else {
-            engine.deliver_single_ray_with_concealment_kind(
+            Ok(engine.deliver_single_ray_with_concealment_kind(
                 d,
                 &ray.into(),
                 f.contains_key("ray_visual_concealment"),
-            )
+            )?)
         }
     } else {
-        engine.deliver_eldritch_blast_with_concealment_components(
+        Ok(engine.deliver_eldritch_blast_with_concealment_components(
             d,
             &ray,
             optional("blast_visual_chance")?.unwrap_or(0),
             ray.concealment,
-        )
+        )?)
     }
 }
 
@@ -202,7 +207,7 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use WarlockDraconicOp as Op;
     match op {
         Op::WarlockSuppression
@@ -270,19 +275,19 @@ fn execute_warlock(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use WarlockDraconicOp as Op;
     match op {
         Op::WarlockSuppression => {
-            engine.record_warlock_supernatural_suppression(d, f.contains_key("suppressed"))
+            Ok(engine.record_warlock_supernatural_suppression(d, f.contains_key("suppressed"))?)
         }
         Op::WarlockInvocationSuppression => {
-            engine.record_warlock_invocation_suppression(d, f.contains_key("suppressed"))
+            Ok(engine.record_warlock_invocation_suppression(d, f.contains_key("suppressed"))?)
         }
         Op::WarlockLuckSaveSync => {
-            engine.synchronize_warlock_luck_saves(d, f.contains_key("exclude_invocation"))
+            Ok(engine.synchronize_warlock_luck_saves(d, f.contains_key("exclude_invocation"))?)
         }
-        Op::WarlockInvocationVision => engine.warlock_invocation_vision(
+        Op::WarlockInvocationVision => Ok(engine.warlock_invocation_vision(
             d,
             &pcgen_core::warlock::InvocationVisionRequest {
                 target: value(f, "target")?.into(),
@@ -291,74 +296,74 @@ fn execute_warlock(
                 magical_darkness: f.contains_key("magical_darkness"),
                 invisible: f.contains_key("invisible"),
             },
-        ),
-        Op::WarlockVoidsenseLocation => engine.warlock_voidsense_location(
+        )?),
+        Op::WarlockVoidsenseLocation => Ok(engine.warlock_voidsense_location(
             d,
             value(f, "target")?,
             f.contains_key("nonvisual_conditions_allow"),
-        ),
-        Op::WarlockFellFlightProfile => engine.warlock_fell_flight_profile(d),
+        )?),
+        Op::WarlockFellFlightProfile => Ok(engine.warlock_fell_flight_profile(d)?),
         Op::WarlockBlastDeliver => execute_blast_or_ray(false, engine, d, f),
         Op::SingleRayDeliver => execute_blast_or_ray(true, engine, d, f),
-        Op::WarlockBlastDismiss => engine.dismiss_warlock_blast_effect(
+        Op::WarlockBlastDismiss => Ok(engine.dismiss_warlock_blast_effect(
             d,
             value(f, "blast_casting")?,
             f.contains_key("standard_available"),
             f.contains_key("gesture_available"),
-        ),
+        )?),
         Op::WarlockSpiderwalkProfile => {
-            engine.warlock_spiderwalk_profile(d, f.contains_key("hands_free"))
+            Ok(engine.warlock_spiderwalk_profile(d, f.contains_key("hands_free"))?)
         }
-        Op::WarlockWalkUnseenAttack => engine.record_walk_unseen_hostile_action(
+        Op::WarlockWalkUnseenAttack => Ok(engine.record_walk_unseen_hostile_action(
             d,
             value(f, "source")?,
             f.contains_key("direct_attack_or_foe_spell"),
-        ),
-        Op::WarlockSkillInvocationDismiss => engine.dismiss_warlock_skill_invocation(
+        )?),
+        Op::WarlockSkillInvocationDismiss => Ok(engine.dismiss_warlock_skill_invocation(
             d,
             value(f, "invocation")?,
             f.contains_key("standard_available"),
-        ),
-        Op::WarlockResilienceStart => engine.activate_warlock_resilience(d),
+        )?),
+        Op::WarlockResilienceStart => Ok(engine.activate_warlock_resilience(d)?),
         Op::WarlockResilienceTurn => {
-            engine.resolve_warlock_resilience_turn(d, number(f, "eligible_wounds")?)
+            Ok(engine.resolve_warlock_resilience_turn(d, number(f, "eligible_wounds")?)?)
         }
         Op::BrimstoneBurning => {
             let req: BrimstoneBurningForm = deserialize_form(f)?;
-            engine.resolve_brimstone_burning(
+            Ok(engine.resolve_brimstone_burning(
                 d,
                 &req.target,
                 [req.burn_die_one, req.burn_die_two],
                 req.burn_massive,
-            )
+            )?)
         }
-        Op::BrimstoneExtinguish => engine.extinguish_actor_brimstone(
+        Op::BrimstoneExtinguish => Ok(engine.extinguish_actor_brimstone(
             d,
             value(f, "target")?,
             f.contains_key("full_round_available"),
-        ),
-        Op::BrimstoneSuppression => engine.record_brimstone_suppression(
+        )?),
+        Op::BrimstoneSuppression => Ok(engine.record_brimstone_suppression(
             d,
             value(f, "burn_casting")?,
             f.contains_key("suppressed"),
-        ),
-        Op::VitriolicAcid => engine.resolve_vitriolic_acid(
+        )?),
+        Op::VitriolicAcid => Ok(engine.resolve_vitriolic_acid(
             d,
             value(f, "acid_casting")?,
             [number(f, "acid_die_one")?, number(f, "acid_die_two")?],
             None,
-        ),
-        Op::EntropicRangedSpell => engine.resolve_entropic_ranged_spell(
+        )?),
+        Op::EntropicRangedSpell => Ok(engine.resolve_entropic_ranged_spell(
             d,
             value(f, "incoming_casting")?,
             f.contains_key("requires_ranged_attack"),
             f.contains_key("otherwise_hit"),
             number(f, "ward_percentile")?,
-        ),
+        )?),
         Op::EntropicTrailSegment => {
-            engine.record_entropic_trail_segment(d, value(f, "trail_segment")?)
+            Ok(engine.record_entropic_trail_segment(d, value(f, "trail_segment")?)?)
         }
-        Op::EntropicScent => engine.entropic_scent_interaction(
+        Op::EntropicScent => Ok(engine.entropic_scent_interaction(
             d,
             if f.contains_key("scent_tracking") {
                 Some(value(f, "trail_segment")?)
@@ -366,7 +371,7 @@ fn execute_warlock(
                 None
             },
             f.contains_key("ordinary_scent_success"),
-        ),
+        )?),
         _ => Err("Unknown operation".into()),
     }
 }
@@ -375,7 +380,7 @@ fn execute_warlock_skill_invocation_start(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let optional = |key: &str| opt_scalar::<u32>(f, key, &format!("Invalid {key}"));
     let armor = pcgen_core::magic::ArmorContext {
         armor: parse_enum(f, "armor_weight", "Invalid armor weight")?,
@@ -403,7 +408,7 @@ fn execute_warlock_skill_invocation_start(
     let save = opt_parse_enum(f, "luck_save", "Invalid invocation save type")?;
     let blast_shape = opt_parse_enum(f, "blast_shape", "Invalid blast shape")?;
     let blast_essence = opt_parse_enum(f, "blast_essence", "Invalid blast essence")?;
-    engine.activate_warlock_skill_invocation(
+    Ok(engine.activate_warlock_skill_invocation(
         d,
         &pcgen_core::warlock::SkillInvocationActivation {
             name: value(f, "invocation")?.into(),
@@ -417,7 +422,7 @@ fn execute_warlock_skill_invocation_start(
             failure_die: optional("failure_die")?,
             injuries,
         },
-    )
+    )?)
 }
 
 fn execute_draconic_auras_and_adaptation(
@@ -425,31 +430,32 @@ fn execute_draconic_auras_and_adaptation(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use WarlockDraconicOp as Op;
     match op {
-        Op::DraconicAuraActivate => {
-            engine.activate_draconic_aura(d, parse_enum(f, "aura", "Invalid Draconic Aura")?)
-        }
-        Op::DraconicAuraDismiss => engine.dismiss_draconic_aura(d),
-        Op::DraconicAdaptationShare => engine.share_extraordinary_draconic_adaptation(
+        Op::DraconicAuraActivate => Ok(
+            engine.activate_draconic_aura(d, parse_enum(f, "aura", "Invalid Draconic Aura")?)?
+        ),
+        Op::DraconicAuraDismiss => Ok(engine.dismiss_draconic_aura(d)?),
+        Op::DraconicAdaptationShare => Ok(engine.share_extraordinary_draconic_adaptation(
             d,
             f.iter()
                 .filter(|(key, _)| key.starts_with("adaptation_recipient_"))
                 .map(|(_, target)| target.clone())
                 .collect(),
-        ),
-        Op::DraconicAdaptationRescind => engine.rescind_draconic_adaptation(d),
+        )?),
+        Op::DraconicAdaptationRescind => Ok(engine.rescind_draconic_adaptation(d)?),
         Op::DraconicAdaptationSuppress => {
-            engine.record_draconic_adaptation_magic_suppression(d, f.contains_key("suppressed"))
+            Ok(engine
+                .record_draconic_adaptation_magic_suppression(d, f.contains_key("suppressed"))?)
         }
-        Op::DraconicAdaptationSuppressionSource => engine
+        Op::DraconicAdaptationSuppressionSource => Ok(engine
             .record_draconic_adaptation_suppression_source(
                 d,
                 value(f, "suppression_target")?,
                 value(f, "suppression_source")?,
                 f.contains_key("source_present"),
-            ),
+            )?),
         Op::DraconicAdaptationActivate => {
             let defensive = opt_scalar(f, "defensive_die", "Invalid defensive Concentration d20")?;
             let mut injuries = activation_injuries(f, "adaptation_activation_injury_")?;
@@ -475,23 +481,23 @@ fn execute_draconic_auras_and_adaptation(
                 })
                 .transpose()?
                 .unwrap_or_default();
-            engine.activate_draconic_adaptation_with_context(
+            Ok(engine.activate_draconic_adaptation_with_context(
                 d,
                 defensive,
                 f.contains_key("threats_resolved"),
                 &injuries,
                 &recipients,
                 &environment,
-            )
+            )?)
         }
         Op::DraconicVigorTurn => {
-            engine.resolve_draconic_vigor_turn(d, number(f, "eligible_hit_point_loss")?)
+            Ok(engine.resolve_draconic_vigor_turn(d, number(f, "eligible_hit_point_loss")?)?)
         }
-        Op::DraconicEnergyShield => engine.resolve_draconic_energy_shield(
+        Op::DraconicEnergyShield => Ok(engine.resolve_draconic_energy_shield(
             d,
             value(f, "hit_id")?,
             parse_enum(f, "contact", "Invalid Energy Shield contact")?,
-        ),
+        )?),
         _ => Err("Unknown operation".into()),
     }
 }
@@ -501,19 +507,19 @@ fn execute_draconic_descent_and_presence(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use WarlockDraconicOp as Op;
     match op {
-        Op::FeatherDescentBegin => engine.begin_draconic_feather_descent(
+        Op::FeatherDescentBegin => Ok(engine.begin_draconic_feather_descent(
             d,
             value(f, "descent_casting")?,
             number(f, "descent_height")?,
-        ),
+        )?),
         Op::FeatherDescentAdvance => {
-            engine.advance_draconic_feather_descent(d, number(f, "descent_seconds")?)
+            Ok(engine.advance_draconic_feather_descent(d, number(f, "descent_seconds")?)?)
         }
         Op::FeatherDescentInterrupt => {
-            engine.interrupt_draconic_feather_descent(d, value(f, "descent_source")?)
+            Ok(engine.interrupt_draconic_feather_descent(d, value(f, "descent_source")?)?)
         }
         Op::DraconicFeatherFall => {
             let defensive = opt_scalar(
@@ -533,7 +539,7 @@ fn execute_draconic_descent_and_presence(
                 })
                 .transpose()?
                 .unwrap_or_default();
-            engine.activate_draconic_feather_fall(
+            Ok(engine.activate_draconic_feather_fall(
                 d,
                 pcgen_engine::dragon_adaptation::DraconicFeatherFallRequest {
                     free_fall_confirmed: f.contains_key("fall_free_fall"),
@@ -543,11 +549,11 @@ fn execute_draconic_descent_and_presence(
                     injuries: &injuries,
                     environment: &environment,
                 },
-            )
+            )?)
         }
         Op::ExternalFrightfulPresence => {
             let req: ExternalFrightfulPresenceForm = deserialize_form(f)?;
-            engine.resolve_external_frightful_presence(
+            Ok(engine.resolve_external_frightful_presence(
                 d,
                 &pcgen_core::fear::FrightfulPresenceRequest {
                     event: req.presence_event,
@@ -561,9 +567,9 @@ fn execute_draconic_descent_and_presence(
                     failed_condition: req.presence_condition,
                     duration_rounds: req.presence_rounds,
                 },
-            )
+            )?)
         }
-        Op::SpiderClimbTraverse => engine.traverse_spider_climb(
+        Op::SpiderClimbTraverse => Ok(engine.traverse_spider_climb(
             d,
             pcgen_engine::dragon_adaptation::SpiderClimbRequest {
                 source: parse_enum(f, "climb_source", "Invalid Spider Climb source")?,
@@ -573,7 +579,7 @@ fn execute_draconic_descent_and_presence(
                 running: false,
                 movement_interruptions_resolved: f.contains_key("movement_interruptions_resolved"),
             },
-        ),
+        )?),
         _ => Err("Unknown operation".into()),
     }
 }
@@ -583,7 +589,7 @@ fn execute_dragon_voice(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use WarlockDraconicOp as Op;
     match op {
         Op::DragonVoiceActivate => {
@@ -618,7 +624,7 @@ fn execute_dragon_voice(
                 .filter(|(key, _)| key.starts_with("voice_recipient_"))
                 .map(|(_, target)| target.clone())
                 .collect();
-            engine.activate_draconic_ventriloquism_with_sharing(
+            Ok(engine.activate_draconic_ventriloquism_with_sharing(
                 d,
                 pcgen_engine::dragon_voice::DraconicVentriloquismActivation {
                     x: scalar(f, "voice_x")?,
@@ -630,9 +636,9 @@ fn execute_dragon_voice(
                     environment: &environment,
                     recipients: Some(&recipients),
                 },
-            )
+            )?)
         }
-        Op::DragonVoiceEmit => engine.emit_draconic_ventriloquism(
+        Op::DragonVoiceEmit => Ok(engine.emit_draconic_ventriloquism(
             d,
             pcgen_engine::dragon_voice::DraconicVentriloquismEmission {
                 key: value(f, "projection_id")?,
@@ -646,48 +652,48 @@ fn execute_dragon_voice(
                     .collect(),
                 source: value(f, "voice_hearing_source")?,
             },
-        ),
-        Op::DragonVoiceDisbelief => engine.disbelieve_draconic_ventriloquism_with_warning(
+        )?),
+        Op::DragonVoiceDisbelief => Ok(engine.disbelieve_draconic_ventriloquism_with_warning(
             d,
             value(f, "projection_id")?,
             value(f, "voice_observer")?,
             number(f, "voice_save")?,
             f.contains_key("voice_interacted"),
             f.contains_key("voice_use_warning"),
-        ),
-        Op::DragonVoiceProof => engine.record_ventriloquism_proof(
+        )?),
+        Op::DragonVoiceProof => Ok(engine.record_ventriloquism_proof(
             d,
             value(f, "projection_id")?,
             value(f, "voice_proof_listener")?,
             value(f, "voice_proof_source")?,
             f.contains_key("voice_proof_confirmed"),
-        ),
-        Op::DragonVoiceWarning => engine.record_ventriloquism_warning(
+        )?),
+        Op::DragonVoiceWarning => Ok(engine.record_ventriloquism_warning(
             d,
             value(f, "projection_id")?,
             value(f, "voice_warning_from")?,
             value(f, "voice_warning_listener")?,
             value(f, "voice_warning_source")?,
             f.contains_key("voice_warning_communicated"),
-        ),
-        Op::DragonVoiceSuppress => engine.record_ventriloquism_suppression(
+        )?),
+        Op::DragonVoiceSuppress => Ok(engine.record_ventriloquism_suppression(
             d,
             value(f, "projection_id")?,
             value(f, "voice_suppression_source")?,
             f.contains_key("voice_suppression_present"),
-        ),
+        )?),
         Op::DragonVoiceDismiss => {
-            engine.dismiss_draconic_ventriloquism(d, value(f, "projection_id")?)
+            Ok(engine.dismiss_draconic_ventriloquism(d, value(f, "projection_id")?)?)
         }
         Op::DragonVoiceDispel => {
             let die = opt_scalar(f, "voice_dispel_die", "Invalid dispel-check d20")?;
-            engine.dispel_draconic_ventriloquism(
+            Ok(engine.dispel_draconic_ventriloquism(
                 d,
                 value(f, "projection_id")?,
                 value(f, "voice_dispel_casting")?,
                 die,
                 f.contains_key("voice_dispel_path"),
-            )
+            )?)
         }
         _ => Err("Unknown operation".into()),
     }
@@ -698,10 +704,10 @@ fn execute_hexblade_and_ambush(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use WarlockDraconicOp as Op;
     match op {
-        Op::HamperMagicQueue => engine.queue_hamper_magic_attack(
+        Op::HamperMagicQueue => Ok(engine.queue_hamper_magic_attack(
             d,
             pcgen_core::spelltheft::HamperMagicAttack {
                 target: value(f, "target")?.into(),
@@ -710,74 +716,76 @@ fn execute_hexblade_and_ambush(
                 will_bonus: 0,
                 adjudication: value(f, "adjudication")?.into(),
             },
-        ),
-        Op::EldritchErosionQueue => engine.queue_eldritch_erosion_attack_with_pool(
+        )?),
+        Op::EldritchErosionQueue => Ok(engine.queue_eldritch_erosion_attack_with_pool(
             d,
             value(f, "target")?,
             parse_enum(f, "precision", "Invalid ambush precision pool")?,
             value(f, "source")?,
             f.contains_key("before_attack_roll"),
-        ),
-        Op::EldritchErosionClear => engine.clear_eldritch_erosion_attack(d),
-        Op::DarkCompanionSelect => {
-            engine.select_dark_companion(d, value(f, "source")?, f.contains_key("historical"))
-        }
-        Op::DarkCompanionBegin => engine.begin_dark_companion_creation(
+        )?),
+        Op::EldritchErosionClear => Ok(engine.clear_eldritch_erosion_attack(d)?),
+        Op::DarkCompanionSelect => Ok(engine.select_dark_companion(
+            d,
+            value(f, "source")?,
+            f.contains_key("historical"),
+        )?),
+        Op::DarkCompanionBegin => Ok(engine.begin_dark_companion_creation(
             d,
             value(f, "source")?,
             f.contains_key("materials_paid"),
-        ),
-        Op::DarkCompanionComplete => engine.complete_dark_companion_creation(
+        )?),
+        Op::DarkCompanionComplete => Ok(engine.complete_dark_companion_creation(
             d,
             [scalar(f, "companion_x")?, scalar(f, "companion_y")?],
             value(f, "source")?,
             f.contains_key("uninterrupted"),
-        ),
-        Op::DarkCompanionMagic => engine.record_dark_companion_magic_cause(
+        )?),
+        Op::DarkCompanionMagic => Ok(engine.record_dark_companion_magic_cause(
             d,
             value(f, "magic_kind")?,
             value(f, "suppression_cause")?,
             value(f, "source")?,
             f.contains_key("actual_magic"),
-        ),
-        Op::DarkCompanionReform => engine.reform_dark_companion(
+        )?),
+        Op::DarkCompanionReform => Ok(engine.reform_dark_companion(
             d,
             [scalar(f, "companion_x")?, scalar(f, "companion_y")?],
             value(f, "source")?,
             f.contains_key("actual_return"),
-        ),
-        Op::DarkCompanionRecall => engine.recall_dark_companion(
+        )?),
+        Op::DarkCompanionRecall => Ok(engine.recall_dark_companion(
             d,
             [scalar(f, "companion_x")?, scalar(f, "companion_y")?],
             value(f, "source")?,
             f.contains_key("line_of_effect_lost"),
-        ),
-        Op::DarkCompanionInterrupt => engine.interrupt_dark_companion_creation(
+        )?),
+        Op::DarkCompanionInterrupt => Ok(engine.interrupt_dark_companion_creation(
             d,
             value(f, "source")?,
             f.contains_key("actual_interruption"),
-        ),
+        )?),
         Op::DarkCompanionMove => {
             let req: DarkCompanionMoveForm = deserialize_form(f)?;
-            engine.move_dark_companion(
+            Ok(engine.move_dark_companion(
                 d,
                 [req.companion_x, req.companion_y],
                 &req.movement_mode,
                 req.path_feet,
                 &req.source,
                 req.actual_route,
-            )
+            )?)
         }
         Op::CursedBlowComplete => {
             let req: CursedBlowCompleteForm = deserialize_form(f)?;
-            engine.complete_cursed_blow_payment(
+            Ok(engine.complete_cursed_blow_payment(
                 d,
                 &req.payment_class,
                 req.slot_level,
                 req.prepared_spell.as_deref(),
                 req.will_die,
                 &req.adjudication,
-            )
+            )?)
         }
         _ => Err("Unknown operation".into()),
     }

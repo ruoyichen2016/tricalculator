@@ -1,7 +1,7 @@
 //! Warlock, Dragon Shaman / Draconic, and Spellthief progression commit handlers.
 
 use super::ops::{opt_raw_nonempty, opt_scalar, opt_str, parse_enum, parse_required_scalar};
-use crate::forms::value;
+use crate::forms::{value, FormResult};
 use pcgen_core::magic::Energy;
 use pcgen_core::warlock::{ImbueSpellRequest, InvocationReplacement};
 use pcgen_engine::{CharacterDraft, Engine};
@@ -61,7 +61,7 @@ pub(super) fn execute(
     engine: &Engine,
     character: &mut CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<Vec<String>, String> {
+) -> FormResult<Vec<String>> {
     use ArcaneDraconicOp as Op;
     match op {
         Op::WarlockInvocationLearn => {

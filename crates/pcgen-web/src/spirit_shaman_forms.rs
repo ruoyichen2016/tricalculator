@@ -1,7 +1,7 @@
 //! Native Spirit Shaman daily meditation and retrieved-variant controls.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FieldGroup, FieldSpec, FormCtx, FormSpec},
-    forms::{number, value},
+    forms::{number, value, FormResult},
 };
 use pcgen_core::{
     magic::SpellRule,
@@ -526,7 +526,7 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let op = value(f, "op")?;
     match op {
         "spirit_form_suppression"
@@ -535,8 +535,8 @@ pub(super) fn execute(
         | "spirit_form_spell_check"
         | "spirit_form_touch"
         | "spirit_form_activate"
-        | "spirit_form_end" => execute_spirit_form(engine, d, f, op),
-        "spirit_affliction_origin" => engine.record_affliction_origin(
+        | "spirit_form_end" => Ok(execute_spirit_form(engine, d, f, op)?),
+        "spirit_affliction_origin" => Ok(engine.record_affliction_origin(
             d,
             f.contains_key("poison"),
             value(f, "index")?
@@ -545,7 +545,7 @@ pub(super) fn execute(
             serde_json::from_value(serde_json::Value::String(value(f, "origin")?.into()))
                 .map_err(|_| "Invalid affliction origin")?,
             value(f, "source")?,
-        ),
+        )?),
         "spirit_recall" => {
             let die = f
                 .get("defensive_die")
@@ -564,7 +564,7 @@ pub(super) fn execute(
                 })
                 .transpose()?;
             let injuries = super::forms::activation_injuries(f, "recall_")?;
-            engine.recall_spirit_with_activation(
+            Ok(engine.recall_spirit_with_activation(
                 d,
                 RecallSpiritRequest {
                     target: value(f, "target")?,
@@ -578,9 +578,9 @@ pub(super) fn execute(
                 },
                 sr_die,
                 &injuries,
-            )
+            )?)
         }
-        "spirit_external_death" => engine.record_external_death(
+        "spirit_external_death" => Ok(engine.record_external_death(
             d,
             value(f, "target")?,
             value(f, "death_seconds")?
@@ -588,14 +588,14 @@ pub(super) fn execute(
                 .map_err(|_| "Invalid death encounter second")?,
             value(f, "source")?,
             f.contains_key("actual_death"),
-        ),
-        "spirit_possession_end" => engine.end_spirit_possession(
+        )?),
+        "spirit_possession_end" => Ok(engine.end_spirit_possession(
             d,
             value(f, "host")?,
             value(f, "possessor")?,
             value(f, "source")?,
             f.contains_key("actual_end"),
-        ),
+        )?),
         "spirit_possession_record" => {
             let began = f
                 .get("began")
@@ -606,16 +606,16 @@ pub(super) fn execute(
                 })
                 .transpose()?
                 .unwrap_or(d.class_play.scene.encounter.seconds);
-            engine.record_spirit_possession_at(
+            Ok(engine.record_spirit_possession_at(
                 d,
                 value(f, "host")?,
                 value(f, "possessor")?,
                 began,
                 value(f, "source")?,
                 f.contains_key("actual_possession"),
-            )
+            )?)
         }
-        "spirit_exorcism" => engine.exorcise_spirit(
+        "spirit_exorcism" => Ok(engine.exorcise_spirit(
             d,
             ExorciseSpiritRequest {
                 event: value(f, "event")?,
@@ -625,14 +625,14 @@ pub(super) fn execute(
                 access_confirmed: f.contains_key("access"),
                 source: value(f, "source")?,
             },
-        ),
-        "spirit_ghost_warrior_weapon" => engine.record_ghost_warrior_weapon(
+        )?),
+        "spirit_ghost_warrior_weapon" => Ok(engine.record_ghost_warrior_weapon(
             d,
             f.contains_key("held"),
             f.contains_key("suppressed"),
             value(f, "source")?,
-        ),
-        "spirit_ghost_warrior_touch" => engine.resolve_ghost_warrior_touch(
+        )?),
+        "spirit_ghost_warrior_touch" => Ok(engine.resolve_ghost_warrior_touch(
             d,
             GhostWarriorTouchRequest {
                 event: value(f, "event")?,
@@ -648,26 +648,28 @@ pub(super) fn execute(
                 suppressed: f.contains_key("suppressed"),
                 source: value(f, "source")?,
             },
-        ),
-        "spirit_follow_guide" => engine.retry_follow_guide(
+        )?),
+        "spirit_follow_guide" => Ok(engine.retry_follow_guide(
             d,
             value(f, "retry")?,
             number(f, "die")?,
             f.contains_key("suppressed"),
-        ),
-        "spirit_chastise" => execute_spirit_chastise(engine, d, f),
-        "spirit_meditation_begin" => engine.begin_spirit_meditation(
+        )?),
+        "spirit_chastise" => Ok(execute_spirit_chastise(engine, d, f)?),
+        "spirit_meditation_begin" => Ok(engine.begin_spirit_meditation(
             d,
             number(f, "scheduled_second")?,
             f.contains_key("earliest"),
             value(f, "source")?,
-        ),
-        "spirit_meditation_complete" => engine.complete_spirit_meditation(
+        )?),
+        "spirit_meditation_complete" => Ok(engine.complete_spirit_meditation(
             d,
             f.contains_key("uninterrupted"),
             value(f, "source")?,
-        ),
-        "spirit_meditation_interrupt" => engine.interrupt_spirit_meditation(d, value(f, "source")?),
+        )?),
+        "spirit_meditation_interrupt" => {
+            Ok(engine.interrupt_spirit_meditation(d, value(f, "source")?)?)
+        }
         "spirit_recovery" => {
             let mut prior = Vec::new();
             for line in value(f, "prior_casts")?
@@ -687,12 +689,12 @@ pub(super) fn execute(
                     count: fields[2].parse().map_err(|_| "Invalid prior slot count")?,
                 });
             }
-            engine.recover_spirit_spells(
+            Ok(engine.recover_spirit_spells(
                 d,
                 &prior,
                 f.contains_key("history_complete"),
                 value(f, "source")?,
-            )
+            )?)
         }
         _ => Err("Unknown Spirit Shaman operation".into()),
     }

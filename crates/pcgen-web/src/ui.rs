@@ -124,6 +124,19 @@ pub(super) fn finish(out: &mut String, note: &str) {
     );
 }
 
+fn decision_status_badge(
+    status: pcgen_core::build::DecisionStatus,
+) -> Option<(&'static str, &'static str)> {
+    use pcgen_core::build::DecisionStatus;
+    match status {
+        DecisionStatus::Satisfied => None,
+        DecisionStatus::MissingEvidence => Some(("MissingEvidence", "Missing evidence")),
+        DecisionStatus::NeedsRuling => Some(("NeedsRuling", "Needs ruling")),
+        DecisionStatus::NotImplemented => Some(("NotImplemented", "Not implemented")),
+        DecisionStatus::Failed => Some(("Failed", "Failed")),
+    }
+}
+
 fn error_decision_badge(text: &str) -> Option<(&'static str, &'static str)> {
     let lower = text.to_ascii_lowercase();
     let stripped = lower
@@ -142,6 +155,7 @@ fn error_decision_badge(text: &str) -> Option<(&'static str, &'static str)> {
         || stripped.starts_with("invalid input:")
         || stripped.starts_with("formula error:")
         || stripped.starts_with("rule data error:")
+        || stripped.starts_with("arithmetic overflow:")
     {
         Some(("Failed", "Failed"))
     } else {
@@ -150,6 +164,15 @@ fn error_decision_badge(text: &str) -> Option<(&'static str, &'static str)> {
 }
 
 pub(super) fn notice(out: &mut String, text: &str, error: bool) {
+    notice_with_status(out, text, error, None);
+}
+
+pub(super) fn notice_with_status(
+    out: &mut String,
+    text: &str,
+    error: bool,
+    status: Option<pcgen_core::build::DecisionStatus>,
+) {
     if text.is_empty() {
         return;
     }
@@ -161,7 +184,9 @@ pub(super) fn notice(out: &mut String, text: &str, error: bool) {
         "Update recorded"
     };
     let badge = if error {
-        error_decision_badge(text)
+        status
+            .and_then(decision_status_badge)
+            .or_else(|| error_decision_badge(text))
             .map(|(class, label)| format!(r#" <span class="decision {class}">{label}</span>"#))
             .unwrap_or_default()
     } else {

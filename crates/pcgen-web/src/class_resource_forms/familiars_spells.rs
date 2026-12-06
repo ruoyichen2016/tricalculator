@@ -2,7 +2,7 @@
 //! save/growth synchronization) and general external spell effect forms
 //! (Confusion, Magic Missile, Shield, External Spell Effect).
 
-use super::super::forms::{number, value};
+use super::super::forms::{number, value, FormResult};
 use super::serde_form::{checkbox, deserialize_form, from_str, parse_enum, scalar};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use serde::de::{self, IntoDeserializer};
@@ -100,7 +100,7 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use FamiliarsSpellsOp as Op;
     match op {
         Op::AugmentFamiliarGuide
@@ -140,35 +140,40 @@ fn execute_augment_familiar(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use FamiliarsSpellsOp as Op;
     match op {
-        Op::AugmentFamiliarGuide => engine.guide_augment_familiar(
+        Op::AugmentFamiliarGuide => Ok(engine.guide_augment_familiar(
             d,
             value(f, "casting")?,
             value(f, "source")?,
             f.contains_key("suppressed"),
-        ),
-        Op::AugmentFamiliarMaintain => engine.maintain_augment_familiar(d, value(f, "casting")?),
-        Op::AugmentFamiliarGrappleMaintain => {
-            engine.maintain_grappled_augment_familiar(d, value(f, "casting")?, number(f, "die")?)
+        )?),
+        Op::AugmentFamiliarMaintain => {
+            Ok(engine.maintain_augment_familiar(d, value(f, "casting")?)?)
         }
-        Op::AugmentFamiliarEnvironment => engine.resolve_augment_familiar_environment(
+        Op::AugmentFamiliarGrappleMaintain => Ok(engine.maintain_grappled_augment_familiar(
+            d,
+            value(f, "casting")?,
+            number(f, "die")?,
+        )?),
+        Op::AugmentFamiliarEnvironment => Ok(engine.resolve_augment_familiar_environment(
             d,
             value(f, "casting")?,
             value(f, "event")?,
             parse_enum(f, "environment", "Invalid distraction kind")?,
             value(f, "source")?,
             number(f, "die")?,
-        ),
-        Op::AugmentFamiliarSpellDistraction => engine.resolve_augment_familiar_spell_distraction(
-            d,
-            value(f, "casting")?,
-            value(f, "source_casting")?,
-            number(f, "round")?,
-            number(f, "die")?,
-        ),
-        Op::FamiliarResistanceBaseline => engine.record_familiar_resistance_baseline(
+        )?),
+        Op::AugmentFamiliarSpellDistraction => Ok(engine
+            .resolve_augment_familiar_spell_distraction(
+                d,
+                value(f, "casting")?,
+                value(f, "source_casting")?,
+                number(f, "round")?,
+                number(f, "die")?,
+            )?),
+        Op::FamiliarResistanceBaseline => Ok(engine.record_familiar_resistance_baseline(
             d,
             value(f, "target")?,
             [
@@ -178,8 +183,8 @@ fn execute_augment_familiar(
             ],
             value(f, "source")?,
             f.contains_key("native_bonus_excluded"),
-        ),
-        Op::FamiliarEnhancementBaseline => engine.record_familiar_enhancement_baseline(
+        )?),
+        Op::FamiliarEnhancementBaseline => Ok(engine.record_familiar_enhancement_baseline(
             d,
             value(f, "target")?,
             [
@@ -189,15 +194,15 @@ fn execute_augment_familiar(
             ],
             value(f, "source")?,
             f.contains_key("native_bonus_excluded"),
-        ),
-        Op::AugmentFamiliarInjury => engine.resolve_augment_familiar_injury(
+        )?),
+        Op::AugmentFamiliarInjury => Ok(engine.resolve_augment_familiar_injury(
             d,
             value(f, "casting")?,
             scalar(f, "injury")?,
             number(f, "die")?,
-        ),
+        )?),
         Op::AugmentFamiliarStop => {
-            engine.stop_augment_familiar_concentration(d, value(f, "casting")?)
+            Ok(engine.stop_augment_familiar_concentration(d, value(f, "casting")?)?)
         }
         _ => Err("Unknown Augment Familiar operation".into()),
     }
@@ -208,42 +213,44 @@ fn execute_familiar_management(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use FamiliarsSpellsOp as Op;
     match op {
-        Op::EncounterFamiliar => engine.record_encounter_familiar(
+        Op::EncounterFamiliar => Ok(engine.record_encounter_familiar(
             d,
             value(f, "master")?,
             value(f, "familiar")?,
             value(f, "relationship_source")?,
-        ),
-        Op::OrdinaryFamiliarHp => engine.synchronize_ordinary_familiar_health(
+        )?),
+        Op::OrdinaryFamiliarHp => Ok(engine.synchronize_ordinary_familiar_health(
             d,
             value(f, "familiar")?,
             value(f, "source")?,
             f.contains_key("ordinary_confirmed"),
-        ),
-        Op::FamiliarAttackTerms => engine.explain_familiar_natural_attack(d, value(f, "familiar")?),
-        Op::FamiliarTouchAttackTerms => engine.explain_familiar_touch_attack(
+        )?),
+        Op::FamiliarAttackTerms => {
+            Ok(engine.explain_familiar_natural_attack(d, value(f, "familiar")?)?)
+        }
+        Op::FamiliarTouchAttackTerms => Ok(engine.explain_familiar_touch_attack(
             d,
             value(f, "familiar")?,
             f.contains_key("use_finesse"),
-        ),
-        Op::FamiliarFinesseFact => engine.record_familiar_finesse(
+        )?),
+        Op::FamiliarFinesseFact => Ok(engine.record_familiar_finesse(
             d,
             value(f, "familiar")?,
             f.contains_key("has_finesse"),
             value(f, "source")?,
-        ),
-        Op::FamiliarTouchObjectContact => engine.record_familiar_ineligible_object_contact(
+        )?),
+        Op::FamiliarTouchObjectContact => Ok(engine.record_familiar_ineligible_object_contact(
             d,
             value(f, "object")?,
             value(f, "event")?,
             value(f, "source")?,
             f.contains_key("actual_contact"),
             parse_enum(f, "physical_path", "Invalid familiar contact path")?,
-        ),
-        Op::FamiliarSaveTerms => engine.explain_familiar_saves(d, value(f, "familiar")?),
+        )?),
+        Op::FamiliarSaveTerms => Ok(engine.explain_familiar_saves(d, value(f, "familiar")?)?),
         Op::FamiliarGrowthSync => {
             let intelligence = f
                 .get("included_intelligence")
@@ -268,20 +275,20 @@ fn execute_familiar_management(
                     );
                 }
             };
-            engine.synchronize_familiar_growth(
+            Ok(engine.synchronize_familiar_growth(
                 d,
                 value(f, "familiar")?,
                 included,
                 value(f, "source")?,
                 f.contains_key("native_adjustments_excluded"),
-            )
+            )?)
         }
-        Op::FamiliarMasterLevel => engine.record_external_familiar_master_level(
+        Op::FamiliarMasterLevel => Ok(engine.record_external_familiar_master_level(
             d,
             value(f, "master")?,
             number(f, "effective_familiar_level")?,
             value(f, "source")?,
-        ),
+        )?),
         Op::FamiliarSaveSync => {
             let fields = [
                 f.get("fortitude_included_base"),
@@ -306,27 +313,29 @@ fn execute_familiar_management(
                         .into(),
                 );
             };
-            engine.synchronize_familiar_saves(
+            Ok(engine.synchronize_familiar_saves(
                 d,
                 value(f, "familiar")?,
                 included,
                 value(f, "source")?,
                 f.contains_key("native_modifiers_excluded"),
-            )
+            )?)
         }
         Op::FamiliarMasterBaseSaves => {
             let req: FamiliarMasterBaseSavesForm = deserialize_form(f)?;
-            engine.record_familiar_master_base_saves(
+            Ok(engine.record_familiar_master_base_saves(
                 d,
                 &req.master,
                 [req.fortitude_base, req.reflex_base, req.will_base],
                 &req.source,
                 req.base_only,
-            )
+            )?)
         }
-        Op::HexbladeFamiliarBind => {
-            engine.bind_hexblade_familiar_actor(d, value(f, "familiar")?, value(f, "source")?)
-        }
+        Op::HexbladeFamiliarBind => Ok(engine.bind_hexblade_familiar_actor(
+            d,
+            value(f, "familiar")?,
+            value(f, "source")?,
+        )?),
         _ => Err("Unknown familiar management operation".into()),
     }
 }
@@ -336,13 +345,15 @@ fn execute_confusion_and_spells(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use FamiliarsSpellsOp as Op;
     match op {
         Op::ConfusionCannotAct => {
-            engine.confusion_cannot_act(d, f.contains_key("required_action_impossible"))
+            Ok(engine.confusion_cannot_act(d, f.contains_key("required_action_impossible"))?)
         }
-        Op::ConfusionTurn => engine.record_confusion_turn(d, number(f, "confusion_percentile")?),
+        Op::ConfusionTurn => {
+            Ok(engine.record_confusion_turn(d, number(f, "confusion_percentile")?)?)
+        }
         Op::MagicMissileAllocate => {
             let mut source_paths = BTreeMap::new();
             for line in f
@@ -370,7 +381,7 @@ fn execute_confusion_and_spells(
                     return Err("Supply each external missile target path only once".into());
                 }
             }
-            engine.allocate_magic_missiles(
+            Ok(engine.allocate_magic_missiles(
                 d,
                 value(f, "missile_casting")?,
                 pcgen_core::combat::MagicMissileAllocation {
@@ -390,17 +401,17 @@ fn execute_confusion_and_spells(
                 },
                 f.contains_key("visible_targets"),
                 f.contains_key("shield_status_resolved"),
-            )
+            )?)
         }
-        Op::ShieldDismiss => engine.dismiss_native_shield(
+        Op::ShieldDismiss => Ok(engine.dismiss_native_shield(
             d,
             value(f, "shield_casting")?,
             f.contains_key("standard_available"),
             f.contains_key("gesture_available"),
-        ),
+        )?),
         Op::ConfusionApproach => {
             let req: ConfusionApproachForm = deserialize_form(f)?;
-            engine.approach_confusion_caster(
+            Ok(engine.approach_confusion_caster(
                 d,
                 &pcgen_core::combat::ConfusionApproach {
                     x: req.approach_x,
@@ -411,11 +422,11 @@ fn execute_confusion_and_spells(
                     clear_land_path: req.clear_land_path,
                     opportunities_resolved: req.opportunities_resolved,
                 },
-            )
+            )?)
         }
         Op::ConfusionFlee => {
             let req: ConfusionFleeForm = deserialize_form(f)?;
-            engine.flee_confusion_caster(
+            Ok(engine.flee_confusion_caster(
                 d,
                 &pcgen_core::combat::ConfusionFlight {
                     x: req.flee_x,
@@ -426,7 +437,7 @@ fn execute_confusion_and_spells(
                     endurance_resolved: req.endurance_resolved,
                     opportunities_resolved: req.opportunities_resolved,
                 },
-            )
+            )?)
         }
         Op::ConfusionBehavior => {
             let behavior = engine.confusion_behavior(
@@ -452,11 +463,11 @@ fn execute_confusion_and_spells(
             } else {
                 None
             };
-            engine.materialize_external_spell_attempt(
+            Ok(engine.materialize_external_spell_attempt(
                 d,
                 value(f, "external_attempt")?,
                 delivery.as_ref(),
-            )
+            )?)
         }
         _ => Err("Unknown spell effect operation".into()),
     }

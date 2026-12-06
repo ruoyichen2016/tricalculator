@@ -1,7 +1,7 @@
 //! Native learned class powers: explicit ownership, finite PP and real effects.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption},
-    forms::{number, value},
+    forms::{number, value, FormResult},
 };
 use pcgen_core::native_powers::*;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -273,18 +273,18 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
         "native_power_dismiss" => {
-            engine.dismiss_native_power(d, value(f, "effect")?, value(f, "source")?)
+            Ok(engine.dismiss_native_power(d, value(f, "effect")?, value(f, "source")?)?)
         }
-        "native_power_suppression" => engine.record_native_power_suppression(
+        "native_power_suppression" => Ok(engine.record_native_power_suppression(
             d,
             value(f, "event")?,
             f.contains_key("suppressed"),
             value(f, "source")?,
             f.contains_key("actual_context"),
-        ),
+        )?),
         "native_power_manifest" => {
             let class = match value(f, "manifesting_class")? {
                 "ardent" => NativePowerClass::Ardent,
@@ -348,7 +348,7 @@ pub(super) fn execute(
                     )
                 }
             }
-            engine.manifest_native_power_with_swift(
+            Ok(engine.manifest_native_power_with_swift(
                 d,
                 &ClassPowerManifestRequest {
                     class,
@@ -363,7 +363,7 @@ pub(super) fn execute(
                     },
                 },
                 f.contains_key("swift_augmentation"),
-            )
+            )?)
         }
         _ => Err("Unknown native power operation".into()),
     }

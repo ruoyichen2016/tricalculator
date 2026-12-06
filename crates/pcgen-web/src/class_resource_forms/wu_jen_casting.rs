@@ -3,7 +3,9 @@
 use super::super::form_spec::{
     FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption, StatusList,
 };
-use super::super::forms::{activation_injuries, activation_injury_inputs, number, value};
+use super::super::forms::{
+    activation_injuries, activation_injury_inputs, number, value, FormResult,
+};
 use super::serde_form::{checkbox, deserialize_form, from_str, opt_from_str, parse_enum, scalar};
 use pcgen_core::magic::{ArmorContext, CastRequest, SaveKind};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -795,7 +797,7 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use WuJenCastingOp as Op;
     match op {
         Op::OneRoundHailStart
@@ -824,7 +826,7 @@ fn execute_one_round(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use WuJenCastingOp as Op;
     match op {
         Op::OneRoundHailStart => {
@@ -836,7 +838,7 @@ fn execute_one_round(
                 shield_failure: req.one_round_shield_failure,
             };
             let injuries = activation_injuries(f, "one_round_initial_injury_")?;
-            engine.begin_hail_of_stone_with_injuries(
+            Ok(engine.begin_hail_of_stone_with_injuries(
                 d,
                 &CastRequest {
                     class_id: req.one_round_track,
@@ -847,54 +849,54 @@ fn execute_one_round(
                 req.one_round_initial_resolved,
                 req.one_round_defensive_die,
                 &injuries,
-            )
+            )?)
         }
-        Op::OneRoundInjury => engine.resolve_one_round_casting_injury(
+        Op::OneRoundInjury => Ok(engine.resolve_one_round_casting_injury(
             d,
             value(f, "one_round_casting")?,
             scalar(f, "one_round_injury_index")?,
             number(f, "one_round_injury_die")?,
-        ),
+        )?),
         Op::OneRoundDistraction => {
             let kind = parse_enum(f, "one_round_distraction_kind", "Invalid distraction kind")?;
-            engine.resolve_one_round_distraction(
+            Ok(engine.resolve_one_round_distraction(
                 d,
                 value(f, "one_round_casting")?,
                 value(f, "one_round_distraction_event")?,
                 kind,
                 value(f, "one_round_distraction_source")?,
                 number(f, "one_round_distraction_die")?,
-            )
+            )?)
         }
-        Op::OneRoundSpellDistraction => engine.resolve_one_round_spell_distraction(
+        Op::OneRoundSpellDistraction => Ok(engine.resolve_one_round_spell_distraction(
             d,
             value(f, "one_round_casting")?,
             value(f, "one_round_source_casting")?,
             scalar(f, "one_round_source_round")?,
             number(f, "one_round_spell_distraction_die")?,
             f.contains_key("one_round_spell_distraction_confirmed"),
-        ),
+        )?),
         Op::OneRoundComplete => {
             let req: OneRoundCompleteForm = deserialize_form(f)?;
-            engine.complete_one_round_casting_with_failure(
+            Ok(engine.complete_one_round_casting_with_failure(
                 d,
                 &req.one_round_casting,
                 req.one_round_other_resolved,
                 req.one_round_failure_die,
-            )
+            )?)
         }
-        Op::OneRoundEnd => engine.end_one_round_casting(
+        Op::OneRoundEnd => Ok(engine.end_one_round_casting(
             d,
             value(f, "one_round_casting")?,
             value(f, "one_round_end_reason")?,
-        ),
+        )?),
         Op::HailAreaAllocate => {
             let recipients = f
                 .iter()
                 .filter(|(name, _)| name.starts_with("hail_target_"))
                 .map(|(_, target)| target.clone())
                 .collect();
-            engine.allocate_hail_of_stone_area(
+            Ok(engine.allocate_hail_of_stone_area(
                 d,
                 pcgen_engine::one_round_casting::HailOfStoneAreaSpec {
                     key: value(f, "one_round_casting")?,
@@ -905,7 +907,7 @@ fn execute_one_round(
                     complete_footprint_confirmed: f.contains_key("hail_footprint_confirmed"),
                     origin_line_of_effect: f.contains_key("hail_origin_path"),
                 },
-            )
+            )?)
         }
         _ => Err("Unknown one-round casting operation".into()),
     }
@@ -916,85 +918,89 @@ fn execute_wu_jen(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use WuJenCastingOp as Op;
     match op {
-        Op::WuJenBookAccess => engine.record_wu_jen_book_access(
+        Op::WuJenBookAccess => Ok(engine.record_wu_jen_book_access(
             d,
             value(f, "wu_jen_book")?,
             f.contains_key("wu_jen_book_available"),
             value(f, "wu_jen_book_source")?,
-        ),
+        )?),
         Op::WuJenBookCapacity => {
             let req: WuJenBookCapacityForm = deserialize_form(f)?;
-            engine.record_wu_jen_book_capacity(
+            Ok(engine.record_wu_jen_book_capacity(
                 d,
                 &req.wu_jen_book,
                 req.book_pages,
                 &req.wu_jen_book_source,
                 req.actual_book,
-            )
+            )?)
         }
-        Op::GuardianSpiritQueue => engine.queue_guardian_spirit_spell_save(
+        Op::GuardianSpiritQueue => Ok(engine.queue_guardian_spirit_spell_save(
             d,
             value(f, "guardian_casting")?,
             number(f, "guardian_die")?,
             f.contains_key("guardian_immediate"),
-        ),
-        Op::GuardianSpiritClear => engine.clear_guardian_spirit_save(d),
-        Op::GuardianSpiritPoisonQueue => engine.queue_guardian_spirit_poison_save(
+        )?),
+        Op::GuardianSpiritClear => Ok(engine.clear_guardian_spirit_save(d)?),
+        Op::GuardianSpiritPoisonQueue => Ok(engine.queue_guardian_spirit_poison_save(
             d,
             scalar(f, "guardian_exposure")?,
             f.contains_key("guardian_secondary"),
             number(f, "guardian_poison_die")?,
             f.contains_key("guardian_poison_immediate"),
-        ),
-        Op::GuardianSpiritSlipperyQueue => engine.queue_guardian_spirit_slippery_save(
+        )?),
+        Op::GuardianSpiritSlipperyQueue => Ok(engine.queue_guardian_spirit_slippery_save(
             d,
             value(f, "guardian_retry")?,
             number(f, "guardian_slippery_die")?,
             f.contains_key("guardian_slippery_immediate"),
-        ),
-        Op::GuardianSpiritNegativeLevelQueue => engine.queue_guardian_spirit_negative_level_save(
-            d,
-            scalar(f, "guardian_negative_level")?,
-            number(f, "guardian_negative_die")?,
-            f.contains_key("guardian_negative_immediate"),
-        ),
+        )?),
+        Op::GuardianSpiritNegativeLevelQueue => Ok(engine
+            .queue_guardian_spirit_negative_level_save(
+                d,
+                scalar(f, "guardian_negative_level")?,
+                number(f, "guardian_negative_die")?,
+                f.contains_key("guardian_negative_immediate"),
+            )?),
         Op::GuardianSpiritDiseaseQueue => {
             let index = scalar(f, "guardian_disease")?;
             let die = number(f, "guardian_disease_die")?;
             let immediate = f.contains_key("guardian_disease_immediate");
             if f.contains_key("guardian_disease_extra") {
-                engine.queue_guardian_spirit_disease_secondary_save(d, index, die, immediate)
+                Ok(
+                    engine
+                        .queue_guardian_spirit_disease_secondary_save(d, index, die, immediate)?,
+                )
             } else {
-                engine.queue_guardian_spirit_disease_save(d, index, die, immediate)
+                Ok(engine.queue_guardian_spirit_disease_save(d, index, die, immediate)?)
             }
         }
-        Op::WuJenTabooBreach => engine.record_wu_jen_taboo_breach(
+        Op::WuJenTabooBreach => Ok(engine.record_wu_jen_taboo_breach(
             d,
             value(f, "taboo_event")?,
             scalar(f, "taboo_level")?,
             value(f, "taboo_source")?,
             f.contains_key("taboo_confirmed"),
-        ),
-        Op::WuJenExtraTabooBreach => engine.record_extra_wu_jen_taboo_breach(
+        )?),
+        Op::WuJenExtraTabooBreach => Ok(engine.record_extra_wu_jen_taboo_breach(
             d,
             value(f, "taboo_event")?,
             scalar(f, "extra_taboo_slot")?,
             value(f, "taboo_source")?,
             f.contains_key("taboo_confirmed"),
-        ),
+        )?),
         Op::WatchfulSpiritInitiative => {
             let req: WatchfulSpiritInitiativeForm = deserialize_form(f)?;
-            engine.reroll_watchful_spirit_initiative(
+            Ok(engine.reroll_watchful_spirit_initiative(
                 d,
                 &req.initiative_event,
                 &req.initiative_source,
                 req.original_die,
                 req.reroll_die,
                 req.initiative_immediate,
-            )
+            )?)
         }
         _ => Err("Unknown Wu Jen operation".into()),
     }

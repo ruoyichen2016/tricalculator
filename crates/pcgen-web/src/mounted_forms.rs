@@ -1,7 +1,7 @@
 //! Riding relationships and reactive defense against recorded weapon hits.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption},
-    forms::{number, value},
+    forms::{number, value, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -269,7 +269,7 @@ fn execute_incoming_weapon_damage(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use pcgen_core::tactics::{IncomingPrecisionDamage, PrecisionDamageKind};
     let mut precision = vec![];
     for (prefix, kind) in [
@@ -300,7 +300,7 @@ fn execute_incoming_weapon_damage(
     } else {
         None
     };
-    e.resolve_incoming_weapon_damage(
+    Ok(e.resolve_incoming_weapon_damage(
         d,
         value(f, "hit_id")?,
         &pcgen_core::tactics::IncomingWeaponDamage {
@@ -329,14 +329,14 @@ fn execute_incoming_weapon_damage(
                 })
                 .transpose()?,
         },
-    )
+    )?)
 }
 
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
         "shield_ally_activate" => {
             let mitigation = match value(f, "mitigation")? {
@@ -346,21 +346,21 @@ pub(super) fn execute(
                 }
                 _ => return Err("Choose the table's DR ordering ruling".into()),
             };
-            e.activate_shield_ally(
+            Ok(e.activate_shield_ally(
                 d,
                 value(f, "ally")?,
                 mitigation,
                 f.contains_key("immediate_available"),
-            )
+            )?)
         }
-        "shield_ally_end_turn" => e.end_shield_ally_at_next_turn(d),
+        "shield_ally_end_turn" => Ok(e.end_shield_ally_at_next_turn(d)?),
         "shield_ally_commit" => {
             let share = match value(f, "share")? {
                 "half" => pcgen_core::tactics::ShieldAllyShare::Half,
                 "all" => pcgen_core::tactics::ShieldAllyShare::All,
                 _ => return Err("Choose half or all absorption".into()),
             };
-            e.commit_shield_ally(d, value(f, "hit_id")?, share)
+            Ok(e.commit_shield_ally(d, value(f, "hit_id")?, share)?)
         }
         "spirit_form_weapon_zero" => {
             let hit_id = value(f, "hit_id")?;
@@ -377,7 +377,7 @@ pub(super) fn execute(
                     "Resolve actual Spirit Form immunity/damage-ignore before zero closure".into(),
                 );
             }
-            e.resolve_incoming_weapon_damage(d, hit_id, &zero_incoming_weapon_damage())
+            Ok(e.resolve_incoming_weapon_damage(d, hit_id, &zero_incoming_weapon_damage())?)
         }
         "spirit_form_weapon_defense" => {
             let die = f
@@ -388,20 +388,20 @@ pub(super) fn execute(
                         .map_err(|_| "Invalid incorporeal percentile")
                 })
                 .transpose()?;
-            e.resolve_spirit_form_weapon_defense(
+            Ok(e.resolve_spirit_form_weapon_defense(
                 d,
                 value(f, "hit_id")?,
                 f.contains_key("ghost_touch"),
                 die,
                 value(f, "source")?,
-            )
+            )?)
         }
-        "record_riding_mount" => e.record_riding_mount(
+        "record_riding_mount" => Ok(e.record_riding_mount(
             d,
             f.get("mount")
                 .map(|value| value.trim())
                 .filter(|value| !value.is_empty()),
-        ),
+        )?),
         "incoming_weapon_hit" => {
             let mut traits = vec![];
             for key in [
@@ -425,7 +425,7 @@ pub(super) fn execute(
                     );
                 }
             }
-            e.record_incoming_weapon_hit(
+            Ok(e.record_incoming_weapon_hit(
                 d,
                 pcgen_engine::mounted_combat::IncomingWeaponHitRequest {
                     id: value(f, "hit_id")?,
@@ -441,10 +441,10 @@ pub(super) fn execute(
                     },
                     traits,
                 },
-            )
+            )?)
         }
         "mounted_combat_reaction" => {
-            e.mounted_combat_reaction(d, value(f, "hit_id")?, number(f, "ride_die")?)
+            Ok(e.mounted_combat_reaction(d, value(f, "hit_id")?, number(f, "ride_die")?)?)
         }
         "incoming_weapon_cancelled_close" => {
             let hit_id = value(f, "hit_id")?;
@@ -458,7 +458,7 @@ pub(super) fn execute(
             {
                 return Err("This hit is not cancelled".into());
             }
-            e.resolve_incoming_weapon_damage(d, hit_id, &zero_incoming_weapon_damage())
+            Ok(e.resolve_incoming_weapon_damage(d, hit_id, &zero_incoming_weapon_damage())?)
         }
         "incoming_weapon_damage" => execute_incoming_weapon_damage(e, d, f),
         _ => Err("Unknown mounted combat operation".into()),

@@ -1,6 +1,12 @@
 //! Spellthief core spelltheft, Arcane Sight, Detect Magic, and Spellgrace forms.
-use crate::form_spec::{
-    FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption, ENERGY_OPTIONS,
+use crate::{
+    detection_cone_forms::{
+        render_end_action, render_pending_injuries, render_residual_aura_form,
+        start_activation_form, study_round_form, InjuryCopyStyle, MaintenanceEnvPlacement,
+        PendingInjurySpec, ResidualAuraSpec, StartActivationSpec, StartContextLayout,
+        StudyRoundSpec,
+    },
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption, ENERGY_OPTIONS},
 };
 use pcgen_core::{spelltheft::SpellthiefSubstitution, tactics::SpellthiefDetectMagic};
 use pcgen_engine::CharacterDraft;
@@ -537,17 +543,23 @@ fn render_detect_magic(ui: &mut FormCtx, d: &CharacterDraft) {
     {
         return;
     }
-    ui.details_form(
-        "GM: residual magic aura",
-        "Record an ended spell or destroyed item's aura once. Reuse the same aura identity in Detect Magic studies; the engine reports dim while the residual remains and ignores it after expiration. This does not restore an ended effect.",
-        FormSpec::new("lingering_magic_aura", "Record frozen residual duration").defs(&[
-            F::Text("Unique ended-aura identity", "aura_id"),
-            F::Text("Original spell/item source", "aura_source"),
-            F::Num("Original spell level (blank for item)", "spell_level"),
-            F::Num("Original magic item caster level (blank for spell)", "item_level"),
-            F::Num("Actual effect ending time, encounter seconds", "ended_at"),
-            F::Num("Single lingering-duration d6 result", "duration_die"),
-        ]),
+    render_residual_aura_form(
+        ui,
+        ResidualAuraSpec {
+            details_summary: Some("GM: residual magic aura"),
+            details_intro: "Record an ended spell or destroyed item's aura once. Reuse the same aura identity in Detect Magic studies; the engine reports dim while the residual remains and ignores it after expiration. This does not restore an ended effect.",
+            op: "lingering_magic_aura",
+            submit: "Record frozen residual duration",
+            form_note: None,
+            id_label: "Unique ended-aura identity",
+            fields: &[
+                F::Text("Original spell/item source", "aura_source"),
+                F::Num("Original spell level (blank for item)", "spell_level"),
+                F::Num("Original magic item caster level (blank for spell)", "item_level"),
+                F::Num("Actual effect ending time, encounter seconds", "ended_at"),
+                F::Num("Single lingering-duration d6 result", "duration_die"),
+            ],
+        },
     );
     ui.details_intro(
         "Class Detect Magic",
@@ -562,29 +574,26 @@ fn render_detect_magic(ui: &mut FormCtx, d: &CharacterDraft) {
                     continue;
                 }
                 ui.p(format!("Activate using {class}."));
-                ui.form(with_magic_aura_inputs(
-                    FormSpec::new(op, "Attempt class Detect Magic").defs(&[
-                        F::Text("Study area identity", "area"),
-                        F::Check(
-                            "Standard action available for this activation attempt",
-                            "standard_available",
-                        ),
-                        F::Num(
+                ui.form(start_activation_form(
+                    StartActivationSpec {
+                        op,
+                        submit: "Attempt class Detect Magic",
+                        area_label: "Study area identity",
+                        defensive_label:
                             "Defensive activation Concentration d20 (blank for ordinary activation)",
-                            "defensive_die",
-                        ),
-                        F::Area(
-                            "Activation injuries: one resolved weapon hit ID or damage:index | Concentration d20 per line",
-                            "activation_injuries",
-                        ),
-                        F::TextVal(
-                            "Actual environmental Concentration checks (JSON array)",
-                            "activation_environment",
-                            "[]",
-                        ),
-                        F::Check("Spell-like ability suppressed", "sla_suppressed"),
-                        F::Note("Supply first-round aura facts below; leave Spellcraft dice blank. Activation reports only presence and spends one action."),
-                    ]),
+                        suppressed_label: "Spell-like ability suppressed",
+                        suppressed_field: "sla_suppressed",
+                        layout: StartContextLayout::ActionAndLinesInjuries {
+                            standard_available_label:
+                                "Standard action available for this activation attempt",
+                            injuries_textarea_label:
+                                "Activation injuries: one resolved weapon hit ID or damage:index | Concentration d20 per line",
+                            env_label: "Actual environmental Concentration checks (JSON array)",
+                            trailing_note:
+                                "Supply first-round aura facts below; leave Spellcraft dice blank. Activation reports only presence and spends one action.",
+                        },
+                    },
+                    with_magic_aura_inputs,
                 ));
             }
             if let Some(session) = &d.class_play.combat.tactics.spellthief_detect_magic {
@@ -624,58 +633,33 @@ fn render_detect_magic_session(
         session.expires,
         session.next_study
     ));
-    for (index, injury) in session
-        .injuries
-        .iter()
-        .enumerate()
-        .filter(|(_, injury)| injury.passed.is_none())
-    {
-        ui.form(
-            FormSpec::new(
-                "spellthief_detect_injury",
-                "Resolve concentration injury without applying damage again",
-            )
-            .number("Pending injury index", "injury_index", index.to_string())
-            .paragraph(format!(
-                "Recorded damage {}; continuous: {}; Concentration DC 10 + {}. A failed check ends detection.",
-                injury.damage,
-                injury.continuous,
-                if injury.continuous {
-                    injury.damage / 2
-                } else {
-                    injury.damage
-                }
-            ))
-            .number("Concentration d20", "die", ""),
-        );
-    }
-    ui.form(with_magic_aura_inputs(
-        FormSpec::new(
-            "spellthief_detect_study",
-            "Resolve one concentration study round",
-        )
-        .text("Current area identity", "area", &session.area)
-        .number(
-            "Grappled/pinned maintenance Concentration d20 (only when applicable)",
-            "grapple_die",
-            "",
-        )
-        .when(session.guide_source.is_none(), |f| {
-            f.text(
-                "Actual maintenance environmental checks (JSON array)",
-                "maintenance_environment",
-                "[]",
-            )
-        })
-        .defs(&[
-            F::Check(
-                "Concentration standard action available",
-                "standard_available",
-            ),
-            F::Check("Spell-like ability suppressed", "sla_suppressed"),
-        ]),
+    render_pending_injuries(
+        ui,
+        &session.injuries,
+        PendingInjurySpec {
+            op: "spellthief_detect_injury",
+            submit: "Resolve concentration injury without applying damage again",
+            index_label: "Pending injury index",
+            index_field: "injury_index",
+            style: InjuryCopyStyle::InlineDcSummary,
+        },
+    );
+    ui.form(study_round_form(
+        StudyRoundSpec {
+            op: "spellthief_detect_study",
+            submit: "Resolve one concentration study round",
+            area_label: "Current area identity",
+            area_value: &session.area,
+            grapple_label: "Grappled/pinned maintenance Concentration d20 (only when applicable)",
+            standard_available_label: Some("Concentration standard action available"),
+            suppressed_label: "Spell-like ability suppressed",
+            suppressed_field: "sla_suppressed",
+            guided: session.guide_source.is_some(),
+            env_placement: MaintenanceEnvPlacement::BeforeChecks,
+        },
+        with_magic_aura_inputs,
     ));
-    ui.action("spellthief_detect_end", "End Detect Magic");
+    render_end_action(ui, "spellthief_detect_end", "End Detect Magic");
 }
 
 fn render_spellgrace(ui: &mut FormCtx, d: &CharacterDraft) {

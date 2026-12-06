@@ -1,7 +1,7 @@
 //! Ordinary forms for executable class abilities; the engine owns all arithmetic.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, StatusList, ABILITIES},
-    forms::{number, value},
+    forms::{number, value, FormResult},
 };
 use pcgen_core::{class_play::*, magic::*};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -407,7 +407,7 @@ fn execute_dragon_vitality(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let conditions = [
         "dazed",
         "fatigued",
@@ -452,18 +452,18 @@ fn execute_dragon_vitality(
     let drain = indices("vitality_drain_")?;
     let timed = indices("vitality_timed_")?;
     if drain.is_empty() && timed.is_empty() {
-        e.touch_dragon_vitality_cures(
+        Ok(e.touch_dragon_vitality_cures(
             d,
             value(f, "target")?,
             number(f, "healing")?,
             &conditions,
             &recovery,
             levels,
-        )
+        )?)
     } else {
         let count = u32::try_from(drain.len() + timed.len())
             .map_err(|_| "Too many selected negative levels")?;
-        e.touch_dragon_vitality_selected(
+        Ok(e.touch_dragon_vitality_selected(
             d,
             pcgen_engine::dragon_vitality::TouchDragonVitalityRequest {
                 target: value(f, "target")?,
@@ -473,7 +473,7 @@ fn execute_dragon_vitality(
                 negative_levels: count,
                 selection: Some((&drain, &timed)),
             },
-        )
+        )?)
     }
 }
 
@@ -481,7 +481,7 @@ fn execute_resolve_feature(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let mut r = FeatureRequest {
         during_own_action: f.contains_key("during_own_action"),
         duration_ruling: optional(f, "duration_rounds")?.map(|rounds| FeatureDurationRuling {
@@ -507,20 +507,20 @@ fn execute_resolve_feature(
             r.massive_rolls.insert(target.clone(), n);
         }
     }
-    e.resolve_class_feature_with_feint_action(
+    Ok(e.resolve_class_feature_with_feint_action(
         d,
         &r,
         f.get("feint_action")
             .filter(|value| !value.trim().is_empty())
             .map(|value| value.trim()),
-    )
+    )?)
 }
 
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
         "bardic_knowledge" => {
             let request = pcgen_engine::bard::BardicKnowledgeRequest {
@@ -543,9 +543,9 @@ pub(super) fn execute(
                     .map(|value| value.trim())
                     .filter(|value| !value.is_empty()),
             };
-            e.resolve_bardic_knowledge_with_fate_mantle(d, &check)
+            Ok(e.resolve_bardic_knowledge_with_fate_mantle(d, &check)?)
         }
-        "combat_facts" => e.save_combat_facts(
+        "combat_facts" => Ok(e.save_combat_facts(
             d,
             value(f, "target")?,
             CombatFacts {
@@ -562,8 +562,8 @@ pub(super) fn execute(
                     .parse()
                     .map_err(|_| "Invalid BAB")?,
             },
-        ),
-        "dragon_commune_begin" => e.begin_dragon_commune(d),
+        )?),
+        "dragon_commune_begin" => Ok(e.begin_dragon_commune(d)?),
         "dragon_commune_distraction" => {
             use pcgen_core::class_play::DragonCommuneDistractionKind as Kind;
             let kind = match value(f, "distraction_kind")? {
@@ -578,32 +578,32 @@ pub(super) fn execute(
                 },
                 _ => return Err("Unknown commune distraction kind".into()),
             };
-            e.check_dragon_commune_distraction(
+            Ok(e.check_dragon_commune_distraction(
                 d,
                 kind,
                 value(f, "distraction_source")?,
                 number(f, "distraction_die")?,
-            )
+            )?)
         }
-        "dragon_commune_maintain" => e.maintain_dragon_commune_casting(d),
-        "dragon_commune_injury" => e.resolve_dragon_commune_injury(
+        "dragon_commune_maintain" => Ok(e.maintain_dragon_commune_casting(d)?),
+        "dragon_commune_injury" => Ok(e.resolve_dragon_commune_injury(
             d,
             usize::try_from(number(f, "injury_index")?).map_err(|_| "Invalid injury index")?,
             number(f, "injury_die")?,
-        ),
-        "dragon_commune_end" => e.end_dragon_commune(d, value(f, "end_reason")?),
-        "dragon_commune_answer" => e.answer_dragon_commune(
+        )?),
+        "dragon_commune_end" => Ok(e.end_dragon_commune(d, value(f, "end_reason")?)?),
+        "dragon_commune_answer" => Ok(e.answer_dragon_commune(
             d,
             value(f, "question")?,
             value(f, "answer")?,
             value(f, "answer_source")?,
             f.contains_key("uninterrupted"),
-        ),
+        )?),
         "dragon_vitality" => execute_dragon_vitality(e, d, f),
         "resolve_feature" => execute_resolve_feature(e, d, f),
-        "end_rage" => e.end_rage(d),
-        "ability_time" => e.advance_ability_time(d, number(f, "seconds")?),
-        "end_ability_encounter" => e.end_ability_encounter(d),
+        "end_rage" => Ok(e.end_rage(d)?),
+        "ability_time" => Ok(e.advance_ability_time(d, number(f, "seconds")?)?),
+        "end_ability_encounter" => Ok(e.end_ability_encounter(d)?),
         _ => Err("Unknown class ability operation".into()),
     }
 }

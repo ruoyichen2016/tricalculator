@@ -1,7 +1,7 @@
 //! Fate mantle's granted check bonus, without psychic aura eligibility.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FieldGroup, FormCtx, FormSpec},
-    forms::{number, value},
+    forms::{number, value, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -275,10 +275,10 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
         "fate_mental_check" => {
-            return engine.resolve_fate_mental_check(
+            return Ok(engine.resolve_fate_mental_check(
                 d,
                 pcgen_engine::fate_granted::FateMentalCheckRequest {
                     event: value(f, "event")?,
@@ -296,31 +296,31 @@ pub(super) fn execute(
                     source: value(f, "source")?,
                     actual_pre_roll_choice: f.contains_key("actual_context"),
                 },
-            )
+            )?)
         }
         "fate_concentration_queue" => {
-            return engine.queue_fate_concentration(
+            return Ok(engine.queue_fate_concentration(
                 d,
                 value(f, "fate_class")?,
                 value(f, "source")?,
                 f.contains_key("before_roll"),
-            )
+            )?)
         }
-        "fate_concentration_clear" => return engine.clear_fate_concentration(d),
+        "fate_concentration_clear" => return Ok(engine.clear_fate_concentration(d)?),
         "fate_mantle_melee_queue" => {
-            return engine.queue_fate_mantle_melee(
+            return Ok(engine.queue_fate_mantle_melee(
                 d,
                 value(f, "target")?,
                 value(f, "fate_class")?,
                 value(f, "source")?,
                 f.contains_key("before_roll"),
-            )
+            )?)
         }
-        "fate_mantle_melee_clear" => return engine.clear_fate_mantle_melee(d),
+        "fate_mantle_melee_clear" => return Ok(engine.clear_fate_mantle_melee(d)?),
         "fate_mantle_check" => {}
         _ => return Err("Unknown Fate granted operation".into()),
     }
-    engine.resolve_physical_check_with_fate(
+    Ok(engine.resolve_physical_check_with_fate(
         d,
         pcgen_engine::weaken_heart::PhysicalCheckRequest {
             event: value(f, "event")?,
@@ -339,5 +339,5 @@ pub(super) fn execute(
             actual_context: f.contains_key("actual_context"),
         },
         Some(value(f, "fate_class")?),
-    )
+    )?)
 }

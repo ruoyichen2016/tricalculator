@@ -1,13 +1,20 @@
 //! PHB Paladin Detect Evil scene facts and concentration controls.
 use super::{
+    detection_cone_forms::{
+        activation_injuries_json, append_barrier_thickness_fields, env_checks_json, opt_u32,
+        parse_barriers, parse_index, render_end_action, render_pending_injuries,
+        render_residual_aura_form, start_activation_form, study_round_form, InjuryCopyStyle,
+        MaintenanceEnvPlacement, PendingInjurySpec, ResidualAuraSpec, StartActivationSpec,
+        StartContextLayout, StudyRoundSpec, PALADIN_BARRIER_LABELS,
+    },
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{number, value},
+    forms::{number, value, FormResult},
 };
 use pcgen_core::tactics::{EvilAura, EvilAuraKind};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
-const AURA_FIELDS: &[F<'static>] = &[
+const AURA_LEADING_FIELDS: &[F<'static>] = &[
     F::Text("Aura identity", "id"),
     F::Text("Scene/rule evidence", "source"),
     F::Num("Ordinary evil creature HD", "creature"),
@@ -16,9 +23,9 @@ const AURA_FIELDS: &[F<'static>] = &[
     F::Num("Cleric of evil deity level", "cleric"),
     F::Num("Evil spell/item caster level", "magic"),
     F::NumVal("Distance in feet", "distance", "0"),
-    F::NumVal("Stone thickness in inches", "stone", "0"),
-    F::NumVal("Metal thickness in inches", "metal", "0"),
-    F::NumVal("Wood/dirt thickness in inches", "wood", "0"),
+];
+
+const AURA_TRAILING_FIELDS: &[F<'static>] = &[
     F::Check("Within the current cone", "cone"),
     F::Check("Aura source in line of sight", "sight"),
     F::Check("Blocked by lead sheet", "lead"),
@@ -27,8 +34,11 @@ const AURA_FIELDS: &[F<'static>] = &[
 fn add_aura_fields(form: FormSpec) -> FormSpec {
     form.paragraph("Enter sourced evil aura facts. Leave unused aura IDs blank. For each aura enter every applicable category; ordinary danger, animals, traps and poison are not inherently evil. No school or spell-name identification is granted.")
         .for_each(0..4, |f, index| {
+            let prefix = format!("evil_{index}_");
             f.details(format!("Aura {}", index + 1), |g| {
-                g.prefixed(&format!("evil_{index}_"), AURA_FIELDS)
+                let g = g.prefixed(&prefix, AURA_LEADING_FIELDS);
+                let g = append_barrier_thickness_fields(g, &prefix, PALADIN_BARRIER_LABELS);
+                g.prefixed(&prefix, AURA_TRAILING_FIELDS)
             })
         })
 }
@@ -36,7 +46,8 @@ fn add_aura_fields(form: FormSpec) -> FormSpec {
 fn auras(f: &BTreeMap<String, String>) -> Result<Vec<EvilAura>, String> {
     let mut result = vec![];
     for index in 0..4 {
-        let key = |suffix: &str| format!("evil_{index}_{suffix}");
+        let prefix = format!("evil_{index}_");
+        let key = |suffix: &str| format!("{prefix}{suffix}");
         let id = f.get(&key("id")).map(String::as_str).unwrap_or("").trim();
         if id.is_empty() {
             continue;
@@ -49,24 +60,24 @@ fn auras(f: &BTreeMap<String, String>) -> Result<Vec<EvilAura>, String> {
             ("cleric", EvilAuraKind::EvilCleric),
             ("magic", EvilAuraKind::Magic),
         ] {
-            if let Some(level) = f.get(&key(suffix)).filter(|level| !level.trim().is_empty()) {
-                categories.push((
-                    kind,
-                    level.parse().map_err(|_| "Invalid evil aura HD/level")?,
-                ));
+            if let Some(level) = opt_u32(f, &key(suffix), "Invalid evil aura HD/level")? {
+                categories.push((kind, level));
             }
         }
+        let source = value(f, &key("source"))?.into();
+        let distance_feet = number(f, &key("distance"))?;
+        let barriers = parse_barriers(f, &prefix)?;
         result.push(EvilAura {
             id: id.into(),
-            source: value(f, &key("source"))?.into(),
+            source,
             categories,
-            distance_feet: number(f, &key("distance"))?,
+            distance_feet,
             within_cone: f.contains_key(&key("cone")),
             in_line_of_sight: f.contains_key(&key("sight")),
-            stone_inches: number(f, &key("stone"))?,
-            metal_inches: number(f, &key("metal"))?,
-            lead_sheet: f.contains_key(&key("lead")),
-            wood_or_dirt_inches: number(f, &key("wood"))?,
+            stone_inches: barriers.stone_inches,
+            metal_inches: barriers.metal_inches,
+            lead_sheet: barriers.lead_sheet,
+            wood_or_dirt_inches: barriers.wood_or_dirt_inches,
         });
     }
     Ok(result)
@@ -83,11 +94,18 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
         "Paladin Detect Evil",
         "At-will spell-like detection, 60-foot cone. Activation and each later concentration round spend a standard action. First round: presence; second: count and strongest power; third: power and location, or direction without sight. Overwhelming evil may stun the observer.",
         |ui| {
-            ui.form(
-                FormSpec::new("paladin_evil_residual", "Record residual evil aura")
-                    .note("Record an ended source once. Reuse its aura identity in observations; the residual is dim and never an active power.")
-                    .defs(&[
-                        F::Text("Ended aura identity", "aura_id"),
+            render_residual_aura_form(
+                ui,
+                ResidualAuraSpec {
+                    details_summary: None,
+                    details_intro: "",
+                    op: "paladin_evil_residual",
+                    submit: "Record residual evil aura",
+                    form_note: Some(
+                        "Record an ended source once. Reuse its aura identity in observations; the residual is dim and never an active power.",
+                    ),
+                    id_label: "Ended aura identity",
+                    fields: &[
                         F::Text("Evidence of source ending/destruction", "source"),
                         F::Num(
                             "Original power: 1 faint, 2 moderate, 3 strong, 4 overwhelming",
@@ -95,7 +113,8 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
                         ),
                         F::Num("Source end second", "ended_at"),
                         F::Num("Duration d6 (frozen once)", "die"),
-                    ]),
+                    ],
+                },
             );
             render_session_or_start(ui, d);
         },
@@ -111,61 +130,47 @@ fn render_session_or_start(ui: &mut FormCtx, d: &CharacterDraft) {
             "Round {}; caster level {}; next study at second {}; expires at {}.",
             session.rounds, session.caster_level, session.next_study, session.expires
         ));
-        for (index, _injury) in session
-            .injuries
-            .iter()
-            .enumerate()
-            .filter(|(_, injury)| injury.passed.is_none())
-        {
-            ui.form(
-                FormSpec::new("paladin_detect_injury", "Resolve injury concentration")
-                    .number("Pending injury index", "index", index.to_string())
-                    .number("Concentration d20", "die", ""),
-            );
-        }
-        let study = FormSpec::new("paladin_detect_study", "Study next round (standard action)")
-            .text("Study area identity", "area", &session.area)
-            .defs(&[
-                F::Num(
+        render_pending_injuries(
+            ui,
+            &session.injuries,
+            PendingInjurySpec {
+                op: "paladin_detect_injury",
+                submit: "Resolve injury concentration",
+                index_label: "Pending injury index",
+                index_field: "index",
+                style: InjuryCopyStyle::Plain,
+            },
+        );
+        ui.form(study_round_form(
+            StudyRoundSpec {
+                op: "paladin_detect_study",
+                submit: "Study next round (standard action)",
+                area_label: "Study area identity",
+                area_value: &session.area,
+                grapple_label:
                     "Grappled/pinned maintenance Concentration d20 (only when applicable)",
-                    "grapple_die",
-                ),
-                F::Check("SLA suppressed", "suppressed"),
-            ])
-            .when(session.guide_source.is_none(), |f| {
-                f.text(
-                    "Actual maintenance environmental checks (JSON array)",
-                    "maintenance_environment",
-                    "[]",
-                )
-            });
-        ui.form(add_aura_fields(study));
-        ui.action("paladin_detect_end", "End concentration");
+                standard_available_label: None,
+                suppressed_label: "SLA suppressed",
+                suppressed_field: "suppressed",
+                guided: session.guide_source.is_some(),
+                env_placement: MaintenanceEnvPlacement::AfterChecks,
+            },
+            add_aura_fields,
+        ));
+        render_end_action(ui, "paladin_detect_end", "End concentration");
     } else {
-        let start = FormSpec::new(
-            "paladin_detect_start",
-            "Activate and report first round (standard action)",
-        )
-        .defs(&[
-            F::Text("Study area identity", "area"),
-            F::Num("Defensive Concentration d20 (optional)", "defensive_die"),
-            F::Check(
-                "Ordinary activation threats and interruptions resolved",
-                "threats_resolved",
-            ),
-            F::Check("SLA suppressed", "suppressed"),
-            F::TextVal(
-                "Actual activation injuries (JSON array)",
-                "activation_injuries",
-                "[]",
-            ),
-            F::TextVal(
-                "Actual environmental checks (JSON array)",
-                "activation_environment",
-                "[]",
-            ),
-        ]);
-        ui.form(add_aura_fields(start));
+        ui.form(start_activation_form(
+            StartActivationSpec {
+                op: "paladin_detect_start",
+                submit: "Activate and report first round (standard action)",
+                area_label: "Study area identity",
+                defensive_label: "Defensive Concentration d20 (optional)",
+                suppressed_label: "SLA suppressed",
+                suppressed_field: "suppressed",
+                layout: StartContextLayout::ChecksBeforeJson,
+            },
+            add_aura_fields,
+        ));
     }
 }
 
@@ -173,9 +178,9 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "paladin_evil_residual" => engine.record_lingering_evil_aura(
+        "paladin_evil_residual" => Ok(engine.record_lingering_evil_aura(
             d,
             value(f, "aura_id")?,
             value(f, "source")?,
@@ -184,32 +189,18 @@ pub(super) fn execute(
                 .parse()
                 .map_err(|_| "Invalid source end time")?,
             number(f, "die")?,
-        ),
+        )?),
         "paladin_detect_start" => {
-            let die = f
-                .get("defensive_die")
-                .filter(|die| !die.trim().is_empty())
-                .map(|die| {
-                    die.parse()
-                        .map_err(|_| "Invalid defensive Concentration die")
-                })
-                .transpose()?;
-            let injuries: Vec<pcgen_core::spelltheft::SpellLikeActivationInjury> =
-                serde_json::from_str(
-                    f.get("activation_injuries")
-                        .map(String::as_str)
-                        .unwrap_or("[]"),
-                )
-                .map_err(|error| format!("Invalid activation injuries: {error}"))?;
-            let environment: Vec<pcgen_core::spelltheft::SpellLikeEnvironmentCheck> =
-                serde_json::from_str(
-                    f.get("activation_environment")
-                        .map(String::as_str)
-                        .unwrap_or("[]"),
-                )
-                .map_err(|error| format!("Invalid activation environment: {error}"))?;
+            let die = opt_u32(f, "defensive_die", "Invalid defensive Concentration die")?;
+            let injuries =
+                activation_injuries_json(f, "activation_injuries", "Invalid activation injuries")?;
+            let environment = env_checks_json(
+                f,
+                "activation_environment",
+                "Invalid activation environment",
+            )?;
             let auras = auras(f)?;
-            engine.activate_paladin_detect_evil_with_context(
+            Ok(engine.activate_paladin_detect_evil_with_context(
                 d,
                 pcgen_engine::paladin_detection::PaladinDetectEvilRequest {
                     area: value(f, "area")?,
@@ -220,39 +211,30 @@ pub(super) fn execute(
                     injuries: &injuries,
                     environment: &environment,
                 },
-            )
+            )?)
         }
         "paladin_detect_study" => {
-            let die = f
-                .get("grapple_die")
-                .filter(|die| !die.trim().is_empty())
-                .map(|die| {
-                    die.parse::<u32>()
-                        .map_err(|_| "Invalid grapple maintenance d20")
-                })
-                .transpose()?;
-            let environment: Vec<pcgen_core::spelltheft::SpellLikeEnvironmentCheck> =
-                serde_json::from_str(
-                    f.get("maintenance_environment")
-                        .map(String::as_str)
-                        .unwrap_or("[]"),
-                )
-                .map_err(|error| format!("Invalid maintenance environment: {error}"))?;
-            engine.study_paladin_detect_evil_with_context(
+            let die = opt_u32(f, "grapple_die", "Invalid grapple maintenance d20")?;
+            let environment = env_checks_json(
+                f,
+                "maintenance_environment",
+                "Invalid maintenance environment",
+            )?;
+            Ok(engine.study_paladin_detect_evil_with_context(
                 d,
                 value(f, "area")?,
                 &auras(f)?,
                 f.contains_key("suppressed"),
                 die,
                 &environment,
-            )
+            )?)
         }
-        "paladin_detect_injury" => engine.resolve_detect_evil_injury(
+        "paladin_detect_injury" => Ok(engine.resolve_detect_evil_injury(
             d,
-            usize::try_from(number(f, "index")?).map_err(|_| "Invalid injury index")?,
+            parse_index(f, "index", "Invalid injury index")?,
             number(f, "die")?,
-        ),
-        "paladin_detect_end" => engine.end_paladin_detect_evil(d),
+        )?),
+        "paladin_detect_end" => Ok(engine.end_paladin_detect_evil(d)?),
         _ => Err("Unknown Paladin detection operation".into()),
     }
 }

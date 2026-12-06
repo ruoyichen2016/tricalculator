@@ -18,6 +18,7 @@ mod terrain;
 mod tests;
 mod warlock;
 
+use crate::forms::{FormError, FormResult};
 use ops::TrackingOp;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -36,7 +37,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
     martial_and_stealth::render_monk(out, id, d);
     render_sibling_class_sections(out, id, d);
     martial_and_stealth::render_knight_defeats(out, d);
-    super::magic_mantle_forms::render(out, id, d);
+    crate::class_resource_forms::psionic_aura_mantles::render_magic_mantle(out, id, d);
     super::native_powers_forms::render(out, id, d);
     combat_actions::render_grapple_and_feint(out, id, d);
     psionics_and_lurk::render_psionic_reserve(out, id, d);
@@ -53,9 +54,9 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
 
 fn render_sibling_class_sections(out: &mut String, id: &str, d: &CharacterDraft) {
     super::experience_forms::render(out, id, d);
-    super::corruption_aura_forms::render(out, id, d);
-    super::consumption_aura_forms::render(out, id, d);
-    super::fate_aura_forms::render(out, id, d);
+    crate::class_resource_forms::psionic_aura_mantles::render_corruption_aura(out, id, d);
+    crate::class_resource_forms::psionic_aura_mantles::render_consumption_aura(out, id, d);
+    crate::class_resource_forms::psionic_aura_mantles::render_fate_aura(out, id, d);
     super::sunder_forms::render(out, id, d);
     super::hinder_forms::render(out, id, d);
     super::sensory_ambush_forms::render(out, id, d);
@@ -64,8 +65,8 @@ fn render_sibling_class_sections(out: &mut String, id: &str, d: &CharacterDraft)
     super::weaken_heart_forms::render(out, id, d);
     super::ordinary_casting_forms::render(out, id, d);
     super::repose_forms::render(out, id, d);
-    super::consumption_mantle_forms::render(out, id, d);
-    super::pain_mantle_forms::render(out, id, d);
+    crate::class_resource_forms::psionic_aura_mantles::render_consumption_mantle(out, id, d);
+    crate::class_resource_forms::psionic_aura_mantles::render_pain_mantle(out, id, d);
     super::fate_granted_forms::render(out, id, d);
     super::loyal_death_forms::render(out, id, d);
 }
@@ -86,19 +87,31 @@ pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let mut state = d.class_play.clone();
     state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
     match TrackingOp::from_form(f)? {
-        TrackingOp::AgeTransition => field_tracking::execute_age_transition(e, d, f),
-        TrackingOp::HideOpposed => terrain::execute_hide_opposed(e, d, f),
-        TrackingOp::HideEligibility => terrain::execute_hide_eligibility(e, d, f, state),
+        TrackingOp::AgeTransition => {
+            field_tracking::execute_age_transition(e, d, f).map_err(FormError::from)
+        }
+        TrackingOp::HideOpposed => terrain::execute_hide_opposed(e, d, f).map_err(FormError::from),
+        TrackingOp::HideEligibility => {
+            terrain::execute_hide_eligibility(e, d, f, state).map_err(FormError::from)
+        }
         TrackingOp::ScoutFlawlessStride => {
             martial_and_stealth::execute_scout_flawless_stride(e, d, f)
         }
-        TrackingOp::WoodlandStrideMove => terrain::execute_woodland_stride_move(e, d, f),
-        TrackingOp::Undergrowth => terrain::execute_undergrowth(e, d, f, state),
-        TrackingOp::TrailPresence => field_tracking::execute_trail_presence(e, d, f, state),
-        TrackingOp::Tracking => field_tracking::execute_tracking(e, d, f, state),
+        TrackingOp::WoodlandStrideMove => {
+            terrain::execute_woodland_stride_move(e, d, f).map_err(FormError::from)
+        }
+        TrackingOp::Undergrowth => {
+            terrain::execute_undergrowth(e, d, f, state).map_err(FormError::from)
+        }
+        TrackingOp::TrailPresence => {
+            field_tracking::execute_trail_presence(e, d, f, state).map_err(FormError::from)
+        }
+        TrackingOp::Tracking => {
+            field_tracking::execute_tracking(e, d, f, state).map_err(FormError::from)
+        }
     }
 }

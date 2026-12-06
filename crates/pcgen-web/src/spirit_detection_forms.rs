@@ -1,6 +1,15 @@
 //! English controls for native Detect Spirits cone observations.
-use super::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec};
-use super::forms::{number, value};
+use super::{
+    detection_cone_forms::{
+        activation_injuries_json, append_barrier_thickness_fields, env_checks_json, opt_u32,
+        parse_barriers, parse_index, render_end_action, render_pending_injuries,
+        render_residual_aura_form, start_activation_form, study_round_form, InjuryCopyStyle,
+        MaintenanceEnvPlacement, PendingInjurySpec, ResidualAuraSpec, StartActivationSpec,
+        StartContextLayout, StudyRoundSpec, SPIRIT_BARRIER_LABELS,
+    },
+    form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
+    forms::{number, value, FormResult},
+};
 use pcgen_core::spirit_shaman::{SpiritDetection, SpiritEvidenceKind, SpiritObservation};
 use pcgen_engine::{
     class_play::PlayResult,
@@ -42,15 +51,18 @@ fn add_observation_fields(form: FormSpec, d: &CharacterDraft) -> FormSpec {
         .for_each(actors, |f, (index, (target, _))| {
             let prefix = format!("spirit_observe_{index}_");
             f.details(target, |g| {
-                g.prefixed(
+                let g = g.prefixed(
                     &prefix,
                     &[
                         F::Check("This actor is within the studied cone", "cone"),
                         F::Check("Actor actually in line of sight", "sight"),
                         F::Check("Blocked by a lead sheet", "lead"),
-                        F::NumVal("Stone barrier inches", "stone", "0"),
-                        F::NumVal("Metal barrier inches", "metal", "0"),
-                        F::NumVal("Wood/dirt barrier inches", "wood", "0"),
+                    ],
+                );
+                let g = append_barrier_thickness_fields(g, &prefix, SPIRIT_BARRIER_LABELS);
+                g.prefixed(
+                    &prefix,
+                    &[
                         F::Text("Cone/barrier/sight evidence", "source"),
                         F::Sel(
                             "Additional spirit category",
@@ -65,21 +77,23 @@ fn add_observation_fields(form: FormSpec, d: &CharacterDraft) -> FormSpec {
         .for_each(residuals, |f, (index, (identity, residual))| {
             let prefix = format!("spirit_residual_observe_{index}_");
             f.details(format!("Dim residual {identity}"), |g| {
-                g.paragraph(format!(
-                    "Fixed location ({},{}), {:?}; expires at {}.",
-                    residual.x, residual.y, residual.plane, residual.expires
-                ))
-                .prefixed(
+                let g = g
+                    .paragraph(format!(
+                        "Fixed location ({},{}), {:?}; expires at {}.",
+                        residual.x, residual.y, residual.plane, residual.expires
+                    ))
+                    .prefixed(
+                        &prefix,
+                        &[
+                            F::Check("Residual location is within the studied cone", "cone"),
+                            F::Check("Residual location is in line of sight", "sight"),
+                            F::Check("Blocked by lead sheet", "lead"),
+                        ],
+                    );
+                let g = append_barrier_thickness_fields(g, &prefix, SPIRIT_BARRIER_LABELS);
+                g.prefixed(
                     &prefix,
-                    &[
-                        F::Check("Residual location is within the studied cone", "cone"),
-                        F::Check("Residual location is in line of sight", "sight"),
-                        F::Check("Blocked by lead sheet", "lead"),
-                        F::NumVal("Stone barrier inches", "stone", "0"),
-                        F::NumVal("Metal barrier inches", "metal", "0"),
-                        F::NumVal("Wood/dirt barrier inches", "wood", "0"),
-                        F::Text("Current cone/barrier/sight evidence", "source"),
-                    ],
+                    &[F::Text("Current cone/barrier/sight evidence", "source")],
                 )
             })
         })
@@ -97,7 +111,8 @@ fn observations(
         {
             continue;
         }
-        let key = |suffix: &str| format!("spirit_observe_{index}_{suffix}");
+        let prefix = format!("spirit_observe_{index}_");
+        let key = |suffix: &str| format!("{prefix}{suffix}");
         if !f.contains_key(&key("cone")) {
             continue;
         }
@@ -112,15 +127,17 @@ fn observations(
         let additional = kind
             .map(|kind| value(f, &key("extra_source")).map(|source| (kind, source.into())))
             .transpose()?;
+        let source = value(f, &key("source"))?.into();
+        let barriers = parse_barriers(f, &prefix)?;
         result.push(SpiritObservation {
             target: target.clone(),
-            source: value(f, &key("source"))?.into(),
+            source,
             within_cone: true,
             in_line_of_sight: f.contains_key(&key("sight")),
-            stone_inches: number(f, &key("stone"))?,
-            metal_inches: number(f, &key("metal"))?,
-            wood_or_dirt_inches: number(f, &key("wood"))?,
-            lead_sheet: f.contains_key(&key("lead")),
+            stone_inches: barriers.stone_inches,
+            metal_inches: barriers.metal_inches,
+            wood_or_dirt_inches: barriers.wood_or_dirt_inches,
+            lead_sheet: barriers.lead_sheet,
             additional,
         });
     }
@@ -130,19 +147,22 @@ fn observations(
         if residual.expires <= d.class_play.scene.encounter.seconds {
             continue;
         }
-        let key = |suffix: &str| format!("spirit_residual_observe_{index}_{suffix}");
+        let prefix = format!("spirit_residual_observe_{index}_");
+        let key = |suffix: &str| format!("{prefix}{suffix}");
         if !f.contains_key(&key("cone")) {
             continue;
         }
+        let source = value(f, &key("source"))?.into();
+        let barriers = parse_barriers(f, &prefix)?;
         result.push(SpiritObservation {
             target: identity.clone(),
-            source: value(f, &key("source"))?.into(),
+            source,
             within_cone: true,
             in_line_of_sight: f.contains_key(&key("sight")),
-            stone_inches: number(f, &key("stone"))?,
-            metal_inches: number(f, &key("metal"))?,
-            wood_or_dirt_inches: number(f, &key("wood"))?,
-            lead_sheet: f.contains_key(&key("lead")),
+            stone_inches: barriers.stone_inches,
+            metal_inches: barriers.metal_inches,
+            wood_or_dirt_inches: barriers.wood_or_dirt_inches,
+            lead_sheet: barriers.lead_sheet,
             additional: None,
         });
     }
@@ -270,58 +290,50 @@ fn render_detect_spirits(ui: &mut FormCtx, d: &CharacterDraft) {
         "Detect Spirits",
         "At-will spell-like 60-foot cone, concentration up to one minute per caster level. First round: presence; second: count/strongest; third: strength/location or direction without sight. A good observer may be stunned by an overwhelming active spirit. Dim residual auras never cause that stun. Complete cone discovery and Guide Magic remain incomplete.",
         |ui| {
-            ui.details_form(
-                "Record a destroyed spirit's lingering aura",
-                "",
-                FormSpec::new("spirit_detect_residual", "Record one immutable residual").defs(&[
-                    F::Text("Unique residual identity (not an actor ID)", "aura_id"),
-                    F::Num(
-                        "Original strength: 1 faint, 2 moderate, 3 strong, 4 overwhelming",
-                        "power",
-                    ),
-                    F::Num("Actual destruction encounter second", "ended_at"),
-                    F::Num("Fixed source location x", "x"),
-                    F::Num("Fixed source location y", "y"),
-                    F::Num("One frozen duration d6", "die"),
-                    F::Text(
-                        "Destroyed spirit and original power/location evidence",
-                        "source",
-                    ),
-                    F::Sel("Source plane", "plane", RESIDUAL_PLANES),
-                    F::Check(
-                        "The spirit was actually destroyed here; this is not ordinary travel",
-                        "destroyed",
-                    ),
-                ]),
+            render_residual_aura_form(
+                ui,
+                ResidualAuraSpec {
+                    details_summary: Some("Record a destroyed spirit's lingering aura"),
+                    details_intro: "",
+                    op: "spirit_detect_residual",
+                    submit: "Record one immutable residual",
+                    form_note: None,
+                    id_label: "Unique residual identity (not an actor ID)",
+                    fields: &[
+                        F::Num(
+                            "Original strength: 1 faint, 2 moderate, 3 strong, 4 overwhelming",
+                            "power",
+                        ),
+                        F::Num("Actual destruction encounter second", "ended_at"),
+                        F::Num("Fixed source location x", "x"),
+                        F::Num("Fixed source location y", "y"),
+                        F::Num("One frozen duration d6", "die"),
+                        F::Text(
+                            "Destroyed spirit and original power/location evidence",
+                            "source",
+                        ),
+                        F::Sel("Source plane", "plane", RESIDUAL_PLANES),
+                        F::Check(
+                            "The spirit was actually destroyed here; this is not ordinary travel",
+                            "destroyed",
+                        ),
+                    ],
+                },
             );
             if let Some(session) = &d.class_play.spirit.spirit_detection {
                 render_active_detection(ui, d, session);
             } else {
-                ui.form(add_observation_fields(
-                    FormSpec::new(
-                        "spirit_detect_start",
-                        "Activate and report first round (standard action)",
-                    )
-                    .defs(&[
-                        F::Text("Studied cone-area identity", "area"),
-                        F::Num("Defensive Concentration d20, if used", "defensive_die"),
-                        F::TextVal(
-                            "Actual activation injuries (JSON array)",
-                            "activation_injuries",
-                            "[]",
-                        ),
-                        F::TextVal(
-                            "Actual environmental checks (JSON array)",
-                            "activation_environment",
-                            "[]",
-                        ),
-                        F::Check(
-                            "Ordinary activation threats and interruptions resolved",
-                            "threats_resolved",
-                        ),
-                        F::Check("Spell-like power suppressed", "suppressed"),
-                    ]),
-                    d,
+                ui.form(start_activation_form(
+                    StartActivationSpec {
+                        op: "spirit_detect_start",
+                        submit: "Activate and report first round (standard action)",
+                        area_label: "Studied cone-area identity",
+                        defensive_label: "Defensive Concentration d20, if used",
+                        suppressed_label: "Spell-like power suppressed",
+                        suppressed_field: "suppressed",
+                        layout: StartContextLayout::JsonBeforeChecks,
+                    },
+                    |f| add_observation_fields(f, d),
                 ));
             }
         },
@@ -380,93 +392,71 @@ fn render_active_detection(ui: &mut FormCtx, d: &CharacterDraft, session: &Spiri
         "Study round {}; next round at {}; maximum expiry {}.",
         session.rounds, session.next_study, session.expires
     ));
-    for (index, injury) in session
-        .injuries
-        .iter()
-        .enumerate()
-        .filter(|(_, injury)| injury.passed.is_none())
-    {
-        ui.form(
-            FormSpec::new("spirit_detect_injury", "Resolve injury concentration")
-                .number("Pending actual injury index", "index", index.to_string())
-                .number("Concentration d20", "die", "")
-                .footer(format!(
-                    "Damage {}, continuous {}. Existing damage is not applied again.",
-                    injury.damage, injury.continuous
-                )),
-        );
-    }
+    render_pending_injuries(
+        ui,
+        &session.injuries,
+        PendingInjurySpec {
+            op: "spirit_detect_injury",
+            submit: "Resolve injury concentration",
+            index_label: "Pending actual injury index",
+            index_field: "index",
+            style: InjuryCopyStyle::FooterSummary,
+        },
+    );
     let study_submit = if session.guide_source.is_some() {
         "Report next guide-maintained observation round"
     } else {
         "Study next concentration round (standard action)"
     };
-    ui.form(add_observation_fields(
-        FormSpec::new("spirit_detect_study", study_submit)
-            .when(session.guide_source.is_none(), |f| {
-                f.text(
-                    "Actual maintenance environmental checks (JSON array)",
-                    "maintenance_environment",
-                    "[]",
-                )
-            })
-            .text(
-                "Current cone-area identity (change when studying a different area)",
-                "area",
-                &session.area,
-            )
-            .number(
-                "Grappled/pinned maintenance Concentration d20, if applicable",
-                "grapple_die",
-                "",
-            )
-            .check("Spell-like power suppressed", "suppressed"),
-        d,
+    ui.form(study_round_form(
+        StudyRoundSpec {
+            op: "spirit_detect_study",
+            submit: study_submit,
+            area_label: "Current cone-area identity (change when studying a different area)",
+            area_value: &session.area,
+            grapple_label: "Grappled/pinned maintenance Concentration d20, if applicable",
+            standard_available_label: None,
+            suppressed_label: "Spell-like power suppressed",
+            suppressed_field: "suppressed",
+            guided: session.guide_source.is_some(),
+            env_placement: MaintenanceEnvPlacement::First,
+        },
+        |f| add_observation_fields(f, d),
     ));
-    ui.action("spirit_detect_end", "End Detect Spirits");
+    render_end_action(ui, "spirit_detect_end", "End Detect Spirits");
 }
+
 pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
-    let optional = |key: &str| -> Result<Option<u32>, String> {
-        f.get(key)
-            .filter(|v| !v.trim().is_empty())
-            .map(|v| v.parse().map_err(|_| format!("Invalid {key} d20")))
-            .transpose()
-    };
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "spirit_guide_class_assign" => engine.guide_class_detection(
+        "spirit_guide_class_assign" => Ok(engine.guide_class_detection(
             d,
             value(f, "detection")?,
             value(f, "source")?,
             f.contains_key("suppressed"),
-        ),
+        )?),
         "spirit_guide_class_resume" => {
-            let environment: Vec<pcgen_core::spelltheft::SpellLikeEnvironmentCheck> =
-                serde_json::from_str(
-                    f.get("handover_environment")
-                        .map(String::as_str)
-                        .unwrap_or("[]"),
-                )
-                .map_err(|error| format!("Invalid handover environment: {error}"))?;
-            engine.resume_class_detection_with_environment(
+            let environment =
+                env_checks_json(f, "handover_environment", "Invalid handover environment")?;
+            Ok(engine.resume_class_detection_with_environment(
                 d,
                 value(f, "detection")?,
                 value(f, "source")?,
-                optional("grapple_die")?,
+                opt_u32(f, "grapple_die", "Invalid grapple_die d20")?,
                 &environment,
-            )
+            )?)
         }
-        "spirit_guide_suppression" => engine.record_guide_magic_suppression(
+        "spirit_guide_suppression" => Ok(engine.record_guide_magic_suppression(
             d,
             value(f, "event")?,
             f.contains_key("suppressed"),
             value(f, "source")?,
             f.contains_key("actual_event"),
-        ),
-        "spirit_detect_dispel" => engine.dispel_detect_spirits_with_kind(
+        )?),
+        "spirit_detect_dispel" => Ok(engine.dispel_detect_spirits_with_kind(
             d,
             ExternalSpiritDispel {
                 event: value(f, "event")?,
@@ -477,26 +467,24 @@ pub(super) fn execute(
                 source: value(f, "source")?,
                 casting_resolved: f.contains_key("casting_resolved"),
             },
-        ),
+        )?),
         "spirit_guide_resume" => {
-            let die = f
-                .get("grapple_die")
-                .filter(|v| !v.trim().is_empty())
-                .map(|v| v.parse().map_err(|_| "Invalid grapple maintenance die"))
-                .transpose()?;
-            let environment: Vec<pcgen_core::spelltheft::SpellLikeEnvironmentCheck> =
-                serde_json::from_str(
-                    f.get("handover_environment")
-                        .map(String::as_str)
-                        .unwrap_or("[]"),
-                )
-                .map_err(|error| format!("Invalid handover environment: {error}"))?;
-            engine.resume_detect_spirits_with_environment(d, value(f, "source")?, die, &environment)
+            let die = opt_u32(f, "grapple_die", "Invalid grapple maintenance die")?;
+            let environment =
+                env_checks_json(f, "handover_environment", "Invalid handover environment")?;
+            Ok(engine.resume_detect_spirits_with_environment(
+                d,
+                value(f, "source")?,
+                die,
+                &environment,
+            )?)
         }
-        "spirit_guide_detect" => {
-            engine.guide_detect_spirits(d, value(f, "source")?, f.contains_key("suppressed"))
-        }
-        "spirit_detect_residual" => engine.record_spirit_residual_aura(
+        "spirit_guide_detect" => Ok(engine.guide_detect_spirits(
+            d,
+            value(f, "source")?,
+            f.contains_key("suppressed"),
+        )?),
+        "spirit_detect_residual" => Ok(engine.record_spirit_residual_aura(
             d,
             SpiritResidualAuraRecord {
                 id: value(f, "aura_id")?,
@@ -512,61 +500,50 @@ pub(super) fn execute(
                 destroyed_spirit_confirmed: f.contains_key("destroyed"),
                 source: value(f, "source")?,
             },
-        ),
+        )?),
         "spirit_detect_start" => {
-            let injuries: Vec<pcgen_core::spelltheft::SpellLikeActivationInjury> =
-                serde_json::from_str(
-                    f.get("activation_injuries")
-                        .map(String::as_str)
-                        .unwrap_or("[]"),
-                )
-                .map_err(|error| format!("Invalid activation injuries: {error}"))?;
-            let environment: Vec<pcgen_core::spelltheft::SpellLikeEnvironmentCheck> =
-                serde_json::from_str(
-                    f.get("activation_environment")
-                        .map(String::as_str)
-                        .unwrap_or("[]"),
-                )
-                .map_err(|error| format!("Invalid activation environment: {error}"))?;
+            let injuries =
+                activation_injuries_json(f, "activation_injuries", "Invalid activation injuries")?;
+            let environment = env_checks_json(
+                f,
+                "activation_environment",
+                "Invalid activation environment",
+            )?;
             let obs = observations(d, f)?;
-            engine.start_detect_spirits_with_context(
+            Ok(engine.start_detect_spirits_with_context(
                 d,
                 DetectSpiritsStartRequest {
                     area: value(f, "area")?,
                     observations: &obs,
                     suppressed: f.contains_key("suppressed"),
-                    defensive_die: optional("defensive_die")?,
+                    defensive_die: opt_u32(f, "defensive_die", "Invalid defensive_die d20")?,
                     threats_resolved: f.contains_key("threats_resolved"),
                     injuries: &injuries,
                     environment: &environment,
                 },
-            )
+            )?)
         }
         "spirit_detect_study" => {
-            let environment: Vec<pcgen_core::spelltheft::SpellLikeEnvironmentCheck> =
-                serde_json::from_str(
-                    f.get("maintenance_environment")
-                        .map(String::as_str)
-                        .unwrap_or("[]"),
-                )
-                .map_err(|error| format!("Invalid maintenance environment: {error}"))?;
-            engine.study_detect_spirits_with_context(
+            let environment = env_checks_json(
+                f,
+                "maintenance_environment",
+                "Invalid maintenance environment",
+            )?;
+            Ok(engine.study_detect_spirits_with_context(
                 d,
                 value(f, "area")?,
                 &observations(d, f)?,
                 f.contains_key("suppressed"),
-                optional("grapple_die")?,
+                opt_u32(f, "grapple_die", "Invalid grapple_die d20")?,
                 &environment,
-            )
+            )?)
         }
-        "spirit_detect_injury" => engine.resolve_detect_spirits_injury(
+        "spirit_detect_injury" => Ok(engine.resolve_detect_spirits_injury(
             d,
-            value(f, "index")?
-                .parse()
-                .map_err(|_| "Invalid detection injury index")?,
+            parse_index(f, "index", "Invalid detection injury index")?,
             number(f, "die")?,
-        ),
-        "spirit_detect_end" => engine.end_detect_spirits(d),
+        )?),
+        "spirit_detect_end" => Ok(engine.end_detect_spirits(d)?),
         _ => Err("Unknown Detect Spirits operation".into()),
     }
 }

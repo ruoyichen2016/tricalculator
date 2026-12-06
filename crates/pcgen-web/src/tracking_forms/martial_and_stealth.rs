@@ -944,9 +944,9 @@ pub(super) fn execute_scout_flawless_stride(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> crate::forms::FormResult<PlayResult> {
     let impairments = parse_impairments(f);
-    e.scout_flawless_stride(
+    Ok(e.scout_flawless_stride(
         d,
         pcgen_engine::scout::FlawlessStrideTerrain {
             ordinary_cost: number(f, "cost")?,
@@ -956,5 +956,5 @@ pub(super) fn execute_scout_flawless_stride(
             terrain_damage: number(f, "damage")?,
             impairments: &impairments,
         },
-    )
+    )?)
 }

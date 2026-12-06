@@ -2,7 +2,7 @@
 //! Favored Soul (Deity's Favor, feats, wings, DR, resistance), Paladin (fall, atonement,
 //! courage, special mount, Remove Disease, Devoted Inquisitor), and drain/ability recovery forms.
 
-use super::super::forms::{number, value};
+use super::super::forms::{number, value, FormResult};
 use super::serde_form::{
     checkbox, deserialize_form, from_str, non_empty_lines, opt_nonempty, opt_scalar, opt_str,
     parse_enum, scalar,
@@ -98,7 +98,7 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use DivinePaladinOp as Op;
     match op {
         Op::ClericConversionPolarity
@@ -141,10 +141,10 @@ fn execute_cleric(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use DivinePaladinOp as Op;
     match op {
-        Op::ClericConversionPolarity => engine.record_cleric_conversion_polarity(
+        Op::ClericConversionPolarity => Ok(engine.record_cleric_conversion_polarity(
             d,
             match value(f, "conversion_polarity")? {
                 "cure" => true,
@@ -153,56 +153,56 @@ fn execute_cleric(
             },
             value(f, "source")?,
             f.contains_key("actual_polarity"),
-        ),
-        Op::ClericPreparationSpending => engine.classify_cleric_preparation_spending(
+        )?),
+        Op::ClericPreparationSpending => Ok(engine.classify_cleric_preparation_spending(
             d,
             value(f, "prepared_spell")?,
             number(f, "ordinary_spent")?,
             number(f, "domain_spent")?,
             value(f, "source")?,
             f.contains_key("actual_spending"),
-        ),
+        )?),
         Op::ClericPreparationKinds => {
             let req: ClericPreparationKindsForm = deserialize_form(f)?;
-            engine.record_cleric_preparation_kinds(
+            Ok(engine.record_cleric_preparation_kinds(
                 d,
                 &req.prepared_spell,
                 req.ordinary_copies,
                 req.domain_copies,
                 &req.source,
                 req.actual_preparation,
-            )
+            )?)
         }
-        Op::SpontaneousDomainReplace => engine.replace_spontaneous_domain_after_loss(
+        Op::SpontaneousDomainReplace => Ok(engine.replace_spontaneous_domain_after_loss(
             d,
             value(f, "domain")?,
             value(f, "loss_reason")?,
             value(f, "source")?,
             f.contains_key("actual_domain_loss"),
-        ),
-        Op::ClericWarRetire => engine.retire_cleric_war_weapon(
+        )?),
+        Op::ClericWarRetire => Ok(engine.retire_cleric_war_weapon(
             d,
             value(f, "retirement_reason")?,
             value(f, "source")?,
             f.contains_key("actual_retirement"),
-        ),
-        Op::ClericWarWeapon => engine.bind_cleric_war_weapon(
+        )?),
+        Op::ClericWarWeapon => Ok(engine.bind_cleric_war_weapon(
             d,
             value(f, "source")?,
             f.contains_key("actual_war_domain"),
-        ),
-        Op::ClericFaithEvent => engine.record_cleric_faith_event(
+        )?),
+        Op::ClericFaithEvent => Ok(engine.record_cleric_faith_event(
             d,
             f.contains_key("faith_restored"),
             value(f, "source")?,
             f.contains_key("actual_faith_event"),
-        ),
-        Op::SpontaneousDomainSelect => engine.select_spontaneous_domain_casting(
+        )?),
+        Op::SpontaneousDomainSelect => Ok(engine.select_spontaneous_domain_casting(
             d,
             value(f, "domain")?,
             value(f, "source")?,
             f.contains_key("historical"),
-        ),
+        )?),
         _ => Err("Unknown Cleric operation".into()),
     }
 }
@@ -212,7 +212,7 @@ fn execute_favored_soul(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use DivinePaladinOp as Op;
     match op {
         Op::DeitysFavorApply => {
@@ -220,7 +220,7 @@ fn execute_favored_soul(
                 Some(selected) => Some((selected, value(f, "favor_duration_source")?)),
                 None => None,
             };
-            engine.apply_deitys_favor_with_duration_ruling(
+            Ok(engine.apply_deitys_favor_with_duration_ruling(
                 d,
                 value(f, "casting")?,
                 value(f, "favor_targets")?
@@ -229,47 +229,49 @@ fn execute_favored_soul(
                     .collect(),
                 value(f, "source")?,
                 ruling,
-            )
+            )?)
         }
-        Op::FavoredSoulDeitysFavor => engine.select_favored_soul_deitys_favor(
+        Op::FavoredSoulDeitysFavor => Ok(engine.select_favored_soul_deitys_favor(
             d,
             value(f, "source")?,
             f.contains_key("historical_favor"),
-        ),
+        )?),
         Op::FavoredSoulAlternativeFeat => {
             let req: FavoredSoulAlternativeFeatForm = deserialize_form(f)?;
-            engine.acquire_favored_soul_alternative_feat_with_skill(
+            Ok(engine.acquire_favored_soul_alternative_feat_with_skill(
                 d,
                 req.acquisition_level,
                 &req.alternative_feat,
                 req.alternative_skill.as_deref(),
                 &req.source,
-            )
+            )?)
         }
-        Op::FavoredSoulWeaponFeat => engine.acquire_favored_soul_weapon_feat(
+        Op::FavoredSoulWeaponFeat => Ok(engine.acquire_favored_soul_weapon_feat(
             d,
             number(f, "acquisition_level")?,
             value(f, "source")?,
             f.contains_key("historical_weapon"),
-        ),
-        Op::FavoredSoulWings => {
-            engine.select_favored_soul_wings(d, value(f, "wing_appearance")?, value(f, "source")?)
-        }
+        )?),
+        Op::FavoredSoulWings => Ok(engine.select_favored_soul_wings(
+            d,
+            value(f, "wing_appearance")?,
+            value(f, "source")?,
+        )?),
         Op::FavoredSoulDr => {
-            engine.select_favored_soul_dr(d, value(f, "dr_bypass")?, value(f, "source")?)
+            Ok(engine.select_favored_soul_dr(d, value(f, "dr_bypass")?, value(f, "source")?)?)
         }
-        Op::FavoredSoulSuppression => engine.record_favored_soul_suppression(
+        Op::FavoredSoulSuppression => Ok(engine.record_favored_soul_suppression(
             d,
             f.contains_key("suppressed"),
             value(f, "source")?,
-        ),
-        Op::FavoredSoulResistance => engine.select_favored_soul_resistance(
+        )?),
+        Op::FavoredSoulResistance => Ok(engine.select_favored_soul_resistance(
             d,
             number(f, "acquisition_level")?,
             parse_enum(f, "energy_type", "Invalid energy type")?,
             value(f, "source")?,
             f.contains_key("historical_choice"),
-        ),
+        )?),
         _ => Err("Unknown Favored Soul operation".into()),
     }
 }
@@ -279,36 +281,47 @@ fn execute_paladin(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use DivinePaladinOp as Op;
     match op {
-        Op::PaladinFall => engine.record_paladin_fall(
+        Op::PaladinFall => Ok(engine.record_paladin_fall(
             d,
             parse_enum(f, "reason", "Invalid fall reason")?,
             value(f, "note")?,
-        ),
-        Op::PaladinCourageSuppression => engine.record_paladin_courage_suppression(
+        )?),
+        Op::PaladinCourageSuppression => Ok(engine.record_paladin_courage_suppression(
             d,
             f.contains_key("suppressed"),
             value(f, "source")?,
-        ),
-        Op::PaladinAtonement => {
-            engine.record_paladin_atonement(d, value(f, "note")?, f.contains_key("completed"))
+        )?),
+        Op::PaladinAtonement => Ok(engine.record_paladin_atonement(
+            d,
+            value(f, "note")?,
+            f.contains_key("completed"),
+        )?),
+        Op::DevotedInquisitorSave => {
+            Ok(engine.record_devoted_inquisitor_save(d, number(f, "roll")?)?)
         }
-        Op::DevotedInquisitorSave => engine.record_devoted_inquisitor_save(d, number(f, "roll")?),
         Op::PaladinMountBind => {
             let req: PaladinMountBindForm = deserialize_form(f)?;
-            engine.bind_paladin_mount(d, &req.mount_actor, &req.mount_source, req.mount_gear)
+            Ok(
+                engine.bind_paladin_mount(
+                    d,
+                    &req.mount_actor,
+                    &req.mount_source,
+                    req.mount_gear,
+                )?,
+            )
         }
         Op::PaladinMountCall => {
             let req: PaladinMountCallForm = deserialize_form(f)?;
-            engine.call_paladin_mount(d, req.mount_x, req.mount_y, req.mount_arrival_clear)
+            Ok(engine.call_paladin_mount(d, req.mount_x, req.mount_y, req.mount_arrival_clear)?)
         }
-        Op::PaladinMountDismiss => engine.dismiss_paladin_mount(d),
+        Op::PaladinMountDismiss => Ok(engine.dismiss_paladin_mount(d)?),
         Op::PaladinMountDeath => {
-            engine.record_paladin_mount_death(d, value(f, "mount_death_source")?)
+            Ok(engine.record_paladin_mount_death(d, value(f, "mount_death_source")?)?)
         }
-        Op::PaladinMountRelease => engine.release_paladin_mount(d),
+        Op::PaladinMountRelease => Ok(engine.release_paladin_mount(d)?),
         Op::PaladinMountSaves => {
             let mut own = [0; 3];
             let mut included = [0; 3];
@@ -320,22 +333,22 @@ fn execute_paladin(
                     .parse()
                     .map_err(|_| "Invalid included base save")?;
             }
-            engine.record_paladin_mount_saves(
+            Ok(engine.record_paladin_mount_saves(
                 d,
                 pcgen_core::class_play::PaladinMountSaveFacts {
                     source: value(f, "mount_save_source")?.into(),
                     own_base: own,
                     included_base: included,
                 },
-            )
+            )?)
         }
-        Op::DiseaseCureMinimum => engine.record_disease_cure_minimum(
+        Op::DiseaseCureMinimum => Ok(engine.record_disease_cure_minimum(
             d,
             scalar(f, "disease_index")?,
             number(f, "minimum_caster_level")?,
             value(f, "source")?,
             f.contains_key("actual_rule"),
-        ),
+        )?),
         _ => Err("Unknown Paladin operation".into()),
     }
 }
@@ -344,7 +357,7 @@ fn execute_paladin_remove_disease(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let defensive = opt_scalar(
         f,
         "paladin_disease_defensive_die",
@@ -417,7 +430,7 @@ fn execute_paladin_remove_disease(
             }),
         });
     }
-    engine.paladin_remove_disease_with_environment(
+    Ok(engine.paladin_remove_disease_with_environment(
         d,
         pcgen_engine::paladin::PaladinRemoveDiseaseRequest {
             target: value(f, "target")?,
@@ -431,7 +444,7 @@ fn execute_paladin_remove_disease(
             fortitude_die: fortitude,
             environment: &environment,
         },
-    )
+    )?)
 }
 
 fn execute_recovery(
@@ -439,7 +452,7 @@ fn execute_recovery(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use DivinePaladinOp as Op;
     match op {
         Op::AbilityRecoveryDay => {
@@ -457,7 +470,7 @@ fn execute_recovery(
             } else {
                 None
             };
-            engine.recover_ability_damage_group_day(
+            Ok(engine.recover_ability_damage_group_day(
                 d,
                 pcgen_engine::ability_damage::AbilityRecoveryGroupDay {
                     targets: &targets,
@@ -467,15 +480,15 @@ fn execute_recovery(
                     care_conditions: f.contains_key("recovery_care_conditions"),
                     source: value(f, "recovery_source")?,
                 },
-            )
+            )?)
         }
-        Op::TimedLevelRestoration => engine.record_timed_level_restoration(
+        Op::TimedLevelRestoration => Ok(engine.record_timed_level_restoration(
             d,
             value(f, "target")?,
             value(f, "restoration_source")?,
             f.contains_key("completed_restoration"),
-        ),
-        Op::DrainRecoveryChoices => engine.queue_drain_recovery_choices(
+        )?),
+        Op::DrainRecoveryChoices => Ok(engine.queue_drain_recovery_choices(
             d,
             value(f, "recovery_loss_choices")?
                 .lines()
@@ -483,8 +496,8 @@ fn execute_recovery(
                 .filter(|line| !line.is_empty())
                 .map(str::to_owned)
                 .collect(),
-        ),
-        Op::DrainPreparedChoices => engine.queue_drain_prepared_choices(
+        )?),
+        Op::DrainPreparedChoices => Ok(engine.queue_drain_prepared_choices(
             d,
             value(f, "target")?,
             value(f, "prepared_loss_choices")?
@@ -493,7 +506,7 @@ fn execute_recovery(
                 .filter(|line| !line.is_empty())
                 .map(str::to_owned)
                 .collect(),
-        ),
+        )?),
         _ => Err("Unknown recovery operation".into()),
     }
 }

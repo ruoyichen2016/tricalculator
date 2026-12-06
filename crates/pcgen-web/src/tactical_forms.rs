@@ -1,7 +1,7 @@
 //! Ordinary forms for tactical facts and channeling; no browser-side rule arithmetic.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption, VISIBILITY_OPTIONS},
-    forms::{number, value},
+    forms::{number, value, FormResult},
 };
 use pcgen_core::{
     class_play::{DefenseRequest, TargetPath},
@@ -286,7 +286,7 @@ fn execute_tactical_touch(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let request = TouchRequest {
         roll: optional(f, "touch_attack")?,
         confirmation: optional(f, "touch_confirmation")?,
@@ -356,7 +356,7 @@ fn execute_tactical_touch(
                 ordinary_context: f.contains_key("familiar_ordinary_context"),
                 source: value(f, "familiar_attack_source")?.into(),
             };
-            e.deliver_familiar_attack_touch(
+            Ok(e.deliver_familiar_attack_touch(
                 d,
                 pcgen_engine::hexblade_familiar::FamiliarTouchDelivery {
                     request: &request.defense,
@@ -366,19 +366,19 @@ fn execute_tactical_touch(
                     path,
                 },
                 &attack,
-            )
+            )?)
         } else {
-            e.deliver_familiar_willing_touch(
+            Ok(e.deliver_familiar_willing_touch(
                 d,
                 &request.defense,
                 value(f, "familiar_action_event")?,
                 value(f, "familiar_action_source")?,
                 f.contains_key("familiar_standard_spent"),
                 path,
-            )
+            )?)
         }
     } else {
-        e.deliver_held_touch_with_finesse(
+        Ok(e.deliver_held_touch_with_finesse(
             d,
             &request,
             f.contains_key("touch_use_finesse"),
@@ -386,7 +386,7 @@ fn execute_tactical_touch(
             f.get("touch_finesse_source")
                 .map(String::as_str)
                 .unwrap_or(""),
-        )
+        )?)
     }
 }
 
@@ -394,7 +394,7 @@ fn execute_tactical_channel(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let action = f.get("channel_action").ok_or("Choose a channel action")?;
     let mut r = ChannelRequest {
         opportunity_event: if action == "opportunity" {
@@ -466,16 +466,16 @@ fn execute_tactical_channel(
             },
         });
     }
-    e.arcane_channel(d, &r)
+    Ok(e.arcane_channel(d, &r)?)
 }
 
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "tactical_facts" => e.save_tactical_facts(
+        "tactical_facts" => Ok(e.save_tactical_facts(
             d,
             value(f, "target")?,
             TacticalFacts {
@@ -485,12 +485,12 @@ pub(super) fn execute(
                 hears: f.contains_key("hears"),
                 fled: f.contains_key("fled"),
             },
-        ),
+        )?),
         "tactical_attack_event" => {
-            e.record_challenge_attack(d, value(f, "attacker")?, value(f, "target")?)
+            Ok(e.record_challenge_attack(d, value(f, "attacker")?, value(f, "target")?)?)
         }
         "tactical_touch" => execute_tactical_touch(e, d, f),
-        "tactical_object_contact" => e.record_charge_object_contact(d),
+        "tactical_object_contact" => Ok(e.record_charge_object_contact(d)?),
         "tactical_channel" => execute_tactical_channel(e, d, f),
         _ => Err("Unknown tactical action".into()),
     }

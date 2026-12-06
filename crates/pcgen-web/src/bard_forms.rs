@@ -1,7 +1,7 @@
 //! Bard performance controls; hearing is an explicit scene fact.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::value,
+    forms::{value, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -492,7 +492,7 @@ fn execute_greatness_start(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let mut targets = BTreeMap::new();
     for target in d.class_play.scene.actors.keys() {
         let first = f
@@ -518,18 +518,18 @@ fn execute_greatness_start(
             ],
         );
     }
-    e.start_inspire_greatness(
+    Ok(e.start_inspire_greatness(
         d,
         &targets,
         optional_u32(f, "deaf_roll", "Invalid percentile roll")?,
-    )
+    )?)
 }
 
 fn execute_freedom_release(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let performance = d
         .class_play
         .bard
@@ -569,13 +569,13 @@ fn execute_freedom_release(
         );
     }
     let suggestions = prefixed_u32_map(f, "freedom_suggestion_", "Invalid Suggestion release d20")?;
-    e.release_song_of_freedom_effects_with_suggestions(d, &requests, &suggestions)
+    Ok(e.release_song_of_freedom_effects_with_suggestions(d, &requests, &suggestions)?)
 }
 
 fn execute_save_morale_included(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let target = value(f, "target")?;
     if !d.class_play.scene.actors.contains_key(target) {
         return Err("Unknown target".into());
@@ -609,7 +609,7 @@ fn execute_bard_suggestion(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let mut targets = BTreeMap::new();
     for (key, roll) in f {
         let Some(target) = key
@@ -646,7 +646,7 @@ fn execute_bard_suggestion(
         "suggest_deaf_roll",
         "Invalid Suggestion deafness percentile",
     )?;
-    e.bard_suggestion_with_context(
+    Ok(e.bard_suggestion_with_context(
         d,
         &pcgen_core::bard::BardSuggestionRequest {
             instruction: value(f, "instruction")?.into(),
@@ -656,7 +656,7 @@ fn execute_bard_suggestion(
         },
         &lowered,
         deaf_roll,
-    )
+    )?)
 }
 
 fn execute_fascinate_and_songs(
@@ -664,7 +664,7 @@ fn execute_fascinate_and_songs(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
     op: &str,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match op {
         "fascinate_start" => {
             let will_rolls = prefixed_u32_map(f, "will_", "Invalid Will roll")?;
@@ -675,7 +675,7 @@ fn execute_fascinate_and_songs(
                 "fascinate_deaf_roll",
                 "Invalid Fascinate deafness percentile",
             )?;
-            e.start_fascinate_with_deafness(
+            Ok(e.start_fascinate_with_deafness(
                 d,
                 &pcgen_core::bard::FascinateRequest {
                     perform_skill: value(f, "perform_skill")?.into(),
@@ -685,23 +685,23 @@ fn execute_fascinate_and_songs(
                     peaceful_and_mutually_visible: f.contains_key("peaceful"),
                 },
                 deaf_roll,
-            )
+            )?)
         }
         "fascinate_threat" => {
             let rolls = prefixed_u32_map(f, "will_", "Invalid Will roll")?;
-            e.fascinate_potential_threat(
+            Ok(e.fascinate_potential_threat(
                 d,
                 value(f, "perform_skill")?,
                 super::forms::number(f, "perform_roll")?,
                 &rolls,
-            )
+            )?)
         }
         "fascinate_maintain" => {
-            e.maintain_fascinate(d, f.contains_key("continue"), f.contains_key("threat"))
+            Ok(e.maintain_fascinate(d, f.contains_key("continue"), f.contains_key("threat"))?)
         }
-        "countersong_stop" => e.stop_countersong(d),
+        "countersong_stop" => Ok(e.stop_countersong(d)?),
         "countersong_retry" => {
-            e.countersong_retry_effect(d, value(f, "target")?, value(f, "casting")?)
+            Ok(e.countersong_retry_effect(d, value(f, "target")?, value(f, "casting")?)?)
         }
         "countersong_round" => {
             let listeners = f
@@ -713,14 +713,14 @@ fn execute_fascinate_and_songs(
                 "countersong_deaf_roll",
                 "Invalid Countersong deafness percentile",
             )?;
-            e.countersong_round_with_deafness(
+            Ok(e.countersong_round_with_deafness(
                 d,
                 value(f, "perform_skill")?,
                 super::forms::number(f, "perform_roll")?,
                 &listeners,
                 f.contains_key("start"),
                 deaf_roll,
-            )
+            )?)
         }
         "competence_start" => {
             let deaf_roll = optional_u32(
@@ -728,17 +728,19 @@ fn execute_fascinate_and_songs(
                 "competence_deaf_roll",
                 "Invalid Inspire Competence deafness percentile",
             )?;
-            e.start_inspire_competence_with_deafness(
+            Ok(e.start_inspire_competence_with_deafness(
                 d,
                 value(f, "target")?,
                 value(f, "skill")?,
                 f.contains_key("mutual"),
                 deaf_roll,
-            )
+            )?)
         }
-        "competence_maintain" => {
-            e.maintain_inspire_competence(d, f.contains_key("continue"), f.contains_key("mutual"))
-        }
+        "competence_maintain" => Ok(e.maintain_inspire_competence(
+            d,
+            f.contains_key("continue"),
+            f.contains_key("mutual"),
+        )?),
         "competence_check" => {
             let p = d
                 .class_play
@@ -769,15 +771,15 @@ fn execute_fascinate_and_songs(
                 .keys()
                 .filter_map(|k| k.strip_prefix("listener_").map(str::to_owned))
                 .collect::<Vec<_>>();
-            e.start_inspire_courage(
+            Ok(e.start_inspire_courage(
                 d,
                 &listeners,
                 optional_u32(f, "deaf_roll", "Invalid percentile roll")?,
-            )
+            )?)
         }
-        "courage_stop" => e.stop_inspire_courage(d),
+        "courage_stop" => Ok(e.stop_inspire_courage(d)?),
         "courage_listener" => {
-            e.update_courage_listener(d, value(f, "target")?, f.contains_key("hearing"))
+            Ok(e.update_courage_listener(d, value(f, "target")?, f.contains_key("hearing"))?)
         }
         _ => Err("Unknown performance action".into()),
     }
@@ -787,13 +789,13 @@ pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let op = value(f, "op")?;
     match op {
         "greatness_start" => execute_greatness_start(e, d, f),
-        "greatness_stop" => e.stop_inspire_greatness(d),
-        "greatness_hearing_ended" => e.stop_hearing_greatness(d, value(f, "target")?),
-        "greatness_competence" => e.record_included_competence(
+        "greatness_stop" => Ok(e.stop_inspire_greatness(d)?),
+        "greatness_hearing_ended" => Ok(e.stop_hearing_greatness(d, value(f, "target")?)?),
+        "greatness_competence" => Ok(e.record_included_competence(
             d,
             value(f, "target")?,
             value(f, "attack")?
@@ -802,8 +804,8 @@ pub(super) fn execute(
             value(f, "fortitude")?
                 .parse()
                 .map_err(|_| "Invalid Fortitude component")?,
-        ),
-        "bard_concentration" => e.bard_concentration_check(
+        )?),
+        "bard_concentration" => Ok(e.bard_concentration_check(
             d,
             value(f, "roll")?
                 .parse()
@@ -812,14 +814,14 @@ pub(super) fn execute(
                 .parse()
                 .map_err(|_| "Invalid Concentration DC")?,
             value(f, "distraction")?,
-        ),
-        "freedom_start" => e.start_song_of_freedom(
+        )?),
+        "freedom_start" => Ok(e.start_song_of_freedom(
             d,
             value(f, "target")?,
             optional_u32(f, "deaf_roll", "Invalid percentile roll")?,
-        ),
-        "freedom_maintain" => e.maintain_song_of_freedom(d, true),
-        "freedom_stop" => e.maintain_song_of_freedom(d, false),
+        )?),
+        "freedom_maintain" => Ok(e.maintain_song_of_freedom(d, true)?),
+        "freedom_stop" => Ok(e.maintain_song_of_freedom(d, false)?),
         "freedom_release" => execute_freedom_release(e, d, f),
         "heroics_start" => {
             let targets = d
@@ -830,36 +832,36 @@ pub(super) fn execute(
                 .filter(|id| f.contains_key(&format!("listener_{id}")))
                 .cloned()
                 .collect::<Vec<_>>();
-            e.start_inspire_heroics(
+            Ok(e.start_inspire_heroics(
                 d,
                 &targets,
                 optional_u32(f, "deaf_roll", "Invalid percentile roll")?,
-            )
+            )?)
         }
-        "heroics_stop" => e.stop_inspire_heroics(d),
-        "heroics_hearing_ended" => e.stop_hearing_heroics(d, value(f, "target")?),
-        "heroics_hearing_resumed" => e.resume_hearing_heroics(d, value(f, "target")?),
+        "heroics_stop" => Ok(e.stop_inspire_heroics(d)?),
+        "heroics_hearing_ended" => Ok(e.stop_hearing_heroics(d, value(f, "target")?)?),
+        "heroics_hearing_resumed" => Ok(e.resume_hearing_heroics(d, value(f, "target")?)?),
         "save_morale_included" => execute_save_morale_included(d, f),
-        "bard_suggestion_complete" => e.complete_bard_suggestion(d, value(f, "suggestion")?),
-        "bard_suggestion_dispel" => e.dispel_bard_suggestion(
+        "bard_suggestion_complete" => Ok(e.complete_bard_suggestion(d, value(f, "suggestion")?)?),
+        "bard_suggestion_dispel" => Ok(e.dispel_bard_suggestion(
             d,
             value(f, "suggestion")?,
             value(f, "dispel_casting")?,
             optional_u32(f, "dispel_die", "Invalid dispel-check d20")?,
             f.contains_key("dispel_path"),
-        ),
-        "bard_suggestion_suppression" => e.record_bard_suggestion_suppression(
+        )?),
+        "bard_suggestion_suppression" => Ok(e.record_bard_suggestion_suppression(
             d,
             value(f, "suggestion")?,
             value(f, "suppression_source")?,
             f.contains_key("source_present"),
-        ),
-        "bard_suggestion_restored_sr" => e.resolve_suggestion_restored_sr(
+        )?),
+        "bard_suggestion_restored_sr" => Ok(e.resolve_suggestion_restored_sr(
             d,
             value(f, "suggestion")?,
             optional_u32(f, "penetration", "Invalid penetration die")?,
             f.contains_key("restored"),
-        ),
+        )?),
         "bard_suggestion" => execute_bard_suggestion(e, d, f),
         _ => execute_fascinate_and_songs(e, d, f, op),
     }

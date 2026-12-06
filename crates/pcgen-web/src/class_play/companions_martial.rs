@@ -1,7 +1,7 @@
 //! Martial class choices (Scout, Knight, Monk, Rogue, Ranger) and Animal Companion commit handlers.
 
 use super::ops::{opt_str, parse_enum};
-use crate::forms::{number, value};
+use crate::forms::{number, value, FormResult};
 use pcgen_core::druid::AnimalCompanionSelection;
 use pcgen_engine::{CharacterDraft, Engine};
 use serde::Deserialize;
@@ -61,7 +61,7 @@ pub(super) fn execute(
     engine: &Engine,
     character: &mut CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<Vec<String>, String> {
+) -> FormResult<Vec<String>> {
     use CompanionsMartialOp as Op;
     match op {
         Op::ScoutBonusFeat => {

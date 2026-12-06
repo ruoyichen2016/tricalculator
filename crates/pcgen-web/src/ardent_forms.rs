@@ -1,7 +1,7 @@
 //! Complete Psionic Ardent: chronological, immutable acquisition choices.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, StatusList, ENERGY_OPTIONS},
-    forms::{number, value},
+    forms::{number, value, FormResult},
 };
 use pcgen_core::ardent::{power_acquisition_level, ArdentHistoricalLearning, MANTLE_LEVELS};
 use pcgen_engine::{CharacterDraft, Engine};
@@ -521,7 +521,7 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<CharacterDraft, String> {
+) -> FormResult<CharacterDraft> {
     match value(f, "op")? {
         "ardent_learning_level" => {
             let historical = if f.contains_key("historical") {
@@ -535,26 +535,26 @@ pub(super) fn execute(
             } else {
                 None
             };
-            engine.record_ardent_learning_level(
+            Ok(engine.record_ardent_learning_level(
                 d,
                 number(f, "level")?,
                 historical.as_ref(),
                 value(f, "source")?,
-            )
+            )?)
         }
-        "ardent_mantle_select" => engine.select_ardent_mantle(
+        "ardent_mantle_select" => Ok(engine.select_ardent_mantle(
             d,
             number(f, "slot")?,
             value(f, "mantle")?,
             value(f, "source")?,
-        ),
-        "ardent_power_select" => engine.select_ardent_power(
+        )?),
+        "ardent_power_select" => Ok(engine.select_ardent_power(
             d,
             number(f, "slot")?,
             value(f, "mantle")?,
             value(f, "power")?,
             value(f, "source")?,
-        ),
+        )?),
         "ardent_priority_decide" => {
             let (demote, promote) = match value(f, "decision")? {
                 "keep" => (None, None),
@@ -566,13 +566,13 @@ pub(super) fn execute(
                     )
                 }
             };
-            engine.decide_ardent_priority(
+            Ok(engine.decide_ardent_priority(
                 d,
                 number(f, "level")?,
                 demote,
                 promote,
                 value(f, "source")?,
-            )
+            )?)
         }
         _ => Err("Unknown Ardent acquisition operation".into()),
     }

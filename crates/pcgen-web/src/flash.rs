@@ -22,6 +22,7 @@ const MAX_FLASH_ENTRIES: usize = 256;
 pub(crate) struct FlashEntry {
     pub message: String,
     pub is_error: bool,
+    pub decision_status: Option<pcgen_core::build::DecisionStatus>,
     pub cast_plan: Option<pcgen_engine::execution::CastPlan>,
     pub raw_html: String,
     pub form_fields: Option<BTreeMap<String, String>>,

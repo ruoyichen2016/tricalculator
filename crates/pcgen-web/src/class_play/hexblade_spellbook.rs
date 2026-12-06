@@ -2,7 +2,7 @@
 //! necromancy character-transition commit handlers.
 
 use super::ops::{opt_raw_nonempty, parse_enum, semicolon_list};
-use crate::forms::{number, value};
+use crate::forms::{number, value, FormResult};
 use pcgen_engine::{CharacterDraft, Engine};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -41,7 +41,7 @@ pub(super) fn execute(
     engine: &Engine,
     character: &mut CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<Vec<String>, String> {
+) -> FormResult<Vec<String>> {
     use HexbladeSpellbookOp as Op;
     match op {
         Op::HexbladeBonusFeat => {

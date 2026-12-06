@@ -294,6 +294,7 @@ fn execute_dispatches_each_tracking_op_domain_handler() {
         ]),
     )
     .unwrap_err()
+    .to_string()
     .starts_with("Invalid Woodland Stride route:"));
 }
 

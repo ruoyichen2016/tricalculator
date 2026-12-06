@@ -4,7 +4,7 @@ use super::ops::{route_op, ClassPlayOp, ClassPlayRoute};
 use super::{
     air_control, arcane_draconic, companions_martial, hexblade_spellbook, psionics_writing,
 };
-use crate::forms::value;
+use crate::forms::{value, FormResult};
 use crate::AppState;
 use axum::extract::State;
 use axum::Form;
@@ -33,7 +33,7 @@ pub(super) fn apply_commit_op(
     engine: &Engine,
     character: &mut CharacterDraft,
     fields: &BTreeMap<String, String>,
-) -> Result<Vec<String>, String> {
+) -> FormResult<Vec<String>> {
     match route_op(fields)? {
         ClassPlayRoute::Direct(ClassPlayOp::PsionicsWriting(op)) => {
             psionics_writing::execute(op, engine, character, fields)
@@ -85,7 +85,7 @@ pub(crate) async fn commit(
         let _guard = lock.lock().await;
         let state_for_save = state.clone();
         let id_for_save = id.clone();
-        tokio::task::spawn_blocking(move || -> Result<String, String> {
+        tokio::task::spawn_blocking(move || -> FormResult<String> {
             let (mut env, engine) = crate::character_context::load_with_preloaded(
                 &state_for_save,
                 &id_for_save,
@@ -98,16 +98,21 @@ pub(crate) async fn commit(
         })
         .await
     };
-    let (message, is_error) = match joined {
-        Ok(Ok(msg)) => (msg, false),
-        Ok(Err(e)) => (format!("Not recorded: {e}"), true),
-        Err(e) => (format!("Not recorded: blocking task failed: {e}"), true),
+    let (message, is_error, decision_status) = match joined {
+        Ok(Ok(msg)) => (msg, false, None),
+        Ok(Err(e)) => (format!("Not recorded: {e}"), true, e.decision_status()),
+        Err(e) => (
+            format!("Not recorded: blocking task failed: {e}"),
+            true,
+            None,
+        ),
     };
     let tok_s = state
         .flash
         .put(crate::flash::FlashEntry {
             message,
             is_error,
+            decision_status,
             ..Default::default()
         })
         .to_string();

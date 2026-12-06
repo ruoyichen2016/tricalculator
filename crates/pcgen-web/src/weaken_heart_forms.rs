@@ -1,7 +1,7 @@
 //! Dragon 344 p.103: actual ambush delivery and physical-check consequences.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{number, value},
+    forms::{number, value, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -146,9 +146,9 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "weaken_heart_queue" => engine.queue_weaken_heart_attack(
+        "weaken_heart_queue" => Ok(engine.queue_weaken_heart_attack(
             d,
             pcgen_engine::weaken_heart::WeakenHeartAttackRequest {
                 target: value(f, "target")?,
@@ -162,9 +162,9 @@ pub(super) fn execute(
                 source: value(f, "source")?,
                 before_roll: f.contains_key("before_roll"),
             },
-        ),
-        "weaken_heart_clear" => engine.clear_weaken_heart_attack(d),
-        "weaken_heart_check" => engine.resolve_weaken_heart_physical_check(
+        )?),
+        "weaken_heart_clear" => Ok(engine.clear_weaken_heart_attack(d)?),
+        "weaken_heart_check" => Ok(engine.resolve_weaken_heart_physical_check(
             d,
             pcgen_engine::weaken_heart::PhysicalCheckRequest {
                 event: value(f, "event")?,
@@ -182,7 +182,7 @@ pub(super) fn execute(
                 source: value(f, "source")?,
                 actual_context: f.contains_key("actual_context"),
             },
-        ),
+        )?),
         _ => Err("Unknown Weaken the Heart operation".into()),
     }
 }

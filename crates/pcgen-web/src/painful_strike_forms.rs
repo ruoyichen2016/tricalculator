@@ -1,7 +1,7 @@
 //! Original Dragon #344 Painful Strike: physiology, declaration and timed effect.
 use super::{
     form_spec::{FieldDef as F, FormCtx},
-    forms::value,
+    forms::{value, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -285,9 +285,9 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "burning_link_record" => engine.record_burning_link_connection(
+        "burning_link_record" => Ok(engine.record_burning_link_connection(
             d,
             pcgen_engine::ambush::BurningLinkConnectionRequest {
                 id: value(f, "connection")?,
@@ -304,11 +304,13 @@ pub(super) fn execute(
                 evidence: value(f, "source")?,
                 actual_class_grant: f.contains_key("actual"),
             },
-        ),
-        "burning_link_end" => {
-            engine.end_burning_link_connection(d, value(f, "connection")?, value(f, "source")?)
-        }
-        "burning_link_clear" => engine.clear_burning_link(d),
+        )?),
+        "burning_link_end" => Ok(engine.end_burning_link_connection(
+            d,
+            value(f, "connection")?,
+            value(f, "source")?,
+        )?),
+        "burning_link_clear" => Ok(engine.clear_burning_link(d)?),
         "burning_link_queue" => {
             let massive_roll = f
                 .get("massive_roll")
@@ -319,7 +321,7 @@ pub(super) fn execute(
                         .map_err(|_| "Invalid linked-recipient massive-damage d20")
                 })
                 .transpose()?;
-            engine.queue_burning_link(
+            Ok(engine.queue_burning_link(
                 d,
                 pcgen_core::ambush::BurningLinkAttack {
                     target: value(f, "target")?.into(),
@@ -333,17 +335,17 @@ pub(super) fn execute(
                     source: value(f, "source")?.into(),
                 },
                 f.contains_key("before_roll"),
-            )
+            )?)
         }
-        "lacerate_hands" => engine.record_lacerate_hands(
+        "lacerate_hands" => Ok(engine.record_lacerate_hands(
             d,
             value(f, "target")?,
             serde_json::from_str(value(f, "hands")?)
                 .map_err(|error| format!("Invalid hand profile: {error}"))?,
             value(f, "source")?,
             f.contains_key("actual"),
-        ),
-        "lacerate_queue" => engine.queue_lacerate(
+        )?),
+        "lacerate_queue" => Ok(engine.queue_lacerate(
             d,
             pcgen_core::painful_strike::LacerateAttack {
                 target: value(f, "target")?.into(),
@@ -360,31 +362,31 @@ pub(super) fn execute(
                 source: value(f, "source")?.into(),
             },
             f.contains_key("before_roll"),
-        ),
-        "lacerate_clear" => engine.clear_lacerate(d),
-        "lacerate_pickup" => engine.pick_up_lacerate_object(
+        )?),
+        "lacerate_clear" => Ok(engine.clear_lacerate(d)?),
+        "lacerate_pickup" => Ok(engine.pick_up_lacerate_object(
             d,
             value(f, "hand")?,
             value(f, "item")?,
             value(f, "source")?,
             f.contains_key("reachable"),
-        ),
-        "painful_strike_target" => engine.record_painful_strike_target(
+        )?),
+        "painful_strike_target" => Ok(engine.record_painful_strike_target(
             d,
             value(f, "target")?,
             f.contains_key("can_feel_pain"),
             value(f, "source")?,
             f.contains_key("actual_physiology"),
-        ),
-        "painful_strike_queue" => engine.queue_painful_strike_attack(
+        )?),
+        "painful_strike_queue" => Ok(engine.queue_painful_strike_attack(
             d,
             value(f, "target")?,
             serde_json::from_value(serde_json::Value::String(value(f, "precision")?.into()))
                 .map_err(|_| "Invalid Painful Strike precision pool")?,
             value(f, "source")?,
             f.contains_key("declared_before_attack_roll"),
-        ),
-        "painful_strike_clear" => engine.clear_painful_strike_attack(d),
+        )?),
+        "painful_strike_clear" => Ok(engine.clear_painful_strike_attack(d)?),
         _ => Err("Unknown Painful Strike action".into()),
     }
 }

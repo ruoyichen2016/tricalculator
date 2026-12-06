@@ -1,7 +1,7 @@
 //! Dragon #344 Hinder declarations and ordinary affected-actor movement.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{number, value},
+    forms::{number, value, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -139,24 +139,24 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "hinder_land_profile" => engine.record_hinder_land_profile(
+        "hinder_land_profile" => Ok(engine.record_hinder_land_profile(
             d,
             value(f, "target")?,
             number(f, "base_land_speed")?,
             value(f, "source")?,
-        ),
-        "hinder_queue" => engine.queue_hinder_attack(
+        )?),
+        "hinder_queue" => Ok(engine.queue_hinder_attack(
             d,
             value(f, "target")?,
             pcgen_core::ambush::AmbushPrecisionPool::Skirmish,
             number(f, "reduction_feet")?,
             value(f, "source")?,
             f.contains_key("declared_before_attack_roll"),
-        ),
-        "hinder_clear" => engine.clear_hinder_attack(d),
-        "hinder_land_move" => engine.move_hindered_actor(
+        )?),
+        "hinder_clear" => Ok(engine.clear_hinder_attack(d)?),
+        "hinder_land_move" => Ok(engine.move_hindered_actor(
             d,
             &pcgen_core::ambush_hinder::HinderLandMoveRequest {
                 target: value(f, "target")?.into(),
@@ -173,7 +173,7 @@ pub(super) fn execute(
                 opportunities_resolved: f.contains_key("opportunities_resolved"),
                 source: value(f, "source")?.into(),
             },
-        ),
+        )?),
         _ => Err("Unknown Hinder action".into()),
     }
 }

@@ -10,6 +10,7 @@ mod divine_paladin;
 mod familiars_spells;
 mod martial_stealth;
 mod ops;
+pub(crate) mod psionic_aura_mantles;
 mod psionics_mantles;
 mod serde_form;
 mod spelltheft_detection;
@@ -19,6 +20,7 @@ mod wu_jen_casting;
 #[cfg(test)]
 mod tests;
 
+use super::forms::FormResult;
 use ops::{parse_op, ClassResourceOp};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -51,7 +53,7 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match parse_op(f)? {
         ClassResourceOp::Tracking(op) => delegated::execute_tracking(op, engine, d, f),
         ClassResourceOp::Delegated(op) => delegated::execute_delegated(op, engine, d, f),
