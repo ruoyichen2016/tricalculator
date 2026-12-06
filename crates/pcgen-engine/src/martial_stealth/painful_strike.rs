@@ -1,11 +1,17 @@
 //! Dragon #344 p.103: real attack/skill/ability penalties from precision damage.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::rogue_strike::precision_pipeline::{
+    ambush_hit_eligible, checked_expiry, finish_play, has_dragon344_feat, has_pack_feat,
+    registered_actor, validate_ambush_queue_budget, validate_d20, validate_source_text,
+    AmbushDiceCost, LegacyExt, OptionExt,
+};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{ambush::AmbushPrecisionPool, class_play::ClassPlay, painful_strike::*};
 pub(crate) use pcgen_engine_core::play_queries::painful_strike::{active, penalty};
 
 fn source(value: &str) -> bool {
-    !value.trim().is_empty() && value.len() <= 4000
+    validate_source_text(value, 4000, "invalid source").is_ok()
 }
+
 pub(crate) fn hand_disabled(state: &ClassPlay, target: &str, hand: &str) -> bool {
     state
         .martial_stealth
@@ -19,7 +25,8 @@ pub(crate) fn hand_disabled(state: &ClassPlay, target: &str, hand: &str) -> bool
                 && effect.expires > state.scene.encounter.seconds
         })
 }
-pub(crate) fn require_both_hands(state: &ClassPlay, target: &str) -> Result<(), String> {
+
+pub(crate) fn require_both_hands(state: &ClassPlay, target: &str) -> EngineResult<()> {
     if state
         .martial_stealth
         .lacerate_outcomes
@@ -31,44 +38,49 @@ pub(crate) fn require_both_hands(state: &ClassPlay, target: &str) -> Result<(), 
                 && effect.expires > state.scene.encounter.seconds
         })
     {
-        return Err("Lacerate currently prevents actions requiring both hands".into());
+        return Err(EngineError::rule_failure(
+            "Lacerate currently prevents actions requiring both hands",
+        ));
     }
     Ok(())
 }
-pub(crate) fn lacerate_component_hands_unavailable(state: &ClassPlay) -> Result<bool, String> {
+
+pub(crate) fn lacerate_component_hands_unavailable(state: &ClassPlay) -> EngineResult<bool> {
     if require_both_hands(state, "self").is_ok() {
         return Ok(false);
     }
-    let actor = state
-        .scene
-        .actors
-        .get("self")
-        .ok_or("Register the actual spellcaster")?;
+    let actor = registered_actor(state, "self", "Register the actual spellcaster")?;
     let profile = state
         .martial_stealth
         .lacerate_hands
         .get("self")
-        .ok_or("Record actual hand facts for casting under Lacerate")?;
+        .or_missing("Record actual hand facts for casting under Lacerate")?;
     if profile.body != actor.body || profile.creature_type != actor.creature_type {
-        return Err("Resolve changed hand anatomy before spell components".into());
+        return Err(EngineError::rule_failure(
+            "Resolve changed hand anatomy before spell components",
+        ));
     }
     Ok(!profile
         .hands
         .iter()
         .any(|(hand, held)| held.is_none() && !hand_disabled(state, "self", hand)))
 }
-pub(crate) fn require_lacerate_free_hand(state: &ClassPlay) -> Result<(), String> {
+
+pub(crate) fn require_lacerate_free_hand(state: &ClassPlay) -> EngineResult<()> {
     if lacerate_component_hands_unavailable(state)? {
-        Err("This action requires an actual usable empty hand; an impaired or occupied hand does not qualify".into())
+        Err(EngineError::rule_failure(
+            "This action requires an actual usable empty hand; an impaired or occupied hand does not qualify",
+        ))
     } else {
         Ok(())
     }
 }
+
 pub(crate) fn require_lacerate_weapon(
     state: &ClassPlay,
     weapon: &pcgen_core::EquipmentDefinition,
     two_handed: bool,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     if !state
         .martial_stealth
         .lacerate_outcomes
@@ -92,18 +104,16 @@ pub(crate) fn require_lacerate_weapon(
     {
         return Ok(());
     }
-    let actor = state
-        .scene
-        .actors
-        .get("self")
-        .ok_or("Register the actual hand owner")?;
+    let actor = registered_actor(state, "self", "Register the actual hand owner")?;
     let profile = state
         .martial_stealth
         .lacerate_hands
         .get("self")
-        .ok_or("Record current hand ownership before using a held weapon under Lacerate")?;
+        .or_missing("Record current hand ownership before using a held weapon under Lacerate")?;
     if profile.body != actor.body || profile.creature_type != actor.creature_type {
-        return Err("Resolve changed hand anatomy before held weapon use under Lacerate".into());
+        return Err(EngineError::rule_failure(
+            "Resolve changed hand anatomy before held weapon use under Lacerate",
+        ));
     }
     if profile.hands.iter().any(|(hand, item)| {
         !hand_disabled(state, "self", hand)
@@ -113,44 +123,49 @@ pub(crate) fn require_lacerate_weapon(
     }) {
         Ok(())
     } else {
-        Err("The selected weapon is not recorded in a currently usable hand; dropped items require a separate pickup transition".into())
+        Err(EngineError::rule_failure(
+            "The selected weapon is not recorded in a currently usable hand; dropped items require a separate pickup transition",
+        ))
     }
 }
 
-fn target_profile<'a>(
-    state: &'a ClassPlay,
-    target: &str,
-) -> Result<&'a PainfulStrikeTarget, String> {
-    let actor = state
-        .scene
-        .actors
-        .get(target)
-        .ok_or("Register the actual Painful Strike target")?;
+fn target_profile<'a>(state: &'a ClassPlay, target: &str) -> EngineResult<&'a PainfulStrikeTarget> {
+    let actor = registered_actor(state, target, "Register the actual Painful Strike target")?;
     let profile = state
         .martial_stealth
         .painful_strike_targets
         .get(target)
-        .ok_or("Record whether this actual living creature can feel pain")?;
+        .or_missing("Record whether this actual living creature can feel pain")?;
     if actor.dead || !actor.living() || !profile.can_feel_pain {
-        return Err(
-            "Painful Strike affects only a living creature actually able to feel pain".into(),
-        );
+        return Err(EngineError::rule_failure(
+            "Painful Strike affects only a living creature actually able to feel pain",
+        ));
     }
     if profile.recorded > state.scene.encounter.seconds
         || profile.body != actor.body
         || profile.creature_type != actor.creature_type
     {
-        return Err("Pain physiology does not describe the actor's current body/type; resolve its changed form before this ambush".into());
+        return Err(EngineError::rule_failure(
+            "Pain physiology does not describe the actor's current body/type; resolve its changed form before this ambush",
+        ));
     }
     Ok(profile)
 }
 
 impl Engine {
-    pub fn clear_lacerate(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
+    pub fn clear_lacerate(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         state.martial_stealth.lacerate_attack = None;
-        crate::feature_resolution::finish(state,true,vec!["Unused Lacerate declaration cleared; resolved hand impairment and dropped objects remain.".into()])
+        finish_play(
+            state,
+            true,
+            vec![
+                "Unused Lacerate declaration cleared; resolved hand impairment and dropped objects remain."
+                    .into(),
+            ],
+        )
     }
+
     pub fn pick_up_lacerate_object(
         &self,
         d: &CharacterDraft,
@@ -158,8 +173,8 @@ impl Engine {
         item: &str,
         evidence: &str,
         reachable: bool,
-    ) -> Result<PlayResult, String> {
-        crate::monk_actions::require_action_available(d)?;
+    ) -> EngineResult<PlayResult> {
+        crate::monk_actions::require_action_available(d).engine()?;
         if !reachable
             || !source(evidence)
             || hand_disabled(&d.class_play, "self", hand)
@@ -177,39 +192,47 @@ impl Engine {
                         drop.target == "self" && drop.items.values().any(|held| held == item)
                     }))
         {
-            return Err("Pick up an actual reachable Lacerate- or stun-dropped object with a currently usable hand and source evidence".into());
+            return Err(EngineError::rule_failure(
+                "Pick up an actual reachable Lacerate- or stun-dropped object with a currently usable hand and source evidence",
+            ));
         }
         let profile = d
             .class_play
             .martial_stealth
             .lacerate_hands
             .get("self")
-            .ok_or("Register actual self hands")?;
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register actual self")?;
+            .or_missing("Register actual self hands")?;
+        let actor = registered_actor(&d.class_play, "self", "Register actual self")?;
         if profile.body != actor.body || profile.creature_type != actor.creature_type {
-            return Err("Resolve changed hand anatomy before picking up this object".into());
+            return Err(EngineError::rule_failure(
+                "Resolve changed hand anatomy before picking up this object",
+            ));
         }
         if profile.hands.get(hand) != Some(&None)
             || profile.hands.values().flatten().any(|held| held == item)
         {
-            return Err("Choose an empty actual hand and an object not already held".into());
+            return Err(EngineError::rule_failure(
+                "Choose an empty actual hand and an object not already held",
+            ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state)?;
+        crate::reactive_actions::spend_move_action(&mut state).engine()?;
         state
             .martial_stealth
             .lacerate_hands
             .get_mut("self")
-            .ok_or("Hand profile disappeared")?
+            .or_missing("Hand profile disappeared")?
             .hands
             .insert(hand.into(), Some(item.into()));
-        crate::feature_resolution::finish(state,true,vec![format!("Actual dropped object {item} picked up in hand {hand}; move action spent. Resolve pickup opportunities separately. Source: {evidence}")])
+        finish_play(
+            state,
+            true,
+            vec![format!(
+                "Actual dropped object {item} picked up in hand {hand}; move action spent. Resolve pickup opportunities separately. Source: {evidence}"
+            )],
+        )
     }
+
     pub fn lacerate_available(&self, d: &CharacterDraft) -> bool {
         if !self.painful_strike_available(d) || crate::ambush::native_precision_dice(d) < 4 {
             return false;
@@ -223,56 +246,56 @@ impl Engine {
                 "Lacerate (Dragon 344)",
             ]
             .iter()
-            .all(|name| {
-                self.pack().entities.iter().any(|entity| {
-                    entity.category == pcgen_core::EntityCategory::Feat
-                        && entity.name.eq_ignore_ascii_case(name)
-                        && crate::effects::ability_matches_draft(self.pack(), d, entity)
-                })
-            })
+            .all(|name| has_pack_feat(self, d, name))
     }
+
     pub fn queue_lacerate(
         &self,
         d: &CharacterDraft,
         attack: LacerateAttack,
         before_roll: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !before_roll
             || !self.lacerate_available(d)
             || d.class_play.martial_stealth.lacerate_attack.is_some()
             || !source(&attack.source)
             || !source(&attack.dc_source)
-            || !(1..=20).contains(&attack.fortitude_die)
+            || validate_d20(attack.fortitude_die, "invalid d20").is_err()
             || attack.declared != d.class_play.scene.encounter.seconds
             || attack.target == "self"
         {
-            return Err("Acquire all Lacerate prerequisites and declare one actual hand, precision pool, Fortitude die and sourced character-level/post-mitigation damage DC interpretation before the attack".into());
+            return Err(EngineError::rule_failure(
+                "Acquire all Lacerate prerequisites and declare one actual hand, precision pool, Fortitude die and sourced character-level/post-mitigation damage DC interpretation before the attack",
+            ));
         }
         target_profile(&d.class_play, &attack.target)?;
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get(&attack.target)
-            .ok_or("Unknown Lacerate target")?;
+        let actor = registered_actor(&d.class_play, &attack.target, "Unknown Lacerate target")?;
         let hands = d
             .class_play
             .martial_stealth
             .lacerate_hands
             .get(&attack.target)
-            .ok_or("Record the actual two-hand profile")?;
+            .or_missing("Record the actual two-hand profile")?;
         if hands.body != actor.body
             || hands.creature_type != actor.creature_type
             || !hands.hands.contains_key(&attack.hand)
         {
-            return Err(
-                "Lacerate hand identity must describe the target's actual current body".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Lacerate hand identity must describe the target's actual current body",
+            ));
         }
         let mut state = d.class_play.clone();
         state.martial_stealth.lacerate_attack = Some(attack);
-        crate::feature_resolution::finish(state,true,vec!["Lacerate declared; the next native melee weapon attempt consumes it, including a miss or different target. No dice, action, damage or hand effect has yet been resolved.".into()])
+        finish_play(
+            state,
+            true,
+            vec![
+                "Lacerate declared; the next native melee weapon attempt consumes it, including a miss or different target. No dice, action, damage or hand effect has yet been resolved."
+                    .into(),
+            ],
+        )
     }
+
     pub(crate) fn pay_lacerate(
         &self,
         d: &CharacterDraft,
@@ -280,19 +303,27 @@ impl Engine {
         target: &str,
         dice: &[u32],
         qualified: i64,
-    ) -> Result<Option<[u32; 3]>, String> {
+    ) -> EngineResult<Option<[u32; 3]>> {
         if attack.target != target || qualified <= 0 {
             return Ok(None);
         }
         if !self.lacerate_available(d) {
-            return Err("Lacerate prerequisites are no longer active".into());
+            return Err(EngineError::rule_failure(
+                "Lacerate prerequisites are no longer active",
+            ));
         }
         target_profile(&d.class_play, target)?;
-        if dice.len() < 4 {
-            return Err("Lacerate needs three distinct remaining precision dice and one retained die after earlier substitutions".into());
-        }
-        Ok(Some([dice[0], dice[1], dice[2]]))
+        let payment = AmbushDiceCost::standard_ambush(3)?.pay_from_remaining(
+            dice,
+            "Lacerate needs three distinct remaining precision dice and one retained die after earlier substitutions",
+        )?;
+        Ok(Some([
+            payment.forgone_dice[0],
+            payment.forgone_dice[1],
+            payment.forgone_dice[2],
+        ]))
     }
+
     pub(crate) fn resolve_lacerate_hit(
         &self,
         d: &CharacterDraft,
@@ -301,43 +332,46 @@ impl Engine {
         dice: [u32; 3],
         damage: i64,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if state
             .scene
             .actors
             .get(&attack.target)
             .is_none_or(|actor| actor.dead)
         {
-            facts.push("Lacerate dice were spent, but the attack killed its target; no hand-use effect or extra save is created.".into());
+            facts.push(
+                "Lacerate dice were spent, but the attack killed its target; no hand-use effect or extra save is created."
+                    .into(),
+            );
             return Ok(());
         }
-        let actor = state
-            .scene
-            .actors
-            .get(&attack.target)
-            .ok_or("Lacerate target missing")?;
+        let actor = registered_actor(state, &attack.target, "Lacerate target missing")?;
         let hands = state
             .martial_stealth
             .lacerate_hands
             .get(&attack.target)
-            .ok_or("Lacerate hand profile missing")?;
+            .or_missing("Lacerate hand profile missing")?;
         if hands.body != actor.body
             || hands.creature_type != actor.creature_type
             || !hands.hands.contains_key(&attack.hand)
         {
-            return Err("Lacerate hand physiology changed before resolution".into());
+            return Err(EngineError::rule_failure(
+                "Lacerate hand physiology changed before resolution",
+            ));
         }
         let dc = 10i64
             .checked_add(i64::from(d.total_level() / 2))
             .and_then(|dc| dc.checked_add(damage))
-            .ok_or("Lacerate DC overflow")?;
+            .or_overflow("Lacerate DC overflow")?;
+        let dc_i32 = i32::try_from(dc)
+            .map_err(|_| EngineError::overflow("Lacerate DC exceeds supported save range"))?;
         let mut context = d.clone();
         context.class_play = state.clone();
         let saved = self.effective_save(
             &context,
             &attack.target,
             pcgen_core::magic::SaveKind::Fortitude,
-            i32::try_from(dc).map_err(|_| "Lacerate DC exceeds supported save range")?,
+            dc_i32,
             Some(attack.fortitude_die),
             facts,
         )?;
@@ -351,6 +385,11 @@ impl Engine {
                 .and_then(|profile| profile.hands.get_mut(&attack.hand))
                 .and_then(Option::take)
         };
+        let expires = checked_expiry(
+            state.scene.encounter.seconds,
+            60,
+            "Lacerate expiry overflow",
+        )?;
         state
             .martial_stealth
             .lacerate_outcomes
@@ -358,12 +397,7 @@ impl Engine {
                 target: attack.target.clone(),
                 hand: attack.hand.clone(),
                 started: state.scene.encounter.seconds,
-                expires: state
-                    .scene
-                    .encounter
-                    .seconds
-                    .checked_add(60)
-                    .ok_or("Lacerate expiry overflow")?,
+                expires,
                 damage,
                 dc,
                 saved,
@@ -371,9 +405,13 @@ impl Engine {
                 dropped: dropped.clone(),
                 source: format!("{}; DC interpretation: {}", attack.source, attack.dc_source),
             });
-        facts.push(format!("Lacerate on {} hand {}: three dice paid, post-mitigation attack damage {damage}, DC {dc}, saved {saved}, dropped held identity {dropped:?}. A failed save disables this hand for one minute; no whole-body paralysis or bleeding.",attack.target,attack.hand));
+        facts.push(format!(
+            "Lacerate on {} hand {}: three dice paid, post-mitigation attack damage {damage}, DC {dc}, saved {saved}, dropped held identity {dropped:?}. A failed save disables this hand for one minute; no whole-body paralysis or bleeding.",
+            attack.target, attack.hand
+        ));
         Ok(())
     }
+
     pub fn record_lacerate_hands(
         &self,
         d: &CharacterDraft,
@@ -381,13 +419,8 @@ impl Engine {
         hands: std::collections::BTreeMap<String, Option<String>>,
         evidence: &str,
         actual: bool,
-    ) -> Result<PlayResult, String> {
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get(target)
-            .ok_or("Register the actual hand owner")?;
+    ) -> EngineResult<PlayResult> {
+        let actor = registered_actor(&d.class_play, target, "Register the actual hand owner")?;
         if !actual
             || !source(evidence)
             || hands.len() != 2
@@ -403,7 +436,9 @@ impl Engine {
                 .lacerate_hands
                 .contains_key(target)
         {
-            return Err("Register one new sourced actual two-hand profile; changes to held contents need their own action-aware transition".into());
+            return Err(EngineError::invalid_input(
+                "Register one new sourced actual two-hand profile; changes to held contents need their own action-aware transition",
+            ));
         }
         let mut state = d.class_play.clone();
         state.martial_stealth.lacerate_hands.insert(
@@ -416,26 +451,19 @@ impl Engine {
                 source: evidence.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("{target}: actual two-hand anatomy and held-object identities recorded. This registers facts, not an attack, pickup, drop or Lacerate effect. Source: {evidence}")])
+        finish_play(
+            state,
+            true,
+            vec![format!(
+                "{target}: actual two-hand anatomy and held-object identities recorded. This registers facts, not an attack, pickup, drop or Lacerate effect. Source: {evidence}"
+            )],
+        )
     }
+
     pub fn painful_strike_available(&self, d: &CharacterDraft) -> bool {
-        if crate::ambush::native_precision_dice(d) < 3 {
-            return false;
-        }
-        let selected = |key: &str| {
-            self.pack().entities.iter().any(|entity| {
-                entity.category == pcgen_core::EntityCategory::Feat
-                    && entity.id.source == "dragon344_spellthief"
-                    && entity.id.key == key
-                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
-            })
-        };
-        if !selected("painful_strike_(dragon_344)")
-            || !self.pack().entities.iter().any(|entity| {
-                entity.category == pcgen_core::EntityCategory::Feat
-                    && entity.name.eq_ignore_ascii_case("Power Attack")
-                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
-            })
+        if crate::ambush::native_precision_dice(d) < 3
+            || !has_dragon344_feat(self, d, "painful_strike_(dragon_344)")
+            || !has_pack_feat(self, d, "Power Attack")
         {
             return false;
         }
@@ -446,6 +474,7 @@ impl Engine {
                 .get("STR")
                 .is_some_and(|strength| *strength >= 13)
     }
+
     pub fn record_painful_strike_target(
         &self,
         d: &CharacterDraft,
@@ -453,23 +482,22 @@ impl Engine {
         can_feel_pain: bool,
         source_text: &str,
         actual_physiology: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !actual_physiology || !source(source_text) {
-            return Err("Record sourced actual pain susceptibility, including any relevant immunity; this grants no vulnerability or attack".into());
+            return Err(EngineError::invalid_input(
+                "Record sourced actual pain susceptibility, including any relevant immunity; this grants no vulnerability or attack",
+            ));
         }
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get(target)
-            .ok_or("Register the actual creature first")?;
+        let actor = registered_actor(&d.class_play, target, "Register the actual creature first")?;
         if can_feel_pain && (actor.dead || !actor.living()) {
-            return Err(
-                "This Painful Strike profile cannot make a nonliving creature susceptible".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "This Painful Strike profile cannot make a nonliving creature susceptible",
+            ));
         }
         if active(&d.class_play, target) {
-            return Err("An active Painful Strike retains its original physiology evidence; re-registration cannot cure or replace that effect".into());
+            return Err(EngineError::rule_failure(
+                "An active Painful Strike retains its original physiology evidence; re-registration cannot cure or replace that effect",
+            ));
         }
         let mut state = d.class_play.clone();
         state.martial_stealth.painful_strike_targets.insert(
@@ -482,8 +510,15 @@ impl Engine {
                 source: source_text.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Recorded actual pain susceptibility for {target}: {can_feel_pain}; current body/type retained. No vulnerability or cure granted. Source: {source_text}")])
+        finish_play(
+            state,
+            true,
+            vec![format!(
+                "Recorded actual pain susceptibility for {target}: {can_feel_pain}; current body/type retained. No vulnerability or cure granted. Source: {source_text}"
+            )],
+        )
     }
+
     pub fn queue_painful_strike_attack(
         &self,
         d: &CharacterDraft,
@@ -491,73 +526,27 @@ impl Engine {
         precision: AmbushPrecisionPool,
         source_text: &str,
         declared_before_attack_roll: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !self.painful_strike_available(d) || !declared_before_attack_roll || !source(source_text)
         {
-            return Err("Acquire Painful Strike (Dragon 344), Strength 13, Power Attack and precision +3d6, then declare its two-die cost before the actual attack roll".into());
+            return Err(EngineError::rule_failure(
+                "Acquire Painful Strike (Dragon 344), Strength 13, Power Attack and precision +3d6, then declare its two-die cost before the actual attack roll",
+            ));
         }
         if target == "self" || d.class_play.martial_stealth.painful_strike_attack.is_some() {
-            return Err("Choose another creature and resolve or clear the previous Painful Strike declaration".into());
+            return Err(EngineError::rule_failure(
+                "Choose another creature and resolve or clear the previous Painful Strike declaration",
+            ));
         }
         target_profile(&d.class_play, target)?;
-        let (count, damage) = match precision {
-            AmbushPrecisionPool::SneakAttack => {
-                let attack = d
-                    .class_play
-                    .combat
-                    .tactics
-                    .rogue_sneak_attack
-                    .as_ref()
-                    .filter(|attack| attack.target == target)
-                    .ok_or("Queue qualified native Sneak Attack for this target first")?;
-                (
-                    attack.dice.len(),
-                    crate::rogue_strike::sneak_damage(d, attack)?,
-                )
-            }
-            AmbushPrecisionPool::SuddenStrike => {
-                let attack = d
-                    .class_play
-                    .combat
-                    .tactics
-                    .sudden_strike
-                    .as_ref()
-                    .filter(|attack| attack.target == target)
-                    .ok_or("Queue qualified native Sudden Strike for this target first")?;
-                (
-                    attack.dice.len(),
-                    crate::ninja::sudden_strike_damage(d, attack)?,
-                )
-            }
-            AmbushPrecisionPool::Skirmish => {
-                let attack = d
-                    .class_play
-                    .combat
-                    .tactics
-                    .skirmish_strike
-                    .as_ref()
-                    .filter(|attack| attack.target == target)
-                    .ok_or("Queue qualified native Skirmish for this target first")?;
-                let snapshot = self.evaluate(d);
-                if !snapshot.is_available() {
-                    return Err(snapshot.diagnostics.join("; "));
-                }
-                (
-                    attack.dice.len(),
-                    crate::scout::skirmish_damage(d, &snapshot.equipment, attack)?,
-                )
-            }
-        };
-        if damage <= 0
-            || count
-                < 3 + crate::sensory_ambush::pending_precision_cost(
-                    &d.class_play,
-                    target,
-                    precision,
-                )
-        {
-            return Err("Painful Strike needs two distinct qualified dice and one retained after every declared cost in the selected pool".into());
-        }
+        validate_ambush_queue_budget(
+            self,
+            d,
+            target,
+            precision,
+            AmbushDiceCost::standard_ambush(2)?,
+            "Painful Strike needs two distinct qualified dice and one retained after every declared cost in the selected pool",
+        )?;
         let mut state = d.class_play.clone();
         state.martial_stealth.painful_strike_attack = Some(PainfulStrikeAttack {
             target: target.into(),
@@ -565,13 +554,28 @@ impl Engine {
             declared: state.scene.encounter.seconds,
             source: source_text.trim().into(),
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Painful Strike (Dragon 344) declared against {target}, paying two {precision:?} dice on a qualified hit. One-minute -2 attack, skill and ability checks; no saving throw or separate action. Next native melee attempt consumes the declaration even on a miss or different target. Source: {source_text}")])
+        finish_play(
+            state,
+            true,
+            vec![format!(
+                "Painful Strike (Dragon 344) declared against {target}, paying two {precision:?} dice on a qualified hit. One-minute -2 attack, skill and ability checks; no saving throw or separate action. Next native melee attempt consumes the declaration even on a miss or different target. Source: {source_text}"
+            )],
+        )
     }
-    pub fn clear_painful_strike_attack(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
+
+    pub fn clear_painful_strike_attack(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         state.martial_stealth.painful_strike_attack = None;
-        crate::feature_resolution::finish(state,true,vec!["Unused Painful Strike declaration cleared; timed effects and physiology evidence remain.".into()])
+        finish_play(
+            state,
+            true,
+            vec![
+                "Unused Painful Strike declaration cleared; timed effects and physiology evidence remain."
+                    .into(),
+            ],
+        )
     }
+
     /// The combat caller takes the declaration before the attack and supplies
     /// only this pool's remaining dice after all previous actual payments.
     pub(crate) fn resolve_painful_strike(
@@ -581,34 +585,29 @@ impl Engine {
         declaration: &PainfulStrikeAttack,
         ctx: crate::ambush::AmbushPrecisionContext<'_>,
         facts: &mut Vec<String>,
-    ) -> Result<i64, String> {
-        let crate::ambush::AmbushPrecisionContext {
-            target,
-            remaining_dice,
-            qualified_damage,
-        } = ctx;
-        if declaration.target != target
-            || qualified_damage <= 0
-            || crate::combat::precision_damage_immune(state, target)
-        {
+    ) -> EngineResult<i64> {
+        if !ambush_hit_eligible(&declaration.target, state, ctx) {
             return Ok(0);
         }
+        let target = ctx.target;
         if !self.painful_strike_available(d) || declaration.declared > state.scene.encounter.seconds
         {
-            return Err("Painful Strike needs the acquired original feat, current prerequisites and an actual preceding declaration".into());
+            return Err(EngineError::rule_failure(
+                "Painful Strike needs the acquired original feat, current prerequisites and an actual preceding declaration",
+            ));
         }
         let profile = target_profile(state, target)?.clone();
-        if remaining_dice.len() < 3 || remaining_dice.iter().any(|die| !(1..=6).contains(die)) {
-            return Err("Painful Strike must pay two distinct remaining d6 while retaining one in that same precision pool".into());
-        }
-        let dice = [remaining_dice[0], remaining_dice[1]];
-        let forgone = i64::from(dice[0]) + i64::from(dice[1]);
-        let expires = state
-            .scene
-            .encounter
-            .seconds
-            .checked_add(60)
-            .ok_or("Painful Strike duration overflow")?;
+        let payment = AmbushDiceCost::standard_ambush(2)?.pay_from_remaining(
+            ctx.remaining_dice,
+            "Painful Strike must pay two distinct remaining d6 while retaining one in that same precision pool",
+        )?;
+        let dice = [payment.forgone_dice[0], payment.forgone_dice[1]];
+        let forgone = payment.forgone_damage;
+        let expires = checked_expiry(
+            state.scene.encounter.seconds,
+            60,
+            "Painful Strike duration overflow",
+        )?;
         state
             .martial_stealth
             .painful_strike_effects
@@ -621,7 +620,10 @@ impl Engine {
                 pain_source: profile,
                 source: declaration.source.clone(),
             });
-        facts.push(format!("Dragon 344 Painful Strike pays two {:?} dice ({forgone} damage); {target} suffers -2 attack rolls, skill checks and ability checks until second {expires}. Independent applications do not multiply this penalty or shorten previous durations. No penalty to saves, damage or AC, no save or invented positive post-DR HP-loss gate. No cure is printed; ordinary healing does not end it. Source: {}.",declaration.precision,declaration.source));
+        facts.push(format!(
+            "Dragon 344 Painful Strike pays two {:?} dice ({forgone} damage); {target} suffers -2 attack rolls, skill checks and ability checks until second {expires}. Independent applications do not multiply this penalty or shorten previous durations. No penalty to saves, damage or AC, no save or invented positive post-DR HP-loss gate. No cure is printed; ordinary healing does not end it. Source: {}.",
+            declaration.precision, declaration.source
+        ));
         Ok(forgone)
     }
 }

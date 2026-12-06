@@ -701,22 +701,22 @@ fn class_play_air_and_spell_control_return_typed_engine_errors() {
             .push(AdvancementFrame::single(lvl, "Warmage", lvl, 4, 0));
     }
 
-    // air_pool_checked without Air domain -> RuleFailure.
+    // air_pool without Air domain -> RuleFailure.
     let no_air = engine
-        .air_pool_checked(&draft)
+        .air_pool(&draft)
         .expect_err("character without Air domain must fail");
     assert!(matches!(no_air, EngineError::RuleFailure(_)));
     assert_eq!(no_air.decision_status(), DecisionStatus::Failed);
 
     // Non-Cleric with Rainbow Servant 4 (Air domain granted independently, no Cleric levels)
-    // -> air_attempt_checked returns NeedsRuling.
+    // -> air_attempt returns NeedsRuling.
     for lvl in 1..=4 {
         let mut frame = AdvancementFrame::single(6 + lvl, "Rainbow Servant", lvl, 3, 0);
         frame.lanes[0].advances.push("Warmage".into());
         draft.advancement.push(frame);
     }
     let pool = engine
-        .air_pool_checked(&draft)
+        .air_pool(&draft)
         .expect("Air pool daily count is known without effective level");
     assert_eq!(pool.effective_level, None);
 
@@ -729,7 +729,7 @@ fn class_play_air_and_spell_control_return_typed_engine_errors() {
         original_turning_check: None,
     };
     let needs_ruling = engine
-        .air_attempt_checked(&draft, &air_req)
+        .air_attempt(&draft, &air_req)
         .expect_err("non-Cleric Air attempt without effective-level ruling must require ruling");
     assert!(matches!(needs_ruling, EngineError::NeedsRuling(_)));
     assert_eq!(needs_ruling.decision_status(), DecisionStatus::NeedsRuling);
@@ -743,7 +743,7 @@ fn class_play_air_and_spell_control_return_typed_engine_errors() {
         },
     );
     let bad_ruling = engine
-        .air_pool_checked(&draft)
+        .air_pool(&draft)
         .expect_err("blank Air ruling reason must fail");
     assert!(matches!(bad_ruling, EngineError::InvalidInput(_)));
 
@@ -756,7 +756,7 @@ fn class_play_air_and_spell_control_return_typed_engine_errors() {
         },
     );
     let missing_orig = engine
-        .air_attempt_checked(
+        .air_attempt(
             &draft,
             &AirRequest {
                 mode: AirMode::DispelTurning,
@@ -776,7 +776,7 @@ fn class_play_air_and_spell_control_return_typed_engine_errors() {
 
     // Target HD overflow -> ArithmeticOverflow.
     let hd_overflow = engine
-        .air_attempt_checked(
+        .air_attempt(
             &draft,
             &AirRequest {
                 mode: AirMode::TurnEarth,
@@ -798,17 +798,17 @@ fn class_play_air_and_spell_control_return_typed_engine_errors() {
         .expect_err("u32::MAX HD + 1 turning resistance must overflow");
     assert!(matches!(hd_overflow, EngineError::ArithmeticOverflow(_)));
 
-    // air_manage_checked: unknown op -> InvalidInput, uncommanded release -> RuleFailure.
+    // air_manage: unknown op -> InvalidInput, uncommanded release -> RuleFailure.
     let bad_op = engine
-        .air_manage_checked(&draft, "bogus", "", 0)
+        .air_manage(&draft, "bogus", "", 0)
         .expect_err("unknown air management operation must fail");
     assert!(matches!(bad_op, EngineError::InvalidInput(_)));
     let bad_release = engine
-        .air_manage_checked(&draft, "release", "elem", 0)
+        .air_manage(&draft, "release", "elem", 0)
         .expect_err("releasing uncommanded target must fail");
     assert!(matches!(bad_release, EngineError::RuleFailure(_)));
 
-    // register_spell_effect_checked & spell_control_checked.
+    // register_spell_effect & spell_control.
     let spell = ControlledSpell {
         spell: "Silent Image".into(),
         original_caster: "rival".into(),
@@ -828,34 +828,34 @@ fn class_play_air_and_spell_control_return_typed_engine_errors() {
         ended: None,
     };
     let empty_id = engine
-        .register_spell_effect_checked(&draft, "  ", spell.clone())
+        .register_spell_effect(&draft, "  ", spell.clone())
         .expect_err("blank effect id must fail");
     assert!(matches!(empty_id, EngineError::InvalidInput(_)));
 
     let mut self_spell = spell.clone();
     self_spell.original_caster = "Caster".into();
     let self_cast = engine
-        .register_spell_effect_checked(&draft, "eff1", self_spell)
+        .register_spell_effect(&draft, "eff1", self_spell)
         .expect_err("registering own spell for control must fail");
     assert!(matches!(self_cast, EngineError::RuleFailure(_)));
 
     draft.class_play = engine
-        .register_spell_effect_checked(&draft, "eff1", spell)
+        .register_spell_effect(&draft, "eff1", spell)
         .expect("valid effect registration should succeed")
         .state;
 
     let unknown_eff = engine
-        .spell_control_checked(&draft, "missing", &ControlEvent::Maintain)
+        .spell_control(&draft, "missing", &ControlEvent::Maintain)
         .expect_err("unknown effect id must fail");
     assert!(matches!(unknown_eff, EngineError::InvalidInput(_)));
 
     let zero_rounds = engine
-        .spell_control_checked(&draft, "eff1", &ControlEvent::AdvanceTime { rounds: 0 })
+        .spell_control(&draft, "eff1", &ControlEvent::AdvanceTime { rounds: 0 })
         .expect_err("advancing 0 rounds must fail");
     assert!(matches!(zero_rounds, EngineError::InvalidInput(_)));
 
     let not_seized = engine
-        .spell_control_checked(&draft, "eff1", &ControlEvent::Maintain)
+        .spell_control(&draft, "eff1", &ControlEvent::Maintain)
         .expect_err("maintaining unseized spell must fail");
     assert!(matches!(not_seized, EngineError::RuleFailure(_)));
 }
@@ -870,12 +870,12 @@ fn class_resources_and_cast_and_record_return_typed_engine_errors() {
 
     // Roll queuing bounds & precondition errors.
     let bad_deaf = empty
-        .queue_cast_deafness_roll_checked(&draft, 0)
+        .queue_cast_deafness_roll(&draft, 0)
         .expect_err("0 is not a valid percentile");
     assert!(matches!(bad_deaf, EngineError::InvalidInput(_)));
 
     let bad_asf = empty
-        .queue_cast_arcane_failure_roll_checked(&draft, 101)
+        .queue_cast_arcane_failure_roll(&draft, 101)
         .expect_err("101 is not a valid percentile");
     assert!(matches!(bad_asf, EngineError::InvalidInput(_)));
 
@@ -891,18 +891,18 @@ fn class_resources_and_cast_and_record_return_typed_engine_errors() {
 
     // Calendar refresh & time advancement validation.
     let bad_period = empty
-        .refresh_class_resources_checked(&draft, "century")
+        .refresh_class_resources(&draft, "century")
         .expect_err("unknown refresh period must fail");
     assert!(matches!(bad_period, EngineError::InvalidInput(_)));
 
     let zero_time = empty
-        .advance_class_time_checked(&draft, 0)
+        .advance_class_time(&draft, 0)
         .expect_err("zero seconds must fail");
     assert!(matches!(zero_time, EngineError::InvalidInput(_)));
 
     // Drain recovery choices bounds validation.
     let blank_choice = empty
-        .queue_drain_recovery_choices_checked(&draft, vec!["   ".into()])
+        .queue_drain_recovery_choices(&draft, vec!["   ".into()])
         .expect_err("blank recovery choice must fail");
     assert!(matches!(blank_choice, EngineError::InvalidInput(_)));
 
@@ -913,7 +913,7 @@ fn class_resources_and_cast_and_record_return_typed_engine_errors() {
         ..Default::default()
     };
     let no_tapestry = empty
-        .store_weaving_checked(&draft, &cast_req)
+        .store_weaving(&draft, &cast_req)
         .expect_err("storing weaving without tapestry must fail");
     assert!(matches!(no_tapestry, EngineError::RuleFailure(_)));
 
@@ -924,7 +924,7 @@ fn class_resources_and_cast_and_record_return_typed_engine_errors() {
         stored: vec![],
     });
     let no_targets = empty
-        .store_weaving_checked(&draft, &cast_req)
+        .store_weaving(&draft, &cast_req)
         .expect_err("storing weaving without planned recipients must fail as MissingEvidence");
     assert!(matches!(no_targets, EngineError::MissingEvidence(_)));
     assert_eq!(
@@ -933,13 +933,13 @@ fn class_resources_and_cast_and_record_return_typed_engine_errors() {
     );
 
     let empty_release = empty
-        .release_weaving_checked(&draft, &[])
+        .release_weaving(&draft, &[])
         .expect_err("releasing empty tapestry storage must fail");
     assert!(matches!(empty_release, EngineError::InvalidInput(_)));
 
     // Trigger item registration / use errors.
     let unknown_item = empty
-        .use_trigger_item_checked(&draft, "missing-wand", "fire", vec![])
+        .use_trigger_item(&draft, "missing-wand", "fire", vec![])
         .expect_err("unknown trigger item must fail");
     assert!(matches!(unknown_item, EngineError::InvalidInput(_)));
 

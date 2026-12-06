@@ -83,6 +83,7 @@ fn phb2_source_rules_and_daunting_duration_ruling() {
     assert!(e
         .resolve_class_feature(&d, &r)
         .unwrap_err()
+        .message()
         .contains("duration ruling"));
     for (rounds, reason) in [(0, "Table ruling"), (3, " "), (u32::MAX, "Table ruling")] {
         r.duration_ruling = Some(FeatureDurationRuling {

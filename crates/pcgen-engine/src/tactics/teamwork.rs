@@ -6,9 +6,9 @@
 //!   overlay granting the shared teamwork feat to all eligible allies within 30 ft so BOTH
 //!   the Cavalier and allies receive the teamwork bonus).
 
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::coords::{AuraSourceKey, LeaseId};
-use pcgen_core::encounter_ledger::{AcquireLeaseRequest, ActiveAuraState};
+use pcgen_core::encounter_ledger::{AcquireLeaseRequest, ActiveAuraState, LedgerError};
 use pcgen_core::mechanisms::{ActionEconomyCost, ActorId, MechanismId, PoolId, PoolResetCadence};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -339,6 +339,14 @@ fn evaluate_one_side(
     benefit_for_mode(&actor.actor_id, feat, mode)
 }
 
+fn map_ledger_error(err: LedgerError) -> EngineError {
+    match err {
+        LedgerError::Overflow(ctx) => EngineError::overflow(ctx),
+        LedgerError::InvalidEvictionTarget { .. } => EngineError::invalid_input(err.to_string()),
+        _ => EngineError::rule_failure(err.to_string()),
+    }
+}
+
 impl Engine {
     /// Activate Cavalier *Tactician*, projecting a teamwork feat as an ally-visible aura +
     /// monotonic `LeaseId` encounter overlay lasting `3 + floor(cavalier_level / 2)` rounds.
@@ -346,12 +354,16 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         req: &ActivateTacticianRequest,
-    ) -> Result<ActivateTacticianOutcome, String> {
+    ) -> EngineResult<ActivateTacticianOutcome> {
         if req.cavalier_level == 0 {
-            return Err("Tactician requires at least 1 Cavalier level".into());
+            return Err(EngineError::rule_failure(
+                "Tactician requires at least 1 Cavalier level",
+            ));
         }
         if req.use_swift_greater_tactician && req.cavalier_level < 9 {
-            return Err("Swift-action Greater Tactician requires Cavalier level 9".into());
+            return Err(EngineError::rule_failure(
+                "Swift-action Greater Tactician requires Cavalier level 9",
+            ));
         }
         let action_cost = if req.use_swift_greater_tactician {
             ActionEconomyCost::Swift
@@ -372,7 +384,7 @@ impl Engine {
         );
         next.encounter_ledger
             .spend_pool(&projector, &pool_id, 1, false)
-            .map_err(|err| err.to_string())?;
+            .map_err(map_ledger_error)?;
 
         let source_key =
             AuraSourceKey::new(format!("{}:tactician:{}", req.projector, req.feat.slug()));
@@ -400,7 +412,7 @@ impl Engine {
                 daily_lock_key: None,
                 evict_ids: Vec::new(),
             })
-            .map_err(|err| err.to_string())?;
+            .map_err(map_ledger_error)?;
 
         let expires_round = next
             .encounter_ledger
@@ -620,5 +632,17 @@ mod tests {
         assert_eq!(bilateral.primary.extra_precision_d6, 1);
         assert_eq!(bilateral.partner.mode, TeamworkActivationMode::Bilateral);
         assert_eq!(bilateral.partner.extra_precision_d6, 1);
+
+        // 6. Level-0 or sub-L9 swift Greater Tactician returns typed EngineError::RuleFailure!
+        let bad_level = engine.activate_cavalier_tactician(
+            &draft,
+            &ActivateTacticianRequest {
+                projector: "cavalier".into(),
+                cavalier_level: 0,
+                feat: TeamworkFeatKind::Outflank,
+                use_swift_greater_tactician: false,
+            },
+        );
+        assert!(matches!(bad_level, Err(EngineError::RuleFailure(_))));
     }
 }

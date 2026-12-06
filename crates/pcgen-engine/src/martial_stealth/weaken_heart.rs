@@ -1,13 +1,20 @@
 //! Dragon 344 p.103: a paid melee ambush and actual later physical checks.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::rogue_strike::precision_pipeline::{
+    ambush_hit_eligible, checked_expiry, evaluate_available_checked, finish_play,
+    has_dragon344_feat, registered_actor, validate_ambush_queue_budget, validate_d20,
+    validate_source_text, AmbushDiceCost, LegacyExt, OptionExt,
+};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{
     ambush::AmbushPrecisionPool,
     class_play::{BodyImmunity, ClassPlay, EncounterCondition},
     weaken_heart::*,
 };
+
 fn sourced(value: &str) -> bool {
-    !value.trim().is_empty() && value.len() <= 4000
+    validate_source_text(value, 4000, "invalid source").is_ok()
 }
+
 pub(crate) fn active(state: &ClassPlay, target: &str) -> bool {
     state
         .martial_stealth
@@ -20,6 +27,7 @@ pub(crate) fn active(state: &ClassPlay, target: &str) -> bool {
                 && effect.expires > state.scene.encounter.seconds
         })
 }
+
 /// Called once per actual physical skill/ability attempt, never by a preview.
 /// Overlapping copies do not multiply the same event into immediate exhaustion.
 pub(crate) fn trigger_attempt(
@@ -27,12 +35,11 @@ pub(crate) fn trigger_attempt(
     target: &str,
     event: &str,
     source: &str,
-) -> Result<Vec<String>, String> {
+) -> EngineResult<Vec<String>> {
     if !active(state, target) {
         return Ok(Vec::new());
     }
-    if event.trim().is_empty()
-        || event.len() > 400
+    if validate_source_text(event, 400, "invalid event").is_err()
         || !sourced(source)
         || state
             .martial_stealth
@@ -40,15 +47,15 @@ pub(crate) fn trigger_attempt(
             .iter()
             .any(|attempt| attempt.event == event)
     {
-        return Err("Identify each actual physical check once with its source; previews and repeated submissions cannot trigger fatigue".into());
+        return Err(EngineError::invalid_input(
+            "Identify each actual physical check once with its source; previews and repeated submissions cannot trigger fatigue",
+        ));
     }
-    let actor = state
-        .scene
-        .actors
-        .get(target)
-        .ok_or("Register the actual physical-check actor")?;
+    let actor = registered_actor(state, target, "Register the actual physical-check actor")?;
     if actor.dead || actor.unconscious {
-        return Err("The creature must be capable of this actual check attempt".into());
+        return Err(EngineError::rule_failure(
+            "The creature must be capable of this actual check attempt",
+        ));
     }
     let exhausted = crate::combat::condition(state, target, "exhausted");
     let fatigued = crate::combat::condition(state, target, "fatigued");
@@ -83,8 +90,11 @@ pub(crate) fn trigger_attempt(
             immune,
             source: source.into(),
         });
-    Ok(vec![format!("Weaken the Heart physical attempt {event}: {target}, applied {condition:?}, immunity {immune}, already exhausted {exhausted}. Fatigue/exhaustion has its ordinary recovery lifecycle; the susceptibility deadline does not cure it. Source: {source}")])
+    Ok(vec![format!(
+        "Weaken the Heart physical attempt {event}: {target}, applied {condition:?}, immunity {immune}, already exhausted {exhausted}. Fatigue/exhaustion has its ordinary recovery lifecycle; the susceptibility deadline does not cure it. Source: {source}"
+    )])
 }
+
 #[derive(Debug, Clone, Copy)]
 pub struct WeakenHeartAttackRequest<'a> {
     pub target: &'a str,
@@ -114,18 +124,14 @@ impl Engine {
         snapshot.is_available()
             && snapshot.base_attack_bonus >= 4
             && crate::ambush::native_precision_dice(d) >= 3
-            && self.pack().entities.iter().any(|entity| {
-                entity.category == pcgen_core::EntityCategory::Feat
-                    && entity.id.source == "dragon344_spellthief"
-                    && entity.id.key == "weaken_the_heart_(dragon_344)"
-                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
-            })
+            && has_dragon344_feat(self, d, "weaken_the_heart_(dragon_344)")
     }
+
     pub fn queue_weaken_heart_attack(
         &self,
         d: &CharacterDraft,
         req: WeakenHeartAttackRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let WeakenHeartAttackRequest {
             target,
             precision,
@@ -139,69 +145,24 @@ impl Engine {
             || !before_roll
             || !sourced(source)
             || !sourced(dc_class_source)
-            || !(1..=20).contains(&fortitude_die)
+            || validate_d20(fortitude_die, "invalid d20").is_err()
             || d.level_in_class(dc_class) == 0
             || target == "self"
             || !d.class_play.scene.actors.contains_key(target)
             || d.class_play.martial_stealth.weaken_heart_attack.is_some()
         {
-            return Err("Require the original Weaken the Heart feat, a current target, unused pre-roll declaration, Fortitude d20 and explicitly sourced actual DC class".into());
+            return Err(EngineError::rule_failure(
+                "Require the original Weaken the Heart feat, a current target, unused pre-roll declaration, Fortitude d20 and explicitly sourced actual DC class",
+            ));
         }
-        let (count, damage) = match precision {
-            AmbushPrecisionPool::SneakAttack => {
-                let attack = d
-                    .class_play
-                    .combat
-                    .tactics
-                    .rogue_sneak_attack
-                    .as_ref()
-                    .filter(|a| a.target == target)
-                    .ok_or("Queue this target's Sneak Attack first")?;
-                (
-                    attack.dice.len(),
-                    crate::rogue_strike::sneak_damage(d, attack)?,
-                )
-            }
-            AmbushPrecisionPool::SuddenStrike => {
-                let attack = d
-                    .class_play
-                    .combat
-                    .tactics
-                    .sudden_strike
-                    .as_ref()
-                    .filter(|a| a.target == target)
-                    .ok_or("Queue this target's Sudden Strike first")?;
-                (
-                    attack.dice.len(),
-                    crate::ninja::sudden_strike_damage(d, attack)?,
-                )
-            }
-            AmbushPrecisionPool::Skirmish => {
-                let attack = d
-                    .class_play
-                    .combat
-                    .tactics
-                    .skirmish_strike
-                    .as_ref()
-                    .filter(|a| a.target == target)
-                    .ok_or("Queue this target's Skirmish first")?;
-                let snapshot = self.evaluate(d);
-                (
-                    attack.dice.len(),
-                    crate::scout::skirmish_damage(d, &snapshot.equipment, attack)?,
-                )
-            }
-        };
-        if damage <= 0
-            || count
-                < 3 + crate::sensory_ambush::pending_precision_cost(
-                    &d.class_play,
-                    target,
-                    precision,
-                )
-        {
-            return Err("Pay two distinct qualified dice and retain one after all declared costs in the same precision pool".into());
-        }
+        validate_ambush_queue_budget(
+            self,
+            d,
+            target,
+            precision,
+            AmbushDiceCost::standard_ambush(2)?,
+            "Pay two distinct qualified dice and retain one after all declared costs in the same precision pool",
+        )?;
         let mut state = d.class_play.clone();
         state.martial_stealth.weaken_heart_attack = Some(WeakenHeartAttack {
             target: target.into(),
@@ -212,17 +173,26 @@ impl Engine {
             declared: state.scene.encounter.seconds,
             source: source.into(),
         });
-        crate::feature_resolution::finish(state,true,vec!["Weaken the Heart declared before the next melee attempt. The attack consumes the declaration even on a miss; no immediate fatigue is granted.".into()])
+        finish_play(
+            state,
+            true,
+            vec![
+                "Weaken the Heart declared before the next melee attempt. The attack consumes the declaration even on a miss; no immediate fatigue is granted."
+                    .into(),
+            ],
+        )
     }
-    pub fn clear_weaken_heart_attack(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
+
+    pub fn clear_weaken_heart_attack(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         state.martial_stealth.weaken_heart_attack = None;
-        crate::feature_resolution::finish(
+        finish_play(
             state,
             true,
             vec!["Unused Weaken the Heart declaration cleared; existing effects remain.".into()],
         )
     }
+
     pub(crate) fn resolve_weaken_heart(
         &self,
         d: &CharacterDraft,
@@ -230,37 +200,31 @@ impl Engine {
         attack: &WeakenHeartAttack,
         ctx: crate::ambush::AmbushPrecisionContext<'_>,
         facts: &mut Vec<String>,
-    ) -> Result<i64, String> {
-        let crate::ambush::AmbushPrecisionContext {
-            target,
-            remaining_dice: dice,
-            qualified_damage,
-        } = ctx;
-        if attack.target != target
-            || qualified_damage <= 0
-            || crate::combat::precision_damage_immune(state, target)
-        {
+    ) -> EngineResult<i64> {
+        if !ambush_hit_eligible(&attack.target, state, ctx) {
             return Ok(0);
         }
+        let target = ctx.target;
         let level = d.level_in_class(&attack.dc_class);
         if !self.weaken_heart_available(d)
             || level == 0
             || attack.declared > state.scene.encounter.seconds
-            || dice.len() < 3
-            || dice.iter().any(|n| !(1..=6).contains(n))
         {
-            return Err("Weaken the Heart requires current prerequisites and two remaining qualified dice plus one retained die".into());
+            return Err(EngineError::rule_failure(
+                "Weaken the Heart requires current prerequisites and two remaining qualified dice plus one retained die",
+            ));
         }
+        let payment = AmbushDiceCost::standard_ambush(2)?.pay_from_remaining(
+            ctx.remaining_dice,
+            "Weaken the Heart requires current prerequisites and two remaining qualified dice plus one retained die",
+        )?;
         let mut context = d.clone();
         context.class_play = state.clone();
-        let snapshot = self.evaluate(&context);
-        if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
-        }
+        let snapshot = evaluate_available_checked(self, &context)?;
         let intelligence = (*snapshot
             .stats
             .get("INT")
-            .ok_or("Intelligence unavailable")?
+            .or_missing("Intelligence unavailable")?
             - 10)
             .div_euclid(2);
         let dc = 10 + i64::from(level / 2) + i64::from(intelligence);
@@ -275,18 +239,18 @@ impl Engine {
                     bonus,
                     dc,
                 );
-        let expires = state
-            .scene
-            .encounter
-            .seconds
-            .checked_add(600)
-            .ok_or("Weaken the Heart time overflow")?;
+        let expires = checked_expiry(
+            state.scene.encounter.seconds,
+            600,
+            "Weaken the Heart time overflow",
+        )?;
+        let forgone = [payment.forgone_dice[0], payment.forgone_dice[1]];
         state
             .martial_stealth
             .weaken_heart_effects
             .push(WeakenHeartEffect {
                 attack: attack.clone(),
-                forgone_dice: [dice[0], dice[1]],
+                forgone_dice: forgone,
                 started: state.scene.encounter.seconds,
                 expires,
                 class_level: level,
@@ -295,24 +259,29 @@ impl Engine {
                 dc,
                 saved,
             });
-        facts.push(format!("Weaken the Heart paid two {:?} dice; Fortitude {}+{bonus} vs {dc}, saved or immune {saved}. Failed-save susceptibility lasts until {expires}; physical check attempts trigger fatigue later. DC class {} {level}, ruling: {}.",attack.precision,attack.fortitude_die,attack.dc_class,attack.dc_class_source));
-        Ok(i64::from(dice[0]) + i64::from(dice[1]))
+        facts.push(format!(
+            "Weaken the Heart paid two {:?} dice; Fortitude {}+{bonus} vs {dc}, saved or immune {saved}. Failed-save susceptibility lasts until {expires}; physical check attempts trigger fatigue later. DC class {} {level}, ruling: {}.",
+            attack.precision, attack.fortitude_die, attack.dc_class, attack.dc_class_source
+        ));
+        Ok(payment.forgone_damage)
     }
+
     /// Resolve a real self physical check with its task/action context already
     /// established. The check itself grants no movement or free task action.
     pub fn resolve_weaken_heart_physical_check(
         &self,
         d: &CharacterDraft,
         req: PhysicalCheckRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.resolve_physical_check_with_fate(d, req, None)
     }
+
     pub fn resolve_physical_check_with_fate(
         &self,
         d: &CharacterDraft,
         req: PhysicalCheckRequest<'_>,
         fate_class: Option<&str>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let PhysicalCheckRequest {
             event,
             target,
@@ -325,9 +294,8 @@ impl Engine {
         } = req;
         if !actual_context
             || !sourced(source)
-            || event.trim().is_empty()
-            || event.len() > 200
-            || !(1..=20).contains(&die)
+            || validate_source_text(event, 200, "invalid event").is_err()
+            || validate_d20(die, "invalid d20").is_err()
             || difficulty > 10000
             || d.class_play
                 .martial_stealth
@@ -335,7 +303,9 @@ impl Engine {
                 .iter()
                 .any(|check| check.event == event)
         {
-            return Err("Identify an actual physical check with its resolved task/action circumstances and one d20; repeated results cannot be rerolled".into());
+            return Err(EngineError::invalid_input(
+                "Identify an actual physical check with its resolved task/action circumstances and one d20; repeated results cannot be rerolled",
+            ));
         }
         let (name, key) = match (skill, ability) {
             (Some(skill), None) => {
@@ -347,23 +317,31 @@ impl Engine {
                         entry.name.eq_ignore_ascii_case(skill)
                             || entry.id.eq_ignore_ascii_case(skill)
                     })
-                    .ok_or("Unknown native skill")?;
+                    .or_input("Unknown native skill")?;
                 (
                     definition.name.clone(),
                     definition
                         .key_stat
                         .clone()
-                        .ok_or("Skill has no native ability")?,
+                        .or_missing("Skill has no native ability")?,
                 )
             }
             (None, Some(ability)) => (ability.to_ascii_uppercase(), ability.to_ascii_uppercase()),
-            _ => return Err("Choose exactly one physical skill or ability check".into()),
+            _ => {
+                return Err(EngineError::invalid_input(
+                    "Choose exactly one physical skill or ability check",
+                ))
+            }
         };
         if !["STR", "DEX", "CON"].contains(&key.as_str()) {
-            return Err("This workflow requires a Strength-, Dexterity- or Constitution-based check; attacks and saves are not ability checks".into());
+            return Err(EngineError::rule_failure(
+                "This workflow requires a Strength-, Dexterity- or Constitution-based check; attacks and saves are not ability checks",
+            ));
         }
         if target != "self" && skill.is_some() {
-            return Err("External skill modifiers require their own source-aware consumer; this generic external path supports physical ability checks only".into());
+            return Err(EngineError::rule_failure(
+                "External skill modifiers require their own source-aware consumer; this generic external path supports physical ability checks only",
+            ));
         }
         if d.class_play
             .scene
@@ -371,25 +349,33 @@ impl Engine {
             .get(target)
             .is_none_or(|actor| actor.dead || actor.unconscious)
         {
-            return Err("Register a capable actual check participant".into());
+            return Err(EngineError::rule_failure(
+                "Register a capable actual check participant",
+            ));
         }
         if target == "self" {
-            crate::monk_actions::require_action_available(d)?;
+            crate::monk_actions::require_action_available(d).engine()?;
         }
         let mut state = d.class_play.clone();
         let fate = if let Some(class) = fate_class {
             if name.eq_ignore_ascii_case("Concentration")
                 && state.psionics.fate_mantle_concentration.is_some()
             {
-                return Err("Choose either the queued Fate Concentration declaration or this direct Fate option, not both".into());
+                return Err(EngineError::rule_failure(
+                    "Choose either the queued Fate Concentration declaration or this direct Fate option, not both",
+                ));
             }
             if target != "self" {
-                return Err("This Fate granted-ability workflow resolves the actual mantle owner's check only".into());
+                return Err(EngineError::rule_failure(
+                    "This Fate granted-ability workflow resolves the actual mantle owner's check only",
+                ));
             }
             if name.eq_ignore_ascii_case("Concentration")
                 && state.psionics.repose_declaration.is_some()
             {
-                return Err("Clear the unused Repose declaration before choosing Fate for this Concentration check; the same actual focus cannot pay both abilities".into());
+                return Err(EngineError::rule_failure(
+                    "Clear the unused Repose declaration before choosing Fate for this Concentration check; the same actual focus cannot pay both abilities",
+                ));
             }
             crate::fate_granted::consume(d, &mut state, class, event, die, source)?
         } else {
@@ -406,22 +392,22 @@ impl Engine {
         let mut context = d.clone();
         context.class_play = state.clone();
         let total = if skill.is_some() {
-            self.skill_check_total(&context, &name, Some(die), true)?
+            self.skill_check_total(&context, &name, Some(die), true)
+                .engine()?
         } else {
             let score = if target == "self" {
-                let snapshot = self.evaluate(&context);
-                if !snapshot.is_available() {
-                    return Err(snapshot.diagnostics.join("; "));
-                }
+                let snapshot = evaluate_available_checked(self, &context)?;
                 *snapshot
                     .stats
                     .get(&key)
-                    .ok_or("Ability score unavailable")?
+                    .or_missing("Ability score unavailable")?
             } else {
-                crate::necromancy::score_for_character(&context, target, &key)?
+                crate::necromancy::score_for_character(&context, target, &key).engine()?
             };
             if score <= 0 {
-                return Err("A missing or zero ability cannot make this check".into());
+                return Err(EngineError::rule_failure(
+                    "A missing or zero ability cannot make this check",
+                ));
             }
             i64::from(die) + i64::from((score - 10).div_euclid(2))
                 - i64::from(crate::combat::ability_check_condition_penalty(
@@ -432,9 +418,11 @@ impl Engine {
         let total = total
             .checked_add(i64::from(fate))
             .and_then(|value| value.checked_add(i64::from(queued_fate)))
-            .ok_or("Fate check total overflow")?;
+            .or_overflow("Fate check total overflow")?;
         if fate > 0 {
-            facts.push(format!("Fate granted ability: actual focus and today's one use spent for +{fate} from the explicitly selected granting class. Modifiers were derived after focus expenditure; this is not the psychic aura's insight bonus."));
+            facts.push(format!(
+                "Fate granted ability: actual focus and today's one use spent for +{fate} from the explicitly selected granting class. Modifiers were derived after focus expenditure; this is not the psychic aura's insight bonus."
+            ));
         }
         let passed = total >= i64::from(difficulty);
         state
@@ -452,7 +440,9 @@ impl Engine {
                 seconds: state.scene.encounter.seconds,
                 source: source.into(),
             });
-        facts.push(format!("Actual {name} check {event}: {total} vs {difficulty}, passed {passed}. Task eligibility, action payment and consequences remain in the sourced task context; this transaction grants no movement or free action."));
-        crate::feature_resolution::finish(state, passed, facts)
+        facts.push(format!(
+            "Actual {name} check {event}: {total} vs {difficulty}, passed {passed}. Task eligibility, action payment and consequences remain in the sourced task context; this transaction grants no movement or free action."
+        ));
+        finish_play(state, passed, facts)
     }
 }

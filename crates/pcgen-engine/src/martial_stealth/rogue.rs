@@ -1,6 +1,10 @@
 //! Rogue delayed enchantment defenses and PF1 Unchained Rogue *Finesse Training*
 //! multi-modal delivery-scoped DEX-to-damage evaluation.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::rogue_strike::precision_pipeline::{
+    evaluate_available_checked, finish_play, registered_actor, validate_d20, validate_source_text,
+    LegacyExt, OptionExt,
+};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::weapon_modes::{AttackDelivery, WeaponSpec};
 use pcgen_engine_core::wield_eval::{
     evaluate_weapon_modes, FeatureDeliveryScope, MultiModalWeaponEvaluation, StatReplacementRule,
@@ -76,7 +80,7 @@ pub fn evaluate_rogue_finesse_training(
 pub(crate) fn require_slippery_retry_clock(
     state: &pcgen_core::class_play::ClassPlay,
     next: u64,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     if state
         .scene
         .actors
@@ -93,19 +97,22 @@ pub(crate) fn require_slippery_retry_clock(
                 })
         })
     {
-        return Err("Advance to the pending Slippery Mind one-round boundary, then resolve or explicitly forgo that optional save before advancing farther".into());
+        return Err(EngineError::rule_failure(
+            "Advance to the pending Slippery Mind one-round boundary, then resolve or explicitly forgo that optional save before advancing farther",
+        ));
     }
     Ok(())
 }
+
 impl Engine {
-    pub fn forgo_slippery_mind(&self, d: &CharacterDraft, key: &str) -> Result<PlayResult, String> {
+    pub fn forgo_slippery_mind(&self, d: &CharacterDraft, key: &str) -> EngineResult<PlayResult> {
         let retry = d
             .class_play
             .martial_stealth
             .slippery_mind
             .get(key)
             .filter(|retry| !retry.resolved)
-            .ok_or("Select an unused Slippery Mind retry")?;
+            .or_rule("Select an unused Slippery Mind retry")?;
         let mut state = d.class_play.clone();
         for other in state
             .martial_stealth
@@ -115,40 +122,51 @@ impl Engine {
         {
             other.resolved = true;
         }
-        crate::feature_resolution::finish(state,true,vec![format!("Slippery Mind {key} explicitly forgone; original one-round boundary {}, no die rolled, action charged or source effect replayed/removed. This optional chance cannot be banked or recreated by later clock advancement.",retry.due_seconds)])
+        finish_play(
+            state,
+            true,
+            vec![format!(
+                "Slippery Mind {key} explicitly forgone; original one-round boundary {}, no die rolled, action charged or source effect replayed/removed. This optional chance cannot be banked or recreated by later clock advancement.",
+                retry.due_seconds
+            )],
+        )
     }
+
     pub fn require_trap_weapon_history_edit(
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if before.class_play.martial_stealth.trap_weapon_attacks
             != after.class_play.martial_stealth.trap_weapon_attacks
         {
-            return Err("Use actual trap weapon attack resolution instead of rewriting retained attack evidence".into());
+            return Err(EngineError::rule_failure(
+                "Use actual trap weapon attack resolution instead of rewriting retained attack evidence",
+            ));
         }
         Ok(())
     }
+
     pub fn resolve_mechanical_trap_weapon_attack(
         &self,
         d: &CharacterDraft,
         r: &pcgen_core::rogue::TrapWeaponAttackRequest,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         use pcgen_core::rogue::TrapWeaponAttack;
         let trap = d
             .class_play
             .martial_stealth
             .traps
             .get(&r.trap)
-            .ok_or("Register the actual trap before its attack")?;
+            .or_missing("Register the actual trap before its attack")?;
         if trap.disabled || trap.magical {
-            return Err("This path requires an enabled mechanical trap weapon attack; spell traps use their own native casting defenses".into());
+            return Err(EngineError::rule_failure(
+                "This path requires an enabled mechanical trap weapon attack; spell traps use their own native casting defenses",
+            ));
         }
-        if r.event.trim().is_empty()
-            || r.event.len() > 200
-            || r.source.trim().is_empty()
-            || r.source.len() > 1000
-            || !(1..=20).contains(&r.die)
+        if validate_source_text(&r.event, 200, "invalid event").is_err()
+            || validate_source_text(&r.source, 1000, "invalid source").is_err()
+            || validate_d20(r.die, "invalid d20").is_err()
             || !(-1000..=1000).contains(&r.attack_modifier)
             || !(-1000..=1000).contains(&r.baseline_ac)
             || d.class_play
@@ -166,28 +184,28 @@ impl Engine {
                 .deflected_attacks
                 .contains(&r.event)
         {
-            return Err("Supply a unique actual trap attack event, sourced AC excluding Trap Sense, bounded modifier/AC and d20".into());
+            return Err(EngineError::invalid_input(
+                "Supply a unique actual trap attack event, sourced AC excluding Trap Sense, bounded modifier/AC and d20",
+            ));
         }
-        let source = d
-            .class_play
-            .scene
-            .actors
-            .get(&r.source_actor)
-            .ok_or("Register the actual trap launcher as a scene object")?;
+        let source = registered_actor(
+            &d.class_play,
+            &r.source_actor,
+            "Register the actual trap launcher as a scene object",
+        )?;
         if r.source_actor == "self"
             || source.dead
             || source.body != pcgen_core::class_play::TargetBody::Object
         {
-            return Err("A mechanical trap attack requires a separate intact scene-object source, not an invented creature attacker".into());
+            return Err(EngineError::rule_failure(
+                "A mechanical trap attack requires a separate intact scene-object source, not an invented creature attacker",
+            ));
         }
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register the actual defender")?;
+        let actor = registered_actor(&d.class_play, "self", "Register the actual defender")?;
         if actor.dead {
-            return Err("This living-defense path does not resolve attacks on corpses".into());
+            return Err(EngineError::rule_failure(
+                "This living-defense path does not resolve attacks on corpses",
+            ));
         }
         crate::monk_actions::require_same_plane(&d.class_play, &r.source_actor, "self")?;
         if !r.traits.iter().any(|kind| {
@@ -198,7 +216,9 @@ impl Engine {
                     | pcgen_core::combat::WeaponTrait::Slashing
             )
         }) {
-            return Err("Identify the trap weapon's physical damage type".into());
+            return Err(EngineError::invalid_input(
+                "Identify the trap weapon's physical damage type",
+            ));
         }
         let cannot_dodge = r.denied_dexterity
             || actor.unconscious
@@ -221,15 +241,20 @@ impl Engine {
         } else {
             self.core_trap_sense_bonus(d)
         };
-        let ac = r.baseline_ac.checked_add(bonus).ok_or("Trap AC overflow")?;
+        let ac = r
+            .baseline_ac
+            .checked_add(bonus)
+            .or_overflow("Trap AC overflow")?;
         let total = i32::try_from(r.die)
-            .map_err(|_| "Attack die overflow")?
+            .map_err(|_| EngineError::overflow("Attack die overflow"))?
             .checked_add(r.attack_modifier)
-            .ok_or("Trap attack overflow")?;
+            .or_overflow("Trap attack overflow")?;
         if !(-1000..=1000).contains(&total) {
-            return Err("The actual attack total exceeds native incoming-weapon bounds".into());
+            return Err(EngineError::invalid_input(
+                "The actual attack total exceeds native incoming-weapon bounds",
+            ));
         }
-        let hit = r.die == 20 || r.die != 1 && total >= ac;
+        let hit = r.die == 20 || (r.die != 1 && total >= ac);
         let mut result = if hit {
             self.record_incoming_weapon_hit(
                 d,
@@ -241,16 +266,17 @@ impl Engine {
                     source: r.delivery,
                     traits: r.traits.clone(),
                 },
-            )?
+            )
+            .engine()?
         } else {
-            crate::feature_resolution::finish(d.class_play.clone(), false, Vec::new())?
+            finish_play(d.class_play.clone(), false, Vec::new())?
         };
         result
             .state
             .martial_stealth
             .traps
             .get_mut(&r.trap)
-            .ok_or("Trap source disappeared")?
+            .or_missing("Trap source disappeared")?
             .triggered = true;
         result.state.martial_stealth.trap_weapon_attacks.insert(
             r.event.clone(),
@@ -264,19 +290,25 @@ impl Engine {
                 hit,
             },
         );
-        result.facts.push(format!("Mechanical trap {} actual attack {}: d20 {} {:+} = {total} vs sourced baseline AC {} + Trap Sense dodge {bonus} = {ac}; hit {hit}. Natural 1 misses and natural 20 hits. Source: {}. No damage was applied by this attack operation; a hit uses the same event identity in native incoming-weapon reaction/damage settlement. A miss creates no incoming hit. Critical confirmation and trap trigger geometry remain external.",r.trap,r.event,r.die,r.attack_modifier,r.baseline_ac,r.source));
+        result.facts.push(format!(
+            "Mechanical trap {} actual attack {}: d20 {} {:+} = {total} vs sourced baseline AC {} + Trap Sense dodge {bonus} = {ac}; hit {hit}. Natural 1 misses and natural 20 hits. Source: {}. No damage was applied by this attack operation; a hit uses the same event identity in native incoming-weapon reaction/damage settlement. A miss creates no incoming hit. Critical confirmation and trap trigger geometry remain external.",
+            r.trap, r.event, r.die, r.attack_modifier, r.baseline_ac, r.source
+        ));
         result.success = hit;
         Ok(result)
     }
+
     /// PHB/CAd Improved Uncanny Dodge; class stacking requires each source's
     /// Uncanny Dodge grant to have actually been acquired.
     pub fn core_uncanny_flanking(
         &self,
         d: &CharacterDraft,
         attacker_rogue_levels: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if attacker_rogue_levels > 1000 {
-            return Err("Supply bounded attacking rogue levels".into());
+            return Err(EngineError::invalid_input(
+                "Supply bounded attacking rogue levels",
+            ));
         }
         let barbarian = d.level_in_class("Barbarian");
         let rogue = d.level_in_class("Rogue");
@@ -289,11 +321,27 @@ impl Engine {
         let levels = (if barbarian_grant { barbarian } else { 0u32 })
             .checked_add(if rogue_grant { rogue } else { 0 })
             .and_then(|levels| levels.checked_add(if scout_grant { scout } else { 0 }))
-            .ok_or("Uncanny Dodge level overflow")?;
-        let minimum = levels.checked_add(4).ok_or("Flanking threshold overflow")?;
+            .or_overflow("Uncanny Dodge level overflow")?;
+        let minimum = levels
+            .checked_add(4)
+            .or_overflow("Flanking threshold overflow")?;
         let denied = improved && attacker_rogue_levels < minimum;
-        crate::feature_resolution::finish(d.class_play.clone(),denied,vec![format!("PHB/CAd Improved Uncanny Dodge acquired {improved}; contributing class levels {levels}; attacker rogue levels {attacker_rogue_levels}; flanking denied by this feature {denied}. {}",if improved {format!("The rogue exception requires at least {minimum} rogue levels.")} else {"This feature imposes no flanking restriction.".into()}),
-            "This query includes Barbarian, Rogue and Scout grants; it is not automatic attack resolution or blanket sneak-attack immunity. Dexterity denial can still independently permit sneak attack. Other sourcebooks' class grants, replacements and effective rogue-level features require separate source-specific integration.".into()])
+        finish_play(
+            d.class_play.clone(),
+            denied,
+            vec![
+                format!(
+                    "PHB/CAd Improved Uncanny Dodge acquired {improved}; contributing class levels {levels}; attacker rogue levels {attacker_rogue_levels}; flanking denied by this feature {denied}. {}",
+                    if improved {
+                        format!("The rogue exception requires at least {minimum} rogue levels.")
+                    } else {
+                        "This feature imposes no flanking restriction.".into()
+                    }
+                ),
+                "This query includes Barbarian, Rogue and Scout grants; it is not automatic attack resolution or blanket sneak-attack immunity. Dexterity denial can still independently permit sneak attack. Other sourcebooks' class grants, replacements and effective rogue-level features require separate source-specific integration."
+                    .into(),
+            ],
+        )
     }
 
     /// Core I Trap Sense bonuses stack by class, not by combined class level.
@@ -308,23 +356,18 @@ impl Engine {
         trap: &str,
         denied_dexterity: bool,
         reflex: Option<(u32, i32)>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let record = d
             .class_play
             .martial_stealth
             .traps
             .get(trap)
-            .ok_or("Register the actual trap")?;
+            .or_missing("Register the actual trap")?;
         if record.disabled {
-            return Err("This trap is disabled".into());
+            return Err(EngineError::rule_failure("This trap is disabled"));
         }
         let bonus = self.core_trap_sense_bonus(d);
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register self")?;
+        let actor = registered_actor(&d.class_play, "self", "Register self")?;
         let cannot_dodge = denied_dexterity
             || actor.dead
             || actor.unconscious
@@ -337,15 +380,19 @@ impl Engine {
                 .iter()
                 .any(|condition| crate::combat::condition(&d.class_play, "self", condition));
         let ac_bonus = if cannot_dodge { 0 } else { bonus };
-        let mut facts=vec![format!("Trap {trap}: Core I Trap Sense dodge AC bonus +{ac_bonus} against this trap's attacks; Reflex bonus +{bonus} to avoid this trap. Add only to the corresponding defense, not to Search or Disable Device.")];
+        let mut facts = vec![format!(
+            "Trap {trap}: Core I Trap Sense dodge AC bonus +{ac_bonus} against this trap's attacks; Reflex bonus +{bonus} to avoid this trap. Add only to the corresponding defense, not to Search or Disable Device."
+        )];
         let success = if let Some((roll, dc)) = reflex {
-            if !(1..=20).contains(&roll) || !(0..=10000).contains(&dc) {
-                return Err("Supply a Reflex d20 and bounded trap DC".into());
+            if validate_d20(roll, "invalid d20").is_err() || !(0..=10000).contains(&dc) {
+                return Err(EngineError::invalid_input(
+                    "Supply a Reflex d20 and bounded trap DC",
+                ));
             }
             let total = self
                 .effective_save_bonus(d, "self", pcgen_core::magic::SaveKind::Reflex)?
                 .checked_add(bonus)
-                .ok_or("Save bonus overflow")?;
+                .or_overflow("Save bonus overflow")?;
             let saved = crate::feature_resolution::saving_throw_succeeds(
                 d,
                 "self",
@@ -353,12 +400,14 @@ impl Engine {
                 total,
                 i64::from(dc),
             );
-            facts.push(format!("Trap Reflex {roll} + {total} vs DC {dc}; saved {saved}. Resolve the trap's actual consequences separately, including Evasion eligibility where appropriate."));
+            facts.push(format!(
+                "Trap Reflex {roll} + {total} vs DC {dc}; saved {saved}. Resolve the trap's actual consequences separately, including Evasion eligibility where appropriate."
+            ));
             saved
         } else {
             true
         };
-        crate::feature_resolution::finish(d.class_play.clone(), success, facts)
+        finish_play(d.class_play.clone(), success, facts)
     }
 
     pub fn queue_guardian_spirit_slippery_save(
@@ -367,16 +416,16 @@ impl Engine {
         key: &str,
         reroll: u32,
         immediate_confirmed: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let retry = d
             .class_play
             .martial_stealth
             .slippery_mind
             .get(key)
-            .ok_or("Unknown Slippery Mind retry")?;
+            .or_missing("Unknown Slippery Mind retry")?;
         if !self.has_guardian_spirit(d)
             || !immediate_confirmed
-            || !(1..=20).contains(&reroll)
+            || validate_d20(reroll, "invalid d20").is_err()
             || d.class_play
                 .scene
                 .resources
@@ -406,13 +455,17 @@ impl Engine {
                         && effect.expires > d.class_play.scene.encounter.seconds
                 })
         {
-            return Err("Guardian Spirit requires a due unused Slippery Mind save, an ongoing source, its feat and one available daily save reroll; confirm immediate timing".into());
+            return Err(EngineError::rule_failure(
+                "Guardian Spirit requires a due unused Slippery Mind save, an ongoing source, its feat and one available daily save reroll; confirm immediate timing",
+            ));
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available()
             || !crate::swashbuckler::slippery_mind(d, &snapshot.active_abilities)
         {
-            return Err("Slippery Mind is not currently available".into());
+            return Err(EngineError::rule_failure(
+                "Slippery Mind is not currently available",
+            ));
         }
         let mut state = d.class_play.clone();
         state.arcane.guardian_spirit_save = Some(pcgen_core::magic::GuardianSpiritSave {
@@ -422,36 +475,46 @@ impl Engine {
             seconds: state.scene.encounter.seconds,
             reroll,
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Guardian Spirit replacement {reroll} queued for Slippery Mind save {key}; this changes its die, not the number of retries")])
+        finish_play(
+            state,
+            true,
+            vec![format!(
+                "Guardian Spirit replacement {reroll} queued for Slippery Mind save {key}; this changes its die, not the number of retries"
+            )],
+        )
     }
+
     pub fn retry_slippery_mind(
         &self,
         d: &CharacterDraft,
         key: &str,
         roll: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.retry_delayed_enchantment(d, key, roll, false, false)
     }
+
     pub fn retry_follow_guide(
         &self,
         d: &CharacterDraft,
         key: &str,
         roll: u32,
         suppressed: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.retry_delayed_enchantment(d, key, roll, true, suppressed)
     }
-    fn retry_delayed_enchantment(
+
+    fn validate_delayed_enchantment_retry<'a>(
         &self,
-        d: &CharacterDraft,
+        d: &'a CharacterDraft,
         key: &str,
         roll: u32,
         guide: bool,
         suppressed: bool,
-    ) -> Result<PlayResult, String> {
-        if !(1..=20).contains(&roll) {
-            return Err("Supply a d20 roll from 1 to 20".into());
-        }
+    ) -> EngineResult<(
+        &'a pcgen_core::rogue::SlipperyMindRetry,
+        &'a pcgen_core::class_play::CastEffect,
+    )> {
+        validate_d20(roll, "Supply a d20 roll from 1 to 20")?;
         let retries = if guide {
             &d.class_play.spirit.follow_guide_retries
         } else {
@@ -459,9 +522,11 @@ impl Engine {
         };
         let retry = retries
             .get(key)
-            .ok_or("Unknown delayed enchantment retry")?;
+            .or_missing("Unknown delayed enchantment retry")?;
         if d.class_play.scene.encounter.seconds != retry.due_seconds {
-            return Err("This delayed enchantment save resolves at its actual one-round-later event; earlier or historical retries require ordered event resolution".into());
+            return Err(EngineError::rule_failure(
+                "This delayed enchantment save resolves at its actual one-round-later event; earlier or historical retries require ordered event resolution",
+            ));
         }
         if d.class_play
             .scene
@@ -469,36 +534,54 @@ impl Engine {
             .get("self")
             .is_none_or(|actor| actor.dead)
         {
-            return Err("Slippery Mind requires a surviving self".into());
+            return Err(EngineError::rule_failure(
+                "Slippery Mind requires a surviving self",
+            ));
         }
         if retry.resolved || d.class_play.scene.encounter.seconds < retry.due_seconds {
-            return Err("This retry is already used or not yet due".into());
+            return Err(EngineError::rule_failure(
+                "This retry is already used or not yet due",
+            ));
         }
-        let snapshot = self.evaluate(d);
-        if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
-        }
+        let snapshot = evaluate_available_checked(self, d)?;
         if guide {
             if d.level_in_class("Spirit Shaman") < 5 || suppressed {
-                return Err("Follow the Guide requires unsuppressed Spirit Shaman 5".into());
+                return Err(EngineError::rule_failure(
+                    "Follow the Guide requires unsuppressed Spirit Shaman 5",
+                ));
             }
-            crate::spellthief::require_supernatural_use(d, "self")?;
+            crate::spellthief::require_supernatural_use(d, "self").engine()?;
         } else if !crate::swashbuckler::slippery_mind(d, &snapshot.active_abilities) {
-            return Err("Slippery Mind is not active".into());
+            return Err(EngineError::rule_failure("Slippery Mind is not active"));
         }
         let cast = d
             .class_play
             .scene
             .cast_effects
             .get(&retry.casting)
-            .ok_or("Original effect unavailable")?;
+            .or_missing("Original effect unavailable")?;
         if !self.pack().spells.values().any(|spell| {
             (spell.name.eq_ignore_ascii_case(&cast.spell)
                 || spell.id.eq_ignore_ascii_case(&cast.spell))
                 && spell.school.eq_ignore_ascii_case("Enchantment")
         }) {
-            return Err("Slippery Mind requires an Enchantment source; it is not a general second saving throw".into());
+            return Err(EngineError::rule_failure(
+                "Slippery Mind requires an Enchantment source; it is not a general second saving throw",
+            ));
         }
+        Ok((retry, cast))
+    }
+
+    fn retry_delayed_enchantment(
+        &self,
+        d: &CharacterDraft,
+        key: &str,
+        roll: u32,
+        guide: bool,
+        suppressed: bool,
+    ) -> EngineResult<PlayResult> {
+        let (retry, cast) =
+            self.validate_delayed_enchantment_retry(d, key, roll, guide, suppressed)?;
         let active = d
             .class_play
             .combat
@@ -523,9 +606,18 @@ impl Engine {
             {
                 other.resolved = true;
             }
-            return crate::feature_resolution::finish(state,true,vec!["The source's ongoing self condition has already ended; close the unused delayed enchantment retry without a new save or effect rollback.".into()]);
+            return finish_play(
+                state,
+                true,
+                vec![
+                    "The source's ongoing self condition has already ended; close the unused delayed enchantment retry without a new save or effect rollback."
+                        .into(),
+                ],
+            );
         }
-        let adj = self.spell_save_adjustments(d, "self", cast, retry.save)?;
+        let adj = self
+            .spell_save_adjustments(d, "self", cast, retry.save)
+            .engine()?;
         let source = crate::spell_saves::spell_source_actor(cast);
         let crate::spell_saves::SpellSaveAdjustments {
             familiar_resistance,
@@ -539,7 +631,7 @@ impl Engine {
         let bonus = self
             .effective_save_bonus(d, "self", retry.save)?
             .checked_add(adj.over_save_bonus()?)
-            .ok_or("Delayed save bonus overflow")?;
+            .or_overflow("Delayed save bonus overflow")?;
         let performance = self.countersong_save_total(d, "self", &cast.spell);
         let save_result = |die| {
             let success = crate::feature_resolution::saving_throw_succeeds(
@@ -569,7 +661,8 @@ impl Engine {
                     original: roll,
                 },
                 &mut facts,
-            )?
+            )
+            .engine()?
         };
         let roll = if guide {
             roll
@@ -599,13 +692,19 @@ impl Engine {
         if saved {
             crate::spellthief_effect::end_source_target_effects(&mut state, &retry.casting, "self");
         }
-        facts.push(format!("{}: final d20 {roll} + {bonus} vs original DC {}; saved: {saved}. Eligible Countersong total {performance:?}. This ability's one retry is spent. No action or source damage is replayed.",if guide {"Follow the Guide"} else {"Slippery Mind"},retry.dc));
-        facts.push(format!("Delayed save source {source}: spirit resistance delta {spirit_resistance:+}, familiar resistance delta {familiar_resistance:+}, Law/Chaos resistance delta {alignment_resistance:+}, classified psychic aura {psychic_aura:+}; Courage/Devotion morale deltas {courage:+}/{devotion:+} use their maximum."));
+        facts.push(format!(
+            "{}: final d20 {roll} + {bonus} vs original DC {}; saved: {saved}. Eligible Countersong total {performance:?}. This ability's one retry is spent. No action or source damage is replayed.",
+            if guide { "Follow the Guide" } else { "Slippery Mind" },
+            retry.dc
+        ));
+        facts.push(format!(
+            "Delayed save source {source}: spirit resistance delta {spirit_resistance:+}, familiar resistance delta {familiar_resistance:+}, Law/Chaos resistance delta {alignment_resistance:+}, classified psychic aura {psychic_aura:+}; Courage/Devotion morale deltas {courage:+}/{devotion:+} use their maximum."
+        ));
         state
             .scene
             .cast_effects
             .get_mut(&retry.casting)
-            .ok_or("Original delayed-save casting disappeared")?
+            .or_missing("Original delayed-save casting disappeared")?
             .resolved
             .insert(
                 format!(
@@ -628,7 +727,7 @@ impl Engine {
                     facts: facts.clone(),
                 },
             );
-        crate::feature_resolution::finish(state, saved, facts)
+        finish_play(state, saved, facts)
     }
 }
 
@@ -641,9 +740,10 @@ impl Engine {
         id: &str,
         action: pcgen_core::rogue::TrapAction,
         roll: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.resolve_trap_skill_with_take_ten(d, id, action, Some(roll), true)
     }
+
     pub fn resolve_trap_skill_with_take_ten(
         &self,
         d: &CharacterDraft,
@@ -651,9 +751,10 @@ impl Engine {
         action: pcgen_core::rogue::TrapAction,
         roll: Option<u32>,
         distracted: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.trap_skill_context(d, id, action, roll, distracted, None)
     }
+
     pub fn resolve_trap_work(
         &self,
         d: &CharacterDraft,
@@ -662,14 +763,13 @@ impl Engine {
         roll: Option<u32>,
         distracted: bool,
         work: &pcgen_core::rogue::TrapWork,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         use pcgen_core::rogue::{DeviceComplexity, TrapAction};
-        crate::monk_actions::require_action_available(d)?;
+        crate::monk_actions::require_action_available(d).engine()?;
         if !work.uninterrupted {
-            return Err(
-                "Confirm uninterrupted work; resolve intervening hazards and actions separately"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Confirm uninterrupted work; resolve intervening hazards and actions separately",
+            ));
         }
         let count = if matches!(action, TrapAction::Search) {
             0
@@ -682,9 +782,9 @@ impl Engine {
         };
         if work.time_dice.len() != count || work.time_dice.iter().any(|die| !(1..=4).contains(die))
         {
-            return Err(format!(
+            return Err(EngineError::invalid_input(format!(
                 "Supply {count} individual work-duration d4 results"
-            ));
+            )));
         }
         let rounds = if count == 0 {
             1
@@ -692,15 +792,18 @@ impl Engine {
             work.time_dice.iter().sum::<u32>()
         };
         let mut working = d.clone();
-        crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
-        let elapsed = self.advance_ability_time(&working, rounds * 6)?;
+        crate::reactive_actions::spend_full_round_action(&mut working.class_play).engine()?;
+        let elapsed = self.advance_ability_time(&working, rounds * 6).engine()?;
         working.class_play = elapsed.state;
         let mut result =
             self.trap_skill_context(&working, id, action, roll, distracted, Some(work))?;
         result.facts.splice(0..0, elapsed.facts);
-        result.facts.push(format!("Completed {rounds} full rounds of uninterrupted trap work; the initial full-round action was recorded and concentrating performances interrupted. Further actual own-turn boundaries and intervening hazards require explicit encounter handling."));
+        result.facts.push(format!(
+            "Completed {rounds} full rounds of uninterrupted trap work; the initial full-round action was recorded and concentrating performances interrupted. Further actual own-turn boundaries and intervening hazards require explicit encounter handling."
+        ));
         Ok(result)
     }
+
     fn trap_skill_context(
         &self,
         d: &CharacterDraft,
@@ -709,46 +812,44 @@ impl Engine {
         roll: Option<u32>,
         distracted: bool,
         work: Option<&pcgen_core::rogue::TrapWork>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         use pcgen_core::rogue::TrapAction;
-        crate::monk_actions::require_action_available(d)?;
+        crate::monk_actions::require_action_available(d).engine()?;
         let effective = self.scout_freedom_context(d);
         let effective_state = effective
             .as_ref()
             .map(|draft| &draft.class_play)
             .unwrap_or(&d.class_play);
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register self before trap work")?;
+        let actor = registered_actor(&d.class_play, "self", "Register self before trap work")?;
         if actor.dead
             || actor.unconscious
             || crate::combat::condition(effective_state, "self", "paralyzed")
         {
-            return Err(
-                "The character cannot perform trap work under the recorded conditions".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "The character cannot perform trap work under the recorded conditions",
+            ));
         }
-        if roll.is_some_and(|roll| !(1..=20).contains(&roll)) {
-            return Err("Supply a d20 roll from 1 to 20 or declare taking 10".into());
+        if roll.is_some_and(|roll| validate_d20(roll, "invalid d20").is_err()) {
+            return Err(EngineError::invalid_input(
+                "Supply a d20 roll from 1 to 20 or declare taking 10",
+            ));
         }
         let trap = d
             .class_play
             .martial_stealth
             .traps
             .get(id)
-            .ok_or("Unknown trap")?;
+            .or_missing("Unknown trap")?;
         let searching = matches!(action, TrapAction::Search);
         if !searching && !trap.discovered {
-            return Err("Locate the trap before working on it".into());
+            return Err(EngineError::rule_failure(
+                "Locate the trap before working on it",
+            ));
         }
         if !searching && (!trap.disarmable || trap.disabled || trap.triggered) {
-            return Err(
-                "This trap cannot currently be disabled; resolve/reset a triggered trap first"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "This trap cannot currently be disabled; resolve/reset a triggered trap first",
+            ));
         }
         let skill = if searching {
             "Search"
@@ -761,23 +862,22 @@ impl Engine {
                 .iter()
                 .any(|(k, v)| k.eq_ignore_ascii_case(skill) && *v >= 1.0)
         {
-            return Err("Disable Device requires training".into());
+            return Err(EngineError::rule_failure(
+                "Disable Device requires training",
+            ));
         }
         let mut input = d.clone();
         if searching && !input.skills.keys().any(|k| k.eq_ignore_ascii_case(skill)) {
             input.skills.insert(skill.into(), 0.0);
         }
-        let snapshot = self.evaluate(&input);
-        if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
-        }
+        let snapshot = evaluate_available_checked(self, &input)?;
         let trapfinding = d.level_in_class("Rogue") > 0
             || d.level_in_class("Scout") > 0
             || d.level_in_class("Ninja") > 0
-            || d.level_in_class("Spellthief") > 0
+            || (d.level_in_class("Spellthief") > 0
                 && !d
                     .spellthief_substitutions
-                    .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster)
+                    .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::Trickster))
             || snapshot
                 .active_abilities
                 .iter()
@@ -794,21 +894,24 @@ impl Engine {
                 0
             },
         )
-        .ok_or("Trap DC overflow")?;
+        .or_overflow("Trap DC overflow")?;
         if !trapfinding && ((searching && dc > 20) || (!searching && trap.magical)) {
-            return Err("Trapfinding is required for this task".into());
+            return Err(EngineError::rule_failure(
+                "Trapfinding is required for this task",
+            ));
         }
         if matches!(action, TrapAction::Bypass) && !trapfinding {
-            return Err("Bypassing the trap with the party requires Trapfinding".into());
+            return Err(EngineError::rule_failure(
+                "Bypassing the trap with the party requires Trapfinding",
+            ));
         }
         let tool_delta = if searching {
             0
         } else if let Some(work) = work {
             if !(-2..=2).contains(&work.included_tool_modifier) {
-                return Err(
-                    "Supply the tool modifier already included in the skill total, from -2 to +2"
-                        .into(),
-                );
+                return Err(EngineError::invalid_input(
+                    "Supply the tool modifier already included in the skill total, from -2 to +2",
+                ));
             }
             let modifier = match work.tools {
                 pcgen_core::rogue::TrapTools::Improvised => -2,
@@ -819,14 +922,17 @@ impl Engine {
         } else {
             0
         };
-        let total = self.skill_check_total(d, skill, roll, distracted)? + i64::from(tool_delta);
+        let total = self
+            .skill_check_total(d, skill, roll, distracted)
+            .engine()?
+            + i64::from(tool_delta);
         let success = total >= i64::from(dc);
         let mut state = d.class_play.clone();
         let changed = state
             .martial_stealth
             .traps
             .get_mut(id)
-            .ok_or("Unknown trap")?;
+            .or_missing("Unknown trap")?;
         let outcome = match action {
             TrapAction::Search => {
                 if success {
@@ -853,8 +959,16 @@ impl Engine {
                 }
             }
         };
-        crate::feature_resolution::finish(state,success,vec![format!("{outcome}: {skill} {total} vs DC {dc}; taking 10: {}; threatened/distracted: {distracted}. Skill Mastery bypasses stress only, not training or Trapfinding requirements. Resolve required search/work time separately.",roll.is_none())])
+        finish_play(
+            state,
+            success,
+            vec![format!(
+                "{outcome}: {skill} {total} vs DC {dc}; taking 10: {}; threatened/distracted: {distracted}. Skill Mastery bypasses stress only, not training or Trapfinding requirements. Resolve required search/work time separately.",
+                roll.is_none()
+            )],
+        )
     }
+
     pub fn register_trap(
         &self,
         d: &CharacterDraft,
@@ -863,12 +977,11 @@ impl Engine {
         disable_dc: u32,
         magical: bool,
         disarmable: bool,
-    ) -> Result<PlayResult, String> {
-        if id.trim().is_empty()
-            || id.len() > 100
+    ) -> EngineResult<PlayResult> {
+        if validate_source_text(id, 100, "invalid trap id").is_err()
             || d.class_play.martial_stealth.traps.contains_key(id)
         {
-            return Err("Supply a new trap identifier".into());
+            return Err(EngineError::invalid_input("Supply a new trap identifier"));
         }
         let mut state = d.class_play.clone();
         state.martial_stealth.traps.insert(
@@ -884,7 +997,7 @@ impl Engine {
                 triggered: false,
             },
         );
-        crate::feature_resolution::finish(
+        finish_play(
             state,
             true,
             vec![
@@ -902,7 +1015,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         r: &pcgen_core::rogue::DefensiveRollRequest,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         let mut facts = vec![];
         let (damage, saved) = self.defensive_roll_damage(d, r, &mut state, &mut facts)?;
@@ -918,34 +1031,35 @@ impl Engine {
                 fort,
             },
             &mut facts,
-        )?;
-        crate::feature_resolution::finish(state, saved, facts)
+        )
+        .engine()?;
+        finish_play(state, saved, facts)
     }
+
     pub(crate) fn defensive_roll_damage(
         &self,
         d: &CharacterDraft,
         r: &pcgen_core::rogue::DefensiveRollRequest,
         state: &mut pcgen_core::class_play::ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(i64, bool), String> {
+    ) -> EngineResult<(i64, bool)> {
         use pcgen_core::{magic::SaveKind, rogue::IncomingDamageSource};
         let freedom_context = self.scout_freedom_context(d);
         let effective_state = freedom_context
             .as_ref()
             .map(|draft| &draft.class_play)
             .unwrap_or(&d.class_play);
-        if r.damage <= 0 || !(1..=20).contains(&r.reflex_roll) {
-            return Err("Positive damage and a d20 result are required".into());
+        if r.damage <= 0 || validate_d20(r.reflex_roll, "invalid d20").is_err() {
+            return Err(EngineError::invalid_input(
+                "Positive damage and a d20 result are required",
+            ));
         }
         if !matches!(r.source, IncomingDamageSource::WeaponOrBlow) {
-            return Err("Defensive Roll cannot reduce spell or special-ability damage".into());
+            return Err(EngineError::rule_failure(
+                "Defensive Roll cannot reduce spell or special-ability damage",
+            ));
         }
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register self first")?;
+        let actor = registered_actor(&d.class_play, "self", "Register self first")?;
         if actor.dead
             || actor.unconscious
             || !r.aware
@@ -961,36 +1075,37 @@ impl Engine {
                 .get("self")
                 .is_some_and(|protection| protection.helpless)
         {
-            return Err(
-                "Defensive Roll requires awareness and the ability to react with Dexterity".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Defensive Roll requires awareness and the ability to react with Dexterity",
+            ));
         }
         let hp = d
             .class_play
             .scene
             .health
             .get("self")
-            .ok_or("Record self HP first")?;
+            .or_missing("Record self HP first")?;
         if i128::from(hp.current) + i128::from(hp.temporary) > i128::from(r.damage) {
-            return Err("This blow would not reduce HP to zero or below".into());
+            return Err(EngineError::rule_failure(
+                "This blow would not reduce HP to zero or below",
+            ));
         }
-        let snapshot = self.evaluate(d);
-        if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
-        }
+        let snapshot = evaluate_available_checked(self, d)?;
         let retains_dex = snapshot
             .uncanny_dodge
             .as_ref()
             .is_some_and(|feature| feature.uncanny_dodge);
         if crate::combat::condition(&d.class_play, "self", "flat-footed") && !retains_dex {
-            return Err("A flat-footed defender needs functioning Uncanny Dodge to retain Dexterity for Defensive Roll".into());
+            return Err(EngineError::rule_failure(
+                "A flat-footed defender needs functioning Uncanny Dodge to retain Dexterity for Defensive Roll",
+            ));
         }
         if !snapshot
             .active_abilities
             .iter()
             .any(|id| id == "rogue_special_ability_~_defensive_roll")
         {
-            return Err("Defensive Roll is not acquired".into());
+            return Err(EngineError::rule_failure("Defensive Roll is not acquired"));
         }
         let key = "rogue_defensive_roll";
         if d.class_play
@@ -1002,7 +1117,9 @@ impl Engine {
             .unwrap_or(0)
             > 0
         {
-            return Err("Defensive Roll has already been used today".into());
+            return Err(EngineError::rule_failure(
+                "Defensive Roll has already been used today",
+            ));
         }
         let bonus = self.effective_save_bonus(d, "self", SaveKind::Reflex)?;
         let saved = crate::feature_resolution::saving_throw_succeeds(
@@ -1014,7 +1131,10 @@ impl Engine {
         );
         let damage = if saved { r.damage / 2 } else { r.damage };
         state.scene.resources.daily.insert(key.into(), 1);
-        facts.push(format!("Defensive Roll: {} + {bonus} vs damage DC {}; saved {saved}; final damage {damage}. Evasion does not apply.",r.reflex_roll,r.damage));
+        facts.push(format!(
+            "Defensive Roll: {} + {bonus} vs damage DC {}; saved {saved}; final damage {damage}. Evasion does not apply.",
+            r.reflex_roll, r.damage
+        ));
         Ok((damage, saved))
     }
 

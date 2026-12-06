@@ -7,7 +7,20 @@
 //! `2xLvl` pet scaling), *Boon Companion* HD clamping (`max(raw, min(hd, raw + 4))`),
 //! and `ContainerKind::RacialHd` chassis progressions.
 
-use crate::{CharacterDraft, Engine};
+#[path = "bond_lifecycle.rs"]
+pub(crate) mod bond_lifecycle;
+
+pub use bond_lifecycle::{
+    derive_familiar_better_saves, derive_familiar_growth_row, derive_familiar_sr,
+    familiar_half_master_hp, map_ledger_error, path_has_loe, year_and_day_lockout_seconds,
+    ShareSpellLedgerRequest, SubordinateBondLedger, TouchChargeTransferRequest,
+    AUGMENT_FAMILIAR_OVERLAY_KIND, COMPANION_CEREMONY_LOCKOUT_KIND, DARK_COMPANION_AURA_PREFIX,
+    DARK_COMPANION_DISPEL_LOCKOUT_KIND, DELIVER_TOUCH_MARK_KIND, DELIVER_TOUCH_POOL_ID,
+    FAMILIAR_ALERTNESS_AURA_PREFIX, FAMILIAR_REPLACEMENT_LOCKOUT_KIND, SECONDS_PER_DAY,
+    SHARE_SPELLS_MARK_KIND, SHARE_SPELLS_MAX_FEET, SHARE_SPELLS_OVERLAY_KIND,
+};
+
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::abstract_values::{BabGrade, SaveGrade};
 use pcgen_core::coords::{ChannelId, ScalingTrackId};
 use pcgen_core::stat_dag::{
@@ -366,6 +379,36 @@ fn track_id_for_kind(kind: SubordinateKind) -> ScalingTrackId {
     }
 }
 
+fn build_own_hd_subordinate(
+    kind: SubordinateKind,
+    config: &SubordinateChassisConfig,
+    racial_hd: u32,
+    hit_die_sides: u32,
+    stat_dag: StatDag,
+) -> SubordinateEntity {
+    let rolled_hp = (racial_hd as i32).saturating_mul(config.rolled_hp_per_hd.max(1));
+    SubordinateEntity {
+        id: config.id.clone(),
+        name: config.name.clone(),
+        kind,
+        is_active: true,
+        within_master_reach: config.within_master_reach,
+        scaling_track: Some(track_id_for_kind(kind)),
+        level_offset: config.level_offset,
+        hp_rule: SubordinateHpRule::OwnHitDice {
+            racial_hd_count: racial_hd,
+            hit_die_sides,
+            rolled_hp,
+            flat_bonus_hp: 0,
+        },
+        share_master_bab: false,
+        share_master_base_saves: false,
+        stat_dag,
+        master_grants: Vec::new(),
+        nested_subordinates: Vec::new(),
+    }
+}
+
 impl Engine {
     /// Evaluate a subordinate kind's effective scaling level via `ScalingTrackId`
     /// (`PerFrameRateCap = 1` + *Boon Companion* HD clamp `max(raw, min(hd, raw + 4))`).
@@ -379,6 +422,22 @@ impl Engine {
         self.evaluate_companion_scaling_track(draft, &track_id, extra_boosts)
     }
 
+    fn effective_subordinate_level(
+        &self,
+        draft: &CharacterDraft,
+        kind: SubordinateKind,
+        level_offset: i32,
+        extra_boosts: &[TrackBoost],
+        err_msg: &str,
+    ) -> EngineResult<u32> {
+        let track = self.evaluate_subordinate_track_level(draft, kind, extra_boosts);
+        let eff_lvl = track.effective_floor.saturating_add(level_offset);
+        if eff_lvl <= 0 {
+            return Err(EngineError::rule_failure(err_msg));
+        }
+        Ok(eff_lvl as u32)
+    }
+
     /// Build a PF1 Animal Companion [`SubordinateEntity`] backed by `ContainerKind::RacialHd`
     /// and coalesced `track.animal_companion` scaling.
     pub fn build_pf1_animal_companion_subordinate(
@@ -386,19 +445,15 @@ impl Engine {
         draft: &CharacterDraft,
         config: &SubordinateChassisConfig,
         extra_boosts: &[TrackBoost],
-    ) -> Result<SubordinateEntity, String> {
-        let track = self.evaluate_subordinate_track_level(
+    ) -> EngineResult<SubordinateEntity> {
+        let eff_lvl = self.effective_subordinate_level(
             draft,
             SubordinateKind::AnimalCompanion,
+            config.level_offset,
             extra_boosts,
-        );
-        let eff_lvl = track.effective_floor.saturating_add(config.level_offset);
-        if eff_lvl <= 0 {
-            return Err(
-                "Effective Animal Companion level must be at least 1 after level offset".into(),
-            );
-        }
-        let row = pf1_animal_companion_row(eff_lvl as u32);
+            "Effective Animal Companion level must be at least 1 after level offset",
+        )?;
+        let row = pf1_animal_companion_row(eff_lvl);
         let mut abilities = config.base_abilities;
         abilities[0] = abilities[0].saturating_add(row.str_dex_bonus);
         abilities[1] = abilities[1].saturating_add(row.str_dex_bonus);
@@ -424,22 +479,13 @@ impl Engine {
             0,
             &flags,
         );
-        let rolled_hp = (row.racial_hd as i32).saturating_mul(config.rolled_hp_per_hd.max(1));
-        let mut entity = SubordinateEntity::animal_companion(
-            config.id.clone(),
-            config.name.clone(),
-            track_id_for_kind(SubordinateKind::AnimalCompanion),
-            SubordinateHpRule::OwnHitDice {
-                racial_hd_count: row.racial_hd,
-                hit_die_sides: 8,
-                rolled_hp,
-                flat_bonus_hp: 0,
-            },
+        Ok(build_own_hd_subordinate(
+            SubordinateKind::AnimalCompanion,
+            config,
+            row.racial_hd,
+            8,
             stat_dag,
-        );
-        entity.level_offset = config.level_offset;
-        entity.within_master_reach = config.within_master_reach;
-        Ok(entity)
+        ))
     }
 
     /// Build a PF1 Paladin/Cavalier Mount [`SubordinateEntity`] backed by `ContainerKind::RacialHd`.
@@ -449,14 +495,15 @@ impl Engine {
         config: &SubordinateChassisConfig,
         divine_bond_int_floor: bool,
         extra_boosts: &[TrackBoost],
-    ) -> Result<SubordinateEntity, String> {
-        let track =
-            self.evaluate_subordinate_track_level(draft, SubordinateKind::Mount, extra_boosts);
-        let eff_lvl = track.effective_floor.saturating_add(config.level_offset);
-        if eff_lvl <= 0 {
-            return Err("Effective Mount level must be at least 1".into());
-        }
-        let row = pf1_animal_companion_row(eff_lvl as u32);
+    ) -> EngineResult<SubordinateEntity> {
+        let eff_lvl = self.effective_subordinate_level(
+            draft,
+            SubordinateKind::Mount,
+            config.level_offset,
+            extra_boosts,
+            "Effective Mount level must be at least 1",
+        )?;
+        let row = pf1_animal_companion_row(eff_lvl);
         let mut abilities = config.base_abilities;
         abilities[0] = abilities[0].saturating_add(row.str_dex_bonus);
         abilities[1] = abilities[1].saturating_add(row.str_dex_bonus);
@@ -479,27 +526,13 @@ impl Engine {
             0,
             &flags,
         );
-        let rolled_hp = (row.racial_hd as i32).saturating_mul(config.rolled_hp_per_hd.max(1));
-        Ok(SubordinateEntity {
-            id: config.id.clone(),
-            name: config.name.clone(),
-            kind: SubordinateKind::Mount,
-            is_active: true,
-            within_master_reach: config.within_master_reach,
-            scaling_track: Some(track_id_for_kind(SubordinateKind::Mount)),
-            level_offset: config.level_offset,
-            hp_rule: SubordinateHpRule::OwnHitDice {
-                racial_hd_count: row.racial_hd,
-                hit_die_sides: 8,
-                rolled_hp,
-                flat_bonus_hp: 0,
-            },
-            share_master_bab: false,
-            share_master_base_saves: false,
+        Ok(build_own_hd_subordinate(
+            SubordinateKind::Mount,
+            config,
+            row.racial_hd,
+            8,
             stat_dag,
-            master_grants: Vec::new(),
-            nested_subordinates: Vec::new(),
-        })
+        ))
     }
 
     /// Build a PF1 Summoner Eidolon [`SubordinateEntity`] backed by Outsider `RacialHd`.
@@ -509,14 +542,15 @@ impl Engine {
         config: &SubordinateChassisConfig,
         form: EidolonBaseForm,
         extra_boosts: &[TrackBoost],
-    ) -> Result<SubordinateEntity, String> {
-        let track =
-            self.evaluate_subordinate_track_level(draft, SubordinateKind::Eidolon, extra_boosts);
-        let eff_lvl = track.effective_floor.saturating_add(config.level_offset);
-        if eff_lvl <= 0 {
-            return Err("Effective Eidolon level must be at least 1".into());
-        }
-        let row = pf1_eidolon_row(eff_lvl as u32, form);
+    ) -> EngineResult<SubordinateEntity> {
+        let eff_lvl = self.effective_subordinate_level(
+            draft,
+            SubordinateKind::Eidolon,
+            config.level_offset,
+            extra_boosts,
+            "Effective Eidolon level must be at least 1",
+        )?;
+        let row = pf1_eidolon_row(eff_lvl, form);
         let mut abilities = config.base_abilities;
         abilities[0] = abilities[0].saturating_add(row.str_dex_bonus);
         abilities[1] = abilities[1].saturating_add(row.str_dex_bonus);
@@ -544,27 +578,13 @@ impl Engine {
             ChannelId::new("eidolon.max_attacks"),
             row.max_attacks as i32,
         ));
-        let rolled_hp = (row.racial_hd as i32).saturating_mul(config.rolled_hp_per_hd.max(1));
-        Ok(SubordinateEntity {
-            id: config.id.clone(),
-            name: config.name.clone(),
-            kind: SubordinateKind::Eidolon,
-            is_active: true,
-            within_master_reach: config.within_master_reach,
-            scaling_track: Some(track_id_for_kind(SubordinateKind::Eidolon)),
-            level_offset: config.level_offset,
-            hp_rule: SubordinateHpRule::OwnHitDice {
-                racial_hd_count: row.racial_hd,
-                hit_die_sides: 10,
-                rolled_hp,
-                flat_bonus_hp: 0,
-            },
-            share_master_bab: false,
-            share_master_base_saves: false,
+        Ok(build_own_hd_subordinate(
+            SubordinateKind::Eidolon,
+            config,
+            row.racial_hd,
+            10,
             stat_dag,
-            master_grants: Vec::new(),
-            nested_subordinates: Vec::new(),
-        })
+        ))
     }
 
     /// Build a PF1 Spiritualist Phantom [`SubordinateEntity`] backed by Outsider `RacialHd`.
@@ -574,14 +594,15 @@ impl Engine {
         config: &SubordinateChassisConfig,
         manifestation: PhantomManifestation,
         extra_boosts: &[TrackBoost],
-    ) -> Result<SubordinateEntity, String> {
-        let track =
-            self.evaluate_subordinate_track_level(draft, SubordinateKind::Phantom, extra_boosts);
-        let eff_lvl = track.effective_floor.saturating_add(config.level_offset);
-        if eff_lvl <= 0 {
-            return Err("Effective Phantom level must be at least 1".into());
-        }
-        let row = pf1_phantom_row(eff_lvl as u32, manifestation);
+    ) -> EngineResult<SubordinateEntity> {
+        let eff_lvl = self.effective_subordinate_level(
+            draft,
+            SubordinateKind::Phantom,
+            config.level_offset,
+            extra_boosts,
+            "Effective Phantom level must be at least 1",
+        )?;
+        let row = pf1_phantom_row(eff_lvl, manifestation);
         let mut abilities = config.base_abilities;
         abilities[0] = abilities[0].saturating_add(row.str_dex_bonus);
         abilities[1] = abilities[1].saturating_add(row.str_dex_bonus);
@@ -602,27 +623,13 @@ impl Engine {
             row.deflection_bonus,
             &flags,
         );
-        let rolled_hp = (row.racial_hd as i32).saturating_mul(config.rolled_hp_per_hd.max(1));
-        Ok(SubordinateEntity {
-            id: config.id.clone(),
-            name: config.name.clone(),
-            kind: SubordinateKind::Phantom,
-            is_active: true,
-            within_master_reach: config.within_master_reach,
-            scaling_track: Some(track_id_for_kind(SubordinateKind::Phantom)),
-            level_offset: config.level_offset,
-            hp_rule: SubordinateHpRule::OwnHitDice {
-                racial_hd_count: row.racial_hd,
-                hit_die_sides: 10,
-                rolled_hp,
-                flat_bonus_hp: 0,
-            },
-            share_master_bab: false,
-            share_master_base_saves: false,
+        Ok(build_own_hd_subordinate(
+            SubordinateKind::Phantom,
+            config,
+            row.racial_hd,
+            10,
             stat_dag,
-            master_grants: Vec::new(),
-            nested_subordinates: Vec::new(),
-        })
+        ))
     }
 
     /// Build a Familiar [`SubordinateEntity`] reading strictly Stratum 1 `HalfMasterBaseHp`
@@ -697,19 +704,17 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         entity: SubordinateEntity,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         if entity.id.trim().is_empty() || entity.name.trim().is_empty() {
-            return Err("Subordinate requires a non-empty id and name".into());
+            return Err(EngineError::invalid_input(
+                "Subordinate requires a non-empty id and name",
+            ));
         }
         let mut next = draft.clone();
         next.subordinates
             .retain(|existing| existing.id != entity.id);
         next.subordinates.push(entity);
-        next.class_play.revision = next
-            .class_play
-            .revision
-            .checked_add(1)
-            .ok_or("Revision overflow")?;
+        bond_lifecycle::bump_revision(&mut next.class_play)?;
         Ok(next)
     }
 
@@ -721,14 +726,14 @@ impl Engine {
         draft: &CharacterDraft,
         encounter_overlay: &StatDagOverlay,
         extra_boosts: &BTreeMap<ScalingTrackId, Vec<TrackBoost>>,
-    ) -> Result<ThreeStratumEvaluation, String> {
+    ) -> EngineResult<ThreeStratumEvaluation> {
         self.evaluate_subordinates_with_tracks(
             draft,
             &draft.subordinates,
             encounter_overlay,
             extra_boosts,
         )
-        .map_err(|err| err.to_string())
+        .map_err(|err| EngineError::rule_failure(err.to_string()))
     }
 
     /// Build a live Barbarian Rage Stratum 3 [`StatDagOverlay`] (`+str_bonus` STR,
@@ -1044,5 +1049,527 @@ mod tests {
         assert_eq!(toad_snap.effective_hp, 20);
         assert_eq!(eval.stratum_3_master_effective_hp, 51);
         assert_eq!(eval.stratum_3_master_temp_hp, 8);
+    }
+
+    #[test]
+    fn unified_bond_ledger_share_spells_deliver_touch_auras_and_lockouts() {
+        use pcgen_core::build::DecisionStatus;
+        use pcgen_core::class_play::{SceneActor, TargetBody, TargetPath};
+        use pcgen_core::coords::AuraSourceKey;
+        use pcgen_core::druid::CompanionSpellMode;
+        use pcgen_core::encounter_ledger::{
+            EncounterLedger, LedgerError, LockoutKey, PoolKey, RelationalMarkKey,
+        };
+        use pcgen_core::mechanisms::{ActorId, ChannelDelta, PoolId};
+
+        let engine = test_engine();
+        let mut familiar =
+            engine.build_familiar_subordinate("fam:owl", "Hoot", false, true, Vec::new());
+        let mut ledger = EncounterLedger::new();
+
+        // 1. Scene presence sync: alive & within 5 ft -> active; blocked LoE -> out of reach; dead -> inactive.
+        let mut state = pcgen_core::class_play::ClassPlay::default();
+        let base_actor = |x: i32, path: TargetPath, dead: bool| SceneActor {
+            body: TargetBody::Living,
+            creature_type: "magical beast".into(),
+            dead,
+            allied: true,
+            willing: true,
+            unconscious: false,
+            x,
+            y: 0,
+            space: 1,
+            touch_reach_feet: 5,
+            path,
+        };
+        state
+            .scene
+            .actors
+            .insert("self".into(), base_actor(0, TargetPath::Clear, false));
+        state
+            .scene
+            .actors
+            .insert("fam:owl".into(), base_actor(1, TargetPath::Clear, false));
+        assert_eq!(
+            SubordinateBondLedger::sync_scene_presence(&mut familiar, &state, "self", "fam:owl", 5),
+            Ok(true)
+        );
+        assert!(familiar.within_master_reach);
+
+        if let Some(actor) = state.scene.actors.get_mut("fam:owl") {
+            actor.path = TargetPath::Solid;
+        }
+        assert_eq!(
+            SubordinateBondLedger::sync_scene_presence(&mut familiar, &state, "self", "fam:owl", 5),
+            Ok(false)
+        );
+        assert!(!familiar.within_master_reach);
+        if let Some(actor) = state.scene.actors.get_mut("fam:owl") {
+            actor.path = TargetPath::Clear;
+        }
+        assert_eq!(
+            SubordinateBondLedger::sync_scene_presence(&mut familiar, &state, "self", "fam:owl", 5),
+            Ok(true)
+        );
+
+        // 2. Bind mark + Alertness & Dark Companion auras + Augment Familiar overlay.
+        assert!(SubordinateBondLedger::bind_subordinate_mark(
+            &mut ledger,
+            "self",
+            &familiar,
+            vec![ChannelDelta::new("skill.perception", "untyped", 2)],
+        )
+        .is_ok());
+        SubordinateBondLedger::sync_familiar_alertness_aura(&mut ledger, &familiar);
+        let alertness_key = AuraSourceKey::new(format!("{FAMILIAR_ALERTNESS_AURA_PREFIX}:fam:owl"));
+        assert!(ledger
+            .active_auras
+            .get(&alertness_key)
+            .is_some_and(|a| a.active && a.radius_feet == 5));
+        SubordinateBondLedger::sync_dark_companion_aura(&mut ledger, "self", true);
+        let dark_key = AuraSourceKey::new(format!("{DARK_COMPANION_AURA_PREFIX}:self"));
+        assert!(ledger
+            .active_auras
+            .get(&dark_key)
+            .is_some_and(|a| a.active && a.radius_feet == 5));
+        let aug_lease = SubordinateBondLedger::record_augment_familiar_overlay(
+            &mut ledger,
+            "fam:owl",
+            "cast-aug-1",
+            10,
+        );
+        assert!(aug_lease.is_ok());
+
+        // 3. Share Spells validation & 5-foot leash expiration sync.
+        let bad_personal = ShareSpellLedgerRequest {
+            master_id: "self".into(),
+            casting_id: "cast-bad".into(),
+            spell_name: "Mage Armor".into(),
+            mode: CompanionSpellMode::PersonalInstead,
+            is_personal_spell: false,
+            is_area_damage: false,
+            duration_rounds: 600,
+            distance_feet: 5,
+            master_touch_reach_feet: 5,
+            same_plane: true,
+            path: TargetPath::Clear,
+            willing: true,
+        };
+        assert!(matches!(
+            SubordinateBondLedger::register_share_spell(&mut ledger, &familiar, &bad_personal),
+            Err(EngineError::RuleFailure(_))
+        ));
+
+        let share_self_req = ShareSpellLedgerRequest {
+            master_id: "self".into(),
+            casting_id: "cast-shield".into(),
+            spell_name: "Shield".into(),
+            mode: CompanionSpellMode::ShareSelf,
+            is_personal_spell: true,
+            is_area_damage: false,
+            duration_rounds: 10,
+            distance_feet: 5,
+            master_touch_reach_feet: 5,
+            same_plane: true,
+            path: TargetPath::Clear,
+            willing: true,
+        };
+        let share_lease = match SubordinateBondLedger::register_share_spell(
+            &mut ledger,
+            &familiar,
+            &share_self_req,
+        ) {
+            Ok(id) => id,
+            Err(err) => panic!("register_share_spell failed: {err}"),
+        };
+        assert!(ledger.timed_overlays.contains_key(&share_lease));
+        let share_mark = RelationalMarkKey::new(
+            ActorId::new("self"),
+            SHARE_SPELLS_MARK_KIND,
+            ActorId::new("fam:owl"),
+        );
+        assert!(ledger.relational_marks.contains_key(&share_mark));
+
+        // Staying within 5 ft retains lease; moving to 10 ft expires it and clears mark.
+        assert_eq!(
+            SubordinateBondLedger::sync_share_spells_expiration(
+                &mut ledger,
+                "self",
+                &familiar,
+                5,
+                true,
+                TargetPath::Clear,
+            ),
+            0
+        );
+        assert_eq!(
+            SubordinateBondLedger::sync_share_spells_expiration(
+                &mut ledger,
+                "self",
+                &familiar,
+                10,
+                true,
+                TargetPath::Clear,
+            ),
+            1
+        );
+        assert!(!ledger.timed_overlays.contains_key(&share_lease));
+        assert!(!ledger.relational_marks.contains_key(&share_mark));
+
+        // 4. Deliver Touch Spells charge transfer, miss preservation, hit depletion.
+        let low_lvl_touch = TouchChargeTransferRequest {
+            master_id: "self".into(),
+            casting_id: "cast-shock".into(),
+            effective_familiar_level: 2,
+            charges: 2,
+            distance_feet: 5,
+            master_touch_reach_feet: 5,
+            same_plane: true,
+            path: TargetPath::Clear,
+            is_touch_range_spell: true,
+        };
+        assert!(matches!(
+            SubordinateBondLedger::transfer_touch_charge(&mut ledger, &familiar, &low_lvl_touch),
+            Err(EngineError::RuleFailure(_))
+        ));
+
+        let mut valid_touch = low_lvl_touch;
+        valid_touch.effective_familiar_level = 5;
+        assert!(
+            SubordinateBondLedger::transfer_touch_charge(&mut ledger, &familiar, &valid_touch)
+                .is_ok()
+        );
+        let pool_key = PoolKey::new(ActorId::new("fam:owl"), PoolId::new(DELIVER_TOUCH_POOL_ID));
+        assert_eq!(ledger.pools.get(&pool_key).map(|p| p.remaining()), Some(2));
+        // Miss does not consume charge.
+        assert_eq!(
+            SubordinateBondLedger::resolve_touch_charge(&mut ledger, "self", &familiar, false),
+            Ok(2)
+        );
+        // First contact spends 1 charge (1 remains).
+        assert_eq!(
+            SubordinateBondLedger::resolve_touch_charge(&mut ledger, "self", &familiar, true),
+            Ok(1)
+        );
+        // Second contact exhausts pool and clears relational mark.
+        assert_eq!(
+            SubordinateBondLedger::resolve_touch_charge(&mut ledger, "self", &familiar, true),
+            Ok(0)
+        );
+        assert!(!ledger.pools.contains_key(&pool_key));
+
+        // 5. Dismissal / death tears down active effects and enforces cooldown lockout.
+        let wait_secs = match year_and_day_lockout_seconds(365) {
+            Ok(secs) => secs,
+            Err(err) => panic!("year_and_day_lockout_seconds failed: {err}"),
+        };
+        assert_eq!(wait_secs, 366 * SECONDS_PER_DAY);
+        let expires = match SubordinateBondLedger::dismiss_or_kill_subordinate(
+            &mut ledger,
+            &mut familiar,
+            "self",
+            FAMILIAR_REPLACEMENT_LOCKOUT_KIND,
+            wait_secs,
+            "familiar slain in combat",
+        ) {
+            Ok(ts) => ts,
+            Err(err) => panic!("dismiss_or_kill_subordinate failed: {err}"),
+        };
+        assert!(!familiar.is_active);
+        assert!(!familiar.within_master_reach);
+        assert!(ledger
+            .active_auras
+            .get(&alertness_key)
+            .is_some_and(|a| !a.active));
+        assert!(matches!(
+            SubordinateBondLedger::require_summon_allowed(
+                &ledger,
+                "self",
+                FAMILIAR_REPLACEMENT_LOCKOUT_KIND,
+                "Familiar replacement",
+            ),
+            Err(EngineError::RuleFailure(_))
+        ));
+        assert!(ledger.advance_seconds(expires).is_ok());
+        assert!(SubordinateBondLedger::require_summon_allowed(
+            &ledger,
+            "self",
+            FAMILIAR_REPLACEMENT_LOCKOUT_KIND,
+            "Familiar replacement",
+        )
+        .is_ok());
+
+        // 6. LedgerError -> EngineError mapping & DecisionStatus coverage.
+        let overflow_err = map_ledger_error(LedgerError::Overflow("test overflow".into()));
+        assert!(matches!(overflow_err, EngineError::ArithmeticOverflow(_)));
+        assert_eq!(overflow_err.decision_status(), DecisionStatus::Failed);
+        let lockout_key =
+            LockoutKey::self_only(ActorId::new("self"), COMPANION_CEREMONY_LOCKOUT_KIND);
+        assert!(SubordinateBondLedger::record_lockout(
+            &mut ledger,
+            lockout_key.clone(),
+            SECONDS_PER_DAY,
+            "24h druid prayer",
+        )
+        .is_ok());
+        assert!(SubordinateBondLedger::require_not_locked_out(
+            &ledger,
+            &lockout_key,
+            "Animal Companion",
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn companion_modules_engine_error_variants_and_derivation_helpers() {
+        use pcgen_core::build::DecisionStatus;
+
+        let engine = test_engine();
+        let draft = CharacterDraft::default();
+
+        // subordinates.rs: InvalidInput vs RuleFailure.
+        let empty_sub = engine.build_familiar_subordinate("", "Nameless", false, true, Vec::new());
+        let reg_err = match engine.register_subordinate(&draft, empty_sub) {
+            Ok(_) => panic!("empty subordinate id must fail"),
+            Err(err) => err,
+        };
+        assert!(matches!(reg_err, EngineError::InvalidInput(_)));
+        assert_eq!(reg_err.decision_status(), DecisionStatus::Failed);
+
+        let cfg = SubordinateChassisConfig::new("ac:wolf", "Wolf", [13, 15, 15, 2, 12, 6]);
+        let build_err = match engine.build_pf1_animal_companion_subordinate(&draft, &cfg, &[]) {
+            Ok(_) => panic!("0-level companion build must fail"),
+            Err(err) => err,
+        };
+        assert!(matches!(build_err, EngineError::RuleFailure(_)));
+
+        // Shared familiar derivation helpers.
+        assert_eq!(derive_familiar_growth_row(1), Ok((6, 1)));
+        assert_eq!(derive_familiar_growth_row(5), Ok((8, 3)));
+        assert_eq!(derive_familiar_growth_row(20), Ok((15, 10)));
+        let epic_err = match derive_familiar_growth_row(21) {
+            Ok(_) => panic!("epic familiar level must be NotImplemented"),
+            Err(err) => err,
+        };
+        assert!(matches!(epic_err, EngineError::NotImplemented(_)));
+        assert_eq!(epic_err.decision_status(), DecisionStatus::NotImplemented);
+
+        assert_eq!(derive_familiar_sr(10), Ok(0));
+        assert_eq!(derive_familiar_sr(11), Ok(16));
+        assert_eq!(familiar_half_master_hp(41), Ok(20));
+        assert!(matches!(
+            familiar_half_master_hp(1),
+            Err(EngineError::RuleFailure(_))
+        ));
+        assert_eq!(
+            derive_familiar_better_saves([4, 1, 5], [2, 2, 0], [1, 3, -1]),
+            Ok(([4, 2, 5], [5, 5, 4]))
+        );
+
+        // Typed EngineResult coverage across all 6 refactored companion modules.
+        let sync_err = engine
+            .synchronize_animal_companion(&draft)
+            .expect_err("synchronize without companion must fail");
+        assert!(matches!(sync_err, EngineError::RuleFailure(_)));
+        assert_eq!(sync_err.decision_status(), DecisionStatus::Failed);
+
+        let feat_checked = engine.select_companion_feat(&draft, 3, "Toughness");
+        assert!(matches!(feat_checked, Err(EngineError::RuleFailure(_))));
+
+        let dark_checked = engine.record_dark_companion_magic_cause(
+            &draft,
+            "bogus",
+            "cause-1",
+            "test source",
+            true,
+        );
+        assert!(matches!(dark_checked, Err(EngineError::RuleFailure(_))));
+
+        let aug_checked = engine.resolve_augment_familiar_injury(&draft, "cast-1", 0, 25);
+        assert!(matches!(aug_checked, Err(EngineError::InvalidInput(_))));
+
+        let fam_terms_checked = engine.familiar_save_terms(&draft, "fam");
+        assert!(matches!(
+            fam_terms_checked,
+            Err(EngineError::MissingEvidence(_))
+        ));
+        if let Err(err) = fam_terms_checked {
+            assert_eq!(err.decision_status(), DecisionStatus::MissingEvidence);
+        }
+
+        // Augment Familiar duration metamagic guards.
+        assert!(matches!(
+            crate::augment_familiar::require_duration_metamagic(
+                "Augment Familiar",
+                &[pcgen_core::magic::SpellRule::Extend],
+            ),
+            Err(EngineError::RuleFailure(_))
+        ));
+        assert!(matches!(
+            crate::augment_familiar::require_duration_metamagic(
+                "Augment Familiar",
+                &[pcgen_core::magic::SpellRule::Persistent],
+            ),
+            Err(EngineError::RuleFailure(_))
+        ));
+        assert!(crate::augment_familiar::require_duration_metamagic(
+            "Augment Familiar",
+            &[pcgen_core::magic::SpellRule::Still],
+        )
+        .is_ok());
+    }
+
+    #[test]
+    fn dark_companion_and_animal_companion_ceremony_lifecycle_checked() {
+        use pcgen_core::class_play::{SceneActor, TargetBody, TargetPath};
+        use pcgen_core::druid::AnimalCompanionSelection;
+
+        let mut pack = CompiledRulePack::default();
+        for (name, hd, sp) in [("Hexblade", "10", 2), ("Druid", "8", 4)] {
+            let mut cls = ClassDefinition::new(name, name);
+            cls.hit_die = hd.into();
+            cls.skill_points_per_level = sp;
+            pack.classes.insert(name.into(), cls);
+        }
+        let engine = Engine::new(pack);
+
+        let actor = |x: i32, y: i32, allied: bool, ctype: &str| SceneActor {
+            body: TargetBody::Living,
+            creature_type: ctype.into(),
+            dead: false,
+            allied,
+            willing: allied,
+            unconscious: false,
+            x,
+            y,
+            space: 1,
+            touch_reach_feet: 5,
+            path: TargetPath::Clear,
+        };
+
+        // 1. Hexblade 4 Dark Companion select -> create -> adjacent penalty -> dispel -> reform -> recall.
+        let mut hex = CharacterDraft {
+            alignment: "Neutral Evil".into(),
+            ..CharacterDraft::default()
+        };
+        for lvl in 1..=4 {
+            hex.advancement.push(AdvancementFrame::new(
+                lvl,
+                vec![AdvancementLane::primary("Hexblade", lvl, 6, 0)],
+            ));
+        }
+        hex.class_play
+            .scene
+            .actors
+            .insert("self".into(), actor(0, 0, true, "humanoid"));
+        hex.class_play
+            .scene
+            .actors
+            .insert("foe".into(), actor(2, 0, false, "humanoid"));
+
+        let r = match engine.select_dark_companion(&hex, "PHB II p.47", false) {
+            Ok(v) => v,
+            Err(err) => panic!("select_dark_companion failed: {err}"),
+        };
+        hex.class_play = r.state;
+        let r = match engine.begin_dark_companion_creation(&hex, "100 gp paid", true) {
+            Ok(v) => v,
+            Err(err) => panic!("begin_dark_companion_creation failed: {err}"),
+        };
+        hex.class_play = r.state;
+
+        // Completing before 24 hours elapse must fail.
+        assert!(matches!(
+            engine.complete_dark_companion_creation(&hex, [1, 0], "ritual done", true),
+            Err(EngineError::RuleFailure(_))
+        ));
+
+        hex.class_play.scene.encounter.seconds += SECONDS_PER_DAY;
+        let r = match engine.complete_dark_companion_creation(&hex, [1, 0], "ritual done", true) {
+            Ok(v) => v,
+            Err(err) => panic!("complete_dark_companion_creation failed: {err}"),
+        };
+        hex.class_play = r.state;
+        // Companion at (1,0), foe at (2,0) => adjacent 5 ft => -2 penalty!
+        assert_eq!(crate::dark_companion::penalty(&hex, "foe"), 2);
+
+        // Dispel removes position & starts 24h mandatory reform timer.
+        let r = match engine.record_dark_companion_magic_cause(
+            &hex,
+            "dispel",
+            "enemy-dispel",
+            "Dispel Magic",
+            true,
+        ) {
+            Ok(v) => v,
+            Err(err) => panic!("dispel failed: {err}"),
+        };
+        hex.class_play = r.state;
+        assert_eq!(crate::dark_companion::penalty(&hex, "foe"), 0);
+        assert!(matches!(
+            engine.reform_dark_companion(&hex, [1, 0], "early reform", true),
+            Err(EngineError::RuleFailure(_))
+        ));
+
+        hex.class_play.scene.encounter.seconds += SECONDS_PER_DAY;
+        let r = match engine.reform_dark_companion(&hex, [1, 0], "24h elapsed", true) {
+            Ok(v) => v,
+            Err(err) => panic!("reform_dark_companion failed: {err}"),
+        };
+        hex.class_play = r.state;
+        assert_eq!(crate::dark_companion::penalty(&hex, "foe"), 2);
+
+        // 2. Druid 4 Animal Companion 24-hour ceremony lifecycle.
+        let mut druid = CharacterDraft {
+            alignment: "Neutral".into(),
+            ..CharacterDraft::default()
+        };
+        for lvl in 1..=4 {
+            druid.advancement.push(AdvancementFrame::new(
+                lvl,
+                vec![AdvancementLane::primary("Druid", lvl, 5, 0)],
+            ));
+        }
+        druid
+            .class_play
+            .scene
+            .actors
+            .insert("self".into(), actor(0, 0, true, "humanoid"));
+        druid
+            .class_play
+            .scene
+            .actors
+            .insert("wolf".into(), actor(1, 0, true, "animal"));
+
+        let selection = AnimalCompanionSelection {
+            species: "Wolf".into(),
+            race_id: None,
+            aquatic_campaign: false,
+            actor_id: Some("wolf".into()),
+            bonus_tricks: Vec::new(),
+            base_profile: None,
+        };
+        let r = match engine.begin_companion_ceremony(&druid, selection) {
+            Ok(v) => v,
+            Err(err) => panic!("begin_companion_ceremony failed: {err}"),
+        };
+        druid.class_play = r.state;
+        assert!(matches!(
+            engine.complete_companion_ceremony(&druid, true),
+            Err(EngineError::RuleFailure(_))
+        ));
+        druid.class_play.scene.encounter.seconds += SECONDS_PER_DAY;
+        let completed = match engine.complete_companion_ceremony(&druid, true) {
+            Ok(v) => v,
+            Err(err) => panic!("complete_companion_ceremony failed: {err}"),
+        };
+        assert!(!completed.class_play.companions.animal_companion_retired);
+        assert_eq!(
+            completed
+                .animal_companion
+                .as_ref()
+                .and_then(|s| s.actor_id.as_deref()),
+            Some("wolf")
+        );
     }
 }

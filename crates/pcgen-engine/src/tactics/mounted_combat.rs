@@ -57,8 +57,7 @@ fn try_resolve_prevented_weapon_hit(
         let mut state = d.class_play.clone();
         let mut facts = vec!["The hit was cancelled; no weapon damage can be applied.".into()];
         if state.psionics.time_mantle_damage.contains_key(hit_id) {
-            crate::time_mantle::capture(d, &mut state, hit_id, 0, 0, None, &mut facts)
-                .map_err(EngineError::from_legacy)?;
+            crate::time_mantle::capture(d, &mut state, hit_id, 0, 0, None, &mut facts)?;
         }
         let now = state.scene.encounter.seconds;
         let recorded = state
@@ -88,8 +87,7 @@ fn try_resolve_prevented_weapon_hit(
         if defense.immune || defense.ignored {
             let mut state = d.class_play.clone();
             if state.psionics.time_mantle_damage.contains_key(hit_id) {
-                crate::time_mantle::capture(d, &mut state, hit_id, 0, 0, None, &mut Vec::new())
-                    .map_err(EngineError::from_legacy)?;
+                crate::time_mantle::capture(d, &mut state, hit_id, 0, 0, None, &mut Vec::new())?;
             }
             let recorded = state
                 .combat
@@ -701,9 +699,8 @@ impl Engine {
         let amount = input.amount;
         let absorbed = input.absorbed;
         if amount > 0 {
-            let fortitude = self
-                .effective_save_bonus(d, &hit.target, pcgen_core::magic::SaveKind::Fortitude)
-                .map_err(EngineError::from_legacy)?;
+            let fortitude =
+                self.effective_save_bonus(d, &hit.target, pcgen_core::magic::SaveKind::Fortitude)?;
             let delayed = hit.target == "self"
                 && crate::time_mantle::capture(
                     d,
@@ -713,8 +710,7 @@ impl Engine {
                     fortitude,
                     r.massive_roll,
                     facts,
-                )
-                .map_err(EngineError::from_legacy)?;
+                )?;
             if !delayed {
                 if hit.target == "self" {
                     crate::loyal_death::trigger(self, d, state, hit_id, amount, facts)
@@ -766,13 +762,11 @@ impl Engine {
             }
         }
         if amount == 0 && state.psionics.time_mantle_damage.contains_key(hit_id) {
-            crate::time_mantle::capture(d, state, hit_id, 0, 0, None, facts)
-                .map_err(EngineError::from_legacy)?;
+            crate::time_mantle::capture(d, state, hit_id, 0, 0, None, facts)?;
         }
         if absorbed > 0 {
-            let fortitude = self
-                .effective_save_bonus(d, "self", pcgen_core::magic::SaveKind::Fortitude)
-                .map_err(EngineError::from_legacy)?;
+            let fortitude =
+                self.effective_save_bonus(d, "self", pcgen_core::magic::SaveKind::Fortitude)?;
             crate::loyal_death::trigger_shield_ally(self, d, state, hit_id, absorbed, facts)
                 .map_err(EngineError::from_legacy)?;
             let hp = state
@@ -851,8 +845,7 @@ impl Engine {
             .get_mut(hit_id)
             .ok_or_else(|| EngineError::rule_failure("Hit unavailable"))?
             .resolved_at = Some(state.scene.encounter.seconds);
-        crate::pain_mantle::reflect(self, input.d, &mut state, hit_id, amount, &mut facts)
-            .map_err(EngineError::from_legacy)?;
+        crate::pain_mantle::reflect(self, input.d, &mut state, hit_id, amount, &mut facts)?;
         state.combat.tactics.last_other_melee_damage = if amount > 0
             && !state.psionics.time_mantle_damage.contains_key(hit_id)
             && hit.source == PhysicalWeaponSource::Melee
@@ -874,7 +867,7 @@ impl Engine {
         crate::feature_resolution::finish(state, true, facts).map_err(EngineError::from_legacy)
     }
 
-    pub fn resolve_incoming_weapon_damage_checked(
+    pub fn resolve_incoming_weapon_damage(
         &self,
         d: &CharacterDraft,
         hit_id: &str,
@@ -934,15 +927,5 @@ impl Engine {
             state,
             facts,
         )
-    }
-
-    pub fn resolve_incoming_weapon_damage(
-        &self,
-        d: &CharacterDraft,
-        hit_id: &str,
-        r: &IncomingWeaponDamage,
-    ) -> Result<PlayResult, String> {
-        self.resolve_incoming_weapon_damage_checked(d, hit_id, r)
-            .map_err(Into::into)
     }
 }

@@ -5,7 +5,8 @@
 //! - *Paragon Surge* (`EncounterTimed` with `daily_choice_lock`);
 //! - Shaman *Wandering Spirit* & *Wandering Hex* (`DailyRest` rebind with `distinct_from`).
 
-use crate::{CharacterDraft, Engine};
+use crate::primitives::ledger_error_to_engine_error;
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::coords::{LeaseId, SlotPath};
 use pcgen_core::decisions::{DecisionBinding, DecisionRecord, RebindCadence};
 use pcgen_core::encounter_ledger::AcquireLeaseRequest;
@@ -242,9 +243,11 @@ fn validate_brawler_action_and_chain_size(
     brawler_level: u32,
     action_cost: ActionEconomyCost,
     chain_len: usize,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     if brawler_level == 0 {
-        return Err("Martial Flexibility requires at least 1 Brawler level".into());
+        return Err(EngineError::rule_failure(
+            "Martial Flexibility requires at least 1 Brawler level",
+        ));
     }
     let max_per_action = match action_cost {
         ActionEconomyCost::Move => {
@@ -262,36 +265,39 @@ fn validate_brawler_action_and_chain_size(
             } else if brawler_level >= 6 {
                 1
             } else {
-                return Err("Swift-action Martial Flexibility requires Brawler level 6".into());
+                return Err(EngineError::rule_failure(
+                    "Swift-action Martial Flexibility requires Brawler level 6",
+                ));
             }
         }
         ActionEconomyCost::Free => {
             if brawler_level >= 12 {
                 1
             } else {
-                return Err("Free-action Martial Flexibility requires Brawler level 12".into());
+                return Err(EngineError::rule_failure(
+                    "Free-action Martial Flexibility requires Brawler level 12",
+                ));
             }
         }
         ActionEconomyCost::Immediate => {
             if brawler_level >= 20 {
                 3
             } else {
-                return Err(
-                    "Immediate-action Martial Flexibility requires Brawler level 20".into(),
-                );
+                return Err(EngineError::rule_failure(
+                    "Immediate-action Martial Flexibility requires Brawler level 20",
+                ));
             }
         }
         _ => {
-            return Err(
-                "Martial Flexibility uses a Move, Swift (L6+), Free (L12+), or Immediate (L20) action"
-                    .into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Martial Flexibility uses a Move, Swift (L6+), Free (L12+), or Immediate (L20) action",
+            ));
         }
     };
     if chain_len == 0 || chain_len > max_per_action {
-        return Err(format!(
+        return Err(EngineError::invalid_input(format!(
             "Brawler level {brawler_level} {action_cost:?} Martial Flexibility supports 1..={max_per_action} feats, got {chain_len}"
-        ));
+        )));
     }
     Ok(())
 }
@@ -320,7 +326,7 @@ impl Engine {
         draft: &CharacterDraft,
         req: &MartialFlexibilityRequest,
         catalog: &[FlexChoiceOption],
-    ) -> Result<MartialFlexibilityOutcome, String> {
+    ) -> EngineResult<MartialFlexibilityOutcome> {
         validate_brawler_action_and_chain_size(
             req.brawler_level,
             req.action_cost,
@@ -342,8 +348,7 @@ impl Engine {
             predicted_evicted_lease_ids(draft, &actor_id, &group_id, cap, weight, &req.evict_ids);
         let owned_and_leased = collect_owned_and_leased_choices(draft, &req.actor, &evicted_leases);
 
-        validate_flex_chain(&normalized_chain, &owned_and_leased, catalog, cap)
-            .map_err(|err| err.to_string())?;
+        validate_flex_chain(&normalized_chain, &owned_and_leased, catalog, cap)?;
 
         let mut next = draft.clone();
         next.encounter_ledger
@@ -359,7 +364,7 @@ impl Engine {
         );
         next.encounter_ledger
             .spend_pool(&actor_id, &pool_id, 1, false)
-            .map_err(|err| err.to_string())?;
+            .map_err(ledger_error_to_engine_error)?;
 
         let slot = ConcurrencySlot::new(group_id, weight, ReplacePolicy::SkipLinger);
         let (lease_id, evicted_ids) = next
@@ -375,7 +380,7 @@ impl Engine {
                 daily_lock_key: None,
                 evict_ids: req.evict_ids.clone(),
             })
-            .map_err(|err| err.to_string())?;
+            .map_err(ledger_error_to_engine_error)?;
 
         let expires_round = next
             .encounter_ledger
@@ -431,24 +436,27 @@ impl Engine {
         draft: &CharacterDraft,
         req: &ParagonSurgeRequest,
         catalog: &[FlexChoiceOption],
-    ) -> Result<ParagonSurgeOutcome, String> {
+    ) -> EngineResult<ParagonSurgeOutcome> {
         if req.caster_level == 0 {
-            return Err("Paragon Surge requires a positive caster level".into());
+            return Err(EngineError::rule_failure(
+                "Paragon Surge requires a positive caster level",
+            ));
         }
         let feat_id = normalize_choice_id(&req.chosen_feat);
         if feat_id.is_empty() {
-            return Err("Paragon Surge requires a valid feat choice".into());
+            return Err(EngineError::invalid_input(
+                "Paragon Surge requires a valid feat choice",
+            ));
         }
         let owned = collect_owned_and_leased_choices(draft, &req.actor, &BTreeSet::new());
         // Validate choice exists and meets prerequisites (allowing re-casting the already-locked
         // choice after a previous Paragon Surge expired, while rejecting unowned prerequisites).
-        validate_flex_chain(std::slice::from_ref(&feat_id), &owned, catalog, 1)
-            .map_err(|err| err.to_string())?;
+        validate_flex_chain(std::slice::from_ref(&feat_id), &owned, catalog, 1)?;
 
         let duration_rounds = req
             .caster_level
             .checked_mul(10)
-            .ok_or("Paragon Surge duration overflow")?;
+            .ok_or_else(|| EngineError::overflow("Paragon Surge duration overflow"))?;
         let mut next = draft.clone();
         let (lease_id, _) = next
             .encounter_ledger
@@ -463,7 +471,7 @@ impl Engine {
                 daily_lock_key: Some(PARAGON_SURGE_LOCK_KEY.to_string()),
                 evict_ids: Vec::new(),
             })
-            .map_err(|err| err.to_string())?;
+            .map_err(ledger_error_to_engine_error)?;
 
         let expires_round = next
             .encounter_ledger
@@ -491,11 +499,11 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         rounds: u64,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         let mut next = draft.clone();
         next.encounter_ledger
             .advance_rounds(rounds)
-            .map_err(|err| err.to_string())?;
+            .map_err(ledger_error_to_engine_error)?;
         next.decisions.retain(|rec| {
             rec.cadence != RebindCadence::EncounterTimed
                 || rec
@@ -520,19 +528,22 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         req: &WanderingSpiritRebindRequest,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         if !req.during_daily_rest {
-            return Err(
-                "Shaman Wandering Spirit and Wandering Hex can only be rebound during DailyRest preparation"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Shaman Wandering Spirit and Wandering Hex can only be rebound during DailyRest preparation",
+            ));
         }
         if req.shaman_level < 4 {
-            return Err("Wandering Spirit requires Shaman level 4".into());
+            return Err(EngineError::rule_failure(
+                "Wandering Spirit requires Shaman level 4",
+            ));
         }
         let spirit = normalize_choice_id(&req.wandering_spirit);
         if spirit.is_empty() {
-            return Err("Choose a valid Wandering Spirit".into());
+            return Err(EngineError::invalid_input(
+                "Choose a valid Wandering Spirit",
+            ));
         }
 
         let primary_slot = SlotPath::new(SHAMAN_PRIMARY_SPIRIT_SLOT);
@@ -544,24 +555,26 @@ impl Engine {
             .map(normalize_choice_id);
 
         if primary_spirit.as_deref() == Some(spirit.as_str()) {
-            return Err(format!(
+            return Err(EngineError::rule_failure(format!(
                 "Wandering Spirit '{spirit}' must be distinct_from Primary Spirit '{spirit}'"
-            ));
+            )));
         }
 
         let normalized_hex = match &req.wandering_hex {
             Some(hex_raw) => {
                 if req.shaman_level < 6 {
-                    return Err("Wandering Hex requires Shaman level 6".into());
+                    return Err(EngineError::rule_failure(
+                        "Wandering Hex requires Shaman level 6",
+                    ));
                 }
                 let hex = normalize_choice_id(hex_raw);
                 if let Some(allowed) = req.spirit_hex_catalog.get(&spirit) {
                     let allowed_norm: BTreeSet<String> =
                         allowed.iter().map(|h| normalize_choice_id(h)).collect();
                     if !allowed_norm.contains(&hex) {
-                        return Err(format!(
+                        return Err(EngineError::rule_failure(format!(
                             "Wandering Hex '{hex}' is not offered by Wandering Spirit '{spirit}'"
-                        ));
+                        )));
                     }
                 }
                 Some(hex)

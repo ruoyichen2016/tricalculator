@@ -416,8 +416,7 @@ fn validate_sunder_scene_and_target<'a>(
         .ok_or_else(|| {
             EngineError::missing_evidence("Register the object's current living holder")
         })?;
-    crate::monk_actions::require_same_plane(&d.class_play, "self", &object.holder)
-        .map_err(EngineError::from_legacy)?;
+    crate::monk_actions::require_same_plane(&d.class_play, "self", &object.holder)?;
     if crate::spirit_form::incorporeal(&d.class_play, "self")
         || crate::spirit_form::incorporeal(&d.class_play, &object.holder)
         || crate::targeting::distance(attacker, holder) > attacker.touch_reach_feet
@@ -839,9 +838,7 @@ impl Engine {
         {
             return Err(EngineError::needs_ruling("Invisible-attacker opposed weapon/object defense interactions require their own sourced sunder path"));
         }
-        if crate::divine_mind::weapon_energy(damage_d, "self")
-            .map_err(EngineError::from_legacy)?
-            .is_some()
+        if crate::divine_mind::weapon_energy(damage_d, "self")?.is_some()
             || crate::divine_mind::focused_mantle_element(damage_d)
                 == Some(pcgen_core::magic::MantleElement::Fire)
         {
@@ -1279,7 +1276,7 @@ impl Engine {
         })
     }
 
-    pub fn resolve_native_sunder_checked(
+    pub fn resolve_native_sunder(
         &self,
         d: &CharacterDraft,
         r: &NativeSunderRequest,
@@ -1316,13 +1313,5 @@ impl Engine {
             attack: &attack,
             damage: &damage,
         })
-    }
-
-    pub fn resolve_native_sunder(
-        &self,
-        d: &CharacterDraft,
-        r: &NativeSunderRequest,
-    ) -> Result<PlayResult, String> {
-        self.resolve_native_sunder_checked(d, r).map_err(Into::into)
     }
 }

@@ -1,5 +1,8 @@
 //! Independent companion feat acquisition; never evaluates the master's stats.
-use crate::{CharacterDraft, Engine};
+use crate::{
+    animal_companion::subordinates::bond_lifecycle::{self as bond, LegacyResultExt, OptionErrExt},
+    CharacterDraft, Engine, EngineError, EngineResult,
+};
 use pcgen_core::{
     druid::{CompanionFeatChoice, CompanionFeatContext},
     AbilityRef, Predicate,
@@ -11,34 +14,34 @@ impl Engine {
         d: &CharacterDraft,
         hit_dice: u32,
         feat: &str,
-    ) -> Result<CharacterDraft, String> {
-        let selection = d
-            .animal_companion
-            .as_ref()
-            .filter(|_| !d.class_play.companions.animal_companion_retired)
-            .ok_or("No active companion")?;
+    ) -> EngineResult<CharacterDraft> {
+        let selection = bond::require_active_animal_companion(d, "No active companion")?;
         let base = selection
             .base_profile
             .as_ref()
-            .ok_or("Record the companion base profile first")?;
-        let total = base.hit_dice + self.animal_companion_growth(d, selection)?.bonus_hit_dice;
+            .ok_evidence("Record the companion base profile first")?;
+        let total = base.hit_dice
+            + self
+                .animal_companion_growth_checked(d, selection)?
+                .bonus_hit_dice;
         let next = (base.hit_dice + 1..=total)
             .filter(|hd| hd % 3 == 0)
             .find(|hd| !base.feat_acquisitions.contains_key(hd));
-        if next != Some(hit_dice) {
-            return Err("Choose the next acquired three-HD feat slot".into());
-        }
-        if (base.hit_dice + 1..=hit_dice).any(|hd| {
-            !base.skill_allocations.contains_key(&hd)
-                || hd % 4 == 0 && !base.ability_increases.contains_key(&hd)
-        }) {
-            return Err(
-                "Record preceding ability and skill choices before selecting this feat".into(),
-            );
-        }
+        bond::reject_rule(
+            next != Some(hit_dice),
+            "Choose the next acquired three-HD feat slot",
+        )?;
+        bond::reject_rule(
+            (base.hit_dice + 1..=hit_dice).any(|hd| {
+                !base.skill_allocations.contains_key(&hd)
+                    || hd % 4 == 0 && !base.ability_increases.contains_key(&hd)
+            }),
+            "Record preceding ability and skill choices before selecting this feat",
+        )?;
         let stats = self
-            .companion_statistics_at_hd(d, selection, Some(hit_dice))?
-            .ok_or("Companion statistics unavailable")?;
+            .companion_statistics_at_hd(d, selection, Some(hit_dice))
+            .into_engine()?
+            .ok_evidence("Companion statistics unavailable")?;
         let entity = self
             .pack()
             .entities
@@ -48,27 +51,27 @@ impl Engine {
                     && (entity.id.key.eq_ignore_ascii_case(feat.trim())
                         || entity.name.eq_ignore_ascii_case(feat.trim()))
             })
-            .ok_or("Unknown feat in the active rules")?;
-        if entity
-            .effects
-            .iter()
-            .any(|effect| matches!(&effect.action, pcgen_core::EffectAction::Choose { .. }))
-        {
-            return Err("This feat requires a target choice that companion feat acquisition does not yet support".into());
-        }
+            .ok_input("Unknown feat in the active rules")?;
+        bond::reject_unimpl(
+            entity
+                .effects
+                .iter()
+                .any(|effect| matches!(&effect.action, pcgen_core::EffectAction::Choose { .. })),
+            "This feat requires a target choice that companion feat acquisition does not yet support",
+        )?;
         let mut held_feats = base.base_feats.clone();
         held_feats.extend(
             base.feat_acquisitions
                 .range(..hit_dice)
                 .map(|(_, choice)| choice.feat_id.clone()),
         );
-        if !entity.name.eq_ignore_ascii_case("Toughness")
-            && held_feats
-                .iter()
-                .any(|held| self.companion_feat_matches(held, &entity.name))
-        {
-            return Err("This companion already has that feat".into());
-        }
+        bond::reject_rule(
+            !entity.name.eq_ignore_ascii_case("Toughness")
+                && held_feats
+                    .iter()
+                    .any(|held| self.companion_feat_matches(held, &entity.name)),
+            "This companion already has that feat",
+        )?;
         let context = CompanionFeatContext {
             hit_dice,
             scores: stats.scores,
@@ -78,10 +81,10 @@ impl Engine {
         };
         for requirement in &entity.requirements {
             if !self.companion_feat_requirement(requirement, &context)? {
-                return Err(format!(
+                return Err(EngineError::rule_failure(format!(
                     "Companion does not meet a prerequisite for {} at HD {hit_dice}",
                     entity.name
-                ));
+                )));
             }
         }
         let mut result = d.clone();
@@ -89,7 +92,7 @@ impl Engine {
             .animal_companion
             .as_mut()
             .and_then(|selection| selection.base_profile.as_mut())
-            .ok_or("No companion profile")?
+            .ok_rule("No companion profile")?
             .feat_acquisitions
             .insert(
                 hit_dice,
@@ -98,11 +101,7 @@ impl Engine {
                     context,
                 },
             );
-        result.class_play.revision = result
-            .class_play
-            .revision
-            .checked_add(1)
-            .ok_or("Revision overflow")?;
+        bond::bump_revision(&mut result.class_play)?;
         Ok(result)
     }
 
@@ -110,7 +109,7 @@ impl Engine {
         &self,
         requirement: &Predicate,
         context: &CompanionFeatContext,
-    ) -> Result<bool, String> {
+    ) -> EngineResult<bool> {
         let result = match requirement {
             Predicate::Always => true,
             Predicate::All(items) => {
@@ -132,7 +131,7 @@ impl Engine {
                 let score = context
                     .scores
                     .get(stat)
-                    .ok_or("Unknown companion prerequisite ability")?;
+                    .ok_data("Unknown companion prerequisite ability")?;
                 min.is_none_or(|minimum| *score >= minimum)
                     && max.is_none_or(|maximum| *score <= maximum)
             }
@@ -205,9 +204,9 @@ impl Engine {
                     >= (*min_count).max(1) as usize
             }
             _ => {
-                return Err(format!(
+                return Err(EngineError::not_implemented(format!(
                     "Companion prerequisite is not implemented: {requirement:?}"
-                ))
+                )))
             }
         };
         Ok(result)

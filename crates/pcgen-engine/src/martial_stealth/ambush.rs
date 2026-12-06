@@ -1,10 +1,23 @@
 //! Dragon #344 pp.102-103: source-specific Eldritch Erosion [Ambush].
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::rogue_strike::precision_pipeline::{
+    ambush_hit_eligible, checked_expiry, finish_play, has_dragon344_feat, has_pack_feat,
+    registered_actor, validate_ambush_queue_budget, validate_d20, validate_source_text, LegacyExt,
+    OptionExt,
+};
+pub use crate::rogue_strike::precision_pipeline::{
+    evaluate_precision_trigger, resolve_precision_attack_roll, resolve_precision_damage_pipeline,
+    AmbushDiceCost, AmbushDicePayment, PrecisionConcealmentState, PrecisionDamageResolutionRequest,
+    PrecisionDelivery, PrecisionEvaluation, PrecisionGateBlockReason, PrecisionRollResolution,
+    PrecisionSourceKind, PrecisionTargetGate, PrecisionTriggerContext, PRECISION_RANGED_MAX_FEET,
+    SKIRMISH_MIN_DISPLACEMENT_FEET,
+};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{
     ambush::{AmbushPrecisionPool, EldritchErosionAttack, EldritchErosionEffect},
     class_play::ClassPlay,
 };
 pub(crate) use pcgen_engine_core::play_queries::ambush::native_precision_dice;
+
 pub(crate) fn end_native_burning_links(
     state: &mut ClassPlay,
     master: &str,
@@ -28,6 +41,7 @@ pub(crate) fn end_native_burning_links(
             .push_str(&format!("; native lifecycle ended: {reason}"));
     }
 }
+
 /// A death effect can bypass HP damage entirely. Close captured native
 /// companion evidence at commit, without treating temporary scene absence as
 /// release or changing the selected companion's own lifecycle.
@@ -48,8 +62,13 @@ pub(crate) fn refresh_companion_link_deaths(state: &mut ClassPlay, facts: &mut V
     {
         if actors.get(&link.recipient).is_some_and(|actor| actor.dead) {
             link.ended = Some(now);
-            link.source.push_str("; native lifecycle ended: captured animal companion actually dead at operation commit");
-            facts.push(format!("Burning Link {} ended at {now}: its captured native animal companion is dead. Companion selection and unrelated class links remain unchanged.",link.id));
+            link.source.push_str(
+                "; native lifecycle ended: captured animal companion actually dead at operation commit",
+            );
+            facts.push(format!(
+                "Burning Link {} ended at {now}: its captured native animal companion is dead. Companion selection and unrelated class links remain unchanged.",
+                link.id
+            ));
         }
     }
 }
@@ -76,18 +95,22 @@ fn active_sr_theft(state: &ClassPlay, target: &str) -> bool {
 
 /// A floor-one penalty and fixed-source floor-zero theft do not have an
 /// established native ordering. Preserve both source identities and fail closed.
-fn require_no_sr_theft_overlap(state: &ClassPlay, target: &str) -> Result<(), String> {
+fn require_no_sr_theft_overlap(state: &ClassPlay, target: &str) -> EngineResult<()> {
     if active_sr_theft(state, target) {
-        return Err("Dragon 344 Eldritch Erosion and active Steal Spell Resistance need source-specific reduction/floor ordering; this native path cannot combine them".into());
+        return Err(EngineError::rule_failure(
+            "Dragon 344 Eldritch Erosion and active Steal Spell Resistance need source-specific reduction/floor ordering; this native path cannot combine them",
+        ));
     }
     Ok(())
 }
 
 /// Call before committing either willing or hostile SR theft. The theft changes
 /// both its victim's SR and self's gained SR, so both recipients matter.
-pub(crate) fn require_sr_theft_compatible(d: &CharacterDraft, target: &str) -> Result<(), String> {
+pub(crate) fn require_sr_theft_compatible(d: &CharacterDraft, target: &str) -> EngineResult<()> {
     if active(&d.class_play, target) || active(&d.class_play, "self") {
-        return Err("Resolve active Dragon 344 Eldritch Erosion before combining it with Steal Spell Resistance; source-specific floor ordering is not implemented and no theft resource was spent".into());
+        return Err(EngineError::rule_failure(
+            "Resolve active Dragon 344 Eldritch Erosion before combining it with Steal Spell Resistance; source-specific floor ordering is not implemented and no theft resource was spent",
+        ));
     }
     Ok(())
 }
@@ -98,7 +121,7 @@ pub(crate) fn eldritch_erosion_sr(
     d: &CharacterDraft,
     target: &str,
     base: u32,
-) -> Result<u32, String> {
+) -> EngineResult<u32> {
     if !active(&d.class_play, target) {
         return Ok(base);
     }
@@ -139,15 +162,59 @@ pub struct BurningLinkConnectionRequest<'a> {
     pub actual_class_grant: bool,
 }
 
+fn validate_flurry_of_throws_slots(
+    slots: &[pcgen_core::ambush::ThrowsAttackSlot],
+    request: &pcgen_core::ambush::FlurryThrowsRequest,
+) -> EngineResult<()> {
+    use pcgen_core::ambush::{ThrowsAttackKind, ThrowsSequenceAttack};
+    let mut distinct = std::collections::BTreeSet::new();
+    for (slot, attack) in slots.iter().zip(&request.attacks) {
+        match attack {
+            ThrowsSequenceAttack::Melee { .. } if slot.kind != ThrowsAttackKind::Iterative => {
+                return Err(EngineError::rule_failure(
+                    "Rapid Shot and feat-extra slots require shuriken",
+                ))
+            }
+            ThrowsSequenceAttack::Shuriken { attack, precision } => {
+                if slot.kind == ThrowsAttackKind::Iterative && precision.is_some() {
+                    return Err(EngineError::rule_failure(
+                        "Ordinary iterative attacks in this feat sequence do not gain Sudden Strike",
+                    ));
+                }
+                if slot.kind != ThrowsAttackKind::Iterative {
+                    let facts = precision.as_ref().or_missing(
+                        "Record actual ranged Sudden Strike vulnerability and full d6 results for each Rapid Shot/feat-extra target",
+                    )?;
+                    if facts.target != attack.strike.target {
+                        return Err(EngineError::invalid_input(
+                            "Precision facts must describe this actual shuriken target",
+                        ));
+                    }
+                }
+                if (slot.kind == ThrowsAttackKind::FlurryOfThrows
+                    || (request.rapid_shot_distinct && slot.kind == ThrowsAttackKind::RapidShot))
+                    && !distinct.insert(attack.strike.target.clone())
+                {
+                    return Err(EngineError::rule_failure(
+                        "Extra shuriken targets must be distinct under the selected Rapid Shot scope ruling",
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 impl Engine {
     pub fn flurry_of_throws(
         &self,
         d: &CharacterDraft,
         request: &pcgen_core::ambush::FlurryThrowsRequest,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         use pcgen_core::ambush::{ThrowsAttackKind, ThrowsSequenceAttack};
-        crate::native_charge::require_attack_action(d)?;
-        crate::monk_actions::require_action_available(d)?;
+        crate::native_charge::require_attack_action(d).engine()?;
+        crate::monk_actions::require_action_available(d).engine()?;
         let (bab, count) = self.native_throws_progression(d)?;
         let ledger = d
             .class_play
@@ -156,17 +223,16 @@ impl Engine {
             .reactive_actions
             .as_ref()
             .filter(|ledger| ledger.own_turn_open)
-            .ok_or("Flurry of Throws requires actual own-turn tracking")?;
+            .or_rule("Flurry of Throws requires actual own-turn tracking")?;
         let slots = pcgen_core::ambush::flurry_of_throws_schedule(
             bab,
             count,
             request.sacrificed,
             request.penalty_reading,
-        )?;
-        if request.sequence.trim().is_empty()
-            || request.sequence.len() > 200
-            || request.source.trim().is_empty()
-            || request.source.len() > 4000
+        )
+        .engine()?;
+        if validate_source_text(&request.sequence, 200, "invalid sequence").is_err()
+            || validate_source_text(&request.source, 4000, "invalid source").is_err()
             || request.attacks.len() != slots.len()
             || request.steps.len() > 1
             || request.steps.keys().any(|index| *index > slots.len())
@@ -184,44 +250,20 @@ impl Engine {
             || d.class_play.combat.tactics.rogue_sneak_attack.is_some()
             || d.class_play.combat.tactics.skirmish_strike.is_some()
         {
-            return Err("Declare a unique complete Rapid Shot/Flurry of Throws sequence before its attacks, with sourced penalty/precision/distinct-target rulings and no unrelated precision queue".into());
+            return Err(EngineError::rule_failure(
+                "Declare a unique complete Rapid Shot/Flurry of Throws sequence before its attacks, with sourced penalty/precision/distinct-target rulings and no unrelated precision queue",
+            ));
         }
         let penalty = bab
             - slots
                 .iter()
                 .find(|slot| slot.kind == ThrowsAttackKind::RapidShot)
-                .ok_or("Rapid Shot slot missing")?
+                .or_rule("Rapid Shot slot missing")?
                 .base_attack;
-        let mut distinct = std::collections::BTreeSet::new();
-        for (slot, attack) in slots.iter().zip(&request.attacks) {
-            match attack {
-                ThrowsSequenceAttack::Melee { .. } if slot.kind != ThrowsAttackKind::Iterative => {
-                    return Err("Rapid Shot and feat-extra slots require shuriken".into())
-                }
-                ThrowsSequenceAttack::Shuriken { attack, precision } => {
-                    if slot.kind == ThrowsAttackKind::Iterative && precision.is_some() {
-                        return Err("Ordinary iterative attacks in this feat sequence do not gain Sudden Strike".into());
-                    }
-                    if slot.kind != ThrowsAttackKind::Iterative {
-                        let facts=precision.as_ref().ok_or("Record actual ranged Sudden Strike vulnerability and full d6 results for each Rapid Shot/feat-extra target")?;
-                        if facts.target != attack.strike.target {
-                            return Err(
-                                "Precision facts must describe this actual shuriken target".into(),
-                            );
-                        }
-                    }
-                    if (slot.kind == ThrowsAttackKind::FlurryOfThrows
-                        || request.rapid_shot_distinct && slot.kind == ThrowsAttackKind::RapidShot)
-                        && !distinct.insert(attack.strike.target.clone())
-                    {
-                        return Err("Extra shuriken targets must be distinct under the selected Rapid Shot scope ruling".into());
-                    }
-                }
-                _ => {}
-            }
-        }
+        validate_flurry_of_throws_slots(&slots, request)?;
+
         let mut working = d.clone();
-        crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
+        crate::reactive_actions::spend_full_round_action(&mut working.class_play).engine()?;
         working
             .class_play
             .martial_stealth
@@ -244,21 +286,25 @@ impl Engine {
                 penalty,
                 source: request.source.clone(),
             });
-        let mut facts=vec![format!("Flurry of Throws {}: full-round action spent; all attacks in this own-turn interval take -{penalty}, including Rapid Shot. Source: {}",request.sequence,request.source)];
+        let mut facts = vec![format!(
+            "Flurry of Throws {}: full-round action spent; all attacks in this own-turn interval take -{penalty}, including Rapid Shot. Source: {}",
+            request.sequence, request.source
+        )];
         let mut any_hit = false;
         for (index, (slot, attack)) in slots.iter().zip(&request.attacks).enumerate() {
             if let Some(step) = request.steps.get(&index) {
-                let result = self.five_foot_step(&working, step)?;
+                let result = self.five_foot_step(&working, step).engine()?;
                 working.class_play = result.state;
                 facts.extend(result.facts);
             }
             if matches!(attack, ThrowsSequenceAttack::Forfeit) {
-                facts.push(format!("Flurry of Throws slot {index} ({:?}) forfeited: no attack roll, projectile, precision packet or hit rider; full-round expenditure and round penalty remain.",slot.kind));
+                facts.push(format!(
+                    "Flurry of Throws slot {index} ({:?}) forfeited: no attack roll, projectile, precision packet or hit rider; full-round expenditure and round penalty remain.",
+                    slot.kind
+                ));
                 continue;
             }
             self.native_throws_progression(&working)?;
-            // The common attack-condition query already applies the round's
-            // shared penalty; only the iterative difference is passed here.
             let iterative = bab - slot.base_attack - penalty;
             match attack {
                 ThrowsSequenceAttack::Forfeit => {}
@@ -266,9 +312,13 @@ impl Engine {
                     let mut attack = attack.clone();
                     attack.terms.sudden_strike_cost = 0;
                     if slot.kind != ThrowsAttackKind::Iterative {
-                        let precision = precision.as_ref().ok_or("Missing extra target facts")?;
+                        let precision = precision
+                            .as_ref()
+                            .or_missing("Missing extra target facts")?;
                         if crate::ninja::ranged_sudden_strike_damage(&working, precision)? <= 0 {
-                            return Err("The next extra shuriken target no longer qualifies for ranged Sudden Strike".into());
+                            return Err(EngineError::rule_failure(
+                                "The next extra shuriken target no longer qualifies for ranged Sudden Strike",
+                            ));
                         }
                         if slot.kind == ThrowsAttackKind::FlurryOfThrows
                             || request.rapid_shot_precision
@@ -278,31 +328,36 @@ impl Engine {
                             attack.terms.sudden_strike_cost = request.sacrificed;
                         }
                     }
-                    let result = self.throw_shuriken_in_routine(&working, &attack, iterative)?;
+                    let result =
+                        self.throw_shuriken_in_routine_checked(&working, &attack, iterative)?;
                     working.class_play = result.state;
                     any_hit |= result.success;
                     facts.extend(result.facts);
                 }
                 ThrowsSequenceAttack::Melee { setup, strike } => {
-                    let setup = self.validated_melee_weapon_setup(&working, setup.clone())?;
+                    let setup = self
+                        .validated_melee_weapon_setup(&working, setup.clone())
+                        .engine()?;
                     let item = self
                         .pack()
                         .equipment
                         .get(&setup.equipment)
-                        .ok_or("Unknown ordinary iterative weapon")?;
-                    let (state, hit, events) = self.weapon_hit_with_delivery(
-                        &working,
-                        &crate::combat::WeaponDeliveryContext {
-                            strike,
-                            iterative,
-                            flurry_attack: false,
-                            setup: &setup,
-                            eq: item,
-                            manufactured_off_hand: false,
-                            natural: None,
-                            ranged: None,
-                        },
-                    )?;
+                        .or_input("Unknown ordinary iterative weapon")?;
+                    let (state, hit, events) = self
+                        .weapon_hit_with_delivery(
+                            &working,
+                            &crate::combat::WeaponDeliveryContext {
+                                strike,
+                                iterative,
+                                flurry_attack: false,
+                                setup: &setup,
+                                eq: item,
+                                manufactured_off_hand: false,
+                                natural: None,
+                                ranged: None,
+                            },
+                        )
+                        .engine()?;
                     working.class_play = state;
                     any_hit |= hit;
                     facts.extend(events);
@@ -310,35 +365,37 @@ impl Engine {
             }
         }
         if let Some(step) = request.steps.get(&slots.len()) {
-            let result = self.five_foot_step(&working, step)?;
+            let result = self.five_foot_step(&working, step).engine()?;
             working.class_play = result.state;
             facts.extend(result.facts);
         }
-        crate::feature_resolution::finish(working.class_play, any_hit, facts)
+        finish_play(working.class_play, any_hit, facts)
     }
+
     pub fn throw_shuriken(
         &self,
         d: &CharacterDraft,
         attack: &pcgen_core::ambush::ShurikenAttack,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if attack.terms.sudden_strike_cost != 0 {
-            return Err(
-                "A single ordinary throw cannot invent a Flurry of Throws dice payment".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "A single ordinary throw cannot invent a Flurry of Throws dice payment",
+            ));
         }
-        crate::native_charge::require_attack_action(d)?;
+        crate::native_charge::require_attack_action(d).engine()?;
         let mut working = d.clone();
-        crate::reactive_actions::spend_standard_action(&mut working.class_play)?;
-        self.throw_shuriken_in_routine(&working, attack, 0)
+        crate::reactive_actions::spend_standard_action(&mut working.class_play).engine()?;
+        self.throw_shuriken_in_routine_checked(&working, attack, 0)
     }
-    pub(crate) fn throw_shuriken_in_routine(
+
+    fn throw_shuriken_in_routine_checked(
         &self,
         d: &CharacterDraft,
         attack: &pcgen_core::ambush::ShurikenAttack,
         iterative: i32,
-    ) -> Result<PlayResult, String> {
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
+    ) -> EngineResult<PlayResult> {
+        crate::monk_actions::require_action_available(d).engine()?;
+        crate::combat::require_attention(d).engine()?;
         crate::painful_strike::require_lacerate_free_hand(&d.class_play)?;
         crate::monk_actions::require_same_plane(&d.class_play, "self", &attack.strike.target)?;
         let stock = d
@@ -346,19 +403,14 @@ impl Engine {
             .martial_stealth
             .shuriken_stocks
             .get(&attack.stock)
-            .ok_or("Register actual shuriken quantity first")?;
+            .or_missing("Register actual shuriken quantity first")?;
         let item = self
             .pack()
             .equipment
             .get(&attack.setup.equipment)
-            .ok_or("Choose the stock's actual shuriken definition")?;
+            .or_input("Choose the stock's actual shuriken definition")?;
         let snapshot = self.evaluate(d);
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register the thrower")?;
+        let actor = registered_actor(&d.class_play, "self", "Register the thrower")?;
         if !snapshot.is_available()
             || !item.name.eq_ignore_ascii_case("Shuriken")
             || stock.equipment != item.id
@@ -383,76 +435,64 @@ impl Engine {
             || attack.terms.range_increment != 10
             || attack.terms.maximum_increments != 5
             || !attack.opportunities_resolved
-            || attack.event.trim().is_empty()
-            || attack.event.len() > 200
-            || attack.source.trim().is_empty()
-            || attack.source.len() > 4000
+            || validate_source_text(&attack.event, 200, "invalid event").is_err()
+            || validate_source_text(&attack.source, 4000, "invalid source").is_err()
             || d.class_play
                 .martial_stealth
                 .shuriken_stocks
                 .values()
                 .any(|stock| stock.uses.iter().any(|event| event.event == attack.event))
         {
-            return Err("Require a capable thrower, accessible sourced shuriken stock, unique actual event, one-handed legal setup, ten-foot/five-increment range and resolved throwing opportunities".into());
+            return Err(EngineError::rule_failure(
+                "Require a capable thrower, accessible sourced shuriken stock, unique actual event, one-handed legal setup, ten-foot/five-increment range and resolved throwing opportunities",
+            ));
         }
-        if d.class_play.combat.tactics.rogue_sneak_attack.is_some()
-            || d.class_play.combat.tactics.skirmish_strike.is_some()
-            || d.class_play
-                .martial_stealth
-                .pending_quivering_palm
-                .is_some()
-            || d.class_play.combat.tactics.pending_charge_attack.is_some()
-            || d.class_play
-                .martial_stealth
-                .eldritch_erosion_attack
-                .is_some()
-            || d.class_play.martial_stealth.hinder_attack.is_some()
-            || d.class_play
-                .martial_stealth
-                .dazzling_strike_attack
-                .is_some()
-            || d.class_play.martial_stealth.ring_the_ear_attack.is_some()
-            || d.class_play.martial_stealth.painful_strike_attack.is_some()
-            || d.class_play.martial_stealth.weaken_heart_attack.is_some()
-            || d.class_play.martial_stealth.lacerate_attack.is_some()
-            || d.class_play.martial_stealth.burning_link_attack.is_some()
-            || d.class_play.combat.tactics.steal_spell_attack.is_some()
-            || d.class_play.combat.tactics.steal_energy_attack.is_some()
-            || d.class_play.combat.tactics.steal_sr_attack.is_some()
-            || d.class_play.combat.tactics.steal_sla_attack.is_some()
-            || d.class_play.combat.tactics.steal_effect_attack.is_some()
-            || d.class_play.martial_stealth.hamper_magic_attack.is_some()
-            || d.class_play
-                .combat
-                .tactics
-                .weapon_poisons
-                .contains_key(&item.id)
-            || d.class_play
-                .combat
-                .tactics
-                .next_weapon_finesse
-                .contains_key(&item.id)
-            || d.class_play
+        let cp = &d.class_play;
+        if cp.combat.tactics.rogue_sneak_attack.is_some()
+            || cp.combat.tactics.skirmish_strike.is_some()
+            || cp.martial_stealth.pending_quivering_palm.is_some()
+            || cp.combat.tactics.pending_charge_attack.is_some()
+            || cp.martial_stealth.eldritch_erosion_attack.is_some()
+            || cp.martial_stealth.hinder_attack.is_some()
+            || cp.martial_stealth.dazzling_strike_attack.is_some()
+            || cp.martial_stealth.ring_the_ear_attack.is_some()
+            || cp.martial_stealth.painful_strike_attack.is_some()
+            || cp.martial_stealth.weaken_heart_attack.is_some()
+            || cp.martial_stealth.lacerate_attack.is_some()
+            || cp.martial_stealth.burning_link_attack.is_some()
+            || cp.combat.tactics.steal_spell_attack.is_some()
+            || cp.combat.tactics.steal_energy_attack.is_some()
+            || cp.combat.tactics.steal_sr_attack.is_some()
+            || cp.combat.tactics.steal_sla_attack.is_some()
+            || cp.combat.tactics.steal_effect_attack.is_some()
+            || cp.martial_stealth.hamper_magic_attack.is_some()
+            || cp.combat.tactics.weapon_poisons.contains_key(&item.id)
+            || cp.combat.tactics.next_weapon_finesse.contains_key(&item.id)
+            || cp
                 .combat
                 .tactics
                 .weapon_finesse_sequences
                 .contains_key(&item.id)
         {
-            return Err("This ranged weapon path supports ordinary and native Sudden Strike delivery; queued melee riders, other precision pools, poison and finesse need their own ranged integration before this attack".into());
+            return Err(EngineError::rule_failure(
+                "This ranged weapon path supports ordinary and native Sudden Strike delivery; queued melee riders, other precision pools, poison and finesse need their own ranged integration before this attack",
+            ));
         }
-        let (mut state, hit, mut facts) = self.weapon_hit_with_delivery(
-            d,
-            &crate::combat::WeaponDeliveryContext {
-                strike: &attack.strike,
-                iterative,
-                flurry_attack: false,
-                setup: &attack.setup,
-                eq: item,
-                manufactured_off_hand: false,
-                natural: None,
-                ranged: Some(&attack.terms),
-            },
-        )?;
+        let (mut state, hit, mut facts) = self
+            .weapon_hit_with_delivery(
+                d,
+                &crate::combat::WeaponDeliveryContext {
+                    strike: &attack.strike,
+                    iterative,
+                    flurry_attack: false,
+                    setup: &attack.setup,
+                    eq: item,
+                    manufactured_off_hand: false,
+                    natural: None,
+                    ranged: Some(&attack.terms),
+                },
+            )
+            .engine()?;
         let event = pcgen_core::ambush::ShurikenUse {
             event: attack.event.clone(),
             target: attack.strike.target.clone(),
@@ -467,12 +507,17 @@ impl Engine {
             .martial_stealth
             .shuriken_stocks
             .get_mut(&attack.stock)
-            .ok_or("Shuriken stock unavailable")?
-            .record_throw(event)?;
+            .or_missing("Shuriken stock unavailable")?
+            .record_throw(event)
+            .engine()?;
         crate::combat::note_confusion_attack(d, &mut state, "self", &attack.strike.target);
-        facts.push(format!("Native shuriken attack {} consumed exactly one projectile from {}; weapon damage and qualified Sudden Strike share physical DR. No spell is delivered.",attack.event,attack.stock));
-        crate::feature_resolution::finish(state, hit, facts)
+        facts.push(format!(
+            "Native shuriken attack {} consumed exactly one projectile from {}; weapon damage and qualified Sudden Strike share physical DR. No spell is delivered.",
+            attack.event, attack.stock
+        ));
+        finish_play(state, hit, facts)
     }
+
     pub fn register_shuriken_stock(
         &self,
         d: &CharacterDraft,
@@ -480,29 +525,29 @@ impl Engine {
         equipment: &str,
         quantity: u32,
         source: &str,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let item = self
             .pack()
             .equipment
             .get(equipment)
-            .ok_or("Choose the actual shuriken equipment definition")?;
+            .or_input("Choose the actual shuriken equipment definition")?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available()
             || !item.name.eq_ignore_ascii_case("Shuriken")
             || !snapshot.equipment.iter().any(|owned| owned.id == item.id)
             || crate::druid_actions::equipment_is_melded(d, equipment)
-            || id.trim().is_empty()
-            || id.len() > 200
+            || validate_source_text(id, 200, "invalid id").is_err()
             || quantity == 0
             || quantity > 1000000
-            || source.trim().is_empty()
-            || source.len() > 4000
+            || validate_source_text(source, 4000, "invalid source").is_err()
             || d.class_play
                 .martial_stealth
                 .shuriken_stocks
                 .contains_key(id)
         {
-            return Err("Register a unique bounded stock of actual owned accessible shuriken with a sourced quantity; registration cannot overwrite spent stock".into());
+            return Err(EngineError::invalid_input(
+                "Register a unique bounded stock of actual owned accessible shuriken with a sourced quantity; registration cannot overwrite spent stock",
+            ));
         }
         let mut state = d.class_play.clone();
         state.martial_stealth.shuriken_stocks.insert(
@@ -514,8 +559,15 @@ impl Engine {
                 uses: Vec::new(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Registered shuriken stock {id}: {quantity} actual projectiles. Equipment selection alone supplies no inferred quantity; no attack or purchase executed.")])
+        finish_play(
+            state,
+            true,
+            vec![format!(
+                "Registered shuriken stock {id}: {quantity} actual projectiles. Equipment selection alone supplies no inferred quantity; no attack or purchase executed."
+            )],
+        )
     }
+
     pub fn plan_flurry_of_throws_with_stock(
         &self,
         d: &CharacterDraft,
@@ -524,14 +576,14 @@ impl Engine {
         reading: pcgen_core::ambush::ThrowsPenaltyReading,
         targets: &[pcgen_core::tactics::NinjaSuddenStrike],
         source: &str,
-    ) -> Result<pcgen_core::ambush::ThrowsAttackPlan, String> {
+    ) -> EngineResult<pcgen_core::ambush::ThrowsAttackPlan> {
         let plan = self.plan_flurry_of_throws(d, sacrificed, reading, targets, source)?;
         let ammunition = d
             .class_play
             .martial_stealth
             .shuriken_stocks
             .get(stock)
-            .ok_or("Register sourced shuriken quantity before planning ammunition use")?;
+            .or_missing("Register sourced shuriken quantity before planning ammunition use")?;
         let snapshot = self.evaluate(d);
         if !snapshot
             .equipment
@@ -540,10 +592,13 @@ impl Engine {
             || crate::druid_actions::equipment_is_melded(d, &ammunition.equipment)
             || ammunition.available < (1 + sacrificed)
         {
-            return Err("Rapid Shot and the extra feat attacks require accessible shuriken stock; ordinary iterative attacks need their own ammunition if also thrown".into());
+            return Err(EngineError::rule_failure(
+                "Rapid Shot and the extra feat attacks require accessible shuriken stock; ordinary iterative attacks need their own ammunition if also thrown",
+            ));
         }
         Ok(plan)
     }
+
     /// Bridge an externally resolved throw into quantity tracking. This does
     /// not simulate an attack, spend its action again or replay its HP damage.
     pub fn record_external_shuriken_throw(
@@ -552,7 +607,7 @@ impl Engine {
         stock: &str,
         event: pcgen_core::ambush::ShurikenUse,
         attack_and_action_resolved: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !attack_and_action_resolved
             || event.seconds != d.class_play.scene.encounter.seconds
             || event.target == "self"
@@ -563,7 +618,9 @@ impl Engine {
                 .values()
                 .any(|stock| stock.uses.iter().any(|old| old.event == event.event))
         {
-            return Err("Record a unique actual externally resolved throw in the current scene, including its attack, action cost and consequences; this operation grants none of them".into());
+            return Err(EngineError::rule_failure(
+                "Record a unique actual externally resolved throw in the current scene, including its attack, action cost and consequences; this operation grants none of them",
+            ));
         }
         if d.class_play.combat.samurai_kiai_bonus.is_some()
             || d.class_play.combat.tactics.next_lucky_attack.is_some()
@@ -571,14 +628,16 @@ impl Engine {
             || d.class_play.combat.tactics.rogue_sneak_attack.is_some()
             || d.class_play.combat.tactics.skirmish_strike.is_some()
         {
-            return Err("Resolve or clear pending native next-attack declarations before importing an externally resolved throw; quantity recording cannot decide their effects".into());
+            return Err(EngineError::rule_failure(
+                "Resolve or clear pending native next-attack declarations before importing an externally resolved throw; quantity recording cannot decide their effects",
+            ));
         }
         let ammunition = d
             .class_play
             .martial_stealth
             .shuriken_stocks
             .get(stock)
-            .ok_or("Register shuriken stock first")?;
+            .or_missing("Register shuriken stock first")?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available()
             || !snapshot
@@ -587,9 +646,9 @@ impl Engine {
                 .any(|item| item.id == ammunition.equipment)
             || crate::druid_actions::equipment_is_melded(d, &ammunition.equipment)
         {
-            return Err(
-                "The recorded stock must still refer to actual accessible owned equipment".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "The recorded stock must still refer to actual accessible owned equipment",
+            ));
         }
         let target = event.target.clone();
         let identity = event.event.clone();
@@ -598,14 +657,18 @@ impl Engine {
             .martial_stealth
             .shuriken_stocks
             .get_mut(stock)
-            .ok_or("Shuriken stock unavailable")?
-            .record_throw(event)?;
+            .or_missing("Shuriken stock unavailable")?
+            .record_throw(event)
+            .engine()?;
         crate::object_sunder::note_attack_roll(&mut state);
         crate::combat::note_confusion_attack(d, &mut state, "self", &target);
-        let mut facts=vec![format!("External throw {identity} recorded once in stock {stock}; one projectile spent. Attack/action/damage remain the supplied external event and are not replayed.")];
+        let mut facts = vec![format!(
+            "External throw {identity} recorded once in stock {stock}; one projectile spent. Attack/action/damage remain the supplied external event and are not replayed."
+        )];
         crate::warlock_skill_invocations::break_walk_unseen(&mut state, &mut facts);
-        crate::feature_resolution::finish(state, true, facts)
+        finish_play(state, true, facts)
     }
+
     pub fn recover_shuriken_miss(
         &self,
         d: &CharacterDraft,
@@ -614,36 +677,41 @@ impl Engine {
         reachable: bool,
         opportunities_resolved: bool,
         source: &str,
-    ) -> Result<PlayResult, String> {
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        crate::native_charge::require_ordinary_action(d)?;
+    ) -> EngineResult<PlayResult> {
+        crate::monk_actions::require_action_available(d).engine()?;
+        crate::combat::require_attention(d).engine()?;
+        crate::native_charge::require_ordinary_action(d).engine()?;
         crate::painful_strike::require_lacerate_free_hand(&d.class_play)?;
         if !reachable || !opportunities_resolved {
-            return Err("Reach the surviving projectile and resolve retrieval's actual opportunity attacks before picking it up".into());
+            return Err(EngineError::rule_failure(
+                "Reach the surviving projectile and resolve retrieval's actual opportunity attacks before picking it up",
+            ));
         }
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register the retrieving character")?;
+        let actor = registered_actor(&d.class_play, "self", "Register the retrieving character")?;
         if actor.dead || actor.unconscious {
-            return Err(
-                "A living conscious character is required to retrieve the projectile".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "A living conscious character is required to retrieve the projectile",
+            ));
         }
         let mut state = d.class_play.clone();
         state
             .martial_stealth
             .shuriken_stocks
             .get_mut(stock)
-            .ok_or("No such shuriken stock")?
-            .recover_miss(event, source)?;
-        crate::reactive_actions::spend_move_action(&mut state)?;
-        crate::feature_resolution::finish(state,true,vec![format!("Surviving missed shuriken {event} returned once to stock {stock}; one move action spent. Movement and opportunity attacks were resolved separately.")])
+            .or_missing("No such shuriken stock")?
+            .recover_miss(event, source)
+            .engine()?;
+        crate::reactive_actions::spend_move_action(&mut state).engine()?;
+        finish_play(
+            state,
+            true,
+            vec![format!(
+                "Surviving missed shuriken {event} returned once to stock {stock}; one move action spent. Movement and opportunity attacks were resolved separately."
+            )],
+        )
     }
-    fn native_throws_progression(&self, d: &CharacterDraft) -> Result<(i32, u32), String> {
+
+    fn native_throws_progression(&self, d: &CharacterDraft) -> EngineResult<(i32, u32)> {
         let snapshot = self.evaluate(d);
         let level = d.level_in_class("Ninja");
         if !snapshot.is_available()
@@ -666,18 +734,15 @@ impl Engine {
                 "Flurry of Throws (Dragon 344)",
             ]
             .iter()
-            .all(|name| {
-                self.pack().entities.iter().any(|entity| {
-                    entity.category == pcgen_core::EntityCategory::Feat
-                        && entity.name.eq_ignore_ascii_case(name)
-                        && crate::effects::ability_matches_draft(self.pack(), d, entity)
-                })
-            })
+            .all(|name| has_pack_feat(self, d, name))
         {
-            return Err("Flurry of Throws requires actual Dexterity 13, its selected feats, resolved shuriken Weapon Focus, Ninja Acrobatics and four native Sudden Strike dice".into());
+            return Err(EngineError::rule_failure(
+                "Flurry of Throws requires actual Dexterity 13, its selected feats, resolved shuriken Weapon Focus, Ninja Acrobatics and four native Sudden Strike dice",
+            ));
         }
         Ok((snapshot.base_attack_bonus, 1 + (level.min(20) - 1) / 2))
     }
+
     /// Read-only planning, not an attack or an action/resource commitment.
     pub fn plan_flurry_of_throws(
         &self,
@@ -686,20 +751,22 @@ impl Engine {
         reading: pcgen_core::ambush::ThrowsPenaltyReading,
         targets: &[pcgen_core::tactics::NinjaSuddenStrike],
         source: &str,
-    ) -> Result<pcgen_core::ambush::ThrowsAttackPlan, String> {
+    ) -> EngineResult<pcgen_core::ambush::ThrowsAttackPlan> {
         let (bab, count) = self.native_throws_progression(d)?;
-        if source.trim().is_empty() || source.len() > 4000 || targets.len() != sacrificed as usize {
-            return Err("Supply one distinct actual target per extra feat attack and a source for the selected penalty interpretation".into());
+        if validate_source_text(source, 4000, "invalid source").is_err()
+            || targets.len() != sacrificed as usize
+        {
+            return Err(EngineError::invalid_input(
+                "Supply one distinct actual target per extra feat attack and a source for the selected penalty interpretation",
+            ));
         }
-        let slots = pcgen_core::ambush::flurry_of_throws_schedule(bab, count, sacrificed, reading)?;
-        let origin = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register the actual thrower")?;
+        let slots = pcgen_core::ambush::flurry_of_throws_schedule(bab, count, sacrificed, reading)
+            .engine()?;
+        let origin = registered_actor(&d.class_play, "self", "Register the actual thrower")?;
         if origin.dead || origin.unconscious {
-            return Err("The thrower must be alive and conscious".into());
+            return Err(EngineError::rule_failure(
+                "The thrower must be alive and conscious",
+            ));
         }
         let mut seen = std::collections::BTreeSet::new();
         let mut precision_packets = Vec::with_capacity(targets.len());
@@ -707,13 +774,14 @@ impl Engine {
             if !seen.insert(facts.target.clone())
                 || crate::ninja::ranged_sudden_strike_damage(d, facts)? <= 0
             {
-                return Err("Extra Flurry of Throws attacks require distinct targets qualified for actual ranged Sudden Strike within thirty feet; melee feint alone does not qualify".into());
+                return Err(EngineError::rule_failure(
+                    "Extra Flurry of Throws attacks require distinct targets qualified for actual ranged Sudden Strike within thirty feet; melee feint alone does not qualify",
+                ));
             }
-            precision_packets.push(pcgen_core::ambush::throws_precision_packet(
-                &facts.target,
-                &facts.dice,
-                sacrificed,
-            )?);
+            precision_packets.push(
+                pcgen_core::ambush::throws_precision_packet(&facts.target, &facts.dice, sacrificed)
+                    .engine()?,
+            );
         }
         Ok(pcgen_core::ambush::ThrowsAttackPlan {
             slots,
@@ -724,6 +792,7 @@ impl Engine {
             source: source.trim().into(),
         })
     }
+
     /// Recompute one planned extra attack against its current scene. Never
     /// trust a serialized plan's cached precision amount or prior eligibility.
     pub fn recheck_flurry_of_throws_packet(
@@ -731,14 +800,15 @@ impl Engine {
         d: &CharacterDraft,
         plan: &pcgen_core::ambush::ThrowsAttackPlan,
         index: usize,
-    ) -> Result<pcgen_core::ambush::ThrowsPrecisionPacket, String> {
+    ) -> EngineResult<pcgen_core::ambush::ThrowsPrecisionPacket> {
         let (bab, count) = self.native_throws_progression(d)?;
         let expected = pcgen_core::ambush::flurry_of_throws_schedule(
             bab,
             count,
             plan.sacrificed,
             plan.penalty_reading,
-        )?;
+        )
+        .engine()?;
         let distinct = plan
             .extra_targets
             .iter()
@@ -747,69 +817,87 @@ impl Engine {
         if plan.slots != expected
             || plan.extra_targets.len() != plan.sacrificed as usize
             || distinct.len() != plan.extra_targets.len()
-            || plan.source.trim().is_empty()
-            || plan.source.len() > 4000
+            || validate_source_text(&plan.source, 4000, "invalid source").is_err()
         {
-            return Err("Renew the sourced Flurry of Throws plan after progression changes; duplicate targets or altered attack slots do not authorize an attack".into());
+            return Err(EngineError::rule_failure(
+                "Renew the sourced Flurry of Throws plan after progression changes; duplicate targets or altered attack slots do not authorize an attack",
+            ));
         }
         let target = plan
             .extra_targets
             .get(index)
-            .ok_or("No extra attack at this plan index")?;
+            .or_input("No extra attack at this plan index")?;
         if crate::ninja::ranged_sudden_strike_damage(d, target)? <= 0 {
-            return Err(
-                "This extra target no longer qualifies for actual ranged Sudden Strike".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "This extra target no longer qualifies for actual ranged Sudden Strike",
+            ));
         }
         pcgen_core::ambush::throws_precision_packet(&target.target, &target.dice, plan.sacrificed)
+            .engine()
     }
+
     pub fn burning_link_available(&self, d: &CharacterDraft) -> bool {
-        crate::ambush::native_precision_dice(d) >= 3
+        native_precision_dice(d) >= 3
             && d.skills.iter().any(|(name, ranks)| {
                 name.eq_ignore_ascii_case("Knowledge (arcana)") && *ranks >= 1.0
             })
             && d.skills.iter().any(|(name, ranks)| {
                 name.eq_ignore_ascii_case("Knowledge (nature)") && *ranks >= 1.0
             })
-            && self.pack().entities.iter().any(|entity| {
-                entity.category == pcgen_core::EntityCategory::Feat
-                    && entity.id.source == "dragon344_spellthief"
-                    && entity.id.key == "burning_link_(dragon_344)"
-                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
-            })
+            && has_dragon344_feat(self, d, "burning_link_(dragon_344)")
     }
+
     pub fn queue_burning_link(
         &self,
         d: &CharacterDraft,
         attack: pcgen_core::ambush::BurningLinkAttack,
         before_roll: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !self.burning_link_available(d)
             || !before_roll
             || d.class_play.martial_stealth.burning_link_attack.is_some()
             || attack.target == "self"
             || attack.declared != d.class_play.scene.encounter.seconds
-            || attack.source.trim().is_empty()
-            || attack.source.len() > 4000
+            || validate_source_text(&attack.source, 4000, "invalid source").is_err()
             || attack
                 .massive_roll
-                .is_some_and(|die| !(1..=20).contains(&die))
+                .is_some_and(|die| validate_d20(die, "invalid d20").is_err())
         {
-            return Err("Acquire Burning Link and declare one sourced original target, directed connection and qualified precision pool before the attack roll".into());
+            return Err(EngineError::rule_failure(
+                "Acquire Burning Link and declare one sourced original target, directed connection and qualified precision pool before the attack roll",
+            ));
         }
         let recipient = self.burning_link_recipient(d, &attack.connection, &attack.target)?;
         if !d.class_play.scene.health.contains_key(&recipient) {
-            return Err("Register linked-recipient actual HP before transferring damage".into());
+            return Err(EngineError::missing_evidence(
+                "Register linked-recipient actual HP before transferring damage",
+            ));
         }
         let mut state = d.class_play.clone();
         state.martial_stealth.burning_link_attack = Some(attack);
-        crate::feature_resolution::finish(state,true,vec!["Burning Link declared for the next native melee attempt; miss or another target consumes it. Only the selected pool's remaining precision damage transfers after its separate two-die payment.".into()])
+        finish_play(
+            state,
+            true,
+            vec![
+                "Burning Link declared for the next native melee attempt; miss or another target consumes it. Only the selected pool's remaining precision damage transfers after its separate two-die payment."
+                    .into(),
+            ],
+        )
     }
-    pub fn clear_burning_link(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
+
+    pub fn clear_burning_link(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         state.martial_stealth.burning_link_attack = None;
-        crate::feature_resolution::finish(state,true,vec!["Unused Burning Link declaration cleared; connection and past damage records retained.".into()])
+        finish_play(
+            state,
+            true,
+            vec![
+                "Unused Burning Link declaration cleared; connection and past damage records retained."
+                    .into(),
+            ],
+        )
     }
+
     pub(crate) fn burning_link_packet(
         &self,
         d: &CharacterDraft,
@@ -817,27 +905,38 @@ impl Engine {
         target: &str,
         dice: &[u32],
         qualified: i64,
-    ) -> Result<Option<(String, [u32; 2], i64)>, String> {
+    ) -> EngineResult<Option<(String, [u32; 2], i64)>> {
         if attack.target != target || qualified <= 0 {
             return Ok(None);
         }
-        if !self.burning_link_available(d) || dice.len() < 3 {
-            return Err("Burning Link requires its current feat prerequisites, two distinct remaining dice and a retained precision die".into());
+        if !self.burning_link_available(d) {
+            return Err(EngineError::rule_failure(
+                "Burning Link requires its current feat prerequisites, two distinct remaining dice and a retained precision die",
+            ));
         }
+        let payment = AmbushDiceCost::standard_ambush(2)?.pay_from_remaining(
+            dice,
+            "Burning Link requires its current feat prerequisites, two distinct remaining dice and a retained precision die",
+        )?;
         let recipient = self.burning_link_recipient(d, &attack.connection, target)?;
         let remaining = qualified
-            .checked_sub(i64::from(dice[0]) + i64::from(dice[1]))
+            .checked_sub(payment.forgone_damage)
             .filter(|amount| *amount > 0)
-            .ok_or("No actual precision damage remains to transfer")?;
-        Ok(Some((recipient, [dice[0], dice[1]], remaining)))
+            .or_rule("No actual precision damage remains to transfer")?;
+        Ok(Some((
+            recipient,
+            [payment.forgone_dice[0], payment.forgone_dice[1]],
+            remaining,
+        )))
     }
+
     pub(crate) fn apply_burning_link_packet(
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
         packet: BurningLinkPacket<'_>,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let BurningLinkPacket {
             attack,
             recipient,
@@ -846,7 +945,7 @@ impl Engine {
             traits,
             nonlethal,
         } = packet;
-        let rules = self.encounter_physical_reductions(d, recipient)?;
+        let rules = self.encounter_physical_reductions(d, recipient).engine()?;
         let mut amount = crate::combat::physical_after_dr(&rules, traits, precision, facts);
         if nonlethal
             && crate::combat::immune(
@@ -859,13 +958,16 @@ impl Engine {
         }
         if amount > 0 {
             if nonlethal {
+                let nonlethal_amt = u32::try_from(amount)
+                    .map_err(|_| EngineError::overflow("Transferred nonlethal damage overflow"))?;
                 crate::encounter_health::apply_nonlethal_damage(
                     state,
                     recipient,
-                    u32::try_from(amount).map_err(|_| "Transferred nonlethal damage overflow")?,
+                    nonlethal_amt,
                     "Burning Link",
                     facts,
-                )?;
+                )
+                .engine()?;
             } else {
                 let mut context = d.clone();
                 context.class_play = state.clone();
@@ -885,7 +987,8 @@ impl Engine {
                         fort,
                     },
                     facts,
-                )?;
+                )
+                .engine()?;
             }
         }
         state
@@ -900,14 +1003,17 @@ impl Engine {
                 applied_damage: amount,
                 nonlethal,
             });
-        facts.push(format!("Burning Link redirects only {precision} remaining precision damage to {recipient}, applying {amount} after its own DR/immunity; paid dice {dice:?}. No weapon base, Strength, poison or mantle energy packet is duplicated."));
+        facts.push(format!(
+            "Burning Link redirects only {precision} remaining precision damage to {recipient}, applying {amount} after its own DR/immunity; paid dice {dice:?}. No weapon base, Strength, poison or mantle energy packet is duplicated."
+        ));
         Ok(())
     }
+
     pub fn record_burning_link_connection(
         &self,
         d: &CharacterDraft,
         req: BurningLinkConnectionRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let BurningLinkConnectionRequest {
             id,
             master,
@@ -918,22 +1024,20 @@ impl Engine {
             evidence,
             actual_class_grant,
         } = req;
-        let owner = d
-            .class_play
-            .scene
-            .actors
-            .get(master)
-            .ok_or("Register the actual class-link master")?;
-        let linked = d
-            .class_play
-            .scene
-            .actors
-            .get(recipient)
-            .ok_or("Register the actual class-linked recipient")?;
+        let owner = registered_actor(
+            &d.class_play,
+            master,
+            "Register the actual class-link master",
+        )?;
+        let linked = registered_actor(
+            &d.class_play,
+            recipient,
+            "Register the actual class-linked recipient",
+        )?;
         if master == "self" && d.level_in_class(class_id) != class_level {
-            return Err(
-                "Self's class connection level must match actual native class levels".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Self's class connection level must match actual native class levels",
+            ));
         }
         if master == "self"
             && class_id.eq_ignore_ascii_case("Hexblade")
@@ -946,7 +1050,9 @@ impl Engine {
                         && (binding.retired || binding.death_pending.is_some())
                 })
         {
-            return Err("Resolve the native familiar's recorded death/loss and actual restored service before recording a renewed Hexblade connection".into());
+            return Err(EngineError::rule_failure(
+                "Resolve the native familiar's recorded death/loss and actual restored service before recording a renewed Hexblade connection",
+            ));
         }
         if d.class_play
             .companions
@@ -959,36 +1065,34 @@ impl Engine {
                 .get(recipient)
                 .is_some_and(|binding| binding.master != master)
         {
-            return Err(
-                "The proposed class-link master contradicts the recipient's native familiar owner"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "The proposed class-link master contradicts the recipient's native familiar owner",
+            ));
         }
         if !actual_class_grant
             || master == recipient
             || owner.dead
             || linked.dead
-            || id.trim().is_empty()
-            || id.len() > 200
-            || class_id.trim().is_empty()
-            || class_id.len() > 200
+            || validate_source_text(id, 200, "invalid id").is_err()
+            || validate_source_text(class_id, 200, "invalid class_id").is_err()
             || class_level == 0
             || class_level > 1000
-            || evidence.trim().is_empty()
-            || evidence.len() > 4000
+            || validate_source_text(evidence, 4000, "invalid evidence").is_err()
             || d.class_play
                 .martial_stealth
                 .burning_link_connections
                 .iter()
                 .any(|link| {
                     link.id == id
-                        || link.master == master
+                        || (link.master == master
                             && link.recipient == recipient
                             && link.class_id.eq_ignore_ascii_case(class_id.trim())
-                            && link.ended.is_none()
+                            && link.ended.is_none())
                 })
         {
-            return Err("Record one unique actual directed class-level connection granting the recipient HD, HP or abilities, with original source evidence; an ally or companion name alone is insufficient".into());
+            return Err(EngineError::rule_failure(
+                "Record one unique actual directed class-level connection granting the recipient HD, HP or abilities, with original source evidence; an ally or companion name alone is insufficient",
+            ));
         }
         let mut state = d.class_play.clone();
         let native_familiar_level = state
@@ -1061,17 +1165,26 @@ impl Engine {
                 source: evidence.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Burning Link connection {id}: {master} -> {recipient}, {class_id} {class_level}, benefit {benefit:?}. This records actual grant evidence, not an attack, damage, summon or new companion. Source: {evidence}")])
+        finish_play(
+            state,
+            true,
+            vec![format!(
+                "Burning Link connection {id}: {master} -> {recipient}, {class_id} {class_level}, benefit {benefit:?}. This records actual grant evidence, not an attack, damage, summon or new companion. Source: {evidence}"
+            )],
+        )
     }
+
     pub fn end_burning_link_connection(
         &self,
         d: &CharacterDraft,
         id: &str,
         evidence: &str,
-    ) -> Result<PlayResult, String> {
-        if evidence.trim().is_empty() || evidence.len() > 4000 {
-            return Err("Record the actual class connection termination source".into());
-        }
+    ) -> EngineResult<PlayResult> {
+        let trimmed = validate_source_text(
+            evidence,
+            4000,
+            "Record the actual class connection termination source",
+        )?;
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
         let link = state
@@ -1079,18 +1192,24 @@ impl Engine {
             .burning_link_connections
             .iter_mut()
             .find(|link| link.id == id && link.ended.is_none())
-            .ok_or("No active class connection with this identity")?;
+            .or_missing("No active class connection with this identity")?;
         link.ended = Some(now);
-        link.source
-            .push_str(&format!("; ended: {}", evidence.trim()));
-        crate::feature_resolution::finish(state,true,vec![format!("Class connection {id} ended without erasing its original provenance or replaying past damage.")])
+        link.source.push_str(&format!("; ended: {trimmed}"));
+        finish_play(
+            state,
+            true,
+            vec![format!(
+                "Class connection {id} ended without erasing its original provenance or replaying past damage."
+            )],
+        )
     }
+
     pub fn burning_link_recipient(
         &self,
         d: &CharacterDraft,
         id: &str,
         master: &str,
-    ) -> Result<String, String> {
+    ) -> EngineResult<String> {
         let link = d
             .class_play
             .martial_stealth
@@ -1102,19 +1221,13 @@ impl Engine {
                     && link.ended.is_none()
                     && link.started <= d.class_play.scene.encounter.seconds
             })
-            .ok_or("No current directed class connection for the attacked master")?;
-        let owner = d
-            .class_play
-            .scene
-            .actors
-            .get(master)
-            .ok_or("Class-link master missing")?;
-        let recipient = d
-            .class_play
-            .scene
-            .actors
-            .get(&link.recipient)
-            .ok_or("Class-linked recipient missing")?;
+            .or_missing("No current directed class connection for the attacked master")?;
+        let owner = registered_actor(&d.class_play, master, "Class-link master missing")?;
+        let recipient = registered_actor(
+            &d.class_play,
+            &link.recipient,
+            "Class-linked recipient missing",
+        )?;
         if master == "self"
             && link.class_id.eq_ignore_ascii_case("Hexblade")
             && d.class_play
@@ -1126,7 +1239,9 @@ impl Engine {
                         && (binding.retired || binding.death_pending.is_some())
                 })
         {
-            return Err("The actual native Hexblade familiar is retired or still awaiting death/loss reconciliation".into());
+            return Err(EngineError::rule_failure(
+                "The actual native Hexblade familiar is retired or still awaiting death/loss reconciliation",
+            ));
         }
         if let Some(species) = link.native_companion_species.as_ref() {
             if !d.animal_companion.as_ref().is_some_and(|selection| {
@@ -1136,7 +1251,9 @@ impl Engine {
                 || link.native_companion_level
                     != Some(crate::animal_companion::companion_master_level(d))
             {
-                return Err("The captured native animal companion relationship or effective master level changed; record its actual connection transition".into());
+                return Err(EngineError::rule_failure(
+                    "The captured native animal companion relationship or effective master level changed; record its actual connection transition",
+                ));
             }
         }
         if link.native_mount_source.as_ref().is_some_and(|source| {
@@ -1146,9 +1263,10 @@ impl Engine {
                 .as_ref()
                 .is_some_and(|mount| mount.actor_id == link.recipient && &mount.source == source)
         }) {
-            return Err("The captured native special mount binding changed; record its actual connection transition".into());
+            return Err(EngineError::rule_failure(
+                "The captured native special mount binding changed; record its actual connection transition",
+            ));
         }
-
         if d.class_play
             .companions
             .familiar_growth_bindings
@@ -1183,7 +1301,9 @@ impl Engine {
                     })
             })
         {
-            return Err("The captured native familiar relationship ended, changed master or changed growth source; record its actual class-link transition before damage transfer".into());
+            return Err(EngineError::rule_failure(
+                "The captured native familiar relationship ended, changed master or changed growth source; record its actual class-link transition before damage transfer",
+            ));
         }
         if owner.dead
             || recipient.dead
@@ -1191,9 +1311,11 @@ impl Engine {
             || owner.creature_type != link.master_type
             || recipient.body != link.recipient_body
             || recipient.creature_type != link.recipient_type
-            || master == "self" && d.level_in_class(&link.class_id) != link.class_level
+            || (master == "self" && d.level_in_class(&link.class_id) != link.class_level)
         {
-            return Err("Class connection no longer describes actual living actors/body/type/level; record its source transition first".into());
+            return Err(EngineError::rule_failure(
+                "Class connection no longer describes actual living actors/body/type/level; record its source transition first",
+            ));
         }
         if crate::combat::immune(
             &d.class_play,
@@ -1201,18 +1323,16 @@ impl Engine {
             pcgen_core::class_play::BodyImmunity::CriticalHits,
         ) || crate::spirit_form::incorporeal(&d.class_play, &link.recipient)
         {
-            return Err("The linked creature's precision-immune body prevents Burning Link".into());
+            return Err(EngineError::rule_failure(
+                "The linked creature's precision-immune body prevents Burning Link",
+            ));
         }
         Ok(link.recipient.clone())
     }
+
     pub fn eldritch_erosion_available(&self, d: &CharacterDraft) -> bool {
         native_precision_dice(d) >= 3
-            && self.pack().entities.iter().any(|entity| {
-                entity.category == pcgen_core::EntityCategory::Feat
-                    && entity.id.source == "dragon344_spellthief"
-                    && entity.id.key == "eldritch_erosion_(dragon_344)"
-                    && crate::effects::ability_matches_draft(self.pack(), d, entity)
-            })
+            && has_dragon344_feat(self, d, "eldritch_erosion_(dragon_344)")
     }
 
     pub fn queue_eldritch_erosion_attack(
@@ -1221,7 +1341,7 @@ impl Engine {
         target: &str,
         source: &str,
         declared_before_attack_roll: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.queue_eldritch_erosion_attack_with_pool(
             d,
             target,
@@ -1238,79 +1358,41 @@ impl Engine {
         precision: AmbushPrecisionPool,
         source: &str,
         declared_before_attack_roll: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !self.eldritch_erosion_available(d) {
-            return Err("Acquire Eldritch Erosion (Dragon 344) with a supported precision-damage prerequisite of at least +3d6".into());
+            return Err(EngineError::rule_failure(
+                "Acquire Eldritch Erosion (Dragon 344) with a supported precision-damage prerequisite of at least +3d6",
+            ));
         }
-        if !declared_before_attack_roll || source.trim().is_empty() || source.len() > 1000 {
-            return Err("Declare Dragon 344 Eldritch Erosion before making the actual attack roll and record the declaration source".into());
+        if !declared_before_attack_roll
+            || validate_source_text(source, 1000, "invalid source").is_err()
+        {
+            return Err(EngineError::invalid_input(
+                "Declare Dragon 344 Eldritch Erosion before making the actual attack roll and record the declaration source",
+            ));
         }
         if d.class_play
             .martial_stealth
             .eldritch_erosion_attack
             .is_some()
         {
-            return Err("Resolve or clear the previous Eldritch Erosion declaration".into());
+            return Err(EngineError::rule_failure(
+                "Resolve or clear the previous Eldritch Erosion declaration",
+            ));
         }
         if target == "self" {
-            return Err("Select another creature for the native ambush attack".into());
+            return Err(EngineError::invalid_input(
+                "Select another creature for the native ambush attack",
+            ));
         }
-        let (count, damage) = match precision {
-            AmbushPrecisionPool::SneakAttack => {
-                let queued = d
-                    .class_play
-                    .combat
-                    .tactics
-                    .rogue_sneak_attack
-                    .as_ref()
-                    .filter(|attack| attack.target == target)
-                    .ok_or("Queue this target's qualified native Sneak Attack first")?;
-                (
-                    queued.dice.len(),
-                    crate::rogue_strike::sneak_damage(d, queued)?,
-                )
-            }
-            AmbushPrecisionPool::SuddenStrike => {
-                let queued = d
-                    .class_play
-                    .combat
-                    .tactics
-                    .sudden_strike
-                    .as_ref()
-                    .filter(|attack| attack.target == target)
-                    .ok_or("Queue this target's qualified native Sudden Strike first")?;
-                (
-                    queued.dice.len(),
-                    crate::ninja::sudden_strike_damage(d, queued)?,
-                )
-            }
-            AmbushPrecisionPool::Skirmish => {
-                let queued = d
-                    .class_play
-                    .combat
-                    .tactics
-                    .skirmish_strike
-                    .as_ref()
-                    .filter(|attack| attack.target == target)
-                    .ok_or("Queue this target's qualified native Skirmish first")?;
-                let snapshot = self.evaluate(d);
-                if !snapshot.is_available() {
-                    return Err(snapshot.diagnostics.join("; "));
-                }
-                (
-                    queued.dice.len(),
-                    crate::scout::skirmish_damage(d, &snapshot.equipment, queued)?,
-                )
-            }
-        };
-        if count < 3 || damage <= 0 {
-            return Err("The selected precision pool needs at least three qualified native dice, sacrificing two while retaining one; mixed-pool payment remains separate".into());
-        }
-        let existing =
-            crate::sensory_ambush::pending_precision_cost(&d.class_play, target, precision);
-        if count < existing + 3 {
-            return Err("Eldritch Erosion must retain one die after its two-die cost and all other declared costs in the selected precision pool".into());
-        }
+        validate_ambush_queue_budget(
+            self,
+            d,
+            target,
+            precision,
+            AmbushDiceCost::standard_ambush(2)?,
+            "Eldritch Erosion must retain one die after its two-die cost and all other declared costs in the selected precision pool",
+        )?;
         require_no_sr_theft_overlap(&d.class_play, target)?;
         if d.class_play
             .combat
@@ -1319,9 +1401,11 @@ impl Engine {
             .as_ref()
             .is_some_and(|attack| attack.target == target)
         {
-            return Err("Eldritch Erosion cannot share this attack with queued SR theft until their source-specific floor ordering is implemented".into());
+            return Err(EngineError::rule_failure(
+                "Eldritch Erosion cannot share this attack with queued SR theft until their source-specific floor ordering is implemented",
+            ));
         }
-        self.encounter_spell_defenses(d, target)?;
+        self.encounter_spell_defenses(d, target).engine()?;
         let mut state = d.class_play.clone();
         state.martial_stealth.eldritch_erosion_attack = Some(EldritchErosionAttack {
             target: target.into(),
@@ -1329,13 +1413,26 @@ impl Engine {
             declared: state.scene.encounter.seconds,
             source: source.trim().into(),
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Dragon 344 Eldritch Erosion declared before the attack roll against {target}, paying from {precision:?}. On a qualified hit it sacrifices two distinct remaining d6 in that pool and must leave at least one. No separate action or saving throw is added. The next native melee attack consumes this declaration on a miss, an ineligible hit or a different target; source: {source}.")])
+        finish_play(
+            state,
+            true,
+            vec![format!(
+                "Dragon 344 Eldritch Erosion declared before the attack roll against {target}, paying from {precision:?}. On a qualified hit it sacrifices two distinct remaining d6 in that pool and must leave at least one. No separate action or saving throw is added. The next native melee attack consumes this declaration on a miss, an ineligible hit or a different target; source: {source}."
+            )],
+        )
     }
 
-    pub fn clear_eldritch_erosion_attack(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
+    pub fn clear_eldritch_erosion_attack(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         state.martial_stealth.eldritch_erosion_attack = None;
-        crate::feature_resolution::finish(state,true,vec!["Pending Dragon 344 Eldritch Erosion declaration cleared; no attack, damage or resistance effect is created.".into()])
+        finish_play(
+            state,
+            true,
+            vec![
+                "Pending Dragon 344 Eldritch Erosion declaration cleared; no attack, damage or resistance effect is created."
+                    .into(),
+            ],
+        )
     }
 
     /// Called only after the native attack hits. The caller removes the queued
@@ -1349,49 +1446,46 @@ impl Engine {
         declaration: &EldritchErosionAttack,
         ctx: AmbushPrecisionContext<'_>,
         facts: &mut Vec<String>,
-    ) -> Result<i64, String> {
-        let AmbushPrecisionContext {
-            target,
-            remaining_dice: remaining_precision_dice,
-            qualified_damage: qualified_precision_damage,
-        } = ctx;
-        if declaration.target != target || qualified_precision_damage <= 0 {
+    ) -> EngineResult<i64> {
+        if !ambush_hit_eligible(&declaration.target, &d.class_play, ctx) {
             return Ok(0);
         }
+        let target = ctx.target;
         if declaration.declared > state.scene.encounter.seconds {
-            return Err("Eldritch Erosion declaration cannot originate after this attack".into());
+            return Err(EngineError::rule_failure(
+                "Eldritch Erosion declaration cannot originate after this attack",
+            ));
         }
         if !self.eldritch_erosion_available(d) {
-            return Err("The acquired Dragon 344 feat and supported precision-damage prerequisite must still be available at the hit".into());
+            return Err(EngineError::rule_failure(
+                "The acquired Dragon 344 feat and supported precision-damage prerequisite must still be available at the hit",
+            ));
         }
-        if crate::combat::precision_damage_immune(&d.class_play, target) {
-            return Ok(0);
-        }
-        if remaining_precision_dice.len() < 3
-            || remaining_precision_dice
-                .iter()
-                .any(|die| !(1..=6).contains(die))
-        {
-            return Err("Eldritch Erosion needs two distinct remaining d6 in the chosen precision pool and at least one extra die left after all substitutions".into());
-        }
+        let payment = AmbushDiceCost::standard_ambush(2)?.pay_from_remaining(
+            ctx.remaining_dice,
+            "Eldritch Erosion needs two distinct remaining d6 in the chosen precision pool and at least one extra die left after all substitutions",
+        )?;
         require_no_sr_theft_overlap(state, target)?;
-        let dice = [remaining_precision_dice[0], remaining_precision_dice[1]];
-        let damage = i64::from(dice[0]) + i64::from(dice[1]);
+        let dice = [payment.forgone_dice[0], payment.forgone_dice[1]];
+        let damage = payment.forgone_damage;
         let mut context = d.clone();
         context.class_play = state.clone();
         let current = self
-            .encounter_spell_defenses(&context, target)?
+            .encounter_spell_defenses(&context, target)
+            .engine()?
             .spell_resistance;
         if current == 0 {
-            facts.push(format!("Dragon 344 Eldritch Erosion sacrifices two {:?} dice ({damage} damage) but {target} has no current numeric SR to reduce. No SR is granted or deferred debuff created; at least one extra die remains.",declaration.precision));
+            facts.push(format!(
+                "Dragon 344 Eldritch Erosion sacrifices two {:?} dice ({damage} damage) but {target} has no current numeric SR to reduce. No SR is granted or deferred debuff created; at least one extra die remains.",
+                declaration.precision
+            ));
             return Ok(damage);
         }
-        let expires = state
-            .scene
-            .encounter
-            .seconds
-            .checked_add(60)
-            .ok_or("Eldritch Erosion duration overflow")?;
+        let expires = checked_expiry(
+            state.scene.encounter.seconds,
+            60,
+            "Eldritch Erosion duration overflow",
+        )?;
         let refreshed = active(state, target);
         state.martial_stealth.eldritch_erosion_effects.insert(
             target.into(),
@@ -1403,7 +1497,10 @@ impl Engine {
                 forgone_dice: dice,
             },
         );
-        facts.push(format!("Dragon 344 Eldritch Erosion sacrifices two {:?} dice ({damage} damage): {target}'s numeric SR is reduced by five, minimum one, until second {expires}. Existing application refreshed: {refreshed}; reductions do not stack. At least one extra damage die remains. No save, SR check or additional action is imposed; source: {}.",declaration.precision,declaration.source));
+        facts.push(format!(
+            "Dragon 344 Eldritch Erosion sacrifices two {:?} dice ({damage} damage): {target}'s numeric SR is reduced by five, minimum one, until second {expires}. Existing application refreshed: {refreshed}; reductions do not stack. At least one extra damage die remains. No save, SR check or additional action is imposed; source: {}.",
+            declaration.precision, declaration.source
+        ));
         Ok(damage)
     }
 }

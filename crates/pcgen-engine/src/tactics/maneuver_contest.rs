@@ -11,7 +11,7 @@
 //! - Two-component `ManeuverMod(grades, flat)` combining permanent and active flex-leased
 //!   maneuver feats (`+4`/grade in 3.5e vs `+2`/grade in PF1).
 
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::abstract_values::ManeuverMod;
 use pcgen_core::mechanisms::{ActorId, ConditionId};
 use pcgen_core::rule_lens::{CombatManeuverKind, ContestLens, RuleLens};
@@ -229,15 +229,19 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         req: &ManeuverAttemptRequest,
-    ) -> Result<ManeuverAttemptReport, String> {
+    ) -> EngineResult<ManeuverAttemptReport> {
         if let Some(roll) = req.attacker_d20 {
             if !(1..=20).contains(&roll) {
-                return Err("Attacker maneuver d20 roll must be between 1 and 20".into());
+                return Err(EngineError::invalid_input(
+                    "Attacker maneuver d20 roll must be between 1 and 20",
+                ));
             }
         }
         if let Some(roll) = req.defender_d20 {
             if !(1..=20).contains(&roll) {
-                return Err("Defender opposed d20 roll must be between 1 and 20".into());
+                return Err(EngineError::invalid_input(
+                    "Defender opposed d20 roll must be between 1 and 20",
+                ));
             }
         }
 
@@ -508,5 +512,13 @@ mod tests {
         };
         assert_eq!(dnd35_trip.check.resolved_maneuver_mod, 10);
         assert_eq!(dnd35_trip.check.total_check_bonus, 8 + 4 + 10 + 3);
+
+        // Out-of-range d20 produces typed EngineError::InvalidInput!
+        let mut bad_roll = trip_req;
+        bad_roll.attacker_d20 = Some(25);
+        assert!(matches!(
+            engine.evaluate_maneuver_attempt(&draft, &bad_roll),
+            Err(EngineError::InvalidInput(_))
+        ));
     }
 }

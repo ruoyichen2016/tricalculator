@@ -1,29 +1,28 @@
 //! Explicit synchronization of native companion growth into scene base facts.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{
+    animal_companion::subordinates::bond_lifecycle::{self as bond, OptionErrExt},
+    class_play::PlayResult,
+    CharacterDraft, Engine, EngineError, EngineResult,
+};
 use pcgen_core::class_play::{CombatFacts, HitPoints, SpellDefenses};
+
 impl Engine {
     /// Replace scene base statistics, retaining current wounds and afflictions.
     /// Temporary modifiers should remain separate from these recorded base facts.
-    pub fn synchronize_animal_companion(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        let selection = d
-            .animal_companion
-            .as_ref()
-            .filter(|_| !d.class_play.companions.animal_companion_retired)
-            .ok_or("No active animal companion")?;
+    pub fn synchronize_animal_companion(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+        let selection = bond::require_active_animal_companion(d, "No active animal companion")?;
         let target = selection
             .actor_id
             .as_deref()
-            .ok_or("Bind the companion to a scene actor")?;
-        if target == "self" {
-            return Err("Companion actor cannot be self".into());
-        }
+            .ok_evidence("Bind the companion to a scene actor")?;
+        bond::reject_input(target == "self", "Companion actor cannot be self")?;
         let stats = self
-            .animal_companion_statistics(d, selection)?
-            .ok_or("Record the companion base profile first")?;
+            .animal_companion_statistics_checked(d, selection)?
+            .ok_evidence("Record the companion base profile first")?;
         let base = selection
             .base_profile
             .as_ref()
-            .ok_or("Record the companion base profile first")?;
+            .ok_evidence("Record the companion base profile first")?;
         for (_, choice) in base.feat_acquisitions.range(..=stats.total_hit_dice) {
             if ![
                 "Toughness",
@@ -34,46 +33,58 @@ impl Engine {
             .iter()
             .any(|name| self.companion_feat_matches(&choice.feat_id, name))
             {
-                return Err(format!(
+                return Err(EngineError::not_implemented(format!(
                     "Companion scene synchronization does not yet implement the acquired feat {}",
                     choice.feat_id
-                ));
+                )));
             }
         }
-        if stats.unassigned_ability_increases > 0
-            || stats.unallocated_skill_points > 0
-            || stats.unassigned_feat_slots > 0
-        {
-            return Err("Allocate acquired companion ability, skill and feat choices before scene synchronization".into());
-        }
-        let armor_class = stats.armor_class.ok_or("Record sourced base normal AC")?;
+        bond::reject_rule(
+            stats.unassigned_ability_increases > 0
+                || stats.unallocated_skill_points > 0
+                || stats.unassigned_feat_slots > 0,
+            "Allocate acquired companion ability, skill and feat choices before scene synchronization",
+        )?;
+        let armor_class = stats
+            .armor_class
+            .ok_evidence("Record sourced base normal AC")?;
         let touch_ac = stats
             .touch_armor_class
-            .ok_or("Record sourced base touch AC")?;
-        if !d.class_play.combat.tactics.actors.contains_key(target) {
-            return Err(
-                "Record companion tactical defense facts before synchronizing normal AC".into(),
-            );
-        }
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get(target)
-            .ok_or("Companion actor is unavailable")?;
-        if actor.dead || !actor.creature_type.eq_ignore_ascii_case("animal") {
-            return Err("Synchronize a living Animal scene actor; this operation cannot resurrect a companion".into());
-        }
-        if crate::necromancy::negative_levels(&d.class_play, target) > 0
-            || d.class_play
-                .divine
-                .necromancy
-                .actors
-                .get(target)
-                .is_some_and(|actor| actor.needs_level_rebuild || actor.permanent_levels_lost > 0)
-        {
-            return Err("Resolve the companion's level loss before synchronizing growth".into());
-        }
+            .ok_evidence("Record sourced base touch AC")?;
+        bond::reject_missing(
+            !d.class_play.combat.tactics.actors.contains_key(target),
+            "Record companion tactical defense facts before synchronizing normal AC",
+        )?;
+        bond::require_living_creature_type(
+            &d.class_play,
+            target,
+            "animal",
+            false,
+            "Companion actor is unavailable",
+            "Synchronize a living Animal scene actor; this operation cannot resurrect a companion",
+        )?;
+        bond::reject_rule(
+            crate::necromancy::negative_levels(&d.class_play, target) > 0
+                || d.class_play
+                    .divine
+                    .necromancy
+                    .actors
+                    .get(target)
+                    .is_some_and(|actor| {
+                        actor.needs_level_rebuild || actor.permanent_levels_lost > 0
+                    }),
+            "Resolve the companion's level loss before synchronizing growth",
+        )?;
+        let base_con = stats
+            .scores
+            .get("CON")
+            .copied()
+            .ok_data("Companion CON score unavailable")?;
+        let base_int = stats
+            .scores
+            .get("INT")
+            .copied()
+            .ok_data("Companion INT score unavailable")?;
         let mut state = d.class_play.clone();
         let afflicted = state
             .divine
@@ -82,12 +93,11 @@ impl Engine {
             .entry(target.into())
             .or_default();
         afflicted.scores = stats.scores.clone();
-        let base_con = stats.scores["CON"];
         let constitution = (i64::from(base_con)
             - i64::from(afflicted.damage.get("CON").copied().unwrap_or(0))
             - i64::from(afflicted.drain.get("CON").copied().unwrap_or(0)))
         .max(0) as i32;
-        let delta = (constitution - 10).div_euclid(2) - (base_con - 10).div_euclid(2);
+        let delta = bond::ability_modifier(constitution) - bond::ability_modifier(base_con);
         let maximum = (stats.hit_points + i64::from(delta) * i64::from(stats.total_hit_dice))
             .max(i64::from(stats.total_hit_dice));
         afflicted.constitution_hp_loss = stats.hit_points - maximum;
@@ -103,13 +113,15 @@ impl Engine {
             });
         let wounds = (hp.maximum - hp.current).max(0);
         hp.maximum = maximum;
-        hp.current = maximum.checked_sub(wounds).ok_or("Companion HP overflow")?;
+        hp.current = maximum
+            .checked_sub(wounds)
+            .ok_overflow("Companion HP overflow")?;
         let current = hp.current;
         let scene = state
             .scene
             .actors
             .get_mut(target)
-            .ok_or("Companion actor unavailable")?;
+            .ok_rule("Companion actor unavailable")?;
         if constitution == 0 || current <= -10 {
             scene.dead = true;
             scene.unconscious = true;
@@ -139,19 +151,21 @@ impl Engine {
                 fear_immune: false,
                 touch_ac,
                 hit_dice: stats.total_hit_dice,
-                intelligence: stats.scores["INT"] as u32,
+                intelligence: base_int as u32,
                 sense_motive: 0,
                 base_attack_bonus: stats.base_attack_bonus,
             });
         combat.touch_ac = touch_ac;
         combat.hit_dice = stats.total_hit_dice;
-        combat.intelligence = stats.scores["INT"] as u32;
+        combat.intelligence = base_int as u32;
         combat.base_attack_bonus = stats.base_attack_bonus;
         if let Some(tactics) = state.combat.tactics.actors.get_mut(target) {
             tactics.armor_class = armor_class;
         }
         state.scene.protections.entry(target.into()).or_default();
-        crate::feature_resolution::finish(state,true,vec![format!(
-            "Companion {target}: synchronized HD {}, BAB {}, saves, base ability scores and AC. HP {current}/{maximum}; {wounds} damage and existing temporary HP retained. Existing unconsciousness is not cleared automatically.",stats.total_hit_dice,stats.base_attack_bonus)])
+        bond::finish_checked(state, true, vec![format!(
+            "Companion {target}: synchronized HD {}, BAB {}, saves, base ability scores and AC. HP {current}/{maximum}; {wounds} damage and existing temporary HP retained. Existing unconsciousness is not cleared automatically.",
+            stats.total_hit_dice, stats.base_attack_bonus
+        )])
     }
 }
