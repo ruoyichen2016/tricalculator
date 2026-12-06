@@ -2,6 +2,11 @@
 pub use crate::spirit_detection::{DetectionActionMode, DetectionLedgerResult};
 use crate::{
     class_play::PlayResult,
+    primitives::{
+        pool::{spend_daily_use, DailyCounter},
+        sla::validate_target_present,
+        timed::{is_active_at, SECONDS_PER_ROUND},
+    },
     spirit_detection::detection_scan::{
         aura_power_name, compute_lingering_expiry, hampered_sla_caster_level, strongest_aura_name,
         tier_from_thresholds, ActivationChecks, ConeBarrierCheck, DetectionProfile,
@@ -11,7 +16,7 @@ use crate::{
 };
 use pcgen_core::{
     encounter_ledger::EncounterLedger,
-    mechanisms::{ActionEconomyCost, MechanismSpec, PoolId},
+    mechanisms::{MechanismSpec, PoolId},
     tactics::{DetectMagicAura, SpellthiefDetectMagic},
 };
 
@@ -96,12 +101,7 @@ fn aura_cone_check(aura: &DetectMagicAura) -> ConeBarrierCheck {
 }
 
 fn require_self_capable(d: &CharacterDraft, incapable_msg: &'static str) -> EngineResult<()> {
-    let actor = d
-        .class_play
-        .scene
-        .actors
-        .get("self")
-        .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
+    let actor = validate_target_present(&d.class_play, "self", "Register self")?;
     if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
         return Err(EngineError::rule_failure(incapable_msg));
     }
@@ -109,7 +109,7 @@ fn require_self_capable(d: &CharacterDraft, incapable_msg: &'static str) -> Engi
 }
 
 impl Engine {
-    pub fn activate_detect_magic_with_initial_auras_checked(
+    pub fn activate_detect_magic_with_initial_auras(
         &self,
         d: &CharacterDraft,
         req: DetectMagicInitialAurasRequest<'_>,
@@ -140,25 +140,15 @@ impl Engine {
         }
         let mut pending = d.clone();
         pending.class_play = activated.state;
-        let mut reported =
-            self.report_detect_magic_initial_round_checked(&pending, auras, suppressed)?;
+        let mut reported = self.report_detect_magic_initial_round(&pending, auras, suppressed)?;
         let mut facts = activated.facts;
         facts.extend(reported.facts);
         reported.facts = facts;
         Ok(reported)
     }
 
-    pub fn activate_detect_magic_with_initial_auras(
-        &self,
-        d: &CharacterDraft,
-        req: DetectMagicInitialAurasRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.activate_detect_magic_with_initial_auras_checked(d, req)
-            .map_err(Into::into)
-    }
-
     /// Complete the information step of the already paid activation action.
-    pub fn report_detect_magic_initial_round_checked(
+    pub fn report_detect_magic_initial_round(
         &self,
         d: &CharacterDraft,
         auras: &[DetectMagicAura],
@@ -176,8 +166,8 @@ impl Engine {
         if suppressed
             || !crate::dragon_aura::conscious_source(&d.class_play)
             || session.rounds != 0
-            || session.next_study.checked_sub(6) != Some(now)
-            || session.expires <= now
+            || session.next_study.checked_sub(SECONDS_PER_ROUND) != Some(now)
+            || !is_active_at(session.expires, now, false, false)
             || session.injuries.iter().any(|i| i.passed != Some(true))
             || too_many
         {
@@ -217,17 +207,7 @@ impl Engine {
         )
     }
 
-    pub fn report_detect_magic_initial_round(
-        &self,
-        d: &CharacterDraft,
-        auras: &[DetectMagicAura],
-        suppressed: bool,
-    ) -> Result<PlayResult, String> {
-        self.report_detect_magic_initial_round_checked(d, auras, suppressed)
-            .map_err(Into::into)
-    }
-
-    pub fn resolve_detect_magic_injury_checked(
+    pub fn resolve_detect_magic_injury(
         &self,
         d: &CharacterDraft,
         index: usize,
@@ -236,17 +216,7 @@ impl Engine {
         DetectionScanEngine::resolve_injury_checked(self, d, index, die, &DETECT_MAGIC)
     }
 
-    pub fn resolve_detect_magic_injury(
-        &self,
-        d: &CharacterDraft,
-        index: usize,
-        die: u32,
-    ) -> Result<PlayResult, String> {
-        self.resolve_detect_magic_injury_checked(d, index, die)
-            .map_err(Into::into)
-    }
-
-    pub fn record_lingering_magic_aura_checked(
+    pub fn record_lingering_magic_aura(
         &self,
         d: &CharacterDraft,
         req: LingeringMagicAuraRecord<'_>,
@@ -299,22 +269,13 @@ impl Engine {
         )
     }
 
-    pub fn record_lingering_magic_aura(
-        &self,
-        d: &CharacterDraft,
-        req: LingeringMagicAuraRecord<'_>,
-    ) -> Result<PlayResult, String> {
-        self.record_lingering_magic_aura_checked(d, req)
-            .map_err(Into::into)
-    }
-
     pub fn start_spellthief_detect_magic(
         &self,
         d: &CharacterDraft,
         area: &str,
         standard_available: bool,
         sla_suppressed: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.activate_spellthief_detect_magic(
             d,
             area,
@@ -324,7 +285,7 @@ impl Engine {
         )
     }
 
-    pub fn activate_spellthief_detect_magic_checked(
+    pub fn activate_spellthief_detect_magic(
         &self,
         d: &CharacterDraft,
         area: &str,
@@ -342,25 +303,7 @@ impl Engine {
         )
     }
 
-    pub fn activate_spellthief_detect_magic(
-        &self,
-        d: &CharacterDraft,
-        area: &str,
-        standard_available: bool,
-        sla_suppressed: bool,
-        activation: &pcgen_core::tactics::DetectMagicActivation,
-    ) -> Result<PlayResult, String> {
-        self.activate_spellthief_detect_magic_checked(
-            d,
-            area,
-            standard_available,
-            sla_suppressed,
-            activation,
-        )
-        .map_err(Into::into)
-    }
-
-    pub fn activate_warlock_detect_magic_checked(
+    pub fn activate_warlock_detect_magic(
         &self,
         d: &CharacterDraft,
         area: &str,
@@ -376,24 +319,6 @@ impl Engine {
             sla_suppressed,
             activation,
         )
-    }
-
-    pub fn activate_warlock_detect_magic(
-        &self,
-        d: &CharacterDraft,
-        area: &str,
-        standard_available: bool,
-        sla_suppressed: bool,
-        activation: &pcgen_core::tactics::DetectMagicActivation,
-    ) -> Result<PlayResult, String> {
-        self.activate_warlock_detect_magic_checked(
-            d,
-            area,
-            standard_available,
-            sla_suppressed,
-            activation,
-        )
-        .map_err(Into::into)
     }
 
     fn activate_class_detect_magic_checked(
@@ -466,13 +391,18 @@ impl Engine {
             },
             &mut facts,
         )?;
-        if !at_will {
-            state
-                .scene
-                .resources
-                .daily
-                .insert(resource_key.into(), spent + 1);
-        }
+        let updated_spent = if at_will {
+            spent
+        } else {
+            spend_daily_use(
+                &mut state.scene.resources.daily,
+                resource_key,
+                cap,
+                1,
+                "No uses remain in the selected Detect Magic source's daily pool",
+            )?
+            .spent
+        };
         if succeeded {
             let timing = DetectionScanEngine::compute_session_timing(
                 state.scene.encounter.seconds,
@@ -496,8 +426,7 @@ impl Engine {
             "at-will Warlock ability; no daily use spent".into()
         } else {
             format!(
-                "{class} daily pool {resource_key}: use {}/{cap} spent even on failure",
-                spent + 1
+                "{class} daily pool {resource_key}: use {updated_spent}/{cap} spent even on failure"
             )
         };
         facts.push(format!(
@@ -536,20 +465,15 @@ impl Engine {
         } else {
             "spellthief_detect_magic"
         };
-        let spent = d
-            .class_play
-            .scene
-            .resources
-            .daily
-            .get(resource_key)
-            .copied()
-            .unwrap_or(0);
-        if !at_will && spent >= cap {
-            return Err(EngineError::rule_failure(
+        let counter =
+            DailyCounter::from_map(&d.class_play.scene.resources.daily, resource_key, cap);
+        if !at_will {
+            counter.require_available(
+                1,
                 "No uses remain in the selected Detect Magic source's daily pool",
-            ));
+            )?;
         }
-        Ok((cap, resource_key, spent))
+        Ok((cap, resource_key, counter.spent))
     }
 
     pub fn study_spellthief_detect_magic(
@@ -559,7 +483,7 @@ impl Engine {
         auras: &[DetectMagicAura],
         standard_available: bool,
         sla_suppressed: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.study_spellthief_detect_magic_with_grapple(
             d,
             area,
@@ -578,7 +502,7 @@ impl Engine {
         standard_available: bool,
         sla_suppressed: bool,
         grapple_die: Option<u32>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.study_spellthief_detect_magic_with_context(
             d,
             DetectMagicStudyRequest {
@@ -592,7 +516,7 @@ impl Engine {
         )
     }
 
-    pub fn study_spellthief_detect_magic_with_context_checked(
+    pub fn study_spellthief_detect_magic_with_context(
         &self,
         d: &CharacterDraft,
         req: DetectMagicStudyRequest<'_>,
@@ -673,15 +597,6 @@ impl Engine {
         )
     }
 
-    pub fn study_spellthief_detect_magic_with_context(
-        &self,
-        d: &CharacterDraft,
-        req: DetectMagicStudyRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.study_spellthief_detect_magic_with_context_checked(d, req)
-            .map_err(Into::into)
-    }
-
     fn append_detect_magic_round3_facts(
         &self,
         d: &CharacterDraft,
@@ -747,16 +662,8 @@ impl Engine {
         Ok(())
     }
 
-    pub fn end_spellthief_detect_magic_checked(
-        &self,
-        d: &CharacterDraft,
-    ) -> EngineResult<PlayResult> {
+    pub fn end_spellthief_detect_magic(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         DetectionScanEngine::end_session_checked(d, &DETECT_MAGIC)
-    }
-
-    pub fn end_spellthief_detect_magic(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        self.end_spellthief_detect_magic_checked(d)
-            .map_err(Into::into)
     }
 
     /// Build a declarative `MechanismIR` spec for class *Detect Magic* (at-will for Warlock;
@@ -814,18 +721,7 @@ impl Engine {
         } else {
             None
         };
-        let play = self.activate_detect_magic_with_initial_auras_checked(d, req)?;
-        if !play.success {
-            return Ok(DetectionLedgerResult {
-                play,
-                ledger: ledger.clone(),
-                action_cost: ActionEconomyCost::Standard,
-                studied_rounds: 0,
-                clock_active: false,
-                guided: false,
-                evicted_clocks: Vec::new(),
-            });
-        }
+        let play = self.activate_detect_magic_with_initial_auras(d, req)?;
         let caster_level = play
             .state
             .combat
@@ -834,29 +730,13 @@ impl Engine {
             .as_ref()
             .map(|s| s.caster_level)
             .unwrap_or(1);
-        let daily_pool = prior_pool.as_ref().map(|(id, cap, _)| (id.clone(), *cap));
-        let spec = DetectionScanEngine::build_mechanism_spec(
-            DetectionSlot::Magic,
-            caster_level,
-            DetectionActionMode::StandardCone,
-            daily_pool,
-        );
-        let (next_ledger, evicted_clocks) = DetectionScanEngine::start_ledger_session(
+        DetectionScanEngine::build_activate_ledger_result(
             ledger,
-            spec,
-            None,
-            play.state.scene.encounter.seconds,
-            prior_pool,
-        )?;
-        Ok(DetectionLedgerResult {
+            DetectionSlot::Magic,
             play,
-            ledger: next_ledger,
-            action_cost: ActionEconomyCost::Standard,
-            studied_rounds: 1,
-            clock_active: true,
-            guided: false,
-            evicted_clocks,
-        })
+            caster_level,
+            prior_pool,
+        )
     }
 
     /// Study an ongoing *Detect Magic* cone (Rounds 2–3) and mirror progression or cessation
@@ -875,27 +755,13 @@ impl Engine {
             .as_ref()
             .map(|s| s.caster_level)
             .unwrap_or(1);
-        let play = self.study_spellthief_detect_magic_with_context_checked(d, req)?;
-        let (next_ledger, studied_rounds, clock_active, guided) =
-            DetectionScanEngine::sync_study_outcome_to_ledger(
-                ledger,
-                DetectionSlot::Magic,
-                &play,
-                caster_level,
-            )?;
-        Ok(DetectionLedgerResult {
+        let play = self.study_spellthief_detect_magic_with_context(d, req)?;
+        DetectionScanEngine::build_study_ledger_result(
+            ledger,
+            DetectionSlot::Magic,
             play,
-            ledger: next_ledger,
-            action_cost: if guided {
-                ActionEconomyCost::NonAction
-            } else {
-                ActionEconomyCost::Standard
-            },
-            studied_rounds,
-            clock_active,
-            guided,
-            evicted_clocks: Vec::new(),
-        })
+            caster_level,
+        )
     }
 
     /// End *Detect Magic* in both `ClassPlay` and `EncounterLedger`, ceasing its sustained clock.
@@ -904,21 +770,8 @@ impl Engine {
         d: &CharacterDraft,
         ledger: &EncounterLedger,
     ) -> EngineResult<DetectionLedgerResult> {
-        let play = self.end_spellthief_detect_magic_checked(d)?;
-        let next_ledger = DetectionScanEngine::end_ledger_session(
-            ledger,
-            DetectionSlot::Magic,
-            play.state.scene.encounter.seconds,
-        )?;
-        Ok(DetectionLedgerResult {
-            play,
-            ledger: next_ledger,
-            action_cost: ActionEconomyCost::Free,
-            studied_rounds: 0,
-            clock_active: false,
-            guided: false,
-            evicted_clocks: Vec::new(),
-        })
+        let play = self.end_spellthief_detect_magic(d)?;
+        DetectionScanEngine::build_end_ledger_result(ledger, DetectionSlot::Magic, play)
     }
 }
 
@@ -937,7 +790,7 @@ fn visible_magic_aura_power(
         .lingering_magic_auras
         .get(&aura.id)
     {
-        return Ok((lingering.expires > now).then_some(0));
+        return Ok(is_active_at(lingering.expires, now, false, false).then_some(0));
     }
     strength(aura).map(Some)
 }

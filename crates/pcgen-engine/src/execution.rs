@@ -120,7 +120,7 @@ impl Engine {
         }
         let d = d.materialized().map_err(EngineError::from_legacy)?;
         if request.quiescent {
-            self.store_weaving_checked(&d, request)
+            self.store_weaving(&d, request)
         } else {
             self.cast_and_record(&d, request)
         }
@@ -139,27 +139,18 @@ impl Engine {
         self.prepare_spell_from_source(d, track, spell, copies, false)
     }
 
-    pub(crate) fn prepare_spell_from_source(
-        &self,
-        d: &CharacterDraft,
+    fn validate_preparation_track(
+        class: &pcgen_core::domain::ClassDefinition,
+        current: &CharacterDraft,
         track: &str,
-        spell: &str,
-        copies: u32,
-        borrowed_book: bool,
-    ) -> EngineResult<CharacterDraft> {
-        let mut current = d.materialized().map_err(EngineError::from_legacy)?;
-        let class = self
-            .pack()
-            .classes
-            .get(track)
-            .ok_or_else(|| EngineError::invalid_input("Unknown casting track"))?;
-        if class.id.eq_ignore_ascii_case("Paladin") && !crate::paladin::active(&current) {
+    ) -> EngineResult<()> {
+        if class.id.eq_ignore_ascii_case("Paladin") && !crate::paladin::active(current) {
             return Err(EngineError::rule_failure(
                 "A fallen or non-lawful-good Paladin cannot prepare Paladin spells before appropriate atonement",
             ));
         }
         if class.id.eq_ignore_ascii_case("Druid")
-            && !crate::druid_actions::druid_abilities_available(&current)
+            && !crate::druid_actions::druid_abilities_available(current)
         {
             return Err(EngineError::rule_failure(
                 "The current alignment or unresolved Druid loss prevents preparation of Druid spells",
@@ -212,6 +203,24 @@ impl Engine {
                 "Current preparation origins are already bound; ordinary preparation edits cannot invalidate their recorded slot identities. Complete spell recovery before a new preparation cycle",
             ));
         }
+        Ok(())
+    }
+
+    pub(crate) fn prepare_spell_from_source(
+        &self,
+        d: &CharacterDraft,
+        track: &str,
+        spell: &str,
+        copies: u32,
+        borrowed_book: bool,
+    ) -> EngineResult<CharacterDraft> {
+        let mut current = d.materialized().map_err(EngineError::from_legacy)?;
+        let class = self
+            .pack()
+            .classes
+            .get(track)
+            .ok_or_else(|| EngineError::invalid_input("Unknown casting track"))?;
+        Self::validate_preparation_track(class, &current, track)?;
         let list = self.spell_catalog_checked(&current, track)?;
         let selected = list
             .iter()

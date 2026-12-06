@@ -6,11 +6,105 @@
 //! 3. `Roll` — resolves selected d20, modifier total, natural 1/20, and critical threat.
 //! 4. `PostRollInterrupt` — once-only reroll ("never reroll a reroll"), *Opportune Parry*, *Deflect Arrows*.
 
-use crate::{EngineError, EngineResult};
+use crate::{
+    primitives::sla::{
+        check_sr_target, compute_save_bonuses, map_legacy_check_error, SrTargetStatus,
+    },
+    CharacterDraft, Engine, EngineError, EngineResult,
+};
 use pcgen_core::abstract_values::CritProfile;
+use pcgen_core::class_play::ClassPlay;
 use pcgen_core::mechanisms::RollPoolPolicy;
 use pcgen_core::weapon_modes::{AttackDelivery, WeaponSpec};
 use serde::{Deserialize, Serialize};
+
+pub use crate::primitives::sla::{
+    resolve_concentration_check, resolve_save_vs_dc, resolve_sr_check, save_natural_rule,
+    spell_penetration_feat_bonus, validate_target_present, validate_touch_geometry,
+    ConcentrationCheckRequest, ConcentrationOutcome, SaveCheckRequest, SaveOutcome, SrCheckRequest,
+    SrOutcome, TouchWillingness,
+};
+
+/// Natural-1 / natural-20 policy for a d20 check resolved by the roll pipeline.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum D20NaturalRule {
+    /// Natural 1 always fails and natural 20 always succeeds (standard attacks and saving throws).
+    #[default]
+    AutoFailOneAutoPassTwenty,
+    /// Natural 20 always succeeds, while natural 1 is evaluated normally (e.g., Knight 17 *Impetuous Endurance*).
+    AutoPassTwentyOnly,
+    /// Neither natural 1 nor natural 20 is automatic (Concentration, Spell Resistance, Dispel, skill checks).
+    TotalOnly,
+}
+
+/// Inputs for a single deterministic d20 check against a target DC.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct D20CheckSpec {
+    pub die: u32,
+    pub modifier: i64,
+    pub dc: i64,
+    pub natural_rule: D20NaturalRule,
+}
+
+/// Deterministic outcome of [`evaluate_d20_check`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct D20CheckOutcome {
+    pub die: u32,
+    pub modifier: i64,
+    pub total: i64,
+    pub dc: i64,
+    pub natural_rule: D20NaturalRule,
+    pub passed: bool,
+}
+
+/// Validates that a d20 die lies in `1..=20`.
+pub fn validate_d20_die(die: u32, message: &str) -> EngineResult<u32> {
+    if (1..=20).contains(&die) {
+        Ok(die)
+    } else {
+        Err(EngineError::invalid_input(message))
+    }
+}
+
+/// Evaluates whether a d20 roll `die` with computed `total` succeeds against `dc`
+/// under `rule`.
+pub const fn d20_meets_dc(die: u32, total: i64, dc: i64, rule: D20NaturalRule) -> bool {
+    match rule {
+        D20NaturalRule::AutoFailOneAutoPassTwenty => {
+            if die == 1 {
+                false
+            } else if die == 20 {
+                true
+            } else {
+                total >= dc
+            }
+        }
+        D20NaturalRule::AutoPassTwentyOnly => die == 20 || total >= dc,
+        D20NaturalRule::TotalOnly => total >= dc,
+    }
+}
+
+/// Validates `spec.die`, computes `die + modifier` with checked `i64` arithmetic,
+/// and evaluates pass/fail against `spec.dc` under `spec.natural_rule`.
+pub fn evaluate_d20_check(
+    spec: D20CheckSpec,
+    invalid_die_msg: &str,
+    overflow_msg: &str,
+) -> EngineResult<D20CheckOutcome> {
+    let die = validate_d20_die(spec.die, invalid_die_msg)?;
+    let total = i64::from(die)
+        .checked_add(spec.modifier)
+        .ok_or_else(|| EngineError::overflow(overflow_msg))?;
+    Ok(D20CheckOutcome {
+        die,
+        modifier: spec.modifier,
+        total,
+        dc: spec.dc,
+        natural_rule: spec.natural_rule,
+        passed: d20_meets_dc(die, total, spec.dc, spec.natural_rule),
+    })
+}
 
 /// Semantic purpose of a requested die roll for UI prompts and audit logs.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -228,6 +322,30 @@ pub struct RollPipelineConfig {
     pub post_roll_interrupts: Vec<PostRollInterruptConfig>,
 }
 
+impl RollPipelineConfig {
+    /// Constructs a non-attack check configuration (saving throw, Spell Resistance,
+    /// Concentration, or dispel check) with no concealment or critical threat profile.
+    pub fn for_check(
+        label: impl Into<String>,
+        base_modifier: i32,
+        target_dc: Option<i32>,
+        pre_roll: PreRollPoolConfig,
+        post_roll_interrupts: Vec<PostRollInterruptConfig>,
+    ) -> Self {
+        Self {
+            label: label.into(),
+            delivery: AttackDelivery::Melee,
+            base_modifier,
+            target_dc,
+            crit_profile: None,
+            stack_crit_doublers: false,
+            pre_roll,
+            concealment: None,
+            post_roll_interrupts,
+        }
+    }
+}
+
 /// Trace record of a Stage 4 post-roll interrupt resolution.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "event", rename_all = "snake_case")]
@@ -311,6 +429,8 @@ enum RollPhase {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct RollPipelineState {
     config: RollPipelineConfig,
+    #[serde(default)]
+    natural_rule: D20NaturalRule,
     phase: RollPhase,
     effective_policy: RollPoolPolicy,
     concealment_rolls: Vec<u32>,
@@ -327,11 +447,19 @@ pub struct RollPipelineState {
 }
 
 impl RollPipelineState {
-    /// Start a new 4-hook roll pipeline from `config`.
+    /// Start a new 4-hook roll pipeline from `config` using standard attack/save
+    /// natural 1/20 rules ([`D20NaturalRule::AutoFailOneAutoPassTwenty`]).
     pub fn new(config: RollPipelineConfig) -> Self {
+        Self::with_natural_rule(config, D20NaturalRule::AutoFailOneAutoPassTwenty)
+    }
+
+    /// Start a new 4-hook roll pipeline from `config` with an explicit [`D20NaturalRule`]
+    /// (e.g., [`D20NaturalRule::TotalOnly`] for Concentration, Spell Resistance, and Dispel).
+    pub fn with_natural_rule(config: RollPipelineConfig, natural_rule: D20NaturalRule) -> Self {
         let effective_policy = config.pre_roll.effective_policy();
         Self {
             config,
+            natural_rule,
             phase: RollPhase::Init,
             effective_policy,
             concealment_rolls: Vec::new(),
@@ -632,15 +760,7 @@ impl RollPipelineState {
         };
         let total = self.current_total().unwrap_or(0);
         self.hit = match self.config.target_dc {
-            Some(dc) => {
-                if natural == 1 {
-                    false
-                } else if natural == 20 {
-                    true
-                } else {
-                    total >= dc
-                }
-            }
+            Some(dc) => d20_meets_dc(natural, i64::from(total), i64::from(dc), self.natural_rule),
             None => true,
         };
         self.crit_threat = self.hit
@@ -681,6 +801,250 @@ pub fn enforce_once_only_reroll(outcome: &RollOutcome) -> EngineResult<()> {
     } else {
         Ok(())
     }
+}
+
+/// Caller-supplied roll hooks and dice for resolving a saving throw, SR check,
+/// or Concentration check through the canonical 4-hook [`RollPipelineState`].
+#[derive(Debug, Clone)]
+pub struct HookedRollInput<'a> {
+    pub label: &'a str,
+    pub pre_roll: PreRollPoolConfig,
+    pub post_roll_interrupts: Vec<PostRollInterruptConfig>,
+    pub primary_dice: &'a [u32],
+    pub reroll_die: Option<u32>,
+}
+
+/// Drives a non-concealment [`RollPipelineState`] check to completion with
+/// caller-supplied `primary_dice` and optional single post-roll `reroll_die`.
+pub fn resolve_check_through_pipeline(
+    config: RollPipelineConfig,
+    natural_rule: D20NaturalRule,
+    primary_dice: &[u32],
+    reroll_die: Option<u32>,
+) -> EngineResult<RollOutcome> {
+    let mut pipe = RollPipelineState::with_natural_rule(config, natural_rule);
+    let mut step = pipe.step(None)?;
+    let mut primary_consumed = false;
+    let mut reroll_consumed = false;
+    for _ in 0..8 {
+        match step {
+            RollStep::Resolved(outcome) => return Ok(outcome),
+            RollStep::AwaitRoll(req) => {
+                let dice = match &req.purpose {
+                    RollPurpose::PreRollD20Pool { .. } => {
+                        if primary_consumed {
+                            return Err(EngineError::rule_failure(
+                                "Primary d20 pool already consumed in check pipeline",
+                            ));
+                        }
+                        primary_consumed = true;
+                        primary_dice.to_vec()
+                    }
+                    RollPurpose::PostRollReroll { .. } => {
+                        if reroll_consumed {
+                            return Err(EngineError::rule_failure(
+                                "Post-roll reroll already consumed in check pipeline",
+                            ));
+                        }
+                        reroll_consumed = true;
+                        let die = reroll_die.ok_or_else(|| {
+                            EngineError::invalid_input("Supply a post-roll reroll d20 from 1 to 20")
+                        })?;
+                        vec![die]
+                    }
+                    other => {
+                        return Err(EngineError::rule_failure(format!(
+                            "Unexpected roll prompt '{other:?}' in check pipeline"
+                        )));
+                    }
+                };
+                step = pipe.step(Some(RollAnswer::new(req.request_id, dice)))?;
+            }
+        }
+    }
+    Err(EngineError::rule_failure(
+        "Check roll pipeline exceeded deterministic step bound",
+    ))
+}
+
+/// Executes a single-die d20 attack or save roll directly through [`RollPipelineState`].
+pub fn resolve_single_d20_pipeline(
+    config: RollPipelineConfig,
+    die: u32,
+) -> EngineResult<RollOutcome> {
+    resolve_check_through_pipeline(
+        config,
+        D20NaturalRule::AutoFailOneAutoPassTwenty,
+        &[die],
+        None,
+    )
+}
+
+/// Resolves a saving throw combining `Engine::effective_save_bonus` +
+/// `SpellSaveAdjustments` with v8 4-hook roll modifiers (Fortune/Misfortune
+/// pools and once-only rerolls) through [`RollPipelineState`].
+pub fn resolve_save_with_roll_hooks(
+    engine: &Engine,
+    d: &CharacterDraft,
+    request: SaveCheckRequest<'_>,
+    hooks: &HookedRollInput<'_>,
+) -> EngineResult<(SaveOutcome, RollOutcome)> {
+    let (base_bonus, conditional_bonus, base_total_bonus) =
+        compute_save_bonuses(engine, d, request.target, request.kind, request.adjustments)?;
+    let natural_rule = save_natural_rule(d, request.target);
+    let config = RollPipelineConfig::for_check(
+        hooks.label,
+        base_total_bonus,
+        i32::try_from(request.dc).ok(),
+        hooks.pre_roll.clone(),
+        hooks.post_roll_interrupts.clone(),
+    );
+    let roll_outcome =
+        resolve_check_through_pipeline(config, natural_rule, hooks.primary_dice, hooks.reroll_die)?;
+    let die = roll_outcome.selected_natural.ok_or_else(|| {
+        EngineError::rule_failure("Saving throw pipeline produced no natural die")
+    })?;
+    let total = i64::from(die)
+        .checked_add(i64::from(roll_outcome.modifier_total))
+        .ok_or_else(|| EngineError::overflow("Saving throw total overflow"))?;
+    let saved = d20_meets_dc(die, total, request.dc, natural_rule);
+    let save_outcome = SaveOutcome {
+        die,
+        base_bonus,
+        conditional_bonus,
+        total_bonus: roll_outcome.modifier_total,
+        dc: request.dc,
+        saved,
+    };
+    Ok((save_outcome, roll_outcome))
+}
+
+/// Resolves an SR-style Spell Immunity / Spell Resistance check with v8 4-hook
+/// roll modifiers (`D20NaturalRule::TotalOnly`) through [`RollPipelineState`].
+pub fn resolve_sr_with_roll_hooks(
+    engine: &Engine,
+    d: &CharacterDraft,
+    request: SrCheckRequest<'_>,
+    hooks: &HookedRollInput<'_>,
+) -> EngineResult<(SrOutcome, Option<RollOutcome>)> {
+    let target_sr = match check_sr_target(engine, d, request.target, request.resistance_lowered)? {
+        SrTargetStatus::NotApplicable => return Ok((SrOutcome::NotApplicable, None)),
+        SrTargetStatus::BlockedBySpellImmunity => {
+            return Ok((SrOutcome::BlockedBySpellImmunity, None));
+        }
+        SrTargetStatus::Active(sr) => sr,
+    };
+    let base_modifier = request
+        .caster_level
+        .checked_add(request.penetration_bonus)
+        .ok_or_else(|| EngineError::overflow("Spell resistance modifier overflow"))?;
+    let config = RollPipelineConfig::for_check(
+        hooks.label,
+        base_modifier,
+        i32::try_from(target_sr).ok(),
+        hooks.pre_roll.clone(),
+        hooks.post_roll_interrupts.clone(),
+    );
+    let roll_outcome = resolve_check_through_pipeline(
+        config,
+        D20NaturalRule::TotalOnly,
+        hooks.primary_dice,
+        hooks.reroll_die,
+    )?;
+    let die = roll_outcome
+        .selected_natural
+        .ok_or_else(|| EngineError::rule_failure("SR pipeline produced no natural die"))?;
+    let total = i64::from(die)
+        .checked_add(i64::from(roll_outcome.modifier_total))
+        .ok_or_else(|| EngineError::overflow("Spell resistance check total overflow"))?;
+    let sr_outcome = SrOutcome::Checked {
+        die,
+        caster_level: request.caster_level,
+        penetration_bonus: request.penetration_bonus,
+        total,
+        target_sr,
+        penetrated: d20_meets_dc(die, total, i64::from(target_sr), D20NaturalRule::TotalOnly),
+    };
+    Ok((sr_outcome, Some(roll_outcome)))
+}
+
+/// Resolves a Concentration check through `Engine::actual_concentration_total`
+/// composed with v8 4-hook roll modifiers (`D20NaturalRule::TotalOnly`).
+pub fn resolve_concentration_with_roll_hooks(
+    engine: &Engine,
+    d: &CharacterDraft,
+    state: &mut ClassPlay,
+    request: ConcentrationCheckRequest<'_>,
+    hooks: &HookedRollInput<'_>,
+    facts: &mut Vec<String>,
+) -> EngineResult<(ConcentrationOutcome, RollOutcome)> {
+    let pre_only =
+        RollPipelineConfig::for_check(hooks.label, 0, None, hooks.pre_roll.clone(), Vec::new());
+    let pre_outcome = resolve_check_through_pipeline(
+        pre_only,
+        D20NaturalRule::TotalOnly,
+        hooks.primary_dice,
+        None,
+    )?;
+    let primary_die = pre_outcome.selected_natural.ok_or_else(|| {
+        EngineError::rule_failure("Concentration pre-roll pool produced no natural die")
+    })?;
+    let actual_total = engine
+        .actual_concentration_total(
+            d,
+            state,
+            crate::concentration::ConcentrationRoll {
+                die: primary_die,
+                event: request.event,
+                source: request.source,
+                combat_casting: request.combat_casting,
+            },
+            facts,
+        )
+        .map_err(map_legacy_check_error)?;
+    let modifier_i64 = actual_total
+        .checked_sub(i64::from(primary_die))
+        .ok_or_else(|| EngineError::overflow("Concentration modifier overflow"))?;
+    let modifier_i32 = i32::try_from(modifier_i64).unwrap_or_else(|_| {
+        if modifier_i64.is_negative() {
+            i32::MIN
+        } else {
+            i32::MAX
+        }
+    });
+    let full_config = RollPipelineConfig::for_check(
+        hooks.label,
+        modifier_i32,
+        i32::try_from(request.dc).ok(),
+        hooks.pre_roll.clone(),
+        hooks.post_roll_interrupts.clone(),
+    );
+    let roll_outcome = resolve_check_through_pipeline(
+        full_config,
+        D20NaturalRule::TotalOnly,
+        hooks.primary_dice,
+        hooks.reroll_die,
+    )?;
+    let final_die = roll_outcome.selected_natural.ok_or_else(|| {
+        EngineError::rule_failure("Concentration roll pipeline produced no natural die")
+    })?;
+    let reroll_delta = i64::from(roll_outcome.modifier_total) - i64::from(modifier_i32);
+    let final_total = modifier_i64
+        .checked_add(i64::from(final_die))
+        .and_then(|v| v.checked_add(reroll_delta))
+        .ok_or_else(|| EngineError::overflow("Concentration total overflow"))?;
+    let conc_outcome = ConcentrationOutcome {
+        die: final_die,
+        total: final_total,
+        dc: request.dc,
+        passed: d20_meets_dc(
+            final_die,
+            final_total,
+            request.dc,
+            D20NaturalRule::TotalOnly,
+        ),
+    };
+    Ok((conc_outcome, roll_outcome))
 }
 
 const fn pool_dice_count(policy: RollPoolPolicy) -> u32 {
@@ -962,5 +1326,173 @@ mod tests {
         assert!(cout.missed_by_concealment);
         assert!(!cout.hit);
         assert!(cout.pool_rolls.is_empty());
+    }
+
+    #[test]
+    fn unified_sla_save_sr_and_concentration_hooks_share_roll_pipeline() {
+        use crate::spell_saves::SpellSaveAdjustments;
+        use pcgen_core::{
+            class_play::{Protections, SceneActor, SpellDefenses, TargetBody, TargetPath},
+            magic::SaveKind,
+            AdvancementFrame,
+        };
+
+        let mut pack = pcgen_core::CompiledRulePack::default();
+        let mut conc = pcgen_core::domain::SkillDefinition::new("Concentration", "Concentration");
+        conc.key_stat = Some("CON".into());
+        pack.skills.insert("Concentration".into(), conc);
+        let engine = Engine::new(pack);
+
+        let mut d = CharacterDraft::default();
+        d.stats.insert("CON".into(), 14);
+        d.skills.insert("Concentration".into(), 5.0);
+        let actor = SceneActor {
+            body: TargetBody::Living,
+            creature_type: "humanoid".into(),
+            dead: false,
+            allied: true,
+            willing: true,
+            unconscious: false,
+            x: 0,
+            y: 0,
+            space: 5,
+            touch_reach_feet: 5,
+            path: TargetPath::Clear,
+        };
+        d.class_play
+            .scene
+            .actors
+            .insert("self".into(), actor.clone());
+        d.class_play.scene.actors.insert("ally".into(), actor);
+        d.class_play.scene.defenses.insert(
+            "ally".into(),
+            SpellDefenses {
+                fortitude: 6,
+                reflex: 4,
+                will: 5,
+                spell_resistance: 25,
+            },
+        );
+        d.class_play
+            .scene
+            .protections
+            .insert("ally".into(), Protections::default());
+
+        // 1. Saving throw with Misfortune (2d20 low = 3) rescued by OnceOnlyReroll (+2 bonus, roll 12):
+        //    base Fort 6 + conditional 2 + reroll bonus 2 = +10; 12 + 10 = 22 vs DC 20 -> saved!
+        let (save, save_roll) = resolve_save_with_roll_hooks(
+            &engine,
+            &d,
+            SaveCheckRequest {
+                target: "ally",
+                kind: SaveKind::Fortitude,
+                dc: 20,
+                die: None,
+                adjustments: SpellSaveAdjustments {
+                    spirit_resistance: 2,
+                    ..Default::default()
+                },
+                missing_die_message: "need save die",
+            },
+            &HookedRollInput {
+                label: "Fortitude Save",
+                pre_roll: PreRollPoolConfig {
+                    policies: vec![RollPoolPolicy::RollTwiceTakeLowest],
+                },
+                post_roll_interrupts: vec![PostRollInterruptConfig::OnceOnlyReroll {
+                    label: "Heroic Luck".into(),
+                    must_take_second: false,
+                    bonus: 2,
+                }],
+                primary_dice: &[14, 3],
+                reroll_die: Some(12),
+            },
+        )
+        .expect("hooked save resolves");
+        assert_eq!(save.die, 12);
+        assert_eq!(save.total_bonus, 10);
+        assert!(save.saved);
+        assert!(save_roll.already_rerolled);
+
+        // 2. SR check uses D20NaturalRule::TotalOnly: natural 20 + CL 4 = 24 < SR 25 -> fails!
+        let (sr, sr_roll) = resolve_sr_with_roll_hooks(
+            &engine,
+            &d,
+            SrCheckRequest {
+                target: "ally",
+                caster_level: 4,
+                penetration_bonus: 0,
+                sr_die: None,
+                resistance_lowered: false,
+                missing_die_message: "need SR die",
+            },
+            &HookedRollInput {
+                label: "SR Penetration",
+                pre_roll: PreRollPoolConfig {
+                    policies: vec![RollPoolPolicy::RollTwiceTakeHighest],
+                },
+                post_roll_interrupts: Vec::new(),
+                primary_dice: &[5, 20],
+                reroll_die: None,
+            },
+        )
+        .expect("hooked SR resolves");
+        assert_eq!(
+            sr,
+            SrOutcome::Checked {
+                die: 20,
+                caster_level: 4,
+                penetration_bonus: 0,
+                total: 24,
+                target_sr: 25,
+                penetrated: false,
+            }
+        );
+        assert!(sr_roll.is_some_and(|r| !r.hit && r.selected_natural == Some(20)));
+
+        // 3. Concentration check uses TotalOnly: nat 1 + 7 = 8 vs DC 8 -> passes!
+        let mut state = d.class_play.clone();
+        let mut facts = Vec::new();
+        let (conc_out, conc_roll) = resolve_concentration_with_roll_hooks(
+            &engine,
+            &d,
+            &mut state,
+            ConcentrationCheckRequest {
+                die: 1,
+                dc: 8,
+                event: "hooked:conc",
+                source: "Test SLA",
+                combat_casting: false,
+            },
+            &HookedRollInput {
+                label: "Concentration",
+                pre_roll: PreRollPoolConfig::default(),
+                post_roll_interrupts: Vec::new(),
+                primary_dice: &[1],
+                reroll_die: None,
+            },
+            &mut facts,
+        )
+        .expect("hooked concentration resolves");
+        assert_eq!(conc_out.total, 8);
+        assert!(conc_out.passed);
+        assert!(conc_roll.hit);
+
+        // 4. Knight 17 save uses AutoPassTwentyOnly (natural 1 does NOT auto-fail!).
+        for lvl in 1..=17 {
+            d.advancement
+                .push(AdvancementFrame::single(lvl, "Knight", lvl, 12, 0));
+        }
+        assert_eq!(
+            save_natural_rule(&d, "self"),
+            D20NaturalRule::AutoPassTwentyOnly
+        );
+        assert!(d20_meets_dc(1, 16, 15, D20NaturalRule::AutoPassTwentyOnly));
+        assert!(!d20_meets_dc(
+            1,
+            16,
+            15,
+            D20NaturalRule::AutoFailOneAutoPassTwenty
+        ));
     }
 }

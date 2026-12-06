@@ -2,6 +2,7 @@
 pub use crate::spirit_detection::{DetectionActionMode, DetectionLedgerResult};
 use crate::{
     class_play::PlayResult,
+    primitives::timed::{is_active_at, SECONDS_PER_ROUND},
     spirit_detection::detection_scan::{
         aura_power_name, compute_lingering_expiry, hampered_sla_caster_level,
         has_overwhelming_stun_trigger, strongest_aura_name, tier_from_thresholds, ActivationChecks,
@@ -95,7 +96,13 @@ fn visible_auras<'a>(
             wood_or_dirt_inches: aura.wood_or_dirt_inches,
         };
         if let Some(residual) = state.combat.tactics.lingering_evil_auras.get(&aura.id) {
-            if residual.expires > state.scene.encounter.seconds && check.penetrates_cone() {
+            if is_active_at(
+                residual.expires,
+                state.scene.encounter.seconds,
+                false,
+                false,
+            ) && check.penetrates_cone()
+            {
                 result.push((aura, 0, 0));
             }
             continue;
@@ -142,7 +149,7 @@ fn power_name(power: u32) -> &'static str {
 }
 
 impl Engine {
-    pub fn record_lingering_evil_aura_checked(
+    pub fn record_lingering_evil_aura(
         &self,
         d: &CharacterDraft,
         id: &str,
@@ -190,36 +197,13 @@ impl Engine {
         )
     }
 
-    pub fn record_lingering_evil_aura(
-        &self,
-        d: &CharacterDraft,
-        id: &str,
-        source: &str,
-        original_power: u32,
-        ended_at: u64,
-        die: u32,
-    ) -> Result<PlayResult, String> {
-        self.record_lingering_evil_aura_checked(d, id, source, original_power, ended_at, die)
-            .map_err(Into::into)
-    }
-
-    pub fn resolve_detect_evil_injury_checked(
+    pub fn resolve_detect_evil_injury(
         &self,
         d: &CharacterDraft,
         index: usize,
         die: u32,
     ) -> EngineResult<PlayResult> {
         DetectionScanEngine::resolve_injury_checked(self, d, index, die, &PALADIN_DETECT_EVIL)
-    }
-
-    pub fn resolve_detect_evil_injury(
-        &self,
-        d: &CharacterDraft,
-        index: usize,
-        die: u32,
-    ) -> Result<PlayResult, String> {
-        self.resolve_detect_evil_injury_checked(d, index, die)
-            .map_err(Into::into)
     }
 
     pub fn activate_paladin_detect_evil(
@@ -230,7 +214,7 @@ impl Engine {
         suppressed: bool,
         defensive_die: Option<u32>,
         threats_resolved: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.activate_paladin_detect_evil_with_context(
             d,
             PaladinDetectEvilRequest {
@@ -245,7 +229,7 @@ impl Engine {
         )
     }
 
-    pub fn activate_paladin_detect_evil_with_context_checked(
+    pub fn activate_paladin_detect_evil_with_context(
         &self,
         d: &CharacterDraft,
         request: PaladinDetectEvilRequest<'_>,
@@ -310,22 +294,13 @@ impl Engine {
         )
     }
 
-    pub fn activate_paladin_detect_evil_with_context(
-        &self,
-        d: &CharacterDraft,
-        request: PaladinDetectEvilRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.activate_paladin_detect_evil_with_context_checked(d, request)
-            .map_err(Into::into)
-    }
-
     pub fn study_paladin_detect_evil(
         &self,
         d: &CharacterDraft,
         area: &str,
         auras: &[EvilAura],
         suppressed: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.study_paladin_detect_evil_with_grapple(d, area, auras, suppressed, None)
     }
 
@@ -336,11 +311,11 @@ impl Engine {
         auras: &[EvilAura],
         suppressed: bool,
         grapple_die: Option<u32>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.study_paladin_detect_evil_with_context(d, area, auras, suppressed, grapple_die, &[])
     }
 
-    pub fn study_paladin_detect_evil_with_context_checked(
+    pub fn study_paladin_detect_evil_with_context(
         &self,
         d: &CharacterDraft,
         area: &str,
@@ -422,32 +397,8 @@ impl Engine {
         )
     }
 
-    pub fn study_paladin_detect_evil_with_context(
-        &self,
-        d: &CharacterDraft,
-        area: &str,
-        auras: &[EvilAura],
-        suppressed: bool,
-        grapple_die: Option<u32>,
-        environment: &[pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
-    ) -> Result<PlayResult, String> {
-        self.study_paladin_detect_evil_with_context_checked(
-            d,
-            area,
-            auras,
-            suppressed,
-            grapple_die,
-            environment,
-        )
-        .map_err(Into::into)
-    }
-
-    pub fn end_paladin_detect_evil_checked(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+    pub fn end_paladin_detect_evil(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         DetectionScanEngine::end_session_checked(d, &PALADIN_DETECT_EVIL)
-    }
-
-    pub fn end_paladin_detect_evil(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        self.end_paladin_detect_evil_checked(d).map_err(Into::into)
     }
 
     /// Build the declarative `MechanismIR` spec for Paladin *Detect Evil*.
@@ -494,7 +445,7 @@ impl Engine {
         ledger: &EncounterLedger,
         request: PaladinDetectEvilRequest<'_>,
     ) -> EngineResult<DetectionLedgerResult> {
-        let play = self.activate_paladin_detect_evil_with_context_checked(d, request)?;
+        let play = self.activate_paladin_detect_evil_with_context(d, request)?;
         let caster_level = play
             .state
             .combat
@@ -503,40 +454,13 @@ impl Engine {
             .as_ref()
             .map(|s| s.caster_level)
             .unwrap_or_else(|| d.total_level().max(1));
-        if !play.success {
-            return Ok(DetectionLedgerResult {
-                play,
-                ledger: ledger.clone(),
-                action_cost: ActionEconomyCost::Standard,
-                studied_rounds: 0,
-                clock_active: false,
-                guided: false,
-                evicted_clocks: Vec::new(),
-            });
-        }
-        let spec = DetectionScanEngine::build_mechanism_spec(
-            DetectionSlot::Evil,
-            caster_level,
-            DetectionActionMode::StandardCone,
-            None,
-        );
-        let (mut next_ledger, evicted_clocks) = DetectionScanEngine::start_ledger_session(
+        DetectionScanEngine::build_activate_ledger_result(
             ledger,
-            spec,
-            None,
-            play.state.scene.encounter.seconds,
-            None,
-        )?;
-        clear_detect_evil_focus_marks(&mut next_ledger);
-        Ok(DetectionLedgerResult {
+            DetectionSlot::Evil,
             play,
-            ledger: next_ledger,
-            action_cost: ActionEconomyCost::Standard,
-            studied_rounds: 1,
-            clock_active: true,
-            guided: false,
-            evicted_clocks,
-        })
+            caster_level,
+            None,
+        )
     }
 
     /// Study an ongoing standard 3-round Paladin *Detect Evil* cone (Rounds 2–3) and mirror
@@ -557,34 +481,14 @@ impl Engine {
             .as_ref()
             .map(|s| s.caster_level)
             .unwrap_or_else(|| d.total_level().max(1));
-        let play = self.study_paladin_detect_evil_with_context_checked(
-            d,
-            area,
-            auras,
-            suppressed,
-            None,
-            &[],
-        )?;
-        let (next_ledger, studied_rounds, clock_active, guided) =
-            DetectionScanEngine::sync_study_outcome_to_ledger(
-                ledger,
-                DetectionSlot::Evil,
-                &play,
-                caster_level,
-            )?;
-        Ok(DetectionLedgerResult {
+        let play =
+            self.study_paladin_detect_evil_with_context(d, area, auras, suppressed, None, &[])?;
+        DetectionScanEngine::build_study_ledger_result(
+            ledger,
+            DetectionSlot::Evil,
             play,
-            ledger: next_ledger,
-            action_cost: if guided {
-                ActionEconomyCost::NonAction
-            } else {
-                ActionEconomyCost::Standard
-            },
-            studied_rounds,
-            clock_active,
-            guided,
-            evicted_clocks: Vec::new(),
-        })
+            caster_level,
+        )
     }
 
     /// Execute PF1 Paladin at-will Move-action single-target *Detect Evil* focus (PF1 CRB p.60).
@@ -674,22 +578,14 @@ impl Engine {
                 source: "Detect Evil overwhelming aura".into(),
                 target: "self".into(),
                 name: "stunned".into(),
-                remaining_seconds: Some(6),
+                remaining_seconds: Some(SECONDS_PER_ROUND as u32),
                 aura_radius_feet: None,
             });
-            next_ledger
-                .cease_clock(&ActorId::new("self"), DetectionSlot::Evil.clock_id())
-                .map_err(DetectionScanEngine::map_ledger_error)?;
-            clear_detect_evil_focus_marks(&mut next_ledger);
-            next_ledger
-                .apply_condition(
-                    ActorId::new("self"),
-                    format!("overwhelming_stun:detect_evil:{}", next_ledger.clock.round),
-                    ConditionId::new("stunned"),
-                    "Detect Evil overwhelming aura".to_string(),
-                    Some(1),
-                )
-                .map_err(DetectionScanEngine::map_ledger_error)?;
+            DetectionScanEngine::apply_overwhelming_stun_to_ledger(
+                &mut next_ledger,
+                DetectionSlot::Evil,
+                "Detect Evil overwhelming aura",
+            )?;
             facts.push("Overwhelming evil at least twice character level stuns this good observer for one round and ends detection.".into());
         }
         let play = DetectionScanEngine::finish(state, !stunned, facts)?;
@@ -712,30 +608,9 @@ impl Engine {
         d: &CharacterDraft,
         ledger: &EncounterLedger,
     ) -> EngineResult<DetectionLedgerResult> {
-        let play = self.end_paladin_detect_evil_checked(d)?;
-        let mut next_ledger = DetectionScanEngine::end_ledger_session(
-            ledger,
-            DetectionSlot::Evil,
-            play.state.scene.encounter.seconds,
-        )?;
-        clear_detect_evil_focus_marks(&mut next_ledger);
-        Ok(DetectionLedgerResult {
-            play,
-            ledger: next_ledger,
-            action_cost: ActionEconomyCost::Free,
-            studied_rounds: 0,
-            clock_active: false,
-            guided: false,
-            evicted_clocks: Vec::new(),
-        })
+        let play = self.end_paladin_detect_evil(d)?;
+        DetectionScanEngine::build_end_ledger_result(ledger, DetectionSlot::Evil, play)
     }
-}
-
-fn clear_detect_evil_focus_marks(ledger: &mut EncounterLedger) {
-    ledger.relational_marks.retain(|key, _| {
-        !(key.source.as_str() == "self"
-            && key.kind == crate::spirit_detection::DETECT_EVIL_FOCUS_MARK_KIND)
-    });
 }
 
 #[cfg(test)]

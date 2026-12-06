@@ -1,8 +1,23 @@
-//! Shared timed-effect lifecycle, cooldown/elapsed windows, map expiry pruning,
-//! and D&D 3.5e caster-level dispel resolution.
+//! Thin v8 `EncounterLedger` adapters for timed-effect lifecycles, round/second
+//! clocks, cooldown lockouts, sustained clocks, timed overlay leases, map expiry
+//! pruning, and D&D 3.5e caster-level dispel resolution.
 
-use crate::{EngineError, EngineResult};
+use crate::{
+    mechanism_vm::roll_pipeline::{evaluate_d20_check, D20CheckSpec, D20NaturalRule},
+    primitives::ledger_error_to_engine_error,
+    EngineError, EngineResult,
+};
+use pcgen_core::{
+    coords::LeaseId,
+    encounter_ledger::{
+        ClockInstanceKey, CooldownLockout, EncounterLedger, LockoutKey, SustainedClockState,
+        TimedOverlayLease,
+    },
+    mechanisms::ActorId,
+};
 use std::collections::BTreeMap;
+
+pub use pcgen_core::encounter_ledger::{SECONDS_PER_HOUR, SECONDS_PER_ROUND};
 
 /// Half-open timed effect window `[starts_at, expires_at)` with explicit
 /// termination and suppression flags.
@@ -22,9 +37,19 @@ impl TimedWindow {
         duration_seconds: u64,
         overflow_context: &str,
     ) -> EngineResult<Self> {
-        let expires_at = starts_at
-            .checked_add(duration_seconds)
-            .ok_or_else(|| EngineError::overflow(overflow_context))?;
+        let expires_at = checked_expiry(starts_at, 1, duration_seconds, overflow_context)?;
+        Ok(Self {
+            starts_at,
+            expires_at,
+            ended: false,
+            suppressed: false,
+        })
+    }
+
+    /// Constructs an active second-denominated window starting at `starts_at`
+    /// and lasting `rounds * SECONDS_PER_ROUND`.
+    pub fn from_rounds(starts_at: u64, rounds: u64, overflow_context: &str) -> EngineResult<Self> {
+        let expires_at = round_expiry(starts_at, rounds, overflow_context)?;
         Ok(Self {
             starts_at,
             expires_at,
@@ -43,13 +68,38 @@ impl TimedWindow {
         }
     }
 
+    /// Adapts a v8 [`CooldownLockout`] record (`[started_seconds, expires_seconds)`)
+    /// into a [`TimedWindow`].
+    pub fn from_lockout(lockout: &CooldownLockout) -> Self {
+        Self::new(
+            lockout.started_seconds,
+            lockout.expires_seconds,
+            false,
+            false,
+        )
+    }
+
+    /// Adapts a v8 [`TimedOverlayLease`] record (`[started_round, expires_round)`)
+    /// into a round-denominated [`TimedWindow`].
+    pub fn from_overlay_lease(lease: &TimedOverlayLease) -> Self {
+        Self::new(lease.started_round, lease.expires_round, false, false)
+    }
+
+    /// Adapts a bounded v8 [`SustainedClockState`] (`[started_round, expires_round)`)
+    /// into a round-denominated [`TimedWindow`], returning `None` for open-ended clocks.
+    pub fn from_sustained_clock(clock: &SustainedClockState) -> Option<Self> {
+        clock.expires_round.map(|expires_round| {
+            Self::new(clock.started_round, expires_round, !clock.active, false)
+        })
+    }
+
     /// Returns `true` when `now` falls in `[starts_at, expires_at)` and the
     /// window is neither ended nor suppressed.
     pub fn is_active_at(&self, now: u64) -> bool {
         now >= self.starts_at && is_active_at(self.expires_at, now, self.ended, self.suppressed)
     }
 
-    /// Remaining active seconds at `now`, returning `0` if ended, before start,
+    /// Remaining active units at `now`, returning `0` if ended, before start,
     /// or already expired.
     pub fn remaining_at(&self, now: u64) -> u64 {
         if self.ended || now < self.starts_at {
@@ -110,6 +160,107 @@ pub fn checked_expiry(
         .ok_or_else(|| EngineError::overflow(overflow_context))
 }
 
+/// Computes `base + rounds * SECONDS_PER_ROUND` with checked arithmetic.
+pub fn round_expiry(base: u64, rounds: u64, overflow_context: &str) -> EngineResult<u64> {
+    checked_expiry(base, rounds, SECONDS_PER_ROUND, overflow_context)
+}
+
+/// Advances a v8 [`EncounterLedger`] clock by `rounds` (`SECONDS_PER_ROUND` each),
+/// pruning expired clocks, marks, overlays, lockouts, and conditions.
+pub fn advance_ledger_rounds(ledger: &mut EncounterLedger, rounds: u64) -> EngineResult<()> {
+    ledger
+        .advance_rounds(rounds)
+        .map_err(ledger_error_to_engine_error)
+}
+
+/// Advances a v8 [`EncounterLedger`] raw second clock, pruning expired lockouts.
+pub fn advance_ledger_seconds(ledger: &mut EncounterLedger, seconds: u64) -> EngineResult<()> {
+    ledger
+        .advance_seconds(seconds)
+        .map_err(ledger_error_to_engine_error)
+}
+
+/// Synchronizes a v8 [`EncounterLedger`] clock forward to `seconds`, delegating
+/// expiry pruning to [`EncounterLedger::advance_rounds`] and
+/// [`EncounterLedger::advance_seconds`].
+pub fn sync_ledger_clock_from_seconds(
+    ledger: &mut EncounterLedger,
+    seconds: u64,
+) -> EngineResult<()> {
+    if seconds > ledger.clock.elapsed_seconds {
+        let delta = seconds - ledger.clock.elapsed_seconds;
+        let full_rounds = delta / SECONDS_PER_ROUND;
+        let remainder = delta % SECONDS_PER_ROUND;
+        if full_rounds > 0 {
+            advance_ledger_rounds(ledger, full_rounds)?;
+        }
+        if remainder > 0 {
+            advance_ledger_seconds(ledger, remainder)?;
+        }
+    }
+    let derived_round = (ledger.clock.elapsed_seconds / SECONDS_PER_ROUND).saturating_add(1);
+    if derived_round > ledger.clock.round {
+        let extra_rounds = derived_round - ledger.clock.round;
+        let back_secs = extra_rounds.saturating_mul(SECONDS_PER_ROUND);
+        ledger.clock.elapsed_seconds = ledger.clock.elapsed_seconds.saturating_sub(back_secs);
+        advance_ledger_rounds(ledger, extra_rounds)?;
+    }
+    Ok(())
+}
+
+/// Returns `true` when `key` has an active (unexpired) cooldown lockout in `ledger`.
+pub fn is_lockout_active(ledger: &EncounterLedger, key: &LockoutKey) -> bool {
+    ledger.active_lockout(key).is_some()
+}
+
+/// Records a cooldown lockout lasting `duration_seconds` from `ledger.clock.elapsed_seconds`
+/// into Table 7 (`cooldown_lockouts`), returning its expiration second.
+pub fn record_lockout_seconds(
+    ledger: &mut EncounterLedger,
+    key: LockoutKey,
+    duration_seconds: u64,
+    reason: impl Into<String>,
+) -> EngineResult<u64> {
+    let started_seconds = ledger.clock.elapsed_seconds;
+    let expires_seconds = checked_expiry(
+        started_seconds,
+        1,
+        duration_seconds,
+        "Cooldown lockout expiry overflow",
+    )?;
+    ledger.cooldown_lockouts.insert(
+        key,
+        CooldownLockout {
+            started_seconds,
+            expires_seconds,
+            reason: reason.into(),
+        },
+    );
+    Ok(expires_seconds)
+}
+
+/// Returns `true` when `(actor, clock_id)` is currently active and unexpired on `ledger`.
+pub fn is_sustained_clock_active(
+    ledger: &EncounterLedger,
+    actor: &ActorId,
+    clock_id: &str,
+) -> bool {
+    let key = ClockInstanceKey::new(actor.clone(), clock_id);
+    ledger.sustained_clocks.get(&key).is_some_and(|clock| {
+        clock.active
+            && clock
+                .expires_round
+                .is_none_or(|exp| is_active_at(exp, ledger.clock.round, false, false))
+    })
+}
+
+/// Returns `true` when `lease_id` exists in `ledger.timed_overlays` and has not expired.
+pub fn is_overlay_lease_active(ledger: &EncounterLedger, lease_id: LeaseId) -> bool {
+    ledger.timed_overlays.get(&lease_id).is_some_and(|lease| {
+        TimedWindow::from_overlay_lease(lease).is_active_at(ledger.clock.round)
+    })
+}
+
 /// Removes all map entries whose expiration timestamp is at or before `now`.
 /// Returns the number of pruned entries.
 pub fn prune_expired_map<K, V, F>(map: &mut BTreeMap<K, V>, now: u64, expires_of: F) -> usize
@@ -118,7 +269,7 @@ where
     F: Fn(&V) -> u64,
 {
     let before = map.len();
-    map.retain(|_, value| expires_of(value) > now);
+    map.retain(|_, value| is_active_at(expires_of(value), now, false, false));
     before - map.len()
 }
 
@@ -143,7 +294,8 @@ pub struct DispelOutcome {
     pub dispelled: bool,
 }
 
-/// Resolves a D&D 3.5e caster-level dispel check:
+/// Resolves a D&D 3.5e caster-level dispel check through the shared `roll_pipeline`
+/// d20 check layer (`D20NaturalRule::TotalOnly`):
 /// - Dispelling one's own effect succeeds automatically with no die roll or cap.
 /// - Otherwise `1d20 + min(dispeller_caster_level, max_bonus) >= 11 + target_caster_level`;
 ///   natural 1 and natural 20 are not automatic results.
@@ -171,19 +323,25 @@ pub fn resolve_dispel_check(request: DispelCheckRequest) -> EngineResult<DispelO
     }
     let die = request
         .die
-        .filter(|roll| (1..=20).contains(roll))
         .ok_or_else(|| EngineError::invalid_input("Supply a dispel check d20 from 1 to 20"))?;
     let effective_bonus = request.dispeller_caster_level.min(request.max_bonus);
-    let total = i64::from(die)
-        .checked_add(i64::from(effective_bonus))
-        .ok_or_else(|| EngineError::overflow("Dispel check total overflow"))?;
+    let check = evaluate_d20_check(
+        D20CheckSpec {
+            die,
+            modifier: i64::from(effective_bonus),
+            dc,
+            natural_rule: D20NaturalRule::TotalOnly,
+        },
+        "Supply a dispel check d20 from 1 to 20",
+        "Dispel check total overflow",
+    )?;
     Ok(DispelOutcome {
         automatic_own_effect: false,
-        die: Some(die),
+        die: Some(check.die),
         effective_bonus,
-        total: Some(total),
+        total: Some(check.total),
         dc,
-        dispelled: total >= dc,
+        dispelled: check.passed,
     })
 }
 
@@ -325,5 +483,73 @@ mod tests {
             }),
             Err(EngineError::InvalidInput(_))
         ));
+    }
+
+    #[test]
+    fn encounter_ledger_clock_lockout_sustained_and_overlay_adapters_delegate_cleanly() {
+        use pcgen_core::{
+            encounter_ledger::{AcquireLeaseRequest, StartClockRequest},
+            mechanisms::{ActionEconomyCost, MechanismId},
+        };
+
+        let mut ledger = EncounterLedger::new();
+        let actor = ActorId::new("self");
+        assert_eq!(round_expiry(12, 3, "ovf"), Ok(12 + 3 * SECONDS_PER_ROUND));
+
+        // Sustained clock + timed overlay lease + cooldown lockout.
+        let started = ledger.start_clock(StartClockRequest {
+            actor: actor.clone(),
+            clock_id: "detect_evil".into(),
+            mechanism_id: MechanismId::new("detect_evil"),
+            display_name: "Detect Evil".into(),
+            concurrency: None,
+            max_duration_rounds: Some(2),
+            linger_rounds: 0,
+            on_cease_conditions: Vec::new(),
+            evict_ids: Vec::new(),
+        });
+        assert!(started.is_ok());
+        assert!(is_sustained_clock_active(&ledger, &actor, "detect_evil"));
+        let clock_win = ledger
+            .sustained_clocks
+            .get(&ClockInstanceKey::new(actor.clone(), "detect_evil"))
+            .and_then(TimedWindow::from_sustained_clock)
+            .expect("bounded clock window");
+        assert_eq!((clock_win.starts_at, clock_win.expires_at), (1, 3));
+
+        let (lease_id, _) = ledger
+            .acquire_timed_overlay(AcquireLeaseRequest {
+                actor: actor.clone(),
+                mechanism_id: MechanismId::new("flex"),
+                overlay_kind: "feat".into(),
+                concurrency: None,
+                granted_choices: vec!["cleave".into()],
+                duration_rounds: 2,
+                action_cost: ActionEconomyCost::Move,
+                daily_lock_key: None,
+                evict_ids: Vec::new(),
+            })
+            .expect("lease acquired");
+        assert!(is_overlay_lease_active(&ledger, lease_id));
+
+        let lockout_key = LockoutKey::self_only(actor.clone(), "hex_immunity");
+        let exp = record_lockout_seconds(&mut ledger, lockout_key.clone(), 12, "Hex lockout")
+            .expect("lockout recorded");
+        assert_eq!(exp, 12);
+        assert!(is_lockout_active(&ledger, &lockout_key));
+        let lockout_win = ledger
+            .active_lockout(&lockout_key)
+            .map(TimedWindow::from_lockout)
+            .expect("active lockout window");
+        assert!(lockout_win.is_active_at(6));
+        assert!(!lockout_win.is_active_at(12));
+
+        // Syncing clock to 12 seconds advances 2 rounds (round 1 -> 3), expiring all 2-round / 12s entries.
+        sync_ledger_clock_from_seconds(&mut ledger, 12).expect("sync clock");
+        assert_eq!(ledger.clock.round, 3);
+        assert_eq!(ledger.clock.elapsed_seconds, 12);
+        assert!(!is_sustained_clock_active(&ledger, &actor, "detect_evil"));
+        assert!(!is_overlay_lease_active(&ledger, lease_id));
+        assert!(!is_lockout_active(&ledger, &lockout_key));
     }
 }

@@ -108,6 +108,36 @@ struct ControlDismissArgs<'a> {
     original_roll: u32,
 }
 
+fn advance_controlled_spell(
+    spell: &mut ControlledSpell,
+    rounds: u32,
+    facts: &mut Vec<String>,
+) -> EngineResult<()> {
+    if rounds == 0 {
+        return Err(EngineError::invalid_input(
+            "Advance positive rounds after resolving the pending reassertion decision",
+        ));
+    }
+    if spell.awaiting_reassertion {
+        return Err(EngineError::rule_failure(
+            "Advance positive rounds after resolving the pending reassertion decision",
+        ));
+    }
+    if let Some(n) = &mut spell.remaining_rounds {
+        *n = n.saturating_sub(rounds);
+    }
+    if let Some(n) = &mut spell.tail_remaining {
+        *n = n.saturating_sub(rounds);
+    }
+    if spell.remaining_rounds == Some(0) || spell.tail_remaining == Some(0) {
+        end_spell(spell, "Duration expired");
+    }
+    facts.push(format!(
+        "Advanced {rounds} rounds; no casting variables changed"
+    ));
+    Ok(())
+}
+
 impl Engine {
     fn caster_control_bonus(&self, snap: &CharacterSnapshot, track: &str) -> EngineResult<i64> {
         let level = *snap
@@ -127,7 +157,7 @@ impl Engine {
             })
     }
 
-    pub fn air_pool_checked(&self, draft: &CharacterDraft) -> EngineResult<AirPool> {
+    pub fn air_pool(&self, draft: &CharacterDraft) -> EngineResult<AirPool> {
         let independently_granted =
             crate::cleric_faith::independent_domain_grant(self.pack(), draft, "Air");
         let selected = draft
@@ -194,17 +224,9 @@ impl Engine {
         })
     }
 
-    pub fn air_pool(&self, draft: &CharacterDraft) -> Result<AirPool, String> {
-        self.air_pool_checked(draft).map_err(Into::into)
-    }
-
-    pub fn air_attempt_checked(
-        &self,
-        draft: &CharacterDraft,
-        r: &AirRequest,
-    ) -> EngineResult<PlayResult> {
+    pub fn air_attempt(&self, draft: &CharacterDraft, r: &AirRequest) -> EngineResult<PlayResult> {
         crate::necromancy::require_turning_action(draft).map_err(EngineError::rule_failure)?;
-        let pool = self.air_pool_checked(draft)?;
+        let pool = self.air_pool(draft)?;
         let level = pool.effective_level.ok_or_else(|| {
             EngineError::needs_ruling(
                 "Choose an explicit Air-domain effective Cleric level before rolling HD effects",
@@ -376,22 +398,14 @@ impl Engine {
         })
     }
 
-    pub fn air_attempt(
-        &self,
-        draft: &CharacterDraft,
-        r: &AirRequest,
-    ) -> Result<PlayResult, String> {
-        self.air_attempt_checked(draft, r).map_err(Into::into)
-    }
-
-    pub fn air_manage_checked(
+    pub fn air_manage(
         &self,
         draft: &CharacterDraft,
         operation: &str,
         target: &str,
         rounds: u32,
     ) -> EngineResult<PlayResult> {
-        self.air_pool_checked(draft)?;
+        self.air_pool(draft)?;
         let mut state = draft.class_play.clone();
         let fact = match operation {
             "new_day" => {
@@ -448,18 +462,7 @@ impl Engine {
         })
     }
 
-    pub fn air_manage(
-        &self,
-        draft: &CharacterDraft,
-        operation: &str,
-        target: &str,
-        rounds: u32,
-    ) -> Result<PlayResult, String> {
-        self.air_manage_checked(draft, operation, target, rounds)
-            .map_err(Into::into)
-    }
-
-    pub fn register_spell_effect_checked(
+    pub fn register_spell_effect(
         &self,
         draft: &CharacterDraft,
         id: &str,
@@ -500,16 +503,6 @@ impl Engine {
                 "Original spell recorded. Its casting variables will not be recomputed when control changes.".into(),
             ],
         })
-    }
-
-    pub fn register_spell_effect(
-        &self,
-        draft: &CharacterDraft,
-        id: &str,
-        spell: ControlledSpell,
-    ) -> Result<PlayResult, String> {
-        self.register_spell_effect_checked(draft, id, spell)
-            .map_err(Into::into)
     }
 
     fn apply_control_acquire(
@@ -625,7 +618,7 @@ impl Engine {
         }
     }
 
-    pub fn spell_control_checked(
+    pub fn spell_control(
         &self,
         draft: &CharacterDraft,
         id: &str,
@@ -766,28 +759,7 @@ impl Engine {
                 )?;
             }
             ControlEvent::AdvanceTime { rounds } => {
-                if *rounds == 0 {
-                    return Err(EngineError::invalid_input(
-                        "Advance positive rounds after resolving the pending reassertion decision",
-                    ));
-                }
-                if spell.awaiting_reassertion {
-                    return Err(EngineError::rule_failure(
-                        "Advance positive rounds after resolving the pending reassertion decision",
-                    ));
-                }
-                if let Some(n) = &mut spell.remaining_rounds {
-                    *n = n.saturating_sub(*rounds);
-                }
-                if let Some(n) = &mut spell.tail_remaining {
-                    *n = n.saturating_sub(*rounds);
-                }
-                if spell.remaining_rounds == Some(0) || spell.tail_remaining == Some(0) {
-                    end_spell(spell, "Duration expired");
-                }
-                facts.push(format!(
-                    "Advanced {rounds} rounds; no casting variables changed"
-                ));
+                advance_controlled_spell(spell, *rounds, &mut facts)?;
             }
             ControlEvent::Dispel => {
                 end_spell(spell, "Dispelled");
@@ -810,15 +782,5 @@ impl Engine {
             success,
             facts,
         })
-    }
-
-    pub fn spell_control(
-        &self,
-        draft: &CharacterDraft,
-        id: &str,
-        event: &ControlEvent,
-    ) -> Result<PlayResult, String> {
-        self.spell_control_checked(draft, id, event)
-            .map_err(Into::into)
     }
 }

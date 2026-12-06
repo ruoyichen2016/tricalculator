@@ -9,12 +9,12 @@ use super::roll_pipeline::{
     ConcealmentGateConfig, PostRollInterruptConfig, PreRollPoolConfig, RollAnswer, RollOutcome,
     RollPipelineConfig, RollPipelineState, RollPurpose, RollRequest, RollStep,
 };
-use crate::{EngineError, EngineResult};
+use crate::{primitives::ledger_error_to_engine_error, EngineError, EngineResult};
 use pcgen_core::abstract_values::DiceTerm;
 use pcgen_core::coords::{AuraSourceKey, LeaseId};
 use pcgen_core::encounter_ledger::{
-    AcquireLeaseRequest, ActiveAuraState, ApplyMarkRequest, EncounterLedger, LedgerError,
-    RelationalMarkKey, StartClockRequest, TempHpEntry,
+    AcquireLeaseRequest, ActiveAuraState, ApplyMarkRequest, EncounterLedger, RelationalMarkKey,
+    StartClockRequest, TempHpEntry,
 };
 use pcgen_core::mechanisms::{
     ActorId, AuraConsent, ConditionId, ConditionOperation, DamageKindTag, DamageStageHook, DrRule,
@@ -256,20 +256,6 @@ impl MechanismVm {
     }
 }
 
-fn map_ledger_err(err: LedgerError) -> EngineError {
-    match err {
-        LedgerError::Overflow(msg) => EngineError::overflow(msg),
-        LedgerError::InvalidEvictionTarget { .. } => EngineError::invalid_input(err.to_string()),
-        LedgerError::InsufficientPool { .. }
-        | LedgerError::ConcurrencyEvictionRequired { .. }
-        | LedgerError::LockedOut { .. }
-        | LedgerError::DailyChoiceLocked { .. }
-        | LedgerError::ConsentOverrideDisallowed { .. }
-        | LedgerError::MarkNotFound { .. }
-        | LedgerError::MarkTargetCapExceeded { .. } => EngineError::rule_failure(err.to_string()),
-    }
-}
-
 fn execute_atom(
     cont: &mut VmContinuation,
     req: &VmInvokeRequest,
@@ -302,7 +288,7 @@ fn execute_atom(
                     pool.spend_cost,
                     pool.clamp_to_remaining,
                 )
-                .map_err(map_ledger_err)?;
+                .map_err(ledger_error_to_engine_error)?;
             cont.events.push(VmEvent::PoolSpent {
                 pool_id: pool.pool_id.clone(),
                 amount: spent,
@@ -322,7 +308,7 @@ fn execute_atom(
                     on_cease_conditions: clock.on_cease_conditions.clone(),
                     evict_ids: req.params.evict_ids.clone(),
                 })
-                .map_err(map_ledger_err)?;
+                .map_err(ledger_error_to_engine_error)?;
             active_clock_ids.push(clock.clock_id.clone());
             cont.evicted_occupants.extend(evicted.iter().cloned());
             cont.events.push(VmEvent::ClockStarted {
@@ -344,7 +330,7 @@ fn execute_atom(
                     channel_deltas: mark.channel_deltas.clone(),
                     target_cooldown_hours: mark.target_cooldown_hours,
                 })
-                .map_err(map_ledger_err)?;
+                .map_err(ledger_error_to_engine_error)?;
             cont.events.push(VmEvent::RelationalMarkApplied {
                 source: req.actor.clone(),
                 kind: mark.kind.clone(),
@@ -366,7 +352,7 @@ fn execute_atom(
             if let Some(consent) = req.params.aura_consent {
                 cont.ledger
                     .set_aura_consent(cont.target.clone(), aura.source_key.clone(), consent)
-                    .map_err(map_ledger_err)?;
+                    .map_err(ledger_error_to_engine_error)?;
             }
             cont.events.push(VmEvent::AuraProjected {
                 source_key: aura.source_key.clone(),
@@ -401,7 +387,7 @@ fn execute_atom(
                     daily_lock_key: overlay.daily_choice_lock_key.clone(),
                     evict_ids: req.params.evict_ids.clone(),
                 })
-                .map_err(map_ledger_err)?;
+                .map_err(ledger_error_to_engine_error)?;
             cont.allocated_lease = Some(lease_id);
             cont.evicted_occupants.extend(evicted.iter().cloned());
             cont.events.push(VmEvent::TimedOverlayLeased {
@@ -458,7 +444,7 @@ fn apply_condition_operation(
                     source.clone(),
                     *duration_rounds,
                 )
-                .map_err(map_ledger_err)?;
+                .map_err(ledger_error_to_engine_error)?;
             cont.events.push(VmEvent::ConditionApplied {
                 target: recipient,
                 condition: applied_cond,
@@ -488,7 +474,7 @@ fn apply_condition_operation(
                     source.clone(),
                     *duration_rounds,
                 )
-                .map_err(map_ledger_err)?;
+                .map_err(ledger_error_to_engine_error)?;
             cont.events.push(VmEvent::SuppressionMaskApplied {
                 target: recipient,
                 mask_id: mask_id.clone(),
@@ -650,7 +636,7 @@ fn apply_matching_riders(
                 );
                 cont.ledger
                     .extend_relational_mark(&key, *extra_rounds)
-                    .map_err(map_ledger_err)?;
+                    .map_err(ledger_error_to_engine_error)?;
             }
             RiderPayload::AddDamageTransform { transform } => {
                 enqueue_damage_transform(cont, &rider.label, &transform.stage);

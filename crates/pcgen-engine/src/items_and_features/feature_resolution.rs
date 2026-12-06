@@ -669,20 +669,10 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         r: &FeatureRequest,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.resolve_class_feature_with_feint_action(d, r, None)
     }
     pub fn resolve_class_feature_with_feint_action(
-        &self,
-        d: &CharacterDraft,
-        r: &FeatureRequest,
-        feint_action: Option<&str>,
-    ) -> Result<PlayResult, String> {
-        self.resolve_class_feature_with_feint_action_checked(d, r, feint_action)
-            .map_err(Into::into)
-    }
-
-    pub fn resolve_class_feature_with_feint_action_checked(
         &self,
         d: &CharacterDraft,
         r: &FeatureRequest,
@@ -781,12 +771,11 @@ impl Engine {
                 classification.kind,
                 ClassAbilityKind::SpellLike | ClassAbilityKind::PsiLike
             ) {
-                crate::rogue_strike::require_synaptic_access(&d.class_play, "self")
-                    .map_err(EngineError::from_legacy)?;
+                crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
             }
         }
         if feature.class_id.eq_ignore_ascii_case("Dragon Shaman") {
-            crate::dragon_aura::require_power(self.pack(), d).map_err(EngineError::from_legacy)?;
+            crate::dragon_aura::require_power(self.pack(), d)?;
         }
         if !matches!(&resolution, FeatureResolution::FearAura { .. }) {
             crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
@@ -946,24 +935,19 @@ impl Engine {
             }
         } else {
             let n = if spec.save != SaveKind::None
-                && self
-                    .effective_save(
-                        ctx.draft,
-                        target,
-                        spec.save,
-                        val(ctx.feature, "save_dc")?,
-                        ctx.request.saves.get(target).copied(),
-                        facts,
-                    )
-                    .map_err(EngineError::from_legacy)?
-            {
+                && self.effective_save(
+                    ctx.draft,
+                    target,
+                    spec.save,
+                    val(ctx.feature, "save_dc")?,
+                    ctx.request.saves.get(target).copied(),
+                    facts,
+                )? {
                 delivery.amount / 2
             } else {
                 delivery.amount
             };
-            let fort = self
-                .effective_save_bonus(ctx.draft, target, SaveKind::Fortitude)
-                .map_err(EngineError::from_legacy)?;
+            let fort = self.effective_save_bonus(ctx.draft, target, SaveKind::Fortitude)?;
             crate::encounter_health::apply_damage(
                 self,
                 ctx.draft,
@@ -1149,17 +1133,14 @@ impl Engine {
                 facts.push(format!("{target}: already affected by this aura"));
                 continue;
             }
-            if self
-                .effective_fear_save(
-                    ctx.draft,
-                    &target,
-                    SaveKind::Will,
-                    val(ctx.feature, "will_dc")?,
-                    ctx.request.saves.get(&target).copied(),
-                    facts,
-                )
-                .map_err(EngineError::from_legacy)?
-            {
+            if self.effective_fear_save(
+                ctx.draft,
+                &target,
+                SaveKind::Will,
+                val(ctx.feature, "will_dc")?,
+                ctx.request.saves.get(&target).copied(),
+                facts,
+            )? {
                 let immune_until = state
                     .scene
                     .encounter
@@ -1199,8 +1180,7 @@ impl Engine {
     ) -> EngineResult<PlayResult> {
         let r = ctx.request;
         let d = ctx.draft;
-        crate::monk_actions::require_same_plane(&state, "self", &r.target)
-            .map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_same_plane(&state, "self", &r.target)?;
         if state.scene.encounter.rage.is_some() {
             return Err(EngineError::rule_failure("Cannot use Bluff while raging"));
         }

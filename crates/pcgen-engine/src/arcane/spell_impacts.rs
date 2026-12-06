@@ -123,8 +123,7 @@ fn resolve_augment_familiar(
 ) -> EngineResult<()> {
     let target = ctx.target();
     let cast = ctx.cast;
-    crate::augment_familiar::require_duration_metamagic(&cast.spell, &cast.prepared_metamagic)
-        .map_err(EngineError::from_legacy)?;
+    crate::augment_familiar::require_duration_metamagic(&cast.spell, &cast.prepared_metamagic)?;
     if cast.duration_multiplier != 1 {
         return Err(EngineError::needs_ruling(
             "Legacy Augment Familiar duration multipliers require source-specific reconciliation; do not silently double a concentration tail",
@@ -792,7 +791,7 @@ impl Engine {
         Ok(())
     }
 
-    fn resolve_touch_impact_checked(
+    pub(crate) fn resolve_touch_impact(
         &self,
         ctx: &TouchImpactContext<'_>,
         s: &mut ClassPlay,
@@ -841,15 +840,5 @@ impl Engine {
             }
             TouchImpact::Teleport { feet } => resolve_teleport(ctx, s, feet, facts),
         }
-    }
-
-    pub(crate) fn resolve_touch_impact(
-        &self,
-        ctx: &TouchImpactContext<'_>,
-        s: &mut ClassPlay,
-        facts: &mut Vec<String>,
-    ) -> Result<(), String> {
-        self.resolve_touch_impact_checked(ctx, s, facts)
-            .map_err(Into::into)
     }
 }

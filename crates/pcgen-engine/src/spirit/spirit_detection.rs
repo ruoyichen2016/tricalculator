@@ -8,7 +8,14 @@ pub use detection_scan::{
     DETECT_EVIL_FOCUS_MARK_KIND, GUIDE_MAGIC_CONCURRENCY_GROUP,
 };
 
-use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
+use crate::{
+    class_play::PlayResult,
+    primitives::{
+        sla::validate_target_present,
+        timed::{is_active_at, resolve_dispel_check, DispelCheckRequest},
+    },
+    CharacterDraft, Engine, EngineError, EngineResult,
+};
 use detection_scan::{
     aura_power_name, compute_lingering_expiry, has_overwhelming_stun_trigger, is_good_alignment,
     self_cannot_concentrate, strongest_aura_name, tier_from_thresholds, ActivationChecks,
@@ -96,17 +103,17 @@ pub(crate) fn refresh_guide_suppression(state: &mut ClassPlay) {
         .is_guided(state)
         .then(|| state.combat.tactics.spellthief_detect_magic.take())
         .flatten()
-        .filter(|s| s.expires > now);
+        .filter(|s| is_active_at(s.expires, now, false, false));
     let evil = DetectionSlot::Evil
         .is_guided(state)
         .then(|| state.combat.tactics.paladin_evil_detection.take())
         .flatten()
-        .filter(|s| s.expires > now);
+        .filter(|s| is_active_at(s.expires, now, false, false));
     let spirits = DetectionSlot::Spirits
         .is_guided(state)
         .then(|| state.spirit.spirit_detection.take())
         .flatten()
-        .filter(|s| s.expires > now);
+        .filter(|s| is_active_at(s.expires, now, false, false));
     let augments = crate::augment_familiar::end_guide_concentration(state);
     if let Some(rec) = state
         .spirit
@@ -188,11 +195,11 @@ impl Engine {
         kind: &str,
         source: &str,
         grapple_die: Option<u32>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.resume_class_detection_with_environment(d, kind, source, grapple_die, &[])
     }
 
-    pub fn resume_class_detection_with_environment_checked(
+    pub fn resume_class_detection_with_environment(
         &self,
         d: &CharacterDraft,
         kind: &str,
@@ -249,25 +256,7 @@ impl Engine {
         )
     }
 
-    pub fn resume_class_detection_with_environment(
-        &self,
-        d: &CharacterDraft,
-        kind: &str,
-        source: &str,
-        grapple_die: Option<u32>,
-        environment: &[pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
-    ) -> Result<PlayResult, String> {
-        self.resume_class_detection_with_environment_checked(
-            d,
-            kind,
-            source,
-            grapple_die,
-            environment,
-        )
-        .map_err(Into::into)
-    }
-
-    pub fn guide_class_detection_checked(
+    pub fn guide_class_detection(
         &self,
         d: &CharacterDraft,
         kind: &str,
@@ -304,18 +293,7 @@ impl Engine {
         )
     }
 
-    pub fn guide_class_detection(
-        &self,
-        d: &CharacterDraft,
-        kind: &str,
-        source: &str,
-        suppressed: bool,
-    ) -> Result<PlayResult, String> {
-        self.guide_class_detection_checked(d, kind, source, suppressed)
-            .map_err(Into::into)
-    }
-
-    pub fn record_guide_magic_suppression_checked(
+    pub fn record_guide_magic_suppression(
         &self,
         d: &CharacterDraft,
         event: &str,
@@ -396,25 +374,13 @@ impl Engine {
         )
     }
 
-    pub fn record_guide_magic_suppression(
-        &self,
-        d: &CharacterDraft,
-        event: &str,
-        suppressed: bool,
-        source: &str,
-        actual_event: bool,
-    ) -> Result<PlayResult, String> {
-        self.record_guide_magic_suppression_checked(d, event, suppressed, source, actual_event)
-            .map_err(Into::into)
-    }
-
     /// Resolve one external ordinary Dispel Magic targeted at this SLA only.
     /// Source casting expenditure is confirmed separately, never fabricated.
     pub fn dispel_detect_spirits(
         &self,
         d: &CharacterDraft,
         req: OrdinarySpiritDispel<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.dispel_detect_spirits_with_kind(
             d,
             ExternalSpiritDispel {
@@ -429,7 +395,7 @@ impl Engine {
         )
     }
 
-    pub fn dispel_detect_spirits_with_kind_checked(
+    pub fn dispel_detect_spirits_with_kind(
         &self,
         d: &CharacterDraft,
         req: ExternalSpiritDispel<'_>,
@@ -443,7 +409,7 @@ impl Engine {
             source,
             ..
         } = req;
-        let total = self
+        let _ = self
             .external_spirit_dispel_check(d, req)
             .map_err(EngineError::from_legacy)?;
         let now = d.class_play.scene.encounter.seconds;
@@ -453,15 +419,27 @@ impl Engine {
             .spirit_detection
             .as_ref()
             .ok_or_else(|| EngineError::rule_failure("No ongoing Detect Spirits to dispel"))?;
-        if session.expires <= now
+        if !is_active_at(session.expires, now, false, false)
             || session.guide_source.is_none() && session.concentration_until < now
         {
             return Err(EngineError::rule_failure(
                 "The detection has already expired or lost concentration",
             ));
         }
-        let dc = 11 + i64::from(session.caster_level);
-        let dispelled = total >= dc;
+        let dispeller_cl = i32::try_from(caster_level)
+            .map_err(|_| EngineError::overflow("Dispel caster level overflow"))?;
+        let target_cl = i32::try_from(session.caster_level)
+            .map_err(|_| EngineError::overflow("Target caster level overflow"))?;
+        let dispel = resolve_dispel_check(DispelCheckRequest {
+            dispeller_caster_level: dispeller_cl,
+            max_bonus: if greater { 20 } else { 10 },
+            target_caster_level: target_cl,
+            die: Some(die),
+            own_effect: false,
+        })?;
+        let total = dispel.total.unwrap_or(0);
+        let dc = dispel.dc;
+        let dispelled = dispel.dispelled;
         let mut state = d.class_play.clone();
         state.spirit.spirit_detection_dispels.insert(
             event.trim().into(),
@@ -490,16 +468,7 @@ impl Engine {
         )
     }
 
-    pub fn dispel_detect_spirits_with_kind(
-        &self,
-        d: &CharacterDraft,
-        req: ExternalSpiritDispel<'_>,
-    ) -> Result<PlayResult, String> {
-        self.dispel_detect_spirits_with_kind_checked(d, req)
-            .map_err(Into::into)
-    }
-
-    pub fn guide_detect_spirits_checked(
+    pub fn guide_detect_spirits(
         &self,
         d: &CharacterDraft,
         source: &str,
@@ -533,16 +502,6 @@ impl Engine {
         )
     }
 
-    pub fn guide_detect_spirits(
-        &self,
-        d: &CharacterDraft,
-        source: &str,
-        suppressed: bool,
-    ) -> Result<PlayResult, String> {
-        self.guide_detect_spirits_checked(d, source, suppressed)
-            .map_err(Into::into)
-    }
-
     /// Re-establish the shaman's own concentration with its ordinary action;
     /// returning ownership is not a new SLA activation or duration reset.
     pub fn resume_detect_spirits_concentration(
@@ -550,11 +509,11 @@ impl Engine {
         d: &CharacterDraft,
         source: &str,
         grapple_die: Option<u32>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.resume_detect_spirits_with_environment(d, source, grapple_die, &[])
     }
 
-    pub fn resume_detect_spirits_with_environment_checked(
+    pub fn resume_detect_spirits_with_environment(
         &self,
         d: &CharacterDraft,
         source: &str,
@@ -593,18 +552,7 @@ impl Engine {
         )
     }
 
-    pub fn resume_detect_spirits_with_environment(
-        &self,
-        d: &CharacterDraft,
-        source: &str,
-        grapple_die: Option<u32>,
-        environment: &[pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
-    ) -> Result<PlayResult, String> {
-        self.resume_detect_spirits_with_environment_checked(d, source, grapple_die, environment)
-            .map_err(Into::into)
-    }
-
-    pub fn record_spirit_residual_aura_checked(
+    pub fn record_spirit_residual_aura(
         &self,
         d: &CharacterDraft,
         req: SpiritResidualAuraRecord<'_>,
@@ -672,15 +620,6 @@ impl Engine {
         )
     }
 
-    pub fn record_spirit_residual_aura(
-        &self,
-        d: &CharacterDraft,
-        req: SpiritResidualAuraRecord<'_>,
-    ) -> Result<PlayResult, String> {
-        self.record_spirit_residual_aura_checked(d, req)
-            .map_err(Into::into)
-    }
-
     fn observed_spirits<'a>(
         &self,
         d: &CharacterDraft,
@@ -691,12 +630,7 @@ impl Engine {
                 "Supply at most 1000 sourced spirit observations",
             ));
         }
-        let origin = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or_else(|| EngineError::missing_evidence("Register observer"))?;
+        let origin = validate_target_present(&d.class_play, "self", "Register observer")?;
         let mut seen = std::collections::BTreeSet::new();
         let mut result = Vec::new();
         for obs in observations {
@@ -727,20 +661,20 @@ impl Engine {
                 loc.x = residual.x;
                 loc.y = residual.y;
                 loc.space = 1;
-                if residual.expires > d.class_play.scene.encounter.seconds
-                    && residual.plane == crate::monk_actions::actor_plane(&d.class_play, "self")
+                if is_active_at(
+                    residual.expires,
+                    d.class_play.scene.encounter.seconds,
+                    false,
+                    false,
+                ) && residual.plane == crate::monk_actions::actor_plane(&d.class_play, "self")
                     && crate::targeting::distance(origin, &loc) <= 60
                 {
                     result.push((obs, 0, 0));
                 }
                 continue;
             }
-            let actor = d
-                .class_play
-                .scene
-                .actors
-                .get(&obs.target)
-                .ok_or_else(|| EngineError::missing_evidence("Register the observed actor"))?;
+            let actor =
+                validate_target_present(&d.class_play, &obs.target, "Register the observed actor")?;
             if actor.dead
                 || actor.body == pcgen_core::class_play::TargetBody::Object
                 || crate::targeting::distance(origin, actor) > 60
@@ -785,7 +719,7 @@ impl Engine {
         suppressed: bool,
         defensive_die: Option<u32>,
         threats_resolved: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.start_detect_spirits_with_context(
             d,
             DetectSpiritsStartRequest {
@@ -800,7 +734,7 @@ impl Engine {
         )
     }
 
-    pub fn start_detect_spirits_with_context_checked(
+    pub fn start_detect_spirits_with_context(
         &self,
         d: &CharacterDraft,
         req: DetectSpiritsStartRequest<'_>,
@@ -860,15 +794,6 @@ impl Engine {
         )
     }
 
-    pub fn start_detect_spirits_with_context(
-        &self,
-        d: &CharacterDraft,
-        req: DetectSpiritsStartRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.start_detect_spirits_with_context_checked(d, req)
-            .map_err(Into::into)
-    }
-
     pub fn study_detect_spirits(
         &self,
         d: &CharacterDraft,
@@ -876,11 +801,11 @@ impl Engine {
         observations: &[SpiritObservation],
         suppressed: bool,
         grapple_die: Option<u32>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.study_detect_spirits_with_context(d, area, observations, suppressed, grapple_die, &[])
     }
 
-    pub fn study_detect_spirits_with_context_checked(
+    pub fn study_detect_spirits_with_context(
         &self,
         d: &CharacterDraft,
         area: &str,
@@ -949,27 +874,7 @@ impl Engine {
         )
     }
 
-    pub fn study_detect_spirits_with_context(
-        &self,
-        d: &CharacterDraft,
-        area: &str,
-        observations: &[SpiritObservation],
-        suppressed: bool,
-        grapple_die: Option<u32>,
-        environment: &[pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
-    ) -> Result<PlayResult, String> {
-        self.study_detect_spirits_with_context_checked(
-            d,
-            area,
-            observations,
-            suppressed,
-            grapple_die,
-            environment,
-        )
-        .map_err(Into::into)
-    }
-
-    pub fn resolve_detect_spirits_injury_checked(
+    pub fn resolve_detect_spirits_injury(
         &self,
         d: &CharacterDraft,
         index: usize,
@@ -978,22 +883,8 @@ impl Engine {
         DetectionScanEngine::resolve_injury_checked(self, d, index, die, &DETECT_SPIRITS)
     }
 
-    pub fn resolve_detect_spirits_injury(
-        &self,
-        d: &CharacterDraft,
-        index: usize,
-        die: u32,
-    ) -> Result<PlayResult, String> {
-        self.resolve_detect_spirits_injury_checked(d, index, die)
-            .map_err(Into::into)
-    }
-
-    pub fn end_detect_spirits_checked(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+    pub fn end_detect_spirits(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         DetectionScanEngine::end_session_checked(d, &DETECT_SPIRITS)
-    }
-
-    pub fn end_detect_spirits(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        self.end_detect_spirits_checked(d).map_err(Into::into)
     }
 
     /// Build a declarative `MechanismIR` spec for Spirit Shaman *Detect Spirits* (at-will, Standard cone).
@@ -1022,7 +913,7 @@ impl Engine {
         ledger: &EncounterLedger,
         req: DetectSpiritsStartRequest<'_>,
     ) -> EngineResult<DetectionLedgerResult> {
-        let play = self.start_detect_spirits_with_context_checked(d, req)?;
+        let play = self.start_detect_spirits_with_context(d, req)?;
         let caster_level = play
             .state
             .spirit
@@ -1030,39 +921,13 @@ impl Engine {
             .as_ref()
             .map(|s| s.caster_level)
             .unwrap_or(1);
-        if !play.success {
-            return Ok(DetectionLedgerResult {
-                play,
-                ledger: ledger.clone(),
-                action_cost: ActionEconomyCost::Standard,
-                studied_rounds: 0,
-                clock_active: false,
-                guided: false,
-                evicted_clocks: Vec::new(),
-            });
-        }
-        let spec = DetectionScanEngine::build_mechanism_spec(
-            DetectionSlot::Spirits,
-            caster_level,
-            DetectionActionMode::StandardCone,
-            None,
-        );
-        let (next_ledger, evicted_clocks) = DetectionScanEngine::start_ledger_session(
+        DetectionScanEngine::build_activate_ledger_result(
             ledger,
-            spec,
-            None,
-            play.state.scene.encounter.seconds,
-            None,
-        )?;
-        Ok(DetectionLedgerResult {
+            DetectionSlot::Spirits,
             play,
-            ledger: next_ledger,
-            action_cost: ActionEconomyCost::Standard,
-            studied_rounds: 1,
-            clock_active: true,
-            guided: false,
-            evicted_clocks,
-        })
+            caster_level,
+            None,
+        )
     }
 
     /// Advance *Detect Spirits* study (Rounds 2–3) and mirror progression or overwhelming stun
@@ -1082,34 +947,14 @@ impl Engine {
             .as_ref()
             .map(|s| s.caster_level)
             .unwrap_or(1);
-        let play = self.study_detect_spirits_with_context_checked(
-            d,
-            area,
-            observations,
-            suppressed,
-            None,
-            &[],
-        )?;
-        let (next_ledger, studied_rounds, clock_active, guided) =
-            DetectionScanEngine::sync_study_outcome_to_ledger(
-                ledger,
-                DetectionSlot::Spirits,
-                &play,
-                caster_level,
-            )?;
-        Ok(DetectionLedgerResult {
+        let play =
+            self.study_detect_spirits_with_context(d, area, observations, suppressed, None, &[])?;
+        DetectionScanEngine::build_study_ledger_result(
+            ledger,
+            DetectionSlot::Spirits,
             play,
-            ledger: next_ledger,
-            action_cost: if guided {
-                ActionEconomyCost::NonAction
-            } else {
-                ActionEconomyCost::Standard
-            },
-            studied_rounds,
-            clock_active,
-            guided,
-            evicted_clocks: Vec::new(),
-        })
+            caster_level,
+        )
     }
 
     /// Hand off *Detect Spirits* concentration to Spirit Shaman *Guide Magic*, moving its clock
@@ -1121,7 +966,7 @@ impl Engine {
         source: &str,
         suppressed: bool,
     ) -> EngineResult<DetectionLedgerResult> {
-        let play = self.guide_detect_spirits_checked(d, source, suppressed)?;
+        let play = self.guide_detect_spirits(d, source, suppressed)?;
         let (caster_level, rounds) = play
             .state
             .spirit
@@ -1153,21 +998,8 @@ impl Engine {
         d: &CharacterDraft,
         ledger: &EncounterLedger,
     ) -> EngineResult<DetectionLedgerResult> {
-        let play = self.end_detect_spirits_checked(d)?;
-        let next_ledger = DetectionScanEngine::end_ledger_session(
-            ledger,
-            DetectionSlot::Spirits,
-            play.state.scene.encounter.seconds,
-        )?;
-        Ok(DetectionLedgerResult {
-            play,
-            ledger: next_ledger,
-            action_cost: ActionEconomyCost::Free,
-            studied_rounds: 0,
-            clock_active: false,
-            guided: false,
-            evicted_clocks: Vec::new(),
-        })
+        let play = self.end_detect_spirits(d)?;
+        DetectionScanEngine::build_end_ledger_result(ledger, DetectionSlot::Spirits, play)
     }
 }
 

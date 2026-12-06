@@ -517,15 +517,6 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         r: &SkillInvocationActivation,
-    ) -> Result<PlayResult, String> {
-        self.activate_warlock_skill_invocation_checked(d, r)
-            .map_err(Into::into)
-    }
-
-    pub fn activate_warlock_skill_invocation_checked(
-        &self,
-        d: &CharacterDraft,
-        r: &SkillInvocationActivation,
     ) -> EngineResult<PlayResult> {
         let plan = self.resolve_invocation_plan(d, r)?;
         validate_somatic_invocation_eligibility(d, r)?;
@@ -574,8 +565,7 @@ impl Engine {
         d: &CharacterDraft,
         r: &SkillInvocationActivation,
     ) -> EngineResult<ResolvedInvocationPlan> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")
-            .map_err(EngineError::from_legacy)?;
+        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
         crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
         crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
         crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;

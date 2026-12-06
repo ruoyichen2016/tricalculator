@@ -1,9 +1,10 @@
 //! Native Heal dependency for core divine casting and Favored of the Spirits.
 use crate::{
     primitives::{
+        ledger_error_to_engine_error,
         pool::{
             clear_condition_timers, close_poison_exposures, has_blocked_disease,
-            spell_condition_matches_name, ConditionTimerCleanup,
+            spell_condition_matches_name, sync_ledger_hp_from_play, ConditionTimerCleanup,
         },
         sla::validate_target_present,
     },
@@ -11,7 +12,7 @@ use crate::{
 };
 use pcgen_core::{
     class_play::{ClassPlay, TargetBody},
-    encounter_ledger::{EncounterLedger, LedgerError},
+    encounter_ledger::EncounterLedger,
     mechanisms::{
         ActionEconomyCost, ActorId, ConditionEffectSpec, ConditionId, ConditionOperation,
         MechanismAtom, MechanismSpec,
@@ -59,7 +60,7 @@ fn cured_condition(name: &str) -> bool {
     )
 }
 
-pub(crate) fn apply_checked(
+pub(crate) fn apply(
     state: &mut ClassPlay,
     target: &str,
     caster_level: u32,
@@ -168,29 +169,6 @@ pub(crate) fn apply_checked(
     Ok(())
 }
 
-pub(crate) fn apply(
-    state: &mut ClassPlay,
-    target: &str,
-    caster_level: u32,
-    facts: &mut Vec<String>,
-) -> Result<(), String> {
-    apply_checked(state, target, caster_level, facts).map_err(Into::into)
-}
-
-fn map_heal_ledger_err(err: LedgerError) -> EngineError {
-    match err {
-        LedgerError::Overflow(msg) => EngineError::overflow(msg),
-        LedgerError::InvalidEvictionTarget { .. } => EngineError::invalid_input(err.to_string()),
-        LedgerError::InsufficientPool { .. }
-        | LedgerError::ConcurrencyEvictionRequired { .. }
-        | LedgerError::LockedOut { .. }
-        | LedgerError::DailyChoiceLocked { .. }
-        | LedgerError::ConsentOverrideDisallowed { .. }
-        | LedgerError::MarkNotFound { .. }
-        | LedgerError::MarkTargetCapExceeded { .. } => EngineError::rule_failure(err.to_string()),
-    }
-}
-
 /// Apply positive-energy or magical healing directly to an actor's Table 8 HP state in
 /// [`EncounterLedger`], clamping at `max_hp` when `max_hp > 0`.
 pub(crate) fn apply_ledger_healing(
@@ -275,7 +253,7 @@ pub(crate) fn suppress_ledger_conditions(
             source.trim().to_string(),
             duration_rounds,
         )
-        .map_err(map_heal_ledger_err)
+        .map_err(ledger_error_to_engine_error)
 }
 
 /// Build a declarative `MechanismIR` spec that installs a non-destructive condition
@@ -302,7 +280,7 @@ pub(crate) fn build_condition_suppression_spec(
 }
 
 /// Execute native *Heal* against both `ClassPlay` and `EncounterLedger`, preserving all
-/// 3.5e `apply_checked` validations while clearing cured conditions and mirroring HP on
+/// 3.5e `apply` validations while clearing cured conditions and mirroring HP on
 /// the v8 ledger.
 pub(crate) fn apply_with_ledger_checked(
     state: &mut ClassPlay,
@@ -311,14 +289,10 @@ pub(crate) fn apply_with_ledger_checked(
     caster_level: u32,
     facts: &mut Vec<String>,
 ) -> EngineResult<Vec<ConditionId>> {
-    apply_checked(state, target, caster_level, facts)?;
+    apply(state, target, caster_level, facts)?;
     let target_id = ActorId::new(target);
     let healing = i64::from(caster_level.min(15)) * 10;
-    if let Some(hp) = state.scene.health.get(target) {
-        let entry = ledger.conditions.entry(target_id.clone()).or_default();
-        entry.max_hp = hp.maximum;
-        entry.current_hp = hp.current;
-    } else {
+    if !sync_ledger_hp_from_play(ledger, state, target) {
         apply_ledger_healing(ledger, &target_id, healing);
     }
     let cured_ids: Vec<ConditionId> = HEAL_CURED_LEDGER_CONDITIONS
@@ -369,7 +343,7 @@ mod tests {
         let mut state = ClassPlay::default();
         let mut facts = Vec::new();
         assert!(matches!(
-            apply_checked(&mut state, "ally", 11, &mut facts),
+            apply(&mut state, "ally", 11, &mut facts),
             Err(EngineError::MissingEvidence(_))
         ));
 
@@ -406,11 +380,11 @@ mod tests {
             },
         );
         assert!(matches!(
-            apply_checked(&mut state, "ally", 0, &mut facts),
+            apply(&mut state, "ally", 0, &mut facts),
             Err(EngineError::InvalidInput(_))
         ));
 
-        apply_checked(&mut state, "ally", 18, &mut facts).expect("living heal succeeds");
+        apply(&mut state, "ally", 18, &mut facts).expect("living heal succeeds");
         // CL 18 capped at 15 -> 150 HP healed (15 -> 165).
         assert_eq!(state.scene.health["ally"].current, 165);
     }

@@ -21,9 +21,15 @@ pub use damage_pipeline::{
     SaveMitigationInput, SplitDamageTransfer, TargetHpState,
 };
 pub use roll_pipeline::{
-    enforce_once_only_reroll, ConcealmentGateConfig, PostRollEvent, PostRollInterruptConfig,
-    PreRollPoolConfig, RollAnswer, RollOutcome, RollPipelineConfig, RollPipelineState, RollPurpose,
-    RollRequest, RollStep,
+    d20_meets_dc, enforce_once_only_reroll, evaluate_d20_check, resolve_check_through_pipeline,
+    resolve_concentration_check, resolve_concentration_with_roll_hooks, resolve_save_vs_dc,
+    resolve_save_with_roll_hooks, resolve_single_d20_pipeline, resolve_sr_check,
+    resolve_sr_with_roll_hooks, save_natural_rule, spell_penetration_feat_bonus, validate_d20_die,
+    validate_target_present, validate_touch_geometry, ConcealmentGateConfig,
+    ConcentrationCheckRequest, ConcentrationOutcome, D20CheckOutcome, D20CheckSpec, D20NaturalRule,
+    HookedRollInput, PostRollEvent, PostRollInterruptConfig, PreRollPoolConfig, RollAnswer,
+    RollOutcome, RollPipelineConfig, RollPipelineState, RollPurpose, RollRequest, RollStep,
+    SaveCheckRequest, SaveOutcome, SrCheckRequest, SrOutcome, TouchWillingness,
 };
 pub use vm::{
     DamageDefenseContext, InvocationParams, MechanismVm, PendingDamageSpec, VmContinuation,

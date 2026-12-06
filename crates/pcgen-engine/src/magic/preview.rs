@@ -107,8 +107,7 @@ impl Engine {
             ..
         } = options;
         crate::monk_actions::require_action_available(draft).map_err(EngineError::rule_failure)?;
-        crate::rogue_strike::require_synaptic_access(&draft.class_play, "self")
-            .map_err(EngineError::rule_failure)?;
+        crate::rogue_strike::require_synaptic_access(&draft.class_play, "self")?;
         crate::combat::require_attention(draft).map_err(EngineError::rule_failure)?;
         crate::combat::require_confusion_spell_allowed(draft).map_err(EngineError::rule_failure)?;
         if draft.build_history.is_some() {

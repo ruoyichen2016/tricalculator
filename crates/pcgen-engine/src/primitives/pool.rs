@@ -1,16 +1,22 @@
-//! Shared daily/weekly resource counters, touch-healing point-pool resolution
-//! (remaining pool, clamping, half-HP thresholds, undead damage branch,
-//! condition-cure exchange tables, ability-damage recovery), and shared
+//! Thin v8 `EncounterLedger` pool adapters alongside touch-healing point-pool
+//! resolution (remaining pool, clamping, half-HP thresholds, undead damage
+//! branch, condition-cure exchange tables, ability-damage recovery) and shared
 //! disease/poison/condition cleanup helpers.
 
-use crate::{primitives::sla::validate_target_present, EngineError, EngineResult};
+use crate::{
+    primitives::{ledger_error_to_engine_error, sla::validate_target_present},
+    EngineError, EngineResult,
+};
 use pcgen_core::{
     class_play::{ClassPlay, TargetBody},
     combat::SpellCondition,
+    encounter_ledger::{EncounterLedger, PoolKey, PoolState},
+    mechanisms::{ActorId, PoolId, PoolResetCadence},
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Snapshot of a tracked resource usage counter (`spent` vs `capacity`).
+/// Snapshot of a tracked resource usage counter (`spent` vs `capacity`),
+/// aligned with [`pcgen_core::encounter_ledger::PoolState`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DailyCounter {
     pub spent: u32,
@@ -18,28 +24,66 @@ pub struct DailyCounter {
 }
 
 impl DailyCounter {
-    /// Reads the current counter state for `key` from a `daily` or `weekly` usage map.
+    /// Reads the current counter state for `key` from a legacy `daily` or `weekly` usage map.
     pub fn from_map(usage: &BTreeMap<String, u32>, key: &str, capacity: u32) -> Self {
         let spent = usage.get(key).copied().unwrap_or(0);
         Self { spent, capacity }
     }
 
-    /// Remaining unspent uses or points (`0` once `spent >= capacity`).
-    pub fn remaining(&self) -> u32 {
-        self.capacity.saturating_sub(self.spent)
+    /// Adapts a v8 [`PoolState`] snapshot into a [`DailyCounter`].
+    pub const fn from_pool_state(state: &PoolState) -> Self {
+        Self {
+            spent: state.spent,
+            capacity: state.capacity,
+        }
     }
 
-    /// Validates spending `amount` against `capacity` without mutating any map.
-    pub fn preview_spend(&self, amount: u32, insufficient_message: &str) -> EngineResult<Self> {
-        let next_spent = self
-            .spent
-            .checked_add(amount)
-            .filter(|total| *total <= self.capacity)
-            .ok_or_else(|| EngineError::rule_failure(insufficient_message))?;
-        Ok(Self {
-            spent: next_spent,
+    /// Converts this counter into a v8 [`PoolState`] for the given reset cadence.
+    pub const fn to_pool_state(&self, cadence: PoolResetCadence) -> PoolState {
+        PoolState {
             capacity: self.capacity,
-        })
+            spent: self.spent,
+            cadence,
+        }
+    }
+
+    /// Reads `(actor, pool_id)` from `ledger.pools`, falling back to `0 / fallback_capacity`
+    /// when the pool has not yet been registered.
+    pub fn from_ledger(
+        ledger: &EncounterLedger,
+        actor: &ActorId,
+        pool_id: &PoolId,
+        fallback_capacity: u32,
+    ) -> Self {
+        ledger_pool_counter(ledger, actor, pool_id, fallback_capacity)
+    }
+
+    /// Remaining unspent uses or points (`0` once `spent >= capacity`),
+    /// delegating directly to [`PoolState::remaining`].
+    pub const fn remaining(&self) -> u32 {
+        self.to_pool_state(PoolResetCadence::Daily).remaining()
+    }
+
+    /// Validates spending `amount` against `capacity` via [`EncounterLedger::spend_pool`]
+    /// without mutating any caller map or ledger.
+    pub fn preview_spend(&self, amount: u32, insufficient_message: &str) -> EngineResult<Self> {
+        if self.spent > self.capacity {
+            return Err(EngineError::rule_failure(insufficient_message));
+        }
+        let actor = ActorId::new("self");
+        let pool_id = PoolId::new("counter");
+        let mut ledger = EncounterLedger::new();
+        sync_ledger_pool(
+            &mut ledger,
+            &actor,
+            &pool_id,
+            *self,
+            PoolResetCadence::Daily,
+        );
+        ledger
+            .spend_pool(&actor, &pool_id, amount, false)
+            .map_err(|_| EngineError::rule_failure(insufficient_message))?;
+        Ok(Self::from_ledger(&ledger, &actor, &pool_id, self.capacity))
     }
 
     /// Requires at least `needed` remaining uses/points in this counter.
@@ -48,8 +92,92 @@ impl DailyCounter {
     }
 }
 
-/// Validates and commits spending `amount` from `usage[key]` against `capacity`,
-/// returning the updated [`DailyCounter`].
+/// Request to spend from a v8 [`EncounterLedger`] pool (registering it if absent).
+#[derive(Debug, Clone, Copy)]
+pub struct LedgerPoolSpendRequest<'a> {
+    pub actor: &'a ActorId,
+    pub pool_id: &'a PoolId,
+    pub capacity: u32,
+    pub amount: u32,
+    pub cadence: PoolResetCadence,
+    pub clamp_to_remaining: bool,
+}
+
+/// Registers or updates `(actor, pool_id)` in `ledger.pools` and synchronizes its
+/// spent counter (`counter.spent.min(counter.capacity)`).
+pub fn sync_ledger_pool(
+    ledger: &mut EncounterLedger,
+    actor: &ActorId,
+    pool_id: &PoolId,
+    counter: DailyCounter,
+    cadence: PoolResetCadence,
+) {
+    ledger.register_pool(actor.clone(), pool_id.clone(), counter.capacity, cadence);
+    if let Some(pool) = ledger
+        .pools
+        .get_mut(&PoolKey::new(actor.clone(), pool_id.clone()))
+    {
+        pool.spent = counter.spent.min(counter.capacity);
+    }
+}
+
+/// Reads `(actor, pool_id)` from `ledger.pools` as a [`DailyCounter`].
+pub fn ledger_pool_counter(
+    ledger: &EncounterLedger,
+    actor: &ActorId,
+    pool_id: &PoolId,
+    fallback_capacity: u32,
+) -> DailyCounter {
+    ledger
+        .pools
+        .get(&PoolKey::new(actor.clone(), pool_id.clone()))
+        .map(DailyCounter::from_pool_state)
+        .unwrap_or(DailyCounter {
+            spent: 0,
+            capacity: fallback_capacity,
+        })
+}
+
+/// Ensures `(actor, pool_id)` is registered in `ledger` and spends `amount` via
+/// [`EncounterLedger::spend_pool`], returning `(actual_spent, updated_counter)`.
+pub fn spend_ledger_pool(
+    ledger: &mut EncounterLedger,
+    req: LedgerPoolSpendRequest<'_>,
+) -> EngineResult<(u32, DailyCounter)> {
+    let key = PoolKey::new(req.actor.clone(), req.pool_id.clone());
+    if !ledger.pools.contains_key(&key) {
+        ledger.register_pool(
+            req.actor.clone(),
+            req.pool_id.clone(),
+            req.capacity,
+            req.cadence,
+        );
+    }
+    let spent = ledger
+        .spend_pool(req.actor, req.pool_id, req.amount, req.clamp_to_remaining)
+        .map_err(ledger_error_to_engine_error)?;
+    let counter = ledger_pool_counter(ledger, req.actor, req.pool_id, req.capacity);
+    Ok((spent, counter))
+}
+
+/// Mirrors `state.scene.health[target]` (`current`, `maximum`) onto `ledger.conditions[target]`,
+/// returning `true` when an HP record was present.
+pub fn sync_ledger_hp_from_play(
+    ledger: &mut EncounterLedger,
+    state: &ClassPlay,
+    target: &str,
+) -> bool {
+    let Some(hp) = state.scene.health.get(target) else {
+        return false;
+    };
+    let entry = ledger.conditions.entry(ActorId::new(target)).or_default();
+    entry.max_hp = hp.maximum;
+    entry.current_hp = hp.current;
+    true
+}
+
+/// Validates and commits spending `amount` from `usage[key]` against `capacity`
+/// via [`DailyCounter::preview_spend`], returning the updated [`DailyCounter`].
 pub fn spend_daily_use(
     usage: &mut BTreeMap<String, u32>,
     key: &str,
@@ -361,21 +489,40 @@ pub fn resolve_touch_healing_pool<'a>(
     } else {
         req.healing_points
     };
-    let healing_points_spent = if spec.clamp_to_remaining {
-        counter_before.require_available(cure_cost, spec.insufficient_points_message)?;
-        let available_hp = counter_before.remaining().saturating_sub(cure_cost);
-        if requested_hp > 0 && available_hp == 0 {
+    if counter_before.spent > counter_before.capacity {
+        return Err(EngineError::rule_failure(spec.insufficient_points_message));
+    }
+    let actor_id = ActorId::new("self");
+    let pool_id = PoolId::new(spec.pool_key);
+    let mut staged_ledger = EncounterLedger::new();
+    sync_ledger_pool(
+        &mut staged_ledger,
+        &actor_id,
+        &pool_id,
+        counter_before,
+        PoolResetCadence::Daily,
+    );
+    if cure_cost > 0 {
+        staged_ledger
+            .spend_pool(&actor_id, &pool_id, cure_cost, false)
+            .map_err(|_| EngineError::rule_failure(spec.insufficient_points_message))?;
+    }
+    let healing_points_spent = if requested_hp > 0 {
+        let spent = staged_ledger
+            .spend_pool(&actor_id, &pool_id, requested_hp, spec.clamp_to_remaining)
+            .map_err(|_| EngineError::rule_failure(spec.insufficient_points_message))?;
+        if spent == 0 {
             return Err(EngineError::rule_failure(spec.insufficient_points_message));
         }
-        requested_hp.min(available_hp)
+        spent
     } else {
-        requested_hp
+        0
     };
     let total_points_spent = cure_cost
         .checked_add(healing_points_spent)
         .ok_or_else(|| EngineError::overflow("Vitality cost overflow"))?;
     let counter_after =
-        counter_before.preview_spend(total_points_spent, spec.insufficient_points_message)?;
+        DailyCounter::from_ledger(&staged_ledger, &actor_id, &pool_id, spec.daily_capacity);
 
     let effect = if healing_points_spent == 0 {
         TouchHealingEffect::CuresOnly
@@ -1049,5 +1196,59 @@ mod tests {
             &SpellCondition::Blinded,
             "dazed"
         ));
+    }
+
+    #[test]
+    fn ledger_pool_adapters_delegate_spend_clamp_and_hp_sync() {
+        let state = test_state();
+        let mut ledger = EncounterLedger::new();
+        let actor = ActorId::new("self");
+        let pool_id = PoolId::new("lay_on_hands");
+
+        let (spent, after) = spend_ledger_pool(
+            &mut ledger,
+            LedgerPoolSpendRequest {
+                actor: &actor,
+                pool_id: &pool_id,
+                capacity: 10,
+                amount: 6,
+                cadence: PoolResetCadence::Daily,
+                clamp_to_remaining: false,
+            },
+        )
+        .expect("ledger pool spend succeeds");
+        assert_eq!(spent, 6);
+        assert_eq!(after.remaining(), 4);
+
+        let (clamped, final_counter) = spend_ledger_pool(
+            &mut ledger,
+            LedgerPoolSpendRequest {
+                actor: &actor,
+                pool_id: &pool_id,
+                capacity: 10,
+                amount: 9,
+                cadence: PoolResetCadence::Daily,
+                clamp_to_remaining: true,
+            },
+        )
+        .expect("clamped ledger spend succeeds");
+        assert_eq!(clamped, 4);
+        assert_eq!(final_counter.remaining(), 0);
+        assert_eq!(
+            DailyCounter::from_ledger(&ledger, &actor, &pool_id, 10),
+            DailyCounter {
+                spent: 10,
+                capacity: 10
+            }
+        );
+
+        assert!(sync_ledger_hp_from_play(&mut ledger, &state, "ally"));
+        assert_eq!(
+            ledger
+                .conditions
+                .get(&ActorId::new("ally"))
+                .map(|c| (c.current_hp, c.max_hp)),
+            Some((20, 60))
+        );
     }
 }

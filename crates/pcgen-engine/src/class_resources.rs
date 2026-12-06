@@ -33,10 +33,10 @@ impl Engine {
         die: u32,
         components_in_hand: bool,
     ) -> EngineResult<PlayResult> {
-        self.queue_grappled_casting_check_with_repose_checked(d, die, components_in_hand, false)
+        self.queue_grappled_casting_check_with_repose(d, die, components_in_hand, false)
     }
 
-    pub fn queue_grappled_casting_check_with_repose_checked(
+    pub fn queue_grappled_casting_check_with_repose(
         &self,
         d: &CharacterDraft,
         die: u32,
@@ -44,7 +44,7 @@ impl Engine {
         spend_repose_focus: bool,
     ) -> EngineResult<PlayResult> {
         if spend_repose_focus {
-            crate::divine_mind::require_repose_focus(d).map_err(EngineError::rule_failure)?;
+            crate::divine_mind::require_repose_focus(d)?;
         }
         if !(1..=20).contains(&die) {
             return Err(EngineError::invalid_input(
@@ -77,22 +77,6 @@ impl Engine {
                 "Grapple casting Concentration queued; actual spell must have no somatic component and take at most one standard action. This does not replace defensive casting.".into(),
             ],
         )
-    }
-
-    pub fn queue_grappled_casting_check_with_repose(
-        &self,
-        d: &CharacterDraft,
-        die: u32,
-        components_in_hand: bool,
-        spend_repose_focus: bool,
-    ) -> Result<PlayResult, String> {
-        self.queue_grappled_casting_check_with_repose_checked(
-            d,
-            die,
-            components_in_hand,
-            spend_repose_focus,
-        )
-        .map_err(Into::into)
     }
 
     fn committed_grapple_check(
@@ -132,7 +116,7 @@ impl Engine {
         Ok(die > chance)
     }
 
-    pub fn queue_cast_arcane_failure_roll_checked(
+    pub fn queue_cast_arcane_failure_roll(
         &self,
         d: &CharacterDraft,
         die: u32,
@@ -161,15 +145,6 @@ impl Engine {
                 "Arcane failure percentile queued for the next ordinary casting or quiescent storage attempt. One-round casting retains its separate completion check.".into(),
             ],
         )
-    }
-
-    pub fn queue_cast_arcane_failure_roll(
-        &self,
-        d: &CharacterDraft,
-        die: u32,
-    ) -> Result<PlayResult, String> {
-        self.queue_cast_arcane_failure_roll_checked(d, die)
-            .map_err(Into::into)
     }
 
     fn committed_deafness_check(
@@ -204,7 +179,7 @@ impl Engine {
         Ok(die > 20)
     }
 
-    pub fn queue_cast_deafness_roll_checked(
+    pub fn queue_cast_deafness_roll(
         &self,
         d: &CharacterDraft,
         die: u32,
@@ -235,19 +210,7 @@ impl Engine {
         )
     }
 
-    pub fn queue_cast_deafness_roll(
-        &self,
-        d: &CharacterDraft,
-        die: u32,
-    ) -> Result<PlayResult, String> {
-        self.queue_cast_deafness_roll_checked(d, die)
-            .map_err(Into::into)
-    }
-
-    pub fn class_resources_checked(
-        &self,
-        d: &CharacterDraft,
-    ) -> EngineResult<Vec<ResourceAllowance>> {
+    pub fn class_resources(&self, d: &CharacterDraft) -> EngineResult<Vec<ResourceAllowance>> {
         let s = self.evaluate(d);
         if !s.is_available() {
             return Err(EngineError::missing_evidence(s.diagnostics.join("; ")));
@@ -332,11 +295,7 @@ impl Engine {
         Ok(out)
     }
 
-    pub fn class_resources(&self, d: &CharacterDraft) -> Result<Vec<ResourceAllowance>, String> {
-        self.class_resources_checked(d).map_err(Into::into)
-    }
-
-    pub fn use_class_ability_checked(
+    pub fn use_class_ability(
         &self,
         d: &CharacterDraft,
         request: &ClassActionRequest,
@@ -348,7 +307,7 @@ impl Engine {
         match &mut request {
             ClassActionRequest::SacredSpell { spell, spent } => {
                 let allowance = self
-                    .class_resources_checked(d)?
+                    .class_resources(d)?
                     .into_iter()
                     .find(|r| r.key.eq_ignore_ascii_case(spell))
                     .ok_or_else(|| EngineError::rule_failure("Ability not acquired"))?;
@@ -389,7 +348,7 @@ impl Engine {
         match &request {
             ClassActionRequest::SacredSpell { spell, spent } => {
                 let allowance = self
-                    .class_resources_checked(d)?
+                    .class_resources(d)?
                     .into_iter()
                     .find(|r| &r.key == spell)
                     .ok_or_else(|| EngineError::rule_failure("Ability unavailable"))?;
@@ -441,18 +400,7 @@ impl Engine {
         finish(state, result.success, facts)
     }
 
-    pub fn use_class_ability(
-        &self,
-        d: &CharacterDraft,
-        request: &ClassActionRequest,
-        victim: &str,
-        possessor: &str,
-    ) -> Result<PlayResult, String> {
-        self.use_class_ability_checked(d, request, victim, possessor)
-            .map_err(Into::into)
-    }
-
-    pub fn use_metamagic_feature_checked(
+    pub fn use_metamagic_feature(
         &self,
         d: &CharacterDraft,
         request: &MetamagicRequest,
@@ -498,17 +446,8 @@ impl Engine {
         )
     }
 
-    pub fn use_metamagic_feature(
-        &self,
-        d: &CharacterDraft,
-        request: &MetamagicRequest,
-    ) -> Result<PlayResult, String> {
-        self.use_metamagic_feature_checked(d, request)
-            .map_err(Into::into)
-    }
-
     /// Calendar refresh does not erase ongoing commands, spells, tapestry or exorcism protection.
-    pub fn refresh_class_resources_checked(
+    pub fn refresh_class_resources(
         &self,
         d: &CharacterDraft,
         period: &str,
@@ -636,20 +575,7 @@ impl Engine {
         Ok(())
     }
 
-    pub fn refresh_class_resources(
-        &self,
-        d: &CharacterDraft,
-        period: &str,
-    ) -> Result<PlayResult, String> {
-        self.refresh_class_resources_checked(d, period)
-            .map_err(Into::into)
-    }
-
-    pub fn advance_class_time_checked(
-        &self,
-        d: &CharacterDraft,
-        seconds: u32,
-    ) -> EngineResult<PlayResult> {
+    pub fn advance_class_time(&self, d: &CharacterDraft, seconds: u32) -> EngineResult<PlayResult> {
         if seconds == 0 {
             return Err(EngineError::invalid_input("Elapsed time must be positive"));
         }
@@ -675,19 +601,10 @@ impl Engine {
             )],
         )
     }
-
-    pub fn advance_class_time(
-        &self,
-        d: &CharacterDraft,
-        seconds: u32,
-    ) -> Result<PlayResult, String> {
-        self.advance_class_time_checked(d, seconds)
-            .map_err(Into::into)
-    }
 }
 
 impl Engine {
-    pub fn store_weaving_checked(
+    pub fn store_weaving(
         &self,
         d: &CharacterDraft,
         request: &CastRequest,
@@ -825,15 +742,7 @@ impl Engine {
         finish(state, true, facts)
     }
 
-    pub fn store_weaving(
-        &self,
-        d: &CharacterDraft,
-        request: &CastRequest,
-    ) -> Result<PlayResult, String> {
-        self.store_weaving_checked(d, request).map_err(Into::into)
-    }
-
-    pub fn release_weaving_checked(
+    pub fn release_weaving(
         &self,
         d: &CharacterDraft,
         recipients: &[TapestryTargets],
@@ -935,19 +844,10 @@ impl Engine {
             .clear();
         finish(state, true, facts)
     }
-
-    pub fn release_weaving(
-        &self,
-        d: &CharacterDraft,
-        recipients: &[TapestryTargets],
-    ) -> Result<PlayResult, String> {
-        self.release_weaving_checked(d, recipients)
-            .map_err(Into::into)
-    }
 }
 
 impl Engine {
-    pub fn register_trigger_item_checked(
+    pub fn register_trigger_item(
         &self,
         d: &CharacterDraft,
         id: &str,
@@ -968,17 +868,7 @@ impl Engine {
         )
     }
 
-    pub fn register_trigger_item(
-        &self,
-        d: &CharacterDraft,
-        id: &str,
-        item: TriggerItem,
-    ) -> Result<PlayResult, String> {
-        self.register_trigger_item_checked(d, id, item)
-            .map_err(Into::into)
-    }
-
-    pub fn use_trigger_item_checked(
+    pub fn use_trigger_item(
         &self,
         d: &CharacterDraft,
         id: &str,
@@ -1031,17 +921,6 @@ impl Engine {
             "Recorded casting {effect}; resolve each target's defenses once"
         ));
         finish(state, true, facts)
-    }
-
-    pub fn use_trigger_item(
-        &self,
-        d: &CharacterDraft,
-        id: &str,
-        power: &str,
-        metamagic: Vec<SpellRule>,
-    ) -> Result<PlayResult, String> {
-        self.use_trigger_item_checked(d, id, power, metamagic)
-            .map_err(Into::into)
     }
 }
 
@@ -1497,7 +1376,7 @@ impl Engine {
 
     /// Explicit perceived-foe classification for spells whose effects start now.
     /// Dormant weaving and held touch delivery retain their separate timing.
-    pub fn cast_and_record_with_invisibility_attack_checked(
+    pub fn cast_and_record_with_invisibility_attack(
         &self,
         d: &CharacterDraft,
         request: &CastRequest,
@@ -1530,20 +1409,10 @@ impl Engine {
         }
         Ok(result)
     }
-
-    pub fn cast_and_record_with_invisibility_attack(
-        &self,
-        d: &CharacterDraft,
-        request: &CastRequest,
-        includes_perceived_foe: bool,
-    ) -> Result<PlayResult, String> {
-        self.cast_and_record_with_invisibility_attack_checked(d, request, includes_perceived_foe)
-            .map_err(Into::into)
-    }
 }
 
 impl Engine {
-    pub fn queue_drain_recovery_choices_checked(
+    pub fn queue_drain_recovery_choices(
         &self,
         d: &CharacterDraft,
         choices: Vec<String>,
@@ -1566,14 +1435,5 @@ impl Engine {
                 "Negative-level spell recovery track choices queued in order. Highest-level eligibility is checked during actual spell recovery; no resources have refreshed yet.".into(),
             ],
         )
-    }
-
-    pub fn queue_drain_recovery_choices(
-        &self,
-        d: &CharacterDraft,
-        choices: Vec<String>,
-    ) -> Result<PlayResult, String> {
-        self.queue_drain_recovery_choices_checked(d, choices)
-            .map_err(Into::into)
     }
 }

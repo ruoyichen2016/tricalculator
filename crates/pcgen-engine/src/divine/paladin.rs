@@ -2,21 +2,25 @@
 use crate::{
     class_play::PlayResult,
     mechanism_vm::{
-        DamageDefenseContext, DamagePipelineReport, InvocationParams, MechanismVm, RollAnswer,
-        VmEvent, VmInvokeRequest, VmStep,
+        resolve_single_d20_pipeline, DamageDefenseContext, DamagePipelineReport, InvocationParams,
+        MechanismVm, PreRollPoolConfig, RollAnswer, RollPipelineConfig, VmEvent, VmInvokeRequest,
+        VmStep,
     },
     primitives::{
         pool::{
-            cure_unblocked_diseases, resolve_touch_healing_pool, spend_daily_use, DailyCounter,
+            cure_unblocked_diseases, ledger_pool_counter, resolve_touch_healing_pool,
+            spend_daily_use, sync_ledger_hp_from_play, sync_ledger_pool, DailyCounter,
             TouchHealingEffect, TouchHealingPoolSpec, TouchHealingRequest, UndeadPoolBehavior,
         },
         sla::{
-            finish_checked, resolve_concentration_check, resolve_save_vs_dc, resolve_sr_check,
-            spell_penetration_feat_bonus, validate_d20, validate_target_present,
-            validate_touch_geometry, ConcentrationCheckRequest, SaveCheckRequest, SrCheckRequest,
-            SrOutcome, TouchWillingness,
+            finish_checked, resolve_concentration_check, resolve_grappled_casting_check_checked,
+            resolve_save_vs_dc, resolve_sla_activation_injuries_checked,
+            resolve_sla_environment_checks_checked, resolve_sr_check, spell_penetration_feat_bonus,
+            validate_d20, validate_target_present, validate_touch_geometry,
+            ConcentrationCheckRequest, SaveCheckRequest, SrCheckRequest, SrOutcome,
+            TouchWillingness,
         },
-        timed::{checked_expiry, is_active_at, is_elapsed_window_active},
+        timed::{checked_expiry, is_active_at, is_elapsed_window_active, SECONDS_PER_HOUR},
     },
     spell_saves::SpellSaveAdjustments,
     CharacterDraft, Engine, EngineError, EngineResult,
@@ -24,20 +28,21 @@ use crate::{
 use pcgen_core::{
     abstract_values::DiceTerm,
     class_play::{TargetBody, TargetPath},
-    encounter_ledger::{EncounterLedger, PoolKey},
+    encounter_ledger::EncounterLedger,
     mechanisms::{
         ActionEconomyCost, ActorId, ConditionId, DamageKindTag, DamageStageHook,
         DamageTransformSpec, HookTag, HookTrigger, MechanismAtom, MechanismSpec, ParamSpec, PoolId,
         PoolKind, PoolResetCadence, PoolSpec, RiderHookSpec, RiderPayload,
     },
     rule_lens::{ContestLens, RuleLens},
+    weapon_modes::AttackDelivery,
 };
 pub(crate) use pcgen_engine_core::play_queries::paladin::{
     active, divine_grace_bonus, standing_allows,
 };
 use std::collections::BTreeSet;
 
-const MOUNT_DEATH_WINDOW_SECONDS: u64 = 30 * 86400;
+const MOUNT_DEATH_WINDOW_SECONDS: u64 = 30 * 24 * SECONDS_PER_HOUR;
 const LAY_ON_HANDS_POOL_KEY: &str = "Paladin: Lay on Hands";
 /// Canonical `EncounterLedger` pool ID for Paladin Lay on Hands (both 3.5e point-pool and PF1 uses).
 pub const PF1_LAY_ON_HANDS_POOL_ID: &str = "lay_on_hands";
@@ -421,10 +426,7 @@ fn require_mount_recall_eligibility_checked(d: &CharacterDraft) -> EngineResult<
 
 /// Registered baseline saves include the raw-profile Charisma grace amount;
 /// encounter Charisma damage/penalties change its native contribution.
-pub(crate) fn divine_grace_save_delta_checked(
-    d: &CharacterDraft,
-    target: &str,
-) -> EngineResult<i32> {
+pub(crate) fn divine_grace_save_delta(d: &CharacterDraft, target: &str) -> EngineResult<i32> {
     if target == "self" && d.level_in_class("Divine Mind") >= 4 {
         if let Some((included, source)) = &d.class_play.psionics.divine_mind_grace_baseline {
             if !(0..=500).contains(included) || source.trim().is_empty() {
@@ -463,10 +465,6 @@ pub(crate) fn divine_grace_save_delta_checked(
     let current =
         crate::necromancy::score(&d.class_play, target, "CHA").map_err(EngineError::from_legacy)?;
     Ok(divine_grace_bonus(d, current) - divine_grace_bonus(d, base))
-}
-
-pub(crate) fn divine_grace_save_delta(d: &CharacterDraft, target: &str) -> Result<i32, String> {
-    divine_grace_save_delta_checked(d, target).map_err(Into::into)
 }
 
 pub(crate) fn courage_active(d: &CharacterDraft) -> bool {
@@ -546,7 +544,7 @@ struct ValidatedRemoveDisease {
 }
 
 impl Engine {
-    pub fn record_paladin_courage_suppression_checked(
+    pub fn record_paladin_courage_suppression(
         &self,
         d: &CharacterDraft,
         suppressed: bool,
@@ -589,17 +587,7 @@ impl Engine {
         )
     }
 
-    pub fn record_paladin_courage_suppression(
-        &self,
-        d: &CharacterDraft,
-        suppressed: bool,
-        source: &str,
-    ) -> Result<PlayResult, String> {
-        self.record_paladin_courage_suppression_checked(d, suppressed, source)
-            .map_err(Into::into)
-    }
-
-    pub fn cast_companion_and_mount_spell_checked(
+    pub fn cast_companion_and_mount_spell(
         &self,
         d: &CharacterDraft,
         request: &pcgen_core::magic::CastRequest,
@@ -629,8 +617,7 @@ impl Engine {
         }
         let master = validate_target_present(&d.class_play, "self", "Register self")?;
         let actor = validate_target_present(&d.class_play, target, "Mount unavailable")?;
-        crate::monk_actions::require_same_plane(&d.class_play, "self", target)
-            .map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
         if !actor.willing()
             || crate::targeting::distance(master, actor) > 5
             || !matches!(actor.path, TargetPath::Clear | TargetPath::Obscured)
@@ -641,9 +628,11 @@ impl Engine {
         }
         // The companion entry validates the other recipient and pays exactly
         // one ordinary casting's costs. The second delivery is not another cast.
-        let mut result = self
-            .cast_companion_spell(d, request, pcgen_core::druid::CompanionSpellMode::ShareSelf)
-            .map_err(EngineError::from_legacy)?;
+        let mut result = self.cast_companion_spell(
+            d,
+            request,
+            pcgen_core::druid::CompanionSpellMode::ShareSelf,
+        )?;
         if !result.success {
             return Ok(result);
         }
@@ -701,16 +690,7 @@ impl Engine {
         Ok(result)
     }
 
-    pub fn cast_companion_and_mount_spell(
-        &self,
-        d: &CharacterDraft,
-        request: &pcgen_core::magic::CastRequest,
-    ) -> Result<PlayResult, String> {
-        self.cast_companion_and_mount_spell_checked(d, request)
-            .map_err(Into::into)
-    }
-
-    pub fn cast_paladin_mount_spell_checked(
+    pub fn cast_paladin_mount_spell(
         &self,
         d: &CharacterDraft,
         request: &pcgen_core::magic::CastRequest,
@@ -728,24 +708,12 @@ impl Engine {
                 "Share Spells requires the active Paladin's currently called living mount",
             ));
         }
-        let mut result = self
-            .cast_bound_shared_spell(d, request, mode, target, "paladin-mount")
-            .map_err(EngineError::from_legacy)?;
+        let mut result = self.cast_bound_shared_spell(d, request, mode, target, "paladin-mount")?;
         result.facts.push("Special mount Share Spells: only the master's native spell casting is shared, not an SLA or invocation. Spell costs and action are paid once; the mount's native defenses still apply. Creature-type exclusion alone is waived.".into());
         Ok(result)
     }
 
-    pub fn cast_paladin_mount_spell(
-        &self,
-        d: &CharacterDraft,
-        request: &pcgen_core::magic::CastRequest,
-        mode: pcgen_core::druid::CompanionSpellMode,
-    ) -> Result<PlayResult, String> {
-        self.cast_paladin_mount_spell_checked(d, request, mode)
-            .map_err(Into::into)
-    }
-
-    pub fn record_paladin_mount_saves_checked(
+    pub fn record_paladin_mount_saves(
         &self,
         d: &CharacterDraft,
         facts: pcgen_core::class_play::PaladinMountSaveFacts,
@@ -786,16 +754,7 @@ impl Engine {
         )
     }
 
-    pub fn record_paladin_mount_saves(
-        &self,
-        d: &CharacterDraft,
-        facts: pcgen_core::class_play::PaladinMountSaveFacts,
-    ) -> Result<PlayResult, String> {
-        self.record_paladin_mount_saves_checked(d, facts)
-            .map_err(Into::into)
-    }
-
-    pub(crate) fn mount_save_adjustments_checked(
+    pub(crate) fn mount_save_adjustments(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -830,16 +789,7 @@ impl Engine {
         Ok(Some(delta))
     }
 
-    pub(crate) fn mount_save_adjustments(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-    ) -> Result<Option<[i32; 3]>, String> {
-        self.mount_save_adjustments_checked(d, target)
-            .map_err(Into::into)
-    }
-
-    pub fn record_paladin_mount_death_checked(
+    pub fn record_paladin_mount_death(
         &self,
         d: &CharacterDraft,
         source: &str,
@@ -906,16 +856,7 @@ impl Engine {
         )
     }
 
-    pub fn record_paladin_mount_death(
-        &self,
-        d: &CharacterDraft,
-        source: &str,
-    ) -> Result<PlayResult, String> {
-        self.record_paladin_mount_death_checked(d, source)
-            .map_err(Into::into)
-    }
-
-    pub fn release_paladin_mount_checked(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+    pub fn release_paladin_mount(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         require_mount_recall_eligibility_checked(d)?;
         let mount = d
             .class_play
@@ -974,11 +915,7 @@ impl Engine {
         )
     }
 
-    pub fn release_paladin_mount(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        self.release_paladin_mount_checked(d).map_err(Into::into)
-    }
-
-    pub fn bind_paladin_mount_checked(
+    pub fn bind_paladin_mount(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -1047,26 +984,14 @@ impl Engine {
         )
     }
 
-    pub fn bind_paladin_mount(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        source: &str,
-        gear: Vec<String>,
-    ) -> Result<PlayResult, String> {
-        self.bind_paladin_mount_checked(d, target, source, gear)
-            .map_err(Into::into)
-    }
-
-    pub fn call_paladin_mount_checked(
+    pub fn call_paladin_mount(
         &self,
         d: &CharacterDraft,
         x: i32,
         y: i32,
         arrival_clear: bool,
     ) -> EngineResult<PlayResult> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")
-            .map_err(EngineError::from_legacy)?;
+        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
         require_mount_recall_eligibility_checked(d)?;
         crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
         crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
@@ -1140,7 +1065,7 @@ impl Engine {
         let until = checked_expiry(
             state.scene.encounter.seconds,
             u64::from(level),
-            7200,
+            2 * SECONDS_PER_HOUR,
             "Mount duration overflow",
         )?;
         let record = state
@@ -1160,18 +1085,7 @@ impl Engine {
         )
     }
 
-    pub fn call_paladin_mount(
-        &self,
-        d: &CharacterDraft,
-        x: i32,
-        y: i32,
-        arrival_clear: bool,
-    ) -> Result<PlayResult, String> {
-        self.call_paladin_mount_checked(d, x, y, arrival_clear)
-            .map_err(Into::into)
-    }
-
-    pub fn dismiss_paladin_mount_checked(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+    pub fn dismiss_paladin_mount(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
         let actor = validate_target_present(&d.class_play, "self", "Register self")?;
         if !active(d) || actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
@@ -1199,11 +1113,7 @@ impl Engine {
         )
     }
 
-    pub fn dismiss_paladin_mount(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        self.dismiss_paladin_mount_checked(d).map_err(Into::into)
-    }
-
-    pub fn record_paladin_fall_checked(
+    pub fn record_paladin_fall(
         &self,
         d: &CharacterDraft,
         reason: pcgen_core::tactics::PaladinFallReason,
@@ -1240,17 +1150,7 @@ impl Engine {
         )
     }
 
-    pub fn record_paladin_fall(
-        &self,
-        d: &CharacterDraft,
-        reason: pcgen_core::tactics::PaladinFallReason,
-        note: &str,
-    ) -> Result<PlayResult, String> {
-        self.record_paladin_fall_checked(d, reason, note)
-            .map_err(Into::into)
-    }
-
-    pub fn record_paladin_atonement_checked(
+    pub fn record_paladin_atonement(
         &self,
         d: &CharacterDraft,
         note: &str,
@@ -1286,19 +1186,9 @@ impl Engine {
         )
     }
 
-    pub fn record_paladin_atonement(
-        &self,
-        d: &CharacterDraft,
-        note: &str,
-        completed: bool,
-    ) -> Result<PlayResult, String> {
-        self.record_paladin_atonement_checked(d, note, completed)
-            .map_err(Into::into)
-    }
-
     /// Compatibility entry points require explicit activation evidence through
     /// the extended path. Existing ability damage/drain are not healed.
-    pub fn record_disease_cure_minimum_checked(
+    pub fn record_disease_cure_minimum(
         &self,
         d: &CharacterDraft,
         index: usize,
@@ -1336,24 +1226,12 @@ impl Engine {
         )
     }
 
-    pub fn record_disease_cure_minimum(
-        &self,
-        d: &CharacterDraft,
-        index: usize,
-        caster_level: u32,
-        source: &str,
-        actual_rule: bool,
-    ) -> Result<PlayResult, String> {
-        self.record_disease_cure_minimum_checked(d, index, caster_level, source, actual_rule)
-            .map_err(Into::into)
-    }
-
     pub fn paladin_remove_disease(
         &self,
         d: &CharacterDraft,
         target: &str,
         resistance_lowered: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.paladin_remove_disease_with_activation(
             d,
             target,
@@ -1372,7 +1250,7 @@ impl Engine {
         defensive_die: Option<u32>,
         threats_resolved: bool,
         suppressed: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.paladin_remove_disease_with_injuries(
             d,
             PaladinRemoveDiseaseRequest {
@@ -1390,7 +1268,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         request: PaladinRemoveDiseaseRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.paladin_remove_disease_with_resistance(
             d,
             PaladinRemoveDiseaseRequest {
@@ -1407,7 +1285,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         request: PaladinRemoveDiseaseRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.paladin_remove_disease_with_save(
             d,
             PaladinRemoveDiseaseRequest {
@@ -1423,7 +1301,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         request: PaladinRemoveDiseaseRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.paladin_remove_disease_with_environment(
             d,
             PaladinRemoveDiseaseRequest {
@@ -1439,14 +1317,12 @@ impl Engine {
         request: PaladinRemoveDiseaseRequest<'_>,
     ) -> EngineResult<ValidatedRemoveDisease> {
         let target = request.target;
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")
-            .map_err(EngineError::from_legacy)?;
+        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
         crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
         crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
         crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
         crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::monk_actions::require_same_plane(&d.class_play, "self", target)
-            .map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
         let level = d.level_in_class("Paladin");
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
@@ -1503,7 +1379,7 @@ impl Engine {
         })
     }
 
-    pub fn paladin_remove_disease_checked(
+    pub fn paladin_remove_disease_with_environment(
         &self,
         d: &CharacterDraft,
         request: PaladinRemoveDiseaseRequest<'_>,
@@ -1541,14 +1417,24 @@ impl Engine {
             true
         };
         if passed {
-            passed = self
-                .resolve_sla_activation_injuries(d, &mut state, 3, request.injuries, &mut facts)
-                .map_err(EngineError::from_legacy)?;
+            passed = resolve_sla_activation_injuries_checked(
+                self,
+                d,
+                &mut state,
+                3,
+                request.injuries,
+                &mut facts,
+            )?;
         }
         if passed {
-            passed = self
-                .resolve_sla_environment_checks(d, &mut state, 3, request.environment, &mut facts)
-                .map_err(EngineError::from_legacy)?;
+            passed = resolve_sla_environment_checks_checked(
+                self,
+                d,
+                &mut state,
+                3,
+                request.environment,
+                &mut facts,
+            )?;
         }
         crate::reactive_actions::spend_standard_action(&mut state)
             .map_err(EngineError::from_legacy)?;
@@ -1560,9 +1446,7 @@ impl Engine {
             "No weekly Remove Disease uses remain",
         )?;
         if passed {
-            passed = self
-                .resolve_grappled_casting_check(d, &mut state, 3, &mut facts)
-                .map_err(EngineError::from_legacy)?;
+            passed = resolve_grappled_casting_check_checked(self, d, &mut state, 3, &mut facts)?;
         }
         if !passed {
             facts.push(format!(
@@ -1618,15 +1502,6 @@ impl Engine {
         ));
         facts.push("Existing damage and drain remain; special cure restrictions and reinfection remain possible. A generic diseased marker is cleared only after a recorded cure leaves no disease cases; source-less markers need source-specific resolution. Parasites, unregistered source-spell distractions and source-specific save rerolls remain outside this component path.".into());
         finish_checked(state, true, facts)
-    }
-
-    pub fn paladin_remove_disease_with_environment(
-        &self,
-        d: &CharacterDraft,
-        request: PaladinRemoveDiseaseRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.paladin_remove_disease_checked(d, request)
-            .map_err(Into::into)
     }
 
     fn resolve_remove_disease_sr_and_save_checked(
@@ -1943,13 +1818,13 @@ impl Engine {
         } else if let Some(report) = &outcome.damage_report {
             crate::heal::apply_ledger_damage_report(&mut outcome.ledger, &target_id, report);
         }
-        let pool_key = PoolKey::new(actor_id, PoolId::new(PF1_LAY_ON_HANDS_POOL_ID));
-        let (pool_remaining, pool_capacity) = outcome
-            .ledger
-            .pools
-            .get(&pool_key)
-            .map(|p| (p.remaining(), p.capacity))
-            .unwrap_or((0, profile.daily_uses));
+        let pool_counter = ledger_pool_counter(
+            &outcome.ledger,
+            &actor_id,
+            &PoolId::new(PF1_LAY_ON_HANDS_POOL_ID),
+            profile.daily_uses,
+        );
+        let (pool_remaining, pool_capacity) = (pool_counter.remaining(), pool_counter.capacity);
         Ok(Pf1LayOnHandsOutcome {
             ledger: outcome.ledger,
             action_cost,
@@ -1974,7 +1849,7 @@ impl Engine {
         request: PaladinLayOnHandsRequest<'_>,
     ) -> EngineResult<PaladinLayOnHandsLedgerOutcome> {
         let pool_before = self.paladin_lay_on_hands_pool_checked(d)?;
-        let play = self.paladin_lay_on_hands_checked(d, request)?;
+        let play = self.paladin_lay_on_hands(d, request)?;
         let spent_after = play
             .state
             .scene
@@ -1987,18 +1862,14 @@ impl Engine {
         let mut next_ledger = ledger.clone();
         let actor_id = ActorId::new("self");
         let target_id = ActorId::new(request.target);
-        next_ledger.register_pool(
-            actor_id.clone(),
-            PoolId::new(PF1_LAY_ON_HANDS_POOL_ID),
-            pool_before.capacity,
+        let pool_id = PoolId::new(PF1_LAY_ON_HANDS_POOL_ID);
+        sync_ledger_pool(
+            &mut next_ledger,
+            &actor_id,
+            &pool_id,
+            pool_before,
             PoolResetCadence::Daily,
         );
-        if let Some(p) = next_ledger.pools.get_mut(&PoolKey::new(
-            actor_id.clone(),
-            PoolId::new(PF1_LAY_ON_HANDS_POOL_ID),
-        )) {
-            p.spent = pool_before.spent.min(pool_before.capacity);
-        }
         if play.success && points_spent > 0 {
             let spec = dnd35_lay_on_hands_spec(
                 pool_before.capacity,
@@ -2014,7 +1885,7 @@ impl Engine {
                     owned_features: BTreeSet::new(),
                     flex_catalog: Vec::new(),
                     params: InvocationParams {
-                        target: Some(target_id.clone()),
+                        target: Some(target_id),
                         ..InvocationParams::default()
                     },
                 },
@@ -2022,11 +1893,7 @@ impl Engine {
             if let VmStep::Complete(out) = step {
                 next_ledger = out.ledger;
             }
-            if let Some(hp) = play.state.scene.health.get(request.target) {
-                let entry = next_ledger.conditions.entry(target_id).or_default();
-                entry.max_hp = hp.maximum;
-                entry.current_hp = hp.current;
-            }
+            sync_ledger_hp_from_play(&mut next_ledger, &play.state, request.target);
         }
         Ok(PaladinLayOnHandsLedgerOutcome {
             play,
@@ -2040,7 +1907,7 @@ impl Engine {
     /// Typed `EngineResult`-native Paladin Lay on Hands resolver delegating
     /// pool validation, clamping, undead positive-energy damage, and daily
     /// spend to `crate::primitives::pool`.
-    pub fn paladin_lay_on_hands_checked(
+    pub fn paladin_lay_on_hands(
         &self,
         d: &CharacterDraft,
         request: PaladinLayOnHandsRequest<'_>,
@@ -2065,8 +1932,7 @@ impl Engine {
                 "Vitality rules for living constructs are not structured",
             ));
         }
-        crate::monk_actions::require_same_plane(&d.class_play, "self", request.target)
-            .map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_same_plane(&d.class_play, "self", request.target)?;
         if request.target != "self" {
             validate_touch_geometry(
                 caster,
@@ -2132,9 +1998,11 @@ impl Engine {
                 .map_err(EngineError::from_legacy)?;
             }
             TouchHealingEffect::DamagedUndead { damage, .. } => {
-                let fort = self
-                    .effective_save_bonus(d, request.target, pcgen_core::magic::SaveKind::Fortitude)
-                    .map_err(EngineError::from_legacy)?;
+                let fort = self.effective_save_bonus(
+                    d,
+                    request.target,
+                    pcgen_core::magic::SaveKind::Fortitude,
+                )?;
                 crate::encounter_health::apply_damage(
                     self,
                     d,
@@ -2200,28 +2068,28 @@ impl Engine {
                 .map_err(EngineError::from_legacy)?
             + crate::combat::helpless_ac_delta(&d.class_play, request.target)
                 .map_err(EngineError::from_legacy)?;
-        let hit = roll == 20 || roll != 1 && roll as i32 + bonus >= ac;
+        let outcome = resolve_single_d20_pipeline(
+            RollPipelineConfig {
+                label: "Paladin Lay on Hands Touch".to_string(),
+                delivery: AttackDelivery::Melee,
+                base_modifier: bonus,
+                target_dc: Some(ac),
+                crit_profile: None,
+                stack_crit_doublers: false,
+                pre_roll: PreRollPoolConfig::default(),
+                concealment: None,
+                post_roll_interrupts: Vec::new(),
+            },
+            roll,
+        )?;
         facts.push(format!(
             "{}: melee touch d20 {roll} + {bonus} vs AC {ac}",
             request.target
         ));
-        Ok(hit)
+        Ok(outcome.hit)
     }
 
-    pub fn paladin_lay_on_hands(
-        &self,
-        d: &CharacterDraft,
-        request: PaladinLayOnHandsRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.paladin_lay_on_hands_checked(d, request)
-            .map_err(Into::into)
-    }
-
-    pub fn declare_smite_evil_checked(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-    ) -> EngineResult<PlayResult> {
+    pub fn declare_smite_evil(&self, d: &CharacterDraft, target: &str) -> EngineResult<PlayResult> {
         crate::spellthief::require_supernatural_use(d, "self").map_err(EngineError::from_legacy)?;
         crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
         crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
@@ -2260,15 +2128,6 @@ impl Engine {
             success: true,
             facts: vec!["Smite Evil declared for the next melee attack against this target; that attack consumes the daily use even on a miss or a non-evil target.".into()],
         })
-    }
-
-    pub fn declare_smite_evil(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-    ) -> Result<PlayResult, String> {
-        self.declare_smite_evil_checked(d, target)
-            .map_err(Into::into)
     }
 }
 
@@ -2538,7 +2397,7 @@ mod tests {
 
         // Heal self for 5 points -> HP 20 -> 25, 7 points remain.
         let healed = engine
-            .paladin_lay_on_hands_checked(
+            .paladin_lay_on_hands(
                 &d,
                 PaladinLayOnHandsRequest {
                     target: "self",
@@ -2554,7 +2413,7 @@ mod tests {
 
         // Missed undead touch spends 0 pool points.
         let missed = engine
-            .paladin_lay_on_hands_checked(
+            .paladin_lay_on_hands(
                 &d,
                 PaladinLayOnHandsRequest {
                     target: "undead",
@@ -2570,7 +2429,7 @@ mod tests {
 
         // Clamped undead touch hit (requesting 10 with 7 remaining) deals 7 damage and empties pool.
         let hit = engine
-            .paladin_lay_on_hands_checked(
+            .paladin_lay_on_hands(
                 &d,
                 PaladinLayOnHandsRequest {
                     target: "undead",

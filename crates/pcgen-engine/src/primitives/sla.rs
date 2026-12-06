@@ -1,16 +1,33 @@
 //! Shared SLA / Supernatural / Invocation activation pipeline helpers:
 //! target presence & touch geometry, Concentration checks, Spell Resistance,
-//! and saving throws delegating to `Engine::effective_save_bonus` +
-//! `SpellSaveAdjustments`.
+//! and saving throws delegating d20 resolution to `mechanism_vm::roll_pipeline`
+//! alongside `Engine::effective_save_bonus` + `SpellSaveAdjustments`.
 
 use crate::{
-    class_play::PlayResult, spell_saves::SpellSaveAdjustments, CharacterDraft, CharacterSnapshot,
-    Engine, EngineError, EngineResult,
+    class_play::PlayResult,
+    mechanism_vm::roll_pipeline::{
+        d20_meets_dc, evaluate_d20_check, validate_d20_die, D20CheckSpec, D20NaturalRule,
+    },
+    spell_saves::SpellSaveAdjustments,
+    CharacterDraft, CharacterSnapshot, Engine, EngineError, EngineResult,
 };
 use pcgen_core::{
     class_play::{ClassPlay, SceneActor, TargetPath},
     magic::SaveKind,
+    spelltheft::{SpellLikeActivationInjury, SpellLikeEnvironmentCheck},
 };
+
+/// Classifies a legacy `String` error returned by unmigrated concentration /
+/// activation helpers into a structured [`EngineError`].
+pub fn map_legacy_check_error(message: String) -> EngineError {
+    if message.contains("overflow") {
+        EngineError::overflow(message)
+    } else if message.contains("d20 from 1 to 20") {
+        EngineError::invalid_input(message)
+    } else {
+        EngineError::from_legacy(message)
+    }
+}
 
 /// Validates that `target` is registered in `state.scene.actors`.
 pub fn validate_target_present<'a>(
@@ -25,12 +42,32 @@ pub fn validate_target_present<'a>(
         .ok_or_else(|| EngineError::missing_evidence(missing_message))
 }
 
-/// Validates that a d20 roll lies in `1..=20`.
+/// Validates that a d20 roll lies in `1..=20` via [`validate_d20_die`].
 pub fn validate_d20(die: u32, message: &str) -> EngineResult<u32> {
-    if (1..=20).contains(&die) {
-        Ok(die)
+    validate_d20_die(die, message)
+}
+
+/// Computes the D&D 3.5e Concentration DC for injury during casting or ongoing
+/// concentration (`10 + spell_level + (continuous ? damage / 2 : damage)`).
+pub fn injury_concentration_dc(
+    damage: i64,
+    continuous: bool,
+    spell_level: u32,
+    overflow_context: &str,
+) -> EngineResult<i64> {
+    let basis = if continuous { damage / 2 } else { damage };
+    basis
+        .checked_add(10 + i64::from(spell_level))
+        .ok_or_else(|| EngineError::overflow(overflow_context))
+}
+
+/// Selects the natural-1 / natural-20 evaluation rule for `target`'s saving throw
+/// (honoring Knight 17 *Impetuous Endurance* which removes natural-1 auto-failure).
+pub fn save_natural_rule(d: &CharacterDraft, target: &str) -> D20NaturalRule {
+    if target == "self" && d.level_in_class("Knight") >= 17 {
+        D20NaturalRule::AutoPassTwentyOnly
     } else {
-        Err(EngineError::invalid_input(message))
+        D20NaturalRule::AutoFailOneAutoPassTwenty
     }
 }
 
@@ -86,8 +123,9 @@ pub struct ConcentrationOutcome {
     pub passed: bool,
 }
 
-/// Resolves a Concentration check through `Engine::actual_concentration_total`,
-/// triggering attempt hooks (`Weaken Heart`, `Fate`, `Repose`, `Combat Casting`).
+/// Resolves a Concentration check through `Engine::actual_concentration_total`
+/// and [`d20_meets_dc`] (`D20NaturalRule::TotalOnly`), triggering attempt hooks
+/// (`Weaken Heart`, `Fate`, `Repose`, `Combat Casting`).
 pub fn resolve_concentration_check(
     engine: &Engine,
     d: &CharacterDraft,
@@ -111,13 +149,69 @@ pub fn resolve_concentration_check(
             },
             facts,
         )
-        .map_err(EngineError::from_legacy)?;
+        .map_err(map_legacy_check_error)?;
     Ok(ConcentrationOutcome {
         die,
         total,
         dc: request.dc,
-        passed: total >= request.dc,
+        passed: d20_meets_dc(die, total, request.dc, D20NaturalRule::TotalOnly),
     })
+}
+
+/// Resolves activation-injury Concentration checks for an SLA at `spell_level`,
+/// returning a typed [`EngineResult<bool>`].
+pub fn resolve_sla_activation_injuries_checked(
+    engine: &Engine,
+    d: &CharacterDraft,
+    state: &mut ClassPlay,
+    spell_level: u32,
+    injuries: &[SpellLikeActivationInjury],
+    facts: &mut Vec<String>,
+) -> EngineResult<bool> {
+    engine
+        .resolve_sla_activation_injuries(d, state, spell_level, injuries, facts)
+        .map_err(map_legacy_check_error)
+}
+
+/// Resolves environmental Concentration checks during SLA activation at `spell_level`.
+pub fn resolve_sla_environment_checks_checked(
+    engine: &Engine,
+    d: &CharacterDraft,
+    state: &mut ClassPlay,
+    spell_level: u32,
+    checks: &[SpellLikeEnvironmentCheck],
+    facts: &mut Vec<String>,
+) -> EngineResult<bool> {
+    engine
+        .resolve_sla_environment_checks(d, state, spell_level, checks, facts)
+        .map_err(map_legacy_check_error)
+}
+
+/// Resolves ongoing environmental Concentration checks while maintaining a spell/SLA.
+pub fn resolve_ongoing_environment_checks_checked(
+    engine: &Engine,
+    d: &CharacterDraft,
+    state: &mut ClassPlay,
+    spell_level: u32,
+    checks: &[SpellLikeEnvironmentCheck],
+    facts: &mut Vec<String>,
+) -> EngineResult<bool> {
+    engine
+        .resolve_ongoing_environment_checks(d, state, spell_level, checks, facts)
+        .map_err(map_legacy_check_error)
+}
+
+/// Resolves a queued grappled-casting Concentration check for an SLA at `spell_level`.
+pub fn resolve_grappled_casting_check_checked(
+    engine: &Engine,
+    d: &CharacterDraft,
+    state: &mut ClassPlay,
+    spell_level: i64,
+    facts: &mut Vec<String>,
+) -> EngineResult<bool> {
+    engine
+        .resolve_grappled_casting_check(d, state, spell_level, facts)
+        .map_err(map_legacy_check_error)
 }
 
 /// Computes the Spell Penetration / Greater Spell Penetration feat bonus for `d`.
@@ -166,43 +260,72 @@ pub enum SrOutcome {
     },
 }
 
-/// Resolves an SR-style Spell Immunity / numeric Spell Resistance check against `target`.
+pub(crate) enum SrTargetStatus {
+    NotApplicable,
+    BlockedBySpellImmunity,
+    Active(u32),
+}
+
+pub(crate) fn check_sr_target(
+    engine: &Engine,
+    d: &CharacterDraft,
+    target: &str,
+    resistance_lowered: bool,
+) -> EngineResult<SrTargetStatus> {
+    if target == "self" || resistance_lowered {
+        return Ok(SrTargetStatus::NotApplicable);
+    }
+    let defense = engine
+        .encounter_spell_defenses(d, target)
+        .map_err(EngineError::from_legacy)?;
+    if engine
+        .encounter_protections(d, target)
+        .map_err(EngineError::from_legacy)?
+        .spell_immunity
+    {
+        return Ok(SrTargetStatus::BlockedBySpellImmunity);
+    }
+    if defense.spell_resistance == 0 {
+        return Ok(SrTargetStatus::NotApplicable);
+    }
+    Ok(SrTargetStatus::Active(defense.spell_resistance))
+}
+
+/// Resolves an SR-style Spell Immunity / numeric Spell Resistance check against `target`
+/// via [`evaluate_d20_check`] (`D20NaturalRule::TotalOnly`).
 pub fn resolve_sr_check(
     engine: &Engine,
     d: &CharacterDraft,
     request: SrCheckRequest<'_>,
 ) -> EngineResult<SrOutcome> {
-    if request.target == "self" || request.resistance_lowered {
-        return Ok(SrOutcome::NotApplicable);
-    }
-    let defense = engine
-        .encounter_spell_defenses(d, request.target)
-        .map_err(EngineError::from_legacy)?;
-    if engine
-        .encounter_protections(d, request.target)
-        .map_err(EngineError::from_legacy)?
-        .spell_immunity
-    {
-        return Ok(SrOutcome::BlockedBySpellImmunity);
-    }
-    if defense.spell_resistance == 0 {
-        return Ok(SrOutcome::NotApplicable);
-    }
+    let target_sr = match check_sr_target(engine, d, request.target, request.resistance_lowered)? {
+        SrTargetStatus::NotApplicable => return Ok(SrOutcome::NotApplicable),
+        SrTargetStatus::BlockedBySpellImmunity => return Ok(SrOutcome::BlockedBySpellImmunity),
+        SrTargetStatus::Active(sr) => sr,
+    };
     let die = request
         .sr_die
-        .filter(|roll| (1..=20).contains(roll))
         .ok_or_else(|| EngineError::invalid_input(request.missing_die_message))?;
-    let total = i64::from(die)
-        .checked_add(i64::from(request.caster_level))
-        .and_then(|value| value.checked_add(i64::from(request.penetration_bonus)))
+    let modifier = i64::from(request.caster_level)
+        .checked_add(i64::from(request.penetration_bonus))
         .ok_or_else(|| EngineError::overflow("Spell resistance check total overflow"))?;
+    let check = evaluate_d20_check(
+        D20CheckSpec {
+            die,
+            modifier,
+            dc: i64::from(target_sr),
+            natural_rule: D20NaturalRule::TotalOnly,
+        },
+        request.missing_die_message,
+        "Spell resistance check total overflow",
+    )?;
     Ok(SrOutcome::Checked {
-        die,
+        die: check.die,
         caster_level: request.caster_level,
         penetration_bonus: request.penetration_bonus,
-        total,
-        target_sr: defense.spell_resistance,
-        penetrated: total >= i64::from(defense.spell_resistance),
+        total: check.total,
+        target_sr,
+        penetrated: check.passed,
     })
 }
 
@@ -229,38 +352,55 @@ pub struct SaveOutcome {
     pub saved: bool,
 }
 
+/// Computes `(base_bonus, conditional_bonus, total_bonus)` for a saving throw,
+/// delegating unconditional saves to [`Engine::effective_save_bonus`] and
+/// conditional bonuses to [`SpellSaveAdjustments::over_save_bonus`].
+pub fn compute_save_bonuses(
+    engine: &Engine,
+    d: &CharacterDraft,
+    target: &str,
+    kind: SaveKind,
+    adjustments: SpellSaveAdjustments,
+) -> EngineResult<(i32, i32, i32)> {
+    let base_bonus = engine.effective_save_bonus(d, target, kind)?;
+    let conditional_bonus = adjustments.over_save_bonus()?;
+    let total_bonus = base_bonus
+        .checked_add(conditional_bonus)
+        .ok_or_else(|| EngineError::overflow("Saving throw bonus overflow"))?;
+    Ok((base_bonus, conditional_bonus, total_bonus))
+}
+
 /// Resolves a saving throw against `request.dc`, delegating the unconditional bonus
-/// to [`Engine::effective_save_bonus`] and adding [`SpellSaveAdjustments::over_save_bonus`].
+/// to [`Engine::effective_save_bonus`], conditional bonuses to
+/// [`SpellSaveAdjustments::over_save_bonus`], and d20 evaluation to [`evaluate_d20_check`].
 pub fn resolve_save_vs_dc(
     engine: &Engine,
     d: &CharacterDraft,
     request: SaveCheckRequest<'_>,
 ) -> EngineResult<SaveOutcome> {
-    let die = request
+    let raw_die = request
         .die
-        .filter(|roll| (1..=20).contains(roll))
         .ok_or_else(|| EngineError::invalid_input(request.missing_die_message))?;
-    let base_bonus = engine
-        .effective_save_bonus(d, request.target, request.kind)
-        .map_err(EngineError::from_legacy)?;
-    let conditional_bonus = request.adjustments.over_save_bonus()?;
-    let total_bonus = base_bonus
-        .checked_add(conditional_bonus)
-        .ok_or_else(|| EngineError::overflow("Saving throw bonus overflow"))?;
-    let saved = crate::feature_resolution::saving_throw_succeeds(
-        d,
-        request.target,
-        die,
-        total_bonus,
-        request.dc,
-    );
+    let die = validate_d20(raw_die, request.missing_die_message)?;
+    let (base_bonus, conditional_bonus, total_bonus) =
+        compute_save_bonuses(engine, d, request.target, request.kind, request.adjustments)?;
+    let check = evaluate_d20_check(
+        D20CheckSpec {
+            die,
+            modifier: i64::from(total_bonus),
+            dc: request.dc,
+            natural_rule: save_natural_rule(d, request.target),
+        },
+        request.missing_die_message,
+        "Saving throw total overflow",
+    )?;
     Ok(SaveOutcome {
-        die,
+        die: check.die,
         base_bonus,
         conditional_bonus,
         total_bonus,
         dc: request.dc,
-        saved,
+        saved: check.passed,
     })
 }
 
@@ -271,7 +411,7 @@ pub fn finish_checked(
     success: bool,
     facts: Vec<String>,
 ) -> EngineResult<PlayResult> {
-    crate::feature_resolution::finish(state, success, facts).map_err(EngineError::from_legacy)
+    crate::feature_resolution::finish(state, success, facts).map_err(map_legacy_check_error)
 }
 
 #[cfg(test)]
