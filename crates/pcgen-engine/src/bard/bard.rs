@@ -6,13 +6,15 @@ pub(crate) mod performance;
 #[path = "skald_rage.rs"]
 pub mod skald_rage;
 
+use crate::bard::concurrency_performance::{BardicPerformanceEdition, BardicPerformanceKind};
 use crate::bard::performance::{
     advance_concentration_round_checked, check_deafness_activation_checked,
     check_pending_injury_dc, check_target_limit_checked, checked_time_add,
     clear_concentrating_performances, commit_music_start_checked, consume_daily_music_use,
-    find_skill, find_spell, finish_checked, has_active_casting_effect, is_concentrating,
-    music_sla_caster_level_checked, refresh_linger_window, require_action_gates_checked,
-    require_actor, require_injuries_resolved_checked, require_no_active_performance_checked,
+    find_skill, find_spell, finish_checked, has_active_casting_effect,
+    has_active_performance_in_ledger, is_concentrating, music_sla_caster_level_checked,
+    refresh_linger_window, require_action_gates_checked, require_actor,
+    require_injuries_resolved_checked, require_no_active_performance_checked,
     require_performer_eligible_checked, require_same_plane_checked, spend_music_start_checked,
     stamp_linger_checked, suggestion_original_cl, update_hearing_checked,
     validate_hearing_listener_checked, BardPerformanceEngine, HearingTransition, LegacyResultExt,
@@ -118,7 +120,7 @@ pub struct BardicKnowledgeCheck<'a> {
 impl Engine {
     /// Commits an actual check once, including an applicable selected Fate die.
     /// Pure evaluation methods remain previews and do not change daily uses.
-    pub fn resolve_bardic_knowledge_checked(
+    pub fn resolve_bardic_knowledge(
         &self,
         d: &CharacterDraft,
         event: &str,
@@ -127,7 +129,7 @@ impl Engine {
         other_insight: i32,
         source: &str,
     ) -> EngineResult<PlayResult> {
-        self.resolve_bardic_knowledge_with_fate_mantle_checked(
+        self.resolve_bardic_knowledge_with_fate_mantle(
             d,
             &BardicKnowledgeCheck {
                 event,
@@ -140,20 +142,7 @@ impl Engine {
         )
     }
 
-    pub fn resolve_bardic_knowledge(
-        &self,
-        d: &CharacterDraft,
-        event: &str,
-        question: &str,
-        request: &BardicKnowledgeRequest,
-        other_insight: i32,
-        source: &str,
-    ) -> Result<PlayResult, String> {
-        self.resolve_bardic_knowledge_checked(d, event, question, request, other_insight, source)
-            .map_err(Into::into)
-    }
-
-    pub fn resolve_bardic_knowledge_with_fate_mantle_checked(
+    pub fn resolve_bardic_knowledge_with_fate_mantle(
         &self,
         d: &CharacterDraft,
         check: &BardicKnowledgeCheck<'_>,
@@ -192,8 +181,7 @@ impl Engine {
         };
         let mut context = d.clone();
         context.class_play = state.clone();
-        let result =
-            self.bardic_knowledge_with_insight_checked(&context, request, other_insight)?;
+        let result = self.bardic_knowledge_with_insight(&context, request, other_insight)?;
         if let Some(pending) =
             d.class_play
                 .psionics
@@ -257,35 +245,17 @@ impl Engine {
         finish_checked(state, passed, facts)
     }
 
-    pub fn resolve_bardic_knowledge_with_fate_mantle(
-        &self,
-        d: &CharacterDraft,
-        check: &BardicKnowledgeCheck<'_>,
-    ) -> Result<PlayResult, String> {
-        self.resolve_bardic_knowledge_with_fate_mantle_checked(d, check)
-            .map_err(Into::into)
-    }
-
     /// Determines whether lore is known, not the actual lore or magic-item powers.
-    pub fn bardic_knowledge_checked(
-        &self,
-        draft: &CharacterDraft,
-        request: &BardicKnowledgeRequest,
-    ) -> EngineResult<BardicKnowledgeResult> {
-        self.bardic_knowledge_with_insight_checked(draft, request, 0)
-    }
-
     pub fn bardic_knowledge(
         &self,
         draft: &CharacterDraft,
         request: &BardicKnowledgeRequest,
-    ) -> Result<BardicKnowledgeResult, String> {
-        self.bardic_knowledge_checked(draft, request)
-            .map_err(Into::into)
+    ) -> EngineResult<BardicKnowledgeResult> {
+        self.bardic_knowledge_with_insight(draft, request, 0)
     }
 
     /// Other insight is a separately adjudicated applicable source; it does not stack.
-    pub fn bardic_knowledge_with_insight_checked(
+    pub fn bardic_knowledge_with_insight(
         &self,
         draft: &CharacterDraft,
         request: &BardicKnowledgeRequest,
@@ -358,23 +328,13 @@ impl Engine {
             success: total >= i64::from(request.difficulty),
         })
     }
-
-    pub fn bardic_knowledge_with_insight(
-        &self,
-        draft: &CharacterDraft,
-        request: &BardicKnowledgeRequest,
-        other_insight: i32,
-    ) -> Result<BardicKnowledgeResult, String> {
-        self.bardic_knowledge_with_insight_checked(draft, request, other_insight)
-            .map_err(Into::into)
-    }
 }
 
 impl Engine {
     /// Resolve one distraction using a GM-adjudicated DC, including any
     /// applicable equivalent spell level. Each separate distraction needs a
     /// separate check. Source: SRD Concentration, Check and Try Again.
-    pub fn bard_concentration_check_checked(
+    pub fn bard_concentration_check(
         &self,
         d: &CharacterDraft,
         roll: u32,
@@ -447,18 +407,7 @@ impl Engine {
         finish_checked(state, success, facts)
     }
 
-    pub fn bard_concentration_check(
-        &self,
-        d: &CharacterDraft,
-        roll: u32,
-        difficulty: u32,
-        distraction: &str,
-    ) -> Result<PlayResult, String> {
-        self.bard_concentration_check_checked(d, roll, difficulty, distraction)
-            .map_err(Into::into)
-    }
-
-    pub fn start_inspire_courage_checked(
+    pub fn start_inspire_courage(
         &self,
         d: &CharacterDraft,
         listeners: &[String],
@@ -484,15 +433,10 @@ impl Engine {
             }
             state.bard.courage = Some(CouragePerformance {
                 linger_seconds: started.linger_seconds,
-                bonus: if started.level >= 20 {
-                    4
-                } else if started.level >= 14 {
-                    3
-                } else if started.level >= 8 {
-                    2
-                } else {
-                    1
-                },
+                bonus: BardicPerformanceKind::inspire_courage_bonus(
+                    started.level,
+                    BardicPerformanceEdition::Dnd35UsesPerDay,
+                ),
                 performing: true,
                 listeners: heard,
             });
@@ -508,17 +452,7 @@ impl Engine {
         )
     }
 
-    pub fn start_inspire_courage(
-        &self,
-        d: &CharacterDraft,
-        listeners: &[String],
-        deaf_roll: Option<u32>,
-    ) -> Result<PlayResult, String> {
-        self.start_inspire_courage_checked(d, listeners, deaf_roll)
-            .map_err(Into::into)
-    }
-
-    pub fn stop_inspire_courage_checked(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+    pub fn stop_inspire_courage(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
         let p = state
@@ -544,10 +478,6 @@ impl Engine {
                 "Performance stopped; current listeners retain courage for the performance's recorded lingering duration.".into(),
             ],
         )
-    }
-
-    pub fn stop_inspire_courage(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        self.stop_inspire_courage_checked(d).map_err(Into::into)
     }
 }
 
@@ -682,7 +612,7 @@ pub(crate) fn courage_bonus(d: &CharacterDraft, target: &str) -> i32 {
 }
 
 impl Engine {
-    pub fn update_courage_listener_checked(
+    pub fn update_courage_listener(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -718,19 +648,9 @@ impl Engine {
         )
     }
 
-    pub fn update_courage_listener(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        hearing: bool,
-    ) -> Result<PlayResult, String> {
-        self.update_courage_listener_checked(d, target, hearing)
-            .map_err(Into::into)
-    }
-
     /// Only the increase over a morale bonus already included in the saved
     /// defense total is added; different morale sources do not stack.
-    pub fn courage_spell_save_bonus_checked(
+    pub fn courage_spell_save_bonus(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -764,28 +684,17 @@ impl Engine {
         });
         Ok((bonus - included).max(0))
     }
-
-    pub fn courage_spell_save_bonus(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        spell: &str,
-        save: SaveKind,
-    ) -> Result<i32, String> {
-        self.courage_spell_save_bonus_checked(d, target, spell, save)
-            .map_err(Into::into)
-    }
 }
 
 impl Engine {
-    pub fn start_inspire_competence_checked(
+    pub fn start_inspire_competence(
         &self,
         d: &CharacterDraft,
         target: &str,
         skill: &str,
         mutual_sight_and_hearing: bool,
     ) -> EngineResult<PlayResult> {
-        self.start_inspire_competence_with_deafness_checked(
+        self.start_inspire_competence_with_deafness(
             d,
             target,
             skill,
@@ -794,18 +703,7 @@ impl Engine {
         )
     }
 
-    pub fn start_inspire_competence(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        skill: &str,
-        mutual_sight_and_hearing: bool,
-    ) -> Result<PlayResult, String> {
-        self.start_inspire_competence_checked(d, target, skill, mutual_sight_and_hearing)
-            .map_err(Into::into)
-    }
-
-    pub fn start_inspire_competence_with_deafness_checked(
+    pub fn start_inspire_competence_with_deafness(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -877,25 +775,7 @@ impl Engine {
         )
     }
 
-    pub fn start_inspire_competence_with_deafness(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        skill: &str,
-        mutual_sight_and_hearing: bool,
-        deaf_roll: Option<u32>,
-    ) -> Result<PlayResult, String> {
-        self.start_inspire_competence_with_deafness_checked(
-            d,
-            target,
-            skill,
-            mutual_sight_and_hearing,
-            deaf_roll,
-        )
-        .map_err(Into::into)
-    }
-
-    pub fn maintain_inspire_competence_checked(
+    pub fn maintain_inspire_competence(
         &self,
         d: &CharacterDraft,
         continue_performance: bool,
@@ -957,17 +837,7 @@ impl Engine {
         )
     }
 
-    pub fn maintain_inspire_competence(
-        &self,
-        d: &CharacterDraft,
-        continue_performance: bool,
-        mutual_sight_and_hearing: bool,
-    ) -> Result<PlayResult, String> {
-        self.maintain_inspire_competence_checked(d, continue_performance, mutual_sight_and_hearing)
-            .map_err(Into::into)
-    }
-
-    pub fn inspired_ally_skill_total_checked(
+    pub fn inspired_ally_skill_total(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -1011,30 +881,13 @@ impl Engine {
                     + crate::hexblade::curse_penalty(&d.class_play, target),
             ))
     }
-
-    pub fn inspired_ally_skill_total(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        skill: &str,
-        roll: u32,
-        base_bonus: i32,
-        included_competence: u32,
-    ) -> Result<i64, String> {
-        self.inspired_ally_skill_total_checked(
-            d,
-            target,
-            skill,
-            roll,
-            base_bonus,
-            included_competence,
-        )
-        .map_err(Into::into)
-    }
 }
 
 pub(crate) fn music_performing(d: &CharacterDraft) -> bool {
-    if d.class_play.bard.greatness.iter().any(|p| p.performing)
+    if has_active_performance_in_ledger(
+        &d.encounter_ledger,
+        &pcgen_core::mechanisms::ActorId::new("self"),
+    ) || d.class_play.bard.greatness.iter().any(|p| p.performing)
         || d.class_play.bard.song_of_freedom.is_some()
         || d.class_play.bard.heroics.iter().any(|p| p.performing)
     {
@@ -1066,17 +919,6 @@ pub(crate) fn music_performing(d: &CharacterDraft) -> bool {
 }
 
 impl Engine {
-    pub fn countersong_round_checked(
-        &self,
-        d: &CharacterDraft,
-        skill: &str,
-        roll: u32,
-        listeners: &[String],
-        start: bool,
-    ) -> EngineResult<PlayResult> {
-        self.countersong_round_with_deafness_checked(d, skill, roll, listeners, start, None)
-    }
-
     pub fn countersong_round(
         &self,
         d: &CharacterDraft,
@@ -1084,12 +926,11 @@ impl Engine {
         roll: u32,
         listeners: &[String],
         start: bool,
-    ) -> Result<PlayResult, String> {
-        self.countersong_round_checked(d, skill, roll, listeners, start)
-            .map_err(Into::into)
+    ) -> EngineResult<PlayResult> {
+        self.countersong_round_with_deafness(d, skill, roll, listeners, start, None)
     }
 
-    pub fn countersong_round_with_deafness_checked(
+    pub fn countersong_round_with_deafness(
         &self,
         d: &CharacterDraft,
         skill: &str,
@@ -1178,19 +1019,6 @@ impl Engine {
         )
     }
 
-    pub fn countersong_round_with_deafness(
-        &self,
-        d: &CharacterDraft,
-        skill: &str,
-        roll: u32,
-        listeners: &[String],
-        start: bool,
-        deaf_roll: Option<u32>,
-    ) -> Result<PlayResult, String> {
-        self.countersong_round_with_deafness_checked(d, skill, roll, listeners, start, deaf_roll)
-            .map_err(Into::into)
-    }
-
     pub fn countersong_save_total(
         &self,
         d: &CharacterDraft,
@@ -1228,7 +1056,7 @@ impl Engine {
 
     /// An already affected listener uses the Perform total, without a new die
     /// or their saving throw modifiers, for this additional saving throw.
-    pub fn countersong_retry_effect_checked(
+    pub fn countersong_retry_effect(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -1327,17 +1155,7 @@ impl Engine {
         finish_checked(state, saved, facts)
     }
 
-    pub fn countersong_retry_effect(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        casting: &str,
-    ) -> Result<PlayResult, String> {
-        self.countersong_retry_effect_checked(d, target, casting)
-            .map_err(Into::into)
-    }
-
-    pub fn stop_countersong_checked(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+    pub fn stop_countersong(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         if d.class_play.bard.countersong.is_none() {
             return Err(EngineError::rule_failure("No countersong"));
         }
@@ -1348,10 +1166,6 @@ impl Engine {
             true,
             vec!["Countersong stopped; it has no lingering protection.".into()],
         )
-    }
-
-    pub fn stop_countersong(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        self.stop_countersong_checked(d).map_err(Into::into)
     }
 }
 
@@ -1468,23 +1282,15 @@ impl Engine {
         Ok(())
     }
 
-    pub fn start_fascinate_checked(
-        &self,
-        d: &CharacterDraft,
-        r: &FascinateRequest,
-    ) -> EngineResult<PlayResult> {
-        self.start_fascinate_with_deafness_checked(d, r, None)
-    }
-
     pub fn start_fascinate(
         &self,
         d: &CharacterDraft,
         r: &FascinateRequest,
-    ) -> Result<PlayResult, String> {
-        self.start_fascinate_checked(d, r).map_err(Into::into)
+    ) -> EngineResult<PlayResult> {
+        self.start_fascinate_with_deafness(d, r, None)
     }
 
-    pub fn start_fascinate_with_deafness_checked(
+    pub fn start_fascinate_with_deafness(
         &self,
         d: &CharacterDraft,
         r: &FascinateRequest,
@@ -1564,17 +1370,7 @@ impl Engine {
         finish_checked(state, true, facts)
     }
 
-    pub fn start_fascinate_with_deafness(
-        &self,
-        d: &CharacterDraft,
-        r: &FascinateRequest,
-        deaf_roll: Option<u32>,
-    ) -> Result<PlayResult, String> {
-        self.start_fascinate_with_deafness_checked(d, r, deaf_roll)
-            .map_err(Into::into)
-    }
-
-    pub fn maintain_fascinate_checked(
+    pub fn maintain_fascinate(
         &self,
         d: &CharacterDraft,
         continue_performance: bool,
@@ -1622,16 +1418,6 @@ impl Engine {
             vec!["Fascinate concentration maintained for this round.".into()],
         )
     }
-
-    pub fn maintain_fascinate(
-        &self,
-        d: &CharacterDraft,
-        continue_performance: bool,
-        obvious_threat: bool,
-    ) -> Result<PlayResult, String> {
-        self.maintain_fascinate_checked(d, continue_performance, obvious_threat)
-            .map_err(Into::into)
-    }
 }
 
 pub(crate) fn fascinated(d: &CharacterDraft, target: &str) -> bool {
@@ -1668,7 +1454,7 @@ fn fascinated_for_suggestion(d: &CharacterDraft, target: &str) -> bool {
 impl Engine {
     /// A potential threat permits a fresh save against a fresh Perform check;
     /// an obvious threat must instead end Fascinate without a roll.
-    pub fn fascinate_potential_threat_checked(
+    pub fn fascinate_potential_threat(
         &self,
         d: &CharacterDraft,
         skill: &str,
@@ -1758,17 +1544,6 @@ impl Engine {
             .targets
             .retain(|id| !freed.contains(id));
         finish_checked(state, true, facts)
-    }
-
-    pub fn fascinate_potential_threat(
-        &self,
-        d: &CharacterDraft,
-        skill: &str,
-        roll: u32,
-        saves: &BTreeMap<String, u32>,
-    ) -> Result<PlayResult, String> {
-        self.fascinate_potential_threat_checked(d, skill, roll, saves)
-            .map_err(Into::into)
     }
 }
 
@@ -1909,23 +1684,15 @@ impl Engine {
         Ok(())
     }
 
-    pub fn bard_suggestion_checked(
-        &self,
-        d: &CharacterDraft,
-        r: &BardSuggestionRequest,
-    ) -> EngineResult<PlayResult> {
-        self.bard_suggestion_with_lowered_sr_checked(d, r, &BTreeSet::new())
-    }
-
     pub fn bard_suggestion(
         &self,
         d: &CharacterDraft,
         r: &BardSuggestionRequest,
-    ) -> Result<PlayResult, String> {
-        self.bard_suggestion_checked(d, r).map_err(Into::into)
+    ) -> EngineResult<PlayResult> {
+        self.bard_suggestion_with_lowered_sr(d, r, &BTreeSet::new())
     }
 
-    pub fn require_bard_suggestion_history_edit_checked(
+    pub fn require_bard_suggestion_history_edit(
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
@@ -1948,35 +1715,16 @@ impl Engine {
         Ok(())
     }
 
-    pub fn require_bard_suggestion_history_edit(
-        &self,
-        before: &CharacterDraft,
-        after: &CharacterDraft,
-    ) -> Result<(), String> {
-        self.require_bard_suggestion_history_edit_checked(before, after)
-            .map_err(Into::into)
-    }
-
-    pub fn bard_suggestion_with_lowered_sr_checked(
-        &self,
-        d: &CharacterDraft,
-        r: &BardSuggestionRequest,
-        lowered_targets: &BTreeSet<String>,
-    ) -> EngineResult<PlayResult> {
-        self.bard_suggestion_with_context_checked(d, r, lowered_targets, None)
-    }
-
     pub fn bard_suggestion_with_lowered_sr(
         &self,
         d: &CharacterDraft,
         r: &BardSuggestionRequest,
         lowered_targets: &BTreeSet<String>,
-    ) -> Result<PlayResult, String> {
-        self.bard_suggestion_with_lowered_sr_checked(d, r, lowered_targets)
-            .map_err(Into::into)
+    ) -> EngineResult<PlayResult> {
+        self.bard_suggestion_with_context(d, r, lowered_targets, None)
     }
 
-    pub fn bard_suggestion_with_context_checked(
+    pub fn bard_suggestion_with_context(
         &self,
         d: &CharacterDraft,
         r: &BardSuggestionRequest,
@@ -2083,17 +1831,6 @@ impl Engine {
         finish_checked(state, true, facts)
     }
 
-    pub fn bard_suggestion_with_context(
-        &self,
-        d: &CharacterDraft,
-        r: &BardSuggestionRequest,
-        lowered_targets: &BTreeSet<String>,
-        deaf_roll: Option<u32>,
-    ) -> Result<PlayResult, String> {
-        self.bard_suggestion_with_context_checked(d, r, lowered_targets, deaf_roll)
-            .map_err(Into::into)
-    }
-
     pub fn bard_suggestion_active(&self, d: &CharacterDraft, key: &str) -> bool {
         d.class_play
             .bard
@@ -2119,7 +1856,7 @@ impl Engine {
             })
     }
 
-    pub fn record_bard_suggestion_suppression_checked(
+    pub fn record_bard_suggestion_suppression(
         &self,
         d: &CharacterDraft,
         key: &str,
@@ -2184,18 +1921,7 @@ impl Engine {
         )
     }
 
-    pub fn record_bard_suggestion_suppression(
-        &self,
-        d: &CharacterDraft,
-        key: &str,
-        source: &str,
-        present: bool,
-    ) -> Result<PlayResult, String> {
-        self.record_bard_suggestion_suppression_checked(d, key, source, present)
-            .map_err(Into::into)
-    }
-
-    pub fn resolve_suggestion_restored_sr_checked(
+    pub fn resolve_suggestion_restored_sr(
         &self,
         d: &CharacterDraft,
         key: &str,
@@ -2266,17 +1992,6 @@ impl Engine {
                 original.caster_level
             )],
         )
-    }
-
-    pub fn resolve_suggestion_restored_sr(
-        &self,
-        d: &CharacterDraft,
-        key: &str,
-        roll: Option<u32>,
-        resistance_restored: bool,
-    ) -> Result<PlayResult, String> {
-        self.resolve_suggestion_restored_sr_checked(d, key, roll, resistance_restored)
-            .map_err(Into::into)
     }
 
     fn validate_dispel_delivery_checked<'a>(
@@ -2382,7 +2097,7 @@ impl Engine {
         })
     }
 
-    pub fn dispel_bard_suggestion_checked(
+    pub fn dispel_bard_suggestion(
         &self,
         d: &CharacterDraft,
         key: &str,
@@ -2449,19 +2164,7 @@ impl Engine {
         finish_checked(state, passed, facts)
     }
 
-    pub fn dispel_bard_suggestion(
-        &self,
-        d: &CharacterDraft,
-        key: &str,
-        dispel_id: &str,
-        die: Option<u32>,
-        legal_effect_path: bool,
-    ) -> Result<PlayResult, String> {
-        self.dispel_bard_suggestion_checked(d, key, dispel_id, die, legal_effect_path)
-            .map_err(Into::into)
-    }
-
-    pub fn complete_bard_suggestion_checked(
+    pub fn complete_bard_suggestion(
         &self,
         d: &CharacterDraft,
         key: &str,
@@ -2479,19 +2182,10 @@ impl Engine {
             vec!["Suggested task completed; its effect ended.".into()],
         )
     }
-
-    pub fn complete_bard_suggestion(
-        &self,
-        d: &CharacterDraft,
-        key: &str,
-    ) -> Result<PlayResult, String> {
-        self.complete_bard_suggestion_checked(d, key)
-            .map_err(Into::into)
-    }
 }
 
 impl Engine {
-    pub fn select_bardic_knack_checked(
+    pub fn select_bardic_knack(
         &self,
         d: &CharacterDraft,
         source: &str,
@@ -2521,16 +2215,6 @@ impl Engine {
                 "Bardic Knack replaces Bardic Knowledge. Rolled shared skill checks may substitute rounded-up half actual Bard level; actual ranks, training and take-10 totals remain unchanged. Source: {source}"
             )],
         )
-    }
-
-    pub fn select_bardic_knack(
-        &self,
-        d: &CharacterDraft,
-        source: &str,
-        historical: bool,
-    ) -> Result<PlayResult, String> {
-        self.select_bardic_knack_checked(d, source, historical)
-            .map_err(Into::into)
     }
 
     /// Each Perform specialty qualifies independently; ranks never pool together.

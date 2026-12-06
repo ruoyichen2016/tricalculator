@@ -168,7 +168,7 @@ impl Engine {
     }
 
     /// Cast normally, then use the casting turn's permitted object touch.
-    pub fn cast_native_illumination_checked(
+    pub fn cast_native_illumination(
         &self,
         d: &CharacterDraft,
         request: &CastRequest,
@@ -234,20 +234,9 @@ impl Engine {
         result.facts.push(format!("{name} source {casting} established on {anchor} until second {expires}; original spell, casting resources, effective level and caster level retained. Object touch uses the casting turn's delivery without a second standard action. Covering, overlap, moving illumination and automatic visual concealment remain separate scene rules. Source: {source}"));
         Ok(result)
     }
-    pub fn cast_native_illumination(
-        &self,
-        d: &CharacterDraft,
-        request: &CastRequest,
-        anchor: &str,
-        source: &str,
-    ) -> Result<PlayResult, String> {
-        self.cast_native_illumination_checked(d, request, anchor, source)
-            .map_err(Into::into)
-    }
-
     /// Deliberately dispel one opposite-descriptor source; merely overlapping
     /// two illumination areas never enters this transition.
-    pub fn cast_light_to_dispel_checked(
+    pub fn cast_light_to_dispel(
         &self,
         d: &CharacterDraft,
         request: &CastRequest,
@@ -341,18 +330,7 @@ impl Engine {
         result.facts.push(format!("Intentional light/darkness dispel {counter_casting} against {target_casting}: effective spell level {effective_level} + aura {aura_bonus} = {countering_level} against {target_level}; dispelled {dispelled}. Casting resources and delivery are consumed on either outcome; no second illumination effect is created. The aura changes only this opposing-effect comparison, not slot cost, save DC, caster level, duration or other dispel checks. Daylight area overlap is not a dispel. Source: {source}"));
         Ok(result)
     }
-    pub fn cast_light_to_dispel(
-        &self,
-        d: &CharacterDraft,
-        request: &CastRequest,
-        target_casting: &str,
-        source: &str,
-    ) -> Result<PlayResult, String> {
-        self.cast_light_to_dispel_checked(d, request, target_casting, source)
-            .map_err(Into::into)
-    }
-
-    pub fn dismiss_native_illumination_checked(
+    pub fn dismiss_native_illumination(
         &self,
         d: &CharacterDraft,
         casting: &str,
@@ -409,14 +387,5 @@ impl Engine {
             &format!("Original caster dismissed illumination: {source}"),
         );
         MantleAuraEngine::finish(state, true, vec![format!("Illumination {casting} dismissed by its original caster using one standard action and {}; original duration, spell use and other illumination sources unchanged. Source: {source}", if silent { "a dismissal gesture" } else { "dismissal words" })])
-    }
-    pub fn dismiss_native_illumination(
-        &self,
-        d: &CharacterDraft,
-        casting: &str,
-        source: &str,
-    ) -> Result<PlayResult, String> {
-        self.dismiss_native_illumination_checked(d, casting, source)
-            .map_err(Into::into)
     }
 }

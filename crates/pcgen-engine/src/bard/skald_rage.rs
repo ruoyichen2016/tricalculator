@@ -6,25 +6,30 @@
 //! [`RiderHookSpec`] subscribing to `HookTrigger::SustainedActive { clock_id: "rage" }`.
 
 use crate::{
-    bard::concurrency_performance::{
-        cease_bardic_performance, BardicPerformanceCeaseOutcome, BardicPerformanceEdition,
-        BardicPerformanceKind, BARDIC_PERFORMANCE_GROUP, BARDIC_PERFORMANCE_HOOK,
-        PF1_LINGERING_PERFORMANCE_ROUNDS,
+    bard::{
+        concurrency_performance::{
+            cease_bardic_performance, BardicPerformanceCeaseOutcome, BardicPerformanceEdition,
+            BardicPerformanceKind, BARDIC_PERFORMANCE_HOOK, PF1_LINGERING_PERFORMANCE_ROUNDS,
+        },
+        performance::{
+            build_performance_clock_atom, build_performance_pool_atom, inspired_rage_stat_bonus,
+            is_performance_clock_live, map_ledger_error, pf1_performance_rounds_per_day,
+            pf1_performance_start_action, run_vm_complete, start_performance_clock_in_ledger,
+        },
     },
     mechanism_vm::{
-        resolve_rage_end_hp, InvocationParams, MechanismVm, RageEndHpOutcome, TargetHpState,
-        VmInvokeRequest, VmStep,
+        resolve_rage_end_hp, InvocationParams, RageEndHpOutcome, TargetHpState, VmInvokeRequest,
     },
     EngineError, EngineResult,
 };
 use pcgen_core::{
     coords::AuraSourceKey,
-    encounter_ledger::{ClockInstanceKey, EncounterLedger, LedgerError, TempHpEntry},
+    encounter_ledger::{ClockInstanceKey, EncounterLedger, TempHpEntry},
     mechanisms::{
         ActionEconomyCost, ActorId, AuraConsent, AuraProjectionSpec, ChannelDelta, ClockSpec,
-        ConcurrencyGroupId, ConcurrencySlot, ConditionId, DamageStageHook, DamageTransformSpec,
-        HookTag, HookTrigger, MechanismAtom, MechanismSpec, ParamSpec, PoolId, PoolKind,
-        PoolResetCadence, PoolSpec, RageHpMode, ReplacePolicy, RiderHookSpec, RiderPayload,
+        ConcurrencySlot, ConditionId, DamageStageHook, DamageTransformSpec, HookTag, HookTrigger,
+        MechanismAtom, MechanismSpec, ParamSpec, PoolId, PoolKind, PoolResetCadence, PoolSpec,
+        RageHpMode, ReplacePolicy, RiderHookSpec, RiderPayload,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -212,25 +217,16 @@ pub struct SkaldInspiredRageProfile {
 impl SkaldInspiredRageProfile {
     /// Daily Raging Song rounds (`4 + CHA + 2 * (level - 1) + 6 * Extra Performance`).
     pub fn max_daily_rounds(&self) -> u32 {
-        if self.skald_level == 0 {
-            return 0;
-        }
-        let rounds = 4i64
-            .saturating_add(i64::from(self.charisma_modifier))
-            .saturating_add(i64::from(self.skald_level.saturating_sub(1)).saturating_mul(2))
-            .saturating_add(i64::from(self.extra_performance_feats).saturating_mul(6));
-        u32::try_from(rounds.max(0)).unwrap_or(u32::MAX)
+        pf1_performance_rounds_per_day(
+            self.skald_level,
+            self.charisma_modifier,
+            self.extra_performance_feats,
+        )
     }
 
     /// Skald Raging Song start action cost (`Standard` L1–6, `Move` L7–12, `Swift` L13+).
     pub const fn start_action_cost(&self) -> ActionEconomyCost {
-        if self.skald_level >= 13 {
-            ActionEconomyCost::Swift
-        } else if self.skald_level >= 7 {
-            ActionEconomyCost::Move
-        } else {
-            ActionEconomyCost::Standard
-        }
+        pf1_performance_start_action(self.skald_level)
     }
 
     /// Base *Inspired Rage* deltas granted to `AcceptExternal` allies.
@@ -241,15 +237,7 @@ impl SkaldInspiredRageProfile {
 
     /// CON bonus granted to `AcceptExternal` allies (+2 / +4 / +6).
     pub const fn external_con_bonus(&self) -> i32 {
-        if self.skald_level >= 16 {
-            6
-        } else if self.skald_level >= 8 {
-            4
-        } else if self.skald_level >= 1 {
-            2
-        } else {
-            0
-        }
+        inspired_rage_stat_bonus(self.skald_level)
     }
 }
 
@@ -525,7 +513,7 @@ pub fn start_rage(
     }
 
     let spec = build_rage_spec(profile);
-    let step = MechanismVm::start(
+    let mut outcome = run_vm_complete(
         ledger,
         VmInvokeRequest {
             actor: actor.clone(),
@@ -535,17 +523,8 @@ pub fn start_rage(
             flex_catalog: Vec::new(),
             params: InvocationParams::default(),
         },
+        "entering Rage",
     )?;
-
-    let mut outcome = match step {
-        VmStep::Complete(done) => *done,
-        VmStep::AwaitRoll { request, .. } => {
-            return Err(EngineError::rule_failure(format!(
-                "Unexpected roll pause '{}' while entering Rage",
-                request.request_id
-            )));
-        }
-    };
 
     let mode = profile.rage_hp_mode();
     let resulting_hp = match mode {
@@ -663,32 +642,22 @@ pub fn build_skald_inspired_rage_spec(profile: &SkaldInspiredRageProfile) -> Mec
         source_key: AuraSourceKey::new(SKALD_INSPIRED_RAGE_AURA_KEY),
         allow_own_rage_stats: true,
     });
-    spec.atoms.push(MechanismAtom::Pool(PoolSpec {
-        pool_id: PoolId::new(RAGING_SONG_ROUNDS_POOL),
-        max_charges: profile.max_daily_rounds(),
-        spend_cost: 1,
-        cadence: PoolResetCadence::Daily,
-        kind: PoolKind::RoundPool,
-        clamp_to_remaining: false,
-    }));
-    spec.atoms.push(MechanismAtom::Clock(ClockSpec {
-        clock_id: INSPIRED_RAGE_CLOCK_ID.to_string(),
-        display_name: "Inspired Rage".to_string(),
-        max_duration_rounds: None,
-        upkeep_pool: Some(PoolId::new(RAGING_SONG_ROUNDS_POOL)),
-        upkeep_cost_per_round: 1,
-        linger_rounds: if profile.has_lingering_performance {
+    spec.atoms.push(build_performance_pool_atom(
+        PoolId::new(RAGING_SONG_ROUNDS_POOL),
+        profile.max_daily_rounds(),
+        PoolKind::RoundPool,
+    ));
+    spec.atoms.push(build_performance_clock_atom(
+        INSPIRED_RAGE_CLOCK_ID,
+        "Inspired Rage",
+        Some(PoolId::new(RAGING_SONG_ROUNDS_POOL)),
+        1,
+        if profile.has_lingering_performance {
             PF1_LINGERING_PERFORMANCE_ROUNDS
         } else {
             0
         },
-        concurrency: Some(ConcurrencySlot::new(
-            BARDIC_PERFORMANCE_GROUP,
-            1,
-            ReplacePolicy::SkipLinger,
-        )),
-        on_cease_conditions: Vec::new(),
-    }));
+    ));
     spec.atoms
         .push(MechanismAtom::AuraProjection(AuraProjectionSpec {
             source_key: AuraSourceKey::new(SKALD_INSPIRED_RAGE_AURA_KEY),
@@ -721,7 +690,7 @@ pub fn start_skald_inspired_rage(
         ));
     }
     let spec = build_skald_inspired_rage_spec(profile);
-    let step = MechanismVm::start(
+    let started = start_performance_clock_in_ledger(
         ledger,
         VmInvokeRequest {
             actor: skald.clone(),
@@ -731,40 +700,15 @@ pub fn start_skald_inspired_rage(
             flex_catalog: Vec::new(),
             params: InvocationParams::default(),
         },
+        INSPIRED_RAGE_CLOCK_ID,
+        "starting Inspired Rage",
     )?;
 
-    let mut outcome = match step {
-        VmStep::Complete(done) => *done,
-        VmStep::AwaitRoll { request, .. } => {
-            return Err(EngineError::rule_failure(format!(
-                "Unexpected roll pause '{}' while starting Inspired Rage",
-                request.request_id
-            )));
-        }
-    };
-
-    // Cancel any lingering performance in `"bardic_performance"` when starting Inspired Rage.
-    let group = ConcurrencyGroupId::new(BARDIC_PERFORMANCE_GROUP);
-    let mut cancelled_lingers = Vec::new();
-    for (key, state) in &mut outcome.ledger.sustained_clocks {
-        if &key.actor == skald
-            && key.clock_id != INSPIRED_RAGE_CLOCK_ID
-            && state
-                .concurrency
-                .as_ref()
-                .is_some_and(|slot| slot.group == group)
-            && state.lingering_until_round.is_some()
-        {
-            state.lingering_until_round = None;
-            cancelled_lingers.push(key.clock_id.clone());
-        }
-    }
-
     Ok(SkaldSongStartOutcome {
-        ledger: outcome.ledger,
-        evicted_clocks: outcome.evicted_occupants,
-        cancelled_lingers,
-        triggered_riders: outcome.triggered_riders,
+        ledger: started.ledger,
+        evicted_clocks: started.evicted_clocks,
+        cancelled_lingers: started.cancelled_lingers,
+        triggered_riders: started.triggered_riders,
     })
 }
 
@@ -802,16 +746,27 @@ pub fn set_inspired_rage_consent(
 
 /// True if `skald`'s *Inspired Rage* clock is currently active or lingering in `ledger`.
 pub fn is_inspired_rage_effect_live(ledger: &EncounterLedger, skald: &ActorId) -> bool {
-    let key = ClockInstanceKey::new(skald.clone(), INSPIRED_RAGE_CLOCK_ID);
-    let now_round = ledger.clock.round;
-    let clock_live = ledger.sustained_clocks.get(&key).is_some_and(|state| {
-        state.active || state.lingering_until_round.is_some_and(|u| u > now_round)
-    });
+    let clock_live = is_performance_clock_live(ledger, skald, INSPIRED_RAGE_CLOCK_ID);
     let aura_live = ledger
         .active_auras
         .get(&AuraSourceKey::new(SKALD_INSPIRED_RAGE_AURA_KEY))
         .is_some_and(|aura| aura.active && &aura.projector == skald);
     clock_live && aura_live
+}
+
+fn declined_resolution(actor: &ActorId, consent: AuraConsent) -> AllyInspiredRageResolution {
+    AllyInspiredRageResolution {
+        actor: actor.clone(),
+        consent,
+        affected: false,
+        using_own_rage_stats: false,
+        consumes_own_rage_rounds: false,
+        blocks_spellcasting: false,
+        fatigued_on_song_end: false,
+        rage_hp_mode: None,
+        applied_deltas: Vec::new(),
+        applied_riders: Vec::new(),
+    }
 }
 
 /// Resolve Skald *Inspired Rage* for one ally under their recorded `EncounterLedger.aura_consents`:
@@ -829,18 +784,7 @@ pub fn resolve_inspired_rage_for_actor(
     let consent = ledger.aura_consent(&ally.actor, &source_key);
 
     if !is_inspired_rage_effect_live(ledger, skald) || consent == AuraConsent::Decline {
-        return Ok(AllyInspiredRageResolution {
-            actor: ally.actor.clone(),
-            consent,
-            affected: false,
-            using_own_rage_stats: false,
-            consumes_own_rage_rounds: false,
-            blocks_spellcasting: false,
-            fatigued_on_song_end: false,
-            rage_hp_mode: None,
-            applied_deltas: Vec::new(),
-            applied_riders: Vec::new(),
-        });
+        return Ok(declined_resolution(&ally.actor, consent));
     }
 
     let shared_entries = collect_sustained_rider_entries(
@@ -916,18 +860,7 @@ pub fn resolve_inspired_rage_for_actor(
                 applied_riders,
             })
         }
-        AuraConsent::Decline => Ok(AllyInspiredRageResolution {
-            actor: ally.actor.clone(),
-            consent,
-            affected: false,
-            using_own_rage_stats: false,
-            consumes_own_rage_rounds: false,
-            blocks_spellcasting: false,
-            fatigued_on_song_end: false,
-            rage_hp_mode: None,
-            applied_deltas: Vec::new(),
-            applied_riders: Vec::new(),
-        }),
+        AuraConsent::Decline => Ok(declined_resolution(&ally.actor, consent)),
     }
 }
 
@@ -942,20 +875,6 @@ pub fn resolve_inspired_rage_for_party(
         .iter()
         .map(|ally| resolve_inspired_rage_for_actor(ledger, skald, profile, ally))
         .collect()
-}
-
-fn map_ledger_error(err: LedgerError) -> EngineError {
-    match err {
-        LedgerError::Overflow(msg) => EngineError::overflow(msg),
-        LedgerError::InvalidEvictionTarget { .. } => EngineError::invalid_input(err.to_string()),
-        LedgerError::InsufficientPool { .. }
-        | LedgerError::ConcurrencyEvictionRequired { .. }
-        | LedgerError::LockedOut { .. }
-        | LedgerError::DailyChoiceLocked { .. }
-        | LedgerError::ConsentOverrideDisallowed { .. }
-        | LedgerError::MarkNotFound { .. }
-        | LedgerError::MarkTargetCapExceeded { .. } => EngineError::rule_failure(err.to_string()),
-    }
 }
 
 #[cfg(test)]

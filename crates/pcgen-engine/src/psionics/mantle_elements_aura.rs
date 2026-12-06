@@ -7,7 +7,7 @@ use pcgen_core::{
     magic::{DivineMindAura, ElementsAuraAttack, MantleElement},
 };
 
-pub(crate) fn target_snapshot_checked(
+pub(crate) fn target_snapshot(
     d: &CharacterDraft,
     target: &str,
     element: MantleElement,
@@ -29,15 +29,7 @@ pub(crate) fn target_snapshot_checked(
     })
 }
 
-pub(crate) fn target_snapshot(
-    d: &CharacterDraft,
-    target: &str,
-    element: MantleElement,
-) -> Result<ElementsAuraAttack, String> {
-    target_snapshot_checked(d, target, element).map_err(Into::into)
-}
-
-pub(crate) fn capture_checked(
+pub(crate) fn capture(
     d: &CharacterDraft,
     attacker: &str,
     target: &str,
@@ -52,20 +44,12 @@ pub(crate) fn capture_checked(
         .active_state(msg)?
         .element
         .or_missing(msg)?;
-    target_snapshot_checked(d, target, element).map(Some)
-}
-
-pub(crate) fn capture(
-    d: &CharacterDraft,
-    attacker: &str,
-    target: &str,
-) -> Result<Option<ElementsAuraAttack>, String> {
-    capture_checked(d, attacker, target).map_err(Into::into)
+    target_snapshot(d, target, element).map(Some)
 }
 
 /// Only DR is removed. Hardness, energy resistance and incorporeal defenses
 /// remain with their own consumers; this does not enchant a weapon.
-pub(crate) fn apply_checked(
+pub(crate) fn apply(
     record: Option<&ElementsAuraAttack>,
     target: &str,
     rules: &mut Vec<PhysicalReduction>,
@@ -93,13 +77,4 @@ pub(crate) fn apply_checked(
         facts.push(format!("Elements aura: focused emitter aligned to {name}; the attack overcomes {target}'s DR using its recorded matching subtype. No energy resistance, hardness or incorporeal protection is bypassed."));
     }
     Ok(())
-}
-
-pub(crate) fn apply(
-    record: Option<&ElementsAuraAttack>,
-    target: &str,
-    rules: &mut Vec<PhysicalReduction>,
-    facts: &mut Vec<String>,
-) -> Result<(), String> {
-    apply_checked(record, target, rules, facts).map_err(Into::into)
 }

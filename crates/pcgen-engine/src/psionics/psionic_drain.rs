@@ -1,7 +1,60 @@
 //! SRD psionic negative levels: chosen power access and actual resource loss.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::divine_mind::aura_engine::{
+    reject_input, reject_rule, MantleAuraEngine, MantleGate, OptionExt, QueuedTriggerLedger,
+};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::class_play::{ClassPlay, PsionicDrainChoices, PsionicLevelLoss};
 pub(crate) use pcgen_engine_core::play_queries::psionic_drain::blocked;
+use std::collections::{BTreeMap, BTreeSet};
+
+struct DrainChoiceMessages<'a> {
+    stale: &'a str,
+    ambiguous: &'a str,
+    invalid: &'a str,
+    unique_source: &'a str,
+}
+
+fn dequeue_drain_choice(
+    state: &mut ClassPlay,
+    target: &str,
+    candidates: &BTreeSet<String>,
+    msgs: &DrainChoiceMessages<'_>,
+) -> EngineResult<(String, String)> {
+    let now = state.scene.encounter.seconds;
+    let queued = state
+        .psionics
+        .psionic_drain_choices
+        .get_mut(target)
+        .map(|choices| {
+            if choices.seconds != now {
+                return Err(EngineError::rule_failure(msgs.stale));
+            }
+            if choices.resources.is_empty() {
+                Ok(None)
+            } else {
+                Ok(Some((choices.resources.remove(0), choices.source.clone())))
+            }
+        })
+        .transpose()?
+        .flatten();
+    let (chosen, choice_source) = if let Some(choice) = queued {
+        choice
+    } else if candidates.len() == 1 {
+        (
+            candidates
+                .iter()
+                .next()
+                .or_rule("No learned power candidate")?
+                .clone(),
+            msgs.unique_source.into(),
+        )
+    } else {
+        return Err(EngineError::rule_failure(msgs.ambiguous));
+    };
+    reject_rule(!candidates.contains(&chosen), msgs.invalid)?;
+    Ok((chosen, choice_source))
+}
+
 fn apply_self_track(
     engine: &Engine,
     d: &CharacterDraft,
@@ -9,7 +62,7 @@ fn apply_self_track(
     source: &str,
     expires: u64,
     facts: &mut Vec<String>,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     let snapshot = engine.evaluate(d);
     if snapshot.manifester_levels.len() != 1 {
         return Ok(());
@@ -20,7 +73,7 @@ fn apply_self_track(
     if !lurk && !ardent && !divine_mind {
         return Ok(());
     }
-    let mut accessible = std::collections::BTreeMap::new();
+    let mut accessible = BTreeMap::new();
     if lurk {
         for known in state.psionics.lurk_powers.values().filter(|known| {
             known.class_level <= d.level_in_class("Lurk") && !blocked(state, "self", &known.power)
@@ -91,53 +144,31 @@ fn apply_self_track(
         });
         return Ok(());
     };
-    let candidates = accessible
+    let candidates: BTreeSet<String> = accessible
         .iter()
         .filter(|(_, entry)| entry.0 == highest)
         .map(|(key, _)| key.clone())
-        .collect::<std::collections::BTreeSet<_>>();
+        .collect();
+    let (power, choice_source) = dequeue_drain_choice(
+        state,
+        "self",
+        &candidates,
+        &DrainChoiceMessages {
+            stale: "Self psionic loss choice is stale",
+            ambiguous: "Choose a highest-level learned power before resolving this negative level",
+            invalid: "Self drain choice must be a highest accessible learned power",
+            unique_source: "Unique highest accessible learned power",
+        },
+    )?;
+    let cost = accessible.get(&power).and_then(|(_, cost)| *cost).or_missing(
+        "Record the selected learned power's actual base cost and source before negative-level resource loss",
+    )?;
     let now = state.scene.encounter.seconds;
-    let queued = state
-        .psionics
-        .psionic_drain_choices
-        .get_mut("self")
-        .map(|choices| {
-            if choices.seconds != now {
-                return Err("Self psionic loss choice is stale".to_owned());
-            }
-            if choices.resources.is_empty() {
-                Ok(None)
-            } else {
-                Ok(Some((choices.resources.remove(0), choices.source.clone())))
-            }
-        })
-        .transpose()?
-        .flatten();
-    let (power, choice_source) = if let Some(choice) = queued {
-        choice
-    } else if candidates.len() == 1 {
-        (
-            candidates
-                .iter()
-                .next()
-                .ok_or("No learned power candidate")?
-                .clone(),
-            "Unique highest accessible learned power".into(),
-        )
-    } else {
-        return Err(
-            "Choose a highest-level learned power before resolving this negative level".into(),
-        );
-    };
-    if !candidates.contains(&power) {
-        return Err("Self drain choice must be a highest accessible learned power".into());
-    }
-    let cost=accessible.get(&power).and_then(|(_,cost)|*cost).ok_or("Record the selected learned power's actual base cost and source before negative-level resource loss")?;
     let reserve = state
         .psionics
         .psionic_reserve
         .as_mut()
-        .ok_or("Record actual shared PP before self energy drain")?;
+        .or_missing("Record actual shared PP before self energy drain")?;
     let lost = reserve.available.min(cost);
     reserve.available -= lost;
     reserve.seconds = now;
@@ -156,6 +187,7 @@ fn apply_self_track(
     facts.push(format!("Self negative level: learned power {power} inaccessible until {expires}; {lost} actual ordinary PP lost, without point refund on access recovery"));
     Ok(())
 }
+
 pub(crate) fn apply_one(
     engine: &Engine,
     d: &CharacterDraft,
@@ -164,7 +196,7 @@ pub(crate) fn apply_one(
     source: &str,
     expires: u64,
     facts: &mut Vec<String>,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     if target == "self" {
         return apply_self_track(engine, d, state, source, expires, facts);
     }
@@ -179,7 +211,7 @@ pub(crate) fn apply_one(
         .psionics
         .power_manifester_resources
         .get(target)
-        .ok_or("Actual manifester unavailable")?;
+        .or_missing("Actual manifester unavailable")?;
     let highest = ledger
         .known
         .iter()
@@ -192,50 +224,32 @@ pub(crate) fn apply_one(
         ));
         return Ok(());
     };
-    let candidates = ledger
+    let candidates: BTreeSet<String> = ledger
         .known
         .iter()
         .filter(|(key, power)| power.power_level == highest && !blocked(state, target, key))
         .map(|(key, _)| key.clone())
-        .collect::<Vec<_>>();
-    let queued = state
-        .psionics
-        .psionic_drain_choices
-        .get_mut(target)
-        .map(|choices| {
-            if choices.seconds != state.scene.encounter.seconds {
-                return Err("Psionic drain choice is stale".to_owned());
-            }
-            if choices.resources.is_empty() {
-                Ok(None)
-            } else {
-                Ok(Some((choices.resources.remove(0), choices.source.clone())))
-            }
-        })
-        .transpose()?
-        .flatten();
-    let (resource, choice_source) = if let Some(choice) = queued {
-        choice
-    } else if candidates.len() == 1 {
-        (
-            candidates[0].clone(),
-            "Unique highest accessible registered power".into(),
-        )
-    } else {
-        return Err("Choose one highest-level accessible power resource for each negative level before resolving the drain".into());
-    };
-    if !candidates.contains(&resource) {
-        return Err("Negative-level power choice must be a currently accessible highest-level registered power".into());
-    }
+        .collect();
+    let (resource, choice_source) = dequeue_drain_choice(
+        state,
+        target,
+        &candidates,
+        &DrainChoiceMessages {
+            stale: "Psionic drain choice is stale",
+            ambiguous: "Choose one highest-level accessible power resource for each negative level before resolving the drain",
+            invalid: "Negative-level power choice must be a currently accessible highest-level registered power",
+            unique_source: "Unique highest accessible registered power",
+        },
+    )?;
     let ledger = state
         .psionics
         .power_manifester_resources
         .get_mut(target)
-        .ok_or("Actual manifester unavailable")?;
+        .or_missing("Actual manifester unavailable")?;
     let power = ledger
         .known
         .get(&resource)
-        .ok_or("Chosen power unavailable")?
+        .or_missing("Chosen power unavailable")?
         .clone();
     let lost = ledger.available.min(power.base_cost);
     ledger.available -= lost;
@@ -259,6 +273,7 @@ pub(crate) fn apply_one(
     facts.push(format!("{target}: negative level blocks power resource {resource} until second {expires}; {lost} actual PP lost, reserve now {after}. Expiry/restoration restores access without refunding points"));
     Ok(())
 }
+
 impl Engine {
     pub fn record_divine_mind_power_cost(
         &self,
@@ -266,110 +281,99 @@ impl Engine {
         power: &str,
         points: u32,
         source: &str,
-    ) -> Result<PlayResult, String> {
-        if !(1..=1000).contains(&points)
-            || source.trim().is_empty()
-            || source.len() > 1000
-            || !d
-                .divine_mind_powers
-                .values()
-                .any(|known| known.power == power)
-        {
-            return Err("Record an actually learned Divine Mind power ID, bounded base PP cost and primary source".into());
-        }
+    ) -> EngineResult<PlayResult> {
+        let req_msg =
+            "Record an actually learned Divine Mind power ID, bounded base PP cost and primary source";
+        let trimmed_source = MantleGate::require_source(source, true, 1000, req_msg)?;
+        reject_input(
+            !(1..=1000).contains(&points)
+                || !d
+                    .divine_mind_powers
+                    .values()
+                    .any(|known| known.power == power),
+            req_msg,
+        )?;
         let (_, def_name) = self
             .find_psionic_power(power)
-            .ok_or("Native learned power definition unavailable")?;
-        if self
-            .native_power_definitions()?
-            .iter()
-            .any(|native| native.name.eq_ignore_ascii_case(&def_name) && native.base_cost != points)
-        {
-            return Err("Recorded cost contradicts the existing native power definition".into());
-        }
-        if d.class_play
-            .psionics
-            .divine_mind_power_costs
-            .contains_key(power)
-        {
-            return Err(
-                "Cost already recorded; source corrections require separate history handling"
-                    .into(),
-            );
-        }
+            .or_missing("Native learned power definition unavailable")?;
+        reject_rule(
+            self.native_power_definitions()?.iter().any(|native| {
+                native.name.eq_ignore_ascii_case(&def_name) && native.base_cost != points
+            }),
+            "Recorded cost contradicts the existing native power definition",
+        )?;
         let mut state = d.class_play.clone();
-        state.psionics.divine_mind_power_costs.insert(
-            power.into(),
+        QueuedTriggerLedger::queue_keyed(
+            &mut state.psionics.divine_mind_power_costs,
+            power,
             pcgen_core::class_play::LurkPowerCost {
                 points,
-                source: source.trim().into(),
+                source: trimmed_source.into(),
             },
-        );
-        crate::feature_resolution::finish(state,true,vec![format!("Divine Mind learned power {power}: base {points} PP recorded; no access or recovery granted. Source: {source}")])
+            "Cost already recorded; source corrections require separate history handling",
+        )?;
+        MantleAuraEngine::finish(state, true, vec![format!("Divine Mind learned power {power}: base {points} PP recorded; no access or recovery granted. Source: {source}")])
     }
+
     pub fn record_lurk_power_cost(
         &self,
         d: &CharacterDraft,
         power: &str,
         points: u32,
         source: &str,
-    ) -> Result<PlayResult, String> {
-        if !(1..=1000).contains(&points)
-            || source.trim().is_empty()
-            || source.len() > 1000
-            || !d
-                .class_play
-                .psionics
-                .lurk_powers
-                .values()
-                .any(|known| known.power == power)
-        {
-            return Err("Record an actually learned Lurk power's bounded printed base PP cost and primary source".into());
-        }
-        if self.native_power_definitions()?.iter().any(|definition| {
-            definition.name.eq_ignore_ascii_case(power) && definition.base_cost != points
-        }) {
-            return Err(
-                "Recorded base cost contradicts the existing native power definition".into(),
-            );
-        }
+    ) -> EngineResult<PlayResult> {
+        let req_msg = "Record an actually learned Lurk power's bounded printed base PP cost and primary source";
+        let trimmed_source = MantleGate::require_source(source, true, 1000, req_msg)?;
+        reject_input(
+            !(1..=1000).contains(&points)
+                || !d
+                    .class_play
+                    .psionics
+                    .lurk_powers
+                    .values()
+                    .any(|known| known.power == power),
+            req_msg,
+        )?;
+        reject_rule(
+            self.native_power_definitions()?.iter().any(|definition| {
+                definition.name.eq_ignore_ascii_case(power) && definition.base_cost != points
+            }),
+            "Recorded base cost contradicts the existing native power definition",
+        )?;
         let mut state = d.class_play.clone();
-        if state.psionics.lurk_power_costs.contains_key(power) {
-            return Err(
-                "Power cost already recorded; corrections need a separate source-history operation"
-                    .into(),
-            );
-        }
-        state.psionics.lurk_power_costs.insert(
-            power.into(),
+        QueuedTriggerLedger::queue_keyed(
+            &mut state.psionics.lurk_power_costs,
+            power,
             pcgen_core::class_play::LurkPowerCost {
                 points,
-                source: source.trim().into(),
+                source: trimmed_source.into(),
             },
-        );
-        crate::feature_resolution::finish(state,true,vec![format!("Learned power {power}: sourced base cost {points}; no access, PP recovery or manifestation granted. Source: {source}")])
+            "Power cost already recorded; corrections need a separate source-history operation",
+        )?;
+        MantleAuraEngine::finish(state, true, vec![format!("Learned power {power}: sourced base cost {points}; no access, PP recovery or manifestation granted. Source: {source}")])
     }
+
     pub fn record_psionic_drain_choices(
         &self,
         d: &CharacterDraft,
         target: &str,
         resources: Vec<String>,
         source: &str,
-    ) -> Result<PlayResult, String> {
-        if (target != "self"
-            && !d
-                .class_play
-                .psionics
-                .power_manifester_resources
-                .contains_key(target))
-            || resources.is_empty()
-            || resources.len() > 20
-            || source.trim().is_empty()
-            || source.len() > 1000
-        {
-            return Err("Record an external native manifester, one to twenty ordered power resources and a bounded choice source".into());
-        }
-        let mut seen = std::collections::BTreeSet::new();
+    ) -> EngineResult<PlayResult> {
+        let req_msg = "Record an external native manifester, one to twenty ordered power resources and a bounded choice source";
+        let trimmed_source = MantleGate::require_source(source, true, 1000, req_msg)?;
+        reject_input(
+            (target != "self"
+                && !d
+                    .class_play
+                    .psionics
+                    .power_manifester_resources
+                    .contains_key(target))
+                || resources.is_empty()
+                || resources.len() > 20,
+            req_msg,
+        )?;
+        let mut seen = BTreeSet::new();
         let known = |resource: &String| {
             if target == "self" {
                 d.class_play
@@ -391,22 +395,23 @@ impl Engine {
                     .is_some_and(|ledger| ledger.known.contains_key(resource))
             }
         };
-        if resources.iter().any(|resource| {
-            !known(resource)
-                || !seen.insert(resource.clone())
-                || blocked(&d.class_play, target, resource)
-        }) {
-            return Err("Choose distinct known currently accessible power resources".into());
-        }
+        reject_rule(
+            resources.iter().any(|resource| {
+                !known(resource)
+                    || !seen.insert(resource.clone())
+                    || blocked(&d.class_play, target, resource)
+            }),
+            "Choose distinct known currently accessible power resources",
+        )?;
         let mut state = d.class_play.clone();
         state.psionics.psionic_drain_choices.insert(
             target.into(),
             PsionicDrainChoices {
                 resources,
                 seconds: state.scene.encounter.seconds,
-                source: source.trim().into(),
+                source: trimmed_source.into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec!["Ordered power-loss choices recorded; no negative levels, point loss or action applied".into()])
+        MantleAuraEngine::finish(state, true, vec!["Ordered power-loss choices recorded; no negative levels, point loss or action applied".into()])
     }
 }

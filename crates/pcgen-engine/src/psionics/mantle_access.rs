@@ -3,7 +3,7 @@ use crate::divine_mind::aura_engine::{reject_ruling, MantleAuraEngine, MantleSou
 use crate::{CharacterDraft, EngineResult};
 pub(crate) use pcgen_engine_core::play_queries::mantle_access::acquired;
 
-pub(crate) fn freedom_focus_source_checked(
+pub(crate) fn freedom_focus_source(
     d: &CharacterDraft,
     choice: Option<&str>,
 ) -> EngineResult<pcgen_core::magic::MantleFocusSource> {
@@ -28,11 +28,4 @@ pub(crate) fn freedom_focus_source_checked(
         manifester_level: selected.manifester_level,
         acquisition_source: selected.acquisition_source,
     })
-}
-
-pub(crate) fn freedom_focus_source(
-    d: &CharacterDraft,
-    choice: Option<&str>,
-) -> Result<pcgen_core::magic::MantleFocusSource, String> {
-    freedom_focus_source_checked(d, choice).map_err(Into::into)
 }

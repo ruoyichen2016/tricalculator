@@ -161,18 +161,14 @@ impl Engine {
             .collect()
     }
 
-    pub fn ardent_primary_mantles_checked(&self, d: &CharacterDraft) -> EngineResult<Vec<String>> {
+    pub fn ardent_primary_mantles(&self, d: &CharacterDraft) -> EngineResult<Vec<String>> {
         Ok(primary_at(d, d.level_in_class("Ardent"))?
             .into_iter()
             .collect())
     }
-    pub fn ardent_primary_mantles(&self, d: &CharacterDraft) -> Result<Vec<String>, String> {
-        self.ardent_primary_mantles_checked(d).map_err(Into::into)
-    }
-
     /// Establish one immutable learning context. Historical backfill records
     /// explicit old Wisdom/character level; it never substitutes current stats.
-    pub fn record_ardent_learning_level_checked(
+    pub fn record_ardent_learning_level(
         &self,
         d: &CharacterDraft,
         level: u32,
@@ -246,18 +242,7 @@ impl Engine {
         next_revision(&mut updated)?;
         Ok(updated)
     }
-    pub fn record_ardent_learning_level(
-        &self,
-        d: &CharacterDraft,
-        level: u32,
-        historical: Option<&ArdentHistoricalLearning>,
-        source: &str,
-    ) -> Result<CharacterDraft, String> {
-        self.record_ardent_learning_level_checked(d, level, historical, source)
-            .map_err(Into::into)
-    }
-
-    pub fn select_ardent_mantle_checked(
+    pub fn select_ardent_mantle(
         &self,
         d: &CharacterDraft,
         slot: u32,
@@ -296,18 +281,7 @@ impl Engine {
         next_revision(&mut updated)?;
         Ok(updated)
     }
-    pub fn select_ardent_mantle(
-        &self,
-        d: &CharacterDraft,
-        slot: u32,
-        mantle: &str,
-        source: &str,
-    ) -> Result<CharacterDraft, String> {
-        self.select_ardent_mantle_checked(d, slot, mantle, source)
-            .map_err(Into::into)
-    }
-
-    pub fn decide_ardent_priority_checked(
+    pub fn decide_ardent_priority(
         &self,
         d: &CharacterDraft,
         level: u32,
@@ -370,19 +344,7 @@ impl Engine {
         next_revision(&mut updated)?;
         Ok(updated)
     }
-    pub fn decide_ardent_priority(
-        &self,
-        d: &CharacterDraft,
-        level: u32,
-        demote: Option<&str>,
-        promote: Option<&str>,
-        source: &str,
-    ) -> Result<CharacterDraft, String> {
-        self.decide_ardent_priority_checked(d, level, demote, promote, source)
-            .map_err(Into::into)
-    }
-
-    pub fn select_ardent_power_checked(
+    pub fn select_ardent_power(
         &self,
         d: &CharacterDraft,
         slot: u32,
@@ -469,19 +431,7 @@ impl Engine {
         next_revision(&mut updated)?;
         Ok(updated)
     }
-    pub fn select_ardent_power(
-        &self,
-        d: &CharacterDraft,
-        slot: u32,
-        mantle: &str,
-        power: &str,
-        source: &str,
-    ) -> Result<CharacterDraft, String> {
-        self.select_ardent_power_checked(d, slot, mantle, power, source)
-            .map_err(Into::into)
-    }
-
-    pub fn require_ardent_acquisition_edit_checked(
+    pub fn require_ardent_acquisition_edit(
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
@@ -497,14 +447,6 @@ impl Engine {
             (before.ardent_powers == after.ardent_powers, msg),
             (before.ardent_priority == after.ardent_priority, msg),
         ])
-    }
-    pub fn require_ardent_acquisition_edit(
-        &self,
-        before: &CharacterDraft,
-        after: &CharacterDraft,
-    ) -> Result<(), String> {
-        self.require_ardent_acquisition_edit_checked(before, after)
-            .map_err(Into::into)
     }
 }
 

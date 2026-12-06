@@ -1,18 +1,35 @@
-//! Unified `EngineResult`-native lifecycle engine for Bardic Music performances.
+//! Unified `EngineResult`-native lifecycle, concurrency, and linger core for
+//! Bardic Music / Bardic Performance / Skald Raging Song.
 //!
-//! Centralizes shared rules across Inspire Courage, Inspire Competence,
-//! Countersong, Fascinate, Suggestion/Mass Suggestion, Inspire Greatness,
-//! Song of Freedom, and Inspire Heroics:
-//! - Declarative [`PerformanceSpec`] descriptors;
+//! Centralizes shared rules across `bard.rs`, `bard_freedom.rs`, `bard_greatness.rs`,
+//! `bard_heroics.rs`, `concurrency_performance.rs`, and `skald_rage.rs`:
+//! - `EncounterLedger` sustained-clock / `MechanismVm` execution, `SkipLinger` eviction,
+//!   linger cancellation, projected aura deactivation, and `ClassPlay -> EncounterLedger` sync;
+//! - Declarative [`PerformanceSpec`] descriptors linked to [`BardicPerformanceKind`];
 //! - Performer/listener eligibility, daily-use, and deafness activation checks;
 //! - Lingering deadlines, hearing transitions, and shared `refresh` sweeps;
 //! - Concentration boundary maintenance, injury DC validation, and SLA caster level.
 
-use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
+use crate::{
+    bard::concurrency_performance::{
+        active_or_lingering_performances, BardicPerformanceEdition, BardicPerformanceKind,
+        BardicPerformanceStatus, BARDIC_PERFORMANCE_GROUP,
+    },
+    class_play::PlayResult,
+    mechanism_vm::{MechanismVm, VmEvent, VmInvokeRequest, VmOutcome, VmStep},
+    CharacterDraft, Engine, EngineError, EngineResult,
+};
 use pcgen_core::{
     bard::{BardSuggestion, HeroicsListener},
     class_play::{ClassPlay, SceneActor},
     domain::{SkillDefinition, SpellDefinition},
+    encounter_ledger::{
+        ClockInstanceKey, EncounterLedger, PoolKey, SustainedClockState, SECONDS_PER_ROUND,
+    },
+    mechanisms::{
+        ActionEconomyCost, ActorId, ClockSpec, ConcurrencyGroupId, ConcurrencySlot, MechanismAtom,
+        MechanismId, PoolId, PoolKind, PoolResetCadence, PoolSpec, ReplacePolicy,
+    },
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -92,6 +109,7 @@ pub(crate) enum DeafnessPolicy {
 /// Declarative descriptor for a Bardic Music performance or music-gated ability.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct PerformanceSpec {
+    pub kind: Option<BardicPerformanceKind>,
     pub min_bard_level: u32,
     pub min_perform_ranks: f64,
     pub requires_patient_attention: bool,
@@ -112,6 +130,7 @@ impl PerformanceSpec {
         deafness: DeafnessPolicy,
     ) -> Self {
         Self {
+            kind: None,
             min_bard_level,
             min_perform_ranks,
             requires_patient_attention: false,
@@ -123,6 +142,22 @@ impl PerformanceSpec {
             no_uses_err: "No bardic music uses remain",
             deafness,
         }
+    }
+
+    const fn for_kind(
+        kind: BardicPerformanceKind,
+        min_perform_ranks: f64,
+        qualification_err: &'static str,
+        deafness: DeafnessPolicy,
+    ) -> Self {
+        let mut spec = Self::base(
+            kind.min_level(),
+            min_perform_ranks,
+            qualification_err,
+            deafness,
+        );
+        spec.kind = Some(kind);
+        spec
     }
 
     const fn patient(mut self) -> Self {
@@ -172,8 +207,8 @@ const SUGGESTION_DEAF_POLICY: DeafnessPolicy = DeafnessPolicy::Strict {
     unexpected_roll_err: "A hearing bard does not make a deafness activation roll",
 };
 
-pub(crate) const INSPIRE_COURAGE_SPEC: PerformanceSpec = PerformanceSpec::base(
-    1,
+pub(crate) const INSPIRE_COURAGE_SPEC: PerformanceSpec = PerformanceSpec::for_kind(
+    BardicPerformanceKind::InspireCourage,
     3.0,
     "Inspire Courage requires Bard level 1 and three ranks in a Perform skill",
     DeafnessPolicy::Permissive {
@@ -183,8 +218,8 @@ pub(crate) const INSPIRE_COURAGE_SPEC: PerformanceSpec = PerformanceSpec::base(
 .attention_upfront()
 .no_uses("No bardic music uses remain today");
 
-pub(crate) const INSPIRE_COMPETENCE_SPEC: PerformanceSpec = PerformanceSpec::base(
-    3,
+pub(crate) const INSPIRE_COMPETENCE_SPEC: PerformanceSpec = PerformanceSpec::for_kind(
+    BardicPerformanceKind::InspireCompetence,
     6.0,
     "Inspire Competence requires Bard 3 and six Perform ranks",
     DeafnessPolicy::Strict {
@@ -196,8 +231,8 @@ pub(crate) const INSPIRE_COMPETENCE_SPEC: PerformanceSpec = PerformanceSpec::bas
 .patient()
 .attention_upfront();
 
-pub(crate) const COUNTERSONG_SPEC: PerformanceSpec = PerformanceSpec::base(
-    1,
+pub(crate) const COUNTERSONG_SPEC: PerformanceSpec = PerformanceSpec::for_kind(
+    BardicPerformanceKind::Countersong,
     3.0,
     "Countersong requires Bard 1 and three ranks in the chosen Perform skill",
     DeafnessPolicy::Strict {
@@ -208,8 +243,8 @@ pub(crate) const COUNTERSONG_SPEC: PerformanceSpec = PerformanceSpec::base(
 .attention_upfront()
 .conflict_err("Stop the previous performance first");
 
-pub(crate) const FASCINATE_SPEC: PerformanceSpec = PerformanceSpec::base(
-    1,
+pub(crate) const FASCINATE_SPEC: PerformanceSpec = PerformanceSpec::for_kind(
+    BardicPerformanceKind::Fascinate,
     3.0,
     "Fascinate requires Bard 1 and three Perform ranks",
     DeafnessPolicy::Strict {
@@ -242,8 +277,8 @@ pub(crate) const MASS_SUGGESTION_SPEC: PerformanceSpec = PerformanceSpec::base(
 .attention_upfront()
 .no_daily_use();
 
-pub(crate) const INSPIRE_GREATNESS_SPEC: PerformanceSpec = PerformanceSpec::base(
-    9,
+pub(crate) const INSPIRE_GREATNESS_SPEC: PerformanceSpec = PerformanceSpec::for_kind(
+    BardicPerformanceKind::InspireGreatness,
     12.0,
     "Inspire Greatness requires Bard 9 and twelve Perform ranks",
     DEAF_PERCENTILE_DEFAULT,
@@ -258,8 +293,8 @@ pub(crate) const SONG_OF_FREEDOM_SPEC: PerformanceSpec = PerformanceSpec::base(
 )
 .patient();
 
-pub(crate) const INSPIRE_HEROICS_SPEC: PerformanceSpec = PerformanceSpec::base(
-    15,
+pub(crate) const INSPIRE_HEROICS_SPEC: PerformanceSpec = PerformanceSpec::for_kind(
+    BardicPerformanceKind::InspireHeroics,
     18.0,
     "Inspire Heroics requires Bard 15 and eighteen Perform ranks",
     DEAF_PERCENTILE_DEFAULT,
@@ -433,6 +468,462 @@ impl<'a> BardPerformanceEngine<'a> {
             linger_seconds: self.engine.bardic_music_linger_seconds(d),
             deafness_spoiled,
         })
+    }
+
+    /// Synchronize active and lingering `ClassPlay` bard performances onto `ledger`'s
+    /// `"bardic_performance"` sustained clocks and daily resource pool.
+    pub(crate) fn sync_class_play_to_ledger(
+        &self,
+        d: &CharacterDraft,
+        ledger: &mut EncounterLedger,
+    ) -> EngineResult<Vec<BardicPerformanceStatus>> {
+        let actor = ActorId::new("self");
+        let profile = self.engine.bardic_performance_profile(d)?;
+        let now_sec = d.class_play.scene.encounter.seconds;
+        let now_round = round_for_seconds(now_sec);
+        if now_sec > ledger.clock.elapsed_seconds {
+            ledger.clock.elapsed_seconds = now_sec;
+            ledger.clock.round = ledger.clock.round.max(now_round);
+        }
+
+        let max_charges = profile.max_daily_charges();
+        if max_charges > 0 {
+            let pool_id = profile.pool_id();
+            ledger.register_pool(
+                actor.clone(),
+                pool_id.clone(),
+                max_charges,
+                PoolResetCadence::Daily,
+            );
+            if profile.edition == BardicPerformanceEdition::Dnd35UsesPerDay {
+                let spent = d
+                    .class_play
+                    .scene
+                    .resources
+                    .daily
+                    .get("bardic_music")
+                    .copied()
+                    .unwrap_or(0)
+                    .min(max_charges);
+                if let Some(pool) = ledger.pools.get_mut(&PoolKey::new(actor.clone(), pool_id)) {
+                    pool.spent = spent;
+                }
+            }
+        }
+
+        clear_performance_clocks_in_group(ledger, &actor);
+        project_class_play_clocks(&d.class_play, ledger, &actor, now_sec);
+
+        Ok(active_or_lingering_performances(ledger, &actor, &profile))
+    }
+}
+
+pub(crate) use crate::primitives::ledger_error_to_engine_error as map_ledger_error;
+
+/// Execute a non-roll [`MechanismVm::start`] invocation and extract its completed [`VmOutcome`].
+pub(crate) fn run_vm_complete(
+    ledger: &EncounterLedger,
+    request: VmInvokeRequest,
+    context: &str,
+) -> EngineResult<VmOutcome> {
+    match MechanismVm::start(ledger, request)? {
+        VmStep::Complete(done) => Ok(*done),
+        VmStep::AwaitRoll { request, .. } => Err(EngineError::rule_failure(format!(
+            "Unexpected roll pause '{}' while {context}",
+            request.request_id
+        ))),
+    }
+}
+
+/// PF1 rounds/day capacity shared by Bardic Performance and Skald Raging Song:
+/// `4 + CHA + 2 * (level - 1) + 6 * extra_feats` (clamped at 0).
+pub(crate) fn pf1_performance_rounds_per_day(level: u32, cha_mod: i32, extra_feats: u32) -> u32 {
+    if level == 0 {
+        return 0;
+    }
+    let rounds = 4i64
+        .saturating_add(i64::from(cha_mod))
+        .saturating_add(i64::from(level.saturating_sub(1)).saturating_mul(2))
+        .saturating_add(i64::from(extra_feats).saturating_mul(6));
+    u32::try_from(rounds.max(0)).unwrap_or(u32::MAX)
+}
+
+/// PF1 performance initiation action economy (`Standard` L1-6, `Move` L7-12, `Swift` L13+).
+pub(crate) const fn pf1_performance_start_action(level: u32) -> ActionEconomyCost {
+    if level >= 13 {
+        ActionEconomyCost::Swift
+    } else if level >= 7 {
+        ActionEconomyCost::Move
+    } else {
+        ActionEconomyCost::Standard
+    }
+}
+
+/// PF1 Skald *Inspired Rage* morale STR/CON bonus (`+2` L1, `+4` L8, `+6` L16).
+pub(crate) const fn inspired_rage_stat_bonus(level: u32) -> i32 {
+    if level >= 16 {
+        6
+    } else if level >= 8 {
+        4
+    } else if level >= 1 {
+        2
+    } else {
+        0
+    }
+}
+
+/// Build the daily pool [`MechanismAtom`] shared by Bardic Performances and Skald Raging Songs.
+pub(crate) fn build_performance_pool_atom(
+    pool_id: PoolId,
+    max_charges: u32,
+    kind: PoolKind,
+) -> MechanismAtom {
+    MechanismAtom::Pool(PoolSpec {
+        pool_id,
+        max_charges,
+        spend_cost: 1,
+        cadence: PoolResetCadence::Daily,
+        kind,
+        clamp_to_remaining: false,
+    })
+}
+
+/// Build the `"bardic_performance"` sustained-clock [`MechanismAtom`] (`ReplacePolicy::SkipLinger`).
+pub(crate) fn build_performance_clock_atom(
+    clock_id: &str,
+    display_name: &str,
+    upkeep_pool: Option<PoolId>,
+    upkeep_cost_per_round: u32,
+    linger_rounds: u32,
+) -> MechanismAtom {
+    MechanismAtom::Clock(ClockSpec {
+        clock_id: clock_id.to_string(),
+        display_name: display_name.to_string(),
+        max_duration_rounds: None,
+        upkeep_pool,
+        upkeep_cost_per_round,
+        linger_rounds,
+        concurrency: Some(ConcurrencySlot::new(
+            BARDIC_PERFORMANCE_GROUP,
+            1,
+            ReplacePolicy::SkipLinger,
+        )),
+        on_cease_conditions: Vec::new(),
+    })
+}
+
+/// Result of starting a performance clock inside `EncounterLedger` via [`MechanismVm`].
+pub(crate) struct PerformanceClockStart {
+    pub ledger: EncounterLedger,
+    pub evicted_clocks: Vec<String>,
+    pub cancelled_lingers: Vec<String>,
+    pub triggered_riders: Vec<String>,
+    pub pool_spent: u32,
+}
+
+/// Start a performance clock via [`MechanismVm::start`], cancelling any lingering song in
+/// `"bardic_performance"` and deactivating any displaced projected performance auras.
+pub(crate) fn start_performance_clock_in_ledger(
+    ledger: &EncounterLedger,
+    request: VmInvokeRequest,
+    clock_id: &str,
+    context: &str,
+) -> EngineResult<PerformanceClockStart> {
+    let actor = request.actor.clone();
+    let mut outcome = run_vm_complete(ledger, request, context)?;
+
+    let target_group = ConcurrencyGroupId::new(BARDIC_PERFORMANCE_GROUP);
+    let mut cancelled_lingers = Vec::new();
+    for (key, state) in &mut outcome.ledger.sustained_clocks {
+        if key.actor == actor
+            && key.clock_id != clock_id
+            && state
+                .concurrency
+                .as_ref()
+                .is_some_and(|slot| slot.group == target_group)
+            && state.lingering_until_round.is_some()
+        {
+            state.lingering_until_round = None;
+            cancelled_lingers.push(key.clock_id.clone());
+        }
+    }
+
+    for displaced in outcome
+        .evicted_occupants
+        .iter()
+        .filter_map(|id| id.strip_prefix("clock:"))
+        .chain(cancelled_lingers.iter().map(String::as_str))
+    {
+        deactivate_performance_aura(&mut outcome.ledger, &actor, displaced);
+    }
+
+    let pool_spent = outcome
+        .events
+        .iter()
+        .find_map(|ev| match ev {
+            VmEvent::PoolSpent { amount, .. } => Some(*amount),
+            _ => None,
+        })
+        .unwrap_or(0);
+
+    Ok(PerformanceClockStart {
+        ledger: outcome.ledger,
+        evicted_clocks: outcome.evicted_occupants,
+        cancelled_lingers,
+        triggered_riders: outcome.triggered_riders,
+        pool_spent,
+    })
+}
+
+/// Cease an active performance clock normally, triggering linger or deactivating its aura.
+pub(crate) fn cease_performance_clock_in_ledger(
+    ledger: &mut EncounterLedger,
+    actor: &ActorId,
+    clock_id: &str,
+) -> EngineResult<Option<u64>> {
+    ledger
+        .cease_clock(actor, clock_id)
+        .map_err(map_ledger_error)?;
+    let key = ClockInstanceKey::new(actor.clone(), clock_id);
+    let lingering_until_round = ledger
+        .sustained_clocks
+        .get(&key)
+        .and_then(|state| state.lingering_until_round);
+    if lingering_until_round.is_none() {
+        deactivate_performance_aura(ledger, actor, clock_id);
+    }
+    Ok(lingering_until_round)
+}
+
+/// Deactivate any `EncounterLedger.active_auras` entry owned by `(actor, clock_id)`.
+pub(crate) fn deactivate_performance_aura(
+    ledger: &mut EncounterLedger,
+    actor: &ActorId,
+    clock_id: &str,
+) {
+    let suffix = format!(":{clock_id}");
+    for aura in ledger.active_auras.values_mut() {
+        if &aura.projector == actor
+            && (aura.source_key.as_str().ends_with(&suffix)
+                || aura.mechanism_id.as_str().ends_with(&suffix))
+        {
+            aura.active = false;
+        }
+    }
+}
+
+/// Return `Some(until_round)` when `state` is actively lingering past `now_round`.
+pub(crate) fn clock_lingering_until(state: &SustainedClockState, now_round: u64) -> Option<u64> {
+    state
+        .lingering_until_round
+        .filter(|&until| until > now_round)
+}
+
+/// True if `(actor, clock_id)` is currently active or lingering at `ledger.clock.round`.
+pub(crate) fn is_performance_clock_live(
+    ledger: &EncounterLedger,
+    actor: &ActorId,
+    clock_id: &str,
+) -> bool {
+    let key = ClockInstanceKey::new(actor.clone(), clock_id);
+    ledger.sustained_clocks.get(&key).is_some_and(|state| {
+        state.active || clock_lingering_until(state, ledger.clock.round).is_some()
+    })
+}
+
+/// True if `actor` currently occupies the `"bardic_performance"` concurrency group in `ledger`.
+pub(crate) fn has_active_performance_in_ledger(ledger: &EncounterLedger, actor: &ActorId) -> bool {
+    let group = ConcurrencyGroupId::new(BARDIC_PERFORMANCE_GROUP);
+    ledger.group_occupancy(actor, &group) > 0
+}
+
+pub(crate) fn round_for_seconds(seconds: u64) -> u64 {
+    1u64.saturating_add(seconds / SECONDS_PER_ROUND)
+}
+
+fn linger_rounds_from_seconds(seconds: u64) -> u32 {
+    u32::try_from(seconds / SECONDS_PER_ROUND).unwrap_or(u32::MAX)
+}
+
+fn clear_performance_clocks_in_group(ledger: &mut EncounterLedger, actor: &ActorId) {
+    let group = ConcurrencyGroupId::new(BARDIC_PERFORMANCE_GROUP);
+    ledger.sustained_clocks.retain(|key, state| {
+        &key.actor != actor
+            || state
+                .concurrency
+                .as_ref()
+                .is_none_or(|slot| slot.group != group)
+    });
+}
+
+struct SyncedClockEntry {
+    kind: BardicPerformanceKind,
+    active: bool,
+    linger_rounds: u32,
+    lingering_until_round: Option<u64>,
+    expires_round: Option<u64>,
+}
+
+fn upsert_synced_performance_clock(
+    ledger: &mut EncounterLedger,
+    actor: &ActorId,
+    entry: SyncedClockEntry,
+) {
+    let clock_round = ledger.clock.round;
+    let key = ClockInstanceKey::new(actor.clone(), entry.kind.clock_id());
+    ledger.sustained_clocks.insert(
+        key,
+        SustainedClockState {
+            mechanism_id: MechanismId::new(entry.kind.mechanism_id()),
+            display_name: entry.kind.display_name().to_string(),
+            concurrency: Some(ConcurrencySlot::new(
+                BARDIC_PERFORMANCE_GROUP,
+                1,
+                ReplacePolicy::SkipLinger,
+            )),
+            started_round: clock_round,
+            expires_round: entry.expires_round,
+            linger_rounds: entry.linger_rounds,
+            lingering_until_round: entry.lingering_until_round,
+            active: entry.active,
+            on_cease_conditions: Vec::new(),
+        },
+    );
+}
+
+fn max_listener_lingering_round<E: LingerEntry>(
+    listeners: &BTreeMap<String, E>,
+    now_sec: u64,
+    clock_round: u64,
+) -> Option<u64> {
+    listeners
+        .values()
+        .filter_map(LingerEntry::expires)
+        .filter(|&until| until > now_sec)
+        .map(|until| {
+            let remaining_rounds = until.saturating_sub(now_sec).div_ceil(SECONDS_PER_ROUND);
+            clock_round.saturating_add(remaining_rounds)
+        })
+        .max()
+}
+
+fn project_lingering_group<'a, P, E, I, F>(
+    ledger: &mut EncounterLedger,
+    actor: &ActorId,
+    kind: BardicPerformanceKind,
+    now_sec: u64,
+    items: I,
+    parts: F,
+) where
+    P: 'a,
+    E: LingerEntry + 'a,
+    I: IntoIterator<Item = &'a P>,
+    F: Fn(&'a P) -> (bool, u64, &'a BTreeMap<String, E>),
+{
+    let clock_round = ledger.clock.round;
+    let mut any_active = false;
+    let mut linger_rounds = 0u32;
+    let mut max_linger_until: Option<u64> = None;
+    for item in items {
+        let (performing, linger_secs, listeners) = parts(item);
+        any_active |= performing;
+        linger_rounds = linger_rounds_from_seconds(linger_secs);
+        if let Some(until) = max_listener_lingering_round(listeners, now_sec, clock_round) {
+            max_linger_until = Some(max_linger_until.map_or(until, |prev| prev.max(until)));
+        }
+    }
+    if any_active || max_linger_until.is_some() {
+        upsert_synced_performance_clock(
+            ledger,
+            actor,
+            SyncedClockEntry {
+                kind,
+                active: any_active,
+                linger_rounds,
+                lingering_until_round: if any_active { None } else { max_linger_until },
+                expires_round: None,
+            },
+        );
+    }
+}
+
+fn project_class_play_clocks(
+    state: &ClassPlay,
+    ledger: &mut EncounterLedger,
+    actor: &ActorId,
+    now_sec: u64,
+) {
+    project_lingering_group(
+        ledger,
+        actor,
+        BardicPerformanceKind::InspireCourage,
+        now_sec,
+        state
+            .bard
+            .courage
+            .iter()
+            .chain(state.bard.lingering_courage.iter()),
+        |p| (p.performing, p.linger_seconds, &p.listeners),
+    );
+    project_lingering_group(
+        ledger,
+        actor,
+        BardicPerformanceKind::InspireGreatness,
+        now_sec,
+        state.bard.greatness.iter(),
+        |p| (p.performing, p.linger_seconds, &p.listeners),
+    );
+    project_lingering_group(
+        ledger,
+        actor,
+        BardicPerformanceKind::InspireHeroics,
+        now_sec,
+        state.bard.heroics.iter(),
+        |p| (p.performing, p.linger_seconds, &p.listeners),
+    );
+
+    let timed_windows = [
+        (
+            BardicPerformanceKind::InspireCompetence,
+            state
+                .bard
+                .competence
+                .as_ref()
+                .map(|p| (p.concentration_until, p.maximum_until)),
+        ),
+        (
+            BardicPerformanceKind::Countersong,
+            state
+                .bard
+                .countersong
+                .as_ref()
+                .map(|p| (p.round_until, p.maximum_until)),
+        ),
+        (
+            BardicPerformanceKind::Fascinate,
+            state
+                .bard
+                .fascinate
+                .as_ref()
+                .map(|p| (p.concentration_until, p.maximum_until)),
+        ),
+    ];
+    for (kind, window) in timed_windows {
+        if let Some((boundary_until, maximum_until)) = window {
+            if boundary_until >= now_sec && maximum_until > now_sec {
+                upsert_synced_performance_clock(
+                    ledger,
+                    actor,
+                    SyncedClockEntry {
+                        kind,
+                        active: true,
+                        linger_rounds: 0,
+                        lingering_until_round: None,
+                        expires_round: Some(round_for_seconds(maximum_until)),
+                    },
+                );
+            }
+        }
     }
 }
 
@@ -905,7 +1396,7 @@ pub(crate) fn advance_concentration_round_checked(
     if !valid_boundary {
         return Err(EngineError::rule_failure(boundary_err));
     }
-    Ok(checked_time_add(now, 6, "Time overflow")?.min(max_until))
+    Ok(checked_time_add(now, SECONDS_PER_ROUND, "Time overflow")?.min(max_until))
 }
 
 pub(crate) fn music_sla_caster_level_checked(
@@ -1373,5 +1864,65 @@ mod tests {
             music_sla_caster_level_checked(&draft, "overflow", "negative"),
             Err(EngineError::NeedsRuling(_))
         ));
+    }
+
+    #[test]
+    fn class_play_sync_and_cross_engine_concurrency_converge_onto_encounter_ledger() {
+        let (engine, mut draft) = bard_engine_and_draft(10, 12.0);
+        draft.class_play.scene.encounter.seconds = 12;
+        draft
+            .class_play
+            .scene
+            .resources
+            .daily
+            .insert("bardic_music".into(), 2);
+        draft.class_play.bard.courage = Some(CouragePerformance {
+            linger_seconds: 30,
+            bonus: 2,
+            performing: false,
+            listeners: BTreeMap::from([("ally".into(), Some(36))]),
+        });
+        draft.class_play.bard.greatness.push(GreatnessPerformance {
+            linger_seconds: 30,
+            performing: true,
+            listeners: BTreeMap::from([("ally".into(), None)]),
+        });
+
+        let (synced, statuses) = match engine.sync_bardic_performance_encounter_ledger(&draft) {
+            Ok(v) => v,
+            Err(err) => panic!("sync_bardic_performance_encounter_ledger failed: {err}"),
+        };
+        assert_eq!(synced.clock.round, 3);
+        assert_eq!(statuses.len(), 2);
+        assert!(statuses.iter().any(|s| {
+            s.kind == BardicPerformanceKind::InspireCourage
+                && !s.active
+                && s.lingering_until_round == Some(7)
+        }));
+        assert!(statuses.iter().any(|s| {
+            s.kind == BardicPerformanceKind::InspireGreatness
+                && s.active
+                && s.lingering_until_round.is_none()
+        }));
+
+        // Cross-engine concurrency: an active EncounterLedger performance blocks starting
+        // a second overlapping ClassPlay song even when ClassPlay slots are cleared.
+        draft.class_play.bard.courage = None;
+        draft.class_play.bard.greatness.clear();
+        draft.encounter_ledger = synced;
+        assert!(crate::bard::music_performing(&draft));
+        let err = BardPerformanceEngine::new(&engine).start_performance_checked(
+            &draft,
+            &INSPIRE_COURAGE_SPEC,
+            None,
+            None,
+            None,
+        );
+        assert_eq!(
+            err,
+            Err(EngineError::rule_failure(
+                "Stop the current performance first"
+            ))
+        );
     }
 }

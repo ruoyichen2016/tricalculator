@@ -1,6 +1,6 @@
 //! Complete Psionic p.10 Consumption; source-bound payment, not power effects.
 use crate::divine_mind::aura_engine::{
-    reject_input, reject_missing, reject_rule, reject_ruling, ActionCost, AuraContext, LegacyExt,
+    reject_input, reject_missing, reject_rule, reject_ruling, ActionCost, AuraContext,
     MantleAuraEngine, MantleGate, OptionExt,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
@@ -77,7 +77,7 @@ struct ConsumptionReactionOutcome {
 impl Engine {
     /// Initialize once. Neither adding another known power nor recording an
     /// attempt can restore this reserve or replace its original parameters.
-    pub fn register_power_manifester_checked(
+    pub fn register_power_manifester(
         &self,
         d: &CharacterDraft,
         req: PowerManifesterRequest<'_>,
@@ -123,16 +123,7 @@ impl Engine {
         );
         MantleAuraEngine::finish(state, true, vec![format!("Actual external manifester {actor}: {available}/{maximum} remaining PP, ML {manifester_level}. This one-time source registration creates no recovery, known power, manifestation or power effect. Source: {source}")])
     }
-    pub fn register_power_manifester(
-        &self,
-        d: &CharacterDraft,
-        req: PowerManifesterRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.register_power_manifester_checked(d, req)
-            .map_err(Into::into)
-    }
-
-    pub fn register_manifestation_power_checked(
+    pub fn register_manifestation_power(
         &self,
         d: &CharacterDraft,
         req: ManifestationPowerRequest<'_>,
@@ -188,15 +179,6 @@ impl Engine {
             );
         MantleAuraEngine::finish(state, true, vec![format!("{actor} known power {resource}: {def_name}, level {power_level}, base {base_cost} PP. Actual class access, ability prerequisite and cost come from the recorded source because the native power catalog does not yet model them fully. No point or action is spent. Source: {source}")])
     }
-    pub fn register_manifestation_power(
-        &self,
-        d: &CharacterDraft,
-        req: ManifestationPowerRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.register_manifestation_power_checked(d, req)
-            .map_err(Into::into)
-    }
-
     pub fn consumption_aura_amount(&self, d: &CharacterDraft, actor: &str) -> u32 {
         if crate::divine_mind::basic_aura_bonus(
             d,
@@ -339,7 +321,7 @@ impl Engine {
     /// Commits the source actor's actual attempt once, paying its PP in the
     /// same state transition as concentration and any Consumption reaction.
     /// The success status deliberately leaves power effects pending.
-    pub fn record_paid_power_attempt_checked(
+    pub fn record_paid_power_attempt(
         &self,
         d: &CharacterDraft,
         req: PaidPowerAttemptRequest<'_>,
@@ -356,7 +338,7 @@ impl Engine {
         } = req;
         let trimmed_source = require_source(source, actual_context)?;
         external_actor(d, actor)?;
-        crate::rogue_strike::require_synaptic_access(&d.class_play, actor).engine()?;
+        crate::rogue_strike::require_synaptic_access(&d.class_play, actor)?;
         let attempt_msg = "Use one new actual committed manifestation identity; a paid, prevented or failed attempt cannot be replayed";
         MantleGate::require_bounded_text(attempt, 200, attempt_msg)?;
         reject_input(
@@ -400,7 +382,7 @@ impl Engine {
         let before = ledger.available;
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
-        let corruption_passed = self.consume_corruption_aura_check_checked(
+        let corruption_passed = self.consume_corruption_aura_check(
             d,
             &mut state,
             crate::corruption_aura::CorruptionCheckInput {
@@ -472,13 +454,5 @@ impl Engine {
         );
         facts.push(format!("Power attempt {attempt}: {status:?}; original manifester {actor}, baseline ML {baseline_manifester_level} - {negative_level_penalty} negative levels = effective ML {manifester_level}, chosen cost {cost}, paid {paid}, reserve {before} -> {after}. The attempt identity cannot be reused. External action timing, known-power eligibility, chosen augmentation and other interruption resolution are sourced inputs: {source}. PaidEffectsPending is payment and aura resolution only; no power effect, attack, save, resistance result or target change was materialized."));
         MantleAuraEngine::finish(state, status == PaidPowerStatus::PaidEffectsPending, facts)
-    }
-    pub fn record_paid_power_attempt(
-        &self,
-        d: &CharacterDraft,
-        req: PaidPowerAttemptRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.record_paid_power_attempt_checked(d, req)
-            .map_err(Into::into)
     }
 }

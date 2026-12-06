@@ -36,7 +36,7 @@ const HEROICS_RESUME_FILTER: ListenerFilter = ListenerFilter {
 
 impl Engine {
     /// Hearing is confirmed by the caller; this cannot add a new chosen target.
-    pub fn resume_hearing_heroics_checked(
+    pub fn resume_hearing_heroics(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -74,18 +74,9 @@ impl Engine {
         )
     }
 
-    pub fn resume_hearing_heroics(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-    ) -> Result<PlayResult, String> {
-        self.resume_hearing_heroics_checked(d, target)
-            .map_err(Into::into)
-    }
-
     /// Record loss of hearing due to distance, silence, or other scene facts.
     /// Repeating this transition never extends an existing deadline.
-    pub fn stop_hearing_heroics_checked(
+    pub fn stop_hearing_heroics(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -108,17 +99,8 @@ impl Engine {
         )
     }
 
-    pub fn stop_hearing_heroics(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-    ) -> Result<PlayResult, String> {
-        self.stop_hearing_heroics_checked(d, target)
-            .map_err(Into::into)
-    }
-
     /// Selected creatures are explicitly confirmed willing and able to hear.
-    pub fn start_inspire_heroics_checked(
+    pub fn start_inspire_heroics(
         &self,
         d: &CharacterDraft,
         targets: &[String],
@@ -175,17 +157,7 @@ impl Engine {
         )
     }
 
-    pub fn start_inspire_heroics(
-        &self,
-        d: &CharacterDraft,
-        targets: &[String],
-        deaf_roll: Option<u32>,
-    ) -> Result<PlayResult, String> {
-        self.start_inspire_heroics_checked(d, targets, deaf_roll)
-            .map_err(Into::into)
-    }
-
-    pub fn stop_inspire_heroics_checked(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+    pub fn stop_inspire_heroics(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
         stop_performance_checked(
@@ -201,10 +173,6 @@ impl Engine {
                 "Inspire Heroics stopped; established benefits linger for each performance's recorded duration.".into(),
             ],
         )
-    }
-
-    pub fn stop_inspire_heroics(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        self.stop_inspire_heroics_checked(d).map_err(Into::into)
     }
 }
 

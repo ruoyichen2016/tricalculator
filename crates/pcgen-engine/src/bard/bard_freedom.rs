@@ -42,24 +42,15 @@ pub(crate) fn refresh(state: &mut ClassPlay) {
 impl Engine {
     /// Release only registered ongoing conditions on this performance's target.
     /// Dispelling exceptions and curse provenance remain explicit source facts.
-    pub fn release_song_of_freedom_effects_checked(
-        &self,
-        d: &CharacterDraft,
-        requests: &BTreeMap<String, FreedomReleaseCheck>,
-    ) -> EngineResult<PlayResult> {
-        self.release_song_of_freedom_effects_with_suggestions_checked(d, requests, &BTreeMap::new())
-    }
-
     pub fn release_song_of_freedom_effects(
         &self,
         d: &CharacterDraft,
         requests: &BTreeMap<String, FreedomReleaseCheck>,
-    ) -> Result<PlayResult, String> {
-        self.release_song_of_freedom_effects_checked(d, requests)
-            .map_err(Into::into)
+    ) -> EngineResult<PlayResult> {
+        self.release_song_of_freedom_effects_with_suggestions(d, requests, &BTreeMap::new())
     }
 
-    pub fn release_song_of_freedom_effects_with_suggestions_checked(
+    pub fn release_song_of_freedom_effects_with_suggestions(
         &self,
         d: &CharacterDraft,
         requests: &BTreeMap<String, FreedomReleaseCheck>,
@@ -136,7 +127,7 @@ impl Engine {
                 roll: *roll,
             });
         }
-        let (mut result, releases) = self.resolve_song_of_freedom_checks_checked(d, &checks)?;
+        let (mut result, releases) = self.resolve_song_of_freedom_checks(d, &checks)?;
         for release in releases.into_iter().filter(|release| release.released) {
             if let Some(key) = suggestion_names.get(&release.effect_name) {
                 result
@@ -166,19 +157,9 @@ impl Engine {
         Ok(result)
     }
 
-    pub fn release_song_of_freedom_effects_with_suggestions(
-        &self,
-        d: &CharacterDraft,
-        requests: &BTreeMap<String, FreedomReleaseCheck>,
-        suggestions: &BTreeMap<String, u32>,
-    ) -> Result<PlayResult, String> {
-        self.release_song_of_freedom_effects_with_suggestions_checked(d, requests, suggestions)
-            .map_err(Into::into)
-    }
-
     /// Adjudicate externally recorded effects without deleting unrelated scene
     /// state. Persistent-effect adapters must apply the returned releases.
-    pub fn resolve_song_of_freedom_checks_checked(
+    pub fn resolve_song_of_freedom_checks(
         &self,
         d: &CharacterDraft,
         checks: &[FreedomReleaseCheck],
@@ -247,16 +228,7 @@ impl Engine {
         Ok((play, results))
     }
 
-    pub fn resolve_song_of_freedom_checks(
-        &self,
-        d: &CharacterDraft,
-        checks: &[FreedomReleaseCheck],
-    ) -> Result<(PlayResult, Vec<FreedomReleaseResult>), String> {
-        self.resolve_song_of_freedom_checks_checked(d, checks)
-            .map_err(Into::into)
-    }
-
-    pub fn start_song_of_freedom_checked(
+    pub fn start_song_of_freedom(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -302,17 +274,7 @@ impl Engine {
         finish_checked(state, !started.deafness_spoiled, facts)
     }
 
-    pub fn start_song_of_freedom(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        deaf_roll: Option<u32>,
-    ) -> Result<PlayResult, String> {
-        self.start_song_of_freedom_checked(d, target, deaf_roll)
-            .map_err(Into::into)
-    }
-
-    pub fn maintain_song_of_freedom_checked(
+    pub fn maintain_song_of_freedom(
         &self,
         d: &CharacterDraft,
         continue_performance: bool,
@@ -352,14 +314,5 @@ impl Engine {
             true,
             vec!["Song of Freedom concentration maintained for another round.".into()],
         )
-    }
-
-    pub fn maintain_song_of_freedom(
-        &self,
-        d: &CharacterDraft,
-        continue_performance: bool,
-    ) -> Result<PlayResult, String> {
-        self.maintain_song_of_freedom_checked(d, continue_performance)
-            .map_err(Into::into)
     }
 }

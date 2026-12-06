@@ -1,4 +1,8 @@
 //! Own-character learned powers with explicit class ownership and real effects.
+use crate::divine_mind::aura_engine::{
+    reject_rule, ActionCost, AuraContext, LegacyExt, MantleAuraEngine, MantleGate, OptionExt,
+    QueuedTriggerLedger, TimedSuppressionStep,
+};
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{class_play::ClassPlay, native_powers::*};
 pub(crate) use pcgen_engine_core::play_queries::native_powers::{force_screen_bonus, suppressed};
@@ -46,9 +50,9 @@ fn remove_vigor_pool(state: &mut ClassPlay) -> i64 {
 
 /// Source suppression withholds only remaining HP; it never heals spent HP or
 /// pauses expiry. This also follows the existing sourced magic-suppression API.
-pub(crate) fn refresh(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(), String> {
+pub(crate) fn refresh(state: &mut ClassPlay, facts: &mut Vec<String>) -> EngineResult<()> {
     let now = state.scene.encounter.seconds;
-    let suppressed = suppressed(state);
+    let is_suppressed = suppressed(state);
     let keys = state
         .psionics
         .native_power_effects
@@ -60,36 +64,43 @@ pub(crate) fn refresh(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<
             .psionics
             .native_power_effects
             .get(&key)
-            .ok_or("Native power effect unavailable")?
+            .or_rule("Native power effect unavailable")?
             .clone();
         if effect.ended.is_some() {
             continue;
         }
-        if effect.expires <= now {
-            if effect.power == NativePower::Vigor {
-                remove_vigor_pool(state);
+        match AuraContext::evaluate_timed_suppression(
+            effect.expires,
+            now,
+            is_suppressed && effect.power == NativePower::Vigor,
+            effect.power == NativePower::Vigor && effect.suppressed_temporary_hp.is_some(),
+        ) {
+            TimedSuppressionStep::Expired => {
+                if effect.power == NativePower::Vigor {
+                    remove_vigor_pool(state);
+                }
+                let stored = state
+                    .psionics
+                    .native_power_effects
+                    .get_mut(&key)
+                    .or_rule("Native power effect unavailable")?;
+                stored.ended = Some((now, "Original duration expired".into()));
+                stored.suppressed_temporary_hp = None;
+                facts.push(format!(
+                    "Native power {key} expired; no payment or duration was refunded."
+                ));
             }
-            let stored = state
-                .psionics
-                .native_power_effects
-                .get_mut(&key)
-                .ok_or("Native power effect unavailable")?;
-            stored.ended = Some((now, "Original duration expired".into()));
-            stored.suppressed_temporary_hp = None;
-            facts.push(format!(
-                "Native power {key} expired; no payment or duration was refunded."
-            ));
-        } else if effect.power == NativePower::Vigor {
-            if suppressed && effect.suppressed_temporary_hp.is_none() {
+            TimedSuppressionStep::Suppress => {
                 let remaining = remove_vigor_pool(state);
                 state
                     .psionics
                     .native_power_effects
                     .get_mut(&key)
-                    .ok_or("Native Vigor unavailable")?
+                    .or_rule("Native Vigor unavailable")?
                     .suppressed_temporary_hp = Some(remaining);
                 facts.push(format!("Vigor {key} suppressed; {remaining} remaining temporary HP withheld until resumption or original expiry."));
-            } else if !suppressed {
+            }
+            TimedSuppressionStep::Restore => {
                 if let Some(remaining) = effect.suppressed_temporary_hp {
                     crate::combat::apply_temporary(
                         state,
@@ -98,16 +109,18 @@ pub(crate) fn refresh(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<
                         remaining,
                         effect.expires,
                         facts,
-                    )?;
+                    )
+                    .engine()?;
                     state
                         .psionics
                         .native_power_effects
                         .get_mut(&key)
-                        .ok_or("Native Vigor unavailable")?
+                        .or_rule("Native Vigor unavailable")?
                         .suppressed_temporary_hp = None;
-                    facts.push(format!("Vigor {key} resumed with only its {remaining} unspent temporary HP and original expiry {}.",effect.expires));
+                    facts.push(format!("Vigor {key} resumed with only its {remaining} unspent temporary HP and original expiry {}.", effect.expires));
                 }
             }
+            TimedSuppressionStep::NoChange => {}
         }
     }
     Ok(())
@@ -164,10 +177,14 @@ impl Engine {
         d: &CharacterDraft,
         effect_id: &str,
         source: &str,
-    ) -> Result<PlayResult, String> {
-        if source.trim().is_empty() || source.len() > 4000 {
-            return Err("Record the actual native power dismissal source".into());
-        }
+    ) -> EngineResult<PlayResult> {
+        let gate = MantleAuraEngine::gate(d);
+        let trimmed_source = MantleGate::require_source(
+            source,
+            true,
+            4000,
+            "Record the actual native power dismissal source",
+        )?;
         let effect = d
             .class_play
             .psionics
@@ -176,43 +193,37 @@ impl Engine {
             .filter(|effect| {
                 effect.ended.is_none() && effect.expires > d.class_play.scene.encounter.seconds
             })
-            .ok_or("Select an unexpired ongoing native power")?;
-        if !matches!(
-            effect.power,
-            NativePower::Chameleon | NativePower::OffensivePrecognition
-        ) {
-            return Err("This power has no implemented printed dismissible duration; ending or suppressing it requires its own source rule".into());
-        }
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        if !d
-            .class_play
-            .combat
-            .tactics
-            .reactive_actions
-            .as_ref()
-            .is_some_and(|turn| turn.own_turn_open)
-        {
-            return Err(
-                "Track the actual own turn before spending the dismissal standard action".into(),
-            );
-        }
-        if suppressed(&d.class_play) {
-            return Err("Dismissal while this power is suppressed needs source-specific handling; suppression does not itself end its duration".into());
-        }
+            .or_rule("Select an unexpired ongoing native power")?;
+        reject_rule(
+            !matches!(
+                effect.power,
+                NativePower::Chameleon | NativePower::OffensivePrecognition
+            ),
+            "This power has no implemented printed dismissible duration; ending or suppressing it requires its own source rule",
+        )?;
+        gate.require_action_available()?;
+        gate.require_attention()?;
+        gate.require_own_turn(
+            "Track the actual own turn before spending the dismissal standard action",
+        )?;
+        reject_rule(
+            suppressed(&d.class_play),
+            "Dismissal while this power is suppressed needs source-specific handling; suppression does not itself end its duration",
+        )?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        MantleGate::spend_action(&mut state, ActionCost::Standard)?;
         state
             .psionics
             .native_power_effects
             .get_mut(effect_id)
-            .ok_or("Native power unavailable")?
+            .or_rule("Native power unavailable")?
             .ended = Some((
             state.scene.encounter.seconds,
-            format!("Dismissed by manifester: {}", source.trim()),
+            format!("Dismissed by manifester: {trimmed_source}"),
         ));
-        crate::feature_resolution::finish(state,true,vec![format!("Native power {effect_id} dismissed with one actual standard action and its ordinary source-defined display; no opportunity attack, additional PP, focus expenditure or refund. Independent effects remain. Source: {source}")])
+        MantleAuraEngine::finish(state, true, vec![format!("Native power {effect_id} dismissed with one actual standard action and its ordinary source-defined display; no opportunity attack, additional PP, focus expenditure or refund. Independent effects remain. Source: {source}")])
     }
+
     pub fn native_power_definitions(&self) -> EngineResult<&'static [NativePowerDefinition]> {
         Ok(definitions()?.powers.as_slice())
     }
@@ -227,19 +238,29 @@ impl Engine {
         d: &CharacterDraft,
         class: NativePowerClass,
         definition: &NativePowerDefinition,
-    ) -> Result<(NativePowerAcquisition, u32), String> {
+    ) -> EngineResult<(NativePowerAcquisition, u32)> {
         match class {
             NativePowerClass::Lurk => {
                 let errors = crate::rogue_strike::lurk_learning_errors(d);
                 if !errors.is_empty() {
-                    return Err(errors.join("; "));
+                    return Err(EngineError::rule_failure(errors.join("; ")));
                 }
                 let level = d.level_in_class("Lurk");
-                let listed=pcgen_core::lurk::power_level(&definition.name).filter(|listed|*listed==definition.level)
-                    .ok_or("This native effect is not on the transcribed Lurk class list at the required level")?;
-                let (slot,learned)=d.class_play.psionics.lurk_powers.iter().find(|(_,record)|record.power.eq_ignore_ascii_case(&definition.name)
-                    && record.power_level==listed && record.class_level<=level && record.character_level<=d.total_level())
-                    .ok_or("Actually learn this power through the Lurk class; another class's knowledge does not grant Lurk manifestation")?;
+                let listed = pcgen_core::lurk::power_level(&definition.name)
+                    .filter(|listed| *listed == definition.level)
+                    .or_rule("This native effect is not on the transcribed Lurk class list at the required level")?;
+                let (slot, learned) = d
+                    .class_play
+                    .psionics
+                    .lurk_powers
+                    .iter()
+                    .find(|(_, record)| {
+                        record.power.eq_ignore_ascii_case(&definition.name)
+                            && record.power_level == listed
+                            && record.class_level <= level
+                            && record.character_level <= d.total_level()
+                    })
+                    .or_rule("Actually learn this power through the Lurk class; another class's knowledge does not grant Lurk manifestation")?;
                 Ok((
                     NativePowerAcquisition {
                         native_power_id: format!(
@@ -258,22 +279,36 @@ impl Engine {
                 ))
             }
             NativePowerClass::DivineMind => {
-                if !crate::divine_mind::active(d) {
-                    return Err("The selected Divine Mind class is not currently available".into());
-                }
-                let (native_id, _) = self.find_psionic_power(&definition.name).ok_or(
+                reject_rule(
+                    !crate::divine_mind::active(d),
+                    "The selected Divine Mind class is not currently available",
+                )?;
+                let (native_id, _) = self.find_psionic_power(&definition.name).or_missing(
                     "The original native Divine Mind psionic power definition is unavailable",
                 )?;
                 let level = d.level_in_class("Divine Mind");
-                let (slot,learned)=d.divine_mind_powers.iter().find(|(slot,known)| {
-                    let acquisition=slot.checked_sub(1).and_then(|index|[5,6,8,10,12,14,16,18,20].get(index as usize).copied());
-                    known.power==native_id && known.power_level==definition.level && known.mantle.eq_ignore_ascii_case(&definition.mantle)
-                        && known.character_level<=d.total_level() && known.acquisition_class_level<=level
-                        && acquisition==Some(known.acquisition_class_level) && !known.source.trim().is_empty()
-                }).ok_or("Actually learn this power in an acquired Divine Mind known-power slot; another class's knowledge or mantle access is insufficient")?;
-                if !crate::divine_mind::mantle_granted(d, &learned.mantle) {
-                    return Err("The learned Divine Mind power's mantle is not currently acquired and available".into());
-                }
+                let (slot, learned) = d
+                    .divine_mind_powers
+                    .iter()
+                    .find(|(slot, known)| {
+                        let acquisition = slot.checked_sub(1).and_then(|index| {
+                            [5, 6, 8, 10, 12, 14, 16, 18, 20]
+                                .get(index as usize)
+                                .copied()
+                        });
+                        known.power == native_id
+                            && known.power_level == definition.level
+                            && known.mantle.eq_ignore_ascii_case(&definition.mantle)
+                            && known.character_level <= d.total_level()
+                            && known.acquisition_class_level <= level
+                            && acquisition == Some(known.acquisition_class_level)
+                            && !known.source.trim().is_empty()
+                    })
+                    .or_rule("Actually learn this power in an acquired Divine Mind known-power slot; another class's knowledge or mantle access is insufficient")?;
+                reject_rule(
+                    !crate::divine_mind::mantle_granted(d, &learned.mantle),
+                    "The learned Divine Mind power's mantle is not currently acquired and available",
+                )?;
                 let mantle = d
                     .divine_mind_mantles
                     .iter()
@@ -281,7 +316,7 @@ impl Engine {
                         **level <= learned.acquisition_class_level
                             && record.mantle.eq_ignore_ascii_case(&learned.mantle)
                     })
-                    .ok_or("The Divine Mind mantle must precede this known-power acquisition")?;
+                    .or_rule("The Divine Mind mantle must precede this known-power acquisition")?;
                 Ok((
                     NativePowerAcquisition {
                         native_power_id: native_id,
@@ -298,12 +333,10 @@ impl Engine {
             }
             NativePowerClass::Ardent => {
                 let level = d.level_in_class("Ardent");
-                if !(1..=20).contains(&level) {
-                    return Err(
-                        "Require an acquired baseline Ardent class level from one through twenty"
-                            .into(),
-                    );
-                }
+                reject_rule(
+                    !(1..=20).contains(&level),
+                    "Require an acquired baseline Ardent class level from one through twenty",
+                )?;
                 let key = format!(
                     "cpsi_mantle:{}",
                     definition
@@ -312,22 +345,38 @@ impl Engine {
                         .to_ascii_lowercase()
                         .replace(' ', "_")
                 );
-                let (slot,learned)=d.ardent_powers.iter().find(|(slot,known)|known.power==key
-                    && known.power_name.eq_ignore_ascii_case(&definition.name) && known.mantle.eq_ignore_ascii_case(&definition.mantle)
-                    && known.power_level==definition.level && known.minimum_power_points==definition.base_cost
-                    && pcgen_core::ardent::power_acquisition_level(**slot)==Some(known.acquisition_class_level)
-                    && known.acquisition_class_level<=level && known.character_level<=d.total_level() && !known.source.trim().is_empty())
-                    .ok_or("Actually learn this power through the selected Ardent track, with its recorded mantle, level and minimum PP cost; another class's knowledge is insufficient")?;
-                if !crate::ardent::mantle_granted(d, &learned.mantle) {
-                    return Err(
-                        "The learned Ardent power's mantle is not currently acquired".into(),
-                    );
-                }
-                let context=d.ardent_learning.get(&learned.acquisition_class_level).filter(|context|
-                    context.class_level==learned.acquisition_class_level && context.character_level==learned.character_level
-                        && context.manifester_level==context.class_level && context.manifester_level>=definition.base_cost
-                        && context.wisdom>=10+definition.level as i32 && !context.source.trim().is_empty())
-                    .ok_or("This Ardent power needs its original qualified acquisition-level Wisdom, baseline ML and learning source")?;
+                let (slot, learned) = d
+                    .ardent_powers
+                    .iter()
+                    .find(|(slot, known)| {
+                        known.power == key
+                            && known.power_name.eq_ignore_ascii_case(&definition.name)
+                            && known.mantle.eq_ignore_ascii_case(&definition.mantle)
+                            && known.power_level == definition.level
+                            && known.minimum_power_points == definition.base_cost
+                            && pcgen_core::ardent::power_acquisition_level(**slot)
+                                == Some(known.acquisition_class_level)
+                            && known.acquisition_class_level <= level
+                            && known.character_level <= d.total_level()
+                            && !known.source.trim().is_empty()
+                    })
+                    .or_rule("Actually learn this power through the selected Ardent track, with its recorded mantle, level and minimum PP cost; another class's knowledge is insufficient")?;
+                reject_rule(
+                    !crate::ardent::mantle_granted(d, &learned.mantle),
+                    "The learned Ardent power's mantle is not currently acquired",
+                )?;
+                let context = d
+                    .ardent_learning
+                    .get(&learned.acquisition_class_level)
+                    .filter(|context| {
+                        context.class_level == learned.acquisition_class_level
+                            && context.character_level == learned.character_level
+                            && context.manifester_level == context.class_level
+                            && context.manifester_level >= definition.base_cost
+                            && context.wisdom >= 10 + definition.level as i32
+                            && !context.source.trim().is_empty()
+                    })
+                    .or_missing("This Ardent power needs its original qualified acquisition-level Wisdom, baseline ML and learning source")?;
                 let mantle = d
                     .ardent_mantles
                     .values()
@@ -337,7 +386,9 @@ impl Engine {
                             && record.character_level <= learned.character_level
                             && !record.source.trim().is_empty()
                     })
-                    .ok_or("The Ardent mantle must have been acquired before the selected power")?;
+                    .or_rule(
+                        "The Ardent mantle must have been acquired before the selected power",
+                    )?;
                 Ok((
                     NativePowerAcquisition {
                         native_power_id: learned.power.clone(),
@@ -362,51 +413,45 @@ impl Engine {
         suppressed: bool,
         source: &str,
         actual_context: bool,
-    ) -> Result<PlayResult, String> {
-        if !actual_context
-            || event.trim().is_empty()
-            || event.len() > 200
-            || source.trim().is_empty()
-            || source.len() > 4000
-        {
-            return Err("Identify the actual psionic suppression source and its current start or end; this records an established field, not a free dispel".into());
-        }
+    ) -> EngineResult<PlayResult> {
+        let req_msg = "Identify the actual psionic suppression source and its current start or end; this records an established field, not a free dispel";
+        let trimmed_source = MantleGate::require_source(source, actual_context, 4000, req_msg)?;
+        MantleGate::require_bounded_text(event, 200, req_msg)?;
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
         if suppressed {
-            if state.psionics.native_power_suppressions.contains_key(event) {
-                return Err("This suppression event already exists; use its actual ending or a new actual source event".into());
-            }
-            state.psionics.native_power_suppressions.insert(
-                event.into(),
+            QueuedTriggerLedger::queue_keyed(
+                &mut state.psionics.native_power_suppressions,
+                event,
                 NativePowerSuppression {
                     started: now,
                     ended: None,
-                    source: source.trim().into(),
+                    source: trimmed_source.into(),
                 },
-            );
+                "This suppression event already exists; use its actual ending or a new actual source event",
+            )?;
         } else {
             let existing = state
                 .psionics
                 .native_power_suppressions
                 .get_mut(event)
                 .filter(|entry| entry.ended.is_none())
-                .ok_or("Select an ongoing native psionic suppression source")?;
+                .or_rule("Select an ongoing native psionic suppression source")?;
             existing.ended = Some(now);
             existing
                 .source
-                .push_str(&format!("; ended: {}", source.trim()));
+                .push_str(&format!("; ended: {trimmed_source}"));
         }
-        let mut facts=vec![format!("Native psionic suppression {event}: {suppressed}. Independent sources remain active; no duration pause, restored spent HP, free manifestation or refund. Source: {source}")];
+        let mut facts = vec![format!("Native psionic suppression {event}: {suppressed}. Independent sources remain active; no duration pause, restored spent HP, free manifestation or refund. Source: {source}")];
         refresh(&mut state, &mut facts)?;
-        crate::feature_resolution::finish(state, true, facts)
+        MantleAuraEngine::finish(state, true, facts)
     }
 
     pub fn manifest_divine_mind_power(
         &self,
         d: &CharacterDraft,
         request: &PowerManifestRequest,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.manifest_native_power(
             d,
             &ClassPowerManifestRequest {
@@ -420,20 +465,11 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         class_request: &ClassPowerManifestRequest,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.manifest_native_power_with_swift(d, class_request, false)
     }
-    pub fn manifest_native_power_with_swift(
-        &self,
-        d: &CharacterDraft,
-        class_request: &ClassPowerManifestRequest,
-        swift_augmentation: bool,
-    ) -> Result<PlayResult, String> {
-        self.manifest_native_power_with_swift_checked(d, class_request, swift_augmentation)
-            .map_err(Into::into)
-    }
 
-    pub fn manifest_native_power_with_swift_checked(
+    pub fn manifest_native_power_with_swift(
         &self,
         d: &CharacterDraft,
         class_request: &ClassPowerManifestRequest,
@@ -444,7 +480,7 @@ impl Engine {
         let request = &class_request.manifestation;
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
-        refresh(&mut state, &mut facts).map_err(EngineError::from_legacy)?;
+        refresh(&mut state, &mut facts)?;
         let (outcomes, passed) =
             self.resolve_manifestation_checks(d, &mut state, request, &plan, &mut facts)?;
         let effect_id =
@@ -488,7 +524,7 @@ impl Engine {
             plan.acquisition.source,
             plan.definition.source
         ));
-        crate::feature_resolution::finish(state, passed, facts).map_err(EngineError::from_legacy)
+        MantleAuraEngine::finish(state, passed, facts)
     }
 
     fn prepare_manifestation_plan(
@@ -503,10 +539,9 @@ impl Engine {
             .powers
             .iter()
             .find(|entry| entry.power == request.power)
-            .ok_or_else(|| EngineError::not_implemented("This power has no native mechanics"))?;
-        let (acquisition, mut manifester_level) = self
-            .native_power_acquisition(d, class, definition)
-            .map_err(EngineError::from_legacy)?;
+            .or_unimpl("This power has no native mechanics")?;
+        let (acquisition, mut manifester_level) =
+            self.native_power_acquisition(d, class, definition)?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
             return Err(EngineError::missing_evidence(
@@ -628,19 +663,19 @@ impl Engine {
                 0
             };
             let event_tag = format!("power:{}:concentration:{check_index}", request.attempt);
-            facts.extend(
-                crate::weaken_heart::trigger_attempt(state, "self", &event_tag, &request.source)
-                    .map_err(EngineError::from_legacy)?,
-            );
-            let repose = crate::repose::consume(d, state, &event_tag, facts)
-                .map_err(EngineError::from_legacy)?;
-            let fate = crate::fate_granted::consume_concentration(d, state, &event_tag, die, facts)
-                .map_err(EngineError::from_legacy)?;
-            let mut context = d.clone();
-            context.class_play = state.clone();
+            facts.extend(crate::weaken_heart::trigger_attempt(
+                state,
+                "self",
+                &event_tag,
+                &request.source,
+            )?);
+            let repose = crate::repose::consume(d, state, &event_tag, facts)?;
+            let fate =
+                crate::fate_granted::consume_concentration(d, state, &event_tag, die, facts)?;
+            let context = MantleAuraEngine::draft_with_state(d, state);
             let total = self
                 .skill_check_total(&context, "Concentration", Some(die), true)
-                .map_err(EngineError::from_legacy)?
+                .engine()?
                 + i64::from(combat_bonus)
                 + i64::from(repose)
                 + i64::from(fate);
@@ -683,8 +718,7 @@ fn validate_manifestation_context(
     class_request: &ClassPowerManifestRequest,
     swift_augmentation: bool,
 ) -> EngineResult<()> {
-    crate::rogue_strike::require_synaptic_access(&d.class_play, "self")
-        .map_err(EngineError::from_legacy)?;
+    crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
     let request = &class_request.manifestation;
     if swift_augmentation && request.power != NativePower::OffensivePrecognition {
         return Err(EngineError::not_implemented(
@@ -715,9 +749,10 @@ fn validate_manifestation_context(
             "This actual power attempt was already committed; failure cannot be rerolled or refunded",
         ));
     }
-    crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
-    crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-    crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+    let gate = MantleAuraEngine::gate(d);
+    crate::native_charge::require_ordinary_action(d).engine()?;
+    gate.require_action_available()?;
+    gate.require_attention()?;
     if suppressed(&d.class_play) || d.class_play.scene.encounter.rage.is_some() {
         return Err(EngineError::rule_failure(
             "Require unsuppressed psionics with concentration possible outside Rage",
@@ -910,28 +945,17 @@ fn validate_power_reserve_and_preconditions(
     request: &PowerManifestRequest,
     cost: u32,
 ) -> EngineResult<u32> {
-    let maximum = snapshot
-        .power_points
-        .values()
-        .try_fold(0u32, |sum, points| sum.checked_add((*points).max(0) as u32))
-        .ok_or_else(|| EngineError::overflow("Shared PP capacity overflow"))?;
+    let maximum = MantleGate::total_psionic_capacity(snapshot)?;
     let ordinary = d
         .class_play
         .psionics
         .psionic_reserve
         .as_ref()
-        .ok_or_else(|| {
-            EngineError::missing_evidence(
-                "Record the actual native shared power-point reserve first",
-            )
-        })?
+        .or_missing("Record the actual native shared power-point reserve first")?
         .available;
     let before = ordinary
-        .checked_add(
-            crate::lurk_drain::temporary_available(&d.class_play)
-                .map_err(EngineError::from_legacy)?,
-        )
-        .ok_or_else(|| EngineError::overflow("Available power points overflow"))?;
+        .checked_add(crate::lurk_drain::temporary_available(&d.class_play)?)
+        .or_overflow("Available power points overflow")?;
     if ordinary > maximum || before < cost {
         return Err(EngineError::rule_failure(
             "Reconcile an ordinary reserve above its current native maximum, or provide enough actual ordinary/drained PP; no recovery is granted",
@@ -1068,11 +1092,14 @@ fn commit_manifestation_effect(
 ) -> EngineResult<Option<String>> {
     let class = class_request.class;
     let request = &class_request.manifestation;
-    if plan.swift_action {
-        crate::reactive_actions::spend_swift(state).map_err(EngineError::from_legacy)?;
-    } else {
-        crate::reactive_actions::spend_standard_action(state).map_err(EngineError::from_legacy)?;
-    }
+    MantleGate::spend_action(
+        state,
+        if plan.swift_action {
+            ActionCost::Swift
+        } else {
+            ActionCost::Standard
+        },
+    )?;
     crate::divine_mind::interrupt_aura_meditation(
         state,
         "Manifesting a power interrupted aura meditation",
@@ -1085,8 +1112,7 @@ fn commit_manifestation_effect(
             "Native power attempt {}: {}",
             request.attempt, request.source
         ),
-    )
-    .map_err(EngineError::from_legacy)?;
+    )?;
     let reserve = state
         .psionics
         .psionic_reserve
@@ -1147,7 +1173,7 @@ fn commit_manifestation_effect(
             expires,
             facts,
         )
-        .map_err(EngineError::from_legacy)?;
+        .engine()?;
     }
     state.psionics.native_power_effects.insert(
         id.clone(),

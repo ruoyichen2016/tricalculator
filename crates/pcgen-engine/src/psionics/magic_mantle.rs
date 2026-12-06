@@ -6,7 +6,7 @@ use crate::divine_mind::aura_engine::{
 use crate::{CharacterDraft, Engine, EngineResult};
 
 impl Engine {
-    pub fn reconcile_magic_mantle_umd_checked(
+    pub fn reconcile_magic_mantle_umd(
         &self,
         d: &CharacterDraft,
         prior_cross_class_points: u32,
@@ -99,23 +99,7 @@ impl Engine {
         MantleGate::bump_revision(&mut updated, "Magic skill reconciliation revision overflow")?;
         Ok(updated)
     }
-    pub fn reconcile_magic_mantle_umd(
-        &self,
-        d: &CharacterDraft,
-        prior_cross_class_points: u32,
-        source: &str,
-        complete_actual_purchases: bool,
-    ) -> Result<CharacterDraft, String> {
-        self.reconcile_magic_mantle_umd_checked(
-            d,
-            prior_cross_class_points,
-            source,
-            complete_actual_purchases,
-        )
-        .map_err(Into::into)
-    }
-
-    pub fn require_magic_skill_reconciliation_edit_checked(
+    pub fn require_magic_skill_reconciliation_edit(
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
@@ -152,13 +136,5 @@ impl Engine {
             }
         }
         Ok(())
-    }
-    pub fn require_magic_skill_reconciliation_edit(
-        &self,
-        before: &CharacterDraft,
-        after: &CharacterDraft,
-    ) -> Result<(), String> {
-        self.require_magic_skill_reconciliation_edit_checked(before, after)
-            .map_err(Into::into)
     }
 }

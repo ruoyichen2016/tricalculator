@@ -145,7 +145,7 @@ fn insight_value(snapshot: &crate::CharacterSnapshot, key: &str) -> i32 {
 impl Engine {
     /// Calendar evidence changes the shared campaign day, never a single
     /// recipient's resource. Old day IDs and expenditures remain immutable.
-    pub fn record_fate_campaign_day_checked(
+    pub fn record_fate_campaign_day(
         &self,
         d: &CharacterDraft,
         day_id: &str,
@@ -188,18 +188,7 @@ impl Engine {
         state.psionics.fate_mantle_concentration = None;
         MantleAuraEngine::finish(state, true, vec![format!("Fate campaign day {day_id} recorded from calendar evidence. All prior recipient expenditures remain; unconsumed declarations from the old day ended. This does not refresh class resources or spells. Source: {source}")])
     }
-    pub fn record_fate_campaign_day(
-        &self,
-        d: &CharacterDraft,
-        day_id: &str,
-        source: &str,
-        actual_new_day: bool,
-    ) -> Result<PlayResult, String> {
-        self.record_fate_campaign_day_checked(d, day_id, source, actual_new_day)
-            .map_err(Into::into)
-    }
-
-    pub fn queue_divine_mind_fate_checked(
+    pub fn queue_divine_mind_fate(
         &self,
         d: &CharacterDraft,
         recipient: &str,
@@ -335,20 +324,7 @@ impl Engine {
         )?;
         MantleAuraEngine::finish(state, true, vec![format!("{recipient} chose Fate for the next native {roll:?} involving {subject} at this scene time: +{bonus} insight before same-type competition. No d20, action or daily use is spent by this declaration; an actual matching roll consumes it on either success or failure. Source: {source}")])
     }
-    pub fn queue_divine_mind_fate(
-        &self,
-        d: &CharacterDraft,
-        recipient: &str,
-        roll: FateAuraRoll,
-        subject: &str,
-        included_insight: Option<u32>,
-        source: &str,
-    ) -> Result<PlayResult, String> {
-        self.queue_divine_mind_fate_checked(d, recipient, roll, subject, included_insight, source)
-            .map_err(Into::into)
-    }
-
-    pub fn cancel_divine_mind_fate_checked(
+    pub fn cancel_divine_mind_fate(
         &self,
         d: &CharacterDraft,
         recipient: &str,
@@ -363,19 +339,9 @@ impl Engine {
         )?;
         MantleAuraEngine::finish(state, true, vec![format!("Cancelled {recipient}'s unconsumed Fate declaration. Previous daily expenditures remain. Source: {source}")])
     }
-    pub fn cancel_divine_mind_fate(
-        &self,
-        d: &CharacterDraft,
-        recipient: &str,
-        source: &str,
-    ) -> Result<PlayResult, String> {
-        self.cancel_divine_mind_fate_checked(d, recipient, source)
-            .map_err(Into::into)
-    }
-
     /// Call only inside the committed native roll transition. Preview methods
     /// never consume Fate, and failed transitions discard the cloned ledger.
-    pub(crate) fn consume_divine_mind_fate_checked(
+    pub(crate) fn consume_divine_mind_fate(
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
@@ -508,15 +474,5 @@ impl Engine {
             });
         facts.push(format!("Fate aura: {recipient} uses the day's single benefit on {roll:?} d20 {die}; +{bonus} insight competes with existing +{included}, adding {applied}. The use is consumed even on a failed roll or when a stronger insight source makes the increase zero. Other recipients remain eligible. Source: {}", declaration.source));
         Ok(applied)
-    }
-    pub(crate) fn consume_divine_mind_fate(
-        &self,
-        d: &CharacterDraft,
-        state: &mut ClassPlay,
-        check: DivineMindFateCheck<'_>,
-        facts: &mut Vec<String>,
-    ) -> Result<i32, String> {
-        self.consume_divine_mind_fate_checked(d, state, check, facts)
-            .map_err(Into::into)
     }
 }

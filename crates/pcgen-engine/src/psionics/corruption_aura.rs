@@ -89,11 +89,7 @@ fn resource_currently_available(
 }
 
 impl Engine {
-    pub fn corruption_aura_dc_checked(
-        &self,
-        d: &CharacterDraft,
-        actor: &str,
-    ) -> EngineResult<Option<i64>> {
+    pub fn corruption_aura_dc(&self, d: &CharacterDraft, actor: &str) -> EngineResult<Option<i64>> {
         if !affects(d, actor) {
             return Ok(None);
         }
@@ -107,18 +103,9 @@ impl Engine {
                 + i64::from(d.level_in_class("Divine Mind") / 2),
         ))
     }
-    pub fn corruption_aura_dc(
-        &self,
-        d: &CharacterDraft,
-        actor: &str,
-    ) -> Result<Option<i64>, String> {
-        self.corruption_aura_dc_checked(d, actor)
-            .map_err(Into::into)
-    }
-
     /// Stores input only; the actual committed attempt resolves the check and
     /// its resource cost together. This is not a reusable successful check.
-    pub fn queue_corruption_aura_check_checked(
+    pub fn queue_corruption_aura_check(
         &self,
         d: &CharacterDraft,
         req: CorruptionAuraCheckRequest<'_>,
@@ -148,7 +135,7 @@ impl Engine {
             AuraContext::has_shared_attempt_collision(&d.class_play, attempt),
             "Use a new actual attempt identity; a resolved check or committed attempt cannot be rerolled",
         )?;
-        let dc = self.corruption_aura_dc_checked(d, actor)?.or_rule(
+        let dc = self.corruption_aura_dc(d, actor)?.or_rule(
             "This actor is not currently an enemy affected by the active Corruption and Madness aura",
         )?;
         reject_missing(
@@ -173,19 +160,7 @@ impl Engine {
         )?;
         MantleAuraEngine::finish(state, true, vec![format!("Corruption and Madness input queued for {actor}, {kind:?}, resource {resource}, actual attempt {attempt}. Current DC {dc}; final DC and coverage are derived again when that attempt commits. No spell resource, action or successful-check credit is created. The external Concentration modifier and enemy classification require source evidence: {source}.")])
     }
-    pub fn queue_corruption_aura_check(
-        &self,
-        d: &CharacterDraft,
-        req: CorruptionAuraCheckRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.queue_corruption_aura_check_checked(d, req)
-            .map_err(Into::into)
-    }
-
-    pub fn clear_corruption_aura_check_checked(
-        &self,
-        d: &CharacterDraft,
-    ) -> EngineResult<PlayResult> {
+    pub fn clear_corruption_aura_check(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         MantleAuraEngine::clear_slot_play(
             d,
             |state| &mut state.psionics.corruption_aura_check,
@@ -193,12 +168,7 @@ impl Engine {
             "Unused Corruption and Madness check input cleared; no actual casting attempt or check outcome is reversed.",
         )
     }
-    pub fn clear_corruption_aura_check(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        self.clear_corruption_aura_check_checked(d)
-            .map_err(Into::into)
-    }
-
-    pub(crate) fn consume_corruption_aura_check_checked(
+    pub(crate) fn consume_corruption_aura_check(
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
@@ -212,7 +182,7 @@ impl Engine {
             kind,
         } = input;
         let context = MantleAuraEngine::draft_with_state(d, state);
-        let Some(dc) = self.corruption_aura_dc_checked(&context, actor)? else {
+        let Some(dc) = self.corruption_aura_dc(&context, actor)? else {
             if state
                 .psionics
                 .corruption_aura_check
@@ -266,21 +236,10 @@ impl Engine {
             .insert(attempt.into(), outcome);
         Ok(passed)
     }
-    pub(crate) fn consume_corruption_aura_check(
-        &self,
-        d: &CharacterDraft,
-        state: &mut ClassPlay,
-        input: CorruptionCheckInput<'_>,
-        facts: &mut Vec<String>,
-    ) -> Result<bool, String> {
-        self.consume_corruption_aura_check_checked(d, state, input, facts)
-            .map_err(Into::into)
-    }
-
     /// Materialize an already paid source SLA only after its aura check passed.
     /// Other activation success remains an explicit source fact, not a second
     /// activation or a replacement for the original resource ledger.
-    pub fn materialize_corruption_sla_attempt_checked(
+    pub fn materialize_corruption_sla_attempt(
         &self,
         d: &CharacterDraft,
         attempt: &str,
@@ -363,14 +322,5 @@ impl Engine {
             .or_rule("Original SLA attempt unavailable")?
             .casting = Some(casting.clone());
         MantleAuraEngine::finish(state, true, vec![format!("Source SLA attempt {attempt} materialized once as {casting}; original owner {}, CL {}, DC {}. Original use and aura check are not charged again. Other activation success was source-confirmed; target defenses and effects remain their separate native resolutions.", original.actor, original.caster_level, original.save_dc)])
-    }
-    pub fn materialize_corruption_sla_attempt(
-        &self,
-        d: &CharacterDraft,
-        attempt: &str,
-        other_activation_succeeded: bool,
-    ) -> Result<PlayResult, String> {
-        self.materialize_corruption_sla_attempt_checked(d, attempt, other_activation_succeeded)
-            .map_err(Into::into)
     }
 }

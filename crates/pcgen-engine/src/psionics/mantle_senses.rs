@@ -48,7 +48,7 @@ impl Engine {
         })
     }
 
-    pub fn select_ardent_sense_checked(
+    pub fn select_ardent_sense(
         &self,
         d: &CharacterDraft,
         choice: MantleSenseChoice,
@@ -99,19 +99,9 @@ impl Engine {
         });
         MantleAuraEngine::finish(state, true, vec![format!("Ardent Light and Darkness fixed sense choice {choice:?} recorded with original mantle slot {slot} and acquisition-time senses. No focus, aura, power manifestation or action granted. Source: {source}")])
     }
-    pub fn select_ardent_sense(
-        &self,
-        d: &CharacterDraft,
-        choice: MantleSenseChoice,
-        source: &str,
-    ) -> Result<PlayResult, String> {
-        self.select_ardent_sense_checked(d, choice, source)
-            .map_err(Into::into)
-    }
-
     /// The original mantle choice is fixed; this is acquisition, not a combat
     /// mode switch. Legacy choices require an explicit source at the same level.
-    pub fn select_divine_mind_sense_checked(
+    pub fn select_divine_mind_sense(
         &self,
         d: &CharacterDraft,
         choice: MantleSenseChoice,
@@ -167,17 +157,7 @@ impl Engine {
             });
         MantleAuraEngine::finish(state, true, vec![format!("Light and Darkness fixed acquisition choice {choice:?}: previous low-light multiplier {low_light}, previous darkvision {darkvision} feet. No focus expenditure or aura activation is required. Acquisition source: {source}")])
     }
-    pub fn select_divine_mind_sense(
-        &self,
-        d: &CharacterDraft,
-        choice: MantleSenseChoice,
-        source: &str,
-    ) -> Result<PlayResult, String> {
-        self.select_divine_mind_sense_checked(d, choice, source)
-            .map_err(Into::into)
-    }
-
-    pub(crate) fn native_darkvision_range_checked(&self, d: &CharacterDraft) -> EngineResult<u32> {
+    pub(crate) fn native_darkvision_range(&self, d: &CharacterDraft) -> EngineResult<u32> {
         let snapshot = MantleGate::evaluate_available(
             self,
             d,
@@ -197,13 +177,9 @@ impl Engine {
         }
         Ok(range)
     }
-    pub(crate) fn native_darkvision_range(&self, d: &CharacterDraft) -> Result<u32, String> {
-        self.native_darkvision_range_checked(d).map_err(Into::into)
-    }
-
     /// Resolve one sourced radial light contribution. Light is measured from
     /// its registered source to the target, not from the observer to the target.
-    pub fn divine_mind_sense_visibility_checked(
+    pub fn divine_mind_sense_visibility(
         &self,
         d: &CharacterDraft,
         req: MantleSenseVisibilityRequest<'_>,
@@ -285,13 +261,5 @@ impl Engine {
             0
         };
         MantleAuraEngine::finish(d.class_play.clone(), visible, vec![format!("Light and Darkness vision of {target}: observer distance {observer_distance} feet, light-source distance {light_distance:?}, effective bright/shadowy radii {bright}/{shadowy} feet, low-light multiplier {multiplier}, darkvision {} feet, visibility {visible}, illumination concealment {illumination_concealment}%. Ordinary light and darkvision do not bypass magical darkness, invisibility, opaque obstructions, hidden targets or another plane. This observation does not set an attack's concealment, identify a hidden creature, or establish a light source's duration/cone/path. Scene source: {source}", profile.darkvision)])
-    }
-    pub fn divine_mind_sense_visibility(
-        &self,
-        d: &CharacterDraft,
-        req: MantleSenseVisibilityRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.divine_mind_sense_visibility_checked(d, req)
-            .map_err(Into::into)
     }
 }

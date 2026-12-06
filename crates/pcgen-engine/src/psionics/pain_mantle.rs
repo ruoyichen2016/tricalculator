@@ -8,7 +8,7 @@ use pcgen_core::{
     class_play::ClassPlay, pain_mantle::PainMantleUse, tactics::PhysicalWeaponSource,
 };
 
-pub(crate) fn reflect_checked(
+pub(crate) fn reflect(
     engine: &Engine,
     d: &CharacterDraft,
     state: &mut ClassPlay,
@@ -64,13 +64,11 @@ pub(crate) fn reflect_checked(
     record.reflected_damage = Some(reflected);
     record.resolved = Some(state.scene.encounter.seconds);
     if reflected > 0 {
-        let fort = engine
-            .effective_save_bonus(
-                &context,
-                &hit.attacker,
-                pcgen_core::magic::SaveKind::Fortitude,
-            )
-            .engine()?;
+        let fort = engine.effective_save_bonus(
+            &context,
+            &hit.attacker,
+            pcgen_core::magic::SaveKind::Fortitude,
+        )?;
         crate::encounter_health::apply_damage(
             engine,
             &context,
@@ -98,19 +96,8 @@ pub(crate) fn reflect_checked(
     Ok(())
 }
 
-pub(crate) fn reflect(
-    engine: &Engine,
-    d: &CharacterDraft,
-    state: &mut ClassPlay,
-    hit_id: &str,
-    damage: i64,
-    facts: &mut Vec<String>,
-) -> Result<(), String> {
-    reflect_checked(engine, d, state, hit_id, damage, facts).map_err(Into::into)
-}
-
 impl Engine {
-    pub fn require_pain_mantle_edit_checked(
+    pub fn require_pain_mantle_edit(
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
@@ -121,16 +108,7 @@ impl Engine {
             "Use actual Pain mantle activation and incoming damage settlement instead of rewriting paid feedback history",
         )
     }
-    pub fn require_pain_mantle_edit(
-        &self,
-        before: &CharacterDraft,
-        after: &CharacterDraft,
-    ) -> Result<(), String> {
-        self.require_pain_mantle_edit_checked(before, after)
-            .map_err(Into::into)
-    }
-
-    pub fn activate_pain_mantle_checked(
+    pub fn activate_pain_mantle(
         &self,
         d: &CharacterDraft,
         source: &str,
@@ -181,15 +159,5 @@ impl Engine {
             req_msg,
         )?;
         MantleAuraEngine::finish(state, true, vec!["Pain and Suffering: immediate action and native focus spent for the next supported damaging melee attack on self. No daily limit, duration, second source bonus or damage reduction invented.".into()])
-    }
-    pub fn activate_pain_mantle(
-        &self,
-        d: &CharacterDraft,
-        source: &str,
-        actual_immediate_action: bool,
-        massive_die: Option<u32>,
-    ) -> Result<PlayResult, String> {
-        self.activate_pain_mantle_checked(d, source, actual_immediate_action, massive_die)
-            .map_err(Into::into)
     }
 }

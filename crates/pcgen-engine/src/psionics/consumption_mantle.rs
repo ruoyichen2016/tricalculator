@@ -25,7 +25,7 @@ fn remove_pool(state: &mut ClassPlay) -> i64 {
     remaining
 }
 
-pub(crate) fn refresh_checked(state: &mut ClassPlay, facts: &mut Vec<String>) -> EngineResult<()> {
+pub(crate) fn refresh(state: &mut ClassPlay, facts: &mut Vec<String>) -> EngineResult<()> {
     let suppressed = crate::dragon_adaptation::magic_suppressed(state, "self");
     let now = state.scene.encounter.seconds;
     for index in 0..state.psionics.consumption_wound_uses.len() {
@@ -70,12 +70,8 @@ pub(crate) fn refresh_checked(state: &mut ClassPlay, facts: &mut Vec<String>) ->
     }
     Ok(())
 }
-pub(crate) fn refresh(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(), String> {
-    refresh_checked(state, facts).map_err(Into::into)
-}
-
 impl Engine {
-    pub fn consume_nearby_wound_checked(
+    pub fn consume_nearby_wound(
         &self,
         d: &CharacterDraft,
         damage_event: usize,
@@ -131,7 +127,7 @@ impl Engine {
         )?;
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
-        refresh_checked(&mut state, &mut facts)?;
+        refresh(&mut state, &mut facts)?;
         MantleGate::spend_focus_and_action(&mut state, ActionCost::Immediate)?;
         let expires = AuraContext::checked_expiry(
             state.scene.encounter.seconds,
@@ -177,15 +173,5 @@ impl Engine {
             });
         facts.push(format!("Consumption mantle reacted once to damage:{damage_event}: immediate action and actual focus spent, five temporary HP through {expires}. Original wound was not replayed or healed; no PP theft occurred."));
         MantleAuraEngine::finish(state, true, facts)
-    }
-    pub fn consume_nearby_wound(
-        &self,
-        d: &CharacterDraft,
-        damage_event: usize,
-        source: &str,
-        actual_immediate_trigger: bool,
-    ) -> Result<PlayResult, String> {
-        self.consume_nearby_wound_checked(d, damage_event, source, actual_immediate_trigger)
-            .map_err(Into::into)
     }
 }

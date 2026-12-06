@@ -48,7 +48,7 @@ fn available_checked(
     ))
 }
 
-pub(crate) fn consume_checked(
+pub(crate) fn consume(
     d: &CharacterDraft,
     state: &mut ClassPlay,
     class: &str,
@@ -77,17 +77,6 @@ pub(crate) fn consume_checked(
     });
     Ok(bonus)
 }
-pub(crate) fn consume(
-    d: &CharacterDraft,
-    state: &mut ClassPlay,
-    class: &str,
-    event: &str,
-    die: u32,
-    source: &str,
-) -> Result<i32, String> {
-    consume_checked(d, state, class, event, die, source).map_err(Into::into)
-}
-
 #[derive(Debug, Clone, Copy)]
 pub struct FateMentalCheckRequest<'a> {
     pub event: &'a str,
@@ -101,7 +90,7 @@ pub struct FateMentalCheckRequest<'a> {
 }
 
 impl Engine {
-    pub fn resolve_fate_mental_check_checked(
+    pub fn resolve_fate_mental_check(
         &self,
         d: &CharacterDraft,
         req: FateMentalCheckRequest<'_>,
@@ -156,7 +145,7 @@ impl Engine {
             "This entrypoint resolves Intelligence-, Wisdom- or Charisma-based checks; physical checks, attacks and saves use their own consumers",
         )?;
         let mut state = d.class_play.clone();
-        let bonus = consume_checked(d, &mut state, class, event, die, source)?;
+        let bonus = consume(d, &mut state, class, event, die, source)?;
         let context = MantleAuraEngine::draft_with_state(d, &state);
         let base = if skill.is_some() {
             self.skill_check_total(&context, &name, Some(die), true)
@@ -198,16 +187,7 @@ impl Engine {
             });
         MantleAuraEngine::finish(state, passed, vec![format!("Actual {name} check {event}: native baseline {base} + Fate granting-class bonus {bonus} = {total} vs DC {difficulty}, passed {passed}. Focus and daily use spent on success or failure; modifiers derived after expenditure. This grants no task action, movement, automatic lore or social outcome. Source: {source}")])
     }
-    pub fn resolve_fate_mental_check(
-        &self,
-        d: &CharacterDraft,
-        req: FateMentalCheckRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.resolve_fate_mental_check_checked(d, req)
-            .map_err(Into::into)
-    }
-
-    pub fn queue_fate_concentration_checked(
+    pub fn queue_fate_concentration(
         &self,
         d: &CharacterDraft,
         class: &str,
@@ -231,18 +211,7 @@ impl Engine {
         QueuedTriggerLedger::queue_slot(&mut state.psionics.fate_mantle_concentration, entry, msg)?;
         MantleAuraEngine::finish(state, true, vec!["Fate declared for the next supported actual Concentration check at this scene time. No focus, action, die or daily use spent until that check executes.".into()])
     }
-    pub fn queue_fate_concentration(
-        &self,
-        d: &CharacterDraft,
-        class: &str,
-        source: &str,
-        before_roll: bool,
-    ) -> Result<PlayResult, String> {
-        self.queue_fate_concentration_checked(d, class, source, before_roll)
-            .map_err(Into::into)
-    }
-
-    pub fn clear_fate_concentration_checked(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+    pub fn clear_fate_concentration(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         MantleAuraEngine::clear_slot_play(
             d,
             |state| &mut state.psionics.fate_mantle_concentration,
@@ -250,11 +219,7 @@ impl Engine {
             "Unused Fate Concentration choice cleared; actual prior expenditures remain.",
         )
     }
-    pub fn clear_fate_concentration(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        self.clear_fate_concentration_checked(d).map_err(Into::into)
-    }
-
-    pub fn queue_fate_mantle_melee_checked(
+    pub fn queue_fate_mantle_melee(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -281,19 +246,7 @@ impl Engine {
         QueuedTriggerLedger::queue_slot(&mut state.psionics.fate_mantle_melee, entry, msg)?;
         MantleAuraEngine::finish(state, true, vec!["Fate granted ability declared for the next matching actual melee attack roll at this scene time. No action, focus, daily use or die spent by declaration; a miss still consumes them when the attack executes.".into()])
     }
-    pub fn queue_fate_mantle_melee(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        class: &str,
-        source: &str,
-        before_roll: bool,
-    ) -> Result<PlayResult, String> {
-        self.queue_fate_mantle_melee_checked(d, target, class, source, before_roll)
-            .map_err(Into::into)
-    }
-
-    pub fn clear_fate_mantle_melee_checked(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+    pub fn clear_fate_mantle_melee(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         MantleAuraEngine::clear_slot_play(
             d,
             |state| &mut state.psionics.fate_mantle_melee,
@@ -301,11 +254,7 @@ impl Engine {
             "Unused Fate granted melee declaration cleared; previous daily expenditures remain.",
         )
     }
-    pub fn clear_fate_mantle_melee(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        self.clear_fate_mantle_melee_checked(d).map_err(Into::into)
-    }
-
-    pub fn require_fate_mantle_edit_checked(
+    pub fn require_fate_mantle_edit(
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
@@ -353,17 +302,9 @@ impl Engine {
             ),
         ])
     }
-    pub fn require_fate_mantle_edit(
-        &self,
-        before: &CharacterDraft,
-        after: &CharacterDraft,
-    ) -> Result<(), String> {
-        self.require_fate_mantle_edit_checked(before, after)
-            .map_err(Into::into)
-    }
 }
 
-pub(crate) fn consume_concentration_checked(
+pub(crate) fn consume_concentration(
     d: &CharacterDraft,
     state: &mut ClassPlay,
     event: &str,
@@ -380,7 +321,7 @@ pub(crate) fn consume_concentration_checked(
         |queued| queued.seconds == now && !repose_pending,
         "Renew or clear stale/conflicting Fate Concentration declarations before the actual check",
     )?;
-    let bonus = consume_checked(
+    let bonus = consume(
         d,
         state,
         &declaration.class_id,
@@ -390,13 +331,4 @@ pub(crate) fn consume_concentration_checked(
     )?;
     facts.push(format!("Fate granted ability: +{bonus} to actual Concentration {event}; native focus and today's use spent before deriving modifiers. Source: {}", declaration.source));
     Ok(bonus)
-}
-pub(crate) fn consume_concentration(
-    d: &CharacterDraft,
-    state: &mut ClassPlay,
-    event: &str,
-    die: u32,
-    facts: &mut Vec<String>,
-) -> Result<i32, String> {
-    consume_concentration_checked(d, state, event, die, facts).map_err(Into::into)
 }

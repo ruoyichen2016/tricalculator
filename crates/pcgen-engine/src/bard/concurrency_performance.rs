@@ -8,18 +8,23 @@
 //! PF1 with *Lingering Performance*, or 5/10 rounds in 3.5e).
 
 use crate::{
+    bard::performance::{
+        build_performance_clock_atom, build_performance_pool_atom,
+        cease_performance_clock_in_ledger, clock_lingering_until, inspired_rage_stat_bonus,
+        map_ledger_error, pf1_performance_rounds_per_day, pf1_performance_start_action,
+        start_performance_clock_in_ledger, BardPerformanceEngine,
+    },
     mechanism_vm::{
         evaluate_mechanism_card, InvocationParams, MechanismCard, MechanismEvalContext,
-        MechanismVm, VmEvent, VmInvokeRequest, VmStep,
+        VmInvokeRequest,
     },
     CharacterDraft, Engine, EngineError, EngineResult,
 };
 use pcgen_core::{
-    encounter_ledger::{ClockInstanceKey, EncounterLedger, LedgerError, PoolKey},
+    encounter_ledger::{ClockInstanceKey, EncounterLedger, PoolKey},
     mechanisms::{
-        ActionEconomyCost, ActorId, ChannelDelta, ClockSpec, ConcurrencyGroupId, ConcurrencySlot,
-        HookTag, MechanismAtom, MechanismSpec, PoolId, PoolKind, PoolResetCadence, PoolSpec,
-        ReplacePolicy, RiderHookSpec,
+        ActionEconomyCost, ActorId, ChannelDelta, ConcurrencyGroupId, HookTag, MechanismSpec,
+        PoolId, PoolKind, RiderHookSpec,
     },
     rule_lens::{ContestLens, RuleLens},
     CompiledRulePack,
@@ -258,15 +263,7 @@ impl BardicPerformanceKind {
                 }
             }
             Self::InspiredRage => {
-                let stat_bonus = if bard_level >= 16 {
-                    6
-                } else if bard_level >= 8 {
-                    4
-                } else if bard_level >= 1 {
-                    2
-                } else {
-                    0
-                };
+                let stat_bonus = inspired_rage_stat_bonus(bard_level);
                 let will_bonus = if bard_level == 0 {
                     0
                 } else {
@@ -307,13 +304,11 @@ impl BardicPerformanceProfile {
             return 0;
         }
         match self.edition {
-            BardicPerformanceEdition::Pf1RoundsPerDay => {
-                let base = 4i64
-                    .saturating_add(i64::from(self.charisma_modifier))
-                    .saturating_add(i64::from(self.bard_level.saturating_sub(1)).saturating_mul(2))
-                    .saturating_add(i64::from(self.extra_performance_feats).saturating_mul(6));
-                u32::try_from(base.max(0)).unwrap_or(u32::MAX)
-            }
+            BardicPerformanceEdition::Pf1RoundsPerDay => pf1_performance_rounds_per_day(
+                self.bard_level,
+                self.charisma_modifier,
+                self.extra_performance_feats,
+            ),
             BardicPerformanceEdition::Dnd35UsesPerDay => self
                 .bard_level
                 .saturating_add(self.devoted_performer_paladin_levels)
@@ -325,13 +320,7 @@ impl BardicPerformanceProfile {
     pub const fn start_action_cost(&self) -> ActionEconomyCost {
         match self.edition {
             BardicPerformanceEdition::Pf1RoundsPerDay => {
-                if self.bard_level >= 13 {
-                    ActionEconomyCost::Swift
-                } else if self.bard_level >= 7 {
-                    ActionEconomyCost::Move
-                } else {
-                    ActionEconomyCost::Standard
-                }
+                pf1_performance_start_action(self.bard_level)
             }
             BardicPerformanceEdition::Dnd35UsesPerDay => ActionEconomyCost::Standard,
         }
@@ -442,28 +431,18 @@ pub fn build_bardic_performance_spec(
     };
     spec.emits_invoke_hooks
         .push(HookTag::new(BARDIC_PERFORMANCE_HOOK));
-    spec.atoms.push(MechanismAtom::Pool(PoolSpec {
+    spec.atoms.push(build_performance_pool_atom(
         pool_id,
-        max_charges: profile.max_daily_charges(),
-        spend_cost: 1,
-        cadence: PoolResetCadence::Daily,
-        kind: pool_kind,
-        clamp_to_remaining: false,
-    }));
-    spec.atoms.push(MechanismAtom::Clock(ClockSpec {
-        clock_id: kind.clock_id().to_string(),
-        display_name: kind.display_name().to_string(),
-        max_duration_rounds: None,
+        profile.max_daily_charges(),
+        pool_kind,
+    ));
+    spec.atoms.push(build_performance_clock_atom(
+        kind.clock_id(),
+        kind.display_name(),
         upkeep_pool,
-        upkeep_cost_per_round: upkeep_cost,
-        linger_rounds: profile.linger_rounds(),
-        concurrency: Some(ConcurrencySlot::new(
-            BARDIC_PERFORMANCE_GROUP,
-            1,
-            ReplacePolicy::SkipLinger,
-        )),
-        on_cease_conditions: Vec::new(),
-    }));
+        upkeep_cost,
+        profile.linger_rounds(),
+    ));
     spec
 }
 
@@ -494,7 +473,8 @@ pub fn start_bardic_performance(
     }
 
     let spec = build_bardic_performance_spec(kind, profile);
-    let step = MechanismVm::start(
+    let clock_id = kind.clock_id();
+    let started = start_performance_clock_in_ledger(
         ledger,
         VmInvokeRequest {
             actor: actor.clone(),
@@ -504,62 +484,17 @@ pub fn start_bardic_performance(
             flex_catalog: Vec::new(),
             params: InvocationParams::default(),
         },
+        clock_id,
+        "starting Bardic Performance",
     )?;
 
-    let mut outcome = match step {
-        VmStep::Complete(done) => *done,
-        VmStep::AwaitRoll { request, .. } => {
-            return Err(EngineError::rule_failure(format!(
-                "Unexpected roll pause '{}' while starting Bardic Performance",
-                request.request_id
-            )));
-        }
-    };
-
-    // Starting any new performance immediately ends any lingering performance in the same group.
-    let target_group = ConcurrencyGroupId::new(BARDIC_PERFORMANCE_GROUP);
-    let new_clock_id = kind.clock_id();
-    let mut cancelled_lingers = Vec::new();
-    for (key, state) in &mut outcome.ledger.sustained_clocks {
-        if &key.actor == actor
-            && key.clock_id != new_clock_id
-            && state
-                .concurrency
-                .as_ref()
-                .is_some_and(|slot| slot.group == target_group)
-            && state.lingering_until_round.is_some()
-        {
-            state.lingering_until_round = None;
-            cancelled_lingers.push(key.clock_id.clone());
-        }
-    }
-
-    // Deactivate any projected aura whose owning performance clock was evicted or cancelled.
-    for evicted in outcome
-        .evicted_occupants
-        .iter()
-        .filter_map(|id| id.strip_prefix("clock:"))
-        .chain(cancelled_lingers.iter().map(String::as_str))
-    {
-        deactivate_performance_aura(&mut outcome.ledger, actor, evicted);
-    }
-
-    let pool_spent = outcome
-        .events
-        .iter()
-        .find_map(|ev| match ev {
-            VmEvent::PoolSpent { amount, .. } => Some(*amount),
-            _ => None,
-        })
-        .unwrap_or(0);
-
     Ok(BardicPerformanceStartOutcome {
-        ledger: outcome.ledger,
-        clock_id: new_clock_id.to_string(),
-        evicted_clocks: outcome.evicted_occupants,
-        cancelled_lingers,
-        triggered_riders: outcome.triggered_riders,
-        pool_spent,
+        ledger: started.ledger,
+        clock_id: clock_id.to_string(),
+        evicted_clocks: started.evicted_clocks,
+        cancelled_lingers: started.cancelled_lingers,
+        triggered_riders: started.triggered_riders,
+        pool_spent: started.pool_spent,
     })
 }
 
@@ -586,16 +521,7 @@ pub fn cease_bardic_performance(
     }
     let linger_rounds_applied = existing.linger_rounds;
     let mut updated = ledger.clone();
-    updated
-        .cease_clock(actor, clock_id)
-        .map_err(map_ledger_error)?;
-    let lingering_until_round = updated
-        .sustained_clocks
-        .get(&key)
-        .and_then(|state| state.lingering_until_round);
-    if lingering_until_round.is_none() {
-        deactivate_performance_aura(&mut updated, actor, clock_id);
-    }
+    let lingering_until_round = cease_performance_clock_in_ledger(&mut updated, actor, clock_id)?;
 
     Ok(BardicPerformanceCeaseOutcome {
         ledger: updated,
@@ -648,16 +574,8 @@ pub fn maintain_bardic_performance_round(
         BardicPerformanceEdition::Pf1RoundsPerDay => {
             let remaining_before = updated.pools.get(&pool_key).map_or(0, |p| p.remaining());
             if remaining_before == 0 {
-                updated
-                    .cease_clock(actor, clock_id)
-                    .map_err(map_ledger_error)?;
-                let lingering_until_round = updated
-                    .sustained_clocks
-                    .get(&clock_key)
-                    .and_then(|state| state.lingering_until_round);
-                if lingering_until_round.is_none() {
-                    deactivate_performance_aura(&mut updated, actor, clock_id);
-                }
+                let lingering_until_round =
+                    cease_performance_clock_in_ledger(&mut updated, actor, clock_id)?;
                 return Ok(BardicPerformanceUpkeepOutcome {
                     ledger: updated,
                     maintained: false,
@@ -699,9 +617,7 @@ pub fn active_or_lingering_performances(
         if !in_group {
             continue;
         }
-        let lingering = state
-            .lingering_until_round
-            .filter(|&until| until > now_round);
+        let lingering = clock_lingering_until(state, now_round);
         if !state.active && lingering.is_none() {
             continue;
         }
@@ -760,34 +676,6 @@ pub(crate) fn resolve_effective_rule_lens(
         id: base.id,
         frame: base.frame,
         horizon,
-    }
-}
-
-fn deactivate_performance_aura(ledger: &mut EncounterLedger, actor: &ActorId, clock_id: &str) {
-    for aura in ledger.active_auras.values_mut() {
-        if &aura.projector == actor
-            && (aura.source_key.as_str().ends_with(&format!(":{clock_id}"))
-                || aura
-                    .mechanism_id
-                    .as_str()
-                    .ends_with(&format!(":{clock_id}")))
-        {
-            aura.active = false;
-        }
-    }
-}
-
-fn map_ledger_error(err: LedgerError) -> EngineError {
-    match err {
-        LedgerError::Overflow(msg) => EngineError::overflow(msg),
-        LedgerError::InvalidEvictionTarget { .. } => EngineError::invalid_input(err.to_string()),
-        LedgerError::InsufficientPool { .. }
-        | LedgerError::ConcurrencyEvictionRequired { .. }
-        | LedgerError::LockedOut { .. }
-        | LedgerError::DailyChoiceLocked { .. }
-        | LedgerError::ConsentOverrideDisallowed { .. }
-        | LedgerError::MarkNotFound { .. }
-        | LedgerError::MarkTargetCapExceeded { .. } => EngineError::rule_failure(err.to_string()),
     }
 }
 
@@ -880,6 +768,18 @@ impl Engine {
     ) -> EngineResult<BardicPerformanceCeaseOutcome> {
         cease_bardic_performance(&draft.encounter_ledger, &ActorId::new("self"), kind)
     }
+
+    /// Synchronize `draft.class_play.bard` performance state and daily pool onto a cloned
+    /// [`EncounterLedger`], returning the updated ledger and projected performance statuses.
+    pub fn sync_bardic_performance_encounter_ledger(
+        &self,
+        draft: &CharacterDraft,
+    ) -> EngineResult<(EncounterLedger, Vec<BardicPerformanceStatus>)> {
+        let mut ledger = draft.encounter_ledger.clone();
+        let statuses =
+            BardPerformanceEngine::new(self).sync_class_play_to_ledger(draft, &mut ledger)?;
+        Ok((ledger, statuses))
+    }
 }
 
 #[cfg(test)]
@@ -889,7 +789,7 @@ mod tests {
     use pcgen_core::{
         advancement::AdvancementFrame,
         coords::LensId,
-        mechanisms::{HookTrigger, RiderPayload},
+        mechanisms::{HookTrigger, ReplacePolicy, RiderPayload},
     };
 
     fn pf1_bard_profile(level: u32, cha_mod: i32, lingering: bool) -> BardicPerformanceProfile {

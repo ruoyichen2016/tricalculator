@@ -1,14 +1,20 @@
 //! Complete Psionic p.71: Physical Power mantle's one-round granted ability.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::divine_mind::aura_engine::{
+    reject_rule, AuraContext, MantleAuraEngine, MantleGate, OptionExt,
+};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineResult};
 use pcgen_core::{
     class_play::{ClassPlay, TargetBody},
     magic::{MantlePhysicalAbility, PhysicalPowerBoost},
 };
 use pcgen_engine_core::play_queries::physical_power::current;
 
+const PHYSICAL_POWER_INCAPACITATED: &[&str] =
+    &["paralyzed", "stunned", "nauseated", "panicked", "cowering"];
+
 /// Settle actual Constitution HP at the same boundary as the score benefit.
 /// A removed increase is not damage and cannot trigger damage reactions.
-pub(crate) fn expire(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(), String> {
+pub(crate) fn expire(state: &mut ClassPlay, facts: &mut Vec<String>) -> EngineResult<()> {
     let due = state
         .psionics
         .physical_power_boosts
@@ -21,28 +27,26 @@ pub(crate) fn expire(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(
         if amount > 0 {
             let loyal = crate::loyal_death::active(state, "self");
             let scene = &mut *state.scene;
-            let hp = scene
-                .health
-                .get_mut("self")
-                .ok_or("Physical Power Constitution expiry requires the original self HP record")?;
+            let hp = scene.health.get_mut("self").or_missing(
+                "Physical Power Constitution expiry requires the original self HP record",
+            )?;
             hp.maximum = hp
                 .maximum
                 .checked_sub(amount)
-                .ok_or("Constitution HP overflow")?;
+                .or_overflow("Constitution HP overflow")?;
             hp.current = hp
                 .current
                 .checked_sub(amount)
-                .ok_or("Constitution HP overflow")?;
-            let actor = scene
-                .actors
-                .get_mut("self")
-                .ok_or("Physical Power Constitution expiry requires the original self actor")?;
+                .or_overflow("Constitution HP overflow")?;
+            let actor = scene.actors.get_mut("self").or_missing(
+                "Physical Power Constitution expiry requires the original self actor",
+            )?;
             actor.dead |= hp.current <= -10 && !loyal;
             if hp.current < 0 && !loyal || actor.dead {
                 actor.unconscious = true;
                 hp.stable = false;
             }
-            facts.push(format!("Physical Power Constitution expired: removed {amount} actual current/maximum HP; now {}/{}. This is loss of a Constitution increase, not damage or temporary HP.",hp.current,hp.maximum));
+            facts.push(format!("Physical Power Constitution expired: removed {amount} actual current/maximum HP; now {}/{}. This is loss of a Constitution increase, not damage or temporary HP.", hp.current, hp.maximum));
             if loyal {
                 facts.push("Paid Loyal Beyond Death period retains HP-threshold survival while the actual Constitution HP increase is removed. This loss creates no new injury trigger, challenge payment or extra survival round.".into());
             }
@@ -63,80 +67,59 @@ impl Engine {
         ability: MantlePhysicalAbility,
         source: &str,
         actual_action: bool,
-    ) -> Result<PlayResult, String> {
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        crate::spellthief::require_supernatural_use(d, "self")?;
-        if !actual_action
-            || source.trim().is_empty()
-            || source.len() > 4000
-            || !crate::mantle_access::acquired(d, "Physical Power")
-            || !crate::psionic_focus::focused(&d.class_play)
-        {
-            return Err("Physical Power requires the acquired mantle, actual native focus and the sourced free-action circumstances".into());
-        }
-        let turn = d
-            .class_play
-            .combat
-            .tactics
-            .reactive_actions
-            .as_ref()
-            .filter(|turn| turn.own_turn_open)
-            .ok_or("Use Physical Power during an actual tracked own turn")?;
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register self before activating Physical Power")?;
-        if actor.dead
-            || actor.unconscious
-            || ["paralyzed", "stunned", "nauseated", "panicked", "cowering"]
-                .iter()
-                .any(|name| crate::combat::condition(&d.class_play, "self", name))
-        {
-            return Err(
-                "Physical Power requires a capable actor who can take the free action".into(),
-            );
-        }
-        if ability == MantlePhysicalAbility::Constitution
-            && (actor.body != TargetBody::Living || d.class_play.divine.necromancy.lich)
-        {
-            return Err("The Constitution option requires native living Constitution and HP; it cannot give a nonability a score".into());
-        }
-        if ability == MantlePhysicalAbility::Strength
-            && crate::spirit_form::incorporeal(&d.class_play, "self")
-        {
-            return Err(
-                "Physical Power cannot supply an incorporeal creature's absent Strength score"
-                    .into(),
-            );
-        }
-        let expires = d
-            .class_play
-            .scene
-            .encounter
-            .seconds
-            .checked_add(6)
-            .ok_or("Physical Power duration overflow")?;
+    ) -> EngineResult<PlayResult> {
+        let gate = MantleAuraEngine::gate(d);
+        let ctx = MantleAuraEngine::aura_context(d);
+        gate.require_action_available()?;
+        gate.require_attention()?;
+        gate.require_supernatural_self()?;
+        let req_msg = "Physical Power requires the acquired mantle, actual native focus and the sourced free-action circumstances";
+        let trimmed_source = MantleGate::require_source(source, actual_action, 4000, req_msg)?;
+        gate.require_acquired("Physical Power", req_msg)?;
+        gate.require_focused(req_msg)?;
+        let turn = gate.require_own_turn("Use Physical Power during an actual tracked own turn")?;
+        let actor = ctx.actor("self", "Register self before activating Physical Power")?;
+        reject_rule(
+            actor.dead
+                || actor.unconscious
+                || AuraContext::has_any_condition(
+                    &d.class_play,
+                    "self",
+                    PHYSICAL_POWER_INCAPACITATED,
+                ),
+            "Physical Power requires a capable actor who can take the free action",
+        )?;
+        reject_rule(
+            ability == MantlePhysicalAbility::Constitution
+                && (actor.body != TargetBody::Living || d.class_play.divine.necromancy.lich),
+            "The Constitution option requires native living Constitution and HP; it cannot give a nonability a score",
+        )?;
+        reject_rule(
+            ability == MantlePhysicalAbility::Strength
+                && crate::spirit_form::incorporeal(&d.class_play, "self"),
+            "Physical Power cannot supply an incorporeal creature's absent Strength score",
+        )?;
+        let expires = AuraContext::checked_expiry(
+            d.class_play.scene.encounter.seconds,
+            6,
+            "Physical Power duration overflow",
+        )?;
         let expires_before_turn = turn
-            .turn
             .checked_add(1)
-            .ok_or("Physical Power turn overflow")?;
+            .or_overflow("Physical Power turn overflow")?;
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
         expire(&mut state, &mut facts)?;
-        let mut before = d.clone();
-        before.class_play = state.clone();
+        let before = MantleAuraEngine::draft_with_state(d, &state);
         let previous = self.evaluate(&before);
-        if !previous.is_available()
-            || previous
-                .stats
-                .get(ability.key())
-                .is_none_or(|score| *score <= 0)
-        {
-            return Err("Resolve the native character's ability data before applying Physical Power; the option cannot create a missing ability".into());
-        }
+        reject_rule(
+            !previous.is_available()
+                || previous
+                    .stats
+                    .get(ability.key())
+                    .is_none_or(|score| *score <= 0),
+            "Resolve the native character's ability data before applying Physical Power; the option cannot create a missing ability",
+        )?;
         // A fresh use replaces the existing same-score use, retaining any
         // already-applied Constitution HP instead of paying it twice.
         let mut inherited_hp = 0i64;
@@ -148,7 +131,7 @@ impl Engine {
         {
             inherited_hp = inherited_hp
                 .checked_add(effect.hp_bonus)
-                .ok_or("Constitution HP overflow")?;
+                .or_overflow("Constitution HP overflow")?;
             effect.ended = Some(state.scene.encounter.seconds);
         }
         state.psionics.psionic_focus = None;
@@ -162,40 +145,41 @@ impl Engine {
                 expires_before_turn,
                 hp_bonus: inherited_hp,
                 ended: None,
-                source: source.trim().into(),
+                source: trimmed_source.into(),
             });
         if ability == MantlePhysicalAbility::Constitution {
-            let mut after = d.clone();
-            after.class_play = state.clone();
-            let boosted = self.evaluate(&after);
-            if !boosted.is_available() {
-                return Err("Native Constitution-dependent values are unavailable".into());
-            }
+            let after = MantleAuraEngine::draft_with_state(d, &state);
+            let boosted = MantleGate::evaluate_available(
+                self,
+                &after,
+                Some("Native Constitution-dependent values are unavailable"),
+            )?;
             let added = i64::from(boosted.hit_points) - i64::from(previous.hit_points);
-            if added < 0 {
-                return Err("Physical Power unexpectedly reduced derived HP; resolve the conflicting Constitution data before committing".into());
-            }
+            reject_rule(
+                added < 0,
+                "Physical Power unexpectedly reduced derived HP; resolve the conflicting Constitution data before committing",
+            )?;
             let hp = state
                 .scene
                 .health
                 .get_mut("self")
-                .ok_or("Initialize actual self HP before choosing Constitution")?;
+                .or_missing("Initialize actual self HP before choosing Constitution")?;
             hp.maximum = hp
                 .maximum
                 .checked_add(added)
-                .ok_or("Constitution HP overflow")?;
+                .or_overflow("Constitution HP overflow")?;
             hp.current = hp
                 .current
                 .checked_add(added)
-                .ok_or("Constitution HP overflow")?;
+                .or_overflow("Constitution HP overflow")?;
             state
                 .psionics
                 .physical_power_boosts
                 .last_mut()
-                .ok_or("Physical Power activation disappeared")?
+                .or_rule("Physical Power activation disappeared")?
                 .hp_bonus = inherited_hp
                 .checked_add(added)
-                .ok_or("Constitution HP overflow")?;
+                .or_overflow("Constitution HP overflow")?;
             facts.push(format!("Constitution adds {added} actual current/maximum HP, using the native per-level HP minimum; existing damage and temporary HP remain recorded."));
         }
         crate::divine_mind::interrupt_aura_meditation(
@@ -214,7 +198,7 @@ impl Engine {
             &mut state,
             "Physical Power activation interrupted the commune",
         );
-        facts.push(format!("Physical Power: focus expended as a free action for {} +2, untyped, until second {expires} or before the next tracked own turn. Standard, move and swift actions are not consumed. Source: {source}",ability.key()));
-        crate::feature_resolution::finish(state, true, facts)
+        facts.push(format!("Physical Power: focus expended as a free action for {} +2, untyped, until second {expires} or before the next tracked own turn. Standard, move and swift actions are not consumed. Source: {source}", ability.key()));
+        MantleAuraEngine::finish(state, true, facts)
     }
 }

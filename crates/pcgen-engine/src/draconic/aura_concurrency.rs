@@ -2,18 +2,20 @@
 //! `ParamSpec::EvictFromGroup`) and [`EncounterLedger`] bridge.
 
 use crate::{
+    bard::performance::{map_ledger_error, run_vm_complete},
     mechanism_vm::{
         evaluate_mechanism_card, InvocationParams, MechanismCard, MechanismEvalContext,
-        MechanismVm, VmInvokeRequest, VmStep,
+        VmInvokeRequest,
     },
     CharacterDraft, EngineError, EngineResult,
 };
 use pcgen_core::{
+    class_play::TargetPath,
     coords::AuraSourceKey,
     dragon_aura::DraconicAura,
-    encounter_ledger::{ClockInstanceKey, EncounterLedger, LedgerError},
+    encounter_ledger::{AuraConsentKey, ClockInstanceKey, EncounterLedger},
     mechanisms::{
-        ActionEconomyCost, ActorId, AuraProjectionSpec, ChannelDelta, ClockSpec,
+        ActionEconomyCost, ActorId, AuraConsent, AuraProjectionSpec, ChannelDelta, ClockSpec,
         ConcurrencyGroupId, ConcurrencySlot, HookTag, MechanismAtom, MechanismSpec, ParamSpec,
         ReplacePolicy,
     },
@@ -100,6 +102,54 @@ pub const fn draconic_aura_concurrency_cap(
         2
     } else {
         1
+    }
+}
+
+/// Derived Dragon Shaman aura capability profile shared by `dragon_aura.rs` and `EncounterLedger`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DraconicAuraProfile {
+    pub dragon_shaman_level: u32,
+    pub total_character_level: u32,
+    pub has_double_draconic_aura: bool,
+    pub compatible_totem: bool,
+    pub conscious: bool,
+    pub cap: u32,
+    pub bonus: u32,
+}
+
+impl DraconicAuraProfile {
+    /// True when the Dragon Shaman can currently project known Draconic Auras.
+    pub const fn can_project(&self) -> bool {
+        self.cap > 0 && self.bonus > 0 && self.conscious && self.compatible_totem
+    }
+}
+
+/// Derive a [`DraconicAuraProfile`] once from `pack` and `draft` (totem alignment,
+/// consciousness, PHB II bonus progression, and *Double Draconic Aura* concurrency cap).
+pub fn derive_draconic_aura_profile(
+    pack: &CompiledRulePack,
+    draft: &CharacterDraft,
+) -> DraconicAuraProfile {
+    let dragon_shaman_level = draft.level_in_class("Dragon Shaman");
+    let total_character_level = draft.total_level();
+    let has_double_draconic_aura = draft
+        .abilities
+        .iter()
+        .any(|(_, key)| key.trim().eq_ignore_ascii_case("Double Draconic Aura"));
+    let cap = draconic_aura_concurrency_cap(
+        dragon_shaman_level,
+        total_character_level,
+        has_double_draconic_aura,
+    );
+    let bonus = draconic_aura_bonus_for_level(dragon_shaman_level);
+    DraconicAuraProfile {
+        dragon_shaman_level,
+        total_character_level,
+        has_double_draconic_aura,
+        compatible_totem: crate::dragon_aura::compatible_totem(pack, draft),
+        conscious: crate::dragon_aura::conscious_source(&draft.class_play),
+        cap,
+        bonus,
     }
 }
 
@@ -239,7 +289,7 @@ pub fn activate_draconic_aura_in_ledger(
     staged.set_concurrency_cap(actor.clone(), group.clone(), cap);
     let spec = build_draconic_aura_spec(aura, bonus, cap);
 
-    let step = MechanismVm::start(
+    let mut outcome = run_vm_complete(
         &staged,
         VmInvokeRequest {
             actor: actor.clone(),
@@ -252,26 +302,12 @@ pub fn activate_draconic_aura_in_ledger(
                 ..InvocationParams::default()
             },
         },
+        "activating Draconic Aura",
     )?;
-
-    let mut outcome = match step {
-        VmStep::Complete(done) => *done,
-        VmStep::AwaitRoll { request, .. } => {
-            return Err(EngineError::rule_failure(format!(
-                "Unexpected roll pause '{}' activating Draconic Aura",
-                request.request_id
-            )));
-        }
-    };
 
     for evicted in &outcome.evicted_occupants {
         if let Some(evicted_clock) = evicted.strip_prefix("clock:") {
-            if let Some(evicted_aura) = draconic_aura_from_clock_id(evicted_clock) {
-                let source_key = draconic_aura_source_key(evicted_aura);
-                if let Some(active_entry) = outcome.ledger.active_auras.get_mut(&source_key) {
-                    active_entry.active = false;
-                }
-            }
+            deactivate_aura_clock_entry(&mut outcome.ledger, evicted_clock);
         }
     }
 
@@ -314,13 +350,144 @@ pub fn dismiss_draconic_aura_in_ledger(
     updated
         .cease_clock(actor, &clock_id)
         .map_err(map_ledger_error)?;
-    if let Some(active_entry) = updated
-        .active_auras
-        .get_mut(&draconic_aura_source_key(aura))
-    {
-        active_entry.active = false;
-    }
+    deactivate_aura_entry(&mut updated, aura);
     Ok(updated)
+}
+
+/// Record a recipient's consent (`AcceptExternal` or `Decline`) toward a projected Draconic Aura.
+pub fn set_draconic_aura_consent(
+    ledger: &mut EncounterLedger,
+    recipient: ActorId,
+    aura: DraconicAura,
+    consent: AuraConsent,
+) -> EngineResult<()> {
+    if consent == AuraConsent::UseOwnRageStats {
+        return Err(EngineError::rule_failure(
+            "Draconic Auras do not support UseOwnRageStats consent override",
+        ));
+    }
+    ledger
+        .set_aura_consent(recipient, draconic_aura_source_key(aura), consent)
+        .map_err(map_ledger_error)
+}
+
+/// True when `ledger` already tracks Draconic Aura state (`active_auras` or `"draconic_aura"` clocks).
+pub fn has_draconic_aura_ledger_state(ledger: &EncounterLedger, actor: &ActorId) -> bool {
+    let group = ConcurrencyGroupId::new(DRACONIC_AURA_GROUP);
+    !ledger.group_occupants(actor, &group).is_empty()
+        || ledger.active_auras.values().any(|entry| {
+            &entry.projector == actor && entry.source_key.as_str().starts_with("draconic_aura:")
+        })
+}
+
+/// True when `aura` is actively projected by `actor` inside `ledger`.
+pub fn is_draconic_aura_active_in_ledger(
+    ledger: &EncounterLedger,
+    actor: &ActorId,
+    aura: DraconicAura,
+) -> bool {
+    let key = ClockInstanceKey::new(actor.clone(), draconic_aura_clock_id(aura));
+    let clock_active = ledger
+        .sustained_clocks
+        .get(&key)
+        .is_some_and(|state| state.active);
+    let aura_active = ledger
+        .active_auras
+        .get(&draconic_aura_source_key(aura))
+        .is_none_or(|entry| entry.active && &entry.projector == actor);
+    clock_active && aura_active
+}
+
+/// Unified Dragon Shaman aura concurrency, consent, range, line-of-effect, and bonus evaluator.
+///
+/// When `draft.encounter_ledger` holds Draconic Aura state (including *Double Draconic Aura*
+/// `cap = 2` simultaneous auras), active membership and dynamic radius are read from
+/// `EncounterLedger` (`sustained_clocks`, `active_auras`, `aura_consents`, `concurrency_caps`);
+/// otherwise falls back cleanly to legacy `draft.class_play.draconic.draconic_aura`.
+pub fn evaluate_draconic_aura_bonus(
+    pack: &CompiledRulePack,
+    draft: &CharacterDraft,
+    target: &str,
+    aura: DraconicAura,
+) -> u32 {
+    let profile = derive_draconic_aura_profile(pack, draft);
+    if !profile.can_project() || !draft.draconic_auras.contains(&aura) {
+        return 0;
+    }
+
+    let self_actor = ActorId::new("self");
+    let source_key = draconic_aura_source_key(aura);
+    let aura_active = if has_draconic_aura_ledger_state(&draft.encounter_ledger, &self_actor) {
+        is_draconic_aura_active_in_ledger(&draft.encounter_ledger, &self_actor, aura)
+    } else {
+        draft.class_play.draconic.draconic_aura == Some(aura)
+    };
+    if !aura_active {
+        return 0;
+    }
+
+    let Some(origin) = draft.class_play.scene.actors.get("self") else {
+        return 0;
+    };
+    let Some(recipient) = draft.class_play.scene.actors.get(target) else {
+        return 0;
+    };
+    if recipient.dead {
+        return 0;
+    }
+
+    if target != "self" {
+        let consent_key = AuraConsentKey::new(ActorId::new(target), source_key.clone());
+        if draft.encounter_ledger.aura_consents.get(&consent_key) == Some(&AuraConsent::Decline) {
+            return 0;
+        }
+        let radius = draft
+            .encounter_ledger
+            .active_auras
+            .get(&source_key)
+            .map_or(DRACONIC_AURA_RADIUS_FEET, |entry| entry.radius_feet);
+        if !recipient.allied
+            || crate::targeting::distance(origin, recipient) > radius
+            || !matches!(recipient.path, TargetPath::Clear | TargetPath::Obscured)
+            || crate::monk_actions::actor_plane(&draft.class_play, "self")
+                != crate::monk_actions::actor_plane(&draft.class_play, target)
+        {
+            return 0;
+        }
+    }
+
+    profile.bonus
+}
+
+/// Activate `aura` directly inside `draft.encounter_ledger` using [`derive_draconic_aura_profile`].
+pub fn activate_draconic_aura_for_draft(
+    pack: &CompiledRulePack,
+    draft: &CharacterDraft,
+    aura: DraconicAura,
+    evict_ids: &[String],
+) -> EngineResult<DraconicAuraLedgerOutcome> {
+    let profile = derive_draconic_aura_profile(pack, draft);
+    if !profile.conscious {
+        return Err(EngineError::rule_failure(
+            "A conscious Dragon Shaman is required",
+        ));
+    }
+    if profile.dragon_shaman_level == 0
+        || !draft.draconic_auras.contains(&aura)
+        || !profile.compatible_totem
+    {
+        return Err(EngineError::rule_failure(
+            "Acquire this Draconic Aura and select an alignment-compatible totem",
+        ));
+    }
+    activate_draconic_aura_in_ledger(
+        &draft.encounter_ledger,
+        &ActorId::new("self"),
+        aura,
+        profile.bonus,
+        profile.cap,
+        evict_ids,
+    )
 }
 
 /// List all currently active [`DraconicAura`]s for `actor` in `ledger`.
@@ -382,17 +549,11 @@ pub fn sync_draconic_aura_to_ledger(
     ledger: &mut EncounterLedger,
 ) -> EngineResult<DraconicAuraLedgerSync> {
     let actor = ActorId::new("self");
-    let ds_level = draft.level_in_class("Dragon Shaman");
-    let has_double_feat = draft
-        .abilities
-        .iter()
-        .any(|(_, key)| key.trim().eq_ignore_ascii_case("Double Draconic Aura"));
-    let cap = draconic_aura_concurrency_cap(ds_level, draft.total_level(), has_double_feat);
-    let bonus = draconic_aura_bonus_for_level(ds_level);
+    let profile = derive_draconic_aura_profile(pack, draft);
     let group = ConcurrencyGroupId::new(DRACONIC_AURA_GROUP);
 
-    if cap > 0 {
-        ledger.set_concurrency_cap(actor.clone(), group.clone(), cap);
+    if profile.cap > 0 {
+        ledger.set_concurrency_cap(actor.clone(), group.clone(), profile.cap);
     }
 
     let previous_clocks: Vec<String> = ledger
@@ -402,24 +563,20 @@ pub fn sync_draconic_aura_to_ledger(
         .collect();
     for cid in previous_clocks {
         ledger.cease_clock(&actor, &cid).map_err(map_ledger_error)?;
-        if let Some(prev_aura) = draconic_aura_from_clock_id(&cid) {
-            if let Some(entry) = ledger
-                .active_auras
-                .get_mut(&draconic_aura_source_key(prev_aura))
-            {
-                entry.active = false;
-            }
-        }
+        deactivate_aura_clock_entry(ledger, &cid);
     }
 
-    let eligible = cap > 0
-        && crate::dragon_aura::conscious_source(&draft.class_play)
-        && crate::dragon_aura::compatible_totem(pack, draft);
-    if eligible {
+    if profile.can_project() {
         if let Some(active_aura) = draft.class_play.draconic.draconic_aura {
             if draft.draconic_auras.contains(&active_aura) {
-                let res =
-                    activate_draconic_aura_in_ledger(ledger, &actor, active_aura, bonus, cap, &[])?;
+                let res = activate_draconic_aura_in_ledger(
+                    ledger,
+                    &actor,
+                    active_aura,
+                    profile.bonus,
+                    profile.cap,
+                    &[],
+                )?;
                 *ledger = res.ledger;
             }
         }
@@ -427,23 +584,21 @@ pub fn sync_draconic_aura_to_ledger(
 
     let active_auras = collect_active_draconic_auras(ledger, &actor);
     Ok(DraconicAuraLedgerSync {
-        cap,
-        bonus,
+        cap: profile.cap,
+        bonus: profile.bonus,
         active_auras,
     })
 }
 
-fn map_ledger_error(err: LedgerError) -> EngineError {
-    match err {
-        LedgerError::Overflow(msg) => EngineError::overflow(msg),
-        LedgerError::InvalidEvictionTarget { .. } => EngineError::invalid_input(err.to_string()),
-        LedgerError::InsufficientPool { .. }
-        | LedgerError::ConcurrencyEvictionRequired { .. }
-        | LedgerError::LockedOut { .. }
-        | LedgerError::DailyChoiceLocked { .. }
-        | LedgerError::ConsentOverrideDisallowed { .. }
-        | LedgerError::MarkNotFound { .. }
-        | LedgerError::MarkTargetCapExceeded { .. } => EngineError::rule_failure(err.to_string()),
+fn deactivate_aura_entry(ledger: &mut EncounterLedger, aura: DraconicAura) {
+    if let Some(entry) = ledger.active_auras.get_mut(&draconic_aura_source_key(aura)) {
+        entry.active = false;
+    }
+}
+
+fn deactivate_aura_clock_entry(ledger: &mut EncounterLedger, clock_id: &str) {
+    if let Some(aura) = draconic_aura_from_clock_id(clock_id) {
+        deactivate_aura_entry(ledger, aura);
     }
 }
 
@@ -735,5 +890,191 @@ mod tests {
             Err(err) => panic!("unconscious sync failed: {err}"),
         };
         assert!(unconscious_sync.active_auras.is_empty());
+    }
+
+    #[test]
+    fn unified_draconic_aura_evaluator_honors_double_aura_range_consent_and_typed_errors() {
+        use crate::Engine;
+        use pcgen_core::{
+            advancement::AdvancementFrame,
+            class_play::{SceneActor, TargetBody, TargetPath},
+            identity::EntityId,
+            magic::{BreathRule, ClassChoiceOption, ClassChoiceRule, ClassMagic, Energy},
+            rules::{CompiledEntity, EntityMetadata},
+            vocab::EntityCategory,
+        };
+
+        let mut pack = CompiledRulePack::default();
+        pack.entities.push(CompiledEntity {
+            id: EntityId::new("dnd35", "test", "class", "Dragon Shaman"),
+            category: EntityCategory::Class,
+            name: "Dragon Shaman".to_string(),
+            type_tags: Vec::new(),
+            effects: Vec::new(),
+            requirements: Vec::new(),
+            legacy_tags: Vec::new(),
+            unsupported_tags: Vec::new(),
+            source: "test".to_string(),
+            ability_category: None,
+            temporary_value: None,
+            facts: BTreeMap::new(),
+            traits: Default::default(),
+            metadata: EntityMetadata {
+                class_magic: Some(ClassMagic {
+                    choices: vec![ClassChoiceRule {
+                        key: "Dragon Shaman.Totem".to_string(),
+                        label: "Totem Dragon".to_string(),
+                        at_level: 1,
+                        options: vec![ClassChoiceOption {
+                            value: "Gold".to_string(),
+                            alignments: vec!["LG".to_string()],
+                            class_skills: vec!["Heal".to_string()],
+                            breath: Some(BreathRule {
+                                energy: Energy::Fire,
+                                cone: true,
+                            }),
+                        }],
+                    }],
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        });
+        let engine = Engine::new(pack);
+
+        let make_actor = |x: i32, allied: bool| SceneActor {
+            body: TargetBody::Living,
+            creature_type: "Humanoid".to_string(),
+            dead: false,
+            allied,
+            willing: allied,
+            unconscious: false,
+            x,
+            y: 0,
+            space: 1,
+            touch_reach_feet: 5,
+            path: TargetPath::Clear,
+        };
+
+        let mut draft = CharacterDraft {
+            alignment: "LG".to_string(),
+            ..Default::default()
+        };
+        for lvl in 1..=12 {
+            draft
+                .advancement
+                .push(AdvancementFrame::single(lvl, "Dragon Shaman", lvl, 10, 0));
+        }
+        draft
+            .choices
+            .insert("Dragon Shaman.Totem".to_string(), "Gold".to_string());
+        draft
+            .abilities
+            .push(("FEAT".to_string(), "Double Draconic Aura".to_string()));
+        draft.draconic_auras.insert(DraconicAura::Power);
+        draft.draconic_auras.insert(DraconicAura::Vigor);
+        draft.class_play.draconic.draconic_aura = Some(DraconicAura::Power);
+        draft
+            .class_play
+            .scene
+            .actors
+            .insert("self".to_string(), make_actor(0, true));
+        draft
+            .class_play
+            .scene
+            .actors
+            .insert("ally_near".to_string(), make_actor(4, true));
+        draft
+            .class_play
+            .scene
+            .actors
+            .insert("ally_far".to_string(), make_actor(8, true));
+
+        // Sync Power + activate Vigor concurrently (cap = 2).
+        let (synced, _) = match engine.sync_draconic_aura_encounter_ledger(&draft) {
+            Ok(v) => v,
+            Err(err) => panic!("sync failed: {err}"),
+        };
+        draft.encounter_ledger = synced;
+        let dual = match engine.activate_draconic_aura_ledger(&draft, DraconicAura::Vigor, &[]) {
+            Ok(v) => v,
+            Err(err) => panic!("activate Vigor failed: {err}"),
+        };
+        draft.encounter_ledger = dual.ledger;
+
+        // Unified Engine::draconic_aura_bonus evaluates BOTH concurrent auras (+3 each) from EncounterLedger!
+        assert_eq!(
+            engine.draconic_aura_bonus(&draft, "ally_near", DraconicAura::Power),
+            3
+        );
+        assert_eq!(
+            engine.draconic_aura_bonus(&draft, "ally_near", DraconicAura::Vigor),
+            3
+        );
+        // Out-of-range (> 30 ft) ally gets 0.
+        assert_eq!(
+            engine.draconic_aura_bonus(&draft, "ally_far", DraconicAura::Power),
+            0
+        );
+
+        // Recording AuraConsent::Decline for Power drops ally_near's Power bonus to 0 while keeping Vigor at +3.
+        assert!(set_draconic_aura_consent(
+            &mut draft.encounter_ledger,
+            ActorId::new("ally_near"),
+            DraconicAura::Power,
+            AuraConsent::Decline,
+        )
+        .is_ok());
+        assert_eq!(
+            engine.draconic_aura_bonus(&draft, "ally_near", DraconicAura::Power),
+            0
+        );
+        assert_eq!(
+            engine.draconic_aura_bonus(&draft, "ally_near", DraconicAura::Vigor),
+            3
+        );
+        // UseOwnRageStats is rejected for Draconic Auras.
+        assert!(matches!(
+            set_draconic_aura_consent(
+                &mut draft.encounter_ledger,
+                ActorId::new("ally_near"),
+                DraconicAura::Vigor,
+                AuraConsent::UseOwnRageStats,
+            ),
+            Err(EngineError::RuleFailure(_))
+        ));
+
+        // Dismissing Vigor via Engine::dismiss_draconic_aura_ledger drops Vigor to 0 while Power remains active for self.
+        draft.encounter_ledger =
+            match engine.dismiss_draconic_aura_ledger(&draft, DraconicAura::Vigor) {
+                Ok(l) => l,
+                Err(err) => panic!("dismiss Vigor failed: {err}"),
+            };
+        assert_eq!(
+            engine.draconic_aura_bonus(&draft, "self", DraconicAura::Vigor),
+            0
+        );
+        assert_eq!(
+            engine.draconic_aura_bonus(&draft, "self", DraconicAura::Power),
+            3
+        );
+
+        // Newly migrated *_checked cores return typed EngineError variants across draconic/.
+        assert!(matches!(
+            engine.dismiss_draconic_aura(&draft),
+            Err(EngineError::RuleFailure(_))
+        ));
+        assert!(matches!(
+            engine.record_draconic_adaptation_suppression_source(&draft, "missing", "amf", true),
+            Err(EngineError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            engine.record_ventriloquism_suppression(&draft, "none", " ", true),
+            Err(EngineError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            engine.end_dragon_totem_ritual(&draft, "cancelled"),
+            Err(EngineError::RuleFailure(_))
+        ));
     }
 }

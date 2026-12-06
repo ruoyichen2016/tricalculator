@@ -28,7 +28,7 @@ const GREATNESS_LISTENER_FILTER: ListenerFilter = ListenerFilter {
 };
 
 impl Engine {
-    pub fn stop_hearing_greatness_checked(
+    pub fn stop_hearing_greatness(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -51,16 +51,7 @@ impl Engine {
         )
     }
 
-    pub fn stop_hearing_greatness(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-    ) -> Result<PlayResult, String> {
-        self.stop_hearing_greatness_checked(d, target)
-            .map_err(Into::into)
-    }
-
-    pub fn record_included_competence_checked(
+    pub fn record_included_competence(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -93,19 +84,8 @@ impl Engine {
         )
     }
 
-    pub fn record_included_competence(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        attack: i32,
-        fortitude: i32,
-    ) -> Result<PlayResult, String> {
-        self.record_included_competence_checked(d, target, attack, fortitude)
-            .map_err(Into::into)
-    }
-
     /// Each willing, hearing target supplies its two bonus d10 results.
-    pub fn start_inspire_greatness_checked(
+    pub fn start_inspire_greatness(
         &self,
         d: &CharacterDraft,
         targets: &BTreeMap<String, [u32; 2]>,
@@ -188,17 +168,7 @@ impl Engine {
         finish_checked(state, !started.deafness_spoiled, facts)
     }
 
-    pub fn start_inspire_greatness(
-        &self,
-        d: &CharacterDraft,
-        targets: &BTreeMap<String, [u32; 2]>,
-        deaf_roll: Option<u32>,
-    ) -> Result<PlayResult, String> {
-        self.start_inspire_greatness_checked(d, targets, deaf_roll)
-            .map_err(Into::into)
-    }
-
-    pub fn stop_inspire_greatness_checked(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+    pub fn stop_inspire_greatness(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
         stop_performance_checked(
@@ -214,10 +184,6 @@ impl Engine {
                 "Inspire Greatness stopped; benefits linger for each performance's recorded duration.".into(),
             ],
         )
-    }
-
-    pub fn stop_inspire_greatness(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        self.stop_inspire_greatness_checked(d).map_err(Into::into)
     }
 }
 
@@ -267,7 +233,7 @@ pub(crate) fn fortitude_delta(state: &ClassPlay, target: &str) -> i32 {
 impl Engine {
     /// Bonus Hit Dice apply to HD-dependent effects, never to class levels,
     /// skill points, base attack progression, or level advancement.
-    pub fn inspired_hit_dice_checked(
+    pub fn inspired_hit_dice(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -275,16 +241,6 @@ impl Engine {
     ) -> EngineResult<u32> {
         base.checked_add(if active(&d.class_play, target) { 2 } else { 0 })
             .ok_overflow("Hit Dice overflow")
-    }
-
-    pub fn inspired_hit_dice(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        base: u32,
-    ) -> Result<u32, String> {
-        self.inspired_hit_dice_checked(d, target, base)
-            .map_err(Into::into)
     }
 }
 

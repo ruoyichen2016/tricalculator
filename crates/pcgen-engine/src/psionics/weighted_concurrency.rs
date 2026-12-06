@@ -1,27 +1,33 @@
 //! Weighted `ConcurrencySlot` multi-active groups (`cap = 1 -> 2 -> 3` with explicit
-//! `ParamSpec::EvictFromGroup` when `cap >= 2`) for Inquisitor Judgments and Psionic
-//! Mantles / Divine Mind Psychic Auras bridged onto [`EncounterLedger`].
+//! `ParamSpec::EvictFromGroup` when `cap >= 2`) for Inquisitor Judgments, plus public
+//! re-exports of the unified [`EncounterLedger`]-backed Psionic Mantle / Divine Mind
+//! Psychic Aura core in [`super::aura_engine`].
 
+pub use super::aura_engine::{
+    activate_divine_mind_aura_in_ledger, build_divine_mind_aura_spec,
+    cease_all_divine_mind_auras_in_ledger, collect_active_divine_mind_auras,
+    divine_mind_aura_clock_id, divine_mind_aura_from_slug, divine_mind_aura_slug,
+    divine_mind_aura_source_key, evaluate_divine_mind_aura_cards, is_ledger_aura_active_for,
+    set_divine_mind_aura_suppression_in_ledger, sync_psionics_to_ledger,
+    DivineMindAuraLedgerOutcome, PsionicLedgerSyncSummary, DIVINE_MIND_AURA_GROUP,
+    PSIONIC_FOCUS_CLOCK_ID, PSIONIC_MANTLE_GROUP, PSIONIC_RESERVE_POOL,
+};
+use super::aura_engine::{
+    evaluate_concurrency_cards, group_clock_ids, invoke_concurrency_vm, map_ledger_error,
+};
 use crate::{
-    divine_mind::aura_engine::AuraContext,
-    mechanism_vm::{
-        evaluate_mechanism_card, InvocationParams, MechanismCard, MechanismEvalContext,
-        MechanismVm, VmEvent, VmInvokeRequest, VmStep,
-    },
-    CharacterDraft, Engine, EngineError, EngineResult,
+    mechanism_vm::{MechanismCard, VmEvent},
+    EngineError, EngineResult,
 };
 use pcgen_core::{
-    coords::AuraSourceKey,
-    encounter_ledger::{ClockInstanceKey, EncounterLedger, LedgerError, StartClockRequest},
-    magic::DivineMindAura,
+    encounter_ledger::{ClockInstanceKey, EncounterLedger},
     mechanisms::{
-        ActionEconomyCost, ActorId, AuraProjectionSpec, ChannelDelta, ClockSpec,
-        ConcurrencyGroupId, ConcurrencySlot, HookTag, MechanismAtom, MechanismId, MechanismSpec,
-        ParamSpec, PoolId, PoolKind, PoolResetCadence, PoolSpec, ReplacePolicy,
+        ActionEconomyCost, ActorId, ChannelDelta, ClockSpec, ConcurrencyGroupId, ConcurrencySlot,
+        HookTag, MechanismAtom, MechanismSpec, ParamSpec, PoolId, PoolKind, PoolResetCadence,
+        PoolSpec, ReplacePolicy,
     },
 };
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
 
 /// Canonical concurrency group for Inquisitor Judgments (`cap = 1 -> 2 -> 3`).
 pub const INQUISITOR_JUDGMENT_GROUP: &str = "inquisitor_judgment";
@@ -29,12 +35,6 @@ pub const INQUISITOR_JUDGMENT_GROUP: &str = "inquisitor_judgment";
 pub const INQUISITOR_JUDGMENT_POOL: &str = "inquisitor_judgment_uses";
 /// Open invoke hook emitted whenever an Inquisitor Judgment activates.
 pub const INQUISITOR_JUDGMENT_HOOK: &str = "inquisitor_judgment";
-/// Canonical concurrency group for Divine Mind Psychic Auras (`cap = 1 -> 2 -> 3`).
-pub const DIVINE_MIND_AURA_GROUP: &str = "divine_mind_psychic_aura";
-/// Canonical concurrency group for Psionic Mantle stance/focus slots.
-pub const PSIONIC_MANTLE_GROUP: &str = "psionic_mantle_stance";
-/// Clock ID tracking active psionic focus inside `EncounterLedger`.
-pub const PSIONIC_FOCUS_CLOCK_ID: &str = "psionic_focus";
 
 /// Canonical PF1 Inquisitor Judgment varieties occupying `"inquisitor_judgment"`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -322,30 +322,7 @@ pub fn activate_inquisitor_judgment(
     let consumes_daily_use = staged.group_occupancy(actor, &group) == 0;
     let spec = build_judgment_spec(kind, inquisitor_level, weight, consumes_daily_use);
 
-    let step = MechanismVm::start(
-        &staged,
-        VmInvokeRequest {
-            actor: actor.clone(),
-            spec,
-            open_riders: Vec::new(),
-            owned_features: BTreeSet::new(),
-            flex_catalog: Vec::new(),
-            params: InvocationParams {
-                evict_ids: evict_ids.to_vec(),
-                ..InvocationParams::default()
-            },
-        },
-    )?;
-
-    let outcome = match step {
-        VmStep::Complete(done) => *done,
-        VmStep::AwaitRoll { request, .. } => {
-            return Err(EngineError::rule_failure(format!(
-                "Unexpected roll pause '{}' during Judgment activation",
-                request.request_id
-            )));
-        }
-    };
+    let outcome = invoke_concurrency_vm(&staged, actor, spec, evict_ids, "Judgment activation")?;
 
     let daily_use_spent = outcome
         .events
@@ -376,13 +353,7 @@ pub fn end_all_inquisitor_judgments(
     actor: &ActorId,
 ) -> EngineResult<EncounterLedger> {
     let mut updated = ledger.clone();
-    let group = ConcurrencyGroupId::new(INQUISITOR_JUDGMENT_GROUP);
-    let clock_ids: Vec<String> = updated
-        .group_occupants(actor, &group)
-        .into_iter()
-        .filter_map(|occ| occ.occupant_id.strip_prefix("clock:").map(str::to_string))
-        .collect();
-    for clock_id in clock_ids {
+    for clock_id in group_clock_ids(&updated, actor, INQUISITOR_JUDGMENT_GROUP) {
         updated
             .cease_clock(actor, &clock_id)
             .map_err(map_ledger_error)?;
@@ -395,11 +366,8 @@ pub fn collect_active_judgments(
     ledger: &EncounterLedger,
     actor: &ActorId,
 ) -> Vec<InquisitorJudgmentKind> {
-    let group = ConcurrencyGroupId::new(INQUISITOR_JUDGMENT_GROUP);
-    ledger
-        .group_occupants(actor, &group)
+    group_clock_ids(ledger, actor, INQUISITOR_JUDGMENT_GROUP)
         .into_iter()
-        .filter_map(|occ| occ.occupant_id.strip_prefix("clock:").map(str::to_string))
         .filter_map(|cid| InquisitorJudgmentKind::from_clock_id(&cid))
         .collect()
 }
@@ -417,399 +385,20 @@ pub fn evaluate_judgment_cards(
         .iter()
         .map(|&kind| build_judgment_spec(kind, inquisitor_level, 1, consumes_daily_use))
         .collect();
-    let known_actors = vec![actor.clone()];
-    let owned = BTreeSet::new();
-    let catalogs = BTreeMap::new();
-    let ctx = MechanismEvalContext {
-        actor,
-        mechanisms: &specs,
-        ledger,
-        known_actors: &known_actors,
-        owned_features: &owned,
-        flex_catalogs: &catalogs,
-    };
-    specs
-        .iter()
-        .map(|spec| evaluate_mechanism_card(&ctx, spec))
-        .collect()
-}
-
-/// Stable slug for each [`DivineMindAura`] variant used in `EncounterLedger` IDs.
-pub const fn divine_mind_aura_slug(aura: DivineMindAura) -> &'static str {
-    match aura {
-        DivineMindAura::Attack => "attack",
-        DivineMindAura::Defense => "defense",
-        DivineMindAura::Perception => "perception",
-        DivineMindAura::Conflict => "conflict",
-        DivineMindAura::Time => "time",
-        DivineMindAura::Good => "good",
-        DivineMindAura::Evil => "evil",
-        DivineMindAura::Magic => "magic",
-        DivineMindAura::Law => "law",
-        DivineMindAura::Chaos => "chaos",
-        DivineMindAura::Guardian => "guardian",
-        DivineMindAura::Knowledge => "knowledge",
-        DivineMindAura::Deception => "deception",
-        DivineMindAura::PainAndSuffering => "pain_and_suffering",
-        DivineMindAura::PhysicalPower => "physical_power",
-        DivineMindAura::Freedom => "freedom",
-        DivineMindAura::Life => "life",
-        DivineMindAura::MentalPower => "mental_power",
-        DivineMindAura::Communication => "communication",
-        DivineMindAura::Death => "death",
-        DivineMindAura::ThePlanes => "the_planes",
-        DivineMindAura::Justice => "justice",
-        DivineMindAura::Energy => "energy",
-        DivineMindAura::Creation => "creation",
-        DivineMindAura::NaturalWorld => "natural_world",
-        DivineMindAura::Repose => "repose",
-        DivineMindAura::Force => "force",
-        DivineMindAura::Elements => "elements",
-        DivineMindAura::LightAndDarkness => "light_and_darkness",
-        DivineMindAura::CorruptionAndMadness => "corruption_and_madness",
-        DivineMindAura::Destruction => "destruction",
-        DivineMindAura::Fate => "fate",
-        DivineMindAura::Consumption => "consumption",
-    }
-}
-
-/// Stable `clock_id` for a Divine Mind Psychic Aura inside `EncounterLedger`.
-pub fn divine_mind_aura_clock_id(aura: DivineMindAura) -> String {
-    format!("divine_mind_aura_{}", divine_mind_aura_slug(aura))
-}
-
-/// Stable [`AuraSourceKey`] for a Divine Mind Psychic Aura inside `EncounterLedger`.
-pub fn divine_mind_aura_source_key(aura: DivineMindAura) -> AuraSourceKey {
-    AuraSourceKey::new(format!("divine_mind:{}", divine_mind_aura_slug(aura)))
-}
-
-/// Compile a declarative [`MechanismSpec`] for a Divine Mind Psychic Aura bridged onto
-/// `ConcurrencySlot { group: "divine_mind_psychic_aura", weight: 1 }` (`cap = 1 -> 2 -> 3`).
-pub fn build_divine_mind_aura_spec(
-    aura: DivineMindAura,
-    divine_mind_level: u32,
-    action_cost: ActionEconomyCost,
-) -> MechanismSpec {
-    let cap = AuraContext::capacity_for_level(divine_mind_level) as u32;
-    let radius = AuraContext::radius_for_level(divine_mind_level);
-    let slug = divine_mind_aura_slug(aura);
-    let clock_id = divine_mind_aura_clock_id(aura);
-    let hostile = aura == DivineMindAura::CorruptionAndMadness;
-    let basic_bonus = 1 + (divine_mind_level.min(20) / 5) as i32;
-
-    let granted_deltas = match aura {
-        DivineMindAura::Attack => vec![
-            ChannelDelta::new("combat.attack", "morale", basic_bonus),
-            ChannelDelta::new("combat.damage", "morale", basic_bonus),
-        ],
-        DivineMindAura::Defense => vec![ChannelDelta::new("ac.total", "morale", basic_bonus)],
-        DivineMindAura::Perception => vec![
-            ChannelDelta::new("initiative", "morale", basic_bonus),
-            ChannelDelta::new("skill.perception", "morale", basic_bonus),
-        ],
-        DivineMindAura::Time => vec![
-            ChannelDelta::new("initiative", "untyped", 1),
-            ChannelDelta::new("save.reflex", "untyped", 1),
-        ],
-        _ => Vec::new(),
-    };
-
-    let mut spec = MechanismSpec::new(
-        format!("divine_mind:{slug}"),
-        format!("Psychic Aura: {aura:?}"),
-        action_cost,
-    );
-    spec.description =
-        format!("Divine Mind Psychic Aura ({aura:?}, radius {radius} ft, concurrency cap {cap})");
-    if cap >= 2 {
-        spec.params.push(ParamSpec::EvictFromGroup {
-            name: "evict_occupants".to_string(),
-            label: format!("Evict active Psychic Aura (cap {cap})"),
-            group: ConcurrencyGroupId::new(DIVINE_MIND_AURA_GROUP),
-            required_weight: 1,
-        });
-    }
-    spec.atoms.push(MechanismAtom::Clock(ClockSpec {
-        clock_id: clock_id.clone(),
-        display_name: format!("Psychic Aura: {aura:?}"),
-        max_duration_rounds: None,
-        upkeep_pool: None,
-        upkeep_cost_per_round: 0,
-        linger_rounds: 0,
-        concurrency: Some(ConcurrencySlot::new(
-            DIVINE_MIND_AURA_GROUP,
-            1,
-            ReplacePolicy::NormalCease,
-        )),
-        on_cease_conditions: Vec::new(),
-    }));
-    spec.atoms
-        .push(MechanismAtom::AuraProjection(AuraProjectionSpec {
-            source_key: divine_mind_aura_source_key(aura),
-            radius_feet: radius,
-            affects_self: !hostile,
-            affects_allies: !hostile,
-            affects_enemies: hostile,
-            requires_consent: false,
-            own_rage_override_allowed: false,
-            shared_clock_id: Some(clock_id),
-            granted_deltas,
-            shared_rider_clocks: Vec::new(),
-        }));
-    spec
-}
-
-/// Outcome of activating a Divine Mind Psychic Aura inside [`EncounterLedger`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct DivineMindAuraLedgerOutcome {
-    pub ledger: EncounterLedger,
-    pub clock_id: String,
-    pub evicted_occupants: Vec<String>,
-    pub occupied_weight: u32,
-    pub capacity: u32,
-}
-
-/// Activate a Divine Mind Psychic Aura through [`MechanismVm::start`], enforcing `cap = 1 -> 2 -> 3`
-/// (`1` L1–9, `2` L10–19, `3` L20+) and deactivating evicted auras in Table 6 (`active_auras`).
-pub fn activate_divine_mind_aura_in_ledger(
-    ledger: &EncounterLedger,
-    actor: &ActorId,
-    aura: DivineMindAura,
-    divine_mind_level: u32,
-    action_cost: ActionEconomyCost,
-    evict_ids: &[String],
-) -> EngineResult<DivineMindAuraLedgerOutcome> {
-    if divine_mind_level == 0 {
-        return Err(EngineError::rule_failure(
-            "Divine Mind Psychic Aura requires at least 1 Divine Mind level",
-        ));
-    }
-    let clock_id = divine_mind_aura_clock_id(aura);
-    let existing_key = ClockInstanceKey::new(actor.clone(), clock_id.clone());
-    if ledger
-        .sustained_clocks
-        .get(&existing_key)
-        .is_some_and(|state| state.active)
-    {
-        return Err(EngineError::rule_failure(format!(
-            "Psychic Aura {aura:?} is already active"
-        )));
-    }
-
-    let cap = AuraContext::capacity_for_level(divine_mind_level) as u32;
-    let group = ConcurrencyGroupId::new(DIVINE_MIND_AURA_GROUP);
-    let mut staged = ledger.clone();
-    staged.set_concurrency_cap(actor.clone(), group.clone(), cap);
-    let spec = build_divine_mind_aura_spec(aura, divine_mind_level, action_cost);
-
-    let step = MechanismVm::start(
-        &staged,
-        VmInvokeRequest {
-            actor: actor.clone(),
-            spec,
-            open_riders: Vec::new(),
-            owned_features: BTreeSet::new(),
-            flex_catalog: Vec::new(),
-            params: InvocationParams {
-                evict_ids: evict_ids.to_vec(),
-                ..InvocationParams::default()
-            },
-        },
-    )?;
-
-    let mut outcome = match step {
-        VmStep::Complete(done) => *done,
-        VmStep::AwaitRoll { request, .. } => {
-            return Err(EngineError::rule_failure(format!(
-                "Unexpected roll pause '{}' activating Psychic Aura",
-                request.request_id
-            )));
-        }
-    };
-
-    for evicted in &outcome.evicted_occupants {
-        if let Some(evicted_clock) = evicted.strip_prefix("clock:") {
-            if let Some(slug) = evicted_clock.strip_prefix("divine_mind_aura_") {
-                let source_key = AuraSourceKey::new(format!("divine_mind:{slug}"));
-                if let Some(active_aura) = outcome.ledger.active_auras.get_mut(&source_key) {
-                    active_aura.active = false;
-                }
-            }
-        }
-    }
-
-    let occupied_weight = outcome.ledger.group_occupancy(actor, &group);
-    Ok(DivineMindAuraLedgerOutcome {
-        ledger: outcome.ledger,
-        clock_id,
-        evicted_occupants: outcome.evicted_occupants,
-        occupied_weight,
-        capacity: cap,
-    })
-}
-
-/// Summary produced when bridging `CharacterDraft`'s legacy psionic mantle & aura state onto
-/// `EncounterLedger` concurrency groups.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PsionicLedgerSyncSummary {
-    pub divine_mind_cap: u32,
-    pub active_divine_mind_auras: Vec<DivineMindAura>,
-    pub mantle_stance_cap: u32,
-    pub acquired_mantles: Vec<String>,
-    pub psionic_focus_active: bool,
-}
-
-/// Bridge `draft`'s Psionic Mantles, Divine Mind Psychic Auras, and Psionic Focus onto
-/// `ledger`'s concurrency groups (`"divine_mind_psychic_aura"` and `"psionic_mantle_stance"`).
-pub fn sync_psionics_to_ledger(
-    draft: &CharacterDraft,
-    ledger: &mut EncounterLedger,
-) -> EngineResult<PsionicLedgerSyncSummary> {
-    let actor = ActorId::new("self");
-    let dm_level = draft.level_in_class("Divine Mind");
-    let dm_cap = if dm_level > 0 {
-        AuraContext::capacity_for_level(dm_level) as u32
-    } else {
-        0
-    };
-
-    // 1) Bridge Divine Mind Psychic Auras (cap = 1 -> 2 -> 3)
-    let dm_group = ConcurrencyGroupId::new(DIVINE_MIND_AURA_GROUP);
-    if dm_cap > 0 {
-        ledger.set_concurrency_cap(actor.clone(), dm_group.clone(), dm_cap);
-    }
-    let old_dm_clocks: Vec<String> = ledger
-        .group_occupants(&actor, &dm_group)
-        .into_iter()
-        .filter_map(|occ| occ.occupant_id.strip_prefix("clock:").map(str::to_string))
-        .collect();
-    for cid in old_dm_clocks {
-        ledger.cease_clock(&actor, &cid).map_err(map_ledger_error)?;
-        if let Some(slug) = cid.strip_prefix("divine_mind_aura_") {
-            let source_key = AuraSourceKey::new(format!("divine_mind:{slug}"));
-            if let Some(active_aura) = ledger.active_auras.get_mut(&source_key) {
-                active_aura.active = false;
-            }
-        }
-    }
-
-    let suppressed = draft
-        .class_play
-        .psionics
-        .divine_mind_aura_suppression
-        .is_some();
-    let mut synced_auras = Vec::new();
-    if dm_cap > 0 && !suppressed {
-        if let Some(state) = &draft.class_play.psionics.divine_mind_auras {
-            let action = if dm_level >= 18 {
-                ActionEconomyCost::Swift
-            } else if dm_level >= 14 {
-                ActionEconomyCost::Move
-            } else {
-                ActionEconomyCost::Standard
-            };
-            for &aura in &state.active {
-                let res = activate_divine_mind_aura_in_ledger(
-                    ledger,
-                    &actor,
-                    aura,
-                    dm_level,
-                    action,
-                    &[],
-                )?;
-                *ledger = res.ledger;
-                synced_auras.push(aura);
-            }
-        }
-    }
-
-    // 2) Bridge Psionic Mantles (Ardent + Divine Mind) and Psionic Focus clock
-    let mut mantles = BTreeSet::new();
-    for rec in draft.ardent_mantles.values() {
-        mantles.insert(rec.mantle.clone());
-    }
-    for rec in draft.divine_mind_mantles.values() {
-        mantles.insert(rec.mantle.clone());
-    }
-    let mantle_cap = if draft.level_in_class("Ardent") > 0 {
-        2
-    } else if !mantles.is_empty() {
-        1
-    } else {
-        0
-    };
-    let mantle_group = ConcurrencyGroupId::new(PSIONIC_MANTLE_GROUP);
-    if mantle_cap > 0 {
-        ledger.set_concurrency_cap(actor.clone(), mantle_group, mantle_cap);
-    }
-
-    let psionic_focus_active = crate::psionic_focus::focused(&draft.class_play);
-    if psionic_focus_active {
-        ledger
-            .start_clock(StartClockRequest {
-                actor: actor.clone(),
-                clock_id: PSIONIC_FOCUS_CLOCK_ID.to_string(),
-                mechanism_id: MechanismId::new("psionics:focus"),
-                display_name: "Psionic Focus".to_string(),
-                concurrency: None,
-                max_duration_rounds: None,
-                linger_rounds: 0,
-                on_cease_conditions: Vec::new(),
-                evict_ids: Vec::new(),
-            })
-            .map_err(map_ledger_error)?;
-    } else {
-        ledger
-            .cease_clock(&actor, PSIONIC_FOCUS_CLOCK_ID)
-            .map_err(map_ledger_error)?;
-    }
-
-    Ok(PsionicLedgerSyncSummary {
-        divine_mind_cap: dm_cap,
-        active_divine_mind_auras: synced_auras,
-        mantle_stance_cap: mantle_cap,
-        acquired_mantles: mantles.into_iter().collect(),
-        psionic_focus_active,
-    })
-}
-
-fn map_ledger_error(err: LedgerError) -> EngineError {
-    match err {
-        LedgerError::Overflow(msg) => EngineError::overflow(msg),
-        LedgerError::InvalidEvictionTarget { .. } => EngineError::invalid_input(err.to_string()),
-        LedgerError::InsufficientPool { .. }
-        | LedgerError::ConcurrencyEvictionRequired { .. }
-        | LedgerError::LockedOut { .. }
-        | LedgerError::DailyChoiceLocked { .. }
-        | LedgerError::ConsentOverrideDisallowed { .. }
-        | LedgerError::MarkNotFound { .. }
-        | LedgerError::MarkTargetCapExceeded { .. } => EngineError::rule_failure(err.to_string()),
-    }
-}
-
-impl Engine {
-    /// Bridge `draft`'s Psionic Mantles, Divine Mind Psychic Auras, and Psionic Focus into
-    /// a cloned [`EncounterLedger`].
-    pub fn sync_psionics_encounter_ledger(
-        &self,
-        draft: &CharacterDraft,
-    ) -> EngineResult<(EncounterLedger, PsionicLedgerSyncSummary)> {
-        let mut ledger = draft.encounter_ledger.clone();
-        let summary = sync_psionics_to_ledger(draft, &mut ledger)?;
-        Ok((ledger, summary))
-    }
+    evaluate_concurrency_cards(ledger, actor, &specs)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::mechanism_vm::{CardParamSchema, ConcurrencyResolutionMode};
+    use crate::CharacterDraft;
     use pcgen_core::{
         advancement::AdvancementFrame,
         ardent::{ArdentLearningLevel, ArdentMantle},
         character::{DivineMindMantle, DivineMindPatron},
         class_play::{SceneActor, TargetBody, TargetPath},
-        magic::{DivineMindAuraState, PsionicFocus, PsionicReserve},
+        magic::{DivineMindAura, DivineMindAuraState, PsionicFocus, PsionicReserve},
     };
 
     #[test]

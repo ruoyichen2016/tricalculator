@@ -134,7 +134,7 @@ pub(crate) fn add_energy_mantle_resistance(
 pub(crate) fn knowledge_mantle_trained(d: &CharacterDraft) -> bool {
     crate::mantle_access::acquired(d, "Knowledge") && crate::psionic_focus::focused(&d.class_play)
 }
-pub(crate) fn require_repose_focus_checked(d: &CharacterDraft) -> EngineResult<()> {
+pub(crate) fn require_repose_focus(d: &CharacterDraft) -> EngineResult<()> {
     let gate = MantleAuraEngine::gate(d);
     let msg =
         "Repose's single Concentration bonus requires the acquired mantle and actual native focus";
@@ -142,9 +142,6 @@ pub(crate) fn require_repose_focus_checked(d: &CharacterDraft) -> EngineResult<(
     gate.require_focused(msg)?;
     gate.require_action_available()?;
     gate.require_supernatural_self()
-}
-pub(crate) fn require_repose_focus(d: &CharacterDraft) -> Result<(), String> {
-    require_repose_focus_checked(d).map_err(Into::into)
 }
 pub(crate) fn force_attack_available(d: &CharacterDraft, actor: &str) -> bool {
     active(d)
@@ -304,7 +301,7 @@ pub(crate) fn critical_confirmation_bonus(
     value
 }
 /// These traits only answer DR bypass; they are not item enchantments.
-pub(crate) fn wounded_weapon_bonus_checked(
+pub(crate) fn wounded_weapon_bonus(
     d: &CharacterDraft,
     attacker: &str,
     target: &str,
@@ -322,14 +319,7 @@ pub(crate) fn wounded_weapon_bonus_checked(
     )?;
     Ok(i32::from(hp.current < hp.maximum))
 }
-pub(crate) fn wounded_weapon_bonus(
-    d: &CharacterDraft,
-    attacker: &str,
-    target: &str,
-) -> Result<i32, String> {
-    wounded_weapon_bonus_checked(d, attacker, target).map_err(Into::into)
-}
-pub(crate) fn weapon_energy_checked(
+pub(crate) fn weapon_energy(
     d: &CharacterDraft,
     attacker: &str,
 ) -> EngineResult<Option<(pcgen_core::magic::Energy, i64)>> {
@@ -346,12 +336,6 @@ pub(crate) fn weapon_energy_checked(
         .filter(|energy| is_valid_aura_energy(*energy))
         .or_missing("Select this Energy aura activation's cold, electricity or fire type before resolving weapon damage")?;
     Ok(Some((energy, i64::from(value))))
-}
-pub(crate) fn weapon_energy(
-    d: &CharacterDraft,
-    attacker: &str,
-) -> Result<Option<(pcgen_core::magic::Energy, i64)>, String> {
-    weapon_energy_checked(d, attacker).map_err(Into::into)
 }
 pub(crate) fn justice_attack_bonus(d: &CharacterDraft, attacker: &str, target: &str) -> i32 {
     if !d
@@ -370,7 +354,7 @@ pub(crate) fn justice_attack_bonus(d: &CharacterDraft, attacker: &str, target: &
     }
     basic_aura_bonus(d, attacker, pcgen_core::magic::DivineMindAura::Justice)
 }
-pub(crate) fn planar_spell_penetration_checked(
+pub(crate) fn planar_spell_penetration(
     engine: &Engine,
     d: &CharacterDraft,
     caster: &str,
@@ -387,21 +371,13 @@ pub(crate) fn planar_spell_penetration_checked(
     }
     Ok(bonus)
 }
-pub(crate) fn planar_spell_penetration(
-    engine: &Engine,
-    d: &CharacterDraft,
-    caster: &str,
-    target: &str,
-) -> Result<i32, String> {
-    planar_spell_penetration_checked(engine, d, caster, target).map_err(Into::into)
-}
 pub(crate) fn guardian_reduction(d: &CharacterDraft, recipient: &str) -> u32 {
     if recipient == "self" || !crate::psionic_focus::focused(&d.class_play) {
         return 0;
     }
     basic_aura_bonus(d, recipient, pcgen_core::magic::DivineMindAura::Guardian).max(0) as u32
 }
-pub(crate) fn alignment_save_delta_checked(
+pub(crate) fn alignment_save_delta(
     d: &CharacterDraft,
     target: &str,
     source_actor: &str,
@@ -458,14 +434,6 @@ pub(crate) fn alignment_save_delta_checked(
     )?;
     Ok((amount - baseline.included[index] as i32).max(0))
 }
-pub(crate) fn alignment_save_delta(
-    d: &CharacterDraft,
-    target: &str,
-    source_actor: &str,
-    kind: pcgen_core::magic::SaveKind,
-) -> Result<i32, String> {
-    alignment_save_delta_checked(d, target, source_actor, kind).map_err(Into::into)
-}
 pub(crate) fn weapon_aura_traits(
     d: &CharacterDraft,
     recipient: &str,
@@ -487,7 +455,7 @@ pub(crate) fn weapon_aura_traits(
     }
     result
 }
-pub(crate) fn time_reflex_delta_checked(d: &CharacterDraft, target: &str) -> EngineResult<i32> {
+pub(crate) fn time_reflex_delta(d: &CharacterDraft, target: &str) -> EngineResult<i32> {
     let current =
         i32::from(basic_aura_bonus(d, target, pcgen_core::magic::DivineMindAura::Time) > 0);
     if let Some(baseline) = d
@@ -508,37 +476,17 @@ pub(crate) fn time_reflex_delta_checked(d: &CharacterDraft, target: &str) -> Eng
     )?;
     Ok(0)
 }
-pub(crate) fn time_reflex_delta(d: &CharacterDraft, target: &str) -> Result<i32, String> {
-    time_reflex_delta_checked(d, target).map_err(Into::into)
-}
 impl Engine {
-    pub fn activate_energy_mantle_resistance_checked(
-        &self,
-        d: &CharacterDraft,
-        energy: pcgen_core::magic::Energy,
-        source: &str,
-        actual_action: bool,
-    ) -> EngineResult<PlayResult> {
-        self.activate_energy_mantle_resistance_from_class_checked(
-            d,
-            energy,
-            source,
-            actual_action,
-            None,
-        )
-    }
     pub fn activate_energy_mantle_resistance(
         &self,
         d: &CharacterDraft,
         energy: pcgen_core::magic::Energy,
         source: &str,
         actual_action: bool,
-    ) -> Result<PlayResult, String> {
-        self.activate_energy_mantle_resistance_checked(d, energy, source, actual_action)
-            .map_err(Into::into)
+    ) -> EngineResult<PlayResult> {
+        self.activate_energy_mantle_resistance_from_class(d, energy, source, actual_action, None)
     }
-
-    pub fn activate_energy_mantle_resistance_from_class_checked(
+    pub fn activate_energy_mantle_resistance_from_class(
         &self,
         d: &CharacterDraft,
         energy: pcgen_core::magic::Energy,
@@ -608,25 +556,7 @@ impl Engine {
             });
         MantleAuraEngine::finish(state, true, vec![format!("Energy mantle: standard action and focus spent; {energy:?} resistance {amount} for {rounds} rounds, through second {expires}. Uses the highest applicable resistance, not additive stacking. Regaining focus is not required to maintain the timed effect. Source: {source}")])
     }
-    pub fn activate_energy_mantle_resistance_from_class(
-        &self,
-        d: &CharacterDraft,
-        energy: pcgen_core::magic::Energy,
-        source: &str,
-        actual_action: bool,
-        class_choice: Option<&str>,
-    ) -> Result<PlayResult, String> {
-        self.activate_energy_mantle_resistance_from_class_checked(
-            d,
-            energy,
-            source,
-            actual_action,
-            class_choice,
-        )
-        .map_err(Into::into)
-    }
-
-    pub fn select_divine_mind_power_checked(
+    pub fn select_divine_mind_power(
         &self,
         d: &CharacterDraft,
         slot: u32,
@@ -699,19 +629,7 @@ impl Engine {
         MantleGate::bump_revision(&mut updated, "Revision overflow")?;
         Ok(updated)
     }
-    pub fn select_divine_mind_power(
-        &self,
-        d: &CharacterDraft,
-        slot: u32,
-        mantle: &str,
-        power: &str,
-        source: &str,
-    ) -> Result<CharacterDraft, String> {
-        self.select_divine_mind_power_checked(d, slot, mantle, power, source)
-            .map_err(Into::into)
-    }
-
-    pub fn activate_divine_mind_force_checked(
+    pub fn activate_divine_mind_force(
         &self,
         d: &CharacterDraft,
         source: &str,
@@ -747,17 +665,7 @@ impl Engine {
             });
         MantleAuraEngine::finish(state, true, vec![format!("Force aura: move action and psionic focus spent. Each captured recipient's next attack ignores incorporeal 50% damage-ignore before the emitter's next own turn; any attack consumes the grant, including a miss or corporeal target. Ordinary concealment and nonmagical weapon immunity remain separate. Source: {source}")])
     }
-    pub fn activate_divine_mind_force(
-        &self,
-        d: &CharacterDraft,
-        source: &str,
-        actual_action: bool,
-    ) -> Result<PlayResult, String> {
-        self.activate_divine_mind_force_checked(d, source, actual_action)
-            .map_err(Into::into)
-    }
-
-    pub fn resolve_divine_mind_aura_healing_checked(
+    pub fn resolve_divine_mind_aura_healing(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -838,27 +746,7 @@ impl Engine {
         facts.push(format!("{aura:?} heals {target}: {points} complete intervals of {interval} seconds, {started} through {through}; HP capped at actual maximum. Allegiance is irrelevant. Partial remaining time is not consumed. This records sourced continuous exposure, not a new action, resurrection or automatic movement history. Source: {source}"));
         MantleAuraEngine::finish(state, true, facts)
     }
-    pub fn resolve_divine_mind_aura_healing(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        aura: pcgen_core::magic::DivineMindAura,
-        started: u64,
-        source: &str,
-        actual_continuous: bool,
-    ) -> Result<PlayResult, String> {
-        self.resolve_divine_mind_aura_healing_checked(
-            d,
-            target,
-            aura,
-            started,
-            source,
-            actual_continuous,
-        )
-        .map_err(Into::into)
-    }
-
-    pub fn select_divine_mind_aura_energy_checked(
+    pub fn select_divine_mind_aura_energy(
         &self,
         d: &CharacterDraft,
         energy: pcgen_core::magic::Energy,
@@ -885,18 +773,7 @@ impl Engine {
         stored.energy_source = Some(trimmed_source.into());
         MantleAuraEngine::finish(state, true, vec![format!("Energy aura activation selects {energy:?}, +{} energy damage per wielded weapon hit. The existing activation pays its action or meditation; this choice spends no additional action. Choice source: {source}", 1 + d.level_in_class("Divine Mind").min(20) / 5)])
     }
-    pub fn select_divine_mind_aura_energy(
-        &self,
-        d: &CharacterDraft,
-        energy: pcgen_core::magic::Energy,
-        source: &str,
-        actual_activation: bool,
-    ) -> Result<PlayResult, String> {
-        self.select_divine_mind_aura_energy_checked(d, energy, source, actual_activation)
-            .map_err(Into::into)
-    }
-
-    pub fn record_divine_mind_source_alignment_checked(
+    pub fn record_divine_mind_source_alignment(
         &self,
         d: &CharacterDraft,
         actor: &str,
@@ -922,19 +799,7 @@ impl Engine {
         );
         MantleAuraEngine::finish(state, true, vec![format!("Actual source creature {actor} alignment {alignment} recorded for conditional saves. No alignment or spell descriptor changed. Source: {source}")])
     }
-    pub fn record_divine_mind_source_alignment(
-        &self,
-        d: &CharacterDraft,
-        actor: &str,
-        alignment: &str,
-        source: &str,
-        actual: bool,
-    ) -> Result<PlayResult, String> {
-        self.record_divine_mind_source_alignment_checked(d, actor, alignment, source, actual)
-            .map_err(Into::into)
-    }
-
-    pub fn record_divine_mind_resistance_baseline_checked(
+    pub fn record_divine_mind_resistance_baseline(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -963,26 +828,8 @@ impl Engine {
         );
         MantleAuraEngine::finish(state, true, vec![format!("Recipient {target} resistance components {included:?} bound to current complete saves; Law/Chaos conditional bonuses are excluded. Source: {source}")])
     }
-    pub fn record_divine_mind_resistance_baseline(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        included: [u32; 3],
-        source: &str,
-        conditional_excluded: bool,
-    ) -> Result<PlayResult, String> {
-        self.record_divine_mind_resistance_baseline_checked(
-            d,
-            target,
-            included,
-            source,
-            conditional_excluded,
-        )
-        .map_err(Into::into)
-    }
-
     /// Conditional untyped aura saves never enter unconditional save totals.
-    pub(crate) fn divine_mind_effect_save_bonus_checked(
+    pub(crate) fn divine_mind_effect_save_bonus(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -1017,18 +864,7 @@ impl Engine {
                 .any(|desc| desc.eq_ignore_ascii_case("Mind-Affecting"));
         Ok((if death { life } else { 0 }) + (if mind { mental } else { 0 }))
     }
-    pub(crate) fn divine_mind_effect_save_bonus(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        spell: &str,
-        save: pcgen_core::magic::SaveKind,
-    ) -> Result<i32, String> {
-        self.divine_mind_effect_save_bonus_checked(d, target, spell, save)
-            .map_err(Into::into)
-    }
-
-    pub fn record_divine_mind_grace_baseline_checked(
+    pub fn record_divine_mind_grace_baseline(
         &self,
         d: &CharacterDraft,
         included: i32,
@@ -1047,18 +883,7 @@ impl Engine {
         state.psionics.divine_mind_grace_baseline = Some((included, trimmed_source.into()));
         MantleAuraEngine::finish(state, true, vec![format!("Complete registered self saves include Divine Grace +{included} once across its class grants. Current eligibility replaces that amount; update this provenance whenever the entered save totals change. Source: {source}")])
     }
-    pub fn record_divine_mind_grace_baseline(
-        &self,
-        d: &CharacterDraft,
-        included: i32,
-        source: &str,
-        actual_total: bool,
-    ) -> Result<PlayResult, String> {
-        self.record_divine_mind_grace_baseline_checked(d, included, source, actual_total)
-            .map_err(Into::into)
-    }
-
-    pub fn record_divine_mind_fall_checked(
+    pub fn record_divine_mind_fall(
         &self,
         d: &CharacterDraft,
         source: &str,
@@ -1080,17 +905,7 @@ impl Engine {
         interrupt_aura_meditation(&mut state, "Gross violation removed Divine Mind abilities");
         MantleAuraEngine::finish(state, true, vec![format!("Divine Mind powers, abilities and further advancement lost pending appropriate atonement. Base statistics and weapon/armor/shield proficiencies remain; recorded choices are preserved. Source: {source}")])
     }
-    pub fn record_divine_mind_fall(
-        &self,
-        d: &CharacterDraft,
-        source: &str,
-        actual_gross_violation: bool,
-    ) -> Result<PlayResult, String> {
-        self.record_divine_mind_fall_checked(d, source, actual_gross_violation)
-            .map_err(Into::into)
-    }
-
-    pub fn record_divine_mind_atonement_checked(
+    pub fn record_divine_mind_atonement(
         &self,
         d: &CharacterDraft,
         source: &str,
@@ -1124,17 +939,7 @@ impl Engine {
             });
         MantleAuraEngine::finish(state, true, vec!["Appropriate Divine Mind atonement recorded; eligibility restored. This does not cast Atonement, refund spent resources or complete an interrupted meditation.".into()])
     }
-    pub fn record_divine_mind_atonement(
-        &self,
-        d: &CharacterDraft,
-        source: &str,
-        actual_completed_atonement: bool,
-    ) -> Result<PlayResult, String> {
-        self.record_divine_mind_atonement_checked(d, source, actual_completed_atonement)
-            .map_err(Into::into)
-    }
-
-    pub fn record_divine_mind_time_save_baseline_checked(
+    pub fn record_divine_mind_time_save_baseline(
         &self,
         d: &CharacterDraft,
         target: &str,
@@ -1162,26 +967,9 @@ impl Engine {
         );
         MantleAuraEngine::finish(state, true, vec![format!("Registered Reflex total for {target} includes {included} from Divine Mind Time aura. Current eligibility replaces this amount; re-record whenever the entered complete Reflex total changes. Source: {source}")])
     }
-    pub fn record_divine_mind_time_save_baseline(
-        &self,
-        d: &CharacterDraft,
-        target: &str,
-        included: i32,
-        source: &str,
-        actual_total: bool,
-    ) -> Result<PlayResult, String> {
-        self.record_divine_mind_time_save_baseline_checked(
-            d,
-            target,
-            included,
-            source,
-            actual_total,
-        )
-        .map_err(Into::into)
-    }
     /// Actual external actor totals are sourced; native morale replacement and
     /// the attack die determine contact before ordinary native hit reactions.
-    pub fn resolve_divine_mind_ally_weapon_attack_checked(
+    pub fn resolve_divine_mind_ally_weapon_attack(
         &self,
         d: &CharacterDraft,
         r: &pcgen_core::magic::DivineMindAllyWeaponAttack,
@@ -1268,11 +1056,11 @@ impl Engine {
         let ac = r.armor_class - r.included_defense_morale as i32 + defense_morale as i32;
         let hit = r.die == 20 || r.die != 1 && attack_total >= ac;
         let energy = if hit && r.wielded_weapon {
-            weapon_energy_checked(d, &r.attacker)?
+            weapon_energy(d, &r.attacker)?
         } else {
             None
         };
-        let pain_bonus = wounded_weapon_bonus_checked(d, &r.attacker, &r.target)?;
+        let pain_bonus = wounded_weapon_bonus(d, &r.attacker, &r.target)?;
         let adjustment = (damage_morale as i32 - r.included_damage_morale as i32 + pain_bonus
             - r.included_pain_bonus as i32)
             * r.critical_multiplier as i32;
@@ -1322,16 +1110,7 @@ impl Engine {
         facts.push(format!("Ally attack {}: total {attack_total} vs AC {ac}, hit {hit}. Current attack/defense morale {attack_morale}/{defense_morale}; Justice +{justice_bonus}; frozen weapon-damage morale/Pain adjustment {adjustment} (Pain +{pain_bonus}) (critical multiplier {}). Natural 1 misses and 20 hits. Ordinary action, reach, concealment and critical confirmation are sourced external facts; hit reactions and damage resolve separately. Source: {}", r.event, r.critical_multiplier, r.source));
         MantleAuraEngine::finish(state, hit, facts)
     }
-    pub fn resolve_divine_mind_ally_weapon_attack(
-        &self,
-        d: &CharacterDraft,
-        r: &pcgen_core::magic::DivineMindAllyWeaponAttack,
-    ) -> Result<PlayResult, String> {
-        self.resolve_divine_mind_ally_weapon_attack_checked(d, r)
-            .map_err(Into::into)
-    }
-
-    pub fn resolve_divine_mind_ally_perception_checked(
+    pub fn resolve_divine_mind_ally_perception(
         &self,
         d: &CharacterDraft,
         r: &pcgen_core::magic::DivineMindAllyPerception,
@@ -1409,48 +1188,21 @@ impl Engine {
         );
         MantleAuraEngine::finish(state, passed.unwrap_or(true), vec![format!("Time-aura initiative contribution: current {time_bonus}, already included {}; separate from morale and unchanged mantle-granted initiative bonuses.", r.included_time_bonus), format!("Allied {:?} {}: d20 {} + modifier {} - included morale {} + current highest morale {} = {total}; DC {:?}, passed {passed:?}, ordinary sensory failure {sensory_failure}. Natural 1/20 do not automatically decide skill or initiative checks. Initiative ordering, opposed-check ties and observation consequences remain separate. Source: {}", r.kind, r.event, r.die, r.modifier, r.included_morale, applied, r.dc, r.source)])
     }
-    pub fn resolve_divine_mind_ally_perception(
-        &self,
-        d: &CharacterDraft,
-        r: &pcgen_core::magic::DivineMindAllyPerception,
-    ) -> Result<PlayResult, String> {
-        self.resolve_divine_mind_ally_perception_checked(d, r)
-            .map_err(Into::into)
-    }
-
-    pub fn resolve_divine_mind_knowledge_checked(
-        &self,
-        d: &CharacterDraft,
-        r: &pcgen_core::magic::DivineMindKnowledgeRequest,
-    ) -> EngineResult<PlayResult> {
-        self.resolve_mantle_knowledge_checked(d, r)
-    }
     pub fn resolve_divine_mind_knowledge(
         &self,
         d: &CharacterDraft,
         r: &pcgen_core::magic::DivineMindKnowledgeRequest,
-    ) -> Result<PlayResult, String> {
-        self.resolve_divine_mind_knowledge_checked(d, r)
-            .map_err(Into::into)
-    }
-
-    pub fn resolve_mantle_knowledge_checked(
-        &self,
-        d: &CharacterDraft,
-        r: &pcgen_core::magic::DivineMindKnowledgeRequest,
     ) -> EngineResult<PlayResult> {
-        self.resolve_mantle_knowledge_with_fate_checked(d, r, None)
+        self.resolve_mantle_knowledge(d, r)
     }
     pub fn resolve_mantle_knowledge(
         &self,
         d: &CharacterDraft,
         r: &pcgen_core::magic::DivineMindKnowledgeRequest,
-    ) -> Result<PlayResult, String> {
-        self.resolve_mantle_knowledge_checked(d, r)
-            .map_err(Into::into)
+    ) -> EngineResult<PlayResult> {
+        self.resolve_mantle_knowledge_with_fate(d, r, None)
     }
-
-    pub fn resolve_mantle_knowledge_with_fate_checked(
+    pub fn resolve_mantle_knowledge_with_fate(
         &self,
         d: &CharacterDraft,
         r: &pcgen_core::magic::DivineMindKnowledgeRequest,
@@ -1509,7 +1261,7 @@ impl Engine {
                 "Fate applies to its owner's actual Knowledge check; one focus cannot pay both Knowledge and Fate",
             )?;
             gate.require_action_available()?;
-            crate::fate_granted::consume_checked(
+            crate::fate_granted::consume(
                 d,
                 &mut check_context.class_play,
                 class,
@@ -1592,33 +1344,14 @@ impl Engine {
         );
         MantleAuraEngine::finish(state, passed, vec![format!("{} Knowledge {} for question {}: d20 {}, actual ranks {ranks}, total {total} vs DC {}, passed {passed}; aura {aura}; Knowledge focus bonus {focus_bonus}; Fate granted bonus {fate_mantle_bonus}. No extra ranks, automatic lore discovery or retry granted; natural 1/20 do not decide skill checks. Source: {}", r.actor, skill.name, r.question, r.die, r.dc, r.source)])
     }
-    pub fn resolve_mantle_knowledge_with_fate(
-        &self,
-        d: &CharacterDraft,
-        r: &pcgen_core::magic::DivineMindKnowledgeRequest,
-        fate_class: Option<&str>,
-    ) -> Result<PlayResult, String> {
-        self.resolve_mantle_knowledge_with_fate_checked(d, r, fate_class)
-            .map_err(Into::into)
-    }
-
-    pub fn feint_with_deception_aura_checked(
-        &self,
-        d: &CharacterDraft,
-        req: DeceptionAuraFeintRequest<'_>,
-    ) -> EngineResult<PlayResult> {
-        self.feint_with_deception_aura_action_checked(d, req, None)
-    }
     pub fn feint_with_deception_aura(
         &self,
         d: &CharacterDraft,
         req: DeceptionAuraFeintRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.feint_with_deception_aura_checked(d, req)
-            .map_err(Into::into)
+    ) -> EngineResult<PlayResult> {
+        self.feint_with_deception_aura_action(d, req, None)
     }
-
-    pub fn feint_with_deception_aura_action_checked(
+    pub fn feint_with_deception_aura_action(
         &self,
         d: &CharacterDraft,
         req: DeceptionAuraFeintRequest<'_>,
@@ -1730,16 +1463,6 @@ impl Engine {
         }
         MantleAuraEngine::finish(state, passed, vec![format!("Deception feint: Bluff {total} including +2 aura, source-qualified Favored Enemy +{favored} and -{penalty} creature penalty vs Sense Motive + BAB {opposed}, passed {passed}. {action} action spent; focus spent {spend_focus}. Success binds existing next-melee Dexterity denial, with Surprise Casting spell eligibility at actual Beguiler 2; no attack or damage is created. Source: {source}")])
     }
-    pub fn feint_with_deception_aura_action(
-        &self,
-        d: &CharacterDraft,
-        req: DeceptionAuraFeintRequest<'_>,
-        requested_action: Option<&str>,
-    ) -> Result<PlayResult, String> {
-        self.feint_with_deception_aura_action_checked(d, req, requested_action)
-            .map_err(Into::into)
-    }
-
     fn validate_physical_power_request(
         d: &CharacterDraft,
         r: &pcgen_core::magic::PhysicalPowerCheckRequest,
@@ -1809,23 +1532,14 @@ impl Engine {
         Ok(())
     }
 
-    pub fn resolve_physical_power_check_checked(
-        &self,
-        d: &CharacterDraft,
-        r: &pcgen_core::magic::PhysicalPowerCheckRequest,
-    ) -> EngineResult<PlayResult> {
-        self.resolve_physical_power_check_from_mantle_checked(d, r, None)
-    }
     pub fn resolve_physical_power_check(
         &self,
         d: &CharacterDraft,
         r: &pcgen_core::magic::PhysicalPowerCheckRequest,
-    ) -> Result<PlayResult, String> {
-        self.resolve_physical_power_check_checked(d, r)
-            .map_err(Into::into)
+    ) -> EngineResult<PlayResult> {
+        self.resolve_physical_power_check_from_mantle(d, r, None)
     }
-
-    pub fn resolve_physical_power_check_from_mantle_checked(
+    pub fn resolve_physical_power_check_from_mantle(
         &self,
         d: &CharacterDraft,
         r: &pcgen_core::magic::PhysicalPowerCheckRequest,
@@ -1849,15 +1563,12 @@ impl Engine {
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
         if r.execute_pin_escape {
-            facts.extend(
-                crate::weaken_heart::trigger_attempt(
-                    &mut state,
-                    "self",
-                    &format!("pin-escape:{}", r.event),
-                    &r.source,
-                )
-                .engine()?,
-            );
+            facts.extend(crate::weaken_heart::trigger_attempt(
+                &mut state,
+                "self",
+                &format!("pin-escape:{}", r.event),
+                &r.source,
+            )?);
         }
         let check_context = MantleAuraEngine::draft_with_state(d, &state);
         let modifier = if r.execute_pin_escape {
@@ -1874,7 +1585,7 @@ impl Engine {
                 r.actor != "self" || !r.resist_or_escape || !(r.grapple || r.escape_artist),
                 "Freedom mantle focus expenditure applies only to self resisting or escaping a grapple",
             )?;
-            Some(crate::mantle_access::freedom_focus_source_checked(
+            Some(crate::mantle_access::freedom_focus_source(
                 d,
                 freedom_class,
             )?)
@@ -1948,16 +1659,7 @@ impl Engine {
         MantleAuraEngine::finish(state, passed, facts)
     }
 
-    pub fn resolve_physical_power_check_from_mantle(
-        &self,
-        d: &CharacterDraft,
-        r: &pcgen_core::magic::PhysicalPowerCheckRequest,
-        freedom_class: Option<&str>,
-    ) -> Result<PlayResult, String> {
-        self.resolve_physical_power_check_from_mantle_checked(d, r, freedom_class)
-            .map_err(Into::into)
-    }
-    pub fn divine_mind_mindlink_member_checked(
+    pub fn divine_mind_mindlink_member(
         &self,
         d: &CharacterDraft,
         actor: &str,
@@ -1975,16 +1677,7 @@ impl Engine {
         }
         Ok(crate::necromancy::score(&d.class_play, actor, "INT").engine()? >= 3)
     }
-    pub fn divine_mind_mindlink_member(
-        &self,
-        d: &CharacterDraft,
-        actor: &str,
-    ) -> Result<bool, String> {
-        self.divine_mind_mindlink_member_checked(d, actor)
-            .map_err(Into::into)
-    }
-
-    pub fn record_aura_mindlink_exchange_checked(
+    pub fn record_aura_mindlink_exchange(
         &self,
         d: &CharacterDraft,
         req: AuraMindlinkExchangeRequest<'_>,
@@ -2010,8 +1703,8 @@ impl Engine {
             req_msg,
         )?;
         reject_rule(
-            !self.divine_mind_mindlink_member_checked(d, sender)?
-                || !self.divine_mind_mindlink_member_checked(d, recipient)?,
+            !self.divine_mind_mindlink_member(d, sender)?
+                || !self.divine_mind_mindlink_member(d, recipient)?,
             "Both participants must currently belong to the aura's willing, same-plane, in-range mindlink; leaving range breaks the link",
         )?;
         for actor in [sender, recipient] {
@@ -2021,7 +1714,7 @@ impl Engine {
             )?;
         }
         if sender == "self" {
-            crate::time_mantle::require_no_due_damage(&d.class_play).engine()?;
+            crate::time_mantle::require_no_due_damage(&d.class_play)?;
         }
         let mut state = d.class_play.clone();
         state.psionics.aura_mindlink_exchanges.insert(
@@ -2036,16 +1729,7 @@ impl Engine {
         );
         MantleAuraEngine::finish(state, true, vec![format!("In-game mindlink exchange {event}: {sender} to {recipient}; common language is not required. This records communication only, without reading thoughts, influencing actions, revealing other creatures or sending any real-world message. Source: {source}")])
     }
-    pub fn record_aura_mindlink_exchange(
-        &self,
-        d: &CharacterDraft,
-        req: AuraMindlinkExchangeRequest<'_>,
-    ) -> Result<PlayResult, String> {
-        self.record_aura_mindlink_exchange_checked(d, req)
-            .map_err(Into::into)
-    }
-
-    pub fn observe_death_aura_checked(
+    pub fn observe_death_aura(
         &self,
         d: &CharacterDraft,
         event: &str,
@@ -2126,27 +1810,7 @@ impl Engine {
         );
         MantleAuraEngine::finish(state, true, vec![format!("Death aura observation {event}: {observer} perceives {target} as {condition}. Actual body/HP facts control the result rather than a displayed feigned-death label. No HP, immunity, hidden-creature discovery, spell slot or action is granted. Source: {source}")])
     }
-    pub fn observe_death_aura(
-        &self,
-        d: &CharacterDraft,
-        event: &str,
-        observer: &str,
-        target: &str,
-        source: &str,
-        actual_registered_target: bool,
-    ) -> Result<PlayResult, String> {
-        self.observe_death_aura_checked(
-            d,
-            event,
-            observer,
-            target,
-            source,
-            actual_registered_target,
-        )
-        .map_err(Into::into)
-    }
-
-    pub fn pinpoint_planar_aura_creature_checked(
+    pub fn pinpoint_planar_aura_creature(
         &self,
         d: &CharacterDraft,
         event: &str,
@@ -2207,37 +1871,15 @@ impl Engine {
         );
         MantleAuraEngine::finish(state, true, vec![format!("The Planes aura pinpoints {target} at ({}, {}) now. This is a time-bound location result, not visual sight, immunity removal, concealment negation, an attack or discovery of unregistered creatures. Source: {source}", target_actor.x, target_actor.y)])
     }
-    pub fn pinpoint_planar_aura_creature(
-        &self,
-        d: &CharacterDraft,
-        event: &str,
-        target: &str,
-        source: &str,
-        actual_creature: bool,
-    ) -> Result<PlayResult, String> {
-        self.pinpoint_planar_aura_creature_checked(d, event, target, source, actual_creature)
-            .map_err(Into::into)
-    }
-
-    pub fn change_divine_mind_auras_with_energy_checked(
-        &self,
-        d: &CharacterDraft,
-        req: DivineMindAuraChangeRequest<'_>,
-        energy: Option<pcgen_core::magic::Energy>,
-    ) -> EngineResult<PlayResult> {
-        self.change_divine_mind_auras_with_options_checked(d, req, energy, None)
-    }
     pub fn change_divine_mind_auras_with_energy(
         &self,
         d: &CharacterDraft,
         req: DivineMindAuraChangeRequest<'_>,
         energy: Option<pcgen_core::magic::Energy>,
-    ) -> Result<PlayResult, String> {
-        self.change_divine_mind_auras_with_energy_checked(d, req, energy)
-            .map_err(Into::into)
+    ) -> EngineResult<PlayResult> {
+        self.change_divine_mind_auras_with_options(d, req, energy, None)
     }
-
-    pub fn change_divine_mind_auras_with_options_checked(
+    pub fn change_divine_mind_auras_with_options(
         &self,
         d: &CharacterDraft,
         req: DivineMindAuraChangeRequest<'_>,
@@ -2293,18 +1935,7 @@ impl Engine {
         }
         Ok(result)
     }
-    pub fn change_divine_mind_auras_with_options(
-        &self,
-        d: &CharacterDraft,
-        req: DivineMindAuraChangeRequest<'_>,
-        energy: Option<pcgen_core::magic::Energy>,
-        element: Option<pcgen_core::magic::MantleElement>,
-    ) -> Result<PlayResult, String> {
-        self.change_divine_mind_auras_with_options_checked(d, req, energy, element)
-            .map_err(Into::into)
-    }
-
-    pub fn begin_divine_mind_aura_meditation_checked(
+    pub fn begin_divine_mind_aura_meditation(
         &self,
         d: &CharacterDraft,
         auras: &[pcgen_core::magic::DivineMindAura],
@@ -2346,18 +1977,7 @@ impl Engine {
         )?;
         MantleAuraEngine::finish(state, true, vec![format!("Aura meditation began at {started}, ready at {ready}; existing active auras remain unchanged until actual completion. Source: {source}")])
     }
-    pub fn begin_divine_mind_aura_meditation(
-        &self,
-        d: &CharacterDraft,
-        auras: &[pcgen_core::magic::DivineMindAura],
-        source: &str,
-        actual_context: bool,
-    ) -> Result<PlayResult, String> {
-        self.begin_divine_mind_aura_meditation_checked(d, auras, source, actual_context)
-            .map_err(Into::into)
-    }
-
-    pub fn abandon_divine_mind_aura_meditation_checked(
+    pub fn abandon_divine_mind_aura_meditation(
         &self,
         d: &CharacterDraft,
         source: &str,
@@ -2373,16 +1993,7 @@ impl Engine {
         interrupt_aura_meditation(&mut state, trimmed_source);
         MantleAuraEngine::finish(state, true, vec!["Aura meditation abandoned; existing active auras retained, no completed hour banked.".into()])
     }
-    pub fn abandon_divine_mind_aura_meditation(
-        &self,
-        d: &CharacterDraft,
-        source: &str,
-    ) -> Result<PlayResult, String> {
-        self.abandon_divine_mind_aura_meditation_checked(d, source)
-            .map_err(Into::into)
-    }
-
-    pub fn change_divine_mind_basic_auras_checked(
+    pub fn change_divine_mind_basic_auras(
         &self,
         d: &CharacterDraft,
         auras: &[pcgen_core::magic::DivineMindAura],
@@ -2404,26 +2015,6 @@ impl Engine {
             actual_context,
         )
     }
-    pub fn change_divine_mind_basic_auras(
-        &self,
-        d: &CharacterDraft,
-        auras: &[pcgen_core::magic::DivineMindAura],
-        method: &str,
-        meditation_started: Option<u64>,
-        source: &str,
-        actual_context: bool,
-    ) -> Result<PlayResult, String> {
-        self.change_divine_mind_basic_auras_checked(
-            d,
-            auras,
-            method,
-            meditation_started,
-            source,
-            actual_context,
-        )
-        .map_err(Into::into)
-    }
-
     fn change_divine_mind_aura_state(
         &self,
         d: &CharacterDraft,
@@ -2444,37 +2035,36 @@ impl Engine {
         let mut state = d.class_play.clone();
         refresh_aura_meditation(&mut state);
         let mut actual_start = None;
-        match method {
-            "meditation" => {
-                let now = state.scene.encounter.seconds;
-                let session = QueuedTriggerLedger::last_unresolved_mut(
-                    &mut state.psionics.divine_mind_aura_meditations,
-                    meditation_is_open,
-                )
-                .or_rule("Begin a native aura meditation first; interrupted/completed hours cannot be reused")?;
-                let expected_ready = AuraContext::checked_expiry(
-                    session.started,
-                    3600,
-                    "Aura meditation time overflow",
-                )?;
-                let session_set: std::collections::BTreeSet<_> =
-                    session.auras.iter().copied().collect();
-                reject_rule(
-                    now < session.ready
-                        || session.ready != expected_ready
-                        || meditation_started.is_some_and(|s| s != session.started)
-                        || session_set != distinct,
-                    "Complete the same actual uninterrupted native meditation hour and its originally selected auras",
-                )?;
-                actual_start = Some(session.started);
-                session.completed = Some(now);
-            }
-            "standard" if level >= 8 => MantleGate::spend_action(&mut state, ActionCost::Standard)?,
-            "move" if level >= 14 => MantleGate::spend_action(&mut state, ActionCost::Move)?,
-            "swift" if level >= 18 => MantleGate::spend_action(&mut state, ActionCost::Swift)?,
-            _ => {
-                return Err(EngineError::rule_failure("Aura changes require an actual meditation hour, or standard/move/swift action at Divine Mind 8/14/18"));
-            }
+        if method == "meditation" {
+            let now = state.scene.encounter.seconds;
+            let session = QueuedTriggerLedger::last_unresolved_mut(
+                &mut state.psionics.divine_mind_aura_meditations,
+                meditation_is_open,
+            )
+            .or_rule(
+                "Begin a native aura meditation first; interrupted/completed hours cannot be reused",
+            )?;
+            let expected_ready = AuraContext::checked_expiry(
+                session.started,
+                3600,
+                "Aura meditation time overflow",
+            )?;
+            let session_set: std::collections::BTreeSet<_> =
+                session.auras.iter().copied().collect();
+            reject_rule(
+                now < session.ready
+                    || session.ready != expected_ready
+                    || meditation_started.is_some_and(|s| s != session.started)
+                    || session_set != distinct,
+                "Complete the same actual uninterrupted native meditation hour and its originally selected auras",
+            )?;
+            actual_start = Some(session.started);
+            session.completed = Some(now);
+        } else {
+            let cost = AuraContext::switch_action_cost_for_method(level, method).or_rule(
+                "Aura changes require an actual meditation hour, or standard/move/swift action at Divine Mind 8/14/18",
+            )?;
+            MantleGate::spend_action(&mut state, cost)?;
         }
         state.psionics.divine_mind_auras = Some(pcgen_core::magic::DivineMindAuraState {
             element: None,
@@ -2489,7 +2079,7 @@ impl Engine {
         MantleAuraEngine::finish(state, true, vec![format!("Divine Mind basic auras set to {auras:?} by {method}. Capacity {cap}; range and typed morale bonuses use current class level and recipient geometry. Actual meditation continuity and externally untracked action availability are source facts. Source: {source}")])
     }
 
-    pub fn record_divine_mind_aura_suppression_checked(
+    pub fn record_divine_mind_aura_suppression(
         &self,
         d: &CharacterDraft,
         suppressed: bool,
@@ -2506,17 +2096,7 @@ impl Engine {
         };
         MantleAuraEngine::finish(state, true, vec![format!("Divine Mind psychic aura suppression {suppressed}. Selected auras are retained; other supernatural abilities require their own suppression provenance. Source: {source}")])
     }
-    pub fn record_divine_mind_aura_suppression(
-        &self,
-        d: &CharacterDraft,
-        suppressed: bool,
-        source: &str,
-    ) -> Result<PlayResult, String> {
-        self.record_divine_mind_aura_suppression_checked(d, suppressed, source)
-            .map_err(Into::into)
-    }
-
-    pub fn select_divine_mind_patron_checked(
+    pub fn select_divine_mind_patron(
         &self,
         d: &CharacterDraft,
         deity: &str,
@@ -2552,20 +2132,7 @@ impl Engine {
         MantleGate::bump_revision(&mut updated, "Revision overflow")?;
         Ok(updated)
     }
-    pub fn select_divine_mind_patron(
-        &self,
-        d: &CharacterDraft,
-        deity: &str,
-        source: &str,
-    ) -> Result<CharacterDraft, String> {
-        self.select_divine_mind_patron_checked(d, deity, source)
-            .map_err(Into::into)
-    }
-
-    pub fn divine_mind_mantle_options_checked(
-        &self,
-        d: &CharacterDraft,
-    ) -> EngineResult<Vec<String>> {
+    pub fn divine_mind_mantle_options(&self, d: &CharacterDraft) -> EngineResult<Vec<String>> {
         let patron = d
             .divine_mind_patron
             .as_ref()
@@ -2585,12 +2152,7 @@ impl Engine {
         )?;
         Ok(names.iter().map(|name| (*name).into()).collect())
     }
-    pub fn divine_mind_mantle_options(&self, d: &CharacterDraft) -> Result<Vec<String>, String> {
-        self.divine_mind_mantle_options_checked(d)
-            .map_err(Into::into)
-    }
-
-    pub fn select_divine_mind_mantle_checked(
+    pub fn select_divine_mind_mantle(
         &self,
         d: &CharacterDraft,
         slot: u32,
@@ -2609,7 +2171,7 @@ impl Engine {
             req_msg,
         )?;
         let mantle = self
-            .divine_mind_mantle_options_checked(d)?
+            .divine_mind_mantle_options(d)?
             .into_iter()
             .find(|name| name.eq_ignore_ascii_case(mantle.trim()))
             .or_input("Choose one of this deity's CPsi-assigned mantles")?;
@@ -2637,18 +2199,7 @@ impl Engine {
         MantleGate::bump_revision(&mut updated, "Revision overflow")?;
         Ok(updated)
     }
-    pub fn select_divine_mind_mantle(
-        &self,
-        d: &CharacterDraft,
-        slot: u32,
-        mantle: &str,
-        source: &str,
-    ) -> Result<CharacterDraft, String> {
-        self.select_divine_mind_mantle_checked(d, slot, mantle, source)
-            .map_err(Into::into)
-    }
-
-    pub fn require_divine_mind_patron_edit_checked(
+    pub fn require_divine_mind_patron_edit(
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
@@ -2696,13 +2247,5 @@ impl Engine {
             }
         }
         Ok(())
-    }
-    pub fn require_divine_mind_patron_edit(
-        &self,
-        before: &CharacterDraft,
-        after: &CharacterDraft,
-    ) -> Result<(), String> {
-        self.require_divine_mind_patron_edit_checked(before, after)
-            .map_err(Into::into)
     }
 }
