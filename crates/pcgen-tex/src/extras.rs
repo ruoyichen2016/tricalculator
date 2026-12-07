@@ -9,14 +9,16 @@
 
 use crate::view_model::{
     companion_snapshot_to_stratum, title_case, ArcanistRackView, ChargeSlotView, CurrencyPurse,
-    FeatureTreeEntry, MechanismCardView, SheetExtras, SituationalSkillMod, SubordinateStratumView,
+    FcbProgressView, FeatureTreeEntry, MechanismCardView, SheetExtras, SituationalSkillMod,
+    SubordinateStratumView,
 };
 use pcgen_core::class_play::TriggerKind;
-use pcgen_core::decisions::{DecisionBinding, RebindCadence};
+use pcgen_core::coords::ClassFamilyId;
+use pcgen_core::decisions::{DecisionBinding, FcbChoiceTarget, RebindCadence};
 use pcgen_core::encounter_ledger::EncounterLedger;
 use pcgen_core::magic_track::{MagicTrackIR, SlotPoolKind};
 use pcgen_core::mechanisms::{ActionEconomyCost, ActorId, AuraConsent, PoolResetCadence};
-use pcgen_core::rule_lens::ConcentrationLens;
+use pcgen_core::rule_lens::{ConcentrationLens, FavoredClassLens};
 use pcgen_core::slot_algebra::{AttrValue, PrepModel, SlotNode, SlotPayload, StandingGuard};
 use pcgen_core::stat_dag::{
     AbilityKind, ArmorCategory, EquipmentSnapshot, LoadCategory, ShieldKind, StatDagOverlay,
@@ -24,7 +26,10 @@ use pcgen_core::stat_dag::{
 use pcgen_core::subordinates::{
     SubordinateEntity, SubordinateHpRule, SubordinateKind, SubordinateSnapshot,
 };
-use pcgen_engine_core::lens_eval::evaluate_concentration;
+use pcgen_core::weapon_modes::WieldTopology;
+use pcgen_engine_core::lens_eval::{
+    evaluate_concentration, evaluate_fcbs, FcbSelection, FcbTarget,
+};
 use pcgen_engine_core::mechanism_eval::{evaluate_mechanism_desk, MechanismEvalContext};
 use pcgen_engine_core::{CharacterDraft, CharacterSnapshot, Engine, SnapshotDomain};
 use std::collections::{BTreeMap, BTreeSet};
@@ -109,6 +114,24 @@ pub fn build_sheet_extras(
         None
     };
 
+    let fcb_progress = if general_ok {
+        build_fcb_progress(engine, draft)
+    } else {
+        Vec::new()
+    };
+
+    let active_archetypes = if general_ok {
+        extract_active_archetypes(draft, snapshot)
+    } else {
+        Vec::new()
+    };
+
+    let wield_topology_summary = if combat_ok {
+        format_wield_topology_summary(draft, &weapons)
+    } else {
+        None
+    };
+
     SheetExtras {
         portrait_monogram: None,
         temp_hp,
@@ -124,6 +147,118 @@ pub fn build_sheet_extras(
         feature_nodes,
         subordinates,
         build_history,
+        fcb_progress,
+        active_archetypes,
+        wield_topology_summary,
+    }
+}
+
+fn build_fcb_progress(engine: &Engine, draft: &CharacterDraft) -> Vec<FcbProgressView> {
+    if draft.fcb_choices.is_empty() {
+        return Vec::new();
+    }
+    let lens = engine.effective_rule_lens(draft).frame.favored_class;
+    if !matches!(lens, FavoredClassLens::Pf1Bonus { .. }) {
+        return Vec::new();
+    }
+    let mut designated = Vec::new();
+    let mut selections = Vec::with_capacity(draft.fcb_choices.len());
+    for choice in &draft.fcb_choices {
+        let family = ClassFamilyId::new(choice.class_family.as_str().to_ascii_lowercase());
+        if !designated.contains(&family) {
+            designated.push(family.clone());
+        }
+        let target = choice.target.as_ref().map(|t| match t {
+            FcbChoiceTarget::Channel(ch) => FcbTarget::Channel(ch.clone()),
+            FcbChoiceTarget::DecisionBudget(path) => FcbTarget::DecisionBudget(path.clone()),
+        });
+        selections.push(FcbSelection::new(
+            choice.character_level,
+            family,
+            choice.option_id.clone(),
+            choice.slope,
+            target,
+        ));
+    }
+    let eval = evaluate_fcbs(lens, &designated, &selections);
+    eval.by_key
+        .values()
+        .map(|summary| {
+            let rem_num = summary.remainder.numerator().max(0) as u32;
+            let rem_den = summary.remainder.denominator().max(1) as u32;
+            let (progress_num, progress_den) = if rem_num == 0 && summary.granted > 0 {
+                (1, 1)
+            } else {
+                (rem_num, rem_den)
+            };
+            FcbProgressView {
+                class_family: title_case(summary.key.class_family.as_str()),
+                option_id: title_case(&summary.key.option_id.as_str().replace('_', " ")),
+                exact_fraction: summary.exact_total.to_string(),
+                granted: summary.granted,
+                progress_num,
+                progress_den,
+            }
+        })
+        .collect()
+}
+
+fn extract_active_archetypes(draft: &CharacterDraft, snapshot: &CharacterSnapshot) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = BTreeSet::new();
+    for frame in &draft.advancement {
+        for lane in &frame.lanes {
+            if let Some(arch) = lane.archetype.as_deref().map(str::trim) {
+                if !arch.is_empty() && seen.insert(arch.to_ascii_lowercase()) {
+                    out.push(format!("{} ({})", title_case(arch), lane.class_id));
+                }
+            }
+        }
+    }
+    for key in snapshot.variant_effects.keys() {
+        let trimmed = key.trim();
+        if !trimmed.is_empty() && seen.insert(trimmed.to_ascii_lowercase()) {
+            out.push(title_case(trimmed));
+        }
+    }
+    out
+}
+
+fn format_wield_topology_summary(
+    draft: &CharacterDraft,
+    weapons: &[pcgen_core::weapon_modes::WeaponSpec],
+) -> Option<String> {
+    let topology = draft.wield_topology;
+    if topology == WieldTopology::OneHanded && weapons.is_empty() {
+        return None;
+    }
+    let label = match topology {
+        WieldTopology::OneHanded => "1H Grip (Standard)".to_string(),
+        WieldTopology::TwoHanded => "2H Grip (1.5x STR / Power Attack)".to_string(),
+        WieldTopology::TwoWeaponFighting => "TWF (Main + Off-Hand)".to_string(),
+        WieldTopology::DoubleWeaponTwf => "Double Weapon TWF".to_string(),
+        WieldTopology::BucklerSharedHand {
+            suppress_shield_ac_until_next_turn,
+            unhindering,
+        } => {
+            if suppress_shield_ac_until_next_turn && !unhindering {
+                "Buckler Shared Hand (Shield AC Suppressed)".to_string()
+            } else {
+                "Buckler Shared Hand (Shield AC Retained)".to_string()
+            }
+        }
+        WieldTopology::ShieldBashOffHand { retain_shield_ac } => {
+            if retain_shield_ac {
+                "Shield Bash Off-Hand (AC Retained)".to_string()
+            } else {
+                "Shield Bash Off-Hand (AC Suppressed)".to_string()
+            }
+        }
+    };
+    if weapons.len() > 1 {
+        Some(format!("{label} · {} multi-modal weapons", weapons.len()))
+    } else {
+        Some(label)
     }
 }
 

@@ -970,5 +970,393 @@
         }
       ]
     }
+  },
+  "angel-blooded-aasimar-oracle": {
+    "id": "angel-blooded-aasimar-oracle",
+    "name": "Angel-Blooded Aasimar Oracle 6 (Life Mystery + Lame Curse + Fate's Favored)",
+    "profile": "pf1_core",
+    "active_lens_id": "pf1_core",
+    "race_id": "Angel-Blooded Aasimar",
+    "alignment": "LG",
+    "stats": {
+      "STR": 14,
+      "DEX": 12,
+      "CON": 14,
+      "INT": 10,
+      "WIS": 10,
+      "CHA": 16
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Oracle", "class_level": 1, "hp_roll": 8 },
+      { "character_level": 2, "class_id": "Oracle", "class_level": 2, "hp_roll": 5 },
+      { "character_level": 3, "class_id": "Oracle", "class_level": 3, "hp_roll": 5 },
+      { "character_level": 4, "class_id": "Oracle", "class_level": 4, "hp_roll": 5 },
+      { "character_level": 5, "class_id": "Oracle", "class_level": 5, "hp_roll": 5 },
+      { "character_level": 6, "class_id": "Oracle", "class_level": 6, "hp_roll": 5 }
+    ],
+    "decisions": [
+      { "slot_path": "features.oracle.mystery", "at_level": 1, "value": "Oracle Mystery: Life", "owner_class": "Oracle" },
+      { "slot_path": "features.oracle.curse", "at_level": 1, "value": "Oracle Curse: Lame", "owner_class": "Oracle" }
+    ],
+    "feats": [
+      [1, "Fate's Favored"],
+      [3, "Indomitable Faith"],
+      [5, "Selective Channeling"]
+    ],
+    "skills": {
+      "Heal": 6.0,
+      "Knowledge (Planes)": 6.0,
+      "Diplomacy": 6.0,
+      "Spellcraft": 6.0
+    },
+    "equipment": [
+      "Spear",
+      "Mithral Chain Shirt +1",
+      "Mithral Buckler +1",
+      "Headband of Alluring Charisma +2",
+      "Cloak of Resistance +3",
+      "Ring of Protection +1",
+      "Wand of Cure Light Wounds"
+    ],
+    "spells": [
+      { "name": "Bless", "level": 1, "class_id": "Oracle" },
+      { "name": "Cure Light Wounds", "level": 1, "class_id": "Oracle" },
+      { "name": "Lesser Restoration", "level": 2, "class_id": "Oracle" },
+      { "name": "Ironskin", "level": 2, "class_id": "Oracle" },
+      { "name": "Dispel Magic", "level": 3, "class_id": "Oracle" },
+      { "name": "Prayer", "level": 3, "class_id": "Oracle" }
+    ],
+    "languages": ["Common", "Celestial"],
+    "expected": {
+      "total_level": 6,
+      "base_attack_bonus": 4,
+      "saves": {
+        "Fortitude": 7,
+        "Reflex": 6,
+        "Will": 9
+      },
+      "hit_points": 45,
+      "armor_class": 18,
+      "touch_ac": 11,
+      "flat_footed_ac": 17,
+      "cmb": 7,
+      "cmd": 18,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Heal": 9,
+        "Knowledge (Planes)": 9,
+        "Diplomacy": 14
+      },
+      "spell_slots": {
+        "Oracle|1": 6,
+        "Oracle|2": 5,
+        "Oracle|3": 3
+      },
+      "caster_levels": {
+        "Oracle": 6
+      },
+      "multi_modal_weapons": [
+        { "weapon_id": "Spear", "expected_modes": ["melee_two_handed", "thrown"] }
+      ],
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "featured_race_ancestry_and_art",
+          "expected_species_family": "Aasimar",
+          "expected_counts_as": ["Aasimar"],
+          "expected_art_ids": ["halo", "truespeaker"],
+          "expected_conflicting_arts": []
+        }
+      ]
+    }
+  },
+  "oni-spawn-tiefling-bladebound-magus": {
+    "id": "oni-spawn-tiefling-bladebound-magus",
+    "name": "Oni-Spawn Tiefling Magus 6 (Bladebound + Arcane Accuracy + Magical Lineage)",
+    "profile": "pf1_core",
+    "active_lens_id": "pf1_core",
+    "race_id": "Oni-Spawn Tiefling",
+    "alignment": "CN",
+    "stats": {
+      "STR": 14,
+      "DEX": 14,
+      "CON": 14,
+      "INT": 16,
+      "WIS": 10,
+      "CHA": 10
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Magus", "class_level": 1, "hp_roll": 8, "archetype": "pf1_advanced:archetype:bladebound" },
+      { "character_level": 2, "class_id": "Magus", "class_level": 2, "hp_roll": 5, "archetype": "pf1_advanced:archetype:bladebound" },
+      { "character_level": 3, "class_id": "Magus", "class_level": 3, "hp_roll": 5, "archetype": "pf1_advanced:archetype:bladebound" },
+      { "character_level": 4, "class_id": "Magus", "class_level": 4, "hp_roll": 5, "archetype": "pf1_advanced:archetype:bladebound" },
+      { "character_level": 5, "class_id": "Magus", "class_level": 5, "hp_roll": 5, "archetype": "pf1_advanced:archetype:bladebound" },
+      { "character_level": 6, "class_id": "Magus", "class_level": 6, "hp_roll": 5, "archetype": "pf1_advanced:archetype:bladebound" }
+    ],
+    "decisions": [
+      { "slot_path": "features.magus.arcana.6", "at_level": 6, "value": "Arcane Accuracy", "owner_class": "Magus" }
+    ],
+    "feats": [
+      [1, "Magical Lineage"],
+      [3, "Power Attack"],
+      [5, "Arcane Accuracy"]
+    ],
+    "skills": {
+      "Intimidate": 6.0,
+      "Spellcraft": 6.0,
+      "Knowledge (Arcana)": 6.0,
+      "Fly": 6.0
+    },
+    "equipment": [
+      "Keen Rapier +1",
+      "Mithral Chain Shirt +1",
+      "Belt of Giant Strength +2",
+      "Headband of Vast Intelligence +2",
+      "Ring of Protection +1",
+      "Cloak of Resistance +2",
+      "Pearl of Power (1st)"
+    ],
+    "spells": [
+      { "name": "Shocking Grasp", "level": 1, "class_id": "Magus" },
+      { "name": "Shield", "level": 1, "class_id": "Magus" },
+      { "name": "Bladed Dash", "level": 2, "class_id": "Magus" },
+      { "name": "Mirror Image", "level": 2, "class_id": "Magus" }
+    ],
+    "languages": ["Common", "Abyssal", "Infernal"],
+    "expected": {
+      "total_level": 6,
+      "base_attack_bonus": 4,
+      "saves": {
+        "Fortitude": 9,
+        "Reflex": 6,
+        "Will": 8
+      },
+      "hit_points": 45,
+      "armor_class": 17,
+      "touch_ac": 12,
+      "flat_footed_ac": 15,
+      "cmb": 8,
+      "cmd": 20,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Intimidate": 8,
+        "Spellcraft": 13,
+        "Knowledge (Arcana)": 13
+      },
+      "spell_slots": {
+        "Magus|1": 4,
+        "Magus|2": 3
+      },
+      "caster_levels": {
+        "Magus": 6
+      },
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "featured_race_ancestry_and_art",
+          "expected_species_family": "Tiefling",
+          "expected_counts_as": ["Tiefling"],
+          "expected_art_ids": ["prehensile_tail", "scaled_skin"],
+          "expected_conflicting_arts": []
+        }
+      ]
+    }
+  },
+  "dhampir-alchemist-discoveries": {
+    "id": "dhampir-alchemist-discoveries",
+    "name": "Dhampir Alchemist 6 (Infusion + Frost Bomb + Feral Mutagen)",
+    "profile": "pf1_core",
+    "active_lens_id": "pf1_core",
+    "race_id": "Dhampir",
+    "alignment": "N",
+    "stats": {
+      "STR": 12,
+      "DEX": 16,
+      "CON": 14,
+      "INT": 16,
+      "WIS": 10,
+      "CHA": 10
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Alchemist", "class_level": 1, "hp_roll": 8 },
+      { "character_level": 2, "class_id": "Alchemist", "class_level": 2, "hp_roll": 5 },
+      { "character_level": 3, "class_id": "Alchemist", "class_level": 3, "hp_roll": 5 },
+      { "character_level": 4, "class_id": "Alchemist", "class_level": 4, "hp_roll": 5 },
+      { "character_level": 5, "class_id": "Alchemist", "class_level": 5, "hp_roll": 5 },
+      { "character_level": 6, "class_id": "Alchemist", "class_level": 6, "hp_roll": 5 }
+    ],
+    "decisions": [
+      { "slot_path": "features.alchemist.discovery.2", "at_level": 2, "value": "Infusion", "owner_class": "Alchemist" },
+      { "slot_path": "features.alchemist.discovery.4", "at_level": 4, "value": "Frost Bomb", "owner_class": "Alchemist" },
+      { "slot_path": "features.alchemist.discovery.6", "at_level": 6, "value": "Feral Mutagen", "owner_class": "Alchemist" }
+    ],
+    "feats": [
+      [1, "Resilient"],
+      [3, "Point-Blank Shot"],
+      [5, "Precise Shot"]
+    ],
+    "skills": {
+      "Perception": 6.0,
+      "Spellcraft": 6.0,
+      "Knowledge (Arcana)": 6.0,
+      "Use Magic Device": 6.0
+    },
+    "equipment": [
+      "Dagger",
+      "Mithral Chain Shirt +1",
+      "Belt of Incredible Dexterity +2",
+      "Headband of Vast Intelligence +2",
+      "Amulet of Natural Armor +1",
+      "Cloak of Resistance +2",
+      "Handy Haversack"
+    ],
+    "spells": [
+      { "name": "Shield", "level": 1, "class_id": "Alchemist" },
+      { "name": "Cure Light Wounds", "level": 1, "class_id": "Alchemist" },
+      { "name": "Barkskin", "level": 2, "class_id": "Alchemist" },
+      { "name": "Ironskin", "level": 2, "class_id": "Alchemist" }
+    ],
+    "languages": ["Common", "Draconic"],
+    "expected": {
+      "total_level": 6,
+      "base_attack_bonus": 4,
+      "saves": {
+        "Fortitude": 9,
+        "Reflex": 12,
+        "Will": 4
+      },
+      "hit_points": 39,
+      "armor_class": 20,
+      "touch_ac": 15,
+      "flat_footed_ac": 15,
+      "cmb": 5,
+      "cmd": 20,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Perception": 9,
+        "Spellcraft": 13,
+        "Knowledge (Arcana)": 13
+      },
+      "spell_slots": {
+        "Alchemist|1": 4,
+        "Alchemist|2": 3
+      },
+      "caster_levels": {
+        "Alchemist": 6
+      },
+      "multi_modal_weapons": [
+        { "weapon_id": "Dagger", "expected_modes": ["melee_one_handed", "thrown"] }
+      ],
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "featured_race_ancestry_and_art",
+          "expected_species_family": "Dhampir",
+          "expected_counts_as": ["Dhampir"],
+          "expected_art_ids": ["dayborn", "fangs"],
+          "expected_conflicting_arts": [["dayborn", "vampiric_empathy"]]
+        }
+      ]
+    }
+  },
+  "sylph-arcanist-headband": {
+    "id": "sylph-arcanist-headband",
+    "name": "Sylph Arcanist 7 (Quick Study + Dimensional Slide + Headband of Vast Int +4)",
+    "profile": "pf1_core",
+    "active_lens_id": "pf1_core",
+    "race_id": "Sylph",
+    "alignment": "NG",
+    "stats": {
+      "STR": 8,
+      "DEX": 14,
+      "CON": 14,
+      "INT": 16,
+      "WIS": 12,
+      "CHA": 14
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Arcanist", "class_level": 1, "hp_roll": 6 },
+      { "character_level": 2, "class_id": "Arcanist", "class_level": 2, "hp_roll": 4 },
+      { "character_level": 3, "class_id": "Arcanist", "class_level": 3, "hp_roll": 4 },
+      { "character_level": 4, "class_id": "Arcanist", "class_level": 4, "hp_roll": 4 },
+      { "character_level": 5, "class_id": "Arcanist", "class_level": 5, "hp_roll": 4 },
+      { "character_level": 6, "class_id": "Arcanist", "class_level": 6, "hp_roll": 4 },
+      { "character_level": 7, "class_id": "Arcanist", "class_level": 7, "hp_roll": 4 }
+    ],
+    "decisions": [
+      { "slot_path": "features.arcanist.exploit.1", "at_level": 1, "value": "Quick Study", "owner_class": "Arcanist" },
+      { "slot_path": "features.arcanist.exploit.3", "at_level": 3, "value": "Dimensional Slide", "owner_class": "Arcanist" },
+      { "slot_path": "features.arcanist.exploit.5", "at_level": 5, "value": "Counterspell", "owner_class": "Arcanist" }
+    ],
+    "feats": [
+      [1, "Quick Study"],
+      [3, "Dimensional Slide"],
+      [5, "Counterspell"],
+      [7, "Empower Spell"]
+    ],
+    "skills": {
+      "Spellcraft": 7.0,
+      "Knowledge (Arcana)": 7.0,
+      "Perception": 7.0,
+      "Fly": 7.0
+    },
+    "equipment": [
+      "Dagger",
+      "Headband of Vast Intelligence +4",
+      "Cloak of Resistance +3",
+      "Ring of Protection +3",
+      "Lesser Metamagic Rod (Extend)",
+      "Pearl of Power (1st)",
+      "Wayfinder"
+    ],
+    "spells": [
+      { "name": "Magic Missile", "level": 1, "class_id": "Arcanist" },
+      { "name": "Shield", "level": 1, "class_id": "Arcanist" },
+      { "name": "Mirror Image", "level": 2, "class_id": "Arcanist" },
+      { "name": "Fireball", "level": 3, "class_id": "Arcanist" },
+      { "name": "Haste", "level": 3, "class_id": "Arcanist" }
+    ],
+    "languages": ["Common", "Auran", "Draconic"],
+    "expected": {
+      "total_level": 7,
+      "base_attack_bonus": 3,
+      "saves": {
+        "Fortitude": 6,
+        "Reflex": 8,
+        "Will": 9
+      },
+      "hit_points": 37,
+      "armor_class": 13,
+      "touch_ac": 13,
+      "flat_footed_ac": 10,
+      "cmb": 2,
+      "cmd": 15,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Spellcraft": 16,
+        "Knowledge (Arcana)": 16
+      },
+      "spell_slots": {
+        "Arcanist|1": 4,
+        "Arcanist|2": 4,
+        "Arcanist|3": 3
+      },
+      "caster_levels": {
+        "Arcanist": 7
+      },
+      "multi_modal_weapons": [
+        { "weapon_id": "Dagger", "expected_modes": ["melee_one_handed", "thrown"] }
+      ],
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "featured_race_ancestry_and_art",
+          "expected_species_family": "Sylph",
+          "expected_counts_as": ["Sylph"],
+          "expected_art_ids": ["breeze_kissed", "whispering_wind"],
+          "expected_conflicting_arts": [["whispering_wind", "wind_listener"]]
+        }
+      ]
+    }
   }
 }

@@ -68,6 +68,23 @@ pub struct SheetExtras {
     pub subordinates: Vec<SubordinateStratumView>,
     #[serde(default)]
     pub build_history: Option<BuildHistory>,
+    #[serde(default)]
+    pub fcb_progress: Vec<FcbProgressView>,
+    #[serde(default)]
+    pub active_archetypes: Vec<String>,
+    #[serde(default)]
+    pub wield_topology_summary: Option<String>,
+}
+
+/// Keyed fractional Favored Class Bonus (FCB) progress bar entry for Page 1 & Page 4.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FcbProgressView {
+    pub class_family: String,
+    pub option_id: String,
+    pub exact_fraction: String,
+    pub granted: i64,
+    pub progress_num: u32,
+    pub progress_den: u32,
 }
 
 /// Situational sub-facet skill bonus evaluated against a [`CutSpec`] via [`FacetMask`].
@@ -209,6 +226,8 @@ pub struct CoreStatsView {
     pub is_advanced_variant: bool,
     pub counts_as: Vec<String>,
     pub active_racial_traits: Vec<String>,
+    pub active_archetypes: Vec<String>,
+    pub fcb_progress: Vec<FcbProgressView>,
     pub template_badges: Vec<String>,
     pub hp_ability_annotation: Option<String>,
     pub immunities: Vec<String>,
@@ -262,6 +281,7 @@ pub struct CombatView {
     pub reach_feet: Option<i32>,
     pub uncanny_dodge: Option<String>,
     pub turning: Option<String>,
+    pub wield_topology_summary: Option<String>,
     pub attack_cards: Vec<AttackCardView>,
     pub mechanism_cards: Vec<MechanismCardView>,
 }
@@ -374,6 +394,8 @@ pub struct ChronicleView {
     pub class_summary: Vec<(String, i32)>,
     pub ancestry_summary: Option<String>,
     pub active_racial_traits: Vec<String>,
+    pub active_archetypes: Vec<String>,
+    pub fcb_progress: Vec<FcbProgressView>,
     pub template_badges: Vec<String>,
     pub provenance_line: String,
     pub rule_gaps: Vec<(String, String)>,
@@ -438,7 +460,7 @@ pub fn build_view_model(
     let portrait_caption = format!("{race_display} · {size_display}");
     let lens_badge = format!("LENS: {}", lens.id.as_str().to_ascii_uppercase());
 
-    let core_stats = build_core_stats(snapshot);
+    let core_stats = build_core_stats(snapshot, extras);
     let combat = build_combat(snapshot, lens, extras);
     let skills = build_skills(snapshot, lens, extras);
     let spellcasting = build_spellcasting(snapshot, lens, extras);
@@ -559,7 +581,10 @@ fn derive_monogram(name: &str) -> String {
     }
 }
 
-fn build_core_stats(snapshot: &CharacterSnapshot) -> DomainSection<CoreStatsView> {
+fn build_core_stats(
+    snapshot: &CharacterSnapshot,
+    extras: &SheetExtras,
+) -> DomainSection<CoreStatsView> {
     check_domain(snapshot, SnapshotDomain::CoreStats, || {
         let body = snapshot.creature_body.as_ref();
         let abilities = std::array::from_fn(|idx| {
@@ -623,6 +648,8 @@ fn build_core_stats(snapshot: &CharacterSnapshot) -> DomainSection<CoreStatsView
             is_advanced_variant,
             counts_as,
             active_racial_traits,
+            active_archetypes: extras.active_archetypes.clone(),
+            fcb_progress: extras.fcb_progress.clone(),
             template_badges,
             hp_ability_annotation,
             immunities,
@@ -818,6 +845,7 @@ fn build_combat(
             reach_feet: snapshot.reach_feet,
             uncanny_dodge,
             turning,
+            wield_topology_summary: extras.wield_topology_summary.clone(),
             attack_cards,
             mechanism_cards: extras.mechanism_cards.clone(),
         }
@@ -1783,6 +1811,8 @@ fn build_chronicle(
             class_summary: class_summary.to_vec(),
             ancestry_summary,
             active_racial_traits,
+            active_archetypes: extras.active_archetypes.clone(),
+            fcb_progress: extras.fcb_progress.clone(),
             template_badges,
             provenance_line,
             rule_gaps,

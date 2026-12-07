@@ -79,6 +79,16 @@ pub(crate) enum TextOrJsonFormat {
     Json,
 }
 
+/// Output format for `compare-lenses`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum CompareLensesFormat {
+    #[value(alias = "txt", alias = "plain")]
+    Text,
+    #[value(alias = "md")]
+    Markdown,
+    Json,
+}
+
 /// Output format for character-sheet evaluation and export subcommands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub(crate) enum CliOutputFormat {
@@ -389,6 +399,29 @@ pub(crate) struct MigrateSaveArgs {
     pub(crate) json: bool,
 }
 
+#[derive(Debug, Args)]
+pub(crate) struct CompareLensesArgs {
+    /// Path to a `.json`/`.pcg` character save or character ID inside `--characters-dir`.
+    pub(crate) target: String,
+    #[command(flatten)]
+    pub(crate) rules: EvalRuleSourceArgs,
+    /// Comma-separated rule lens IDs to compare side by side.
+    #[arg(long = "lenses", default_value = "dnd35,pf1_core,pf1_unchained")]
+    pub(crate) lenses: String,
+    /// External lens JSON or TOML file to include in the comparison; repeatable.
+    #[arg(long = "lens-file", value_name = "PATH")]
+    pub(crate) lens_files: Vec<PathBuf>,
+    /// Directory containing `<id>.json` saves when `<target>` is passed as a character ID.
+    #[arg(long = "characters-dir", value_name = "DIR")]
+    pub(crate) characters_dir: Option<PathBuf>,
+    /// Only emit rows whose values differ across the selected lenses.
+    #[arg(long = "only-changes")]
+    pub(crate) only_changes: bool,
+    /// Output format (`text`, `markdown`, or `json`).
+    #[arg(long, value_enum, ignore_case = true, default_value_t = CompareLensesFormat::Text)]
+    pub(crate) format: CompareLensesFormat,
+}
+
 #[derive(Debug, Parser)]
 #[command(name = "pcgen", version, about = "PCGen-Rust character engine")]
 pub(crate) struct Cli {
@@ -514,6 +547,8 @@ pub(crate) enum Command {
     Delete(DeleteArgs),
     /// Migrate legacy native save files, bundles, or character directories to current SAVE_SCHEMA.
     MigrateSave(MigrateSaveArgs),
+    /// Compare one character side by side across multiple RuleLenses (3.5e, PF1 Core, PF1 Unchained, custom).
+    CompareLenses(CompareLensesArgs),
 }
 
 pub(crate) fn parse_pairs(values: &[String]) -> Result<BTreeMap<String, i32>> {

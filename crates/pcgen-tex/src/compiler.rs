@@ -44,6 +44,7 @@ pub struct CompiledPdf {
     pub page_count: usize,
     pub theme: SheetTheme,
     pub suppressed_domains: Vec<SnapshotDomain>,
+    pub log_warnings: Vec<String>,
 }
 
 /// RAII ephemeral build directory created with strict `0o700` Unix permissions
@@ -105,21 +106,30 @@ fn create_dir_0700(path: &Path) -> std::io::Result<()> {
     fs::create_dir(path)
 }
 
+struct RawCompileOutput {
+    bytes: Vec<u8>,
+    page_count: Option<usize>,
+    log_warnings: Vec<String>,
+}
+
 /// Compile a rendered [`TexDocument`] into a byte-deterministic PDF 1.7 document
 /// inside a fresh `0o700` RAII sandbox using `lualatex`.
 pub fn compile_tex_document(
     doc: &TexDocument,
     config: &CompileConfig,
 ) -> Result<CompiledPdf, TexError> {
-    let (bytes, log_pages) = compile_raw_tex_with_pages(&doc.source, config)?;
-    let digest = sha256_hex(&bytes);
-    let page_count = log_pages.unwrap_or_else(|| count_pdf_pages(&bytes));
+    let raw = compile_raw_tex_with_pages(&doc.source, config)?;
+    let digest = sha256_hex(&raw.bytes);
+    let page_count = raw
+        .page_count
+        .unwrap_or_else(|| count_pdf_pages(&raw.bytes));
     Ok(CompiledPdf {
-        bytes,
+        bytes: raw.bytes,
         sha256_hex: digest,
         page_count,
         theme: doc.theme,
         suppressed_domains: doc.suppressed_domains.clone(),
+        log_warnings: raw.log_warnings,
     })
 }
 
@@ -129,14 +139,14 @@ pub fn compile_raw_tex_bytes(
     tex_source: &str,
     config: &CompileConfig,
 ) -> Result<Vec<u8>, TexError> {
-    let (bytes, _) = compile_raw_tex_with_pages(tex_source, config)?;
-    Ok(bytes)
+    let raw = compile_raw_tex_with_pages(tex_source, config)?;
+    Ok(raw.bytes)
 }
 
 fn compile_raw_tex_with_pages(
     tex_source: &str,
     config: &CompileConfig,
-) -> Result<(Vec<u8>, Option<usize>), TexError> {
+) -> Result<RawCompileOutput, TexError> {
     let sandbox = SecureTempDir::create(config.temp_root.as_deref())?;
     let dir = sandbox.path();
 
@@ -194,8 +204,25 @@ fn compile_raw_tex_with_pages(
         .as_deref()
         .and_then(parse_log_page_count)
         .or_else(|| parse_log_page_count(&String::from_utf8_lossy(&output.stdout)));
+    let log_warnings = log_text
+        .as_deref()
+        .map(parse_log_overfull_warnings)
+        .unwrap_or_default();
 
-    Ok((pdf_bytes, log_pages))
+    Ok(RawCompileOutput {
+        bytes: pdf_bytes,
+        page_count: log_pages,
+        log_warnings,
+    })
+}
+
+/// Extract `Overfull \hbox` and `Overfull \vbox` warning lines from a LuaLaTeX log.
+pub fn parse_log_overfull_warnings(log: &str) -> Vec<String> {
+    log.lines()
+        .map(str::trim)
+        .filter(|line| line.starts_with("Overfull \\hbox") || line.starts_with("Overfull \\vbox"))
+        .map(ToOwned::to_owned)
+        .collect()
 }
 
 fn write_sandbox_file(path: &Path, content: &str) -> Result<(), TexError> {

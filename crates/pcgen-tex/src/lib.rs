@@ -30,10 +30,13 @@ pub use compiler::{
 };
 pub use escape::{contains_cjk, encode_tex_clamped, encode_tex_text};
 pub use extras::build_sheet_extras;
+/// Cross-lens comparison API re-exported from `pcgen-engine-core`.
+pub use pcgen_engine_core::lens_diff;
 pub use sha256::{pdf_trailer_id_hex, sha256_bytes, sha256_hex};
 pub use view_model::{
-    ArcanistRackView, ChargeSlotView, CurrencyPurse, DomainSection, FeatureTreeEntry,
-    MechanismCardView, SheetExtras, SheetViewModel, SituationalSkillMod, SubordinateStratumView,
+    ArcanistRackView, ChargeSlotView, CurrencyPurse, DomainSection, FcbProgressView,
+    FeatureTreeEntry, MechanismCardView, SheetExtras, SheetViewModel, SituationalSkillMod,
+    SubordinateStratumView,
 };
 
 use pcgen_core::rule_lens::RuleLens;

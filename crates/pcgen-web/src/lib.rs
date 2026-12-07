@@ -224,6 +224,7 @@ fn html_routes() -> Router<AppState> {
         .route("/workbench", get(workbench::page))
         .route("/editor", get(editor::page).post(editor::save))
         .route("/build", get(build_forms::page).post(build_forms::save))
+        .route("/lens-diff", get(lens_diff_forms::page))
         .route(
             "/decisions",
             get(lens_build_forms::decisions_page).post(lens_build_forms::decisions_post),
@@ -422,6 +423,7 @@ mod item_forms;
 mod joker_forms;
 mod knight_defense_forms;
 mod lens_build_forms;
+mod lens_diff_forms;
 mod library;
 mod loyal_death_forms;
 mod martial_forms;

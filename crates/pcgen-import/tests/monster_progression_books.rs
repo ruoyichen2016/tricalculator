@@ -477,8 +477,8 @@ fn all_compressed_books_have_224_parametric_tiers_7_advanced_variants_and_zero_f
     let races_files = collect_races_toml_files(&books_dir);
     assert_eq!(
         races_files.len(),
-        46,
-        "expected all 46 races*.toml files across data/books"
+        47,
+        "expected all 47 races*.toml files across data/books"
     );
     for path in &races_files {
         let Ok(raw) = fs::read_to_string(path) else {

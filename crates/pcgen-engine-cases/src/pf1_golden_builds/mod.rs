@@ -116,6 +116,13 @@ pub enum Pf1SubsystemProbe {
         expected_extended_count: usize,
         expected_skipped_count: usize,
     },
+    FeaturedRaceAncestryAndArt {
+        expected_species_family: String,
+        expected_counts_as: Vec<String>,
+        expected_art_ids: Vec<String>,
+        #[serde(default)]
+        expected_conflicting_arts: Vec<(String, String)>,
+    },
 }
 
 /// Concrete numerical and structural assertions for a golden PF1 or hybrid build.

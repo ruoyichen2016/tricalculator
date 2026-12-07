@@ -1323,3 +1323,379 @@ fn pf1_core_unchained_and_hybrid_profiles_compile_and_lift_cleanly() {
     assert_pf1_core_feats_gear_and_spells(&pf1_core);
     assert_pf1_unchained_and_hybrid_profiles(&profiles_dir);
 }
+
+fn assert_pf1_featured_races_heritages_and_arts(pf1_core: &pcgen_core::CompiledRulePack) {
+    use pcgen_core::creature_body::{
+        build_race_slot_tree, compose_racial_patches_strict, resolve_race_art_patches,
+    };
+    use pcgen_core::RaceBranchAxis;
+
+    let featured = [
+        "Aasimar",
+        "Tiefling",
+        "Dhampir",
+        "Fetchling",
+        "Catfolk",
+        "Ratfolk",
+        "Sylph",
+        "Ifrit",
+        "Oread",
+        "Undine",
+    ];
+    let mut total_arts = 0usize;
+    for race_id in featured {
+        let Some(race) = pf1_core.races.get(race_id) else {
+            panic!("pf1_core missing featured race {race_id}");
+        };
+        assert_eq!(race.branch_axis, RaceBranchAxis::Base);
+        assert!(race.species_family.is_none());
+        assert!(
+            race.counts_as.iter().any(|c| c == race_id),
+            "{race_id} must declare counts_as"
+        );
+        assert!(
+            !race.racial_traits.is_empty(),
+            "{race_id} must declare traits.* slots"
+        );
+        total_arts += race.alternate_racial_traits.len();
+    }
+    assert!(
+        total_arts >= 20,
+        "expected >= 20 canonical ARTs across PF1 Featured Races, got {total_arts}"
+    );
+
+    for (heritage_id, parent_family) in [
+        ("Angel-Blooded Aasimar", "Aasimar"),
+        ("Peri-Blooded Aasimar", "Aasimar"),
+        ("Musetouched Aasimar", "Aasimar"),
+        ("Oni-Spawn Tiefling", "Tiefling"),
+        ("Demon-Spawn Tiefling", "Tiefling"),
+        ("Daemon-Spawn Tiefling", "Tiefling"),
+        ("Svetocher Dhampir", "Dhampir"),
+        ("Jiang-Shi-Born Dhampir", "Dhampir"),
+    ] {
+        let Some(heritage) = pf1_core.races.get(heritage_id) else {
+            panic!("pf1_core missing variant heritage {heritage_id}");
+        };
+        assert_eq!(heritage.branch_axis, RaceBranchAxis::Heritage);
+        assert_eq!(heritage.species_family.as_deref(), Some(parent_family));
+        assert!(
+            heritage.counts_as.iter().any(|c| c == parent_family),
+            "{heritage_id} must inherit counts_as parent `{parent_family}`"
+        );
+    }
+
+    // SlotTree ⊗ compatibility & conflict verification on Aasimar, Dhampir, and Sylph ARTs.
+    if let Some(aasimar) = pf1_core.races.get("Aasimar") {
+        let tree = build_race_slot_tree(aasimar);
+        let compatible = resolve_race_art_patches(
+            aasimar,
+            &["halo".to_string(), "exalted_resistance".to_string()],
+        );
+        assert!(
+            compatible
+                .as_ref()
+                .is_ok_and(|p| compose_racial_patches_strict(&tree, p).is_ok()),
+            "non-overlapping Aasimar ARTs (halo + exalted_resistance) must compose cleanly"
+        );
+        let conflicting = resolve_race_art_patches(
+            aasimar,
+            &["truespeaker".to_string(), "immortal_spark".to_string()],
+        );
+        assert!(
+            conflicting
+                .as_ref()
+                .is_ok_and(|p| compose_racial_patches_strict(&tree, p).is_err()),
+            "conflicting Aasimar ARTs on traits.skilled (truespeaker ⊗ immortal_spark) must error"
+        );
+    }
+    if let Some(dhampir) = pf1_core.races.get("Dhampir") {
+        let tree = build_race_slot_tree(dhampir);
+        let conflicting = resolve_race_art_patches(
+            dhampir,
+            &["dayborn".to_string(), "vampiric_empathy".to_string()],
+        );
+        assert!(
+            conflicting
+                .as_ref()
+                .is_ok_and(|p| compose_racial_patches_strict(&tree, p).is_err()),
+            "conflicting Dhampir ARTs on traits.spell_like_ability must error"
+        );
+    }
+}
+
+fn assert_pf1_traits_subsystems_and_ue_items(pf1_core: &pcgen_core::CompiledRulePack) {
+    let traits = [
+        "Reactionary",
+        "Magical Lineage",
+        "Wayang Spellhunter",
+        "Fate's Favored",
+        "Indomitable Faith",
+        "Armor Expert",
+        "Rich Parents",
+        "Defender of the Society",
+        "Pragmatic Activator",
+        "Clever Wordplay",
+        "Bruising Intellect",
+        "Seeker",
+        "Heirloom Weapon",
+        "Birthmark",
+        "Student of Philosophy",
+        "Savant",
+        "Dangerously Curious",
+        "Sacred Conduit",
+        "Observant",
+        "Resilient",
+        "Deft Dodger",
+        "Focused Mind",
+        "Desperate Focus",
+        "Blade of Mercy",
+    ];
+    for trait_name in traits {
+        assert!(
+            pf1_core
+                .abilities
+                .values()
+                .any(|ab| ab.name == trait_name && ab.type_tags.iter().any(|t| t == "Trait")),
+            "pf1_core missing PF1 background trait `{trait_name}`"
+        );
+    }
+
+    let subsystem_entries = [
+        "Bloodline: Arcane",
+        "Bloodline: Draconic",
+        "Bloodline: Fey",
+        "Bloodline: Abyssal",
+        "Bloodline: Celestial",
+        "Bloodline: Infernal",
+        "Bloodline: Destined",
+        "Domain: Liberation",
+        "Domain: Travel",
+        "Domain: Luck",
+        "Domain: Trickery",
+        "Domain: War",
+        "Domain: Sun",
+        "Domain: Healing",
+        "Domain: Magic",
+        "Domain: Destruction",
+        "Oracle Mystery: Life",
+        "Oracle Mystery: Battle",
+        "Oracle Mystery: Lore",
+        "Oracle Mystery: Heavens",
+        "Oracle Mystery: Nature",
+        "Oracle Curse: Lame",
+        "Oracle Curse: Blackened",
+        "Oracle Curse: Tongues",
+        "Oracle Curse: Legalistic",
+        "Slumber",
+        "Evil Eye",
+        "Cackle",
+        "Misfortune",
+        "Fortune",
+        "Flight",
+        "Ice Tomb",
+        "Agony",
+        "Infusion",
+        "Frost Bomb",
+        "Precise Bombs",
+        "Feral Mutagen",
+        "Preserve Organs",
+        "Fast Bombs",
+        "Quick Study",
+        "Dimensional Slide",
+        "Potent Magic",
+        "Metamixing",
+        "Counterspell",
+        "Arcane Barrier",
+        "Arcane Accuracy",
+        "Spell Blending",
+        "Empowered Magic",
+        "Hasted Assault",
+        "Broad Study",
+        "Bane Blade",
+        "Shaman Spirit: Life",
+        "Shaman Spirit: Battle",
+        "Shaman Spirit: Lore",
+        "Shaman Spirit: Wind",
+        "Shaman Spirit: Heavens",
+        "Shaman Spirit: Stone",
+        "Order of the Lion",
+        "Order of the Dragon",
+        "Order of the Sword",
+        "Order of the Cockatrice",
+    ];
+    for entry in subsystem_entries {
+        assert!(
+            pf1_core.abilities.values().any(|ab| ab.name == entry),
+            "pf1_core missing class subsystem entry `{entry}`"
+        );
+    }
+
+    let ue_items = [
+        "Belt of Giant Strength +2",
+        "Belt of Giant Strength +4",
+        "Belt of Incredible Dexterity +2",
+        "Belt of Incredible Dexterity +4",
+        "Belt of Physical Might +2",
+        "Headband of Vast Intelligence +2",
+        "Headband of Vast Intelligence +4",
+        "Headband of Inspired Wisdom +2",
+        "Headband of Inspired Wisdom +4",
+        "Headband of Alluring Charisma +2",
+        "Headband of Alluring Charisma +4",
+        "Cloak of Resistance +3",
+        "Cloak of Resistance +4",
+        "Cloak of Resistance +5",
+        "Ring of Protection +1",
+        "Ring of Protection +3",
+        "Amulet of Natural Armor +1",
+        "Amulet of Natural Armor +3",
+        "Handy Haversack",
+        "Bag of Holding (Type I)",
+        "Boots of Speed",
+        "Jingasa of the Fortunate Soldier",
+        "Lesser Metamagic Rod (Extend)",
+        "Lesser Metamagic Rod (Quicken)",
+        "Lesser Metamagic Rod (Empower)",
+        "Pearl of Power (1st)",
+        "Pearl of Power (2nd)",
+        "Pearl of Power (3rd)",
+        "Wand of Cure Light Wounds",
+        "Mithral Chain Shirt +1",
+        "Mithral Buckler +1",
+        "Keen Rapier +1",
+        "Furious Greataxe +1",
+        "Adaptive Composite Longbow +1",
+        "Wayfinder",
+    ];
+    for item_id in ue_items {
+        assert!(
+            pf1_core.equipment.contains_key(item_id),
+            "pf1_core missing Ultimate Equipment item `{item_id}`"
+        );
+    }
+}
+
+#[test]
+fn pf1_featured_races_subsystems_ue_items_eitr_extension_and_wotc_isolation() {
+    use pcgen_core::coords::{ExtensionPackId, LensId};
+    use pcgen_import::books::extension_loader::{
+        discover_extension_packs, load_extension_pack, mount_extension_pack,
+        verify_extension_pack_pins,
+    };
+    use pcgen_import::books::BookModuleFile;
+
+    let root = workspace_root();
+    let profiles_dir = root.join("data/profiles");
+
+    // 1. Verify expanded PF1 corpus on pure tabletop `pf1_core.toml`.
+    let mut pf1_core = match compile_toml_source(&profiles_dir.join("pf1_core.toml")) {
+        Ok(p) => p,
+        Err(err) => panic!("compile pf1_core.toml failed: {err}"),
+    };
+    assert_pf1_featured_races_heritages_and_arts(&pf1_core);
+    assert_pf1_traits_subsystems_and_ue_items(&pf1_core);
+    assert!(
+        pf1_core.races.len() >= 25,
+        "expected >= 25 PF1 races (7 core + 10 featured + 8 heritages), got {}",
+        pf1_core.races.len()
+    );
+    assert!(
+        pf1_core.equipment.len() >= 60,
+        "expected >= 60 PF1 equipment entries, got {}",
+        pf1_core.equipment.len()
+    );
+
+    // 2. Verify external `extensions/pf1_eitr/` pack loads, pins, mounts, and validates rules module.
+    let eitr_dir = root.join("extensions/pf1_eitr");
+    let eitr_pack = match load_extension_pack(&eitr_dir) {
+        Ok(p) => p,
+        Err(err) => panic!("load_extension_pack(extensions/pf1_eitr) failed: {err}"),
+    };
+    assert_eq!(eitr_pack.manifest.pack_id, ExtensionPackId::new("pf1_eitr"));
+    assert_eq!(eitr_pack.manifest.content_sha256.len(), 64);
+    for symbol in [
+        "ext:pf1_eitr:feat_tax",
+        "ext:pf1_eitr:power_attack",
+        "ext:pf1_eitr:deadly_aim",
+        "ext:pf1_eitr:weapon_finesse",
+        "ext:pf1_eitr:agile_maneuvers",
+        "ext:pf1_eitr:deft_maneuvers",
+        "ext:pf1_eitr:powerful_maneuvers",
+    ] {
+        assert!(
+            eitr_pack.exports.iter().any(|s| s == symbol),
+            "extensions/pf1_eitr missing export `{symbol}`"
+        );
+    }
+    let pin = eitr_pack.manifest.to_pin();
+    assert!(verify_extension_pack_pins(&[pin], std::slice::from_ref(&eitr_pack)).is_empty());
+
+    let discovered = match discover_extension_packs(&root.join("extensions")) {
+        Ok(list) => list,
+        Err(err) => panic!("discover_extension_packs failed: {err}"),
+    };
+    assert!(discovered
+        .iter()
+        .any(|p| p.manifest.pack_id == ExtensionPackId::new("pf1_eitr")));
+    assert!(discovered
+        .iter()
+        .any(|p| p.manifest.pack_id == ExtensionPackId::new("pf1_crpg")));
+
+    if let Err(err) = mount_extension_pack(&mut pf1_core, &eitr_pack) {
+        panic!("mount_extension_pack(pf1_eitr) failed: {err}");
+    }
+    assert!(pf1_core
+        .rule_lenses
+        .contains_key(&LensId::new("ext:pf1_eitr:feat_tax")));
+
+    let eitr_rules_text = match std::fs::read_to_string(eitr_dir.join("rules/eitr_feat_tax.toml")) {
+        Ok(t) => t,
+        Err(err) => panic!("read rules/eitr_feat_tax.toml failed: {err}"),
+    };
+    let eitr_rules: BookModuleFile = match toml::from_str(&eitr_rules_text) {
+        Ok(m) => m,
+        Err(err) => panic!("parse rules/eitr_feat_tax.toml failed: {err}"),
+    };
+    assert_eq!(eitr_rules.feats.len(), 6);
+    assert!(eitr_rules
+        .feats
+        .iter()
+        .all(|f| f.id.starts_with("ext:pf1_eitr:")));
+
+    // 3. Verify strict WotC 3.5e isolation: exact baseline counts unchanged!
+    let official = official_pack();
+    assert_eq!(official.classes.len(), 796);
+    assert_eq!(official.abilities.len(), 2943);
+    assert_eq!(official.spells.len(), 3644);
+    assert_eq!(official.races.len(), 2722);
+    for leaked in [
+        "Angel-Blooded Aasimar",
+        "Oni-Spawn Tiefling",
+        "Svetocher Dhampir",
+        "Fetchling",
+        "Ratfolk",
+        "Undine",
+    ] {
+        assert!(
+            !official.races.contains_key(leaked),
+            "PF1 race `{leaked}` must not leak into wotc_official"
+        );
+    }
+    assert!(
+        official
+            .entity_books
+            .values()
+            .all(|book_id| book_id != "pf1_crb" && book_id != "pf1_advanced"),
+        "zero entities from pf1_crb or pf1_advanced may appear in wotc_official"
+    );
+
+    let canonical = match compile_toml_source(&canonical_35e_profile_path()) {
+        Ok(p) => p,
+        Err(err) => panic!("compile wotc_canonical_35e.toml failed: {err}"),
+    };
+    assert_eq!(canonical.classes.len(), 649);
+    assert_eq!(canonical.abilities.len(), 2559);
+    assert_eq!(canonical.spells.len(), 3117);
+    assert_eq!(canonical.races.len(), 2386);
+}

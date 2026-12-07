@@ -44,6 +44,7 @@ pub(super) fn id_query(id: &str) -> String {
 pub(super) enum Page {
     Workbench,
     Studio,
+    LensDiff,
     Encounter,
     Library,
     Spellcasting,
@@ -67,6 +68,7 @@ pub(super) fn start(
     for (kind, path, label) in [
         (Page::Workbench, "/", "Character"),
         (Page::Studio, "/build", "Build"),
+        (Page::LensDiff, "/lens-diff", "Lens Diff"),
         (Page::Spellcasting, "/spellcasting", "Spellcasting"),
         (Page::Encounter, "/class-play", "Encounter"),
         (Page::Library, "/classes", "Rules"),
@@ -88,6 +90,7 @@ pub(super) fn start(
     let mode = match page {
         Page::Workbench => "PREVIEW & EXPLORE",
         Page::Studio => "BUILD & REFINE",
+        Page::LensDiff => "COMPARE & AUDIT",
         Page::Encounter => "PLAY & RESOLVE",
         Page::Library => "READ & UNDERSTAND",
         Page::Spellcasting => "SELECT & CAST",

@@ -5,6 +5,9 @@ use pcgen_core::abstract_values::{
     BabGrade, ContainerKind, DiceTerm, MetamagicAdjustment, SaveGrade,
 };
 use pcgen_core::coords::{ScalingTrackId, SlotPath};
+use pcgen_core::creature_body::{
+    build_race_slot_tree, compose_racial_patches_strict, resolve_race_art_patches,
+};
 use pcgen_core::decisions::DecisionRecord;
 use pcgen_core::encounter_ledger::EncounterLedger;
 use pcgen_core::facet_mask::FacetMask;
@@ -958,6 +961,70 @@ fn probe_witch_hexes_and_cackle(
     }
 }
 
+fn probe_featured_race_ancestry_and_art(
+    engine: &Engine,
+    race_id: &str,
+    expected_family: &str,
+    expected_counts_as: &[String],
+    expected_art_ids: &[String],
+    expected_conflicts: &[(String, String)],
+) -> Pf1GoldenCheckResult {
+    let Some(race) = engine.pack().races.get(race_id) else {
+        return probe_result(
+            "probe.featured_race_ancestry_and_art",
+            format!("race `{race_id}` present"),
+            "missing".to_string(),
+            false,
+            || format!("Race `{race_id}` not found in compiled PF1 rule pack"),
+        );
+    };
+
+    let family_ok = race
+        .effective_species_family()
+        .eq_ignore_ascii_case(expected_family);
+    let counts_as_ok = expected_counts_as
+        .iter()
+        .all(|tag| race.counts_as.iter().any(|c| c.eq_ignore_ascii_case(tag)));
+
+    let base_tree = build_race_slot_tree(race);
+    let arts_applied_ok = match resolve_race_art_patches(race, expected_art_ids) {
+        Ok(patches) => compose_racial_patches_strict(&base_tree, &patches).is_ok(),
+        Err(_) => false,
+    };
+
+    let mut conflicts_ok = true;
+    for (first, second) in expected_conflicts {
+        let pair = [first.clone(), second.clone()];
+        let pair_conflicts = match resolve_race_art_patches(race, &pair) {
+            Ok(patches) => compose_racial_patches_strict(&base_tree, &patches).is_err(),
+            Err(_) => false,
+        };
+        if !pair_conflicts {
+            conflicts_ok = false;
+        }
+    }
+
+    let passed = family_ok && counts_as_ok && arts_applied_ok && conflicts_ok;
+    probe_result(
+        "probe.featured_race_ancestry_and_art",
+        format!(
+            "family={expected_family}, counts_as={expected_counts_as:?}, arts={expected_art_ids:?}, conflicts={}",
+            expected_conflicts.len()
+        ),
+        format!(
+            "family={}, counts_as={:?}, arts_ok={arts_applied_ok}, conflicts_ok={conflicts_ok}",
+            race.effective_species_family(),
+            race.counts_as
+        ),
+        passed,
+        || {
+            format!(
+                "Featured race `{race_id}` ancestry/ART check failed: family_ok={family_ok}, counts_as_ok={counts_as_ok}, arts_applied_ok={arts_applied_ok}, conflicts_ok={conflicts_ok}"
+            )
+        },
+    )
+}
+
 /// Runs all declared PF1 signature subsystem probes for `case`.
 pub(super) fn evaluate_subsystem_probes(
     engine: &Engine,
@@ -1051,6 +1118,19 @@ pub(super) fn evaluate_subsystem_probes(
                 *witch_level,
                 *expected_extended_count,
                 *expected_skipped_count,
+            ),
+            Pf1SubsystemProbe::FeaturedRaceAncestryAndArt {
+                expected_species_family,
+                expected_counts_as,
+                expected_art_ids,
+                expected_conflicting_arts,
+            } => probe_featured_race_ancestry_and_art(
+                engine,
+                &case.race_id,
+                expected_species_family,
+                expected_counts_as,
+                expected_art_ids,
+                expected_conflicting_arts,
             ),
         };
         out.push(res);

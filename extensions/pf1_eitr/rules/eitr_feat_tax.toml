@@ -1,0 +1,40 @@
+# Opt-In External Rule Pack: Elephant in the Room (EitR) Feat-Tax Reduction Rules.
+# Strictly isolated under `extensions/pf1_eitr/` using `ext:pf1_eitr:*` identifiers.
+
+format = "gladius.module"
+
+[[feats]]
+id = "ext:pf1_eitr:power_attack"
+name = "Power Attack (EitR Universal Combat Option)"
+feat_types = ["Combat", "Fighter"]
+summary = "EitR feat-tax consolidation: Available to all characters with BAB +1 without spending a feat slot; trade -1 melee attack (-1 per 4 BAB) for +2 melee damage (+3 two-handed), subsuming Piranha Strike for light weapons."
+
+[[feats]]
+id = "ext:pf1_eitr:deadly_aim"
+name = "Deadly Aim (EitR Universal Combat Option)"
+feat_types = ["Combat", "Fighter"]
+summary = "EitR feat-tax consolidation: Available to all characters with BAB +1 without spending a feat slot; trade -1 ranged attack (-1 per 4 BAB) for +2 ranged damage (+2 per 4 BAB)."
+
+[[feats]]
+id = "ext:pf1_eitr:weapon_finesse"
+name = "Weapon Finesse (EitR Universal Combat Option)"
+feat_types = ["Combat", "Fighter"]
+summary = "EitR feat-tax consolidation: Built-in option for all characters using light weapons, rapiers, whips, spiked chains, or elven curve blades; use Dexterity modifier instead of Strength on melee attack rolls."
+
+[[feats]]
+id = "ext:pf1_eitr:agile_maneuvers"
+name = "Agile Maneuvers (EitR Finesse Consolidation)"
+feat_types = ["Combat", "Fighter"]
+summary = "EitR feat-tax consolidation: Folded into universal finesse; characters automatically apply Dexterity modifier instead of Strength to CMB for maneuvers executed with finesseable weapons or when agile."
+
+[[feats]]
+id = "ext:pf1_eitr:deft_maneuvers"
+name = "Deft Maneuvers"
+feat_types = ["Combat", "Fighter"]
+summary = "EitR feat-tax consolidation: Single feat replacing Improved Dirty Trick, Improved Disarm, Improved Feint, Improved Reposition, Improved Steal, and Improved Trip (+2 CMB/CMD and no AoO on all six maneuvers; removes Int 13 / Combat Expertise gate)."
+
+[[feats]]
+id = "ext:pf1_eitr:powerful_maneuvers"
+name = "Powerful Maneuvers"
+feat_types = ["Combat", "Fighter"]
+summary = "EitR feat-tax consolidation: Single feat replacing Improved Bull Rush, Improved Drag, Improved Overrun, and Improved Sunder (+2 CMB/CMD and no AoO on all four maneuvers; removes Str 13 / Power Attack gate)."

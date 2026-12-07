@@ -7,7 +7,8 @@
 //! - Right (`152pt`): Multi-Modal Attack & Mechanism cards + Defenses/Senses.
 
 use crate::escape::{encode_tex_clamped, encode_tex_text, format_signed};
-use crate::pages::{write_page_header, write_suppressed_notice};
+use crate::pages::appendix::OverflowCollector;
+use crate::pages::write_suppressed_notice;
 use crate::view_model::{CombatView, CoreStatsView, DomainSection, SheetViewModel, SkillsView};
 use std::fmt::Write as _;
 
@@ -16,27 +17,29 @@ const CENTER_W: u32 = 216;
 const RIGHT_W: u32 = 152;
 const ROMAN_SLOTS: [&str; 6] = ["i", "ii", "iii", "iv", "v", "vi"];
 
-pub fn render_hero_page(out: &mut String, vm: &SheetViewModel) {
-    write_page_header(out, vm, 1, "");
-
+pub(crate) fn render_hero_body(
+    out: &mut String,
+    vm: &SheetViewModel,
+    overflow: &mut OverflowCollector,
+) {
     out.push_str("\\noindent\n");
     // Left column: Saves + Skills
     let _ = writeln!(out, "\\begin{{minipage}}[t]{{{LEFT_W}pt}}");
     render_saves_panel(out, &vm.combat);
     out.push_str("\\vspace{5pt}\n");
-    render_skills_panel(out, &vm.skills);
+    render_skills_panel(out, &vm.skills, overflow);
     out.push_str("\\end{minipage}\\hfill\n");
 
-    // Center column: Orbital Ability Arc + Triptych + Vitality & Maneuvers
+    // Center column: Orbital Ability Arc + Triptych + Vitality & Maneuvers + PF1 FCB
     let _ = writeln!(out, "\\begin{{minipage}}[t]{{{CENTER_W}pt}}");
     render_orbital_ability_section(out, vm);
     out.push_str("\\vspace{3pt}\n");
     render_triptych_and_vitality(out, &vm.combat, &vm.core_stats);
     out.push_str("\\end{minipage}\\hfill\n");
 
-    // Right column: Multi-Modal Attacks & Mechanisms + Senses/Defenses
+    // Right column: Multi-Modal Attacks & Mechanisms + Senses/Defenses/Archetypes
     let _ = writeln!(out, "\\begin{{minipage}}[t]{{{RIGHT_W}pt}}");
-    render_attacks_and_mechanisms(out, &vm.combat);
+    render_attacks_and_mechanisms(out, &vm.combat, overflow);
     out.push_str("\\vspace{5pt}\n");
     render_defenses_panel(out, &vm.combat, &vm.core_stats);
     out.push_str("\\end{minipage}\n");
@@ -70,7 +73,11 @@ fn render_saves_panel(out: &mut String, combat: &DomainSection<CombatView>) {
     out.push_str("\\end{gladiusPanel}\n");
 }
 
-fn render_skills_panel(out: &mut String, skills: &DomainSection<SkillsView>) {
+fn render_skills_panel(
+    out: &mut String,
+    skills: &DomainSection<SkillsView>,
+    overflow: &mut OverflowCollector,
+) {
     let _ = writeln!(out, "\\begin{{gladiusPanel}}{{{LEFT_W}}}{{Skills}}");
     match skills {
         DomainSection::Suppressed { domain, reasons } => {
@@ -95,10 +102,10 @@ fn render_skills_panel(out: &mut String, skills: &DomainSection<SkillsView>) {
                     let name_text = if row.notes.is_empty() {
                         encode_tex_clamped(&row.name, 22)
                     } else {
-                        let note_str = encode_tex_clamped(&row.notes.join(", "), 20);
+                        let note_str = encode_tex_clamped(&row.notes.join(", "), 18);
                         format!(
                             "{} {{\\gladiusFontMicro\\color{{GladiusMuted}}{{[}}{note_str}{{]}}}}",
-                            encode_tex_clamped(&row.name, 16)
+                            encode_tex_clamped(&row.name, 15)
                         )
                     };
                     let _ = writeln!(
@@ -110,9 +117,12 @@ fn render_skills_panel(out: &mut String, skills: &DomainSection<SkillsView>) {
                 }
                 if sk.rows.len() > max_rows {
                     let extra = sk.rows.len() - max_rows;
+                    overflow
+                        .skills
+                        .extend(sk.rows.iter().skip(max_rows).cloned());
                     let _ = writeln!(
                         out,
-                        "\\multicolumn{{3}}{{@{{}}r@{{}}}}{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} additional skills)}} \\\\"
+                        "\\multicolumn{{3}}{{@{{}}r@{{}}}}{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} more skills — see Appendix)}} \\\\"
                     );
                 }
                 out.push_str("\\bottomrule\n\\end{tabularx}\n");
@@ -257,13 +267,40 @@ fn render_triptych_and_vitality(
                         encode_tex_clamped(note, 52)
                     );
                 }
+                if !cs.fcb_progress.is_empty() {
+                    let _ = writeln!(out, "\\gladiusRule{{{CENTER_W}}}");
+                    out.push_str("{\\gladiusFontMicro\\bfseries\\color{GladiusArcane}FAVORED CLASS BONUS PROGRESS}\\\\[1pt]\n");
+                    for fcb in cs.fcb_progress.iter().take(3) {
+                        let _ = writeln!(
+                            out,
+                            "{{\\gladiusFontMicro\\textbf{{{}:{}}} {}}} \\gladiusSlotPips{{{}}}{{{}}} \\gladiusBadge{{+{}}}\\\\[1pt]",
+                            encode_tex_clamped(&fcb.class_family, 12),
+                            encode_tex_clamped(&fcb.option_id, 12),
+                            encode_tex_text(&fcb.exact_fraction),
+                            fcb.progress_den.min(6),
+                            fcb.progress_num.min(6),
+                            fcb.granted
+                        );
+                    }
+                    if cs.fcb_progress.len() > 3 {
+                        let extra = cs.fcb_progress.len() - 3;
+                        let _ = writeln!(
+                            out,
+                            "{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} more FCB tracks on Page 4)}}\n"
+                        );
+                    }
+                }
             }
             out.push_str("\\end{gladiusPanel}\n");
         }
     }
 }
 
-fn render_attacks_and_mechanisms(out: &mut String, combat: &DomainSection<CombatView>) {
+fn render_attacks_and_mechanisms(
+    out: &mut String,
+    combat: &DomainSection<CombatView>,
+    overflow: &mut OverflowCollector,
+) {
     let _ = writeln!(
         out,
         "\\begin{{gladiusPanel}}{{{RIGHT_W}}}{{Attacks \\& Mechanisms}}"
@@ -273,11 +310,20 @@ fn render_attacks_and_mechanisms(out: &mut String, combat: &DomainSection<Combat
             write_suppressed_notice(out, RIGHT_W, *domain, reasons);
         }
         DomainSection::Available(c) => {
-            for card in c.attack_cards.iter().take(5) {
+            if let Some(grip) = &c.wield_topology_summary {
+                let _ = writeln!(
+                    out,
+                    "\\gladiusBadge{{WIELD}} {{\\gladiusFontMicro\\color{{GladiusMuted}}{}}}\\\\[2.5pt]",
+                    encode_tex_clamped(grip, 32)
+                );
+            }
+
+            let max_weapons = if c.mechanism_cards.is_empty() { 4 } else { 3 };
+            for card in c.attack_cards.iter().take(max_weapons) {
                 let _ = writeln!(
                     out,
                     "\\textbf{{{}}}\\\\[1pt]",
-                    encode_tex_clamped(&card.weapon_name, 26)
+                    encode_tex_clamped(&card.weapon_name, 24)
                 );
                 out.push_str("\\begin{tabularx}{\\linewidth}{@{} l r X @{}}\n");
                 for line in card.lines.iter().take(3) {
@@ -293,16 +339,34 @@ fn render_attacks_and_mechanisms(out: &mut String, combat: &DomainSection<Combat
                         let _ = writeln!(
                             out,
                             "\\multicolumn{{3}}{{@{{}}l@{{}}}}{{\\gladiusFontMicro\\color{{GladiusMuted}}{}}} \\\\",
-                            encode_tex_clamped(&line.tags, 34)
+                            encode_tex_clamped(&line.tags, 32)
                         );
                     }
                 }
-                out.push_str("\\bottomrule\n\\end{tabularx}\\vspace{3pt}\n");
+                if card.lines.len() > 3 {
+                    let extra = card.lines.len() - 3;
+                    let _ = writeln!(
+                        out,
+                        "\\multicolumn{{3}}{{@{{}}r@{{}}}}{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} more modes)}} \\\\"
+                    );
+                }
+                out.push_str("\\bottomrule\n\\end{tabularx}\\vspace{2.5pt}\n");
+            }
+            if c.attack_cards.len() > max_weapons {
+                let extra = c.attack_cards.len() - max_weapons;
+                overflow
+                    .weapons
+                    .extend(c.attack_cards.iter().skip(max_weapons).cloned());
+                let _ = writeln!(
+                    out,
+                    "{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} more weapons — see Appendix)}}\\\\[2pt]"
+                );
             }
 
             if !c.mechanism_cards.is_empty() {
                 let _ = writeln!(out, "\\gladiusRule{{{RIGHT_W}}}");
-                for mech in c.mechanism_cards.iter().take(4) {
+                let max_mechs = if c.attack_cards.len() <= 2 { 5 } else { 4 };
+                for mech in c.mechanism_cards.iter().take(max_mechs) {
                     let _ = writeln!(
                         out,
                         "\\textbf{{{}}} \\gladiusBadge{{{}}}\\\\",
@@ -321,6 +385,16 @@ fn render_attacks_and_mechanisms(out: &mut String, combat: &DomainSection<Combat
                             mech.uses_max, mech.uses_remaining
                         );
                     }
+                }
+                if c.mechanism_cards.len() > max_mechs {
+                    let extra = c.mechanism_cards.len() - max_mechs;
+                    overflow
+                        .mechanisms
+                        .extend(c.mechanism_cards.iter().skip(max_mechs).cloned());
+                    let _ = writeln!(
+                        out,
+                        "{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} more mechanisms — see Appendix)}}"
+                    );
                 }
             }
         }
@@ -362,6 +436,23 @@ fn render_defenses_panel(
             ));
         } else if cs.is_advanced_variant {
             lines.push("\\textbf{Variant:} \\gladiusBadge{Advanced}".to_string());
+        }
+        if !cs.active_archetypes.is_empty() {
+            let badges: Vec<String> = cs
+                .active_archetypes
+                .iter()
+                .take(3)
+                .map(|a| format!("\\gladiusBadge{{{}}}", encode_tex_clamped(a, 24)))
+                .collect();
+            let suffix = if cs.active_archetypes.len() > 3 {
+                format!(" (+{})", cs.active_archetypes.len() - 3)
+            } else {
+                String::new()
+            };
+            lines.push(format!(
+                "\\textbf{{Archetypes:}} {}{suffix}",
+                badges.join(" ")
+            ));
         }
         if !cs.active_racial_traits.is_empty() {
             lines.push(format!(

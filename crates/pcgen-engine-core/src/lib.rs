@@ -15,6 +15,7 @@ pub mod derived;
 pub mod draft;
 pub mod effects;
 pub mod engine;
+pub mod lens_diff;
 pub mod lens_eval;
 pub mod magic;
 pub mod mechanism_eval;
@@ -36,6 +37,9 @@ pub use effects::{
     advance_draft_creature_body, apply_effects, apply_monster_advancement, EffectState,
 };
 pub use engine::{lane_summary, Engine};
+pub use lens_diff::{
+    compare_draft_across_lenses, lens_display_label, LensDiffColumn, LensDiffReport, LensDiffRow,
+};
 pub use progression::{evaluate_class_formula, ClassProgress};
 pub use snapshot::{
     alignment_morality, AbilityPoolUsage, BoundVestigeSnapshot, CharacterSnapshot,

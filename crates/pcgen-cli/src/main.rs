@@ -58,5 +58,6 @@ fn main() -> Result<()> {
         Command::ImportBundle(args) => commands::bundle::run_import_bundle(args),
         Command::Delete(args) => commands::bundle::run_delete(args),
         Command::MigrateSave(args) => commands::bundle::run_migrate_save(args),
+        Command::CompareLenses(args) => commands::lens_diff::run_compare_lenses(args),
     }
 }

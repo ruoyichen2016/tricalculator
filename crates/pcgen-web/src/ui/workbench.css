@@ -2153,6 +2153,118 @@ nav a[aria-current="step"] { font-weight: 600; }
   font-weight: 650;
 }
 
+/* Cross-lens comparison view (/lens-diff) */
+.lens-diff-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem 1.25rem;
+  align-items: flex-end;
+}
+
+.lens-diff-controls fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem 0.85rem 0.65rem;
+  margin: 0;
+}
+
+.lens-diff-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.lens-diff-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lens-diff-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--pill);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.lens-diff-badge.is-changed {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.lens-diff-badge.is-same {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+
+.lens-diff-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.85rem;
+}
+
+.lens-diff-kpi {
+  background: var(--surface-solid);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem 0.95rem;
+}
+
+.lens-diff-kpi h3 {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.lens-diff-kpi p {
+  margin: 0.2rem 0;
+  font-size: 0.86rem;
+}
+
+.lens-diff-scroll {
+  overflow-x: auto;
+}
+
+.lens-diff-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.lens-diff-table th small {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.lens-diff-row.is-changed {
+  background: color-mix(in srgb, var(--warn-bg) 55%, transparent);
+}
+
+.lens-diff-cell.is-delta {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-weight: 650;
+}
+
+.lens-diff-cell.is-baseline-diff {
+  font-weight: 600;
+}
+
+.lens-diff-pill {
+  white-space: nowrap;
+}
+
 @page {
   margin: 12mm;
 }

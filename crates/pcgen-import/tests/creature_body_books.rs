@@ -21,7 +21,8 @@ fn pf1_core_races_load_racial_traits_and_compose_arts_with_exact_slot_conflicts(
         panic!("expected pf1_core.toml to compile cleanly");
     };
 
-    assert_eq!(pack.races.len(), 7);
+    // 7 CRB core races + 10 ARG Featured Races + 8 Variant Heritages
+    assert_eq!(pack.races.len(), 25);
     for core_name in [
         "Human", "Dwarf", "Elf", "Gnome", "Half-Elf", "Half-Orc", "Halfling",
     ] {

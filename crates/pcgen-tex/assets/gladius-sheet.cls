@@ -38,27 +38,106 @@
 \RequirePackage{multicol}
 
 % OpenType typography: Alegreya (display/serif) + Lato (UI/tables)
-% with automatic HarfBuzz fallback to Noto Serif CJK SC & Noto Sans CJK SC.
-\directlua{
-  if luaotfload and luaotfload.add_fallback then
-    luaotfload.add_fallback("gladius_serif_cjk", { "Noto Serif CJK SC:mode=harf;" })
-    luaotfload.add_fallback("gladius_serif_cjk_bold", { "Noto Serif CJK SC Bold:mode=harf;" })
-    luaotfload.add_fallback("gladius_sans_cjk", { "Noto Sans CJK SC:mode=harf;" })
-    luaotfload.add_fallback("gladius_sans_cjk_bold", { "Noto Sans CJK SC Bold:mode=harf;" })
-  end
+% with automatic HarfBuzz fallback to Noto Serif CJK SC & Noto Sans CJK SC
+% (gracefully falling back to Droid Sans Fallback or Latin-only fonts when
+% CJK fonts are absent so compilation never fails on minimal TeX Live hosts).
+\newif\ifgladius@hascjk
+\gladius@hascjkfalse
+\newif\ifgladius@serifcjk
+\gladius@serifcjkfalse
+\newif\ifgladius@sanscjk
+\gladius@sanscjkfalse
+
+\IfFontExistsTF{Noto Serif CJK SC}{%
+  \gladius@hascjktrue
+  \gladius@serifcjktrue
+  \directlua{
+    if luaotfload and luaotfload.add_fallback then
+      luaotfload.add_fallback("gladius_serif_cjk", { "Noto Serif CJK SC:mode=harf;" })
+      luaotfload.add_fallback("gladius_serif_cjk_bold", { "Noto Serif CJK SC Bold:mode=harf;" })
+    end
+  }%
+}{%
+  \IfFontExistsTF{Droid Sans Fallback}{%
+    \gladius@hascjktrue
+    \gladius@serifcjktrue
+    \directlua{
+      if luaotfload and luaotfload.add_fallback then
+        luaotfload.add_fallback("gladius_serif_cjk", { "Droid Sans Fallback:mode=harf;" })
+        luaotfload.add_fallback("gladius_serif_cjk_bold", { "Droid Sans Fallback:mode=harf;" })
+      end
+    }%
+  }{}%
 }
 
-\setmainfont{Alegreya}[
-  RawFeature={fallback=gladius_serif_cjk},
-  BoldFeatures={RawFeature={fallback=gladius_serif_cjk_bold}},
-  BoldItalicFont={Alegreya Bold},
-]
-\setsansfont{Lato}[
-  RawFeature={fallback=gladius_sans_cjk},
-  BoldFeatures={RawFeature={fallback=gladius_sans_cjk_bold}},
-  ItalicFont={Lato Light},
-  BoldItalicFont={Lato Bold},
-]
+\IfFontExistsTF{Noto Sans CJK SC}{%
+  \gladius@hascjktrue
+  \gladius@sanscjktrue
+  \directlua{
+    if luaotfload and luaotfload.add_fallback then
+      luaotfload.add_fallback("gladius_sans_cjk", { "Noto Sans CJK SC:mode=harf;" })
+      luaotfload.add_fallback("gladius_sans_cjk_bold", { "Noto Sans CJK SC Bold:mode=harf;" })
+    end
+  }%
+}{%
+  \IfFontExistsTF{Droid Sans Fallback}{%
+    \gladius@hascjktrue
+    \gladius@sanscjktrue
+    \directlua{
+      if luaotfload and luaotfload.add_fallback then
+        luaotfload.add_fallback("gladius_sans_cjk", { "Droid Sans Fallback:mode=harf;" })
+        luaotfload.add_fallback("gladius_sans_cjk_bold", { "Droid Sans Fallback:mode=harf;" })
+      end
+    }%
+  }{}%
+}
+
+\IfFontExistsTF{Alegreya}{%
+  \ifgladius@serifcjk
+    \setmainfont{Alegreya}[
+      RawFeature={fallback=gladius_serif_cjk},
+      BoldFeatures={RawFeature={fallback=gladius_serif_cjk_bold}},
+      BoldItalicFont={Alegreya Bold},
+    ]%
+  \else
+    \setmainfont{Alegreya}[BoldItalicFont={Alegreya Bold}]%
+  \fi
+}{%
+  \IfFontExistsTF{DejaVu Serif}{%
+    \ifgladius@serifcjk
+      \setmainfont{DejaVu Serif}[
+        RawFeature={fallback=gladius_serif_cjk},
+        BoldFeatures={RawFeature={fallback=gladius_serif_cjk_bold}},
+      ]%
+    \else
+      \setmainfont{DejaVu Serif}%
+    \fi
+  }{}%
+}
+
+\IfFontExistsTF{Lato}{%
+  \ifgladius@sanscjk
+    \setsansfont{Lato}[
+      RawFeature={fallback=gladius_sans_cjk},
+      BoldFeatures={RawFeature={fallback=gladius_sans_cjk_bold}},
+      ItalicFont={Lato Light},
+      BoldItalicFont={Lato Bold},
+    ]%
+  \else
+    \setsansfont{Lato}[ItalicFont={Lato Light}, BoldItalicFont={Lato Bold}]%
+  \fi
+}{%
+  \IfFontExistsTF{DejaVu Sans}{%
+    \ifgladius@sanscjk
+      \setsansfont{DejaVu Sans}[
+        RawFeature={fallback=gladius_sans_cjk},
+        BoldFeatures={RawFeature={fallback=gladius_sans_cjk_bold}},
+      ]%
+    \else
+      \setsansfont{DejaVu Sans}%
+    \fi
+  }{}%
+}
 
 % Theme color definitions synchronized with gladius-draw.lua.
 \definecolor{GladiusCanvas}{HTML}{FAF6EE}
@@ -105,7 +184,9 @@
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0pt}
 \setlength{\tabcolsep}{3.5pt}
-\renewcommand{\arraystretch}{1.12}
+\renewcommand{\arraystretch}{1.10}
+\tolerance=1200
+\emergencystretch=1.2em
 \color{GladiusInk}
 
 % Semantic typography size macros (all pre-materialized before Wall 2 seals Lua globals).
@@ -129,8 +210,8 @@
 % character data macros are expanded.
 \newsavebox{\gladius@fontpreload}
 \newcommand{\gladius@preload@one}[1]{%
-  {#1$x$\rmfamily A\textbf{A}\textit{A}剑\textbf{剑}%
-   \sffamily A\textbf{A}\textit{A}剑\textbf{剑}}%
+  {#1$x$\rmfamily A\textbf{A}\textit{A}\ifgladius@hascjk 剑\textbf{剑}\fi%
+   \sffamily A\textbf{A}\textit{A}\ifgladius@hascjk 剑\textbf{剑}\fi}%
 }
 \AtBeginDocument{%
   \sbox{\gladius@fontpreload}{%

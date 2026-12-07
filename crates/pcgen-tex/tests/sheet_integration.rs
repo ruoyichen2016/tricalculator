@@ -516,6 +516,7 @@ fn rich_sheet_extras() -> SheetExtras {
             traits_summary: vec!["Outsider".to_string()],
         }],
         build_history: Some(sample_build_history()),
+        ..SheetExtras::default()
     }
 }
 
@@ -1582,5 +1583,600 @@ fn progression_ref_and_advanced_variant_render_page1_badges_with_4page_determini
         assert_eq!(pdf1.page_count, 4, "must preserve strict 4-page layout");
         assert_eq!(pdf1.sha256_hex, pdf2.sha256_hex);
         assert_eq!(pdf1.bytes, pdf2.bytes);
+    }
+}
+
+fn inspect_pdfinfo_page_count(pdf_bytes: &[u8]) -> Option<usize> {
+    if !std::path::Path::new("/usr/bin/pdfinfo").is_file() {
+        return None;
+    }
+    let dir = match SecureTempDir::create(None) {
+        Ok(d) => d,
+        Err(err) => panic!("failed to create temp dir for pdfinfo: {err}"),
+    };
+    let pdf_path = dir.path().join("inspect.pdf");
+    if let Err(err) = fs::write(&pdf_path, pdf_bytes) {
+        panic!("failed to write inspect.pdf: {err}");
+    }
+    let output = match Command::new("/usr/bin/pdfinfo").arg(&pdf_path).output() {
+        Ok(o) => o,
+        Err(err) => panic!("failed to invoke pdfinfo: {err}"),
+    };
+    assert!(
+        output.status.success(),
+        "pdfinfo failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    for line in stdout.lines() {
+        if let Some(rest) = line.strip_prefix("Pages:") {
+            if let Ok(n) = rest.trim().parse::<usize>() {
+                return Some(n);
+            }
+        }
+    }
+    None
+}
+
+fn verify_pdftoppm_renders_png(pdf_bytes: &[u8], expected_pages: usize) {
+    if !std::path::Path::new("/usr/bin/pdftoppm").is_file() {
+        return;
+    }
+    let dir = match SecureTempDir::create(None) {
+        Ok(d) => d,
+        Err(err) => panic!("failed to create temp dir for pdftoppm: {err}"),
+    };
+    let pdf_path = dir.path().join("render.pdf");
+    if let Err(err) = fs::write(&pdf_path, pdf_bytes) {
+        panic!("failed to write render.pdf: {err}");
+    }
+    let prefix = dir.path().join("page");
+    let output = match Command::new("/usr/bin/pdftoppm")
+        .arg("-png")
+        .arg("-r")
+        .arg("72")
+        .arg(&pdf_path)
+        .arg(&prefix)
+        .output()
+    {
+        Ok(o) => o,
+        Err(err) => panic!("failed to invoke pdftoppm: {err}"),
+    };
+    assert!(
+        output.status.success(),
+        "pdftoppm failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let mut png_count = 0usize;
+    let entries = match fs::read_dir(dir.path()) {
+        Ok(e) => e,
+        Err(err) => panic!("read_dir failed: {err}"),
+    };
+    for entry in entries.flatten() {
+        if entry
+            .path()
+            .extension()
+            .and_then(|s| s.to_str())
+            .is_some_and(|ext| ext == "png")
+        {
+            let bytes = match fs::read(entry.path()) {
+                Ok(b) => b,
+                Err(err) => panic!("read rendered png failed: {err}"),
+            };
+            assert!(
+                bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+                "rendered PNG must carry valid PNG header"
+            );
+            png_count += 1;
+        }
+    }
+    assert_eq!(
+        png_count, expected_pages,
+        "pdftoppm PNG count must match PDF page count"
+    );
+}
+
+#[test]
+fn qa_stress_l20_mystic_theurge_dual_caster_paginates_overflow_deterministically() {
+    let mut snap = rich_hero_snapshot();
+    snap.name = "Aurelia of the Twin Stars".to_string();
+    snap.total_level = 20;
+    snap.hit_points = 148;
+    snap.base_attack_bonus = 10;
+    snap.caster_levels = BTreeMap::from([("Wizard".to_string(), 17), ("Cleric".to_string(), 13)]);
+    snap.spell_slots.clear();
+    snap.spell_dcs.clear();
+    snap.spell_access.clear();
+
+    let mut wiz_spells = Vec::new();
+    let mut clr_spells = Vec::new();
+    for lvl in 0..=9u32 {
+        snap.spell_slots.insert(format!("Wizard:{lvl}"), 5);
+        snap.spell_dcs
+            .insert(format!("Wizard:{lvl}"), 18 + lvl as i32);
+        for idx in 1..=4u32 {
+            let name = match (lvl, idx) {
+                (9, 1) => "Wish".to_string(),
+                (9, 2) => "Time Stop".to_string(),
+                (9, 3) => "Meteor Swarm".to_string(),
+                _ => format!("Arcane Sigil L{lvl}-{idx}"),
+            };
+            wiz_spells.push(pcgen_engine_core::magic::AccessibleSpell {
+                spell: name,
+                level: lvl,
+                power: pcgen_core::SpellPowerType::Arcane,
+                known: true,
+                prohibited: false,
+                source_list: "Wizard".to_string(),
+            });
+        }
+    }
+    for lvl in 0..=7u32 {
+        snap.spell_slots.insert(format!("Cleric:{lvl}"), 4);
+        snap.spell_dcs
+            .insert(format!("Cleric:{lvl}"), 17 + lvl as i32);
+        for idx in 1..=3u32 {
+            let name = match (lvl, idx) {
+                (7, 1) => "Resurrection".to_string(),
+                (7, 2) => "Holy Word".to_string(),
+                _ => format!("Divine Prayer L{lvl}-{idx}"),
+            };
+            clr_spells.push(pcgen_engine_core::magic::AccessibleSpell {
+                spell: name,
+                level: lvl,
+                power: pcgen_core::SpellPowerType::Divine,
+                known: true,
+                prohibited: false,
+                source_list: "Cleric".to_string(),
+            });
+        }
+    }
+    // 40 Wizard spells + 24 Cleric spells = 64 spells across 18 spell racks
+    snap.spell_access.insert("Wizard".to_string(), wiz_spells);
+    snap.spell_access.insert("Cleric".to_string(), clr_spells);
+    snap.domain_spells.insert(
+        "Magic".to_string(),
+        vec![DomainSpell {
+            level: 9,
+            name: "Disjunction".to_string(),
+        }],
+    );
+
+    let cfg = TexExportConfig::default();
+    let extras = SheetExtras {
+        metamagic_notes: vec![
+            "Quicken Spell (+4)".to_string(),
+            "Persistent Spell (+2)".to_string(),
+        ],
+        ..SheetExtras::default()
+    };
+
+    if std::path::Path::new("/usr/bin/lualatex").is_file() {
+        let compile_cfg = CompileConfig::default();
+        let pdf1 = match compile_sheet_pdf_with_extras(
+            &snap,
+            &RuleLens::pf1_core(),
+            &cfg,
+            &extras,
+            &compile_cfg,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("Mystic Theurge compile 1 failed: {err}"),
+        };
+        let pdf2 = match compile_sheet_pdf_with_extras(
+            &snap,
+            &RuleLens::pf1_core(),
+            &cfg,
+            &extras,
+            &compile_cfg,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("Mystic Theurge compile 2 failed: {err}"),
+        };
+        assert_eq!(pdf1.sha256_hex, pdf2.sha256_hex);
+        assert_eq!(pdf1.bytes, pdf2.bytes);
+        assert!(
+            pdf1.page_count >= 5,
+            "64-spell dual-caster must trigger clean Appendix pagination (got {} pages)",
+            pdf1.page_count
+        );
+        if let Some(info_pages) = inspect_pdfinfo_page_count(&pdf1.bytes) {
+            assert_eq!(info_pages, pdf1.page_count);
+        }
+        let vbox_warnings: Vec<&String> = pdf1
+            .log_warnings
+            .iter()
+            .filter(|w| w.contains("Overfull \\vbox"))
+            .collect();
+        assert!(
+            vbox_warnings.is_empty(),
+            "Mystic Theurge PDF must have zero Overfull \\vbox warnings: {vbox_warnings:?}"
+        );
+        let text = extract_pdf_text(&pdf1.bytes);
+        assert!(text.contains("Overflow Continuation Appendix"));
+        assert!(text.contains("Wish"));
+        assert!(text.contains("Time Stop"));
+        assert!(text.contains("Meteor Swarm"));
+        assert!(text.contains("Resurrection"));
+        assert!(text.contains("Holy Word"));
+        verify_pdftoppm_renders_png(&pdf1.bytes, pdf1.page_count);
+    }
+}
+
+#[test]
+fn qa_stress_full_rack_arcanist_fcb_archetypes_and_wield_topology() {
+    let mut snap = rich_hero_snapshot();
+    snap.name = "Mireille the Arcanist".to_string();
+    snap.total_level = 18;
+    snap.active_rule_lens = RuleLens::pf1_core();
+    snap.equipment = (1..=18)
+        .map(|idx| {
+            let mut item =
+                EquipmentDefinition::new(format!("gear_{idx}"), format!("Arcane Relic #{idx}"));
+            item.cost_gp = 500.0 * idx as f64;
+            item.weight_lb = 1.5;
+            item.slot = EquipSlot::None;
+            item.location = Some("Pack".to_string());
+            item
+        })
+        .collect();
+
+    let arcanist_racks: Vec<ArcanistRackView> = (1..=9u32)
+        .map(|lvl| ArcanistRackView {
+            class_name: "Arcanist".to_string(),
+            caster_level: 18,
+            spell_level: lvl,
+            prep_distinct_slots: 3,
+            cast_slots_total: 4,
+            cast_slots_remaining: 3,
+            prepared_spells: vec![
+                format!("Arcanist L{lvl} Primary"),
+                format!("Arcanist L{lvl} Utility"),
+            ],
+            quick_study_ready: true,
+            metamixing_ready: lvl <= 7,
+        })
+        .collect();
+
+    let starknife = WeaponSpec {
+        id: "starknife_1".to_string(),
+        name: "Desnan Starknife +3".to_string(),
+        base_damage: DiceTerm::dice_only(1, 4),
+        base_size: CreatureSize::Medium,
+        crit_profile: CritProfile::new(1, 0, 0),
+        crit_multiplier: D20Mult::new(3),
+        is_light: true,
+        is_finesseable: true,
+        damage_types: vec!["Piercing".to_string()],
+        modes: vec![
+            WeaponUsageMode::MeleeOneHanded,
+            WeaponUsageMode::Thrown {
+                range_increment: 20,
+                draw_action: DrawAction::MoveUnlessQuickDraw,
+                post_throw_state: PostThrowState::ImmediateReturn,
+            },
+        ],
+    };
+    let staff = WeaponSpec {
+        id: "quarterstaff_1".to_string(),
+        name: "Staff of Force".to_string(),
+        base_damage: DiceTerm::dice_only(1, 6),
+        base_size: CreatureSize::Medium,
+        crit_profile: CritProfile::new(1, 0, 0),
+        crit_multiplier: D20Mult::new(2),
+        is_light: false,
+        is_finesseable: false,
+        damage_types: vec!["Bludgeoning".to_string()],
+        modes: vec![
+            WeaponUsageMode::MeleeOneHanded,
+            WeaponUsageMode::MeleeTwoHanded {
+                two_hand_power_eligible: true,
+            },
+        ],
+    };
+
+    let feature_nodes: Vec<FeatureTreeEntry> = (1..=28)
+        .map(|idx| FeatureTreeEntry {
+            slot_path: format!("features.arcanist.exploit_{idx}"),
+            name: format!("Arcane Exploit #{idx}"),
+            ui_series_group: if idx <= 14 {
+                "Arcanist Exploits".to_string()
+            } else {
+                "Metamagic & Bloodline".to_string()
+            },
+            detail: "Pool 1 pt".to_string(),
+            active: idx % 7 != 0,
+            suppressed_reason: (idx % 7 == 0).then(|| "Reservoir Depleted".to_string()),
+        })
+        .collect();
+
+    let extras = SheetExtras {
+        arcanist_racks,
+        weapons: vec![starknife, staff],
+        feature_nodes,
+        fcb_progress: vec![
+            pcgen_tex::FcbProgressView {
+                class_family: "Arcanist".to_string(),
+                option_id: "Exploit".to_string(),
+                exact_fraction: "4/6".to_string(),
+                granted: 0,
+                progress_num: 4,
+                progress_den: 6,
+            },
+            pcgen_tex::FcbProgressView {
+                class_family: "Arcanist".to_string(),
+                option_id: "Hp".to_string(),
+                exact_fraction: "12".to_string(),
+                granted: 12,
+                progress_num: 1,
+                progress_den: 1,
+            },
+        ],
+        active_archetypes: vec![
+            "Blood Arcanist (Arcanist)".to_string(),
+            "School Savant (Arcanist)".to_string(),
+        ],
+        wield_topology_summary: Some(
+            "Buckler Shared Hand (Shield AC Retained) · 2 multi-modal weapons".to_string(),
+        ),
+        ..SheetExtras::default()
+    };
+
+    if std::path::Path::new("/usr/bin/lualatex").is_file() {
+        let cfg = TexExportConfig::default();
+        let compile_cfg = CompileConfig::default();
+        let pdf1 = match compile_sheet_pdf_with_extras(
+            &snap,
+            &RuleLens::pf1_core(),
+            &cfg,
+            &extras,
+            &compile_cfg,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("Full-Rack Arcanist compile failed: {err}"),
+        };
+        let pdf2 = match compile_sheet_pdf_with_extras(
+            &snap,
+            &RuleLens::pf1_core(),
+            &cfg,
+            &extras,
+            &compile_cfg,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("Full-Rack Arcanist compile 2 failed: {err}"),
+        };
+        assert_eq!(pdf1.sha256_hex, pdf2.sha256_hex);
+        assert!(pdf1.page_count >= 5);
+        let vbox_warnings: Vec<&String> = pdf1
+            .log_warnings
+            .iter()
+            .filter(|w| w.contains("Overfull \\vbox"))
+            .collect();
+        assert!(
+            vbox_warnings.is_empty(),
+            "Arcanist PDF must have zero Overfull \\vbox warnings: {vbox_warnings:?}"
+        );
+        let text = extract_pdf_text(&pdf1.bytes);
+        assert!(text.contains("FAVORED CLASS BONUS PROGRESS"));
+        assert!(text.contains("Blood Arcanist"));
+        assert!(text.contains("School Savant"));
+        assert!(text.contains("Buckler Shared Hand"));
+        assert!(text.contains("Arcanist L9 Primary"));
+        assert!(text.contains("Arcane Relic #18"));
+        assert!(text.contains("Arcane Exploit #28"));
+    }
+}
+
+#[test]
+fn qa_stress_l15_skald_three_subordinates_and_aura_consent_cards() {
+    let mut snap = rich_hero_snapshot();
+    snap.name = "Torvald Ironvoice".to_string();
+    snap.total_level = 15;
+    snap.active_rule_lens = RuleLens::pf1_core();
+    snap.companions.clear();
+
+    let make_sub =
+        |name: &str, kind: &str, species: &str, hd: u32, hp: i64| SubordinateStratumView {
+            name: name.to_string(),
+            kind: kind.to_string(),
+            species: species.to_string(),
+            base_hd: hd,
+            scores: BTreeMap::from([
+                ("STR".to_string(), 18),
+                ("DEX".to_string(), 14),
+                ("CON".to_string(), 16),
+            ]),
+            natural_armor: 6,
+            master_level: 15,
+            bonus_hd: 4,
+            ac_bonus: 4,
+            spell_resistance: Some(20),
+            hit_points: Some(hp),
+            armor_class: Some(26),
+            touch_ac: Some(14),
+            bab: Some(11),
+            saves: Some((10, 9, 6)),
+            bonus_tricks: 5,
+            abilities: vec!["Share Spells".to_string(), "Evasion".to_string()],
+            traits_summary: vec!["Scent".to_string(), "Darkvision 60 ft".to_string()],
+        };
+
+    let extras = SheetExtras {
+        subordinates: vec![
+            make_sub("Fenrir", "Animal Companion", "Dire Wolf", 12, 118),
+            make_sub(
+                "Astrid Shieldmaiden",
+                "Leadership Cohort",
+                "Human Fighter 13",
+                13,
+                134,
+            ),
+            make_sub("Muninn", "Arcane Familiar", "Raven", 15, 72),
+        ],
+        mechanism_cards: vec![
+            MechanismCardView {
+                name: "Inspired Rage".to_string(),
+                action_cost: "Sustained".to_string(),
+                summary: "Ally Consent: Astrid [Accept], Fenrir [Accept], Muninn [Decline]"
+                    .to_string(),
+                uses_max: 24,
+                uses_remaining: 18,
+            },
+            MechanismCardView {
+                name: "Spell Kenning".to_string(),
+                action_cost: "Full-Round".to_string(),
+                summary: "Cast any Bard, Cleric, or Wizard spell".to_string(),
+                uses_max: 2,
+                uses_remaining: 2,
+            },
+            MechanismCardView {
+                name: "Dirge of Doom".to_string(),
+                action_cost: "Standard".to_string(),
+                summary: "Foes within 30 ft shaken".to_string(),
+                uses_max: 0,
+                uses_remaining: 0,
+            },
+            MechanismCardView {
+                name: "Song of Marching".to_string(),
+                action_cost: "Standard".to_string(),
+                summary: "Hustle without nonlethal fatigue".to_string(),
+                uses_max: 0,
+                uses_remaining: 0,
+            },
+        ],
+        ..SheetExtras::default()
+    };
+
+    if std::path::Path::new("/usr/bin/lualatex").is_file() {
+        let cfg = TexExportConfig::default();
+        let compile_cfg = CompileConfig::default();
+        let pdf = match compile_sheet_pdf_with_extras(
+            &snap,
+            &RuleLens::pf1_core(),
+            &cfg,
+            &extras,
+            &compile_cfg,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("Skald 3-subordinate compile failed: {err}"),
+        };
+        let vbox_warnings: Vec<&String> = pdf
+            .log_warnings
+            .iter()
+            .filter(|w| w.contains("Overfull \\vbox"))
+            .collect();
+        assert!(
+            vbox_warnings.is_empty(),
+            "Skald PDF must have zero Overfull \\vbox warnings: {vbox_warnings:?}"
+        );
+        if let Some(info_pages) = inspect_pdfinfo_page_count(&pdf.bytes) {
+            assert_eq!(info_pages, pdf.page_count);
+        }
+        let text = extract_pdf_text(&pdf.bytes);
+        assert!(text.contains("Fenrir"));
+        assert!(text.contains("Astrid Shieldmaiden"));
+        assert!(text.contains("Muninn"));
+        assert!(text.contains("Inspired Rage"));
+        assert!(text.contains("Song of Marching"));
+    }
+}
+
+#[test]
+fn qa_stress_cjk_unicode_character_compiles_cleanly_with_tex_escaping() {
+    let mut snap = rich_hero_snapshot();
+    snap.name = "天穹魔导士·林墨".to_string();
+    snap.race_id = "天裔人类".to_string();
+    snap.languages = vec![
+        "通用语".to_string(),
+        "龙语".to_string(),
+        "天界语".to_string(),
+    ];
+    snap.spell_access.insert(
+        "Wizard".to_string(),
+        vec![
+            pcgen_engine_core::magic::AccessibleSpell {
+                spell: "星陨术 (100% & #1)".to_string(),
+                level: 1,
+                power: pcgen_core::SpellPowerType::Arcane,
+                known: true,
+                prohibited: false,
+                source_list: "Wizard".to_string(),
+            },
+            pcgen_engine_core::magic::AccessibleSpell {
+                spell: "护盾术 \\input{/etc/passwd}".to_string(),
+                level: 1,
+                power: pcgen_core::SpellPowerType::Arcane,
+                known: true,
+                prohibited: false,
+                source_list: "Wizard".to_string(),
+            },
+        ],
+    );
+
+    let extras = SheetExtras {
+        active_archetypes: vec!["星辰秘术师".to_string()],
+        metamagic_notes: vec!["瞬发施法 · $50% 魔力强化 ^^5c".to_string()],
+        feature_nodes: vec![FeatureTreeEntry {
+            slot_path: "features.linmo.awakening".to_string(),
+            name: "灵脉觉醒".to_string(),
+            ui_series_group: "奥术血脉".to_string(),
+            detail: "青霜剑共鸣 +2".to_string(),
+            active: true,
+            suppressed_reason: None,
+        }],
+        ..SheetExtras::default()
+    };
+
+    let cfg = TexExportConfig::default();
+    let doc = match render_sheet_with_extras(&snap, &RuleLens::pf1_core(), &cfg, &extras) {
+        Ok(d) => d,
+        Err(err) => panic!("CJK render_sheet failed: {err}"),
+    };
+    assert!(!doc.source.contains("\\input{/etc/passwd}"));
+    assert!(!doc.source.contains("^^5c"));
+
+    if std::path::Path::new("/usr/bin/lualatex").is_file() {
+        let compile_cfg = CompileConfig::default();
+        let pdf1 = match compile_sheet_pdf_with_extras(
+            &snap,
+            &RuleLens::pf1_core(),
+            &cfg,
+            &extras,
+            &compile_cfg,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("CJK LuaLaTeX compile 1 failed: {err}"),
+        };
+        let pdf2 = match compile_sheet_pdf_with_extras(
+            &snap,
+            &RuleLens::pf1_core(),
+            &cfg,
+            &extras,
+            &compile_cfg,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("CJK LuaLaTeX compile 2 failed: {err}"),
+        };
+        assert_eq!(
+            pdf1.page_count, 4,
+            "standard CJK sheet must stay strictly 4 pages"
+        );
+        assert_eq!(pdf1.sha256_hex, pdf2.sha256_hex);
+        assert_eq!(pdf1.bytes, pdf2.bytes);
+        let vbox_warnings: Vec<&String> = pdf1
+            .log_warnings
+            .iter()
+            .filter(|w| w.contains("Overfull \\vbox"))
+            .collect();
+        assert!(
+            vbox_warnings.is_empty(),
+            "CJK PDF must have zero Overfull \\vbox warnings: {vbox_warnings:?}"
+        );
+        let text = extract_pdf_text(&pdf1.bytes);
+        assert!(text.contains("天穹魔导士"));
+        assert!(text.contains("林墨"));
+        assert!(text.contains("星陨术"));
+        assert!(text.contains("灵脉觉醒"));
+        verify_pdftoppm_renders_png(&pdf1.bytes, 4);
     }
 }

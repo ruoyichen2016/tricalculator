@@ -4,7 +4,8 @@
 //! standing-guard indicators across class features, feats, and ability pools.
 
 use crate::escape::{encode_tex_clamped, encode_tex_text};
-use crate::pages::{write_page_header, write_suppressed_notice};
+use crate::pages::appendix::OverflowCollector;
+use crate::pages::write_suppressed_notice;
 use crate::view_model::{
     DomainSection, EquipmentView, FeatureSeriesGroup, FeaturesTomeView, SheetViewModel,
 };
@@ -15,22 +16,28 @@ const GEAR_W: u32 = 364;
 const PURSE_W: u32 = 172;
 const COL2_W: u32 = 268;
 
-pub fn render_equipment_tome_page(out: &mut String, vm: &SheetViewModel) {
-    write_page_header(out, vm, 3, "Armory & Features Tome");
-
+pub(crate) fn render_equipment_tome_body(
+    out: &mut String,
+    vm: &SheetViewModel,
+    overflow: &mut OverflowCollector,
+) {
     out.push_str("\\noindent\n");
     let _ = writeln!(out, "\\begin{{minipage}}[t]{{{GEAR_W}pt}}");
-    render_equipment_table(out, &vm.equipment);
+    render_equipment_table(out, &vm.equipment, overflow);
     out.push_str("\\end{minipage}\\hfill\n");
     let _ = writeln!(out, "\\begin{{minipage}}[t]{{{PURSE_W}pt}}");
-    render_purse_and_charges(out, &vm.equipment);
+    render_purse_and_charges(out, &vm.equipment, overflow);
     out.push_str("\\end{minipage}\n");
 
     out.push_str("\\vspace{6pt}\n");
-    render_features_tome(out, &vm.features);
+    render_features_tome(out, &vm.features, overflow);
 }
 
-fn render_equipment_table(out: &mut String, equipment: &DomainSection<EquipmentView>) {
+fn render_equipment_table(
+    out: &mut String,
+    equipment: &DomainSection<EquipmentView>,
+    overflow: &mut OverflowCollector,
+) {
     let _ = writeln!(
         out,
         "\\begin{{gladiusPanel}}{{{GEAR_W}}}{{Carried \\& Equipped Gear}}"
@@ -47,7 +54,7 @@ fn render_equipment_table(out: &mut String, equipment: &DomainSection<EquipmentV
             } else {
                 out.push_str("\\begin{tabularx}{\\linewidth}{@{} l l l r r X @{}}\n");
                 out.push_str("\\gladiusFontMicro\\bfseries Item & \\gladiusFontMicro\\bfseries Slot & \\gladiusFontMicro\\bfseries Loc & \\gladiusFontMicro\\bfseries Wt & \\gladiusFontMicro\\bfseries Cost & \\gladiusFontMicro\\bfseries Properties \\\\\n\\midrule\n");
-                let max_items = 14usize;
+                let max_items = 12usize;
                 for item in eq.items.iter().take(max_items) {
                     let _ = writeln!(
                         out,
@@ -62,9 +69,12 @@ fn render_equipment_table(out: &mut String, equipment: &DomainSection<EquipmentV
                 }
                 if eq.items.len() > max_items {
                     let extra = eq.items.len() - max_items;
+                    overflow
+                        .equipment
+                        .extend(eq.items.iter().skip(max_items).cloned());
                     let _ = writeln!(
                         out,
-                        "\\multicolumn{{6}}{{@{{}}r@{{}}}}{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} additional items)}} \\\\"
+                        "\\multicolumn{{6}}{{@{{}}r@{{}}}}{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} additional items — see Appendix)}} \\\\"
                     );
                 }
                 out.push_str("\\midrule\n");
@@ -80,7 +90,11 @@ fn render_equipment_table(out: &mut String, equipment: &DomainSection<EquipmentV
     out.push_str("\\end{gladiusPanel}\n");
 }
 
-fn render_purse_and_charges(out: &mut String, equipment: &DomainSection<EquipmentView>) {
+fn render_purse_and_charges(
+    out: &mut String,
+    equipment: &DomainSection<EquipmentView>,
+    overflow: &mut OverflowCollector,
+) {
     let _ = writeln!(
         out,
         "\\begin{{gladiusPanel}}{{{PURSE_W}}}{{Coinage \\& Charged Slots}}"
@@ -102,7 +116,8 @@ fn render_purse_and_charges(out: &mut String, equipment: &DomainSection<Equipmen
             if eq.charge_slots.is_empty() {
                 out.push_str("{\\gladiusFontCaption\\color{GladiusMuted}No active staves, wands, or charged implements.}\n");
             } else {
-                for slot in eq.charge_slots.iter().take(6) {
+                let max_slots = 5usize;
+                for slot in eq.charge_slots.iter().take(max_slots) {
                     let _ = writeln!(
                         out,
                         "\\textbf{{{}}} \\gladiusBadge{{{}}}\\\\",
@@ -118,13 +133,27 @@ fn render_purse_and_charges(out: &mut String, equipment: &DomainSection<Equipmen
                         slot.max_charges
                     );
                 }
+                if eq.charge_slots.len() > max_slots {
+                    let extra = eq.charge_slots.len() - max_slots;
+                    overflow
+                        .charge_slots
+                        .extend(eq.charge_slots.iter().skip(max_slots).cloned());
+                    let _ = writeln!(
+                        out,
+                        "{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} more charged slots — see Appendix)}}"
+                    );
+                }
             }
         }
     }
     out.push_str("\\end{gladiusPanel}\n");
 }
 
-fn render_features_tome(out: &mut String, features: &DomainSection<FeaturesTomeView>) {
+fn render_features_tome(
+    out: &mut String,
+    features: &DomainSection<FeaturesTomeView>,
+    overflow: &mut OverflowCollector,
+) {
     let _ = writeln!(
         out,
         "\\begin{{gladiusPanel}}{{{FULL_W}}}{{SlotTree Features Tome \\& Resource Pools}}"
@@ -167,9 +196,9 @@ fn render_features_tome(out: &mut String, features: &DomainSection<FeaturesTomeV
                 let mid = ft.series_groups.len().div_ceil(2);
                 let (left_groups, right_groups) = ft.series_groups.split_at(mid);
                 out.push_str("\\noindent\n");
-                render_feature_column(out, left_groups);
+                render_feature_column(out, left_groups, overflow);
                 out.push_str("\\hfill\n");
-                render_feature_column(out, right_groups);
+                render_feature_column(out, right_groups, overflow);
                 out.push('\n');
             }
 
@@ -185,21 +214,30 @@ fn render_features_tome(out: &mut String, features: &DomainSection<FeaturesTomeV
     out.push_str("\\end{gladiusPanel}\n");
 }
 
-fn render_feature_column(out: &mut String, groups: &[FeatureSeriesGroup]) {
+fn render_feature_column(
+    out: &mut String,
+    groups: &[FeatureSeriesGroup],
+    overflow: &mut OverflowCollector,
+) {
     let _ = writeln!(out, "\\begin{{minipage}}[t]{{{COL2_W}pt}}");
+    let max_entries = 12usize;
     let mut emitted = 0usize;
+    let mut skipped = 0usize;
     for group in groups {
-        if emitted >= 15 {
-            break;
-        }
-        let _ = writeln!(
-            out,
-            "{{\\gladiusFontCaption\\bfseries\\color{{GladiusGoldDark}}\\MakeUppercase{{{}}}}}\\\\[1.5pt]",
-            encode_tex_clamped(&group.group_name, 34)
-        );
+        let mut group_header_written = false;
         for entry in &group.entries {
-            if emitted >= 15 {
-                break;
+            if emitted >= max_entries {
+                skipped += 1;
+                overflow.features.push(entry.clone());
+                continue;
+            }
+            if !group_header_written {
+                let _ = writeln!(
+                    out,
+                    "{{\\gladiusFontCaption\\bfseries\\color{{GladiusGoldDark}}\\MakeUppercase{{{}}}}}\\\\[1.5pt]",
+                    encode_tex_clamped(&group.group_name, 34)
+                );
+                group_header_written = true;
             }
             emitted += 1;
             let status_badge = if entry.active {
@@ -231,7 +269,15 @@ fn render_feature_column(out: &mut String, groups: &[FeatureSeriesGroup]) {
                 );
             }
         }
-        out.push_str("\\vspace{2pt}\n");
+        if group_header_written {
+            out.push_str("\\vspace{2pt}\n");
+        }
+    }
+    if skipped > 0 {
+        let _ = writeln!(
+            out,
+            "{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{skipped} more features — see Appendix)}}"
+        );
     }
     if groups.is_empty() {
         let _ = writeln!(

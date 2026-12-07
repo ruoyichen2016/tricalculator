@@ -5,7 +5,8 @@
 //! sections for `ArcanistHybrid`, Psionics, and all 5 Non-Vancian subsystems.
 
 use crate::escape::{encode_tex_clamped, encode_tex_text, format_signed};
-use crate::pages::{write_page_header, write_suppressed_notice};
+use crate::pages::appendix::{OverflowCollector, OverflowSpellGroup};
+use crate::pages::write_suppressed_notice;
 use crate::view_model::{
     ArcanistRackView, DomainSection, NonVancianView, PsionicsView, SheetViewModel, SpellLevelRack,
     SpellcastingView,
@@ -16,9 +17,12 @@ const FULL_W: u32 = 550;
 const COL3_W: u32 = 176;
 const COL2_W: u32 = 268;
 
-pub fn render_grimoire_page(out: &mut String, vm: &SheetViewModel) {
-    write_page_header(out, vm, 2, "Grimoire & Arcane Racks");
-    render_spellcasting_section(out, &vm.spellcasting);
+pub(crate) fn render_grimoire_body(
+    out: &mut String,
+    vm: &SheetViewModel,
+    overflow: &mut OverflowCollector,
+) {
+    render_spellcasting_section(out, &vm.spellcasting, overflow);
     out.push_str("\\vspace{6pt}\n");
 
     out.push_str("\\noindent\n");
@@ -30,7 +34,11 @@ pub fn render_grimoire_page(out: &mut String, vm: &SheetViewModel) {
     out.push_str("\\end{minipage}\n");
 }
 
-fn render_spellcasting_section(out: &mut String, casting: &DomainSection<SpellcastingView>) {
+fn render_spellcasting_section(
+    out: &mut String,
+    casting: &DomainSection<SpellcastingView>,
+    overflow: &mut OverflowCollector,
+) {
     let _ = writeln!(
         out,
         "\\begin{{gladiusPanel}}{{{FULL_W}}}{{Spellcasting Grimoire (Levels 0–9)}}"
@@ -46,13 +54,13 @@ fn render_spellcasting_section(out: &mut String, casting: &DomainSection<Spellca
                     "{\\gladiusFontCaption\\color{GladiusMuted}No Vancian spellcasting tracks active on this character.}\\\\[3pt]\n",
                 );
             } else {
-                render_three_column_spell_racks(out, sc);
+                render_three_column_spell_racks(out, sc, overflow);
             }
             if !sc.arcanist_racks.is_empty() {
-                render_arcanist_hybrid_racks(out, &sc.arcanist_racks);
+                render_arcanist_hybrid_racks(out, &sc.arcanist_racks, overflow);
             }
             if !sc.domain_spells.is_empty() || !sc.metamagic_notes.is_empty() {
-                render_domains_and_metamagic(out, sc);
+                render_domains_and_metamagic(out, sc, overflow);
             }
         }
     }
@@ -100,7 +108,11 @@ fn render_casting_summary_bar(out: &mut String, sc: &SpellcastingView) {
     out.push_str("\\bottomrule\n\\end{tabularx}\\vspace{4pt}\n");
 }
 
-fn render_three_column_spell_racks(out: &mut String, sc: &SpellcastingView) {
+fn render_three_column_spell_racks(
+    out: &mut String,
+    sc: &SpellcastingView,
+    overflow: &mut OverflowCollector,
+) {
     let mut flat_racks: Vec<(String, &SpellLevelRack)> = Vec::new();
     for track in &sc.tracks {
         for rack in &track.racks {
@@ -110,6 +122,10 @@ fn render_three_column_spell_racks(out: &mut String, sc: &SpellcastingView) {
     if flat_racks.is_empty() {
         return;
     }
+
+    let dense_grimoire = flat_racks.len() > 10 || !sc.arcanist_racks.is_empty();
+    let max_racks_per_col = if dense_grimoire { 4usize } else { 5usize };
+    let max_spells_inline = if dense_grimoire { 4usize } else { 5usize };
 
     // Partition levels across 3 balanced visual columns (e.g. L0–L3, L4–L6, L7–L9).
     let mut cols: [Vec<(String, &SpellLevelRack)>; 3] = [Vec::new(), Vec::new(), Vec::new()];
@@ -136,7 +152,7 @@ fn render_three_column_spell_racks(out: &mut String, sc: &SpellcastingView) {
                 "{{\\gladiusFontMicro\\color{{GladiusMuted}}{range_lbl}: —}}"
             );
         } else {
-            for (cls, rack) in col.iter().take(5) {
+            for (cls, rack) in col.iter().take(max_racks_per_col) {
                 let dc_str = rack
                     .save_dc
                     .map_or_else(|| "DC —".to_string(), |dc| format!("DC {dc}"));
@@ -159,17 +175,52 @@ fn render_three_column_spell_racks(out: &mut String, sc: &SpellcastingView) {
                     let preview = rack
                         .spells
                         .iter()
-                        .take(5)
-                        .map(|s| encode_tex_clamped(s, 26))
+                        .take(max_spells_inline)
+                        .map(|s| encode_tex_clamped(s, 24))
                         .collect::<Vec<_>>()
                         .join(", ");
-                    let suffix = if rack.spells.len() > 5 {
-                        format!(" (+{})", rack.spells.len() - 5)
+                    let suffix = if rack.spells.len() > max_spells_inline {
+                        let extra_spells: Vec<String> = rack
+                            .spells
+                            .iter()
+                            .skip(max_spells_inline)
+                            .cloned()
+                            .collect();
+                        let count = extra_spells.len();
+                        overflow.spells.push(OverflowSpellGroup {
+                            class_name: cls.clone(),
+                            level: rack.level,
+                            save_dc: rack.save_dc,
+                            slots_total: rack.slots_total,
+                            spells: extra_spells,
+                        });
+                        format!(" (+{count} more — Appendix)")
                     } else {
                         String::new()
                     };
                     let _ = writeln!(out, "{{\\gladiusFontCaption {preview}{suffix}}}\\\\[3pt]");
                 }
+            }
+            if col.len() > max_racks_per_col {
+                let extra = col.len() - max_racks_per_col;
+                for (cls, rack) in col.iter().skip(max_racks_per_col) {
+                    let spells = if rack.spells.is_empty() {
+                        vec!["Slots open for preparation".to_string()]
+                    } else {
+                        rack.spells.clone()
+                    };
+                    overflow.spells.push(OverflowSpellGroup {
+                        class_name: cls.clone(),
+                        level: rack.level,
+                        save_dc: rack.save_dc,
+                        slots_total: rack.slots_total,
+                        spells,
+                    });
+                }
+                let _ = writeln!(
+                    out,
+                    "{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} more spell levels — see Appendix)}}"
+                );
             }
         }
         out.push_str("\\end{minipage}");
@@ -181,12 +232,17 @@ fn render_three_column_spell_racks(out: &mut String, sc: &SpellcastingView) {
     }
 }
 
-fn render_arcanist_hybrid_racks(out: &mut String, racks: &[ArcanistRackView]) {
+fn render_arcanist_hybrid_racks(
+    out: &mut String,
+    racks: &[ArcanistRackView],
+    overflow: &mut OverflowCollector,
+) {
     let _ = writeln!(out, "\\gladiusRule{{{FULL_W}}}");
     out.push_str("{\\gladiusFontCaption\\bfseries\\color{GladiusArcane}ARCANIST HYBRID RACKS (PREP DISTINCT / DAILY CAST)}\\vspace{2pt}\\\\\n");
     out.push_str("\\begin{tabularx}{\\linewidth}{@{} l c c l X @{}}\n");
     out.push_str("\\gladiusFontMicro\\bfseries Class / Lvl & \\gladiusFontMicro\\bfseries Prep & \\gladiusFontMicro\\bfseries Cast Pips & \\gladiusFontMicro\\bfseries Exploit & \\gladiusFontMicro\\bfseries Prepared Spells \\\\\n\\midrule\n");
-    for r in racks.iter().take(6) {
+    let max_racks = 6usize;
+    for r in racks.iter().take(max_racks) {
         let mut flags = Vec::new();
         if r.quick_study_ready {
             flags.push("Quick Study");
@@ -216,10 +272,24 @@ fn render_arcanist_hybrid_racks(out: &mut String, racks: &[ArcanistRackView]) {
             encode_tex_text(&flag_str)
         );
     }
+    if racks.len() > max_racks {
+        let extra = racks.len() - max_racks;
+        overflow
+            .arcanist_racks
+            .extend(racks.iter().skip(max_racks).cloned());
+        let _ = writeln!(
+            out,
+            "\\multicolumn{{5}}{{@{{}}r@{{}}}}{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} more Arcanist racks — see Appendix)}} \\\\"
+        );
+    }
     out.push_str("\\bottomrule\n\\end{tabularx}\\vspace{3pt}\n");
 }
 
-fn render_domains_and_metamagic(out: &mut String, sc: &SpellcastingView) {
+fn render_domains_and_metamagic(
+    out: &mut String,
+    sc: &SpellcastingView,
+    overflow: &mut OverflowCollector,
+) {
     let _ = writeln!(out, "\\gladiusRule{{{FULL_W}}}");
     for (dom, spells) in sc.domain_spells.iter().take(4) {
         let _ = writeln!(
@@ -227,6 +297,16 @@ fn render_domains_and_metamagic(out: &mut String, sc: &SpellcastingView) {
             "{{\\gladiusFontCaption\\textbf{{Domain ({}):}} {}}}\\\\[1pt]",
             encode_tex_clamped(dom, 20),
             encode_tex_clamped(&spells.join(", "), 96)
+        );
+    }
+    if sc.domain_spells.len() > 4 {
+        let extra = sc.domain_spells.len() - 4;
+        overflow
+            .domains
+            .extend(sc.domain_spells.iter().skip(4).cloned());
+        let _ = writeln!(
+            out,
+            "{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} more domains — see Appendix)}}\\\\[1pt]"
         );
     }
     if !sc.metamagic_notes.is_empty() {

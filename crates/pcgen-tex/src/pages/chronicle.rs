@@ -8,7 +8,8 @@
 //! Followed by the chronological `BuildHistory` timeline and build provenance.
 
 use crate::escape::{encode_tex_clamped, encode_tex_text, format_signed};
-use crate::pages::{write_page_header, write_suppressed_notice};
+use crate::pages::appendix::OverflowCollector;
+use crate::pages::write_suppressed_notice;
 use crate::view_model::{
     ChronicleLevelGroup, ChronicleView, DomainSection, SheetViewModel, SubordinateStratumView,
 };
@@ -17,16 +18,30 @@ use std::fmt::Write as _;
 const FULL_W: u32 = 550;
 const COL2_W: u32 = 268;
 
-pub fn render_chronicle_page(out: &mut String, vm: &SheetViewModel) {
-    write_page_header(out, vm, 4, "Subordinates & Chronicle");
-    render_subordinates_section(out, &vm.companions);
-    out.push_str("\\vspace{6pt}\n");
-    render_chronicle_section(out, &vm.chronicle, vm.include_chronicle);
+pub(crate) fn render_chronicle_body(
+    out: &mut String,
+    vm: &SheetViewModel,
+    overflow: &mut OverflowCollector,
+) {
+    let subordinate_count = match &vm.companions {
+        DomainSection::Available(list) => list.len().min(3),
+        DomainSection::Suppressed { .. } => 0,
+    };
+    render_subordinates_section(out, &vm.companions, overflow);
+    out.push_str("\\vspace{5pt}\n");
+    render_chronicle_section(
+        out,
+        &vm.chronicle,
+        vm.include_chronicle,
+        subordinate_count,
+        overflow,
+    );
 }
 
 fn render_subordinates_section(
     out: &mut String,
     companions: &DomainSection<Vec<SubordinateStratumView>>,
+    overflow: &mut OverflowCollector,
 ) {
     let _ = writeln!(
         out,
@@ -40,15 +55,17 @@ fn render_subordinates_section(
             if list.is_empty() {
                 out.push_str("{\\gladiusFontCaption\\color{GladiusMuted}No active companions, familiars, or eidolons bound to this character.}\n");
             } else {
+                let gap = if list.len() >= 3 { "2pt" } else { "4pt" };
                 for sub in list.iter().take(3) {
                     render_single_subordinate(out, sub);
-                    out.push_str("\\vspace{4pt}\n");
+                    let _ = writeln!(out, "\\vspace{{{gap}}}");
                 }
                 if list.len() > 3 {
                     let extra = list.len() - 3;
+                    overflow.subordinates.extend(list.iter().skip(3).cloned());
                     let _ = writeln!(
                         out,
-                        "{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} additional subordinate entities)}}"
+                        "{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{extra} additional subordinate entities — see Appendix)}}"
                     );
                 }
             }
@@ -135,6 +152,8 @@ fn render_chronicle_section(
     out: &mut String,
     chronicle: &DomainSection<ChronicleView>,
     include_chronicle: bool,
+    subordinate_count: usize,
+    overflow: &mut OverflowCollector,
 ) {
     let _ = writeln!(
         out,
@@ -189,6 +208,40 @@ fn render_chronicle_section(
                     encode_tex_clamped(ancestry, 108)
                 );
             }
+            if !ch.active_archetypes.is_empty() {
+                let badges: Vec<String> = ch
+                    .active_archetypes
+                    .iter()
+                    .take(6)
+                    .map(|a| format!("\\gladiusBadge{{{}}}", encode_tex_clamped(a, 28)))
+                    .collect();
+                let _ = writeln!(
+                    out,
+                    "{{\\gladiusFontMicro\\textbf{{Active Archetypes:}} {}}}\\\\[2pt]",
+                    badges.join(" ")
+                );
+            }
+            if !ch.fcb_progress.is_empty() {
+                let fcb_badges: Vec<String> = ch
+                    .fcb_progress
+                    .iter()
+                    .take(5)
+                    .map(|f| {
+                        format!(
+                            "\\gladiusBadge{{{}:{} {} (+{})}}",
+                            encode_tex_clamped(&f.class_family, 12),
+                            encode_tex_clamped(&f.option_id, 12),
+                            encode_tex_text(&f.exact_fraction),
+                            f.granted
+                        )
+                    })
+                    .collect();
+                let _ = writeln!(
+                    out,
+                    "{{\\gladiusFontMicro\\textbf{{PF1 Favored Class Bonuses:}} {}}}\\\\[2pt]",
+                    fcb_badges.join(" ")
+                );
+            }
             if !ch.template_badges.is_empty() {
                 let badges: Vec<String> = ch
                     .template_badges
@@ -215,12 +268,17 @@ fn render_chronicle_section(
             } else if ch.levels.is_empty() {
                 out.push_str("{\\gladiusFontCaption\\color{GladiusMuted}No chronological build events recorded.}\\\\[3pt]\n");
             } else {
+                let max_per_col = if subordinate_count >= 3 {
+                    5usize
+                } else {
+                    10usize
+                };
                 let mid = ch.levels.len().div_ceil(2);
                 let (left, right) = ch.levels.split_at(mid);
                 out.push_str("\\noindent\n");
-                render_chronicle_column(out, left);
+                render_chronicle_column(out, left, max_per_col, overflow);
                 out.push_str("\\hfill\n");
-                render_chronicle_column(out, right);
+                render_chronicle_column(out, right, max_per_col, overflow);
                 out.push_str("\n\\vspace{4pt}\n");
             }
 
@@ -253,17 +311,26 @@ fn render_chronicle_section(
     out.push_str("\\end{gladiusPanel}\n");
 }
 
-fn render_chronicle_column(out: &mut String, levels: &[ChronicleLevelGroup]) {
+fn render_chronicle_column(
+    out: &mut String,
+    levels: &[ChronicleLevelGroup],
+    max_per_col: usize,
+    overflow: &mut OverflowCollector,
+) {
     let _ = writeln!(out, "\\begin{{minipage}}[t]{{{COL2_W}pt}}");
     let mut emitted = 0usize;
+    let mut skipped = 0usize;
     for grp in levels {
-        if emitted >= 12 {
-            break;
-        }
-        let _ = writeln!(out, "\\gladiusBadge{{LEVEL {}}}\\\\[1pt]", grp.level);
+        let mut level_header_written = false;
         for ev in &grp.events {
-            if emitted >= 12 {
-                break;
+            if emitted >= max_per_col {
+                skipped += 1;
+                overflow.chronicle_events.push((grp.level, ev.clone()));
+                continue;
+            }
+            if !level_header_written {
+                let _ = writeln!(out, "\\gladiusBadge{{LEVEL {}}}\\\\[1pt]", grp.level);
+                level_header_written = true;
             }
             emitted += 1;
             let _ = writeln!(
@@ -272,7 +339,15 @@ fn render_chronicle_column(out: &mut String, levels: &[ChronicleLevelGroup]) {
                 encode_tex_clamped(ev, 56)
             );
         }
-        out.push_str("\\vspace{2pt}\n");
+        if level_header_written {
+            out.push_str("\\vspace{2pt}\n");
+        }
+    }
+    if skipped > 0 {
+        let _ = writeln!(
+            out,
+            "{{\\gladiusFontMicro\\color{{GladiusMuted}}(+{skipped} more events — see Appendix)}}"
+        );
     }
     if levels.is_empty() {
         out.push_str("{\\gladiusFontMicro\\color{GladiusMuted}—}\n");

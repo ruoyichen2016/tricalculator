@@ -1997,3 +1997,230 @@ fn cli_level_up_acquired_template_preview_and_schema3_persistence() {
         serde_json::json!([{ "template_id": "Lich", "acquired_at_level": 11 }])
     );
 }
+
+#[test]
+fn cli_compare_lenses_renders_text_markdown_json_and_lens_files() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("cli-compare-lenses");
+    let chars_dir = tmp.path().join("chars");
+    if let Err(err) = std::fs::create_dir_all(&chars_dir) {
+        panic!("create chars dir failed: {err}");
+    }
+
+    let draft_path = chars_dir.join("hero_diff.json");
+    let draft_json = serde_json::json!({
+        "id": "hero_diff",
+        "name": "Hero Diff",
+        "race_id": "Human",
+        "campaign": "35e",
+        "alignment": "NG",
+        "stats": {
+            "STR": 16,
+            "DEX": 14,
+            "CON": 14,
+            "INT": 12,
+            "WIS": 12,
+            "CHA": 10
+        },
+        "advancement": [
+            { "character_level": 1, "lanes": [{ "lane_id": "primary", "class_id": "Fighter", "class_level": 1, "hit_points_gained": 10 }] },
+            { "character_level": 2, "lanes": [{ "lane_id": "primary", "class_id": "Wizard", "class_level": 1, "hit_points_gained": 4 }] },
+            { "character_level": 3, "lanes": [{ "lane_id": "primary", "class_id": "Fighter", "class_level": 2, "hit_points_gained": 6 }] },
+            { "character_level": 4, "lanes": [{ "lane_id": "primary", "class_id": "Wizard", "class_level": 2, "hit_points_gained": 3 }] },
+            { "character_level": 5, "lanes": [{ "lane_id": "primary", "class_id": "Wizard", "class_level": 3, "hit_points_gained": 3 }] }
+        ]
+    });
+    let draft_text = match serde_json::to_string_pretty(&draft_json) {
+        Ok(s) => s,
+        Err(err) => panic!("serialize draft failed: {err}"),
+    };
+    if let Err(err) = std::fs::write(&draft_path, draft_text) {
+        panic!("write draft failed: {err}");
+    }
+
+    let custom_lens_path = tmp.path().join("house_lens.json");
+    let custom_lens = serde_json::json!({
+        "id": "house_custom",
+        "frame": {
+            "skill_rank_model": "pf1_class_bonus",
+            "favored_class": { "mode": "pf1_bonus", "allowed_count": 2 },
+            "prc_save": "reduced_startup"
+        },
+        "horizon": {
+            "skill_cut": "pf1_core",
+            "feat_cadence": "every2_levels",
+            "aggregation": "fractional_unified",
+            "contest": "pf1_cmb_cmd",
+            "crit_stack": "additive_d20_mult",
+            "die_size_chart": "pf1_unified2015",
+            "concentration": "caster_check",
+            "dr_closure": "pf1_enhancement_closure"
+        }
+    });
+    let custom_lens_text = match serde_json::to_string_pretty(&custom_lens) {
+        Ok(s) => s,
+        Err(err) => panic!("serialize custom lens failed: {err}"),
+    };
+    if let Err(err) = std::fs::write(&custom_lens_path, custom_lens_text) {
+        panic!("write custom lens failed: {err}");
+    }
+
+    let chars_dir_arg = chars_dir.to_string_lossy().into_owned();
+    let custom_lens_arg = custom_lens_path.to_string_lossy().into_owned();
+    let toml_lens_arg = root
+        .join("data/lenses/pf1_core.toml")
+        .to_string_lossy()
+        .into_owned();
+
+    // JSON output via character ID + --characters-dir + --lens-file (JSON + TOML)
+    let json_bytes = run_pcgen_ok(
+        &root,
+        &[
+            "compare-lenses",
+            "hero_diff",
+            "--characters-dir",
+            &chars_dir_arg,
+            "--demo",
+            "--lenses",
+            "dnd35,pf1_core,pf1_unchained",
+            "--lens-file",
+            &custom_lens_arg,
+            "--lens-file",
+            &toml_lens_arg,
+            "--format",
+            "json",
+        ],
+    );
+    let json_stdout = String::from_utf8_lossy(&json_bytes);
+    let parsed: Value = match serde_json::from_str(&json_stdout) {
+        Ok(v) => v,
+        Err(err) => panic!("invalid compare-lenses JSON: {err}\n{json_stdout}"),
+    };
+    assert_eq!(parsed["character_name"], "Hero Diff");
+    let cols = match parsed["columns"].as_array() {
+        Some(a) => a,
+        None => panic!("expected columns array in JSON output"),
+    };
+    assert_eq!(cols.len(), 4);
+    assert_eq!(cols[0]["lens_id"], "dnd35");
+    assert_eq!(cols[1]["lens_id"], "pf1_core");
+    assert_eq!(cols[2]["lens_id"], "pf1_unchained");
+    assert_eq!(cols[3]["lens_id"], "house_custom");
+    assert_eq!(cols[0]["maneuver_label"], "Grapple");
+    assert!(cols[0]["cmd"].is_null());
+    assert_eq!(cols[1]["maneuver_label"], "CMB / CMD");
+    assert!(cols[1]["cmd"].is_i64());
+
+    // Markdown output
+    let md_bytes = run_pcgen_ok(
+        &root,
+        &[
+            "compare-lenses",
+            "hero_diff",
+            "--characters-dir",
+            &chars_dir_arg,
+            "--demo",
+            "--format",
+            "markdown",
+            "--only-changes",
+        ],
+    );
+    let md_stdout = String::from_utf8_lossy(&md_bytes);
+    assert!(md_stdout.contains("# Lens Diff: Hero Diff"));
+    assert!(md_stdout.contains("| Δ | Category | Metric |"));
+    assert!(md_stdout.contains("CMB / CMD"));
+
+    // Plain text output
+    let txt_bytes = run_pcgen_ok(
+        &root,
+        &[
+            "compare-lenses",
+            "hero_diff",
+            "--characters-dir",
+            &chars_dir_arg,
+            "--demo",
+            "--format",
+            "text",
+        ],
+    );
+    let txt_stdout = String::from_utf8_lossy(&txt_bytes);
+    assert!(txt_stdout.contains("Lens Diff: Hero Diff"));
+    assert!(txt_stdout.contains("D&D 3.5e"));
+    assert!(txt_stdout.contains("PF1 Core"));
+    assert!(txt_stdout.contains("PF1 Unchained"));
+}
+
+#[test]
+fn cli_compare_lenses_undead_lich_shows_pf1_cha_to_hp_and_fort_delta() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("cli-compare-lenses-lich");
+    let save_path = tmp.path().join("lich_cmp.json");
+    let save_arg = save_path.to_string_lossy().into_owned();
+
+    let _ = run_pcgen_ok(
+        &root,
+        &[
+            "create",
+            "--rule-profile",
+            "wotc_canonical_35e",
+            "--name",
+            "Malakor",
+            "--race",
+            "Human",
+            "--class",
+            "Wizard",
+            "--level",
+            "5",
+            "--stat",
+            "INT=18",
+            "--stat",
+            "CHA=20",
+            "--acquired-template",
+            "Lich@5",
+            "--out",
+            &save_arg,
+        ],
+    );
+
+    let json_bytes = run_pcgen_ok(
+        &root,
+        &[
+            "compare-lenses",
+            &save_arg,
+            "--rule-profile",
+            "wotc_canonical_35e",
+            "--lenses",
+            "dnd35,pf1_core,pf1_unchained",
+            "--format",
+            "json",
+        ],
+    );
+    let json_stdout = String::from_utf8_lossy(&json_bytes);
+    let parsed: Value = match serde_json::from_str(&json_stdout) {
+        Ok(v) => v,
+        Err(err) => panic!("invalid compare-lenses JSON: {err}\n{json_stdout}"),
+    };
+    let cols = match parsed["columns"].as_array() {
+        Some(a) => a,
+        None => panic!("expected columns array"),
+    };
+    assert_eq!(cols.len(), 3);
+    let hp_35 = cols[0]["hp"].as_i64().unwrap_or(0);
+    let hp_pf1 = cols[1]["hp"].as_i64().unwrap_or(0);
+    let fort_35 = cols[0]["fort"].as_i64().unwrap_or(0);
+    let fort_pf1 = cols[1]["fort"].as_i64().unwrap_or(0);
+    assert!(
+        hp_pf1 > hp_35,
+        "expected PF1 CHA-to-HP ({hp_pf1}) > 3.5e 0-CON-HP ({hp_35})"
+    );
+    assert!(
+        fort_pf1 > fort_35,
+        "expected PF1 CHA-to-Fort ({fort_pf1}) > 3.5e 0-CON-Fort ({fort_35})"
+    );
+    let skill_count_pf1 = cols[1]["projected_skill_count"].as_u64().unwrap_or(0);
+    let skill_count_unchained = cols[2]["projected_skill_count"].as_u64().unwrap_or(0);
+    assert!(
+        skill_count_pf1 > skill_count_unchained,
+        "expected PF1 Core skill cut ({skill_count_pf1}) > PF1 Unchained ({skill_count_unchained})"
+    );
+}

@@ -1,0 +1,19 @@
+# Opt-In External Extension Pack: Elephant in the Room (PF1 Feat Tax Reduction).
+# Lives strictly outside crates/ and core data/ under namespace `ext:pf1_eitr:*`.
+
+format = "gladius.extension"
+pack_id = "pf1_eitr"
+semver = "1.0.0"
+description = "Opt-in Elephant in the Room (EitR) Pathfinder 1e feat-tax reduction pack providing the `ext:pf1_eitr:feat_tax` RuleLens and consolidated combat option symbols (`power_attack`, `deadly_aim`, `weapon_finesse`, `agile_maneuvers`, `deft_maneuvers`, `powerful_maneuvers`)."
+lens_files = [
+  "lenses/pf1_eitr_feat_tax.toml",
+]
+exports = [
+  "ext:pf1_eitr:feat_tax",
+  "ext:pf1_eitr:power_attack",
+  "ext:pf1_eitr:deadly_aim",
+  "ext:pf1_eitr:weapon_finesse",
+  "ext:pf1_eitr:agile_maneuvers",
+  "ext:pf1_eitr:deft_maneuvers",
+  "ext:pf1_eitr:powerful_maneuvers",
+]

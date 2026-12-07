@@ -42,8 +42,8 @@ fn all_pf1_and_hybrid_golden_builds_verify_honestly() {
         Err(err) => panic!("load pf1-golden-builds.json failed: {err}"),
     };
     assert!(
-        builds.len() >= 11,
-        "expected at least 11 canonical PF1 & mixed-edition golden builds, got {}",
+        builds.len() >= 15,
+        "expected at least 15 canonical PF1 & mixed-edition golden builds, got {}",
         builds.len()
     );
 
@@ -59,6 +59,10 @@ fn all_pf1_and_hybrid_golden_builds_verify_honestly() {
         "skald-inspired-rage",
         "scaled-fist-unchained-monk",
         "witch-hexes-cackle",
+        "angel-blooded-aasimar-oracle",
+        "oni-spawn-tiefling-bladebound-magus",
+        "dhampir-alchemist-discoveries",
+        "sylph-arcanist-headband",
     ] {
         assert!(
             builds.contains_key(expected_id),

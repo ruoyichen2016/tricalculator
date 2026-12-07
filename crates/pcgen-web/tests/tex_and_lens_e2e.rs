@@ -1630,3 +1630,110 @@ async fn web_progression_ref_and_advanced_variant_api_and_picker_e2e() {
 
     let _ = std::fs::remove_dir_all(characters_root);
 }
+
+#[tokio::test]
+async fn zero_js_lens_diff_route_renders_deltas_filter_and_never_mutates_save() {
+    let characters_root = temp_characters_root("lens-diff-e2e");
+    let repo = CharacterRepository::new(characters_root.clone());
+
+    let mut advancement = Vec::new();
+    for lvl in 1..=5u32 {
+        advancement.push(AdvancementFrame::single(lvl, "Wizard", lvl, 4, 0));
+    }
+    let draft = CharacterDraft {
+        id: "lich-diff-web".into(),
+        name: "Archlich Vael".into(),
+        race_id: "Human".into(),
+        alignment: "NE".into(),
+        stats: BTreeMap::from([
+            ("STR".into(), 10),
+            ("DEX".into(), 14),
+            ("CON".into(), 14),
+            ("INT".into(), 18),
+            ("WIS".into(), 14),
+            ("CHA".into(), 20),
+        ]),
+        advancement,
+        templates: vec!["Lich".into()],
+        skills: BTreeMap::from([
+            ("Spot".into(), 4.0),
+            ("Hide".into(), 4.0),
+            ("Spellcraft".into(), 5.0),
+        ]),
+        ..CharacterDraft::default()
+    };
+    let mut envelope = NativeSaveEnvelope::new(draft, "test-lens-diff-fp", Some("test-ref".into()))
+        .with_pcc(Some("data/profiles/wotc_canonical_35e.toml".into()));
+    if let Err(err) = envelope.character.refresh_build_projection() {
+        panic!("refresh_build_projection failed: {err}");
+    }
+    if let Err(err) = repo.save(&envelope) {
+        panic!("save lich-diff-web failed: {err}");
+    }
+    let saved_before = match repo.load("lich-diff-web") {
+        Ok(e) => e,
+        Err(err) => panic!("load lich-diff-web before failed: {err}"),
+    };
+
+    let router = app(web_config(characters_root.clone()));
+
+    // Primary nav on character page links to /lens-diff
+    let (st_home, _, body_home) = send_get(&router, "/?id=lich-diff-web").await;
+    assert_eq!(st_home, StatusCode::OK);
+    let html_home = String::from_utf8_lossy(&body_home);
+    assert!(
+        html_home.contains(r#"href="/lens-diff?id=lich-diff-web""#),
+        "character header nav should link to /lens-diff"
+    );
+
+    // Default /lens-diff renders 3.5e, PF1 Core, PF1 Unchained with deltas highlighted
+    let (st_diff, _, body_diff) = send_get(&router, "/lens-diff?id=lich-diff-web").await;
+    assert_eq!(st_diff, StatusCode::OK);
+    let html_diff = String::from_utf8_lossy(&body_diff);
+    assert!(
+        !html_diff.contains("<script"),
+        "/lens-diff must remain zero-JS"
+    );
+    assert!(html_diff.contains("Lens Diff · Archlich Vael"));
+    assert!(html_diff.contains("D&amp;D 3.5e"));
+    assert!(html_diff.contains("PF1 Core"));
+    assert!(html_diff.contains("PF1 Unchained"));
+    assert!(html_diff.contains("CMB / CMD"));
+    assert!(html_diff.contains("Grapple"));
+    assert!(html_diff.contains("is-changed"));
+    assert!(html_diff.contains("is-delta"));
+    assert!(html_diff.contains("CHA (CON —)"));
+    assert!(html_diff.contains("None / 0 (CON —)"));
+
+    // Filtered GET form submission (2 lenses + only_changes=on) hides matching rows
+    let (st_filt, _, body_filt) = send_get(
+        &router,
+        "/lens-diff?id=lich-diff-web&submitted=1&lens=dnd35&lens=pf1_core&only_changes=on",
+    )
+    .await;
+    assert_eq!(st_filt, StatusCode::OK);
+    let html_filt = String::from_utf8_lossy(&body_filt);
+    assert!(!html_filt.contains("<script"));
+    assert!(html_filt.contains("Filter: differences only"));
+    assert!(!html_filt.contains(">Match<"));
+
+    // Empty lens submission shows unified DecisionStatus warning notice cleanly
+    let (st_empty, _, body_empty) =
+        send_get(&router, "/lens-diff?id=lich-diff-web&submitted=1").await;
+    assert_eq!(st_empty, StatusCode::OK);
+    let html_empty = String::from_utf8_lossy(&body_empty);
+    assert!(html_empty.contains("Select at least one RuleLens"));
+    assert!(html_empty.contains("Invalid input"));
+
+    // Save on disk is completely unchanged
+    let saved_after = match repo.load("lich-diff-web") {
+        Ok(e) => e,
+        Err(err) => panic!("load lich-diff-web after failed: {err}"),
+    };
+    assert_eq!(
+        saved_before.character, saved_after.character,
+        "/lens-diff must never mutate the saved character"
+    );
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}
