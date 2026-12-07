@@ -24,6 +24,7 @@ pub use index::ability_matches_draft;
 pub use skills::class_skill_names;
 pub use state::{AbilityTraits, ClassTraits, EffectState, TypedBonus};
 
+pub use body::{advance_draft_creature_body, apply_monster_advancement};
 pub(crate) use body::{draft_all_template_names, resolve_draft_creature_body};
 pub(crate) use choices::bind_choices;
 pub use execution::apply_effects_with_index;

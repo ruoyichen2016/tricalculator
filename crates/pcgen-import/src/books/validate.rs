@@ -1,8 +1,10 @@
 //! Integrity, `.lst`-trap, playability, and catalog parity validation for TOML rulebooks.
 
 use super::entity_schema::{TomlClassKind, TomlRace, TomlSpell};
+use super::expand_monsters::{count_expanded_parametric_races, expand_book_parametric_races};
 use super::manifest_schema::{BookManifestFile, CatalogBookEntry};
 use crate::error::ImportError;
+use pcgen_core::monster_progression::DRAGON_AGE_CATEGORIES;
 use pcgen_core::slot_algebra::{validate_slot_path, SlotPartition};
 use pcgen_core::{RaceBranchAxis, RacePlayability, RewriteStage};
 use std::collections::{BTreeMap, BTreeSet};
@@ -315,7 +317,15 @@ fn validate_book_header_and_paths(
 }
 
 fn validate_book_races(book: &BookManifestFile) -> Result<(), ImportError> {
+    let mut seen_race_ids: BTreeSet<String> = BTreeSet::new();
     for r in &book.races {
+        let lower_id = r.id.trim().to_ascii_lowercase();
+        if !seen_race_ids.insert(lower_id) {
+            return Err(ImportError::validation(format!(
+                "book '{}': duplicate race id '{}'",
+                book.id, r.id
+            )));
+        }
         check_entity_clean(&book.id, "race", &r.id, &r.name, &r.summary)?;
         validate_playability_and_la(PlayabilityCheck {
             book_id: &book.id,
@@ -327,26 +337,95 @@ fn validate_book_races(book: &BookManifestFile) -> Result<(), ImportError> {
             playable: r.playable,
             level_adjustment: r.level_adjustment,
         })?;
-        let rhd = r.racial_hd.unwrap_or(0);
-        if rhd > 0 {
-            match r.racial_hit_die {
-                Some(4 | 6 | 8 | 10 | 12) => {}
-                other => {
-                    return Err(ImportError::validation(format!(
-                        "book '{}' race '{}': racial_hd = {rhd} requires valid racial_hit_die (4/6/8/10/12), found {:?}",
-                        book.id, r.id, other
-                    )));
-                }
-            }
-        } else if r.racial_hit_die.is_some() {
-            return Err(ImportError::validation(format!(
-                "book '{}' race '{}': racial_hit_die set without positive racial_hd",
-                book.id, r.id
-            )));
-        }
+        validate_racial_hd(&book.id, &r.id, r.racial_hd.unwrap_or(0), r.racial_hit_die)?;
         validate_race_ancestry_and_traits(&book.id, r)?;
     }
+
+    for dragon in &book.true_dragons {
+        if dragon.tiers.len() != DRAGON_AGE_CATEGORIES.len() {
+            return Err(ImportError::validation(format!(
+                "book '{}' true_dragon '{}': expected {} canonical age categories, found {}",
+                book.id,
+                dragon.species_name,
+                DRAGON_AGE_CATEGORIES.len(),
+                dragon.tiers.len()
+            )));
+        }
+    }
+
+    for row in expand_book_parametric_races(book)? {
+        let race = &row.expanded.race;
+        let lower_id = race.id.trim().to_ascii_lowercase();
+        if !seen_race_ids.insert(lower_id) {
+            return Err(ImportError::validation(format!(
+                "book '{}': duplicate race id '{}' across [[races]] and parametric monster specs",
+                book.id, race.id
+            )));
+        }
+        check_entity_clean(
+            &book.id,
+            "race",
+            &race.id,
+            &race.name,
+            &row.expanded.summary,
+        )?;
+        validate_playability_and_la(PlayabilityCheck {
+            book_id: &book.id,
+            kind: "race",
+            id: &race.id,
+            name: &race.name,
+            summary: &row.expanded.summary,
+            playability: Some(row.resolved_playability),
+            playable: row.raw_playable,
+            level_adjustment: row.raw_level_adjustment,
+        })?;
+        validate_racial_hd(&book.id, &race.id, race.racial_hd, race.racial_hit_die)?;
+        if race.branch_axis != RaceBranchAxis::MonsterAgeTier {
+            return Err(ImportError::validation(format!(
+                "book '{}' expanded race '{}': expected branch_axis MonsterAgeTier, found {:?}",
+                book.id, race.id, race.branch_axis
+            )));
+        }
+        if race.progression_ref.is_none() {
+            return Err(ImportError::validation(format!(
+                "book '{}' expanded race '{}': missing MonsterProgressionRef provenance",
+                book.id, race.id
+            )));
+        }
+        if race
+            .species_family
+            .as_deref()
+            .is_none_or(|fam| fam.trim().is_empty())
+        {
+            return Err(ImportError::validation(format!(
+                "book '{}' expanded race '{}': missing non-empty species_family",
+                book.id, race.id
+            )));
+        }
+    }
     Ok(())
+}
+
+fn validate_racial_hd(
+    book_id: &str,
+    race_id: &str,
+    rhd: u32,
+    racial_hit_die: Option<u32>,
+) -> Result<(), ImportError> {
+    if rhd > 0 {
+        match racial_hit_die {
+            Some(4 | 6 | 8 | 10 | 12) => Ok(()),
+            other => Err(ImportError::validation(format!(
+                "book '{book_id}' race '{race_id}': racial_hd = {rhd} requires valid racial_hit_die (4/6/8/10/12), found {other:?}"
+            ))),
+        }
+    } else if racial_hit_die.is_some() {
+        Err(ImportError::validation(format!(
+            "book '{book_id}' race '{race_id}': racial_hit_die set without positive racial_hd"
+        )))
+    } else {
+        Ok(())
+    }
 }
 
 fn validate_race_ancestry_and_traits(book_id: &str, r: &TomlRace) -> Result<(), ImportError> {
@@ -537,6 +616,7 @@ pub(super) fn validate_book_integrity_typed(
 fn count_book_authored_entities(book: &BookManifestFile) -> usize {
     book.skills.len()
         + book.races.len()
+        + count_expanded_parametric_races(book)
         + book.feats.len()
         + book.spells.len()
         + book.powers.len()

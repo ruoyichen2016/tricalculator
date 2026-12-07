@@ -2,8 +2,9 @@
 
 use super::entity_schema::{
     TomlClass, TomlCompanionMod, TomlDeity, TomlDomain, TomlEquipMod, TomlEquipment, TomlFeat,
-    TomlInvocation, TomlManeuver, TomlMystery, TomlPower, TomlRace, TomlSkill, TomlSoulmeld,
-    TomlSpell, TomlSpellListExtension, TomlTemplate, TomlUtterance, TomlVariantPatch, TomlVestige,
+    TomlInvocation, TomlManeuver, TomlMystery, TomlParametricSpecies, TomlPower, TomlRace,
+    TomlSkill, TomlSoulmeld, TomlSpell, TomlSpellListExtension, TomlTemplate, TomlTieredSpecies,
+    TomlTrueDragonSpecies, TomlUtterance, TomlVariantPatch, TomlVestige,
 };
 use pcgen_core::{LegacyPolicy, RewriteStage, SourceTier};
 use serde::{Deserialize, Serialize};
@@ -154,6 +155,12 @@ pub struct BookManifestFile {
     #[serde(default)]
     pub races: Vec<TomlRace>,
     #[serde(default)]
+    pub true_dragons: Vec<TomlTrueDragonSpecies>,
+    #[serde(default)]
+    pub tiered_species: Vec<TomlTieredSpecies>,
+    #[serde(default)]
+    pub parametric_species: Vec<TomlParametricSpecies>,
+    #[serde(default)]
     pub feats: Vec<TomlFeat>,
     #[serde(default)]
     pub spells: Vec<TomlSpell>,
@@ -199,6 +206,12 @@ pub struct BookModuleFile {
     pub skills: Vec<TomlSkill>,
     #[serde(default)]
     pub races: Vec<TomlRace>,
+    #[serde(default)]
+    pub true_dragons: Vec<TomlTrueDragonSpecies>,
+    #[serde(default)]
+    pub tiered_species: Vec<TomlTieredSpecies>,
+    #[serde(default)]
+    pub parametric_species: Vec<TomlParametricSpecies>,
     #[serde(default)]
     pub feats: Vec<TomlFeat>,
     #[serde(default)]

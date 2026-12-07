@@ -12,6 +12,7 @@ use crate::creature_body::{
     TemplateCostModel, TemplateTransform,
 };
 use crate::domain::{RaceDefinition, TemplateDefinition, TemplateKind};
+use crate::monster_progression::{MonsterChassisKind, MonsterProgressionRef};
 
 canonical_enum!(RaceBranchAxis {
     Base,
@@ -23,6 +24,23 @@ canonical_enum!(RaceBranchAxis {
     LesserVariant,
     MonsterAgeTier,
     PrebakedTemplate,
+    AdvancedVariant,
+});
+
+canonical_enum!(MonsterChassisKind {
+    TrueDragon,
+    ElementalTier,
+    SizeTier,
+    SummonTier,
+    AgeTier,
+    HydraHeads,
+});
+
+canonical_struct!(MonsterProgressionRef {
+    chassis,
+    species_id,
+    tier_index,
+    tier_label,
 });
 
 canonical_struct!(RacialTraitSlot {
@@ -140,9 +158,15 @@ canonical_struct!(CreatureBody {
     level_adjustment,
     cr_adjustment,
     cr_formula_hints,
+    progression_ref,
+    natural_armor_bonus,
+    space_feet,
+    reach_feet,
+    natural_attacks,
 });
 
-/// Hash the structured ancestry & Racial `SlotTree` metadata of a [`RaceDefinition`].
+/// Hash the structured ancestry, Racial `SlotTree`, and monster progression provenance
+/// metadata of a [`RaceDefinition`].
 pub(super) fn write_race_ancestry(hasher: &mut FingerprintHasher, race: &RaceDefinition) {
     hasher.begin_struct("RaceAncestry");
     hasher.write_named_field("id", &race.id);
@@ -152,6 +176,7 @@ pub(super) fn write_race_ancestry(hasher: &mut FingerprintHasher, race: &RaceDef
     hasher.write_named_field("ability_rules", &race.ability_rules);
     hasher.write_named_field("racial_traits", &race.racial_traits);
     hasher.write_named_field("alternate_racial_traits", &race.alternate_racial_traits);
+    hasher.write_named_field("progression_ref", &race.progression_ref);
     hasher.end_struct();
 }
 
@@ -190,11 +215,19 @@ pub fn template_transform_fingerprint(transform: &TemplateTransform) -> String {
     hasher.finish()
 }
 
-/// Deterministic, `Debug`-free canonical fingerprint of a race's structured ancestry
-/// and alternate racial traits.
+/// Deterministic, `Debug`-free canonical fingerprint of a race's structured ancestry,
+/// alternate racial traits, and parametric monster progression provenance.
 pub fn race_ancestry_fingerprint(race: &RaceDefinition) -> String {
     let mut hasher = FingerprintHasher::new();
     hasher.write_tag("pcgen-rust/race-ancestry");
     write_race_ancestry(&mut hasher, race);
+    hasher.finish()
+}
+
+/// Deterministic, `Debug`-free canonical fingerprint of a [`MonsterProgressionRef`].
+pub fn monster_progression_ref_fingerprint(progression_ref: &MonsterProgressionRef) -> String {
+    let mut hasher = FingerprintHasher::new();
+    hasher.write_tag("pcgen-rust/monster-progression-ref");
+    progression_ref.canonical_hash(&mut hasher);
     hasher.finish()
 }

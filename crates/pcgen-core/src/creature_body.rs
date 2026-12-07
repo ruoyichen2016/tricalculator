@@ -13,8 +13,12 @@
 
 use crate::coords::SlotPath;
 use crate::domain::{RaceDefinition, TemplateDefinition, TemplateKind};
+use crate::monster_progression::{
+    apply_monster_advancement, default_reach_for_size_rank, default_space_for_size_rank,
+    MonsterAdvancement, MonsterProgressionRef,
+};
 use crate::rule_lens::{ConcentrationLens, ContestLens, RuleLens};
-use crate::rules::{normalize_size, size_rank, SIZE_ORDER};
+use crate::rules::{normalize_size, size_rank, NaturalAttack, SIZE_ORDER};
 use crate::slot_algebra::{
     apply_patches, validate_slot_path, AttrValue, FeatureGrant, SlotConflictError, SlotNode,
     SlotPartition, SlotPatch, SlotPayload, SlotTree,
@@ -49,13 +53,32 @@ pub enum RaceBranchAxis {
     MonsterAgeTier,
     /// Prebaked race+template statblock row (e.g. `Human Warrior Skeleton`, `Kobold Zombie`).
     PrebakedTemplate,
+    /// Singleton advanced monster variant (e.g. `Greater Barghest`, `Nessian Warhound`,
+    /// `Cauchemar`, `Elder Black Pudding`, `Greater Shadow`, `Truly Horrid Umber Hulk`,
+    /// `Dread Wraith`).
+    AdvancedVariant,
 }
 
 impl RaceBranchAxis {
     /// True when this branch belongs to a playable/selectable character lineage rather
-    /// than a monster age tier or prebaked template statblock.
+    /// than a monster age tier, singleton advanced monster variant, or prebaked template statblock.
     pub const fn is_character_lineage(self) -> bool {
-        !matches!(self, Self::MonsterAgeTier | Self::PrebakedTemplate)
+        !matches!(
+            self,
+            Self::MonsterAgeTier | Self::PrebakedTemplate | Self::AdvancedVariant
+        )
+    }
+
+    /// True when this branch belongs to the playable species tree (excludes
+    /// `MonsterAgeTier`, `PrebakedTemplate`, and `AdvancedVariant`).
+    pub const fn is_playable_tree_branch(self) -> bool {
+        self.is_character_lineage()
+    }
+
+    /// True when this branch represents a monster progression tier, singleton advanced
+    /// variant, or prebaked template statblock rather than a playable character lineage.
+    pub const fn is_monster_or_prebaked(self) -> bool {
+        !self.is_character_lineage()
     }
 
     /// Canonical `snake_case` identifier.
@@ -70,6 +93,7 @@ impl RaceBranchAxis {
             Self::LesserVariant => "lesser_variant",
             Self::MonsterAgeTier => "monster_age_tier",
             Self::PrebakedTemplate => "prebaked_template",
+            Self::AdvancedVariant => "advanced_variant",
         }
     }
 }
@@ -385,6 +409,21 @@ pub struct CreatureBody {
     /// Collected CR scaling formula hints from applied templates.
     #[serde(default)]
     pub cr_formula_hints: Vec<String>,
+    /// Optional parametric monster progression provenance inherited from the race.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progression_ref: Option<MonsterProgressionRef>,
+    /// Cumulative natural armor bonus adjustment carried by the creature body (e.g. size advancement).
+    #[serde(default)]
+    pub natural_armor_bonus: i32,
+    /// Effective combat space / facing string (e.g. `"5 ft."`, `"10 ft."`, `"15 ft."`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub space_feet: Option<String>,
+    /// Effective natural reach in feet (e.g. `5`, `10`, `15`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reach_feet: Option<i32>,
+    /// Effective natural attacks carried by the creature body.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub natural_attacks: Vec<NaturalAttack>,
 }
 
 impl CreatureBody {
@@ -433,6 +472,15 @@ impl CreatureBody {
         self.counts_as
             .iter()
             .any(|candidate| candidate.eq_ignore_ascii_case(needle))
+    }
+
+    /// Return a new [`CreatureBody`] advanced by Hit Dice and optional size steps under `lens`.
+    pub fn with_monster_advancement(
+        &self,
+        adv: &MonsterAdvancement,
+        lens: &RuleLens,
+    ) -> CoreResult<Self> {
+        apply_monster_advancement(self, adv, lens)
     }
 }
 
@@ -757,6 +805,18 @@ fn seed_body_from_race(race: &RaceDefinition) -> CreatureBody {
         level_adjustment: race.level_adjustment,
         cr_adjustment: None,
         cr_formula_hints: Vec::new(),
+        progression_ref: race.progression_ref.clone(),
+        natural_armor_bonus: 0,
+        space_feet: race
+            .traits
+            .face
+            .clone()
+            .or_else(|| Some(default_space_for_size_rank(rank).to_string())),
+        reach_feet: race
+            .traits
+            .reach_feet
+            .or_else(|| Some(default_reach_for_size_rank(rank))),
+        natural_attacks: race.traits.natural_attacks.clone(),
     }
 }
 

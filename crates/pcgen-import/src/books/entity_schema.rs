@@ -5,8 +5,8 @@ use pcgen_core::build::CoverageState;
 use pcgen_core::magic::{ClassMagic, MetamagicCost, SpellProfile, SpellRule};
 use pcgen_core::{
     AbilityRule, AlternateRacialTrait, AttackProgression, CompanionBonus, DamageReduction, Effect,
-    HitDieTransform, MovementTransform, MysteryGrade, NaturalAttack, Predicate, RaceBranchAxis,
-    RacePlayability, RacialTraitSlot, SaveProgression, SizeTransform, TemplateKind,
+    HitDieTransform, MonsterChassisKind, MovementTransform, MysteryGrade, NaturalAttack, Predicate,
+    RaceBranchAxis, RacePlayability, RacialTraitSlot, SaveProgression, SizeTransform, TemplateKind,
     UtteranceLexicon,
 };
 use serde::{Deserialize, Serialize};
@@ -133,6 +133,322 @@ fn default_speed_30() -> i32 {
 
 fn default_humanoid() -> String {
     "Humanoid".to_string()
+}
+
+/// Age-range-gated species effect declared on a `[[true_dragons]]` entry.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlDragonAgeEffect {
+    pub min_age_index: u32,
+    #[serde(default)]
+    pub max_age_index: Option<u32>,
+    pub effect: Effect,
+}
+
+/// Compact per-age override row inside a `[[true_dragons]]` species block.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlDragonAgeTierSpec {
+    #[serde(default)]
+    pub id: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+    pub size: String,
+    #[serde(default)]
+    pub racial_hd: Option<u32>,
+    #[serde(default)]
+    pub natural_armor: Option<i32>,
+    #[serde(default)]
+    pub speed_feet: Option<i32>,
+    #[serde(default)]
+    pub playable: Option<bool>,
+    #[serde(default)]
+    pub playability: Option<RacePlayability>,
+    #[serde(default)]
+    pub level_adjustment: Option<i32>,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub damage_reduction: Vec<TomlDamageReduction>,
+    #[serde(default)]
+    pub ability_adjustments: BTreeMap<String, i32>,
+    #[serde(default)]
+    pub extra_effects: Vec<Effect>,
+    #[serde(default)]
+    pub requirements: Vec<Predicate>,
+}
+
+/// Parametric 12-age True Dragon species declaration (`[[true_dragons]]`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlTrueDragonSpecies {
+    #[serde(default)]
+    pub species_id: Option<String>,
+    pub species_name: String,
+    pub id_prefix: String,
+    #[serde(default = "default_dragon_family")]
+    pub species_family: String,
+    #[serde(default = "default_dragon_counts_as")]
+    pub counts_as: Vec<String>,
+    #[serde(default = "default_dragon_type")]
+    pub creature_type: String,
+    #[serde(default)]
+    pub subtypes: Vec<String>,
+    pub speed_feet: i32,
+    #[serde(default = "default_dragon_vision")]
+    pub vision: Vec<String>,
+    pub base_hd: u32,
+    #[serde(default = "default_dragon_hit_die")]
+    pub racial_hit_die: u32,
+    #[serde(default = "default_true_flag")]
+    pub emit_standard_dragon_traits: bool,
+    #[serde(default)]
+    pub natural_armor_reason: Option<String>,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub source_book: Option<String>,
+    #[serde(default)]
+    pub base_effects: Vec<Effect>,
+    #[serde(default)]
+    pub age_effects: Vec<TomlDragonAgeEffect>,
+    pub tiers: Vec<TomlDragonAgeTierSpec>,
+}
+
+/// Tier-index-gated effect shared across a range of tiers in a `[[tiered_species]]` block.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlTierScopedEffect {
+    #[serde(default)]
+    pub min_tier: u32,
+    #[serde(default)]
+    pub max_tier: Option<u32>,
+    pub effect: Effect,
+}
+
+/// Compact per-tier delta entry inside a `[[tiered_species]]` block.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlMonsterTierEntry {
+    pub id: String,
+    pub name: String,
+    pub tier_label: String,
+    pub size: String,
+    pub racial_hd: u32,
+    #[serde(default)]
+    pub racial_hit_die: Option<u32>,
+    #[serde(default)]
+    pub speed_feet: Option<i32>,
+    #[serde(default)]
+    pub vision: Option<Vec<String>>,
+    #[serde(default)]
+    pub subtypes: Option<Vec<String>>,
+    #[serde(default)]
+    pub natural_armor: Option<i32>,
+    #[serde(default)]
+    pub playable: Option<bool>,
+    #[serde(default)]
+    pub playability: Option<RacePlayability>,
+    #[serde(default)]
+    pub level_adjustment: Option<i32>,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub damage_reduction: Vec<TomlDamageReduction>,
+    #[serde(default)]
+    pub ability_adjustments: BTreeMap<String, i32>,
+    #[serde(default)]
+    pub extra_effects: Vec<Effect>,
+    #[serde(default)]
+    pub requirements: Vec<Predicate>,
+}
+
+/// Parametric tiered monster species declaration (`[[tiered_species]]`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlTieredSpecies {
+    pub species_id: String,
+    pub species_family: String,
+    pub chassis: MonsterChassisKind,
+    pub creature_type: String,
+    #[serde(default)]
+    pub subtypes: Vec<String>,
+    #[serde(default)]
+    pub counts_as: Vec<String>,
+    pub speed_feet: i32,
+    pub racial_hit_die: u32,
+    #[serde(default)]
+    pub vision: Vec<String>,
+    #[serde(default)]
+    pub natural_armor_reason: Option<String>,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub source_book: Option<String>,
+    #[serde(default)]
+    pub base_effects: Vec<Effect>,
+    #[serde(default)]
+    pub scoped_effects: Vec<TomlTierScopedEffect>,
+    #[serde(default)]
+    pub post_effects: Vec<Effect>,
+    pub tiers: Vec<TomlMonsterTierEntry>,
+}
+
+/// Parametric Hydra species payload inside `[[parametric_species]]` (`kind = "hydra"`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TomlParametricHydra {
+    pub species_id: String,
+    #[serde(default = "default_hydra_family")]
+    pub species_family: String,
+    #[serde(default = "default_hydra_counts_as")]
+    pub counts_as: Vec<String>,
+    #[serde(default = "default_hydra_type")]
+    pub creature_type: String,
+    #[serde(default)]
+    pub subtypes: Vec<String>,
+    #[serde(default = "default_hydra_size")]
+    pub size: String,
+    #[serde(default = "default_hydra_speed")]
+    pub speed_feet: i32,
+    #[serde(default = "default_hydra_hit_die")]
+    pub racial_hit_die: u32,
+    #[serde(default = "default_hydra_vision")]
+    pub vision: Vec<String>,
+    #[serde(default = "default_hydra_min_heads")]
+    pub min_heads: u32,
+    #[serde(default = "default_hydra_max_heads")]
+    pub max_heads: u32,
+    #[serde(default = "default_hydra_base_str")]
+    pub base_str_delta: i32,
+    #[serde(default = "default_hydra_na_offset")]
+    pub natural_armor_offset: i32,
+    #[serde(default = "default_hydra_fh_base")]
+    pub fast_healing_base: u32,
+    #[serde(default)]
+    pub playable: Option<bool>,
+    #[serde(default)]
+    pub playability: Option<RacePlayability>,
+    #[serde(default)]
+    pub level_adjustment: Option<i32>,
+    #[serde(default)]
+    pub natural_armor_reason: Option<String>,
+    #[serde(default)]
+    pub fast_healing_reason: Option<String>,
+    #[serde(default)]
+    pub page: Option<u32>,
+    #[serde(default)]
+    pub source_book: Option<String>,
+    #[serde(default = "default_hydra_ability_adjustments")]
+    pub base_ability_adjustments: BTreeMap<String, i32>,
+    #[serde(default)]
+    pub page_by_heads: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub summary_overrides: BTreeMap<String, String>,
+    #[serde(default)]
+    pub base_effects: Vec<Effect>,
+    #[serde(default)]
+    pub post_effects: Vec<Effect>,
+}
+
+/// Tagged parametric monster species declaration (`[[parametric_species]]`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum TomlParametricSpecies {
+    Hydra(TomlParametricHydra),
+}
+
+fn default_true_flag() -> bool {
+    true
+}
+
+fn default_dragon_family() -> String {
+    "Dragon".to_string()
+}
+
+fn default_dragon_counts_as() -> Vec<String> {
+    vec!["Dragon".to_string()]
+}
+
+fn default_dragon_type() -> String {
+    "Dragon".to_string()
+}
+
+fn default_dragon_vision() -> Vec<String> {
+    vec![
+        "Blindsense (60 ft.)".to_string(),
+        "Darkvision (120 ft.)".to_string(),
+        "Low-Light".to_string(),
+    ]
+}
+
+fn default_dragon_hit_die() -> u32 {
+    12
+}
+
+fn default_hydra_family() -> String {
+    "Hydra".to_string()
+}
+
+fn default_hydra_counts_as() -> Vec<String> {
+    vec!["Hydra".to_string()]
+}
+
+fn default_hydra_type() -> String {
+    "Magical Beast".to_string()
+}
+
+fn default_hydra_size() -> String {
+    "H".to_string()
+}
+
+fn default_hydra_speed() -> i32 {
+    20
+}
+
+fn default_hydra_hit_die() -> u32 {
+    10
+}
+
+fn default_hydra_vision() -> Vec<String> {
+    vec![
+        "Darkvision (60 ft.)".to_string(),
+        "Low-Light".to_string(),
+        "Scent".to_string(),
+    ]
+}
+
+fn default_hydra_min_heads() -> u32 {
+    5
+}
+
+fn default_hydra_max_heads() -> u32 {
+    12
+}
+
+fn default_hydra_base_str() -> i32 {
+    6
+}
+
+fn default_hydra_na_offset() -> i32 {
+    1
+}
+
+fn default_hydra_fh_base() -> u32 {
+    10
+}
+
+fn default_hydra_ability_adjustments() -> BTreeMap<String, i32> {
+    BTreeMap::from([
+        ("DEX".to_string(), 2),
+        ("CON".to_string(), 10),
+        ("INT".to_string(), -8),
+        ("CHA".to_string(), -2),
+    ])
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

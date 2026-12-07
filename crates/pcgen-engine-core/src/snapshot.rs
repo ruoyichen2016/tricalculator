@@ -249,6 +249,22 @@ impl CharacterSnapshot {
         self.is_available().then_some(value)
     }
 
+    /// Preview advancing this snapshot's resolved [`pcgen_core::CreatureBody`] by Hit Dice
+    /// and optional size steps under `lens`.
+    pub fn with_monster_advancement(
+        &self,
+        adv: &pcgen_core::MonsterAdvancement,
+        lens: &pcgen_core::rule_lens::RuleLens,
+    ) -> crate::EngineResult<pcgen_core::CreatureBody> {
+        let body = self.creature_body.as_ref().ok_or_else(|| {
+            crate::EngineError::missing_evidence(format!(
+                "snapshot for '{}' has no resolved CreatureBody",
+                self.race_id
+            ))
+        })?;
+        Ok(body.with_monster_advancement(adv, lens)?)
+    }
+
     /// Record a diagnostic attributed to `domain`, keeping the flat
     /// [`Self::diagnostics`] list and [`Self::domain_diagnostics`] map synchronized.
     pub fn record_diagnostic(&mut self, domain: SnapshotDomain, message: impl Into<String>) {

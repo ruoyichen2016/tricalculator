@@ -7,11 +7,14 @@
 
 use super::state::normalized;
 use crate::draft::CharacterDraft;
+use crate::error::{EngineError, EngineResult};
 use pcgen_core::creature_body::{
     partition_ordered_templates, resolve_creature_body, resolve_race_art_patches,
     runtime_dread_lich_overlay, CreatureBody,
 };
 use pcgen_core::domain::{RaceDefinition, TemplateDefinition};
+pub use pcgen_core::monster_progression::apply_monster_advancement;
+use pcgen_core::monster_progression::MonsterAdvancement;
 use pcgen_core::CompiledRulePack;
 use std::collections::BTreeSet;
 
@@ -193,4 +196,22 @@ fn build_fallback_race(race_id: &str) -> RaceDefinition {
     race.speed_feet = 0;
     race.size = "Medium".to_string();
     race
+}
+
+/// Resolve `draft`'s unified [`CreatureBody`] under its effective [`pcgen_core::rule_lens::RuleLens`]
+/// and apply a [`MonsterAdvancement`] step (HD increase and optional size growth).
+pub fn advance_draft_creature_body(
+    pack: &CompiledRulePack,
+    draft: &CharacterDraft,
+    adv: &MonsterAdvancement,
+) -> EngineResult<CreatureBody> {
+    let lens = crate::engine::effective_rule_lens_for_pack(pack, draft);
+    let resolved = resolve_draft_creature_body(pack, draft);
+    let body = resolved.body.ok_or_else(|| {
+        EngineError::missing_evidence(format!(
+            "cannot resolve CreatureBody for race '{}'",
+            draft.race_id
+        ))
+    })?;
+    Ok(body.with_monster_advancement(adv, &lens)?)
 }

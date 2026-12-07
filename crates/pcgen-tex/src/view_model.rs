@@ -631,6 +631,7 @@ fn format_branch_axis_short(axis: RaceBranchAxis) -> &'static str {
         RaceBranchAxis::LesserVariant => "Lesser",
         RaceBranchAxis::MonsterAgeTier => "Age Tier",
         RaceBranchAxis::PrebakedTemplate => "Prebaked",
+        RaceBranchAxis::AdvancedVariant => "Advanced",
     }
 }
 

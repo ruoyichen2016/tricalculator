@@ -13,6 +13,7 @@
 
 mod compile;
 mod entity_schema;
+mod expand_monsters;
 pub mod extension_loader;
 pub mod lift;
 mod loader;
@@ -31,10 +32,12 @@ mod tests;
 
 pub use entity_schema::{
     TomlBonusFeatTrack, TomlClass, TomlClassFeature, TomlClassKind, TomlCompanionMod,
-    TomlDamageReduction, TomlDeity, TomlDomain, TomlEquipMod, TomlEquipment, TomlFeat,
-    TomlInvocation, TomlManeuver, TomlMystery, TomlPower, TomlRace, TomlSkill, TomlSoulmeld,
-    TomlSpell, TomlSpellListExtension, TomlTemplate, TomlUtterance, TomlVariantGrant,
-    TomlVariantPatch, TomlVestige,
+    TomlDamageReduction, TomlDeity, TomlDomain, TomlDragonAgeEffect, TomlDragonAgeTierSpec,
+    TomlEquipMod, TomlEquipment, TomlFeat, TomlInvocation, TomlManeuver, TomlMonsterTierEntry,
+    TomlMystery, TomlParametricHydra, TomlParametricSpecies, TomlPower, TomlRace, TomlSkill,
+    TomlSoulmeld, TomlSpell, TomlSpellListExtension, TomlTemplate, TomlTierScopedEffect,
+    TomlTieredSpecies, TomlTrueDragonSpecies, TomlUtterance, TomlVariantGrant, TomlVariantPatch,
+    TomlVestige,
 };
 pub use loader::{
     collect_toml_paths, compile_toml_source, discover_book_manifests,

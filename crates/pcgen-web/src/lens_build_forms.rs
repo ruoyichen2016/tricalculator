@@ -2578,6 +2578,7 @@ pub(crate) fn race_branch_axis_label(axis: RaceBranchAxis) -> &'static str {
         RaceBranchAxis::LesserVariant => "Lesser Variant",
         RaceBranchAxis::MonsterAgeTier => "Monster Age Tier",
         RaceBranchAxis::PrebakedTemplate => "Prebaked Template",
+        RaceBranchAxis::AdvancedVariant => "Advanced Variant",
     }
 }
 

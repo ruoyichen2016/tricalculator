@@ -32,7 +32,9 @@ pub use bab::{compute_bab, derive_prereq_bab};
 pub use draft::{
     default_character_type, CharacterDraft, ClassLevelSummary, DraftCompanion, DraftSpell,
 };
-pub use effects::{apply_effects, EffectState};
+pub use effects::{
+    advance_draft_creature_body, apply_effects, apply_monster_advancement, EffectState,
+};
 pub use engine::{lane_summary, Engine};
 pub use progression::{evaluate_class_formula, ClassProgress};
 pub use snapshot::{

@@ -2,6 +2,8 @@
 
 use super::compile::CompileContext;
 use super::entity_schema::TomlFeat;
+use super::expand_monsters::{expand_book_parametric_races, ExpandedBookRace};
+use super::lift::grades::lift_damage_reduction;
 use super::lift::lift_race;
 use super::lift::skills::SourceDialect;
 use super::manifest_schema::BookManifestFile;
@@ -214,7 +216,136 @@ pub(super) fn lower_races(
         pack.entities.push(entity);
         count += 1;
     }
+
+    for expanded_row in expand_book_parametric_races(book)? {
+        if lower_expanded_monster_race(pack, ctx, book, badge, dialect, expanded_row)? {
+            count += 1;
+        }
+    }
     Ok(count)
+}
+
+fn lower_expanded_monster_race(
+    pack: &mut CompiledRulePack,
+    ctx: &CompileContext<'_>,
+    book: &BookManifestFile,
+    badge: &str,
+    dialect: SourceDialect,
+    row: ExpandedBookRace,
+) -> Result<bool, ImportError> {
+    let playability = row.resolved_playability;
+    let effective_la = match playability {
+        RacePlayability::Playable => Some(row.raw_level_adjustment.unwrap_or(0)),
+        RacePlayability::CohortOnly => row.raw_level_adjustment,
+        RacePlayability::NonPlayable => None,
+    };
+    let la_label = match effective_la {
+        Some(la) => format!("LA +{la}"),
+        None => "LA: —".to_string(),
+    };
+    let race = &row.expanded.race;
+    let citation = format_citation(book, row.expanded.page);
+    let already_present = pack.races.contains_key(&race.id);
+    let Some(resolved) = ctx
+        .supersessions
+        .resolve(
+            pack,
+            ctx.legacy_policy,
+            SupersessionRequest {
+                book_id: &book.id,
+                edition_badge: badge,
+                kind: "race",
+                id: &race.id,
+                name: &race.name,
+                citation: &citation,
+                already_present,
+            },
+            || {
+                let rhd_note = if race.racial_hd > 0 {
+                    format!(" · {} RHD", race.racial_hd)
+                } else {
+                    String::new()
+                };
+                format!(
+                    "Size {} · Speed {} ft. · {la_label}{rhd_note}",
+                    race.size, race.speed_feet
+                )
+            },
+        )
+        .into_resolved()
+    else {
+        return Ok(false);
+    };
+
+    let creature_type = race
+        .traits
+        .race_type
+        .clone()
+        .unwrap_or_else(|| "Humanoid".to_string());
+    let mut def = row.expanded.race;
+    def.id = resolved.effective_id.clone();
+    def.name = resolved.effective_name.clone();
+    def.display_name = resolved.effective_name.clone();
+    def.playability = playability;
+    def.level_adjustment = effective_la;
+    def.branch_axis = RaceBranchAxis::MonsterAgeTier;
+    def.progression_ref = Some(row.expanded.progression_ref);
+    def.traits.damage_reduction = row
+        .raw_damage_reduction
+        .iter()
+        .map(|dr| {
+            ctx.migrations.migrate_damage_reduction(
+                &dr.to_damage_reduction(),
+                &book.edition,
+                ctx.legacy_policy,
+            )
+        })
+        .collect();
+    def.type_tags = match playability {
+        RacePlayability::Playable => vec!["PC".into(), creature_type],
+        RacePlayability::CohortOnly => vec!["CohortOnly".into(), creature_type],
+        RacePlayability::NonPlayable => vec!["NonPlayable".into(), "Monster".into(), creature_type],
+    };
+
+    let entity = CompiledEntity {
+        id: EntityId::new(ctx.ruleset, &book.id, "race", &resolved.effective_id),
+        category: EntityCategory::Race,
+        name: resolved.effective_name.clone(),
+        type_tags: def.type_tags.clone(),
+        effects: ctx.migrations.migrate_effects(
+            &row.expanded.effects,
+            &book.edition,
+            ctx.legacy_policy,
+        ),
+        requirements: ctx.migrations.migrate_predicates(
+            &row.expanded.requirements,
+            &book.edition,
+            ctx.legacy_policy,
+        ),
+        legacy_tags: Vec::new(),
+        unsupported_tags: Vec::new(),
+        source: citation.clone(),
+        ability_category: None,
+        temporary_value: None,
+        facts: BTreeMap::new(),
+        traits: def.traits.clone(),
+        metadata: Default::default(),
+    };
+
+    if !row.raw_damage_reduction.is_empty() {
+        let mut entries = Vec::with_capacity(row.raw_damage_reduction.len());
+        for dr in &row.raw_damage_reduction {
+            let lifted = lift_damage_reduction(dialect, dr)?;
+            entries.push((lifted.amount as i32, lifted.bypass));
+        }
+        pack.lifted_race_dr
+            .insert(resolved.effective_id.clone(), entries);
+    }
+
+    record_provenance(pack, "race", &resolved.effective_id, &book.id, citation);
+    pack.races.insert(resolved.effective_id, def);
+    pack.entities.push(entity);
+    Ok(true)
 }
 
 fn classify_feat_category(feat_types: &[String]) -> (&'static str, EntityCategory) {

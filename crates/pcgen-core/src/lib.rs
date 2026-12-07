@@ -35,6 +35,7 @@ pub mod lurk;
 pub mod magic_mantle;
 pub mod magic_track;
 pub mod mechanisms;
+pub mod monster_progression;
 pub mod movement;
 pub mod native_powers;
 pub mod ordinary_casting;
@@ -115,6 +116,17 @@ pub use gestalt::{
 };
 pub use identity::EntityId;
 pub use incarnum::SoulmeldDefinition;
+pub use monster_progression::{
+    apply_monster_advancement, default_reach_for_size_rank, default_space_for_size_rank, dragon_hd,
+    dragon_natural_armor, dragon_natural_attacks_for_size, dragon_projection_for_lens,
+    expand_parametric_hydra, expand_parametric_species, expand_tiered_species,
+    expand_true_dragon_species, hydra_head_word, size_advancement_step_deltas,
+    step_natural_attack_damage, DragonAgeEffect, DragonAgeTierSpec, DragonLensProjection,
+    ExpandedMonsterRace, MonsterAdvancement, MonsterChassisKind, MonsterProgressionRef,
+    MonsterTierEntry, ParametricHydraSpec, ParametricSpeciesSpec, SizeAdvancementDelta,
+    TierScopedEffect, TieredSpeciesSpec, TrueDragonChassis, TrueDragonSpeciesSpec,
+    DRAGON_AGE_CATEGORIES,
+};
 pub use pact_binding::{PactBindingClass, VestigeDefinition};
 pub use progression::SaveKind;
 pub use psionics::{

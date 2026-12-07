@@ -10,6 +10,7 @@ pub mod grades;
 pub mod skills;
 
 use crate::books::entity_schema::{TomlClass, TomlRace};
+use crate::books::expand_monsters::{expand_book_parametric_races, ExpandedBookRace};
 use crate::books::manifest_schema::BookManifestFile;
 use crate::error::ImportError;
 use delta_splitter::{slugify, split_class_progressions, SplitClassTrack};
@@ -171,6 +172,25 @@ pub fn lift_race(dialect: SourceDialect, race: &TomlRace) -> Result<LiftedRace, 
     })
 }
 
+/// Statelessly lift an expanded parametric monster row under `dialect` into abstract values (`U`).
+fn lift_expanded_race(
+    dialect: SourceDialect,
+    row: &ExpandedBookRace,
+) -> Result<LiftedRace, ImportError> {
+    let skill_bonuses = lift_and_coalesce_skill_bonuses(dialect, &row.expanded.effects);
+    let mut damage_reduction = Vec::with_capacity(row.raw_damage_reduction.len());
+    for dr in &row.raw_damage_reduction {
+        damage_reduction.push(lift_damage_reduction(dialect, dr)?);
+    }
+    Ok(LiftedRace {
+        id: row.expanded.race.id.clone(),
+        name: row.expanded.race.name.clone(),
+        source_dialect: dialect,
+        skill_bonuses,
+        damage_reduction,
+    })
+}
+
 /// Statelessly lift an entire [`BookManifestFile`] using an explicit [`SourceDialect`].
 pub fn lift_book_with_dialect(
     book: &BookManifestFile,
@@ -180,9 +200,13 @@ pub fn lift_book_with_dialect(
     for cls in &book.classes {
         classes.push(lift_class(dialect, cls)?);
     }
-    let mut races = Vec::with_capacity(book.races.len());
+    let expanded_races = expand_book_parametric_races(book)?;
+    let mut races = Vec::with_capacity(book.races.len() + expanded_races.len());
     for race in &book.races {
         races.push(lift_race(dialect, race)?);
+    }
+    for row in &expanded_races {
+        races.push(lift_expanded_race(dialect, row)?);
     }
     let mut template_damage_reduction = Vec::new();
     for tpl in &book.templates {

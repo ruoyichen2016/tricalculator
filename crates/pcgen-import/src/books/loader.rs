@@ -22,6 +22,9 @@ fn resolve_rel(anchor_file: &Path, rel: &str) -> PathBuf {
 fn merge_module_into_book(book: &mut BookManifestFile, module: BookModuleFile) {
     book.skills.extend(module.skills);
     book.races.extend(module.races);
+    book.true_dragons.extend(module.true_dragons);
+    book.tiered_species.extend(module.tiered_species);
+    book.parametric_species.extend(module.parametric_species);
     book.feats.extend(module.feats);
     book.spells.extend(module.spells);
     book.spell_list_extensions

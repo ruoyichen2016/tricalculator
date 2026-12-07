@@ -9,6 +9,7 @@ use crate::creature_body::{
     MovementTransform, RaceBranchAxis, RacialTraitSlot, SizeTransform, TemplateTransform,
 };
 use crate::gestalt::PrestigeSlotCost;
+use crate::monster_progression::MonsterProgressionRef;
 use crate::variants::VariantDefinition;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -407,6 +408,9 @@ pub struct RaceDefinition {
     /// Named Alternate Racial Trait (ART) patches targeting `traits.*` slots.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alternate_racial_traits: Vec<AlternateRacialTrait>,
+    /// Optional parametric monster progression provenance when expanded from a chassis spec.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progression_ref: Option<MonsterProgressionRef>,
 }
 
 fn default_hands() -> u32 {
@@ -444,6 +448,7 @@ impl RaceDefinition {
             ability_rules: BTreeMap::new(),
             racial_traits: Vec::new(),
             alternate_racial_traits: Vec::new(),
+            progression_ref: None,
         }
     }
 

@@ -832,3 +832,44 @@ fn var_and_misc_family_predicates() {
         })
     );
 }
+
+#[test]
+fn typed_digest_is_sensitive_to_advanced_variant_and_progression_ref() {
+    use pcgen_core::{
+        MonsterChassisKind, MonsterProgressionRef, RaceBranchAxis, RaceDefinition, TypedDefinitions,
+    };
+
+    let mut typed = TypedDefinitions::default();
+    let mut race = RaceDefinition::new("Dragon (Black Wyrmling)", "Black Dragon, Wyrmling");
+    race.species_family = Some("Dragon".to_string());
+    race.branch_axis = RaceBranchAxis::MonsterAgeTier;
+    typed.races.insert(race.id.clone(), race.clone());
+    let digest_base = super::typed_digest(&typed);
+
+    let mut typed_adv = typed.clone();
+    if let Some(r) = typed_adv.races.get_mut(&race.id) {
+        r.branch_axis = RaceBranchAxis::AdvancedVariant;
+    }
+    assert_ne!(digest_base, super::typed_digest(&typed_adv));
+
+    let mut typed_prog = typed.clone();
+    if let Some(r) = typed_prog.races.get_mut(&race.id) {
+        r.progression_ref = Some(MonsterProgressionRef {
+            chassis: MonsterChassisKind::TrueDragon,
+            species_id: "dragon_black".to_string(),
+            tier_index: 0,
+            tier_label: "Wyrmling".to_string(),
+        });
+    }
+    let digest_prog_0 = super::typed_digest(&typed_prog);
+    assert_ne!(digest_base, digest_prog_0);
+
+    let mut typed_prog_1 = typed_prog.clone();
+    if let Some(r) = typed_prog_1.races.get_mut(&race.id) {
+        if let Some(ref mut pref) = r.progression_ref {
+            pref.tier_index = 1;
+            pref.tier_label = "Very Young".to_string();
+        }
+    }
+    assert_ne!(digest_prog_0, super::typed_digest(&typed_prog_1));
+}

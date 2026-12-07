@@ -30,7 +30,8 @@ pub mod stat_dag;
 mod subsystems;
 
 pub use creature_body::{
-    creature_body_fingerprint, race_ancestry_fingerprint, template_transform_fingerprint,
+    creature_body_fingerprint, monster_progression_ref_fingerprint, race_ancestry_fingerprint,
+    template_transform_fingerprint,
 };
 pub use decisions_and_magic::{
     decision_record_fingerprint, fcb_choice_fingerprint, magic_track_ir_fingerprint,
