@@ -405,6 +405,69 @@ else
     echo "OK    core crates and data have zero ext: references"
 fi
 
+# 7. Externalized legacy save migration guardrail: legacy save conversion and
+#    retired-field inheritance belong exclusively in `pcgen-save-migrate`.
+#    Core, engine, builder, output, tex, and import crates must stay 100% pure
+#    current-schema crates with zero dependency on `pcgen-save-migrate` and zero
+#    `LEGACY_SAVE_SCHEMA` / `upcast_legacy_class_play` symbols.
+pure_schema_crates=(
+    pcgen-core
+    pcgen-engine-core
+    pcgen-engine
+    pcgen-builder
+    pcgen-output
+    pcgen-tex
+    pcgen-import
+)
+
+check_present pcgen-save-migrate pcgen-core
+check_present pcgen-save-migrate pcgen-engine-core
+check_present pcgen-save-migrate pcgen-builder
+check_absent pcgen-save-migrate pcgen-engine
+check_absent pcgen-save-migrate pcgen-engine-cases
+check_absent pcgen-save-migrate pcgen-import
+check_absent pcgen-save-migrate pcgen-ir
+check_absent pcgen-save-migrate pcgen-tex
+check_absent pcgen-save-migrate pcgen-web
+check_absent pcgen-save-migrate pcgen-cli
+
+for crate in "${pure_schema_crates[@]}"; do
+    check_absent "$crate" pcgen-save-migrate
+done
+
+migrate_manifest_hits="$(grep -n 'pcgen-save-migrate' \
+    crates/pcgen-core/Cargo.toml \
+    crates/pcgen-engine-core/Cargo.toml \
+    crates/pcgen-engine/Cargo.toml \
+    crates/pcgen-builder/Cargo.toml \
+    crates/pcgen-output/Cargo.toml \
+    crates/pcgen-tex/Cargo.toml \
+    crates/pcgen-import/Cargo.toml || true)"
+if [[ -n "$migrate_manifest_hits" ]]; then
+    echo "FAIL  pure current-schema crate Cargo.toml depends on pcgen-save-migrate:"
+    echo "$migrate_manifest_hits"
+    failures=$((failures + 1))
+else
+    echo "OK    pure current-schema crate manifests have zero pcgen-save-migrate dependencies"
+fi
+
+legacy_save_src_hits="$(grep -rnE '\b(LEGACY_SAVE_SCHEMA|upcast_legacy_class_play)\b' \
+    crates/pcgen-core/src \
+    crates/pcgen-engine-core/src \
+    crates/pcgen-engine/src \
+    crates/pcgen-builder/src \
+    crates/pcgen-output/src \
+    crates/pcgen-tex/src \
+    crates/pcgen-import/src || true)"
+if [[ -n "$legacy_save_src_hits" ]]; then
+    echo "FAIL  pure current-schema crate sources define/reference legacy save upcasting:"
+    echo "$legacy_save_src_hits" | head -10
+    echo "      move all legacy save migration code into crates/pcgen-save-migrate/"
+    failures=$((failures + 1))
+else
+    echo "OK    pure current-schema crate sources have zero LEGACY_SAVE_SCHEMA or upcast_legacy_class_play symbols"
+fi
+
 if [[ "$failures" -ne 0 ]]; then
     echo "architecture check FAILED: $failures violation(s)"
     exit 1

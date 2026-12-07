@@ -12,7 +12,7 @@ use crate::{
         },
     },
     warlock_blast::apply_blast_essence_condition_to_ledger,
-    CharacterDraft, Engine, EngineError, EngineResult,
+    CharacterDraft, Engine, EngineResult,
 };
 use pcgen_core::{
     class_play::ClassPlay,
@@ -238,20 +238,23 @@ pub fn sync_warlock_blast_to_ledger(
         }
     }
 
-    let resilience_used = state
+    let resilience_mirror = state
         .scene
         .resources
         .daily
         .get("warlock_fiendish_resilience")
         .copied()
         .unwrap_or(0);
+    let resilience_id = PoolId::new(WARLOCK_RESILIENCE_POOL_ID);
+    let resilience_existing =
+        DailyCounter::from_ledger(ledger, &self_actor, &resilience_id, 1).spent;
     sync_ledger_pool(
         ledger,
         &self_actor,
-        &PoolId::new(WARLOCK_RESILIENCE_POOL_ID),
+        &resilience_id,
         DailyCounter {
             capacity: 1,
-            spent: resilience_used,
+            spent: resilience_mirror.max(resilience_existing),
         },
         PoolResetCadence::Daily,
     );
@@ -292,11 +295,74 @@ pub fn sync_warlock_blast_to_ledger(
     Ok(())
 }
 
-/// Paired `ClassPlay` + canonical `EncounterLedger` result for Warlock blast flows.
-#[derive(Debug)]
-pub struct WarlockBlastLedgerOutcome {
-    pub play: PlayResult,
-    pub ledger: EncounterLedger,
+pub(crate) fn attach_delivered_blast_ledger(
+    d: &CharacterDraft,
+    r: &EldritchBlastDelivery,
+    mut play: PlayResult,
+) -> EngineResult<PlayResult> {
+    let essence = d
+        .class_play
+        .scene
+        .cast_effects
+        .get(&r.casting)
+        .and_then(|cast| cast.native_blast.as_ref())
+        .and_then(|blast| blast.essence);
+    let mut next_ledger = play
+        .ledger
+        .take()
+        .unwrap_or_else(|| d.encounter_ledger.clone());
+    sync_warlock_blast_to_ledger(&play.state, &mut next_ledger)?;
+    if let Some(essence) = essence {
+        let failed_save = play
+            .state
+            .scene
+            .cast_effects
+            .get(&r.casting)
+            .and_then(|event| event.resolved.get(&format!("0:{}", r.defense.target)))
+            .is_some_and(|outcome| outcome.saved == Some(false));
+        if failed_save {
+            let target_id = ActorId::new(r.defense.target.as_str());
+            let _ = apply_blast_essence_condition_to_ledger(
+                &mut next_ledger,
+                &r.casting,
+                &target_id,
+                essence,
+            )?;
+        }
+    }
+    play.ledger = Some(next_ledger);
+    Ok(play)
+}
+
+pub(crate) fn clear_dismissed_blast_from_ledger(
+    ledger: &mut EncounterLedger,
+    casting: &str,
+    seconds: u64,
+) -> EngineResult<()> {
+    sync_ledger_clock_from_seconds(ledger, seconds)?;
+    let brim_id = brimstone_clock_id(casting);
+    let vit_id = vitriolic_clock_id(casting);
+    let prefix = format!("blast:{casting}:");
+    for state in ledger.conditions.values_mut() {
+        state
+            .active_conditions
+            .retain(|cond| !cond.instance_id.starts_with(&prefix));
+        state
+            .suppression_masks
+            .retain(|mask| mask.mask_id != format!("brimstone_suppress:{casting}"));
+    }
+    let clock_targets: Vec<(ActorId, String)> = ledger
+        .sustained_clocks
+        .keys()
+        .filter(|k| k.clock_id == brim_id || k.clock_id == vit_id)
+        .map(|k| (k.actor.clone(), k.clock_id.clone()))
+        .collect();
+    for (actor, clock_id) in clock_targets {
+        ledger
+            .cease_clock(&actor, &clock_id)
+            .map_err(ledger_error_to_engine_error)?;
+    }
+    Ok(())
 }
 
 impl Engine {
@@ -322,119 +388,100 @@ impl Engine {
         sync_warlock_blast_to_ledger(&d.class_play, &mut ledger)?;
         Ok(ledger)
     }
+}
 
-    /// Deliver an Eldritch Blast and record its essence conditions, clocks, and HP onto
-    /// `EncounterLedger` while keeping `ClassPlay` synchronized.
-    pub fn deliver_eldritch_blast_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        r: &EldritchBlastDelivery,
-    ) -> EngineResult<WarlockBlastLedgerOutcome> {
-        let essence = d
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::EngineError;
+    use pcgen_core::class_play::{
+        HitPoints, Protections, SceneActor, SpellDefenses, TargetBody, TargetPath,
+    };
+    use pcgen_core::warlock::BrimstoneBurn;
+    use pcgen_core::CompiledRulePack;
+
+    #[test]
+    fn brimstone_lockout_enforced_from_encounter_ledger_even_when_mirror_cleared() {
+        let engine = Engine::new(CompiledRulePack::default());
+        let mut draft = CharacterDraft::default();
+        draft.class_play.scene.encounter.seconds = 12;
+        draft.class_play.scene.actors.insert(
+            "foe".into(),
+            SceneActor {
+                body: TargetBody::Living,
+                creature_type: "Humanoid".into(),
+                dead: false,
+                allied: false,
+                willing: false,
+                unconscious: false,
+                x: 10,
+                y: 0,
+                space: 5,
+                touch_reach_feet: 5,
+                path: TargetPath::Clear,
+            },
+        );
+        draft
             .class_play
             .scene
-            .cast_effects
-            .get(&r.casting)
-            .and_then(|cast| cast.native_blast.as_ref())
-            .and_then(|blast| blast.essence);
-        let play = self.deliver_eldritch_blast(d, r)?;
-        let mut next_ledger = ledger.clone();
-        sync_warlock_blast_to_ledger(&play.state, &mut next_ledger)?;
-        if let Some(essence) = essence {
-            let failed_save = play
-                .state
-                .scene
-                .cast_effects
-                .get(&r.casting)
-                .and_then(|event| event.resolved.get(&format!("0:{}", r.defense.target)))
-                .is_some_and(|outcome| outcome.saved == Some(false));
-            if failed_save {
-                let target_id = ActorId::new(r.defense.target.as_str());
-                let _ = apply_blast_essence_condition_to_ledger(
-                    &mut next_ledger,
-                    &r.casting,
-                    &target_id,
-                    essence,
-                )?;
-            }
-        }
-        Ok(WarlockBlastLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
-    }
-
-    /// Resolve Brimstone burning damage while reading and enforcing the canonical 6-second
-    /// per-target lockout in `EncounterLedger` Table 7 alongside `ClassPlay`.
-    pub fn resolve_brimstone_burning_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        target: &str,
-        dice: [u32; 2],
-        massive: Option<u32>,
-    ) -> EngineResult<WarlockBlastLedgerOutcome> {
-        let mut synced = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut synced, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        let target_actor = ActorId::new(target);
-        if is_warlock_lockout_active(
-            &synced,
-            &self_actor,
+            .protections
+            .insert("foe".into(), Protections::default());
+        draft.class_play.scene.health.insert(
+            "foe".into(),
+            HitPoints {
+                maximum: 30,
+                current: 30,
+                temporary: 0,
+                stable: true,
+            },
+        );
+        draft.class_play.scene.defenses.insert(
+            "foe".into(),
+            SpellDefenses {
+                fortitude: 2,
+                reflex: 2,
+                will: 2,
+                spell_resistance: 0,
+            },
+        );
+        draft.class_play.combat.tactics.brimstone_burns.insert(
+            "blast-1".into(),
+            BrimstoneBurn {
+                target: "foe".into(),
+                next_tick: 12,
+                expires: 24,
+            },
+        );
+        let first = match engine.resolve_brimstone_burning(&draft, "foe", [3, 4], None) {
+            Ok(res) => res,
+            Err(err) => panic!("first brimstone burn failed: {err}"),
+        };
+        assert!(first.ledger.is_some());
+        first.apply_to(&mut draft);
+        assert!(is_warlock_lockout_active(
+            &draft.encounter_ledger,
+            &ActorId::new("self"),
             BRIMSTONE_LOCKOUT_KIND,
-            Some(&target_actor),
-        ) {
-            return Err(EngineError::rule_failure(
-                "This target already resolved Brimstone burning within the current six-second interval",
-            ));
-        }
-        let play = self.resolve_brimstone_burning(d, target, dice, massive)?;
-        sync_warlock_blast_to_ledger(&play.state, &mut synced)?;
-        Ok(WarlockBlastLedgerOutcome {
-            play,
-            ledger: synced,
-        })
-    }
+            Some(&ActorId::new("foe")),
+        ));
 
-    /// Dismiss an active Warlock blast essence effect across both `ClassPlay` and `EncounterLedger`.
-    pub fn dismiss_warlock_blast_effect_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        casting: &str,
-        standard_available: bool,
-        gesture_available: bool,
-    ) -> EngineResult<WarlockBlastLedgerOutcome> {
-        let play =
-            self.dismiss_warlock_blast_effect(d, casting, standard_available, gesture_available)?;
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, play.state.scene.encounter.seconds)?;
-        let brim_id = brimstone_clock_id(casting);
-        let vit_id = vitriolic_clock_id(casting);
-        let prefix = format!("blast:{casting}:");
-        for state in next_ledger.conditions.values_mut() {
-            state
-                .active_conditions
-                .retain(|cond| !cond.instance_id.starts_with(&prefix));
-            state
-                .suppression_masks
-                .retain(|mask| mask.mask_id != format!("brimstone_suppress:{casting}"));
+        // Reset ClassPlay mirrors without clearing EncounterLedger lockout.
+        draft
+            .class_play
+            .combat
+            .tactics
+            .brimstone_last_damage
+            .clear();
+        if let Some(burn) = draft
+            .class_play
+            .combat
+            .tactics
+            .brimstone_burns
+            .get_mut("blast-1")
+        {
+            burn.next_tick = 12;
         }
-        let clock_targets: Vec<(ActorId, String)> = next_ledger
-            .sustained_clocks
-            .keys()
-            .filter(|k| k.clock_id == brim_id || k.clock_id == vit_id)
-            .map(|k| (k.actor.clone(), k.clock_id.clone()))
-            .collect();
-        for (actor, clock_id) in clock_targets {
-            next_ledger
-                .cease_clock(&actor, &clock_id)
-                .map_err(ledger_error_to_engine_error)?;
-        }
-        Ok(WarlockBlastLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
+        let blocked = engine.resolve_brimstone_burning(&draft, "foe", [2, 2], None);
+        assert!(matches!(blocked, Err(EngineError::RuleFailure(_))));
     }
 }

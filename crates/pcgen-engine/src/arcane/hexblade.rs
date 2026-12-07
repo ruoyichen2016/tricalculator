@@ -69,30 +69,42 @@ pub(crate) fn sync_hexblade_to_ledger(
 
     let curse_cap = hexblade_curse_daily_capacity(level);
     if curse_cap > 0 {
+        let pool_id = PoolId::new(HEXBLADE_CURSE_POOL_ID);
+        let mirror = DailyCounter::from_map(
+            &state.scene.resources.daily,
+            HEXBLADE_CURSE_POOL_ID,
+            curse_cap,
+        );
+        let existing = DailyCounter::from_ledger(ledger, &self_actor, &pool_id, curse_cap);
         sync_ledger_pool(
             ledger,
             &self_actor,
-            &PoolId::new(HEXBLADE_CURSE_POOL_ID),
-            DailyCounter::from_map(
-                &state.scene.resources.daily,
-                HEXBLADE_CURSE_POOL_ID,
-                curse_cap,
-            ),
+            &pool_id,
+            DailyCounter {
+                spent: mirror.spent.max(existing.spent),
+                capacity: curse_cap,
+            },
             PoolResetCadence::Daily,
         );
     }
 
     let unluck_cap = hexblade_unluck_daily_capacity(level);
     if unluck_cap > 0 {
+        let pool_id = PoolId::new(HEXBLADE_UNLUCK_POOL_ID);
+        let mirror = DailyCounter::from_map(
+            &state.scene.resources.daily,
+            HEXBLADE_UNLUCK_POOL_ID,
+            unluck_cap,
+        );
+        let existing = DailyCounter::from_ledger(ledger, &self_actor, &pool_id, unluck_cap);
         sync_ledger_pool(
             ledger,
             &self_actor,
-            &PoolId::new(HEXBLADE_UNLUCK_POOL_ID),
-            DailyCounter::from_map(
-                &state.scene.resources.daily,
-                HEXBLADE_UNLUCK_POOL_ID,
-                unluck_cap,
-            ),
+            &pool_id,
+            DailyCounter {
+                spent: mirror.spent.max(existing.spent),
+                capacity: unluck_cap,
+            },
             PoolResetCadence::Daily,
         );
     }
@@ -352,6 +364,39 @@ fn retire_fallen_hexblade_familiar(
     });
 }
 
+fn hydrate_hexblade_daily_spent(
+    d: &CharacterDraft,
+    ledger: &EncounterLedger,
+    pool_id: &str,
+    capacity: u32,
+    insufficient_message: &str,
+) -> EngineResult<u32> {
+    let pool_key =
+        pcgen_core::encounter_ledger::PoolKey::new(ActorId::new("self"), PoolId::new(pool_id));
+    let ledger_spent = match ledger.pools.get(&pool_key) {
+        Some(pool) if pool.remaining() == 0 => {
+            return Err(EngineError::rule_failure(insufficient_message));
+        }
+        Some(pool) => pool.spent,
+        None => 0,
+    };
+    let mirror_spent = d
+        .class_play
+        .scene
+        .resources
+        .daily
+        .get(pool_id)
+        .copied()
+        .unwrap_or(0);
+    let hydrated = mirror_spent.max(ledger_spent);
+    DailyCounter {
+        spent: hydrated,
+        capacity,
+    }
+    .require_available(1, insufficient_message)?;
+    Ok(hydrated)
+}
+
 impl Engine {
     /// Projects active Hexblade Curse & Aura of Unluck pools, clocks, marks, and 24-hour
     /// save-immunity lockouts from `d.class_play` onto `d.encounter_ledger`.
@@ -385,30 +430,16 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let count = remove_curses(&mut state, target, source.trim());
-        crate::primitives::sla::finish_checked(
+        let mut next_ledger = d.encounter_ledger.clone();
+        sync_hexblade_to_ledger(d, &state, &mut next_ledger)?;
+        crate::primitives::sla::finish_ledger_checked(
             state,
+            next_ledger,
             true,
             vec![format!(
                 "External curse-removal effect ended {count} native Hexblade curse records on {target}; source and original curse parameters retained. Daily uses, this round's curse limit, successful-save immunity and other curse families are unchanged."
             )],
         )
-    }
-
-    /// Removes active Hexblade curses on `target` across both `ClassPlay` and `EncounterLedger`
-    /// without altering daily pool spends or 24-hour save-immunity lockouts.
-    pub fn record_external_hexblade_curse_removal_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        target: &str,
-        source: &str,
-        actual_removal: bool,
-    ) -> EngineResult<(PlayResult, EncounterLedger)> {
-        let play =
-            self.record_external_hexblade_curse_removal(d, target, source, actual_removal)?;
-        let mut next_ledger = ledger.clone();
-        sync_hexblade_to_ledger(d, &play.state, &mut next_ledger)?;
-        Ok((play, next_ledger))
     }
 
     pub fn select_hexblade_bonus_feat(
@@ -634,13 +665,16 @@ impl Engine {
                 "A conscious capable Hexblade must activate the aura",
             ));
         }
+        let mut ledger = d.encounter_ledger.clone();
+        sync_ledger_clock_from_seconds(&mut ledger, d.class_play.scene.encounter.seconds)?;
         let capacity = hexblade_unluck_daily_capacity(level);
-        DailyCounter::from_map(
-            &d.class_play.scene.resources.daily,
+        let hydrated_spent = hydrate_hexblade_daily_spent(
+            d,
+            &ledger,
             HEXBLADE_UNLUCK_POOL_ID,
             capacity,
-        )
-        .require_available(1, "No Aura of Unluck uses remain")?;
+            "No Aura of Unluck uses remain",
+        )?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
             return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
@@ -660,6 +694,13 @@ impl Engine {
             .checked_add((3 + charisma as u64) * SECONDS_PER_ROUND)
             .ok_or_else(|| EngineError::overflow("Aura expiry overflow"))?;
         let mut state = d.class_play.clone();
+        if hydrated_spent > 0 {
+            state
+                .scene
+                .resources
+                .daily
+                .insert(HEXBLADE_UNLUCK_POOL_ID.into(), hydrated_spent);
+        }
         let after = spend_daily_use(
             &mut state.scene.resources.daily,
             HEXBLADE_UNLUCK_POOL_ID,
@@ -667,9 +708,9 @@ impl Engine {
             1,
             "No Aura of Unluck uses remain",
         )?;
-        let mut ledger = d.encounter_ledger.clone();
         ledger.set_hexblade_unluck_until(Some(expires));
-        crate::primitives::sla::finish_checked_with_ledger(
+        sync_hexblade_to_ledger(d, &state, &mut ledger)?;
+        crate::primitives::sla::finish_ledger_checked(
             state,
             ledger,
             true,
@@ -678,36 +719,6 @@ impl Engine {
                 after.spent
             )],
         )
-    }
-
-    /// Activates Hexblade *Aura of Unluck* while keeping Table 2 daily pool and Table 3 sustained
-    /// clock synchronized on `EncounterLedger`.
-    pub fn activate_hexblade_unluck_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-    ) -> EngineResult<(PlayResult, EncounterLedger)> {
-        let mut synced = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut synced, d.class_play.scene.encounter.seconds)?;
-        let pool_key = pcgen_core::encounter_ledger::PoolKey::new(
-            ActorId::new("self"),
-            PoolId::new(HEXBLADE_UNLUCK_POOL_ID),
-        );
-        if synced
-            .pools
-            .get(&pool_key)
-            .is_some_and(|pool| pool.remaining() == 0)
-        {
-            return Err(EngineError::rule_failure("No Aura of Unluck uses remain"));
-        }
-        let mut draft = d.clone();
-        draft.encounter_ledger = synced.clone();
-        let play = self.activate_hexblade_unluck(&draft)?;
-        if let Some(updated) = play.ledger.clone() {
-            synced = updated;
-        }
-        sync_hexblade_to_ledger(&draft, &play.state, &mut synced)?;
-        Ok((play, synced))
     }
 
     pub fn use_hexblade_curse(
@@ -785,21 +796,27 @@ impl Engine {
             ));
         }
         crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
-        if d.encounter_ledger
-            .hexblade_curse_save_immunity_until(target)
-            .is_some_and(|until| until > d.class_play.scene.encounter.seconds)
+        let mut ledger = d.encounter_ledger.clone();
+        sync_ledger_clock_from_seconds(&mut ledger, d.class_play.scene.encounter.seconds)?;
+        let lockout_key =
+            LockoutKey::per_target(ActorId::new("self"), HEXBLADE_CURSE_MARK_KIND, target);
+        if is_lockout_active(&ledger, &lockout_key)
+            || ledger
+                .hexblade_curse_save_immunity_until(target)
+                .is_some_and(|until| until > d.class_play.scene.encounter.seconds)
         {
             return Err(EngineError::rule_failure(
                 "This foe's successful save grants immunity to this Hexblade's curse for 24 hours",
             ));
         }
         let capacity = hexblade_curse_daily_capacity(level);
-        DailyCounter::from_map(
-            &d.class_play.scene.resources.daily,
+        let hydrated_spent = hydrate_hexblade_daily_spent(
+            d,
+            &ledger,
             HEXBLADE_CURSE_POOL_ID,
             capacity,
-        )
-        .require_available(1, "No Hexblade curse daily uses remain")?;
+            "No Hexblade curse daily uses remain",
+        )?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
             return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
@@ -822,6 +839,13 @@ impl Engine {
             2
         };
         let mut state = d.class_play.clone();
+        if hydrated_spent > 0 {
+            state
+                .scene
+                .resources
+                .daily
+                .insert(HEXBLADE_CURSE_POOL_ID.into(), hydrated_spent);
+        }
         let after = spend_daily_use(
             &mut state.scene.resources.daily,
             HEXBLADE_CURSE_POOL_ID,
@@ -830,7 +854,6 @@ impl Engine {
             "No Hexblade curse daily uses remain",
         )?;
         state.arcane.hexblade_curse_turn = Some(curse_turn);
-        let mut ledger = d.encounter_ledger.clone();
         if saved {
             let until = state
                 .scene
@@ -856,7 +879,8 @@ impl Engine {
                     expires,
                 });
         }
-        crate::primitives::sla::finish_checked_with_ledger(
+        sync_hexblade_to_ledger(d, &state, &mut ledger)?;
+        crate::primitives::sla::finish_ledger_checked(
             state,
             ledger,
             !saved,
@@ -865,49 +889,6 @@ impl Engine {
                 after.spent
             )],
         )
-    }
-
-    /// Executes *Hexblade's Curse* while enforcing canonical Table 7 per-target 24h lockouts
-    /// and synchronizing Table 2 daily pool, Table 3 curse duration clock, Table 4 relational mark,
-    /// and Table 7 lockout onto `EncounterLedger`.
-    pub fn use_hexblade_curse_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        target: &str,
-        will_die: u32,
-        visible: bool,
-    ) -> EngineResult<(PlayResult, EncounterLedger)> {
-        let mut synced = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut synced, d.class_play.scene.encounter.seconds)?;
-        let lockout_key =
-            LockoutKey::per_target(ActorId::new("self"), HEXBLADE_CURSE_MARK_KIND, target);
-        if is_lockout_active(&synced, &lockout_key) {
-            return Err(EngineError::rule_failure(
-                "This foe's successful save grants immunity to this Hexblade's curse for 24 hours",
-            ));
-        }
-        let pool_key = pcgen_core::encounter_ledger::PoolKey::new(
-            ActorId::new("self"),
-            PoolId::new(HEXBLADE_CURSE_POOL_ID),
-        );
-        if synced
-            .pools
-            .get(&pool_key)
-            .is_some_and(|pool| pool.remaining() == 0)
-        {
-            return Err(EngineError::rule_failure(
-                "No Hexblade curse daily uses remain",
-            ));
-        }
-        let mut draft = d.clone();
-        draft.encounter_ledger = synced.clone();
-        let play = self.use_hexblade_curse(&draft, target, will_die, visible)?;
-        if let Some(updated) = play.ledger.clone() {
-            synced = updated;
-        }
-        sync_hexblade_to_ledger(&draft, &play.state, &mut synced)?;
-        Ok((play, synced))
     }
 
     pub(crate) fn hexblade_arcane_resistance(

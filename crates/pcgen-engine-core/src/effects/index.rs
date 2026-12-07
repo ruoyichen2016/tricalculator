@@ -544,6 +544,7 @@ pub(super) fn initial_entities(
     let has_extra = !draft.equipment.is_empty()
         || !draft.active_states.is_empty()
         || !draft.templates.is_empty()
+        || !draft.acquired_templates.is_empty()
         || has_abilities;
     if has_extra {
         for (index, entity) in pack.entities.iter().enumerate() {
@@ -560,11 +561,21 @@ pub(super) fn initial_entities(
                         })
                 }
                 EntityCategory::Template => {
-                    !draft.templates.is_empty()
-                        && draft.templates.iter().any(|template| {
-                            let nt = normalized(template);
-                            nt == *key || nt == pack_index.normalized_names[index]
-                        })
+                    (!draft.templates.is_empty() || !draft.acquired_templates.is_empty())
+                        && draft
+                            .templates
+                            .iter()
+                            .map(String::as_str)
+                            .chain(
+                                draft
+                                    .acquired_templates
+                                    .iter()
+                                    .map(|step| step.template_id.as_str()),
+                            )
+                            .any(|template| {
+                                let nt = normalized(template);
+                                nt == *key || nt == pack_index.normalized_names[index]
+                            })
                 }
                 category if category.is_ability_like() => {
                     has_abilities && ability_matches_draft(pack, draft, entity)

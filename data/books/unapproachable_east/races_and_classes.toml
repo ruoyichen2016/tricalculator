@@ -22,6 +22,9 @@ format = "gladius.module"
 [[races]]
 id = "Star Elf"
 name = "Star Elf"
+species_family = "Elf"
+branch_axis = "subrace"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -45,6 +48,7 @@ page = 10
 [[races]]
 id = "Hagspawn"
 name = "Hagspawn"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -63,6 +67,9 @@ page = 12
 [[races]]
 id = "Spirit Folk (Mountain)"
 name = "Spirit Folk (Mountain)"
+species_family = "Spirit Folk"
+branch_axis = "heritage"
+counts_as = ["Spirit Folk"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -85,6 +92,7 @@ page = 13
 [[races]]
 id = "Taer"
 name = "Taer"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Giant"
@@ -108,6 +116,7 @@ page = 14
 [[races]]
 id = "Volodni"
 name = "Volodni"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Plant"

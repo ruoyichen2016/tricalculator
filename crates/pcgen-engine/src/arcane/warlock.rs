@@ -319,14 +319,30 @@ impl Engine {
                 EngineError::rule_failure("Track the actual own turn for this free action")
             })?
             .turn;
-        if d.class_play
-            .scene
-            .resources
-            .daily
-            .get("warlock_fiendish_resilience")
-            .copied()
-            .unwrap_or(0)
-            > 0
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        let resilience_pool =
+            pcgen_core::mechanisms::PoolId::new(crate::warlock_blast::WARLOCK_RESILIENCE_POOL_ID);
+        if crate::primitives::pool::ledger_pool_counter(
+            &next_ledger,
+            &self_actor,
+            &resilience_pool,
+            1,
+        )
+        .remaining()
+            == 0
+            || d.class_play
+                .scene
+                .resources
+                .daily
+                .get("warlock_fiendish_resilience")
+                .copied()
+                .unwrap_or(0)
+                > 0
         {
             return Err(EngineError::rule_failure(
                 "Fiendish Resilience has already been used today",
@@ -361,44 +377,15 @@ impl Engine {
             fast_healing: rate,
             last_turn: turn,
         });
-        crate::primitives::sla::finish_checked(
+        crate::warlock_blast::sync_warlock_blast_to_ledger(&state, &mut next_ledger)?;
+        crate::primitives::sla::finish_ledger_checked(
             state,
+            next_ledger,
             true,
             vec![format!(
                 "Fiendish Resilience activated as a free action: daily use spent, fast healing {rate} until second {expires}. Resolve healing once at each subsequent actual own-turn start; no retroactive healing is granted."
             )],
         )
-    }
-
-    /// Activate Fiendish Resilience while checking and spending its canonical Table 2 daily pool
-    /// and starting its Table 3 clock in `EncounterLedger` alongside `ClassPlay`.
-    pub fn activate_warlock_resilience_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &pcgen_core::encounter_ledger::EncounterLedger,
-    ) -> EngineResult<crate::warlock_blast::WarlockBlastLedgerOutcome> {
-        let mut synced = ledger.clone();
-        crate::primitives::timed::sync_ledger_clock_from_seconds(
-            &mut synced,
-            d.class_play.scene.encounter.seconds,
-        )?;
-        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
-        let resilience_pool =
-            pcgen_core::mechanisms::PoolId::new(crate::warlock_blast::WARLOCK_RESILIENCE_POOL_ID);
-        if crate::primitives::pool::ledger_pool_counter(&synced, &self_actor, &resilience_pool, 1)
-            .remaining()
-            == 0
-        {
-            return Err(EngineError::rule_failure(
-                "Fiendish Resilience has already been used today",
-            ));
-        }
-        let play = self.activate_warlock_resilience(d)?;
-        crate::warlock_blast::sync_warlock_blast_to_ledger(&play.state, &mut synced)?;
-        Ok(crate::warlock_blast::WarlockBlastLedgerOutcome {
-            play,
-            ledger: synced,
-        })
     }
 
     pub fn resolve_warlock_resilience_turn(
@@ -591,7 +578,7 @@ impl Engine {
         let state = d.class_play.clone();
         let mut ledger = d.encounter_ledger.clone();
         ledger.set_warlock_supernatural_suppressed(suppressed);
-        crate::primitives::sla::finish_checked_with_ledger(
+        crate::primitives::sla::finish_ledger_checked(
             state,
             ledger,
             true,

@@ -968,7 +968,18 @@ impl Engine {
         {
             return Ok(original);
         }
+        let guardian_pool_key = pcgen_core::encounter_ledger::PoolKey::new(
+            pcgen_core::mechanisms::ActorId::new("self"),
+            pcgen_core::mechanisms::PoolId::new(
+                crate::item_casting::ledger::GUARDIAN_SPIRIT_SAVE_POOL_ID,
+            ),
+        );
         if !self.has_guardian_spirit(draft)
+            || draft
+                .encounter_ledger
+                .pools
+                .get(&guardian_pool_key)
+                .is_some_and(|pool| pool.remaining() == 0)
             || state
                 .scene
                 .resources
@@ -2198,13 +2209,30 @@ impl Engine {
         });
         let limit = if guardian { 2 } else { 1 };
         let mut state = draft.class_play.clone();
-        let used = state
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        let ws_pool = pcgen_core::mechanisms::PoolId::new(
+            crate::item_casting::ledger::WATCHFUL_SPIRIT_INITIATIVE_POOL_ID,
+        );
+        let ledger_pool =
+            draft
+                .encounter_ledger
+                .pools
+                .get(&pcgen_core::encounter_ledger::PoolKey::new(
+                    self_actor, ws_pool,
+                ));
+        if ledger_pool.is_some_and(|pool| pool.remaining() == 0) {
+            return Err(EngineError::rule_failure(
+                "No Watchful Spirit initiative rerolls remain today",
+            ));
+        }
+        let mirror_used = state
             .scene
             .resources
             .daily
             .get("watchful_spirit_initiative")
             .copied()
             .unwrap_or(0);
+        let used = mirror_used.max(ledger_pool.map_or(0, |pool| pool.spent));
         if used >= limit {
             return Err(EngineError::rule_failure(
                 "No Watchful Spirit initiative rerolls remain today",
@@ -2231,7 +2259,23 @@ impl Engine {
             .resources
             .daily
             .insert("watchful_spirit_initiative".into(), used + 1);
-        crate::primitives::sla::finish_checked(state,true,vec![format!("Watchful Spirit initiative {event}: keep {selected} from {original}/{reroll}, modifier {:+}, total {total}; daily use {}/{limit}. No turn action spent. Original-check timing confirmed by: {source}",modifier,used+1)])
+        let mut next_ledger = draft.encounter_ledger.clone();
+        crate::item_casting::ledger::sync_class_feature_daily_pools_to_ledger(
+            self,
+            draft,
+            &state,
+            &mut next_ledger,
+        )?;
+        crate::primitives::sla::finish_ledger_checked(
+            state,
+            next_ledger,
+            true,
+            vec![format!(
+                "Watchful Spirit initiative {event}: keep {selected} from {original}/{reroll}, modifier {:+}, total {total}; daily use {}/{limit}. No turn action spent. Original-check timing confirmed by: {source}",
+                modifier,
+                used + 1
+            )],
+        )
     }
     /// PHB II p.7: an acquired Beguiler Advanced Learning spell is permanent.
     pub fn require_beguiler_learning_choice_edit(

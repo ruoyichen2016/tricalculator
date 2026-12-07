@@ -21,6 +21,7 @@ format = "gladius.module"
 [[races]]
 id = "Fenixborn"
 name = "Fenixborn"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -45,6 +46,7 @@ summary = "Medium Outsider (Good, Native; 11d8 HD, CR 8, LA +4). Phoenix-blooded
 [[races]]
 id = "Charred Horror"
 name = "Charred Horror"
+branch_axis = "base"
 size = "H"
 speed_feet = 30
 creature_type = "Undead"
@@ -64,6 +66,7 @@ summary = "Huge Undead (12d12 HD, CR 9; space/reach 15 ft./15 ft.). Smoldering u
 [[races]]
 id = "Gingerbread Golem"
 name = "Gingerbread Golem"
+branch_axis = "base"
 size = "D"
 speed_feet = 50
 creature_type = "Construct"
@@ -82,6 +85,7 @@ summary = "Diminutive Construct (2d10 HD, CR 2; speed 50 ft.). Intelligent frost
 [[races]]
 id = "Piranha Swarm"
 name = "Piranha Swarm"
+branch_axis = "base"
 size = "T"
 speed_feet = 0
 creature_type = "Animal"
@@ -101,6 +105,7 @@ summary = "Tiny Animal (Aquatic, Swarm; 5d8+8 HD, CR 3; swim 40 ft.). Razor-toot
 [[races]]
 id = "Temple Gargoyle"
 name = "Temple Gargoyle"
+branch_axis = "base"
 size = "S"
 speed_feet = 30
 creature_type = "Construct"
@@ -121,6 +126,7 @@ summary = "Small Construct (6d10+10 HD, CR 4; fly 40 ft. good). Intelligent Uppe
 [[races]]
 id = "Tunnel Guardian"
 name = "Tunnel Guardian"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -139,6 +145,9 @@ summary = "Medium Magical Beast (8d8+24 HD, CR 6; climb 20 ft., swim 20 ft.). Th
 [[races]]
 id = "Tunnel Master"
 name = "Tunnel Master"
+species_family = "Tunnel Guardian"
+branch_axis = "prebaked_template"
+counts_as = ["Tunnel Guardian"]
 size = "L"
 speed_feet = 20
 creature_type = "Outsider"

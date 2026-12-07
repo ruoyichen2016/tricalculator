@@ -7,16 +7,12 @@ use crate::{
     class_play::PlayResult,
     primitives::{
         ledger_error_to_engine_error,
-        pool::{ledger_pool_counter, sync_ledger_pool, DailyCounter},
+        pool::{sync_ledger_pool, DailyCounter},
         timed::{
             is_sustained_clock_active, record_lockout_seconds, sync_ledger_clock_from_seconds,
             SECONDS_PER_ROUND,
         },
     },
-    spellthief_effect::StealWillingSpellEffect,
-    spellthief_resistance::StealWillingEnergyResistance,
-    spellthief_sla::StolenSpellLikeUse,
-    spellthief_theft::StealWillingSpell,
     CharacterDraft, Engine, EngineError, EngineResult,
 };
 use pcgen_core::{
@@ -27,7 +23,7 @@ use pcgen_core::{
     },
     magic::{Energy, SpellCastingTime},
     mechanisms::{ActionEconomyCost, ActorId, ChannelDelta, MechanismId, PoolId, PoolResetCadence},
-    spelltheft::{SpellResources, SpelleaterConsumption, StolenSpellCast},
+    spelltheft::SpellResources,
 };
 use std::collections::BTreeMap;
 
@@ -213,15 +209,21 @@ fn sync_spellthief_pools(
             .or_else(|| d.stats.get("CHA").copied())
             .unwrap_or(10);
         let sight_cap = arcane_sight_daily_capacity(cha);
+        let sight_id = PoolId::new(ARCANE_SIGHT_POOL_ID);
+        let sight_mirror = DailyCounter::from_map(
+            &state.scene.resources.daily,
+            ARCANE_SIGHT_DAILY_KEY,
+            sight_cap,
+        );
+        let sight_existing = DailyCounter::from_ledger(ledger, self_actor, &sight_id, sight_cap);
         sync_ledger_pool(
             ledger,
             self_actor,
-            &PoolId::new(ARCANE_SIGHT_POOL_ID),
-            DailyCounter::from_map(
-                &state.scene.resources.daily,
-                ARCANE_SIGHT_DAILY_KEY,
-                sight_cap,
-            ),
+            &sight_id,
+            DailyCounter {
+                spent: sight_mirror.spent.max(sight_existing.spent),
+                capacity: sight_cap,
+            },
             PoolResetCadence::Daily,
         );
     }
@@ -603,33 +605,43 @@ pub fn sync_spellthief_to_ledger(
     Ok(())
 }
 
-/// Paired `ClassPlay` + canonical `EncounterLedger` result for Spellthief flows.
-#[derive(Debug)]
-pub struct SpellthiefLedgerOutcome {
-    pub play: PlayResult,
-    pub ledger: EncounterLedger,
-    pub spell_storage_pool: DailyCounter,
+pub(crate) fn hydrate_arcane_sight_spent(d: &CharacterDraft, cap: u32) -> EngineResult<u32> {
+    let pool_key = PoolKey::new(ActorId::new("self"), PoolId::new(ARCANE_SIGHT_POOL_ID));
+    let ledger_pool = d.encounter_ledger.pools.get(&pool_key);
+    if ledger_pool.is_some_and(|pool| pool.remaining() == 0) {
+        return Err(EngineError::rule_failure(
+            "No daily Spellthief Arcane Sight uses remain",
+        ));
+    }
+    let mirror_spent = d
+        .class_play
+        .scene
+        .resources
+        .daily
+        .get(ARCANE_SIGHT_DAILY_KEY)
+        .copied()
+        .unwrap_or(0);
+    let spent = mirror_spent.max(ledger_pool.map_or(0, |pool| pool.spent));
+    if spent >= cap {
+        return Err(EngineError::rule_failure(
+            "No daily Spellthief Arcane Sight uses remain",
+        ));
+    }
+    Ok(spent)
 }
 
-fn finalize_spellthief_ledger(
+pub(crate) fn attach_spellthief_ledger(
     engine: &Engine,
     d: &CharacterDraft,
-    base_ledger: &EncounterLedger,
-    play: PlayResult,
-) -> EngineResult<SpellthiefLedgerOutcome> {
-    let mut next_ledger = base_ledger.clone();
+    mut play: PlayResult,
+) -> EngineResult<PlayResult> {
+    let mut next_ledger = play
+        .ledger
+        .take()
+        .unwrap_or_else(|| d.encounter_ledger.clone());
     sync_spellthief_to_ledger(engine, d, &play.state, &mut next_ledger)?;
-    let spell_storage_pool = ledger_pool_counter(
-        &next_ledger,
-        &ActorId::new("self"),
-        &PoolId::new(STOLEN_SPELL_STORAGE_POOL_ID),
-        spell_storage_half_level_capacity(d.level_in_class("Spellthief")),
-    );
-    Ok(SpellthiefLedgerOutcome {
-        play,
-        ledger: next_ledger,
-        spell_storage_pool,
-    })
+    play.ledger = Some(next_ledger);
+    Ok(play)
 }
 
 impl Engine {
@@ -643,154 +655,12 @@ impl Engine {
         sync_spellthief_to_ledger(self, d, &d.class_play, &mut ledger)?;
         Ok(ledger)
     }
-
-    /// Steal a willing caster's spell while synchronizing Table 2 half-level storage pool,
-    /// Table 5 stolen-spell overlay, and Table 7 spontaneous victim lockout onto `EncounterLedger`.
-    pub fn steal_willing_spell_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: StealWillingSpell<'_>,
-    ) -> EngineResult<SpellthiefLedgerOutcome> {
-        let play = self.steal_willing_spell_with_consumption(d, req)?;
-        finalize_spellthief_ledger(self, d, ledger, play)
-    }
-
-    /// Cast a stored stolen/absorbed spell while releasing its Table 2 storage budget and
-    /// Table 5 overlay in `EncounterLedger`.
-    pub fn cast_stolen_spell_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        id: &str,
-        request: &StolenSpellCast,
-    ) -> EngineResult<SpellthiefLedgerOutcome> {
-        let play = self.cast_stolen_spell(d, id, request)?;
-        finalize_spellthief_ledger(self, d, ledger, play)
-    }
-
-    /// Steal a willing creature's spell-like ability while synchronizing its Table 5 timed
-    /// overlay and Table 7 owner lockout onto `EncounterLedger`.
-    pub fn steal_willing_spell_like_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        target: &str,
-        requested: &str,
-        random_roll: Option<u32>,
-        standard_available: bool,
-    ) -> EngineResult<SpellthiefLedgerOutcome> {
-        let play =
-            self.steal_willing_spell_like(d, target, requested, random_roll, standard_available)?;
-        finalize_spellthief_ledger(self, d, ledger, play)
-    }
-
-    /// Activate a stolen SLA while clearing its Table 5 timed overlay and Table 7 owner lockout.
-    pub fn use_stolen_spell_like_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: StolenSpellLikeUse<'_>,
-    ) -> EngineResult<SpellthiefLedgerOutcome> {
-        let play = self.use_stolen_spell_like_with_context(d, req)?;
-        finalize_spellthief_ledger(self, d, ledger, play)
-    }
-
-    /// Steal a willing creature's energy resistance while syncing Table 3 clock and Table 4 mark.
-    pub fn steal_willing_energy_resistance_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: StealWillingEnergyResistance<'_>,
-    ) -> EngineResult<SpellthiefLedgerOutcome> {
-        let play = self.steal_willing_energy_resistance(d, req)?;
-        finalize_spellthief_ledger(self, d, ledger, play)
-    }
-
-    /// Steal a willing creature's Spell Resistance while syncing Table 3 clock and Table 4 mark.
-    pub fn steal_willing_spell_resistance_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        target: &str,
-        source: &str,
-        source_expires: Option<u64>,
-        standard_available: bool,
-    ) -> EngineResult<SpellthiefLedgerOutcome> {
-        let play = self.steal_willing_spell_resistance(
-            d,
-            target,
-            source,
-            source_expires,
-            standard_available,
-        )?;
-        finalize_spellthief_ledger(self, d, ledger, play)
-    }
-
-    /// Steal a willing creature's active spell effect while syncing Table 3 clock and Table 4 mark.
-    pub fn steal_willing_spell_effect_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: StealWillingSpellEffect<'_>,
-    ) -> EngineResult<SpellthiefLedgerOutcome> {
-        let play = self.steal_willing_spell_effect(d, req)?;
-        finalize_spellthief_ledger(self, d, ledger, play)
-    }
-
-    /// Start Spellthief *Arcane Sight* while enforcing and syncing Table 2 daily pool and Table 3 clock.
-    pub fn start_spellthief_arcane_sight_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        own_action: bool,
-        swift_available: bool,
-        suppressed: bool,
-    ) -> EngineResult<SpellthiefLedgerOutcome> {
-        let pool_key = PoolKey::new(ActorId::new("self"), PoolId::new(ARCANE_SIGHT_POOL_ID));
-        if ledger
-            .pools
-            .get(&pool_key)
-            .is_some_and(|pool| pool.remaining() == 0)
-        {
-            return Err(EngineError::rule_failure(
-                "No daily Spellthief Arcane Sight uses remain",
-            ));
-        }
-        let play =
-            self.start_spellthief_arcane_sight(d, own_action, swift_available, suppressed)?;
-        finalize_spellthief_ledger(self, d, ledger, play)
-    }
-
-    /// End Spellthief *Arcane Sight* while ceasing its Table 3 sustained clock.
-    pub fn end_spellthief_arcane_sight_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        standard_available: bool,
-    ) -> EngineResult<SpellthiefLedgerOutcome> {
-        let play = self.end_spellthief_arcane_sight(d, standard_available)?;
-        finalize_spellthief_ledger(self, d, ledger, play)
-    }
-
-    /// Consume stored Spellthief energy via *Spelleater* while releasing its Table 2 budget
-    /// and Table 5 overlay in `EncounterLedger`.
-    pub fn consume_spelleater_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        id: &str,
-        spell_like: bool,
-        mode: &SpelleaterConsumption,
-    ) -> EngineResult<SpellthiefLedgerOutcome> {
-        let play = self.consume_spelleater(d, id, spell_like, mode)?;
-        finalize_spellthief_ledger(self, d, ledger, play)
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::primitives::pool::ledger_pool_counter;
     use pcgen_core::{
         advancement::{AdvancementFrame, AdvancementLane},
         encounter_ledger::RelationalMarkKey,

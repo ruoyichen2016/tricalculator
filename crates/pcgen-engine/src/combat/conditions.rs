@@ -392,6 +392,13 @@ impl Engine {
         move_available: bool,
         opportunities_resolved: bool,
     ) -> EngineResult<PlayResult> {
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let actor_id = ActorId::new(target);
+        super::ledger::require_not_incapacitated_in_ledger(&next_ledger, &actor_id)?;
         if target == "self" {
             crate::monk_actions::require_action_available(d)?;
         }
@@ -418,7 +425,9 @@ impl Engine {
         {
             return Err(EngineError::rule_failure("Require an available move action and completed standing-up opportunity reactions while still prone"));
         }
-        if !condition(&d.class_play, target, "prone") {
+        let ledger_has_prone =
+            next_ledger.has_effective_condition(&actor_id, &ConditionId::new("prone"));
+        if !ledger_has_prone && !condition(&d.class_play, target, "prone") {
             return Err(EngineError::rule_failure("The actor is not prone"));
         }
         let mut state = d.class_play.clone();
@@ -430,8 +439,10 @@ impl Engine {
             .encounter
             .conditions
             .retain(|effect| !(effect.target == target && effect.name == "prone"));
-        crate::feature_resolution::finish(
+        next_ledger.remove_condition(&actor_id, &ConditionId::new("prone"));
+        crate::feature_resolution::finish_ledger(
             state,
+            next_ledger,
             true,
             vec![format!(
                 "{target} stood up using its own move action after provoking opportunity reactions were resolved while prone; position unchanged. External actor action availability is a scene fact."

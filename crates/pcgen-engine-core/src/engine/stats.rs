@@ -13,7 +13,7 @@ impl Engine {
             .iter()
             .any(|entry| self.class(&entry.class_id).is_some_and(|c| c.is_monster));
         let race = self.race(&draft.race_id);
-        let racial_hd = if has_monster_class {
+        let mut racial_hd = if has_monster_class {
             0
         } else {
             race.map_or(0, |r| r.racial_hd as i32)
@@ -25,11 +25,25 @@ impl Engine {
             .map(|r| r.templates.as_slice())
             .unwrap_or_default()
             .iter()
-            .chain(draft.templates.iter())
+            .map(String::as_str)
+            .chain(draft.templates.iter().map(String::as_str))
+            .chain(
+                draft
+                    .acquired_templates
+                    .iter()
+                    .map(|step| step.template_id.as_str()),
+            )
         {
             if seen.insert(name.to_ascii_lowercase()) {
                 if let Some(t) = find_template(&self.pack, name) {
                     template_la += t.level_adjustment.unwrap_or(0);
+                    if !has_monster_class {
+                        if let pcgen_core::HitDieTransform::AddRacialHd { count, .. } =
+                            t.effective_transform().hit_die_transform
+                        {
+                            racial_hd += count as i32;
+                        }
+                    }
                 }
             }
         }
@@ -82,6 +96,17 @@ impl Engine {
                         .and_modify(|value| *value = (*value).max(*minimum))
                         .or_insert(*minimum);
                 }
+            }
+        }
+        if let Some(body) = &effect_state.creature_body {
+            for (stat, minimum) in &body.ability_floors {
+                minimums
+                    .entry(stat.to_ascii_uppercase())
+                    .and_modify(|value| *value = (*value).max(*minimum))
+                    .or_insert(*minimum);
+            }
+            for nonability in &body.nonabilities {
+                minimums.remove(nonability);
             }
         }
         for (stat, minimum) in minimums {
@@ -175,18 +200,26 @@ impl Engine {
     }
 
     fn template_hit_die_override(&self, draft: &CharacterDraft) -> Option<HitDieRule> {
-        for template_name in &draft.templates {
-            if let Some(template) = find_template(&self.pack, template_name) {
+        let mut override_rule = None;
+        for template_name in crate::effects::draft_all_template_names(&self.pack, draft) {
+            if let Some(template) = find_template(&self.pack, &template_name) {
+                match template.hit_die_transform {
+                    pcgen_core::HitDieTransform::OverrideAll(die) if die > 0 => {
+                        override_rule = Some(HitDieRule::Fixed(die as i32));
+                        continue;
+                    }
+                    _ => {}
+                }
                 if let Some(rule) = template
                     .hit_die_override
                     .as_deref()
                     .and_then(parse_hit_die_rule)
                 {
-                    return Some(rule);
+                    override_rule = Some(rule);
                 }
             }
         }
-        None
+        override_rule
     }
 
     fn hit_die_override(&self, draft: &CharacterDraft, class_id: &str) -> Option<HitDieRule> {
@@ -431,8 +464,8 @@ pub fn effective_class_levels(
     // Template rows are the documented PCGen source; class rows are also
     // preserved and consumed here for consistency.
     let mut additions: Vec<(String, u32)> = Vec::new();
-    for template_name in &draft.templates {
-        if let Some(template) = find_template(pack, template_name) {
+    for template_name in crate::effects::draft_all_template_names(pack, draft) {
+        if let Some(template) = find_template(pack, &template_name) {
             for (class_id, count) in &template.add_levels {
                 additions.push((class_id.clone(), *count));
             }

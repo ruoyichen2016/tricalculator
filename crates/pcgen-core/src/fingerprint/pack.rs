@@ -1,11 +1,15 @@
 //! Top-level rule-pack encoders (`CompiledEntity`, progressions, class grants,
 //! variants), [`rules_fingerprint`], and [`BuildProvenance`].
 
+use super::creature_body::{write_race_ancestry, write_template_transform_def};
 use super::hasher::{canonical_enum, canonical_struct, CanonicalHash, FingerprintHasher};
 use crate::abstract_values::BypassFormula;
 use crate::class_grant::{ClassGrant, GrantMode};
 use crate::coords::{CutId, LensId};
-use crate::domain::{AttackProgression, BonusFeatTrack, ClassDefinition, ClassProgression};
+use crate::domain::{
+    AttackProgression, BonusFeatTrack, ClassDefinition, ClassProgression, RaceDefinition,
+    TemplateDefinition,
+};
 use crate::extensions::ExtensionPackManifest;
 use crate::facet_mask::{CutSpec, FacetMask};
 use crate::magic_track::MagicTrackIR;
@@ -202,11 +206,14 @@ pub struct RulePackKernelFingerprintInput<'a> {
     pub lifted_race_dr: &'a BTreeMap<String, Vec<(i32, BypassFormula)>>,
     pub default_lens_id: Option<&'a LensId>,
     pub mounted_extensions: &'a [ExtensionPackManifest],
+    pub races: &'a BTreeMap<String, RaceDefinition>,
+    pub templates: &'a BTreeMap<String, TemplateDefinition>,
 }
 
 /// Deterministic, `Debug`-free canonical fingerprint of the abstract-value
 /// kernel tables (`SlotTree`s, `RuleLens`es, `CutSpec`s, `MagicTrackIR`s, lifted
-/// class skills, lifted race DR, default lens, and mounted extensions).
+/// class skills, lifted race DR, default lens, mounted extensions, structured
+/// race ancestry/ARTs, and structured template transforms).
 pub fn rules_kernel_fingerprint(input: &RulePackKernelFingerprintInput<'_>) -> String {
     let mut hasher = FingerprintHasher::new();
     hasher.write_tag("pcgen-rust/rules-kernel/abstract-u");
@@ -218,6 +225,14 @@ pub fn rules_kernel_fingerprint(input: &RulePackKernelFingerprintInput<'_>) -> S
     hasher.write_named_field("lifted_race_dr", input.lifted_race_dr);
     hasher.write_named_field("default_lens_id", &input.default_lens_id);
     hasher.write_named_field("mounted_extensions", &input.mounted_extensions);
+    hasher.write_field("races_ancestry");
+    hasher.write_map(input.races, |h, key| h.write_str(key), write_race_ancestry);
+    hasher.write_field("templates_transform");
+    hasher.write_map(
+        input.templates,
+        |h, key| h.write_str(key),
+        write_template_transform_def,
+    );
     hasher.finish()
 }
 
@@ -232,6 +247,8 @@ pub fn compiled_pack_kernel_fingerprint(pack: &CompiledRulePack) -> String {
         lifted_race_dr: &pack.lifted_race_dr,
         default_lens_id: pack.default_lens_id.as_ref(),
         mounted_extensions: &pack.mounted_extensions,
+        races: &pack.races,
+        templates: &pack.templates,
     })
 }
 

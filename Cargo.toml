@@ -9,6 +9,7 @@ members = [
     "crates/pcgen-engine",
     "crates/pcgen-engine-cases",
     "crates/pcgen-builder",
+    "crates/pcgen-save-migrate",
     "crates/pcgen-output",
     "crates/pcgen-tex",
     "crates/pcgen-cli",

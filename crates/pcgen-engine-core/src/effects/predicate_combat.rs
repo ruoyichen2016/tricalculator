@@ -231,11 +231,19 @@ fn race_spec_matches(
     let race = draft.race_id.as_str();
     let lower = |value: &str| value.trim().to_ascii_lowercase();
     match spec {
-        pcgen_core::RaceSpec::Name(name) => lower(race) == lower(name),
+        pcgen_core::RaceSpec::Name(name) => {
+            let wanted = lower(name);
+            lower(race) == wanted || state.race_counts_as.contains(&wanted)
+        }
         // `Elf%` is a prefix match; a bare `%` matches any race.
         pcgen_core::RaceSpec::Pattern(pattern) => {
             let prefix = lower(pattern).trim_end_matches('%').to_string();
-            prefix.is_empty() || lower(race).starts_with(&prefix)
+            prefix.is_empty()
+                || lower(race).starts_with(&prefix)
+                || state
+                    .race_counts_as
+                    .iter()
+                    .any(|candidate| candidate.starts_with(&prefix))
         }
         pcgen_core::RaceSpec::TypeTag(tag) => state
             .race_types

@@ -19,7 +19,11 @@ use crate::slot_algebra::{
 // path.rs
 // ---------------------------------------------------------------------------
 
-canonical_enum!(SlotPartition { Chassis, Features });
+canonical_enum!(SlotPartition {
+    Chassis,
+    Features,
+    Traits,
+});
 
 // ---------------------------------------------------------------------------
 // nodes.rs

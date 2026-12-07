@@ -19,7 +19,7 @@ use crate::{
     CharacterDraft, Engine, EngineError, EngineResult,
 };
 use pcgen_core::{
-    class_play::{ClassPlay, DefenseRequest},
+    class_play::ClassPlay,
     encounter_ledger::{EncounterLedger, StartClockRequest},
     mechanisms::{ActorId, DamageKindTag, MechanismId, PoolId, PoolResetCadence},
 };
@@ -311,12 +311,11 @@ pub fn sync_spell_defenses_to_ledger(
     Ok(())
 }
 
-/// Paired `ClassPlay` + canonical `EncounterLedger` result for delivered spell defenses.
+/// Paired 6-stage spell damage pipeline report + synchronized `PlayResult` (with `ledger`).
 #[derive(Debug)]
-pub struct SpellDefenseLedgerOutcome {
+pub struct SpellDamagePipelineOutcome {
+    pub report: DamagePipelineReport,
     pub play: PlayResult,
-    pub ledger: EncounterLedger,
-    pub active_absorb_pools: BTreeMap<DamageKindTag, u32>,
 }
 
 impl Engine {
@@ -330,43 +329,22 @@ impl Engine {
         Ok(ledger)
     }
 
-    /// Resolve delivered spell defenses while keeping canonical `EncounterLedger` wards,
-    /// HP buffers, and absorption pools synchronized alongside the `ClassPlay` mirror.
-    pub fn resolve_spell_defenses_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        casting: &str,
-        r: &DefenseRequest,
-    ) -> EngineResult<SpellDefenseLedgerOutcome> {
-        let play = self.resolve_spell_defenses(d, casting, r)?;
-        let mut next_ledger = ledger.clone();
-        sync_spell_defenses_to_ledger(&play.state, &mut next_ledger)?;
-        let target_id = ActorId::new(r.target.as_str());
-        let active_absorb_pools = active_energy_absorption_pools(&next_ledger, &target_id);
-        Ok(SpellDefenseLedgerOutcome {
-            play,
-            ledger: next_ledger,
-            active_absorb_pools,
-        })
-    }
-
     /// Run the 6-stage spell damage pipeline reading authoritative energy-absorption pools
-    /// from `ledger.pools`, then debiting spent absorption capacity and syncing resulting HP
-    /// back into the returned `EncounterLedger`.
-    pub fn resolve_spell_damage_pipeline_with_ledger(
+    /// from `draft.encounter_ledger.pools`, debiting spent absorption capacity, updating
+    /// target HP, and returning a `PlayResult` with `ledger: Some(next_ledger)`.
+    pub fn apply_spell_damage_pipeline(
         &self,
         draft: &CharacterDraft,
-        ledger: &EncounterLedger,
         target: &ActorId,
         request: &DamagePipelineRequest,
-    ) -> EngineResult<(DamagePipelineReport, EncounterLedger)> {
+    ) -> EngineResult<SpellDamagePipelineOutcome> {
         let mut merged = request.clone();
-        for (kind, rem) in active_energy_absorption_pools(ledger, target) {
+        for (kind, rem) in active_energy_absorption_pools(&draft.encounter_ledger, target) {
             merged.absorb_pools.entry(kind).or_insert(rem);
         }
         let report = self.resolve_spell_damage_pipeline_for_draft(draft, &merged)?;
-        let mut next_ledger = ledger.clone();
+        let mut next_ledger = draft.encounter_ledger.clone();
+        sync_ledger_clock_from_seconds(&mut next_ledger, draft.class_play.scene.encounter.seconds)?;
         for (comp, trace) in merged.components.iter().zip(&report.component_traces) {
             let absorbed = u32::try_from(trace.absorbed_amount.max(0))
                 .map_err(|_| EngineError::overflow("Energy absorption spend overflow"))?;
@@ -378,6 +356,22 @@ impl Engine {
         let cond_entry = next_ledger.conditions.entry(target.clone()).or_default();
         cond_entry.max_hp = report.resulting_hp.max_hp;
         cond_entry.current_hp = report.resulting_hp.current_hp;
-        Ok((report, next_ledger))
+
+        let mut state = draft.class_play.clone();
+        if let Some(hp) = state.scene.health.get_mut(target.as_str()) {
+            hp.maximum = report.resulting_hp.max_hp;
+            hp.current = report.resulting_hp.current_hp;
+            hp.temporary = report.resulting_hp.current_temp_hp.max(0);
+        }
+        let facts = vec![format!(
+            "Spell damage pipeline on {}: {} lethal HP applied (current {}/{}, temp {}).",
+            target,
+            report.lethal_hp_applied,
+            report.resulting_hp.current_hp,
+            report.resulting_hp.max_hp,
+            report.resulting_hp.current_temp_hp
+        )];
+        let play = crate::primitives::sla::finish_ledger_checked(state, next_ledger, true, facts)?;
+        Ok(SpellDamagePipelineOutcome { report, play })
     }
 }

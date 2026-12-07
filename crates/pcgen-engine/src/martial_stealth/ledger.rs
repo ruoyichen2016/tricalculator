@@ -13,7 +13,6 @@
 
 use crate::{
     class_play::PlayResult,
-    ninja_ghost::EndNinjaGhostRequest,
     primitives::{
         ledger_error_to_engine_error,
         pool::{ledger_pool_counter, sync_ledger_pool, DailyCounter},
@@ -794,14 +793,24 @@ pub fn sync_martial_stealth_to_ledger(
     Ok(())
 }
 
-/// Paired `ClassPlay` + canonical `EncounterLedger` result for `martial_stealth` operations.
-#[derive(Debug)]
-pub struct MartialStealthLedgerOutcome {
-    pub play: PlayResult,
-    pub ledger: EncounterLedger,
+pub(crate) fn prepare_martial_ledger(d: &CharacterDraft) -> EngineResult<EncounterLedger> {
+    let mut synced = d.encounter_ledger.clone();
+    sync_ledger_clock_from_seconds(&mut synced, d.class_play.scene.encounter.seconds)?;
+    Ok(synced)
 }
 
-fn hydrate_daily_pool_from_ledger(
+pub(crate) fn finalize_martial_play(
+    engine: &Engine,
+    d: &CharacterDraft,
+    mut synced: EncounterLedger,
+    mut play: PlayResult,
+) -> EngineResult<PlayResult> {
+    sync_martial_stealth_to_ledger(engine, d, &play.state, &mut synced)?;
+    play.ledger = Some(synced);
+    Ok(play)
+}
+
+pub(crate) fn hydrate_daily_pool_from_ledger(
     working: &mut CharacterDraft,
     ledger: &EncounterLedger,
     pool_id: &str,
@@ -832,7 +841,7 @@ fn hydrate_daily_pool_from_ledger(
     Ok(())
 }
 
-fn enforce_no_ledger_suppression(
+pub(crate) fn enforce_no_ledger_suppression(
     ledger: &EncounterLedger,
     actor: &ActorId,
     condition_id: &str,
@@ -844,7 +853,7 @@ fn enforce_no_ledger_suppression(
     Ok(())
 }
 
-fn enforce_no_active_ledger_clock(
+pub(crate) fn enforce_no_active_ledger_clock(
     ledger: &EncounterLedger,
     actor: &ActorId,
     clock_id: &str,
@@ -879,241 +888,6 @@ impl Engine {
         let self_actor = ActorId::new("self");
         sync_favored_enemy_marks_inner(self, d, &d.class_play, ledger, &self_actor)
     }
-
-    /// Declare Monk Stunning Fist with authoritative `EncounterLedger` daily pool enforcement
-    /// while mirroring updates back into `PlayResult.state`.
-    pub fn declare_stunning_fist_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        target: &str,
-        fortitude_roll: u32,
-    ) -> EngineResult<MartialStealthLedgerOutcome> {
-        let mut synced = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut synced, d.class_play.scene.encounter.seconds)?;
-        let mut working = d.clone();
-        hydrate_daily_pool_from_ledger(
-            &mut working,
-            &synced,
-            STUNNING_FIST_POOL_ID,
-            STUNNING_FIST_MIRROR_KEY,
-            1,
-            "No Stunning Fist uses remain today",
-        )?;
-        let play = self.declare_stunning_fist(&working, target, fortitude_roll)?;
-        sync_martial_stealth_to_ledger(self, &working, &play.state, &mut synced)?;
-        Ok(MartialStealthLedgerOutcome {
-            play,
-            ledger: synced,
-        })
-    }
-
-    /// Enter Monk Empty Body with authoritative `EncounterLedger` daily pool and active clock
-    /// enforcement while mirroring updates back into `PlayResult.state`.
-    pub fn start_empty_body_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        rounds: u32,
-    ) -> EngineResult<MartialStealthLedgerOutcome> {
-        let mut synced = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut synced, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        enforce_no_active_ledger_clock(
-            &synced,
-            &self_actor,
-            MONK_EMPTY_BODY_CLOCK_ID,
-            "End the current Empty Body use first",
-        )?;
-        enforce_no_active_ledger_clock(
-            &synced,
-            &self_actor,
-            NINJA_GHOST_CLOCK_ID,
-            "Resolve the Ninja ghost effect before Empty Body",
-        )?;
-        let mut working = d.clone();
-        hydrate_daily_pool_from_ledger(
-            &mut working,
-            &synced,
-            MONK_EMPTY_BODY_POOL_ID,
-            MONK_EMPTY_BODY_MIRROR_KEY,
-            rounds,
-            "Insufficient Empty Body rounds today",
-        )?;
-        let play = self.start_empty_body(&working, rounds)?;
-        sync_martial_stealth_to_ledger(self, &working, &play.state, &mut synced)?;
-        Ok(MartialStealthLedgerOutcome {
-            play,
-            ledger: synced,
-        })
-    }
-
-    /// End Monk Empty Body, refunding unused reserved rounds and ceasing its Table 3 clock
-    /// and Table 8 ethereal condition while preserving authoritative ledger pool accounting.
-    pub fn end_empty_body_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-    ) -> EngineResult<MartialStealthLedgerOutcome> {
-        let mut synced = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut synced, d.class_play.scene.encounter.seconds)?;
-        let mut working = d.clone();
-        hydrate_daily_pool_from_ledger(
-            &mut working,
-            &synced,
-            MONK_EMPTY_BODY_POOL_ID,
-            MONK_EMPTY_BODY_MIRROR_KEY,
-            0,
-            "Insufficient Empty Body rounds today",
-        )?;
-        let play = self.end_empty_body(&working)?;
-        sync_martial_stealth_to_ledger(self, &working, &play.state, &mut synced)?;
-        Ok(MartialStealthLedgerOutcome {
-            play,
-            ledger: synced,
-        })
-    }
-
-    /// Activate Ninja Ghost Step / Ghost Walk with authoritative `EncounterLedger` daily ki pool,
-    /// suppression mask, and active ethereal/ghost clock enforcement.
-    pub fn activate_ninja_ghost_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        mode: NinjaGhostMode,
-        own_action: bool,
-        action_available: bool,
-    ) -> EngineResult<MartialStealthLedgerOutcome> {
-        let mut synced = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut synced, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        enforce_no_ledger_suppression(
-            &synced,
-            &self_actor,
-            "ninja_ki",
-            "Ninja ki is suppressed in the encounter ledger",
-        )?;
-        enforce_no_active_ledger_clock(
-            &synced,
-            &self_actor,
-            MONK_EMPTY_BODY_CLOCK_ID,
-            "Resolve the existing ethereal/ghost effect first",
-        )?;
-        enforce_no_active_ledger_clock(
-            &synced,
-            &self_actor,
-            NINJA_GHOST_CLOCK_ID,
-            "Resolve the existing ethereal/ghost effect first",
-        )?;
-        let cost = if mode == NinjaGhostMode::GhostWalk {
-            2
-        } else {
-            1
-        };
-        let mut working = d.clone();
-        hydrate_daily_pool_from_ledger(
-            &mut working,
-            &synced,
-            NINJA_KI_POOL_ID,
-            NINJA_KI_MIRROR_KEY,
-            cost,
-            "Insufficient daily Ninja ki uses",
-        )?;
-        let play = self.activate_ninja_ghost(&working, mode, own_action, action_available)?;
-        sync_martial_stealth_to_ledger(self, &working, &play.state, &mut synced)?;
-        Ok(MartialStealthLedgerOutcome {
-            play,
-            ledger: synced,
-        })
-    }
-
-    /// End Ninja Ghost Step / Ghost Walk, ceasing its Table 3 clock and Table 8 condition
-    /// while preserving authoritative daily Ninja ki expenditure in `EncounterLedger`.
-    pub fn end_ninja_ghost_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: EndNinjaGhostRequest<'_>,
-    ) -> EngineResult<MartialStealthLedgerOutcome> {
-        let mut synced = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut synced, d.class_play.scene.encounter.seconds)?;
-        let mut working = d.clone();
-        hydrate_daily_pool_from_ledger(
-            &mut working,
-            &synced,
-            NINJA_KI_POOL_ID,
-            NINJA_KI_MIRROR_KEY,
-            0,
-            "Insufficient daily Ninja ki uses",
-        )?;
-        let play = self.end_ninja_ghost(&working, req)?;
-        sync_martial_stealth_to_ledger(self, &working, &play.state, &mut synced)?;
-        Ok(MartialStealthLedgerOutcome {
-            play,
-            ledger: synced,
-        })
-    }
-
-    /// Activate Ninja Ki Dodge with authoritative `EncounterLedger` daily ki pool and
-    /// suppression-mask enforcement, recording its Table 3 clock and Table 8 concealment condition.
-    pub fn activate_ninja_ki_dodge_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        own_action: bool,
-        swift_available: bool,
-    ) -> EngineResult<MartialStealthLedgerOutcome> {
-        let mut synced = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut synced, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        enforce_no_ledger_suppression(
-            &synced,
-            &self_actor,
-            "ninja_ki",
-            "Ninja ki is suppressed in the encounter ledger",
-        )?;
-        let mut working = d.clone();
-        hydrate_daily_pool_from_ledger(
-            &mut working,
-            &synced,
-            NINJA_KI_POOL_ID,
-            NINJA_KI_MIRROR_KEY,
-            1,
-            "No daily Ninja ki uses remain",
-        )?;
-        let play = self.activate_ninja_ki_dodge(&working, own_action, swift_available)?;
-        sync_martial_stealth_to_ledger(self, &working, &play.state, &mut synced)?;
-        Ok(MartialStealthLedgerOutcome {
-            play,
-            ledger: synced,
-        })
-    }
-
-    /// Activate Samurai Kiai Smite with authoritative `EncounterLedger` daily pool enforcement
-    /// while mirroring spent uses back into `PlayResult.state`.
-    pub fn activate_samurai_kiai_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-    ) -> EngineResult<MartialStealthLedgerOutcome> {
-        let mut synced = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut synced, d.class_play.scene.encounter.seconds)?;
-        let mut working = d.clone();
-        hydrate_daily_pool_from_ledger(
-            &mut working,
-            &synced,
-            SAMURAI_KIAI_POOL_ID,
-            SAMURAI_KIAI_MIRROR_KEY,
-            1,
-            "No Kiai Smite daily uses remain",
-        )?;
-        let play = self.activate_samurai_kiai(&working)?;
-        sync_martial_stealth_to_ledger(self, &working, &play.state, &mut synced)?;
-        Ok(MartialStealthLedgerOutcome {
-            play,
-            ledger: synced,
-        })
-    }
 }
 
 /// Read the remaining uses of a `martial_stealth` pool from `EncounterLedger`.
@@ -1133,6 +907,7 @@ pub fn martial_pool_counter(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ninja_ghost::EndNinjaGhostRequest;
     use pcgen_core::{
         actions::ReactiveActions,
         advancement::{AdvancementFrame, AdvancementLane},
@@ -1243,22 +1018,20 @@ mod tests {
             ..Default::default()
         });
 
-        let declared = match engine.declare_stunning_fist_with_ledger(
-            &draft,
-            &EncounterLedger::new(),
-            "foe",
-            12,
-        ) {
+        let declared = match engine.declare_stunning_fist(&draft, "foe", 12) {
             Ok(out) => out,
-            Err(err) => panic!("declare_stunning_fist_with_ledger failed: {err}"),
+            Err(err) => panic!("declare_stunning_fist failed: {err}"),
         };
-        let stun_pool = martial_pool_counter(&declared.ledger, STUNNING_FIST_POOL_ID, 0);
+        assert!(declared.ledger.is_some());
+        let mut after_declare = draft.clone();
+        declared.apply_to(&mut after_declare);
+        let stun_pool =
+            martial_pool_counter(&after_declare.encounter_ledger, STUNNING_FIST_POOL_ID, 0);
         assert_eq!(stun_pool.capacity, 19);
         assert_eq!(stun_pool.spent, 1);
         assert_eq!(
-            declared
-                .play
-                .state
+            after_declare
+                .class_play
                 .scene
                 .resources
                 .daily
@@ -1267,9 +1040,10 @@ mod tests {
         );
 
         // Exhausting the ledger pool blocks declaration even when ClassPlay mirror is cleared.
-        let mut exhausted_ledger = declared.ledger.clone();
+        let mut cleared_draft = draft.clone();
+        cleared_draft.encounter_ledger = after_declare.encounter_ledger.clone();
         sync_ledger_pool(
-            &mut exhausted_ledger,
+            &mut cleared_draft.encounter_ledger,
             &ActorId::new("self"),
             &PoolId::new(STUNNING_FIST_POOL_ID),
             DailyCounter {
@@ -1278,60 +1052,64 @@ mod tests {
             },
             PoolResetCadence::Daily,
         );
-        let mut cleared_draft = draft.clone();
         cleared_draft.class_play.scene.resources.daily.clear();
-        let blocked =
-            engine.declare_stunning_fist_with_ledger(&cleared_draft, &exhausted_ledger, "foe", 10);
+        let blocked = engine.declare_stunning_fist(&cleared_draft, "foe", 10);
         assert!(matches!(blocked, Err(EngineError::RuleFailure(_))));
 
         // Empty Body reserves rounds, starts sustained clock + ethereal condition, and refunds unused rounds.
-        let started = match engine.start_empty_body_with_ledger(&draft, &declared.ledger, 5) {
+        let mut eb_draft = draft.clone();
+        eb_draft.encounter_ledger = after_declare.encounter_ledger.clone();
+        let started = match engine.start_empty_body(&eb_draft, 5) {
             Ok(out) => out,
-            Err(err) => panic!("start_empty_body_with_ledger failed: {err}"),
+            Err(err) => panic!("start_empty_body failed: {err}"),
         };
+        assert!(started.ledger.is_some());
+        let mut active_draft = eb_draft.clone();
+        started.apply_to(&mut active_draft);
         assert!(is_sustained_clock_active(
-            &started.ledger,
+            &active_draft.encounter_ledger,
             &ActorId::new("self"),
             MONK_EMPTY_BODY_CLOCK_ID
         ));
-        assert!(started
-            .ledger
+        assert!(active_draft
+            .encounter_ledger
             .has_effective_condition(&ActorId::new("self"), &ConditionId::new("ethereal")));
         assert_eq!(
-            martial_pool_counter(&started.ledger, MONK_EMPTY_BODY_POOL_ID, 0).spent,
+            martial_pool_counter(&active_draft.encounter_ledger, MONK_EMPTY_BODY_POOL_ID, 0).spent,
             5
         );
 
         // Clearing ClassPlay empty_body cannot bypass an active ledger clock.
-        let dup = engine.start_empty_body_with_ledger(&draft, &started.ledger, 1);
+        let mut dup_draft = draft.clone();
+        dup_draft.encounter_ledger = active_draft.encounter_ledger.clone();
+        let dup = engine.start_empty_body(&dup_draft, 1);
         assert!(matches!(dup, Err(EngineError::RuleFailure(_))));
 
         // Ending after 1 round (6 seconds) refunds 4 unused rounds on both mirror and ledger.
-        let mut active_draft = draft.clone();
-        active_draft.class_play = started.play.state.clone();
         active_draft.class_play.scene.encounter.seconds = 6;
         active_draft.class_play.combat.tactics.reactive_actions = Some(ReactiveActions {
             turn: 2,
             own_turn_open: true,
             ..Default::default()
         });
-        let ended = match engine.end_empty_body_with_ledger(&active_draft, &started.ledger) {
+        let ended = match engine.end_empty_body(&active_draft) {
             Ok(out) => out,
-            Err(err) => panic!("end_empty_body_with_ledger failed: {err}"),
+            Err(err) => panic!("end_empty_body failed: {err}"),
         };
+        assert!(ended.ledger.is_some());
+        ended.apply_to(&mut active_draft);
         assert!(!is_sustained_clock_active(
-            &ended.ledger,
+            &active_draft.encounter_ledger,
             &ActorId::new("self"),
             MONK_EMPTY_BODY_CLOCK_ID
         ));
         assert_eq!(
-            martial_pool_counter(&ended.ledger, MONK_EMPTY_BODY_POOL_ID, 0).spent,
+            martial_pool_counter(&active_draft.encounter_ledger, MONK_EMPTY_BODY_POOL_ID, 0).spent,
             1
         );
         assert_eq!(
-            ended
-                .play
-                .state
+            active_draft
+                .class_play
                 .scene
                 .resources
                 .daily
@@ -1343,38 +1121,32 @@ mod tests {
     #[test]
     fn ninja_ghost_ki_dodge_and_suppression_masks_enforce_ledger_authority() {
         let engine = build_martial_test_engine();
-        let draft = draft_with_class("Ninja", 10);
+        let mut draft = draft_with_class("Ninja", 10);
 
-        let ghost = match engine.activate_ninja_ghost_with_ledger(
-            &draft,
-            &EncounterLedger::new(),
-            NinjaGhostMode::InvisibleStep,
-            true,
-            true,
-        ) {
-            Ok(out) => out,
-            Err(err) => panic!("activate_ninja_ghost_with_ledger failed: {err}"),
-        };
+        let ghost =
+            match engine.activate_ninja_ghost(&draft, NinjaGhostMode::InvisibleStep, true, true) {
+                Ok(out) => out,
+                Err(err) => panic!("activate_ninja_ghost failed: {err}"),
+            };
+        assert!(ghost.ledger.is_some());
+        ghost.apply_to(&mut draft);
         assert_eq!(
-            martial_pool_counter(&ghost.ledger, NINJA_KI_POOL_ID, 0).spent,
+            martial_pool_counter(&draft.encounter_ledger, NINJA_KI_POOL_ID, 0).spent,
             1
         );
         assert!(is_sustained_clock_active(
-            &ghost.ledger,
+            &draft.encounter_ledger,
             &ActorId::new("self"),
             NINJA_GHOST_CLOCK_ID
         ));
-        assert!(ghost
-            .ledger
+        assert!(draft
+            .encounter_ledger
             .has_effective_condition(&ActorId::new("self"), &ConditionId::new("invisible")));
 
         // Ending after expiration clears the clock and retains authoritative ki expenditure.
-        let mut expired_draft = draft.clone();
-        expired_draft.class_play = ghost.play.state.clone();
-        expired_draft.class_play.scene.encounter.seconds = 6;
-        let ended = match engine.end_ninja_ghost_with_ledger(
-            &expired_draft,
-            &ghost.ledger,
+        draft.class_play.scene.encounter.seconds = 6;
+        let ended = match engine.end_ninja_ghost(
+            &draft,
             EndNinjaGhostRequest {
                 standard_available: false,
                 x: 0,
@@ -1386,43 +1158,44 @@ mod tests {
             },
         ) {
             Ok(out) => out,
-            Err(err) => panic!("end_ninja_ghost_with_ledger failed: {err}"),
+            Err(err) => panic!("end_ninja_ghost failed: {err}"),
         };
+        assert!(ended.ledger.is_some());
+        ended.apply_to(&mut draft);
         assert!(!is_sustained_clock_active(
-            &ended.ledger,
+            &draft.encounter_ledger,
             &ActorId::new("self"),
             NINJA_GHOST_CLOCK_ID
         ));
         assert_eq!(
-            martial_pool_counter(&ended.ledger, NINJA_KI_POOL_ID, 0).spent,
+            martial_pool_counter(&draft.encounter_ledger, NINJA_KI_POOL_ID, 0).spent,
             1
         );
 
         // Ki Dodge records clock + concealed condition and respects non-destructive suppression mask.
-        let mut next_turn = draft.clone();
-        next_turn.class_play = ended.play.state.clone();
-        next_turn.class_play.scene.encounter.seconds = 12;
-        let dodged =
-            match engine.activate_ninja_ki_dodge_with_ledger(&next_turn, &ended.ledger, true, true)
-            {
-                Ok(out) => out,
-                Err(err) => panic!("activate_ninja_ki_dodge_with_ledger failed: {err}"),
-            };
+        draft.class_play.scene.encounter.seconds = 12;
+        let pre_dodge = draft.clone();
+        let dodged = match engine.activate_ninja_ki_dodge(&draft, true, true) {
+            Ok(out) => out,
+            Err(err) => panic!("activate_ninja_ki_dodge failed: {err}"),
+        };
+        assert!(dodged.ledger.is_some());
+        dodged.apply_to(&mut draft);
         assert_eq!(
-            martial_pool_counter(&dodged.ledger, NINJA_KI_POOL_ID, 0).spent,
+            martial_pool_counter(&draft.encounter_ledger, NINJA_KI_POOL_ID, 0).spent,
             2
         );
         assert!(is_sustained_clock_active(
-            &dodged.ledger,
+            &draft.encounter_ledger,
             &ActorId::new("self"),
             NINJA_KI_DODGE_CLOCK_ID
         ));
-        assert!(dodged
-            .ledger
+        assert!(draft
+            .encounter_ledger
             .has_effective_condition(&ActorId::new("self"), &ConditionId::new("concealed")));
 
         // Suppressing Ninja Ki in the ledger blocks Ki Dodge even when ClassPlay flag is false.
-        let mut suppressed_draft = next_turn.clone();
+        let mut suppressed_draft = pre_dodge.clone();
         suppressed_draft
             .class_play
             .combat
@@ -1433,8 +1206,9 @@ mod tests {
                 Ok(l) => l,
                 Err(err) => panic!("sync suppressed ledger failed: {err}"),
             };
-        let blocked =
-            engine.activate_ninja_ki_dodge_with_ledger(&next_turn, &suppressed_ledger, true, true);
+        let mut unflagged = pre_dodge;
+        unflagged.encounter_ledger = suppressed_ledger;
+        let blocked = engine.activate_ninja_ki_dodge(&unflagged, true, true);
         assert!(matches!(blocked, Err(EngineError::RuleFailure(_))));
     }
 
@@ -1449,18 +1223,20 @@ mod tests {
             own_turn_open: true,
             ..Default::default()
         });
-        let kiai = match engine.activate_samurai_kiai_with_ledger(&samurai, &EncounterLedger::new())
-        {
+        let mut fresh_turn_samurai = samurai.clone();
+        let kiai = match engine.activate_samurai_kiai(&samurai) {
             Ok(out) => out,
-            Err(err) => panic!("activate_samurai_kiai_with_ledger failed: {err}"),
+            Err(err) => panic!("activate_samurai_kiai failed: {err}"),
         };
-        let kiai_pool = martial_pool_counter(&kiai.ledger, SAMURAI_KIAI_POOL_ID, 0);
+        assert!(kiai.ledger.is_some());
+        kiai.apply_to(&mut samurai);
+        let kiai_pool = martial_pool_counter(&samurai.encounter_ledger, SAMURAI_KIAI_POOL_ID, 0);
         assert_eq!(kiai_pool.capacity, 2);
         assert_eq!(kiai_pool.spent, 1);
 
-        let mut exhausted_kiai = kiai.ledger.clone();
+        fresh_turn_samurai.encounter_ledger = samurai.encounter_ledger.clone();
         sync_ledger_pool(
-            &mut exhausted_kiai,
+            &mut fresh_turn_samurai.encounter_ledger,
             &ActorId::new("self"),
             &PoolId::new(SAMURAI_KIAI_POOL_ID),
             DailyCounter {
@@ -1469,7 +1245,6 @@ mod tests {
             },
             PoolResetCadence::Daily,
         );
-        let mut fresh_turn_samurai = samurai.clone();
         fresh_turn_samurai.class_play.scene.resources.daily.clear();
         fresh_turn_samurai
             .class_play
@@ -1480,8 +1255,7 @@ mod tests {
             own_turn_open: true,
             ..Default::default()
         });
-        let kiai_blocked =
-            engine.activate_samurai_kiai_with_ledger(&fresh_turn_samurai, &exhausted_kiai);
+        let kiai_blocked = engine.activate_samurai_kiai(&fresh_turn_samurai);
         assert!(matches!(kiai_blocked, Err(EngineError::RuleFailure(_))));
 
         // Samurai Staredown 24h per-target lockout helper.

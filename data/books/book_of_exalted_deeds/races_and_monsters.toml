@@ -25,6 +25,7 @@ format = "gladius.module"
 [[races]]
 id = "Bariaur"
 name = "Bariaur"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -52,6 +53,9 @@ page = 166
 [[races]]
 id = "Archon (Owl)"
 name = "Archon, Owl"
+species_family = "Archon"
+branch_axis = "subrace"
+counts_as = ["Archon"]
 size = "L"
 speed_feet = 30
 creature_type = "Outsider"
@@ -77,6 +81,9 @@ page = 159
 [[races]]
 id = "Archon (Sword)"
 name = "Archon, Sword"
+species_family = "Archon"
+branch_axis = "subrace"
+counts_as = ["Archon"]
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -101,6 +108,9 @@ page = 160
 [[races]]
 id = "Archon (Throne)"
 name = "Archon, Throne"
+species_family = "Archon"
+branch_axis = "subrace"
+counts_as = ["Archon"]
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -124,6 +134,9 @@ page = 162
 [[races]]
 id = "Archon (Warden)"
 name = "Archon, Warden"
+species_family = "Archon"
+branch_axis = "subrace"
+counts_as = ["Archon"]
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -147,6 +160,7 @@ page = 163
 [[races]]
 id = "Asura"
 name = "Asura"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -168,6 +182,7 @@ page = 164
 [[races]]
 id = "Crypt Warden"
 name = "Crypt Warden"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Deathless"
@@ -189,6 +204,9 @@ page = 167
 [[races]]
 id = "Eladrin (Coure)"
 name = "Eladrin, Coure"
+species_family = "Eladrin"
+branch_axis = "subrace"
+counts_as = ["Eladrin"]
 size = "T"
 speed_feet = 20
 creature_type = "Outsider"
@@ -211,6 +229,9 @@ page = 168
 [[races]]
 id = "Eladrin (Firre)"
 name = "Eladrin, Firre"
+species_family = "Eladrin"
+branch_axis = "subrace"
+counts_as = ["Eladrin"]
 size = "M"
 speed_feet = 40
 creature_type = "Outsider"
@@ -233,6 +254,9 @@ page = 169
 [[races]]
 id = "Eladrin (Shiradi)"
 name = "Eladrin, Shiradi"
+species_family = "Eladrin"
+branch_axis = "subrace"
+counts_as = ["Eladrin"]
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -255,6 +279,9 @@ page = 170
 [[races]]
 id = "Eladrin (Tulani)"
 name = "Eladrin, Tulani"
+species_family = "Eladrin"
+branch_axis = "subrace"
+counts_as = ["Eladrin"]
 size = "M"
 speed_feet = 40
 creature_type = "Outsider"
@@ -277,6 +304,9 @@ page = 171
 [[races]]
 id = "Guardinal (Equinal)"
 name = "Guardinal, Equinal"
+species_family = "Guardinal"
+branch_axis = "subrace"
+counts_as = ["Guardinal"]
 size = "L"
 speed_feet = 60
 creature_type = "Outsider"
@@ -299,6 +329,9 @@ page = 173
 [[races]]
 id = "Guardinal (Musteval)"
 name = "Guardinal, Musteval"
+species_family = "Guardinal"
+branch_axis = "subrace"
+counts_as = ["Guardinal"]
 size = "T"
 speed_feet = 30
 creature_type = "Outsider"
@@ -321,6 +354,9 @@ page = 174
 [[races]]
 id = "Guardinal (Ursinal)"
 name = "Guardinal, Ursinal"
+species_family = "Guardinal"
+branch_axis = "subrace"
+counts_as = ["Guardinal"]
 size = "L"
 speed_feet = 30
 creature_type = "Outsider"
@@ -343,6 +379,7 @@ page = 174
 [[races]]
 id = "Hollyphant"
 name = "Hollyphant"
+branch_axis = "base"
 size = "S"
 speed_feet = 30
 creature_type = "Outsider"
@@ -365,6 +402,7 @@ page = 176
 [[races]]
 id = "Leskylor"
 name = "Leskylor"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -386,6 +424,7 @@ page = 177
 [[races]]
 id = "Three-Headed Leskylor"
 name = "Three-Headed Leskylor"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -406,6 +445,7 @@ page = 178
 [[races]]
 id = "Moon Dog"
 name = "Moon Dog"
+branch_axis = "base"
 size = "M"
 speed_feet = 50
 creature_type = "Outsider"
@@ -429,6 +469,7 @@ page = 179
 [[races]]
 id = "Quesar"
 name = "Quesar"
+branch_axis = "base"
 size = "M"
 speed_feet = 60
 creature_type = "Construct"
@@ -449,6 +490,7 @@ page = 180
 [[races]]
 id = "Rhek"
 name = "Rhek"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -470,6 +512,7 @@ page = 181
 [[races]]
 id = "Apocalypse Frog Swarm"
 name = "Apocalypse Frog Swarm"
+branch_axis = "base"
 size = "D"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -488,6 +531,7 @@ page = 188
 [[races]]
 id = "Bronze Locust Swarm"
 name = "Bronze Locust Swarm"
+branch_axis = "base"
 size = "F"
 speed_feet = 20
 creature_type = "Construct"
@@ -507,6 +551,7 @@ page = 188
 [[races]]
 id = "Deathraven Swarm"
 name = "Deathraven Swarm"
+branch_axis = "base"
 size = "T"
 speed_feet = 10
 creature_type = "Magical Beast"
@@ -525,6 +570,7 @@ page = 189
 [[races]]
 id = "Sunfly Swarm"
 name = "Sunfly Swarm"
+branch_axis = "base"
 size = "D"
 speed_feet = 10
 creature_type = "Outsider"

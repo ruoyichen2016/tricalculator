@@ -150,6 +150,7 @@ impl Engine {
         ctx: DuskbladeAttunementContext<'_>,
     ) -> EngineResult<(
         pcgen_core::class_play::ClassPlay,
+        pcgen_core::encounter_ledger::EncounterLedger,
         i32,
         i32,
         bool,
@@ -191,19 +192,8 @@ impl Engine {
             .ok_or_else(|| EngineError::missing_evidence("Charisma unavailable"))?;
         let cap = ledger::arcane_attunement_capacity(int);
         const KEY: &str = ledger::ARCANE_ATTUNEMENT_DAILY_KEY;
-        let used = d
-            .class_play
-            .scene
-            .resources
-            .daily
-            .get(KEY)
-            .copied()
-            .unwrap_or(0);
-        if used >= cap {
-            return Err(EngineError::rule_failure(
-                "No shared Arcane Attunement uses remain",
-            ));
-        }
+        let mut next_ledger = d.encounter_ledger.clone();
+        let used = ledger::hydrate_attunement_spent(d, &mut next_ledger, cap)?;
         let level = i32::try_from(d.level_in_class("Duskblade"))
             .map_err(|_| EngineError::overflow("Caster level overflow"))?;
         let cl = crate::spellthief::hampered_caster_level(&d.class_play, "self", level)?;
@@ -247,7 +237,26 @@ impl Engine {
             "Arcane Attunement activation passed {passed}: one standard action and shared use {}/{cap} spent; no spell slot, components or armor failure. Source: {source}",
             used + 1
         ));
-        Ok((state, cl, 10 + (cha - 10).div_euclid(2), passed, facts))
+        Ok((
+            state,
+            next_ledger,
+            cl,
+            10 + (cha - 10).div_euclid(2),
+            passed,
+            facts,
+        ))
+    }
+
+    fn finish_duskblade_attunement(
+        &self,
+        d: &CharacterDraft,
+        state: pcgen_core::class_play::ClassPlay,
+        mut next_ledger: pcgen_core::encounter_ledger::EncounterLedger,
+        passed: bool,
+        facts: Vec<String>,
+    ) -> EngineResult<PlayResult> {
+        ledger::sync_duskblade_to_ledger(self, d, &state, &mut next_ledger)?;
+        crate::primitives::sla::finish_ledger_checked(state, next_ledger, passed, facts)
     }
 
     pub fn activate_duskblade_flare(
@@ -258,7 +267,8 @@ impl Engine {
         ctx: DuskbladeAttunementContext<'_>,
     ) -> EngineResult<PlayResult> {
         let source = ctx.source;
-        let (mut state, cl, dc, passed, mut facts) = self.pay_duskblade_attunement(d, ctx)?;
+        let (mut state, next_ledger, cl, dc, passed, mut facts) =
+            self.pay_duskblade_attunement(d, ctx)?;
         let origin = d
             .class_play
             .scene
@@ -305,7 +315,7 @@ impl Engine {
                 "Arcane Attunement Flare casting {casting}: actual CL {cl}, Charisma-based zero-level SLA DC {dc}; target Fortitude and SR pending. Source: {source}"
             ));
         }
-        crate::primitives::sla::finish_checked(state, passed, facts)
+        self.finish_duskblade_attunement(d, state, next_ledger, passed, facts)
     }
 
     pub fn activate_duskblade_read_magic(
@@ -316,7 +326,7 @@ impl Engine {
         suppressed: bool,
         actual_context: bool,
     ) -> EngineResult<PlayResult> {
-        let (mut state, cl, dc, passed, mut facts) = self.pay_duskblade_attunement(
+        let (mut state, next_ledger, cl, dc, passed, mut facts) = self.pay_duskblade_attunement(
             d,
             DuskbladeAttunementContext {
                 source,
@@ -363,7 +373,7 @@ impl Engine {
                 "Read Magic session {casting} active through second {expires}; permits sourced reading at one page per minute. No writing is deciphered or spell learned by activation alone"
             ));
         }
-        crate::primitives::sla::finish_checked(state, passed, facts)
+        self.finish_duskblade_attunement(d, state, next_ledger, passed, facts)
     }
 
     pub fn end_native_read_magic(
@@ -709,7 +719,8 @@ impl Engine {
                 "Choose one to four actual torch lights within one declared ten-foot-radius cluster and bounded grid coordinates",
             ));
         }
-        let (mut state, cl, dc, passed, mut facts) = self.pay_duskblade_attunement(d, ctx)?;
+        let (mut state, next_ledger, cl, dc, passed, mut facts) =
+            self.pay_duskblade_attunement(d, ctx)?;
         let origin = state
             .scene
             .actors
@@ -767,7 +778,7 @@ impl Engine {
                 "Dancing Lights {casting}: torch mode, bright 20 feet and shadowy 40 feet per light, expires at second {expires}; actual range {range}. No creatures, concentration requirement or damaging fire created"
             ));
         }
-        crate::primitives::sla::finish_checked(state, passed, facts)
+        self.finish_duskblade_attunement(d, state, next_ledger, passed, facts)
     }
 
     pub fn redirect_dancing_lights(
@@ -957,7 +968,8 @@ impl Engine {
                 "Record fixed sound character and bounded actual origin coordinates",
             ));
         }
-        let (mut state, cl, dc, passed, mut facts) = self.pay_duskblade_attunement(d, ctx)?;
+        let (mut state, next_ledger, cl, dc, passed, mut facts) =
+            self.pay_duskblade_attunement(d, ctx)?;
         let level = u32::try_from(cl)
             .ok()
             .filter(|level| *level > 0)
@@ -1017,7 +1029,7 @@ impl Engine {
                 "Ghost Sound {casting}: fixed character {character}, volume {human_volume} humans, expires {expires}. Will disbelief DC {dc} only after actual interaction; no SR or creature created"
             ));
         }
-        crate::primitives::sla::finish_checked(state, passed, facts)
+        self.finish_duskblade_attunement(d, state, next_ledger, passed, facts)
     }
 
     pub fn hear_native_ghost_sound(

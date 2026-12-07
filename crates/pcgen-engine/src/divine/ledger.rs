@@ -6,8 +6,7 @@
 
 use super::{CHANNEL_ENERGY_POOL_ID, TURN_UNDEAD_POOL_ID};
 use crate::{
-    class_play::PlayResult,
-    paladin::{PaladinRemoveDiseaseRequest, PF1_LAY_ON_HANDS_POOL_ID},
+    paladin::PF1_LAY_ON_HANDS_POOL_ID,
     primitives::{
         ledger_error_to_engine_error,
         pool::{
@@ -23,11 +22,9 @@ use crate::{
 };
 use pcgen_core::{
     class_play::ClassPlay,
-    druid::{ThousandFacesAppearance, WildShapeForm},
     encounter_ledger::{
         ApplyMarkRequest, EncounterLedger, LockoutKey, PoolKey, StartClockRequest, TempHpEntry,
     },
-    magic::CastRequest,
     mechanisms::{ActorId, ChannelDelta, ConditionId, MechanismId, PoolId, PoolResetCadence},
 };
 use std::collections::BTreeSet;
@@ -78,23 +75,15 @@ pub const PALADIN_MOUNT_DEATH_LOCKOUT_SECONDS: u64 = 30 * 24 * SECONDS_PER_HOUR;
 /// Duration of the Druid prohibited armor/shield violation lockout (24 hours in seconds).
 pub const DRUID_PROHIBITED_ARMOR_LOCKOUT_SECONDS: u64 = 24 * SECONDS_PER_HOUR;
 
-const WILD_SHAPE_MIRROR_KEY: &str = "druid_wild_shape";
-const ELEMENTAL_SHAPE_MIRROR_KEY: &str = "druid_elemental_shape";
-const SPONTANEOUS_DOMAIN_MIRROR_KEY: &str = "divine_spontaneous_domain_casts";
-const DEITYS_FAVOR_MIRROR_KEY: &str = "favored_soul_deitys_favor_uses";
-const PALADIN_SMITE_MIRROR_KEY: &str = "paladin_smite_evil";
+pub(crate) const WILD_SHAPE_MIRROR_KEY: &str = "druid_wild_shape";
+pub(crate) const ELEMENTAL_SHAPE_MIRROR_KEY: &str = "druid_elemental_shape";
+pub(crate) const SPONTANEOUS_DOMAIN_MIRROR_KEY: &str = "divine_spontaneous_domain_casts";
+pub(crate) const DEITYS_FAVOR_MIRROR_KEY: &str = "favored_soul_deitys_favor_uses";
+pub(crate) const PALADIN_SMITE_MIRROR_KEY: &str = "paladin_smite_evil";
 const PALADIN_LOH_MIRROR_KEY: &str = "Paladin: Lay on Hands";
-const PALADIN_REMOVE_DISEASE_MIRROR_KEY: &str = "paladin_remove_disease";
+pub(crate) const PALADIN_REMOVE_DISEASE_MIRROR_KEY: &str = "paladin_remove_disease";
 const PALADIN_CALL_MOUNT_MIRROR_KEY: &str = "paladin_call_mount";
 const DEITYS_FAVOR_TEMP_HP_KEY: &str = "Deity's Favor";
-
-/// Paired `ClassPlay` + canonical `EncounterLedger` result for divine operations.
-#[derive(Debug)]
-pub struct DivineLedgerOutcome {
-    pub play: PlayResult,
-    pub ledger: EncounterLedger,
-    pub pool: Option<DailyCounter>,
-}
 
 /// Daily capacity for 3.5e Paladin Smite Evil (`(1 + level / 5).min(5)` for Paladin 1+).
 pub const fn paladin_smite_daily_capacity(paladin_level: u32) -> u32 {
@@ -201,7 +190,7 @@ fn clear_prefixed_conditions(ledger: &mut EncounterLedger, prefix: &str) {
     }
 }
 
-fn require_ledger_pool_available(
+pub(crate) fn require_ledger_pool_available(
     ledger: &EncounterLedger,
     actor: &ActorId,
     pool_id: &PoolId,
@@ -218,7 +207,10 @@ fn require_ledger_pool_available(
     }
 }
 
-fn require_no_druid_armor_lockout(ledger: &EncounterLedger, actor: &ActorId) -> EngineResult<()> {
+pub(crate) fn require_no_druid_armor_lockout(
+    ledger: &EncounterLedger,
+    actor: &ActorId,
+) -> EngineResult<()> {
     let key = LockoutKey::self_only(actor.clone(), DRUID_PROHIBITED_ARMOR_LOCKOUT_KIND);
     if let Some(lockout) = ledger.active_lockout(&key) {
         return Err(EngineError::rule_failure(format!(
@@ -819,7 +811,7 @@ pub fn sync_divine_to_ledger(
     Ok(())
 }
 
-fn spend_or_sync_custom_daily_pool(
+pub(crate) fn spend_or_sync_custom_daily_pool(
     ledger: &mut EncounterLedger,
     state: &mut ClassPlay,
     pool_id: &PoolId,
@@ -896,444 +888,12 @@ impl Engine {
         sync_paladin_to_ledger(self, d, &d.class_play, &mut ledger)?;
         Ok(ledger)
     }
-
-    /// Bolster undead while enforcing `EncounterLedger` Table 2 turning pool limits
-    /// authoritatively and syncing Table 3 bolstered-HD clocks.
-    pub fn bolster_undead_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        roll: u32,
-        targets: &[String],
-        recipients_adjudicated: bool,
-    ) -> EngineResult<DivineLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        let pool_id = PoolId::new(TURN_UNDEAD_POOL_ID);
-        let ledger_spent = require_ledger_pool_available(
-            &next_ledger,
-            &self_actor,
-            &pool_id,
-            "No rebuking uses remain",
-        )?;
-        let mut staged = d.clone();
-        if let Some(spent) = ledger_spent {
-            staged.class_play.scene.resources.turning_spent =
-                staged.class_play.scene.resources.turning_spent.max(spent);
-        }
-        let play = self.bolster_undead(&staged, roll, targets, recipients_adjudicated)?;
-        sync_divine_to_ledger(self, &staged, &play.state, &mut next_ledger)?;
-        let pool = Some(ledger_pool_counter(&next_ledger, &self_actor, &pool_id, 0));
-        Ok(DivineLedgerOutcome {
-            play,
-            ledger: next_ledger,
-            pool,
-        })
-    }
-
-    /// Dispel undead turning while enforcing `EncounterLedger` Table 2 turning pool limits
-    /// authoritatively and clearing dispelled Table 8 `turned` conditions.
-    pub fn dispel_undead_turning_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        check: u32,
-        dice: [u32; 2],
-    ) -> EngineResult<DivineLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        let pool_id = PoolId::new(TURN_UNDEAD_POOL_ID);
-        let ledger_spent = require_ledger_pool_available(
-            &next_ledger,
-            &self_actor,
-            &pool_id,
-            "No rebuking uses remain",
-        )?;
-        let turned_before: BTreeSet<String> = d
-            .class_play
-            .scene
-            .encounter
-            .conditions
-            .iter()
-            .filter(|c| c.source == "Turn Undead" && c.name == "turned")
-            .map(|c| c.target.clone())
-            .collect();
-        let mut staged = d.clone();
-        if let Some(spent) = ledger_spent {
-            staged.class_play.scene.resources.turning_spent =
-                staged.class_play.scene.resources.turning_spent.max(spent);
-        }
-        let play = self.dispel_undead_turning(&staged, check, dice)?;
-        let turned_after: BTreeSet<String> = play
-            .state
-            .scene
-            .encounter
-            .conditions
-            .iter()
-            .filter(|c| c.source == "Turn Undead" && c.name == "turned")
-            .map(|c| c.target.clone())
-            .collect();
-        for dispelled in turned_before.difference(&turned_after) {
-            next_ledger.remove_condition(
-                &ActorId::new(dispelled.as_str()),
-                &ConditionId::new("turned"),
-            );
-        }
-        sync_divine_to_ledger(self, &staged, &play.state, &mut next_ledger)?;
-        let pool = Some(ledger_pool_counter(&next_ledger, &self_actor, &pool_id, 0));
-        Ok(DivineLedgerOutcome {
-            play,
-            ledger: next_ledger,
-            pool,
-        })
-    }
-
-    /// Start Druid Wild Shape while authoritatively enforcing `EncounterLedger` Table 7
-    /// prohibited-armor lockout and Table 2 Wild Shape / Elemental Shape daily pools, then
-    /// starting the Table 3 Wild Shape clock.
-    pub fn start_wild_shape_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        form: WildShapeForm,
-    ) -> EngineResult<DivineLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        require_no_druid_armor_lockout(&next_ledger, &self_actor)?;
-        let elemental = form.kind.elemental();
-        let (pool_id, mirror_key) = if elemental {
-            (
-                PoolId::new(ELEMENTAL_SHAPE_POOL_ID),
-                ELEMENTAL_SHAPE_MIRROR_KEY,
-            )
-        } else {
-            (PoolId::new(WILD_SHAPE_POOL_ID), WILD_SHAPE_MIRROR_KEY)
-        };
-        let ledger_spent = require_ledger_pool_available(
-            &next_ledger,
-            &self_actor,
-            &pool_id,
-            "No uses remain in this Wild Shape daily pool",
-        )?;
-        let mut staged = d.clone();
-        if let Some(spent) = ledger_spent {
-            let entry = staged
-                .class_play
-                .scene
-                .resources
-                .daily
-                .entry(mirror_key.to_string())
-                .or_default();
-            *entry = (*entry).max(spent);
-        }
-        let play = self.start_wild_shape(&staged, form)?;
-        sync_divine_to_ledger(self, &staged, &play.state, &mut next_ledger)?;
-        let pool = Some(ledger_pool_counter(&next_ledger, &self_actor, &pool_id, 0));
-        Ok(DivineLedgerOutcome {
-            play,
-            ledger: next_ledger,
-            pool,
-        })
-    }
-
-    /// End Druid Wild Shape while enforcing `EncounterLedger` Table 7 lockout and Table 3
-    /// Wild Shape clock state, ceasing the Table 3 clock upon reversion.
-    pub fn end_wild_shape_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-    ) -> EngineResult<DivineLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        require_no_druid_armor_lockout(&next_ledger, &self_actor)?;
-        let clock_key = pcgen_core::encounter_ledger::ClockInstanceKey::new(
-            self_actor.clone(),
-            WILD_SHAPE_CLOCK_ID,
-        );
-        if next_ledger.sustained_clocks.contains_key(&clock_key)
-            && !is_wild_shape_active_in_ledger(&next_ledger, &self_actor)
-        {
-            return Err(EngineError::rule_failure(
-                "No active Wild Shape is recorded in EncounterLedger",
-            ));
-        }
-        let play = self.end_wild_shape(d)?;
-        sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
-        let pool = next_ledger
-            .pools
-            .get(&PoolKey::new(self_actor, PoolId::new(WILD_SHAPE_POOL_ID)))
-            .map(DailyCounter::from_pool_state);
-        Ok(DivineLedgerOutcome {
-            play,
-            ledger: next_ledger,
-            pool,
-        })
-    }
-
-    /// Activate Druid *A Thousand Faces* while enforcing Table 7 prohibited-armor lockout
-    /// and Table 3 Wild Shape natural-form exclusivity, starting the Table 3 clock.
-    pub fn change_thousand_faces_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        appearance: ThousandFacesAppearance,
-    ) -> EngineResult<DivineLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        require_no_druid_armor_lockout(&next_ledger, &self_actor)?;
-        if is_wild_shape_active_in_ledger(&next_ledger, &self_actor) {
-            return Err(EngineError::rule_failure(
-                "A Thousand Faces requires Druid 13 and the natural form",
-            ));
-        }
-        let play = self.change_thousand_faces(d, appearance)?;
-        sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
-        Ok(DivineLedgerOutcome {
-            play,
-            ledger: next_ledger,
-            pool: None,
-        })
-    }
-
-    /// End Druid *A Thousand Faces* while enforcing Table 7 lockout and Table 3 clock state,
-    /// ceasing the Table 3 clock upon voluntary restoration.
-    pub fn end_thousand_faces_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-    ) -> EngineResult<DivineLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        require_no_druid_armor_lockout(&next_ledger, &self_actor)?;
-        if is_wild_shape_active_in_ledger(&next_ledger, &self_actor) {
-            return Err(EngineError::rule_failure(
-                "Voluntary A Thousand Faces alteration requires Druid 13 in natural form",
-            ));
-        }
-        let clock_key = pcgen_core::encounter_ledger::ClockInstanceKey::new(
-            self_actor.clone(),
-            THOUSAND_FACES_CLOCK_ID,
-        );
-        if next_ledger.sustained_clocks.contains_key(&clock_key)
-            && !is_thousand_faces_active_in_ledger(&next_ledger, &self_actor)
-        {
-            return Err(EngineError::rule_failure(
-                "No active A Thousand Faces alteration is recorded in EncounterLedger",
-            ));
-        }
-        let play = self.end_thousand_faces(d)?;
-        sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
-        Ok(DivineLedgerOutcome {
-            play,
-            ledger: next_ledger,
-            pool: None,
-        })
-    }
-
-    /// Cast a Cleric Spontaneous Domain spell while authoritatively enforcing and advancing
-    /// the Table 2 Spontaneous Domain Casting pool in `EncounterLedger`.
-    pub fn cast_spontaneous_domain_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        request: &CastRequest,
-        sacrifice: &str,
-        source: &str,
-    ) -> EngineResult<DivineLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        let pool_id = PoolId::new(DOMAIN_SPONTANEOUS_POOL_ID);
-        let _ = require_ledger_pool_available(
-            &next_ledger,
-            &self_actor,
-            &pool_id,
-            "No daily Spontaneous Domain Casting uses remain in EncounterLedger",
-        )?;
-        let mut play = self.cast_spontaneous_domain(d, request, sacrifice, source)?;
-        let ordinary_cap: u32 = play
-            .state
-            .divine
-            .cleric_preparation_kinds
-            .values()
-            .fold(0u32, |acc, rec| acc.saturating_add(rec.ordinary));
-        let pool = spend_or_sync_custom_daily_pool(
-            &mut next_ledger,
-            &mut play.state,
-            &pool_id,
-            SPONTANEOUS_DOMAIN_MIRROR_KEY,
-            ordinary_cap,
-        )?;
-        sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
-        Ok(DivineLedgerOutcome {
-            play,
-            ledger: next_ledger,
-            pool: Some(pool),
-        })
-    }
-
-    /// Apply Favored Soul *Deity's Favor* while authoritatively enforcing its Table 2 pool
-    /// and synchronizing Table 3 recipient clocks, Favored Soul Wings clock, and Table 8
-    /// temporary HP buffers onto `EncounterLedger`.
-    pub fn apply_deitys_favor_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        casting: &str,
-        targets: BTreeSet<String>,
-        source: &str,
-    ) -> EngineResult<DivineLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        let pool_id = PoolId::new(FAVORED_SOUL_DEITYS_FAVOR_POOL_ID);
-        let _ = require_ledger_pool_available(
-            &next_ledger,
-            &self_actor,
-            &pool_id,
-            "No daily Deity's Favor uses remain in EncounterLedger",
-        )?;
-        let mut play = self.apply_deitys_favor(d, casting, targets, source)?;
-        let recorded = u32::try_from(play.state.divine.deity_favor_uses.len()).unwrap_or(u32::MAX);
-        let pool = spend_or_sync_custom_daily_pool(
-            &mut next_ledger,
-            &mut play.state,
-            &pool_id,
-            DEITYS_FAVOR_MIRROR_KEY,
-            recorded,
-        )?;
-        sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
-        Ok(DivineLedgerOutcome {
-            play,
-            ledger: next_ledger,
-            pool: Some(pool),
-        })
-    }
-
-    /// Declare 3.5e Paladin Smite Evil while authoritatively enforcing `EncounterLedger`
-    /// Table 2 Smite Evil daily pool limits and Table 4 single-target relational mark
-    /// exclusivity, then recording the Smite Evil mark in Table 4.
-    pub fn declare_smite_evil_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        target: &str,
-    ) -> EngineResult<DivineLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        let pool_id = PoolId::new(PALADIN_SMITE_EVIL_POOL_ID);
-        let ledger_spent = require_ledger_pool_available(
-            &next_ledger,
-            &self_actor,
-            &pool_id,
-            "No Smite Evil uses remain",
-        )?;
-        if active_smite_evil_target(&next_ledger, &self_actor).is_some() {
-            return Err(EngineError::rule_failure("A smite is already declared"));
-        }
-        let mut staged = d.clone();
-        if let Some(spent) = ledger_spent {
-            let entry = staged
-                .class_play
-                .scene
-                .resources
-                .daily
-                .entry(PALADIN_SMITE_MIRROR_KEY.to_string())
-                .or_default();
-            *entry = (*entry).max(spent);
-        }
-        let play = self.declare_smite_evil(&staged, target)?;
-        if let Some(updated) = &play.ledger {
-            staged.encounter_ledger = updated.clone();
-        }
-        sync_paladin_to_ledger(self, &staged, &play.state, &mut next_ledger)?;
-        let pool = Some(ledger_pool_counter(
-            &next_ledger,
-            &self_actor,
-            &pool_id,
-            paladin_smite_daily_capacity(staged.level_in_class("Paladin")),
-        ));
-        Ok(DivineLedgerOutcome {
-            play,
-            ledger: next_ledger,
-            pool,
-        })
-    }
-
-    /// Invoke Paladin *Remove Disease* while authoritatively enforcing the weekly Table 2
-    /// pool in `EncounterLedger`, mirroring weekly spend back to `ClassPlay`, and clearing
-    /// Table 8 `"diseased"` conditions on cured targets.
-    pub fn paladin_remove_disease_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        request: PaladinRemoveDiseaseRequest<'_>,
-    ) -> EngineResult<DivineLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        let pool_id = PoolId::new(PALADIN_REMOVE_DISEASE_POOL_ID);
-        let ledger_spent = require_ledger_pool_available(
-            &next_ledger,
-            &self_actor,
-            &pool_id,
-            "No weekly Remove Disease uses remain",
-        )?;
-        let mut staged = d.clone();
-        if let Some(spent) = ledger_spent {
-            let entry = staged
-                .class_play
-                .scene
-                .resources
-                .weekly
-                .entry(PALADIN_REMOVE_DISEASE_MIRROR_KEY.to_string())
-                .or_default();
-            *entry = (*entry).max(spent);
-        }
-        let had_disease_before = staged
-            .class_play
-            .divine
-            .necromancy
-            .diseases
-            .iter()
-            .any(|case| case.target == request.target);
-        let play = self.paladin_remove_disease_with_environment(&staged, request)?;
-        sync_paladin_to_ledger(self, &staged, &play.state, &mut next_ledger)?;
-        let still_diseased = play
-            .state
-            .divine
-            .necromancy
-            .diseases
-            .iter()
-            .any(|case| case.target == request.target);
-        if had_disease_before && play.success && !still_diseased {
-            next_ledger
-                .remove_condition(&ActorId::new(request.target), &ConditionId::new("diseased"));
-        }
-        let pool = Some(ledger_pool_counter(
-            &next_ledger,
-            &self_actor,
-            &pool_id,
-            paladin_remove_disease_weekly_capacity(staged.level_in_class("Paladin")),
-        ));
-        Ok(DivineLedgerOutcome {
-            play,
-            ledger: next_ledger,
-            pool,
-        })
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::paladin::PaladinRemoveDiseaseRequest;
     use pcgen_core::{
         class_play::{
             CombatFacts, HitPoints, PaladinMountDeath, SceneActor, SpellDefenses, TargetBody,
@@ -1341,8 +901,9 @@ mod tests {
         },
         druid::{
             ShapeAnatomy, ShapeKind, ShapeMovement, ShapeMovementMode, ShapePhysicalScores,
-            ShapeSize,
+            ShapeSize, ThousandFacesAppearance, WildShapeForm,
         },
+        magic::CastRequest,
         necromancy::{AfflictedActor, AfflictionOrigin, DiseaseCase, DiseaseRule},
         AdvancementFrame,
     };
@@ -1473,27 +1034,27 @@ mod tests {
             .actors
             .insert("zombie".into(), AfflictedActor::default());
 
-        let ledger = EncounterLedger::new();
-        let bolstered = match engine.bolster_undead_with_ledger(
-            &cleric,
-            &ledger,
-            18,
-            &["zombie".to_string()],
-            true,
-        ) {
+        let bolstered = match engine.bolster_undead(&cleric, 18, &["zombie".to_string()], true) {
             Ok(out) => out,
-            Err(err) => panic!("bolster_undead_with_ledger failed: {err}"),
+            Err(err) => panic!("bolster_undead failed: {err}"),
         };
-        assert_eq!(bolstered.play.state.scene.resources.turning_spent, 1);
+        assert_eq!(bolstered.state.scene.resources.turning_spent, 1);
+        assert!(bolstered.ledger.is_some());
+        bolstered.apply_to(&mut cleric);
         assert!(is_undead_bolstered_in_ledger(
-            &bolstered.ledger,
+            &cleric.encounter_ledger,
             &ActorId::new("zombie")
         ));
-        assert_eq!(bolstered.pool.map(|p| (p.spent, p.capacity)), Some((1, 5)));
+        let turn_pool = ledger_pool_counter(
+            &cleric.encounter_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(TURN_UNDEAD_POOL_ID),
+            0,
+        );
+        assert_eq!((turn_pool.spent, turn_pool.capacity), (1, 5));
 
         // Import an external turning condition and dispel it via ledger-backed dispel.
         let mut after_bolster = cleric.clone();
-        after_bolster.class_play = bolstered.play.state;
         after_bolster
             .class_play
             .scene
@@ -1510,35 +1071,42 @@ mod tests {
             Ok(res) => res,
             Err(err) => panic!("record_external_undead_turning failed: {err}"),
         };
-        after_bolster.class_play = ext.state;
-        let mut synced = bolstered.ledger.clone();
-        assert!(sync_divine_to_ledger(
-            &engine,
-            &after_bolster,
-            &after_bolster.class_play,
-            &mut synced
-        )
-        .is_ok());
-        assert!(
-            synced.has_effective_condition(&ActorId::new("zombie"), &ConditionId::new("turned"))
-        );
+        ext.apply_to(&mut after_bolster);
+        let synced = match engine.sync_divine_encounter_ledger(&after_bolster) {
+            Ok(l) => l,
+            Err(err) => panic!("sync_divine_encounter_ledger failed: {err}"),
+        };
+        after_bolster.encounter_ledger = synced;
+        assert!(after_bolster
+            .encounter_ledger
+            .has_effective_condition(&ActorId::new("zombie"), &ConditionId::new("turned")));
 
-        let dispelled =
-            match engine.dispel_undead_turning_with_ledger(&after_bolster, &synced, 18, [6, 6]) {
-                Ok(out) => out,
-                Err(err) => panic!("dispel_undead_turning_with_ledger failed: {err}"),
-            };
-        assert_eq!(dispelled.play.state.scene.resources.turning_spent, 2);
-        assert_eq!(dispelled.pool.map(|p| (p.spent, p.capacity)), Some((2, 5)));
-        assert!(!dispelled
-            .ledger
+        let dispelled = match engine.dispel_undead_turning(&after_bolster, 18, [6, 6]) {
+            Ok(out) => out,
+            Err(err) => panic!("dispel_undead_turning failed: {err}"),
+        };
+        assert_eq!(dispelled.state.scene.resources.turning_spent, 2);
+        assert!(dispelled.ledger.is_some());
+        dispelled.apply_to(&mut after_bolster);
+        let after_dispel_pool = ledger_pool_counter(
+            &after_bolster.encounter_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(TURN_UNDEAD_POOL_ID),
+            0,
+        );
+        assert_eq!(
+            (after_dispel_pool.spent, after_dispel_pool.capacity),
+            (2, 5)
+        );
+        assert!(!after_bolster
+            .encounter_ledger
             .has_effective_condition(&ActorId::new("zombie"), &ConditionId::new("turned")));
 
         // Authoritative check: even if ClassPlay mirror turning_spent is cleared to 0,
         // an exhausted EncounterLedger pool still blocks bolster & dispel.
-        let mut exhausted_ledger = dispelled.ledger.clone();
+        let mut cleared_mirror = after_bolster.clone();
         sync_ledger_pool(
-            &mut exhausted_ledger,
+            &mut cleared_mirror.encounter_ledger,
             &ActorId::new("self"),
             &PoolId::new(TURN_UNDEAD_POOL_ID),
             DailyCounter {
@@ -1547,25 +1115,13 @@ mod tests {
             },
             PoolResetCadence::Daily,
         );
-        let mut cleared_mirror = after_bolster.clone();
         cleared_mirror.class_play.scene.resources.turning_spent = 0;
         assert!(matches!(
-            engine.bolster_undead_with_ledger(
-                &cleared_mirror,
-                &exhausted_ledger,
-                15,
-                &["zombie".to_string()],
-                true
-            ),
+            engine.bolster_undead(&cleared_mirror, 15, &["zombie".to_string()], true),
             Err(EngineError::RuleFailure(_))
         ));
         assert!(matches!(
-            engine.dispel_undead_turning_with_ledger(
-                &cleared_mirror,
-                &exhausted_ledger,
-                15,
-                [4, 4]
-            ),
+            engine.dispel_undead_turning(&cleared_mirror, 15, [4, 4]),
             Err(EngineError::RuleFailure(_))
         ));
     }
@@ -1574,15 +1130,23 @@ mod tests {
     fn druid_wild_shape_thousand_faces_and_armor_lockout_are_ledger_authoritative() {
         let engine = Engine::new(pcgen_test_support::official_pack().clone());
         let mut druid = class_draft("Druid", 13, "N", 12);
-        let ledger = EncounterLedger::new();
 
-        let shaped = match engine.start_wild_shape_with_ledger(&druid, &ledger, wolf_form()) {
+        let shaped = match engine.start_wild_shape(&druid, wolf_form()) {
             Ok(out) => out,
-            Err(err) => panic!("start_wild_shape_with_ledger failed: {err}"),
+            Err(err) => panic!("start_wild_shape failed: {err}"),
         };
-        assert_eq!(shaped.pool.map(|p| (p.spent, p.capacity)), Some((1, 4)));
+        assert!(shaped.ledger.is_some());
+        let mut cleared_shape_mirror = druid.clone();
+        shaped.apply_to(&mut druid);
+        let wild_pool = ledger_pool_counter(
+            &druid.encounter_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(WILD_SHAPE_POOL_ID),
+            0,
+        );
+        assert_eq!((wild_pool.spent, wild_pool.capacity), (1, 4));
         assert!(is_wild_shape_active_in_ledger(
-            &shaped.ledger,
+            &druid.encounter_ledger,
             &ActorId::new("self")
         ));
 
@@ -1594,49 +1158,48 @@ mod tests {
             same_body_type: true,
             used_as_disguise: true,
         };
+        cleared_shape_mirror.encounter_ledger = druid.encounter_ledger.clone();
         assert!(matches!(
-            engine.change_thousand_faces_with_ledger(&druid, &shaped.ledger, appearance.clone()),
+            engine.change_thousand_faces(&cleared_shape_mirror, appearance.clone()),
             Err(EngineError::RuleFailure(_))
         ));
 
-        druid.class_play = shaped.play.state;
-        let reverted = match engine.end_wild_shape_with_ledger(&druid, &shaped.ledger) {
+        let reverted = match engine.end_wild_shape(&druid) {
             Ok(out) => out,
-            Err(err) => panic!("end_wild_shape_with_ledger failed: {err}"),
+            Err(err) => panic!("end_wild_shape failed: {err}"),
         };
+        reverted.apply_to(&mut druid);
         assert!(!is_wild_shape_active_in_ledger(
-            &reverted.ledger,
+            &druid.encounter_ledger,
             &ActorId::new("self")
         ));
 
-        druid.class_play = reverted.play.state;
-        let disguised =
-            match engine.change_thousand_faces_with_ledger(&druid, &reverted.ledger, appearance) {
-                Ok(out) => out,
-                Err(err) => panic!("change_thousand_faces_with_ledger failed: {err}"),
-            };
-        assert!(is_thousand_faces_active_in_ledger(
-            &disguised.ledger,
-            &ActorId::new("self")
-        ));
-
-        druid.class_play = disguised.play.state;
-        let restored = match engine.end_thousand_faces_with_ledger(&druid, &disguised.ledger) {
+        let disguised = match engine.change_thousand_faces(&druid, appearance) {
             Ok(out) => out,
-            Err(err) => panic!("end_thousand_faces_with_ledger failed: {err}"),
+            Err(err) => panic!("change_thousand_faces failed: {err}"),
         };
-        assert!(!is_thousand_faces_active_in_ledger(
-            &restored.ledger,
+        disguised.apply_to(&mut druid);
+        assert!(is_thousand_faces_active_in_ledger(
+            &druid.encounter_ledger,
             &ActorId::new("self")
         ));
 
-        // Prohibited armor 24-hour Table 7 lockout blocks Wild Shape even if ClassPlay clears it.
-        druid.class_play = restored.play.state;
+        let restored = match engine.end_thousand_faces(&druid) {
+            Ok(out) => out,
+            Err(err) => panic!("end_thousand_faces failed: {err}"),
+        };
+        restored.apply_to(&mut druid);
+        assert!(!is_thousand_faces_active_in_ledger(
+            &druid.encounter_ledger,
+            &ActorId::new("self")
+        ));
+
+        // Prohibited armor 24-hour Table 7 lockout blocks Wild Shape even if mirror is cleared.
         let worn = match engine.record_druid_prohibited_equipment(&druid, true) {
             Ok(res) => res,
             Err(err) => panic!("record prohibited armor on failed: {err}"),
         };
-        druid.class_play = worn.state;
+        worn.apply_to(&mut druid);
         let removed = match engine.record_druid_prohibited_equipment(&druid, false) {
             Ok(res) => res,
             Err(err) => panic!("record prohibited armor off failed: {err}"),
@@ -1653,21 +1216,26 @@ mod tests {
 
         let mut cleared_lockout_mirror = druid.clone();
         cleared_lockout_mirror
-            .encounter_ledger
-            .set_druid_equipment_lockout_until(None);
+            .class_play
+            .divine
+            .druid_prohibited_equipment_worn = false;
+        cleared_lockout_mirror
+            .class_play
+            .scene
+            .resources
+            .daily
+            .clear();
+        cleared_lockout_mirror.encounter_ledger = locked_ledger;
         assert!(matches!(
-            engine.start_wild_shape_with_ledger(
-                &cleared_lockout_mirror,
-                &locked_ledger,
-                wolf_form()
-            ),
+            engine.start_wild_shape(&cleared_lockout_mirror, wolf_form()),
             Err(EngineError::RuleFailure(_))
         ));
 
         // Exhausted Wild Shape Table 2 pool blocks even with cleared ClassPlay daily map.
-        let mut exhausted = restored.ledger.clone();
+        let mut fresh_druid = class_draft("Druid", 13, "N", 12);
+        fresh_druid.class_play.scene.resources.daily.clear();
         sync_ledger_pool(
-            &mut exhausted,
+            &mut fresh_druid.encounter_ledger,
             &ActorId::new("self"),
             &PoolId::new(WILD_SHAPE_POOL_ID),
             DailyCounter {
@@ -1676,17 +1244,13 @@ mod tests {
             },
             PoolResetCadence::Daily,
         );
-        let mut fresh_druid = class_draft("Druid", 13, "N", 12);
-        fresh_druid.class_play.scene.resources.daily.clear();
         assert!(matches!(
-            engine.start_wild_shape_with_ledger(&fresh_druid, &exhausted, wolf_form()),
+            engine.start_wild_shape(&fresh_druid, wolf_form()),
             Err(EngineError::RuleFailure(_))
         ));
     }
 
-    #[test]
-    fn paladin_smite_evil_remove_disease_and_mount_death_lockout_converge_to_ledger() {
-        let engine = Engine::new(pcgen_test_support::official_pack().clone());
+    fn paladin_with_diseased_ally() -> CharacterDraft {
         let mut paladin = class_draft("Paladin", 6, "LG", 16);
         paladin.class_play.scene.encounter.combat.insert(
             "self".into(),
@@ -1747,9 +1311,8 @@ mod tests {
                 due: 86_400,
                 successes: 0,
             });
-
-        let mut ledger = EncounterLedger::new();
-        assert!(ledger
+        assert!(paladin
+            .encounter_ledger
             .apply_condition(
                 ActorId::new("ally"),
                 "cond:diseased".into(),
@@ -1758,27 +1321,45 @@ mod tests {
                 None,
             )
             .is_ok());
+        paladin
+    }
 
-        let smite = match engine.declare_smite_evil_with_ledger(&paladin, &ledger, "foe") {
+    #[test]
+    fn paladin_smite_evil_remove_disease_and_mount_death_lockout_converge_to_ledger() {
+        let engine = Engine::new(pcgen_test_support::official_pack().clone());
+        let mut paladin = paladin_with_diseased_ally();
+
+        let smite = match engine.declare_smite_evil(&paladin, "foe") {
             Ok(out) => out,
-            Err(err) => panic!("declare_smite_evil_with_ledger failed: {err}"),
+            Err(err) => panic!("declare_smite_evil failed: {err}"),
         };
+        assert!(smite.ledger.is_some());
+        let mut smite_draft = paladin.clone();
+        smite.apply_to(&mut smite_draft);
         assert_eq!(
-            active_smite_evil_target(&smite.ledger, &ActorId::new("self")),
+            active_smite_evil_target(&smite_draft.encounter_ledger, &ActorId::new("self")),
             Some(ActorId::new("foe"))
         );
-        assert_eq!(smite.pool.map(|p| (p.spent, p.capacity)), Some((0, 2)));
+        let smite_pool = ledger_pool_counter(
+            &smite_draft.encounter_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(PALADIN_SMITE_EVIL_POOL_ID),
+            paladin_smite_daily_capacity(6),
+        );
+        assert_eq!((smite_pool.spent, smite_pool.capacity), (0, 2));
 
-        // Authoritative Table 4 mark prevents re-declaring Smite even if ClassPlay mirror cleared.
+        // Authoritative Table 4 mark prevents re-declaring Smite even if ClassPlay mirrors cleared.
+        let mut cleared_mirrors = smite_draft.clone();
+        cleared_mirrors.class_play.scene.resources.daily.clear();
         assert!(matches!(
-            engine.declare_smite_evil_with_ledger(&paladin, &smite.ledger, "foe"),
+            engine.declare_smite_evil(&cleared_mirrors, "foe"),
             Err(EngineError::RuleFailure(_))
         ));
 
         // Authoritative Table 2 Smite pool prevents declaring when exhausted in ledger.
-        let mut exhausted_smite = EncounterLedger::new();
+        let mut exhausted_paladin = paladin.clone();
         sync_ledger_pool(
-            &mut exhausted_smite,
+            &mut exhausted_paladin.encounter_ledger,
             &ActorId::new("self"),
             &PoolId::new(PALADIN_SMITE_EVIL_POOL_ID),
             DailyCounter {
@@ -1788,15 +1369,15 @@ mod tests {
             PoolResetCadence::Daily,
         );
         assert!(matches!(
-            engine.declare_smite_evil_with_ledger(&paladin, &exhausted_smite, "foe"),
+            engine.declare_smite_evil(&exhausted_paladin, "foe"),
             Err(EngineError::RuleFailure(_))
         ));
 
         // Remove Disease spends weekly Manual pool, clears Table 8 diseased condition,
         // and enforces weekly exhaustion even if ClassPlay weekly map is cleared.
-        let cured = match engine.paladin_remove_disease_with_ledger(
-            &paladin,
-            &smite.ledger,
+        let mut remove_draft = smite_draft.clone();
+        let cured = match engine.paladin_remove_disease_with_environment(
+            &remove_draft,
             PaladinRemoveDiseaseRequest {
                 target: "ally",
                 threats_resolved: true,
@@ -1805,20 +1386,29 @@ mod tests {
             },
         ) {
             Ok(out) => out,
-            Err(err) => panic!("paladin_remove_disease_with_ledger failed: {err}"),
+            Err(err) => panic!("paladin_remove_disease_with_environment failed: {err}"),
         };
-        assert_eq!(cured.pool.map(|p| (p.spent, p.capacity)), Some((1, 1)));
+        assert!(cured.ledger.is_some());
+        cured.apply_to(&mut remove_draft);
+        let disease_pool = ledger_pool_counter(
+            &remove_draft.encounter_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(PALADIN_REMOVE_DISEASE_POOL_ID),
+            paladin_remove_disease_weekly_capacity(6),
+        );
+        assert_eq!((disease_pool.spent, disease_pool.capacity), (1, 1));
         assert_eq!(
-            cured.play.state.scene.resources.weekly["paladin_remove_disease"],
+            remove_draft.class_play.scene.resources.weekly["paladin_remove_disease"],
             1
         );
-        assert!(!cured
-            .ledger
+        assert!(!remove_draft
+            .encounter_ledger
             .has_effective_condition(&ActorId::new("ally"), &ConditionId::new("diseased")));
+        let mut cleared_weekly = remove_draft.clone();
+        cleared_weekly.class_play.scene.resources.weekly.clear();
         assert!(matches!(
-            engine.paladin_remove_disease_with_ledger(
-                &paladin,
-                &cured.ledger,
+            engine.paladin_remove_disease_with_environment(
+                &cleared_weekly,
                 PaladinRemoveDiseaseRequest {
                     target: "ally",
                     threats_resolved: true,
@@ -1862,10 +1452,9 @@ mod tests {
     #[test]
     fn domain_spontaneous_and_deitys_favor_enforce_authoritative_ledger_pools() {
         let engine = Engine::new(pcgen_test_support::official_pack().clone());
-        let cleric = class_draft("Cleric", 5, "NG", 14);
-        let mut exhausted_domain = EncounterLedger::new();
+        let mut cleric = class_draft("Cleric", 5, "NG", 14);
         sync_ledger_pool(
-            &mut exhausted_domain,
+            &mut cleric.encounter_ledger,
             &ActorId::new("self"),
             &PoolId::new(DOMAIN_SPONTANEOUS_POOL_ID),
             DailyCounter {
@@ -1880,21 +1469,14 @@ mod tests {
             ..CastRequest::default()
         };
         assert!(matches!(
-            engine.cast_spontaneous_domain_with_ledger(
-                &cleric,
-                &exhausted_domain,
-                &cast_req,
-                "Shield of Faith",
-                "Test source"
-            ),
+            engine.cast_spontaneous_domain(&cleric, &cast_req, "Shield of Faith", "Test source"),
             Err(EngineError::RuleFailure(_))
         ));
 
         let mut favored = class_draft("Favored Soul", 17, "NG", 16);
         favored.class_play.divine.favored_soul_deitys_favor = Some("PHB II".into());
-        let mut exhausted_favor = EncounterLedger::new();
         sync_ledger_pool(
-            &mut exhausted_favor,
+            &mut favored.encounter_ledger,
             &ActorId::new("self"),
             &PoolId::new(FAVORED_SOUL_DEITYS_FAVOR_POOL_ID),
             DailyCounter {
@@ -1904,9 +1486,8 @@ mod tests {
             PoolResetCadence::Daily,
         );
         assert!(matches!(
-            engine.apply_deitys_favor_with_ledger(
+            engine.apply_deitys_favor(
                 &favored,
-                &exhausted_favor,
                 "cast-1",
                 BTreeSet::from(["self".to_string()]),
                 "Test favor"

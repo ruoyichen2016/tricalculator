@@ -7,6 +7,9 @@ format = "gladius.module"
 [[races]]
 id = "Blue"
 name = "Blue"
+species_family = "Goblin"
+branch_axis = "subrace"
+counts_as = ["Goblin", "Goblinoid"]
 size = "S"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -29,6 +32,7 @@ effects = [
 [[races]]
 id = "Dromite"
 name = "Dromite"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Monstrous Humanoid"
@@ -55,6 +59,9 @@ effects = [
 [[races]]
 id = "Duergar (Psionic)"
 name = "Duergar (Psionic)"
+species_family = "Dwarf"
+branch_axis = "subrace"
+counts_as = ["Dwarf", "Duergar"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -81,6 +88,7 @@ effects = [
 [[races]]
 id = "Elan"
 name = "Elan"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Aberration"
@@ -103,6 +111,7 @@ effects = [
 [[races]]
 id = "Half-Giant"
 name = "Half-Giant"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Giant"
@@ -126,6 +135,7 @@ effects = [
 [[races]]
 id = "Maenad"
 name = "Maenad"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -146,6 +156,7 @@ effects = [
 [[races]]
 id = "Thri-Kreen"
 name = "Thri-Kreen"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Monstrous Humanoid"
@@ -174,6 +185,7 @@ effects = [
 [[races]]
 id = "Xeph"
 name = "Xeph"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -200,6 +212,9 @@ effects = [
 [[races]]
 id = "Aboleth (Psionic)"
 name = "Aboleth (Psionic)"
+species_family = "Aboleth"
+branch_axis = "subrace"
+counts_as = ["Aboleth"]
 size = "H"
 speed_feet = 10
 creature_type = "Aberration"
@@ -215,6 +230,9 @@ page = 185
 [[races]]
 id = "Astral Construct (1st Level)"
 name = "1st-Level Astral Construct"
+species_family = "Astral Construct"
+branch_axis = "monster_age_tier"
+counts_as = ["Astral Construct"]
 size = "S"
 speed_feet = 30
 creature_type = "Construct"
@@ -230,6 +248,9 @@ page = 186
 [[races]]
 id = "Astral Construct (2nd Level)"
 name = "2nd-Level Astral Construct"
+species_family = "Astral Construct"
+branch_axis = "monster_age_tier"
+counts_as = ["Astral Construct"]
 size = "M"
 speed_feet = 40
 creature_type = "Construct"
@@ -245,6 +266,9 @@ page = 186
 [[races]]
 id = "Astral Construct (3rd Level)"
 name = "3rd-Level Astral Construct"
+species_family = "Astral Construct"
+branch_axis = "monster_age_tier"
+counts_as = ["Astral Construct"]
 size = "M"
 speed_feet = 40
 creature_type = "Construct"
@@ -260,6 +284,9 @@ page = 186
 [[races]]
 id = "Astral Construct (4th Level)"
 name = "4th-Level Astral Construct"
+species_family = "Astral Construct"
+branch_axis = "monster_age_tier"
+counts_as = ["Astral Construct"]
 size = "M"
 speed_feet = 40
 creature_type = "Construct"
@@ -275,6 +302,9 @@ page = 186
 [[races]]
 id = "Astral Construct (5th Level)"
 name = "5th-Level Astral Construct"
+species_family = "Astral Construct"
+branch_axis = "monster_age_tier"
+counts_as = ["Astral Construct"]
 size = "L"
 speed_feet = 40
 creature_type = "Construct"
@@ -291,6 +321,9 @@ page = 186
 [[races]]
 id = "Astral Construct (6th Level)"
 name = "6th-Level Astral Construct"
+species_family = "Astral Construct"
+branch_axis = "monster_age_tier"
+counts_as = ["Astral Construct"]
 size = "L"
 speed_feet = 40
 creature_type = "Construct"
@@ -307,6 +340,9 @@ page = 187
 [[races]]
 id = "Astral Construct (7th Level)"
 name = "7th-Level Astral Construct"
+species_family = "Astral Construct"
+branch_axis = "monster_age_tier"
+counts_as = ["Astral Construct"]
 size = "L"
 speed_feet = 40
 creature_type = "Construct"
@@ -323,6 +359,9 @@ page = 187
 [[races]]
 id = "Astral Construct (8th Level)"
 name = "8th-Level Astral Construct"
+species_family = "Astral Construct"
+branch_axis = "monster_age_tier"
+counts_as = ["Astral Construct"]
 size = "L"
 speed_feet = 40
 creature_type = "Construct"
@@ -339,6 +378,9 @@ page = 187
 [[races]]
 id = "Astral Construct (9th Level)"
 name = "9th-Level Astral Construct"
+species_family = "Astral Construct"
+branch_axis = "monster_age_tier"
+counts_as = ["Astral Construct"]
 size = "H"
 speed_feet = 50
 creature_type = "Construct"
@@ -355,6 +397,7 @@ page = 187
 [[races]]
 id = "Brain Mole"
 name = "Brain Mole"
+branch_axis = "base"
 size = "T"
 speed_feet = 15
 creature_type = "Magical Beast"
@@ -370,6 +413,7 @@ page = 190
 [[races]]
 id = "Caller in Darkness"
 name = "Caller in Darkness"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Undead"
@@ -385,6 +429,7 @@ page = 190
 [[races]]
 id = "Cerebrilith"
 name = "Cerebrilith"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Outsider"
@@ -402,6 +447,9 @@ page = 192
 [[races]]
 id = "Couatl (Psionic)"
 name = "Couatl (Psionic)"
+species_family = "Couatl"
+branch_axis = "subrace"
+counts_as = ["Couatl"]
 size = "L"
 speed_feet = 20
 creature_type = "Outsider"
@@ -419,6 +467,7 @@ page = 193
 [[races]]
 id = "Crysmal"
 name = "Crysmal"
+branch_axis = "base"
 size = "S"
 speed_feet = 30
 creature_type = "Elemental"
@@ -435,6 +484,7 @@ page = 194
 [[races]]
 id = "Folugub"
 name = "Folugub"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Aberration"
@@ -450,6 +500,9 @@ page = 195
 [[races]]
 id = "Githyanki (Psionic)"
 name = "Githyanki (Psionic)"
+species_family = "Githyanki"
+branch_axis = "subrace"
+counts_as = ["Githyanki"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -472,6 +525,9 @@ effects = [
 [[races]]
 id = "Githzerai (Psionic)"
 name = "Githzerai (Psionic)"
+species_family = "Githzerai"
+branch_axis = "subrace"
+counts_as = ["Githzerai"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -495,6 +551,7 @@ effects = [
 [[races]]
 id = "Gray Glutton"
 name = "Gray Glutton"
+branch_axis = "base"
 size = "H"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -510,6 +567,7 @@ page = 199
 [[races]]
 id = "Intellect Devourer"
 name = "Intellect Devourer"
+branch_axis = "base"
 size = "S"
 speed_feet = 40
 creature_type = "Aberration"
@@ -527,6 +585,9 @@ page = 200
 [[races]]
 id = "Mind Flayer (Psionic)"
 name = "Mind Flayer (Psionic)"
+species_family = "Mind Flayer"
+branch_axis = "subrace"
+counts_as = ["Mind Flayer"]
 size = "M"
 speed_feet = 30
 creature_type = "Aberration"
@@ -551,6 +612,7 @@ effects = [
 [[races]]
 id = "Neothelid"
 name = "Neothelid"
+branch_axis = "base"
 size = "G"
 speed_feet = 20
 creature_type = "Aberration"
@@ -567,6 +629,7 @@ page = 204
 [[races]]
 id = "Psicrystal"
 name = "Psicrystal"
+branch_axis = "base"
 size = "D"
 speed_feet = 30
 creature_type = "Construct"
@@ -580,6 +643,7 @@ page = 206
 [[races]]
 id = "Phthisic"
 name = "Phthisic"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -596,6 +660,7 @@ page = 206
 [[races]]
 id = "Psion-Killer"
 name = "Psion-Killer (Crystal Golem)"
+branch_axis = "base"
 size = "L"
 speed_feet = 20
 creature_type = "Construct"
@@ -611,6 +676,7 @@ page = 207
 [[races]]
 id = "Puppeteer"
 name = "Puppeteer"
+branch_axis = "base"
 size = "F"
 speed_feet = 5
 creature_type = "Magical Beast"
@@ -626,6 +692,7 @@ page = 208
 [[races]]
 id = "Flesh Harrower"
 name = "Puppeteer (Flesh Harrower)"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -641,6 +708,7 @@ page = 209
 [[races]]
 id = "Temporal Filcher"
 name = "Temporal Filcher"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Aberration"
@@ -656,6 +724,7 @@ page = 210
 [[races]]
 id = "Thought Eater"
 name = "Thought Eater"
+branch_axis = "base"
 size = "S"
 speed_feet = 40
 creature_type = "Aberration"
@@ -671,6 +740,7 @@ page = 211
 [[races]]
 id = "Thought Slayer"
 name = "Thought Slayer"
+branch_axis = "base"
 size = "H"
 speed_feet = 50
 creature_type = "Aberration"
@@ -686,6 +756,7 @@ page = 212
 [[races]]
 id = "Udoroot"
 name = "Udoroot"
+branch_axis = "base"
 size = "H"
 speed_feet = 0
 creature_type = "Plant"
@@ -701,6 +772,7 @@ page = 214
 [[races]]
 id = "Unbodied"
 name = "Unbodied"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -725,6 +797,9 @@ effects = [
 [[races]]
 id = "Yuan-Ti Pureblood (Psionic)"
 name = "Yuan-Ti Pureblood (Psionic)"
+species_family = "Yuan-Ti"
+branch_axis = "subrace"
+counts_as = ["Yuan-Ti"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -749,6 +824,9 @@ effects = [
 [[races]]
 id = "Yuan-Ti Halfblood (Psionic)"
 name = "Yuan-Ti Halfblood (Psionic)"
+species_family = "Yuan-Ti"
+branch_axis = "subrace"
+counts_as = ["Yuan-Ti"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -773,6 +851,9 @@ effects = [
 [[races]]
 id = "Yuan-Ti Abomination (Psionic)"
 name = "Yuan-Ti Abomination (Psionic)"
+species_family = "Yuan-Ti"
+branch_axis = "subrace"
+counts_as = ["Yuan-Ti"]
 size = "L"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"

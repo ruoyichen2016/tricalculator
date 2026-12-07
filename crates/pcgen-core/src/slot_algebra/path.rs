@@ -1,4 +1,4 @@
-//! Canonical `SlotPath` partitioning (`chassis.*` vs `features.*`) and hierarchy utilities.
+//! Canonical `SlotPath` partitioning (`chassis.*`, `features.*`, `traits.*`) and hierarchy utilities.
 
 use crate::coords::SlotPath;
 use crate::{CoreError, CoreResult};
@@ -12,11 +12,14 @@ pub const CHASSIS_SAVE_GRADES: &str = "chassis.save_grades";
 pub const CHASSIS_SKILL_POINTS: &str = "chassis.skill_points";
 pub const CHASSIS_CLASS_SKILLS: &str = "chassis.class_skills";
 
-/// Explicit top-level root partition of every class `SlotTree`.
+/// Explicit top-level root partition of a `SlotTree`.
 ///
 /// Separating per-frame `Chassis` properties from `Features` progression allows
 /// prestige classes such as *Evangelist (Aligned Class)* to advance
 /// `effective_level(target_class, features)` cleanly without altering `chassis.*`.
+/// Racial `SlotTree`s place replaceable racial traits under `traits.*` so Alternate
+/// Racial Traits (ART) and Variant Heritages compose through the exact same
+/// `(SlotTree, ▷, ⊗)` algebra with deterministic [`crate::slot_algebra::SlotConflictError`]s.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SlotPartition {
@@ -24,14 +27,17 @@ pub enum SlotPartition {
     Chassis,
     /// Class feature progression (`FeatureGrant`, `DecisionSlot`, `MagicTrack`, `ScalingTrackGrant`, `Container`).
     Features,
+    /// Racial trait nodes and Alternate Racial Trait replacement slots (`traits.*`).
+    Traits,
 }
 
 impl SlotPartition {
-    /// Canonical root segment name (`"chassis"` or `"features"`).
+    /// Canonical root segment name (`"chassis"`, `"features"`, or `"traits"`).
     pub const fn root_segment(self) -> &'static str {
         match self {
             Self::Chassis => "chassis",
             Self::Features => "features",
+            Self::Traits => "traits",
         }
     }
 }
@@ -39,8 +45,8 @@ impl SlotPartition {
 /// Validate a hierarchical [`SlotPath`] and return its root [`SlotPartition`].
 ///
 /// Valid paths have at least two dot-separated segments (`<partition>.<segment>...`),
-/// where `<partition>` is strictly `"chassis"` or `"features"` and every segment
-/// is non-empty and consists of ASCII alphanumerics, `_`, `-`, or `:`.
+/// where `<partition>` is strictly `"chassis"`, `"features"`, or `"traits"` and every
+/// segment is non-empty and consists of ASCII alphanumerics, `_`, `-`, or `:`.
 pub fn validate_slot_path(path: &SlotPath) -> CoreResult<SlotPartition> {
     let raw = path.as_str();
     if raw.is_empty() {
@@ -60,9 +66,10 @@ pub fn validate_slot_path(path: &SlotPath) -> CoreResult<SlotPartition> {
     let partition = match root {
         "chassis" => SlotPartition::Chassis,
         "features" => SlotPartition::Features,
+        "traits" => SlotPartition::Traits,
         other => {
             return Err(CoreError::invalid_input(format!(
-                "slot path '{raw}' must start with 'chassis.' or 'features.', found '{other}'"
+                "slot path '{raw}' must start with 'chassis.', 'features.', or 'traits.', found '{other}'"
             )));
         }
     };

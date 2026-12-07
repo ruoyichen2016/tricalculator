@@ -17,6 +17,7 @@
 //! (`legacy_tags`, `unsupported_tags`) are deliberately excluded: changing
 //! them must not invalidate a character cache.
 
+pub mod creature_body;
 pub mod decisions_and_magic;
 mod hasher;
 mod kernel;
@@ -28,6 +29,9 @@ pub mod slot_algebra;
 pub mod stat_dag;
 mod subsystems;
 
+pub use creature_body::{
+    creature_body_fingerprint, race_ancestry_fingerprint, template_transform_fingerprint,
+};
 pub use decisions_and_magic::{
     decision_record_fingerprint, fcb_choice_fingerprint, magic_track_ir_fingerprint,
 };

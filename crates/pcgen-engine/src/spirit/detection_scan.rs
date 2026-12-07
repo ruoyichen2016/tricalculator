@@ -54,18 +54,6 @@ pub enum DetectionActionMode {
     Pf1MoveFocus,
 }
 
-/// Paired `ClassPlay` + `EncounterLedger` result for bridged 3-round detection cones.
-#[derive(Debug)]
-pub struct DetectionLedgerResult {
-    pub play: PlayResult,
-    pub ledger: EncounterLedger,
-    pub action_cost: ActionEconomyCost,
-    pub studied_rounds: u32,
-    pub clock_active: bool,
-    pub guided: bool,
-    pub evicted_clocks: Vec<String>,
-}
-
 /// Identifies which native 3-round concentration detection cone owns a session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DetectionSlot {
@@ -1308,24 +1296,18 @@ impl DetectionScanEngine {
         }
     }
 
-    /// Builds a unified [`DetectionLedgerResult`] after a standard cone Round-1 activation.
-    pub(crate) fn build_activate_ledger_result(
+    /// Attaches the updated `EncounterLedger` directly onto `play.ledger` after a
+    /// Round-1 detection activation.
+    pub(crate) fn attach_activate_ledger(
         ledger: &EncounterLedger,
         slot: DetectionSlot,
-        play: PlayResult,
+        mut play: PlayResult,
         caster_level: u32,
         prior_pool: Option<(PoolId, u32, u32)>,
-    ) -> EngineResult<DetectionLedgerResult> {
+    ) -> EngineResult<PlayResult> {
         if !play.success {
-            return Ok(DetectionLedgerResult {
-                play,
-                ledger: ledger.clone(),
-                action_cost: ActionEconomyCost::Standard,
-                studied_rounds: 0,
-                clock_active: false,
-                guided: false,
-                evicted_clocks: Vec::new(),
-            });
+            play.ledger = Some(ledger.clone());
+            return Ok(play);
         }
         let daily_pool = prior_pool.as_ref().map(|(id, cap, _)| (id.clone(), *cap));
         let spec = Self::build_mechanism_spec(
@@ -1334,7 +1316,7 @@ impl DetectionScanEngine {
             DetectionActionMode::StandardCone,
             daily_pool,
         );
-        let (mut next_ledger, evicted_clocks) = Self::start_ledger_session(
+        let (mut next_ledger, _) = Self::start_ledger_session(
             ledger,
             spec,
             None,
@@ -1344,15 +1326,8 @@ impl DetectionScanEngine {
         if slot == DetectionSlot::Evil {
             Self::clear_detect_evil_focus_marks(&mut next_ledger);
         }
-        Ok(DetectionLedgerResult {
-            play,
-            ledger: next_ledger,
-            action_cost: ActionEconomyCost::Standard,
-            studied_rounds: 1,
-            clock_active: true,
-            guided: false,
-            evicted_clocks,
-        })
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 
     /// Mirror a completed study round (progress, session cessation, or overwhelming-aura stun)
@@ -1420,28 +1395,18 @@ impl DetectionScanEngine {
         Ok((next, 0, false, false))
     }
 
-    /// Builds a unified [`DetectionLedgerResult`] after a study round.
-    pub(crate) fn build_study_ledger_result(
+    /// Attaches the updated `EncounterLedger` directly onto `play.ledger` after a
+    /// detection study round.
+    pub(crate) fn attach_study_ledger(
         ledger: &EncounterLedger,
         slot: DetectionSlot,
-        play: PlayResult,
+        mut play: PlayResult,
         caster_level: u32,
-    ) -> EngineResult<DetectionLedgerResult> {
-        let (next_ledger, studied_rounds, clock_active, guided) =
+    ) -> EngineResult<PlayResult> {
+        let (next_ledger, _, _, _) =
             Self::sync_study_outcome_to_ledger(ledger, slot, &play, caster_level)?;
-        Ok(DetectionLedgerResult {
-            play,
-            ledger: next_ledger,
-            action_cost: if guided {
-                ActionEconomyCost::NonAction
-            } else {
-                ActionEconomyCost::Standard
-            },
-            studied_rounds,
-            clock_active,
-            guided,
-            evicted_clocks: Vec::new(),
-        })
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 
     /// Reassign an active detection clock in `EncounterLedger` between self concentration
@@ -1500,23 +1465,17 @@ impl DetectionScanEngine {
         Ok(next)
     }
 
-    /// Builds a unified [`DetectionLedgerResult`] when ending a detection session.
-    pub(crate) fn build_end_ledger_result(
+    /// Attaches the updated `EncounterLedger` directly onto `play.ledger` when ending
+    /// a detection session.
+    pub(crate) fn attach_end_ledger(
         ledger: &EncounterLedger,
         slot: DetectionSlot,
-        play: PlayResult,
-    ) -> EngineResult<DetectionLedgerResult> {
+        mut play: PlayResult,
+    ) -> EngineResult<PlayResult> {
         let next_ledger =
             Self::end_ledger_session(ledger, slot, play.state.scene.encounter.seconds)?;
-        Ok(DetectionLedgerResult {
-            play,
-            ledger: next_ledger,
-            action_cost: ActionEconomyCost::Free,
-            studied_rounds: 0,
-            clock_active: false,
-            guided: false,
-            evicted_clocks: Vec::new(),
-        })
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 }
 

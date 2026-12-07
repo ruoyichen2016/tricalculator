@@ -56,5 +56,6 @@ fn main() -> Result<()> {
         Command::ExportAll { dir, out } => commands::bundle::run_export_all(&dir, out.as_deref()),
         Command::ImportBundle(args) => commands::bundle::run_import_bundle(args),
         Command::Delete(args) => commands::bundle::run_delete(args),
+        Command::MigrateSave(args) => commands::bundle::run_migrate_save(args),
     }
 }

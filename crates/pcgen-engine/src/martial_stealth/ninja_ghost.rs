@@ -340,6 +340,41 @@ impl Engine {
         own_action: bool,
         action_available: bool,
     ) -> EngineResult<PlayResult> {
+        let synced = crate::monk_actions::ledger::prepare_martial_ledger(d)?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        crate::monk_actions::ledger::enforce_no_ledger_suppression(
+            &synced,
+            &self_actor,
+            "ninja_ki",
+            "Ninja ki is suppressed in the encounter ledger",
+        )?;
+        crate::monk_actions::ledger::enforce_no_active_ledger_clock(
+            &synced,
+            &self_actor,
+            crate::monk_actions::ledger::MONK_EMPTY_BODY_CLOCK_ID,
+            "Resolve the existing ethereal/ghost effect first",
+        )?;
+        crate::monk_actions::ledger::enforce_no_active_ledger_clock(
+            &synced,
+            &self_actor,
+            crate::monk_actions::ledger::NINJA_GHOST_CLOCK_ID,
+            "Resolve the existing ethereal/ghost effect first",
+        )?;
+        let cost = if mode == NinjaGhostMode::GhostWalk {
+            2
+        } else {
+            1
+        };
+        let mut working = d.clone();
+        crate::monk_actions::ledger::hydrate_daily_pool_from_ledger(
+            &mut working,
+            &synced,
+            crate::monk_actions::ledger::NINJA_KI_POOL_ID,
+            crate::monk_actions::ledger::NINJA_KI_MIRROR_KEY,
+            cost,
+            "Insufficient daily Ninja ki uses",
+        )?;
+        let d = &working;
         crate::spellthief::require_supernatural_use(d, "self")?;
         crate::monk_actions::require_action_available(d)?;
         let level = d.level_in_class("Ninja");
@@ -453,7 +488,7 @@ impl Engine {
             state.combat.tactics.ninja_next_swift = expires;
         }
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(
+        let play = crate::feature_resolution::finish(
             state,
             true,
             vec![format!(
@@ -464,7 +499,8 @@ impl Engine {
                     "swift"
                 }
             )],
-        )
+        )?;
+        crate::monk_actions::ledger::finalize_martial_play(self, d, synced, play)
     }
     /// Explicit open-space facts cover walls and terrain absent from the 2D scene.
     pub fn end_ninja_ghost(
@@ -472,6 +508,17 @@ impl Engine {
         d: &CharacterDraft,
         req: EndNinjaGhostRequest<'_>,
     ) -> EngineResult<PlayResult> {
+        let synced = crate::monk_actions::ledger::prepare_martial_ledger(d)?;
+        let mut working = d.clone();
+        crate::monk_actions::ledger::hydrate_daily_pool_from_ledger(
+            &mut working,
+            &synced,
+            crate::monk_actions::ledger::NINJA_KI_POOL_ID,
+            crate::monk_actions::ledger::NINJA_KI_MIRROR_KEY,
+            0,
+            "Insufficient daily Ninja ki uses",
+        )?;
+        let d = &working;
         let EndNinjaGhostRequest {
             standard_available,
             x,
@@ -581,7 +628,8 @@ impl Engine {
             )?;
         }
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(state, true, facts)
+        let play = crate::feature_resolution::finish(state, true, facts)?;
+        crate::monk_actions::ledger::finalize_martial_play(self, d, synced, play)
     }
     pub fn begin_ninja_turn(&self, d: &CharacterDraft, id: &str) -> EngineResult<PlayResult> {
         if d.level_in_class("Ninja") == 0

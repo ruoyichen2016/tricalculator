@@ -4,9 +4,9 @@
 
 use pcgen_builder::{
     create_draft, evaluate_draft_fcbs, format_fcb_progress_label, level_up_draft,
-    load_and_verify_bytes, parse_fcb_spec, preview_archetype_stack, preview_draft_archetypes,
-    validate_archetype_stack, BuilderError, CharacterRepository, CreateRequest, LevelUpRequest,
-    NativeSaveEnvelope, SAVE_SCHEMA,
+    load_current_and_verify_bytes, parse_fcb_spec, preview_archetype_stack,
+    preview_draft_archetypes, validate_archetype_stack, BuilderError, CharacterRepository,
+    CreateRequest, LevelUpRequest, NativeSaveEnvelope, SAVE_SCHEMA,
 };
 use pcgen_core::coords::{ChannelId, LensId, SlotPath};
 use pcgen_core::decisions::{FcbChoice, FcbChoiceTarget};
@@ -185,9 +185,9 @@ fn fcb_creation_level_up_fractional_accumulation_and_schema_3_round_trip() {
         Ok(b) => b,
         Err(err) => panic!("read saved json failed: {err}"),
     };
-    let outcome = match load_and_verify_bytes(&raw_bytes, &[]) {
+    let outcome = match load_current_and_verify_bytes(&raw_bytes, &[]) {
         Ok(o) => o,
-        Err(err) => panic!("load_and_verify_bytes failed: {err}"),
+        Err(err) => panic!("load_current_and_verify_bytes failed: {err}"),
     };
     assert_eq!(outcome.envelope.schema, SAVE_SCHEMA);
     assert!(outcome.diagnostics.is_empty());

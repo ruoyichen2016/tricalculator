@@ -25,6 +25,9 @@ format = "gladius.module"
 [[races]]
 id = "Ironforge Dwarf"
 name = "Ironforge Dwarf"
+species_family = "Dwarf"
+branch_axis = "subrace"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -48,6 +51,9 @@ page = 34
 [[races]]
 id = "High Elf (Warcraft)"
 name = "High Elf (Warcraft)"
+species_family = "Elf"
+branch_axis = "subrace"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -71,6 +77,9 @@ page = 36
 [[races]]
 id = "Night Elf"
 name = "Night Elf"
+species_family = "Elf"
+branch_axis = "subrace"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -92,6 +101,9 @@ page = 38
 [[races]]
 id = "Gnome (Warcraft)"
 name = "Gnome (Warcraft)"
+species_family = "Gnome"
+branch_axis = "subrace"
+counts_as = ["Gnome"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -114,6 +126,9 @@ page = 40
 [[races]]
 id = "Goblin (Warcraft)"
 name = "Goblin (Warcraft)"
+species_family = "Goblin"
+branch_axis = "subrace"
+counts_as = ["Goblin", "Goblinoid"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -136,6 +151,9 @@ page = 41
 [[races]]
 id = "Human (Warcraft)"
 name = "Human (Warcraft)"
+species_family = "Human"
+branch_axis = "subrace"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -159,6 +177,9 @@ page = 43
 [[races]]
 id = "Orc (Warcraft)"
 name = "Orc (Warcraft)"
+species_family = "Orc"
+branch_axis = "subrace"
+counts_as = ["Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -181,6 +202,7 @@ page = 45
 [[races]]
 id = "Tauren"
 name = "Tauren"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -202,6 +224,9 @@ page = 46
 [[races]]
 id = "Troll (Warcraft)"
 name = "Jungle Troll (Warcraft)"
+species_family = "Troll"
+branch_axis = "subrace"
+counts_as = ["Troll"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -224,6 +249,7 @@ page = 49
 [[races]]
 id = "Forsaken"
 name = "Forsaken"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Undead"

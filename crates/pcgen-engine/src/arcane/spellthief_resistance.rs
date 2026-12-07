@@ -73,7 +73,7 @@ impl Engine {
         let mut result = self.transfer_energy_resistance(d, req, false)?;
         crate::reactive_actions::spend_standard_action(&mut result.state)?;
         result.facts.push("Willing energy-resistance theft spends one standard action even when the executed attempt finds no protection; actual own-turn tracking records the expenditure.".into());
-        Ok(result)
+        crate::spellthief_theft::ledger::attach_spellthief_ledger(self, d, result)
     }
 
     pub(crate) fn steal_hostile_energy_resistance(

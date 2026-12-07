@@ -66,7 +66,7 @@ pub(crate) fn finish(
     })
 }
 
-pub(crate) fn finish_with_ledger(
+pub(crate) fn finish_ledger(
     state: ClassPlay,
     ledger: pcgen_core::encounter_ledger::EncounterLedger,
     success: bool,
@@ -709,18 +709,47 @@ impl Engine {
             mut state,
             mut facts,
         } = self.prepare_feature_activation(d, r)?;
+        let mut merged = d.clone();
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        let daily_key = format!("{}: {}", feature.class_id, feature.name);
+        if let Ok(pool_id) = crate::item_casting::ledger::class_feature_daily_pool_id(&daily_key) {
+            let ledger_spent = crate::primitives::pool::ledger_pool_counter(
+                &d.encounter_ledger,
+                &self_actor,
+                &pool_id,
+                0,
+            )
+            .spent;
+            if ledger_spent > 0 {
+                let state_entry = state
+                    .scene
+                    .resources
+                    .daily
+                    .entry(daily_key.clone())
+                    .or_default();
+                *state_entry = (*state_entry).max(ledger_spent);
+                let draft_entry = merged
+                    .class_play
+                    .scene
+                    .resources
+                    .daily
+                    .entry(daily_key)
+                    .or_default();
+                *draft_entry = (*draft_entry).max(ledger_spent);
+            }
+        }
         let ctx = FeatureContext {
-            draft: d,
+            draft: &merged,
             request: r,
             feature: &feature,
             origin: &origin,
             lay_hands,
         };
-        match resolution {
+        let mut play = match resolution {
             FeatureResolution::KnightChallenge { mode } => {
-                self.resolve_knight_challenge(d, r, &feature, mode)
+                self.resolve_knight_challenge(&merged, r, &feature, mode)
             }
-            FeatureResolution::BreathWeapon => self.resolve_breath(d, r, &feature),
+            FeatureResolution::BreathWeapon => self.resolve_breath(&merged, r, &feature),
             FeatureResolution::QuickCast => Err(EngineError::invalid_input(
                 "Apply Quick Cast in the Cast & record form",
             )),
@@ -759,7 +788,19 @@ impl Engine {
                 resolve_rage_feature(&ctx, &mut state, &mut facts)?;
                 crate::primitives::sla::finish_checked(state, true, facts)
             }
-        }
+        }?;
+        let mut next_ledger = play
+            .ledger
+            .take()
+            .unwrap_or_else(|| d.encounter_ledger.clone());
+        crate::item_casting::ledger::sync_items_and_features_to_ledger(
+            self,
+            &merged,
+            &play.state,
+            &mut next_ledger,
+        )?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 
     fn prepare_feature_activation(
@@ -1405,16 +1446,23 @@ impl Engine {
             })
             .map(|(hit, _)| hit.clone())
             .collect::<Vec<_>>();
+        let mut ledger = d.encounter_ledger.clone();
         for hit in due {
             let revision = state.revision;
             let mut context = d.clone();
             context.class_play = state;
+            context.encounter_ledger = ledger;
             let settled = self.resolve_time_mantle_delayed_damage(&context, &hit)?;
             state = settled.state;
             state.revision = revision;
+            ledger = settled.ledger.unwrap_or(context.encounter_ledger);
             facts.extend(settled.facts);
         }
-        crate::primitives::sla::finish_checked(state, true, facts)
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut ledger,
+            state.scene.encounter.seconds,
+        )?;
+        crate::primitives::sla::finish_ledger_checked(state, ledger, true, facts)
     }
     pub fn end_ability_encounter(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
@@ -1478,7 +1526,9 @@ impl Engine {
             .conditions
             .retain(|c| c.aura_radius_feet.is_none());
         facts.push("Encounter ended: fatigue and encounter-only states cleared; daily expenditure and 24-hour fear immunity retained.".into());
-        crate::primitives::sla::finish_checked(state, true, facts)
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.reset_cadence(pcgen_core::mechanisms::PoolResetCadence::Encounter);
+        crate::primitives::sla::finish_ledger_checked(state, ledger, true, facts)
     }
 }
 struct PreparedFeatureActivation {

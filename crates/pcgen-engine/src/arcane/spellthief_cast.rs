@@ -641,6 +641,7 @@ impl Engine {
             initial_success,
             &mut facts,
         )?;
-        crate::primitives::sla::finish_checked_with_ledger(state, ledger, success, facts)
+        crate::spellthief_theft::ledger::sync_spellthief_to_ledger(self, d, &state, &mut ledger)?;
+        crate::primitives::sla::finish_ledger_checked(state, ledger, success, facts)
     }
 }

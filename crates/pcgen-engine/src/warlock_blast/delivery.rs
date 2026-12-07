@@ -224,7 +224,9 @@ impl Engine {
         let terms = self.compute_blast_attack_and_ac(d, r, validated.cast, &validated.snapshot)?;
         let mut hit =
             match self.resolve_blast_attack_roll(d, r, validated.cast, terms, visual, nonvisual)? {
-                BlastAttackOutcome::Missed(result) => return Ok(*result),
+                BlastAttackOutcome::Missed(result) => {
+                    return super::ledger::attach_delivered_blast_ledger(d, r, *result);
+                }
                 BlastAttackOutcome::Hit(hit) => *hit,
             };
 
@@ -270,7 +272,7 @@ impl Engine {
             .ended = true;
         hit.facts.extend(result.facts);
         result.facts = hit.facts;
-        Ok(result)
+        super::ledger::attach_delivered_blast_ledger(d, r, result)
     }
 
     fn validate_blast_delivery<'a>(

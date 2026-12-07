@@ -113,8 +113,10 @@ fn apply_level_up_inner(
         )?;
     }
 
-    draft.required_extensions =
-        crate::save_migration::compute_minimal_extension_pins(draft, &pack.mounted_extensions);
+    draft.required_extensions = crate::extension_quarantine::compute_minimal_extension_pins(
+        draft,
+        &pack.mounted_extensions,
+    );
     Ok(())
 }
 

@@ -23,6 +23,9 @@ format = "gladius.module"
 [[races]]
 id = "Goblin (Grodd)"
 name = "Goblin, Grodd"
+species_family = "Goblin"
+branch_axis = "subrace"
+counts_as = ["Goblin", "Goblinoid"]
 size = "S"
 speed_feet = 30
 creature_type = "Humanoid"

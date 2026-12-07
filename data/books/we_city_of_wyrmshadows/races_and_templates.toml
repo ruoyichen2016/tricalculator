@@ -12,6 +12,9 @@ format = "gladius.module"
 [[races]]
 id = "Shadow Draconic Drow"
 name = "Shadow Draconic Drow"
+species_family = "Elf"
+branch_axis = "dragonblood"
+counts_as = ["Elf", "Drow", "Dragonblood"]
 size = "M"
 speed_feet = 45
 creature_type = "Humanoid"
@@ -42,6 +45,9 @@ page = 4
 [[races]]
 id = "Half-Shadow Dragon Drow"
 name = "Half-Shadow Dragon Drow"
+species_family = "Elf"
+branch_axis = "prebaked_template"
+counts_as = ["Elf", "Drow"]
 size = "M"
 speed_feet = 30
 creature_type = "Dragon"

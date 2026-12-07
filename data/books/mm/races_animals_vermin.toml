@@ -7,6 +7,7 @@ format = "gladius.module"
 [[races]]
 id = "Ape"
 name = "Ape"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Animal"
@@ -25,6 +26,7 @@ summary = "Large Animal; Hit Dice: 4d8+12 (29 hp); Speed: 30 ft., climb 30 ft.; 
 [[races]]
 id = "Baboon"
 name = "Baboon"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Animal"
@@ -43,6 +45,7 @@ summary = "Medium Animal; Hit Dice: 1d8+1 (5 hp); Speed: 40 ft., climb 30 ft.; A
 [[races]]
 id = "Badger"
 name = "Badger"
+branch_axis = "base"
 size = "S"
 speed_feet = 30
 creature_type = "Animal"
@@ -64,6 +67,7 @@ summary = "Small Animal; Hit Dice: 1d8+2 (6 hp); Speed: 30 ft., burrow 10 ft.; A
 [[races]]
 id = "Bat"
 name = "Bat"
+branch_axis = "base"
 size = "D"
 speed_feet = 5
 creature_type = "Animal"
@@ -83,6 +87,9 @@ summary = "Diminutive Animal; Hit Dice: 1/4 d8 (1 hp); Speed: 5 ft., fly 40 ft. 
 [[races]]
 id = "Bear (Black)"
 name = "Black Bear"
+species_family = "Bear"
+branch_axis = "subrace"
+counts_as = ["Bear"]
 size = "M"
 speed_feet = 40
 creature_type = "Animal"
@@ -101,6 +108,9 @@ summary = "Medium Animal; Hit Dice: 3d8+6 (19 hp); Speed: 40 ft.; AC: 13 (+1 Dex
 [[races]]
 id = "Bear (Brown)"
 name = "Brown Bear"
+species_family = "Bear"
+branch_axis = "subrace"
+counts_as = ["Bear"]
 size = "L"
 speed_feet = 40
 creature_type = "Animal"
@@ -120,6 +130,9 @@ summary = "Large Animal; Hit Dice: 6d8+24 (51 hp); Speed: 40 ft.; AC: 15 (-1 siz
 [[races]]
 id = "Bear (Polar)"
 name = "Polar Bear"
+species_family = "Bear"
+branch_axis = "subrace"
+counts_as = ["Bear"]
 size = "L"
 speed_feet = 40
 creature_type = "Animal"
@@ -139,6 +152,7 @@ summary = "Large Animal; Hit Dice: 8d8+32 (68 hp); Speed: 40 ft., swim 30 ft.; A
 [[races]]
 id = "Bison"
 name = "Bison"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Animal"
@@ -157,6 +171,7 @@ summary = "Large Animal; Hit Dice: 5d8+15 (37 hp); Speed: 40 ft.; AC: 13 (-1 siz
 [[races]]
 id = "Boar"
 name = "Boar"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Animal"
@@ -175,6 +190,7 @@ summary = "Medium Animal; Hit Dice: 3d8+12 (25 hp); Speed: 40 ft.; AC: 16 (+6 na
 [[races]]
 id = "Camel"
 name = "Camel"
+branch_axis = "base"
 size = "L"
 speed_feet = 50
 creature_type = "Animal"
@@ -192,6 +208,9 @@ summary = "Large Animal (Dromedary); Hit Dice: 3d8+6 (19 hp); Speed: 50 ft.; AC:
 [[races]]
 id = "Camel (Bactrian)"
 name = "Bactrian Camel"
+species_family = "Camel"
+branch_axis = "subrace"
+counts_as = ["Camel"]
 size = "L"
 speed_feet = 40
 creature_type = "Animal"
@@ -209,6 +228,7 @@ summary = "Large Animal (Two-Humped Bactrian Variant); Hit Dice: 3d8+9 (22 hp); 
 [[races]]
 id = "Cat"
 name = "Cat"
+branch_axis = "base"
 size = "T"
 speed_feet = 30
 creature_type = "Animal"
@@ -231,6 +251,7 @@ summary = "Tiny Animal; Hit Dice: 1/2 d8 (2 hp); Speed: 30 ft.; AC: 14 (+2 size,
 [[races]]
 id = "Cheetah"
 name = "Cheetah"
+branch_axis = "base"
 size = "M"
 speed_feet = 50
 creature_type = "Animal"
@@ -250,6 +271,7 @@ summary = "Medium Animal; Hit Dice: 3d8+6 (19 hp); Speed: 50 ft.; AC: 15 (+4 Dex
 [[races]]
 id = "Crocodile"
 name = "Crocodile"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Animal"
@@ -270,6 +292,9 @@ summary = "Medium Animal; Hit Dice: 3d8+9 (22 hp); Speed: 20 ft., swim 30 ft.; A
 [[races]]
 id = "Crocodile (Giant)"
 name = "Giant Crocodile"
+species_family = "Crocodile"
+branch_axis = "subrace"
+counts_as = ["Crocodile"]
 size = "H"
 speed_feet = 20
 creature_type = "Animal"
@@ -290,6 +315,7 @@ summary = "Huge Animal; Hit Dice: 7d8+28 (59 hp); Speed: 20 ft., swim 30 ft.; AC
 [[races]]
 id = "Dog"
 name = "Dog"
+branch_axis = "base"
 size = "S"
 speed_feet = 40
 creature_type = "Animal"
@@ -309,6 +335,9 @@ summary = "Small Animal; Hit Dice: 1d8+2 (6 hp); Speed: 40 ft.; AC: 15 (+1 size,
 [[races]]
 id = "Dog (Riding)"
 name = "Riding Dog"
+species_family = "Dog"
+branch_axis = "subrace"
+counts_as = ["Dog"]
 size = "M"
 speed_feet = 40
 creature_type = "Animal"
@@ -329,6 +358,7 @@ summary = "Medium Animal; Hit Dice: 2d8+4 (13 hp); Speed: 40 ft.; AC: 16 (+2 Dex
 [[races]]
 id = "Donkey"
 name = "Donkey"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Animal"
@@ -347,6 +377,7 @@ summary = "Medium Animal; Hit Dice: 2d8+2 (11 hp); Speed: 30 ft.; AC: 13 (+1 Dex
 [[races]]
 id = "Eagle"
 name = "Eagle"
+branch_axis = "base"
 size = "S"
 speed_feet = 10
 creature_type = "Animal"
@@ -366,6 +397,7 @@ summary = "Small Animal; Hit Dice: 1d8+1 (5 hp); Speed: 10 ft., fly 80 ft. (aver
 [[races]]
 id = "Elephant"
 name = "Elephant"
+branch_axis = "base"
 size = "H"
 speed_feet = 40
 creature_type = "Animal"
@@ -384,6 +416,9 @@ summary = "Huge Animal; Hit Dice: 11d8+55 (104 hp); Speed: 40 ft.; AC: 15 (-2 si
 [[races]]
 id = "Elephant (Indian)"
 name = "Indian Elephant"
+species_family = "Elephant"
+branch_axis = "subrace"
+counts_as = ["Elephant"]
 size = "H"
 speed_feet = 40
 creature_type = "Animal"
@@ -402,6 +437,7 @@ summary = "Huge Animal (Indian Elephant Variant); Hit Dice: 11d8+55 (104 hp); Sp
 [[races]]
 id = "Hawk"
 name = "Hawk"
+branch_axis = "base"
 size = "T"
 speed_feet = 10
 creature_type = "Animal"
@@ -421,6 +457,9 @@ summary = "Tiny Animal; Hit Dice: 1d8 (4 hp); Speed: 10 ft., fly 60 ft. (average
 [[races]]
 id = "Horse (Heavy)"
 name = "Horse, Heavy"
+species_family = "Horse"
+branch_axis = "subrace"
+counts_as = ["Horse"]
 size = "L"
 speed_feet = 50
 creature_type = "Animal"
@@ -438,6 +477,9 @@ summary = "Large Animal; Hit Dice: 3d8+6 (19 hp); Speed: 50 ft.; AC: 13 (-1 size
 [[races]]
 id = "Horse (Light)"
 name = "Horse, Light"
+species_family = "Horse"
+branch_axis = "subrace"
+counts_as = ["Horse"]
 size = "L"
 speed_feet = 60
 creature_type = "Animal"
@@ -455,6 +497,9 @@ summary = "Large Animal; Hit Dice: 3d8+6 (19 hp); Speed: 60 ft.; AC: 13 (-1 size
 [[races]]
 id = "Horse (Warhorse Heavy)"
 name = "Warhorse, Heavy"
+species_family = "Horse"
+branch_axis = "subrace"
+counts_as = ["Horse"]
 size = "L"
 speed_feet = 50
 creature_type = "Animal"
@@ -472,6 +517,9 @@ summary = "Large Animal; Hit Dice: 4d8+12 (30 hp); Speed: 50 ft.; AC: 14 (-1 siz
 [[races]]
 id = "Horse (Warhorse Light)"
 name = "Warhorse, Light"
+species_family = "Horse"
+branch_axis = "subrace"
+counts_as = ["Horse"]
 size = "L"
 speed_feet = 60
 creature_type = "Animal"
@@ -489,6 +537,7 @@ summary = "Large Animal; Hit Dice: 3d8+9 (22 hp); Speed: 60 ft.; AC: 14 (-1 size
 [[races]]
 id = "Hyena"
 name = "Hyena"
+branch_axis = "base"
 size = "M"
 speed_feet = 50
 creature_type = "Animal"
@@ -507,6 +556,7 @@ summary = "Medium Animal; Hit Dice: 2d8+4 (13 hp); Speed: 50 ft.; AC: 14 (+2 Dex
 [[races]]
 id = "Leopard"
 name = "Leopard"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Animal"
@@ -532,6 +582,7 @@ summary = "Medium Animal; Hit Dice: 3d8+6 (19 hp); Speed: 40 ft., climb 20 ft.; 
 [[races]]
 id = "Lion"
 name = "Lion"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Animal"
@@ -555,6 +606,7 @@ summary = "Large Animal; Hit Dice: 5d8+10 (32 hp); Speed: 40 ft.; AC: 15 (-1 siz
 [[races]]
 id = "Lizard"
 name = "Lizard"
+branch_axis = "base"
 size = "T"
 speed_feet = 20
 creature_type = "Animal"
@@ -574,6 +626,9 @@ summary = "Tiny Animal; Hit Dice: 1/2 d8 (2 hp); Speed: 20 ft., climb 20 ft.; AC
 [[races]]
 id = "Lizard (Monitor)"
 name = "Monitor Lizard"
+species_family = "Lizard"
+branch_axis = "subrace"
+counts_as = ["Lizard"]
 size = "M"
 speed_feet = 30
 creature_type = "Animal"
@@ -594,6 +649,7 @@ summary = "Medium Animal; Hit Dice: 3d8+9 (22 hp); Speed: 30 ft., swim 30 ft.; A
 [[races]]
 id = "Manta Ray"
 name = "Manta Ray"
+branch_axis = "base"
 size = "L"
 speed_feet = 0
 creature_type = "Animal"
@@ -613,6 +669,7 @@ summary = "Large Animal (Aquatic); Hit Dice: 4d8 (18 hp); Speed: Swim 30 ft.; AC
 [[races]]
 id = "Monkey"
 name = "Monkey"
+branch_axis = "base"
 size = "T"
 speed_feet = 30
 creature_type = "Animal"
@@ -632,6 +689,7 @@ summary = "Tiny Animal; Hit Dice: 1d8 (4 hp); Speed: 30 ft., climb 30 ft.; AC: 1
 [[races]]
 id = "Mule"
 name = "Mule"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Animal"
@@ -649,6 +707,7 @@ summary = "Large Animal; Hit Dice: 3d8+9 (22 hp); Speed: 30 ft.; AC: 13 (-1 size
 [[races]]
 id = "Octopus"
 name = "Octopus"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Animal"
@@ -673,6 +732,9 @@ summary = "Small Animal (Aquatic); Hit Dice: 2d8 (9 hp); Speed: 20 ft., swim 30 
 [[races]]
 id = "Octopus (Giant)"
 name = "Giant Octopus"
+species_family = "Octopus"
+branch_axis = "subrace"
+counts_as = ["Octopus"]
 size = "L"
 speed_feet = 20
 creature_type = "Animal"
@@ -698,6 +760,7 @@ summary = "Large Animal (Aquatic); Hit Dice: 8d8+11 (47 hp); Speed: 20 ft., swim
 [[races]]
 id = "Owl"
 name = "Owl"
+branch_axis = "base"
 size = "T"
 speed_feet = 10
 creature_type = "Animal"
@@ -718,6 +781,7 @@ summary = "Tiny Animal; Hit Dice: 1d8 (4 hp); Speed: 10 ft., fly 40 ft. (average
 [[races]]
 id = "Pony"
 name = "Pony"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Animal"
@@ -735,6 +799,9 @@ summary = "Medium Animal; Hit Dice: 2d8+2 (11 hp); Speed: 40 ft.; AC: 13 (+1 Dex
 [[races]]
 id = "Pony (War)"
 name = "Pony, War"
+species_family = "Pony"
+branch_axis = "subrace"
+counts_as = ["Pony"]
 size = "M"
 speed_feet = 40
 creature_type = "Animal"
@@ -752,6 +819,7 @@ summary = "Medium Animal; Hit Dice: 2d8+4 (13 hp); Speed: 40 ft.; AC: 13 (+1 Dex
 [[races]]
 id = "Porpoise"
 name = "Porpoise"
+branch_axis = "base"
 size = "M"
 speed_feet = 0
 creature_type = "Animal"
@@ -774,6 +842,7 @@ summary = "Medium Animal; Hit Dice: 2d8+2 (11 hp); Speed: Swim 80 ft.; AC: 15 (+
 [[races]]
 id = "Rat"
 name = "Rat"
+branch_axis = "base"
 size = "T"
 speed_feet = 15
 creature_type = "Animal"
@@ -796,6 +865,7 @@ summary = "Tiny Animal; Hit Dice: 1/4 d8 (1 hp); Speed: 15 ft., climb 15 ft., sw
 [[races]]
 id = "Raven"
 name = "Raven"
+branch_axis = "base"
 size = "T"
 speed_feet = 10
 creature_type = "Animal"
@@ -813,6 +883,7 @@ summary = "Tiny Animal; Hit Dice: 1/4 d8 (1 hp); Speed: 10 ft., fly 40 ft. (aver
 [[races]]
 id = "Rhinoceros"
 name = "Rhinoceros"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Animal"
@@ -831,6 +902,9 @@ summary = "Large Animal; Hit Dice: 8d8+40 (76 hp); Speed: 30 ft.; AC: 16 (-1 siz
 [[races]]
 id = "Shark (Medium)"
 name = "Medium Shark"
+species_family = "Shark"
+branch_axis = "monster_age_tier"
+counts_as = ["Shark"]
 size = "M"
 speed_feet = 0
 creature_type = "Animal"
@@ -852,6 +926,9 @@ summary = "Medium Animal (Aquatic); Hit Dice: 3d8+3 (16 hp); Speed: Swim 60 ft.;
 [[races]]
 id = "Shark (Large)"
 name = "Large Shark"
+species_family = "Shark"
+branch_axis = "monster_age_tier"
+counts_as = ["Shark"]
 size = "L"
 speed_feet = 0
 creature_type = "Animal"
@@ -873,6 +950,9 @@ summary = "Large Animal (Aquatic); Hit Dice: 7d8+7 (38 hp); Speed: Swim 60 ft.; 
 [[races]]
 id = "Shark (Huge)"
 name = "Huge Shark"
+species_family = "Shark"
+branch_axis = "monster_age_tier"
+counts_as = ["Shark"]
 size = "H"
 speed_feet = 0
 creature_type = "Animal"
@@ -894,6 +974,9 @@ summary = "Huge Animal (Aquatic); Hit Dice: 10d8+20 (65 hp); Speed: Swim 60 ft.;
 [[races]]
 id = "Snake (Constrictor)"
 name = "Constrictor Snake"
+species_family = "Snake"
+branch_axis = "subrace"
+counts_as = ["Snake"]
 size = "M"
 speed_feet = 20
 creature_type = "Animal"
@@ -919,6 +1002,9 @@ summary = "Medium Animal; Hit Dice: 3d8+6 (19 hp); Speed: 20 ft., climb 20 ft., 
 [[races]]
 id = "Snake (Giant Constrictor)"
 name = "Giant Constrictor Snake"
+species_family = "Snake"
+branch_axis = "subrace"
+counts_as = ["Snake"]
 size = "H"
 speed_feet = 20
 creature_type = "Animal"
@@ -944,6 +1030,9 @@ summary = "Huge Animal; Hit Dice: 11d8+14 (63 hp); Speed: 20 ft., climb 20 ft., 
 [[races]]
 id = "Snake (Tiny Viper)"
 name = "Tiny Viper Snake"
+species_family = "Snake"
+branch_axis = "subrace"
+counts_as = ["Snake"]
 size = "T"
 speed_feet = 15
 creature_type = "Animal"
@@ -969,6 +1058,9 @@ summary = "Tiny Animal; Hit Dice: 1/4 d8 (1 hp); Speed: 15 ft., climb 15 ft., sw
 [[races]]
 id = "Snake (Small Viper)"
 name = "Small Viper Snake"
+species_family = "Snake"
+branch_axis = "subrace"
+counts_as = ["Snake"]
 size = "S"
 speed_feet = 20
 creature_type = "Animal"
@@ -994,6 +1086,9 @@ summary = "Small Animal; Hit Dice: 1d8 (4 hp); Speed: 20 ft., climb 20 ft., swim
 [[races]]
 id = "Snake (Medium Viper)"
 name = "Medium Viper Snake"
+species_family = "Snake"
+branch_axis = "subrace"
+counts_as = ["Snake"]
 size = "M"
 speed_feet = 20
 creature_type = "Animal"
@@ -1019,6 +1114,9 @@ summary = "Medium Animal; Hit Dice: 2d8 (9 hp); Speed: 20 ft., climb 20 ft., swi
 [[races]]
 id = "Snake (Large Viper)"
 name = "Large Viper Snake"
+species_family = "Snake"
+branch_axis = "subrace"
+counts_as = ["Snake"]
 size = "L"
 speed_feet = 20
 creature_type = "Animal"
@@ -1044,6 +1142,9 @@ summary = "Large Animal; Hit Dice: 3d8 (13 hp); Speed: 20 ft., climb 20 ft., swi
 [[races]]
 id = "Snake (Huge Viper)"
 name = "Huge Viper Snake"
+species_family = "Snake"
+branch_axis = "subrace"
+counts_as = ["Snake"]
 size = "H"
 speed_feet = 20
 creature_type = "Animal"
@@ -1069,6 +1170,7 @@ summary = "Huge Animal; Hit Dice: 6d8+6 (33 hp); Speed: 20 ft., climb 20 ft., sw
 [[races]]
 id = "Squid"
 name = "Squid"
+branch_axis = "base"
 size = "M"
 speed_feet = 0
 creature_type = "Animal"
@@ -1092,6 +1194,9 @@ summary = "Medium Animal (Aquatic); Hit Dice: 3d8 (13 hp); Speed: Swim 60 ft.; A
 [[races]]
 id = "Squid (Giant)"
 name = "Giant Squid"
+species_family = "Squid"
+branch_axis = "subrace"
+counts_as = ["Squid"]
 size = "H"
 speed_feet = 0
 creature_type = "Animal"
@@ -1116,6 +1221,7 @@ summary = "Huge Animal (Aquatic); Hit Dice: 12d8+12 (66 hp); Speed: Swim 80 ft.;
 [[races]]
 id = "Tiger"
 name = "Tiger"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Animal"
@@ -1139,6 +1245,7 @@ summary = "Large Animal; Hit Dice: 6d8+18 (45 hp); Speed: 40 ft.; AC: 14 (-1 siz
 [[races]]
 id = "Toad"
 name = "Toad"
+branch_axis = "base"
 size = "D"
 speed_feet = 5
 creature_type = "Animal"
@@ -1157,6 +1264,7 @@ summary = "Diminutive Animal; Hit Dice: 1/4 d8 (1 hp); Speed: 5 ft.; AC: 15 (+4 
 [[races]]
 id = "Weasel"
 name = "Weasel"
+branch_axis = "base"
 size = "T"
 speed_feet = 20
 creature_type = "Animal"
@@ -1178,6 +1286,9 @@ summary = "Tiny Animal; Hit Dice: 1/2 d8 (2 hp); Speed: 20 ft., climb 20 ft.; AC
 [[races]]
 id = "Whale (Baleen)"
 name = "Baleen Whale"
+species_family = "Whale"
+branch_axis = "subrace"
+counts_as = ["Whale"]
 size = "G"
 speed_feet = 0
 creature_type = "Animal"
@@ -1200,6 +1311,9 @@ summary = "Gargantuan Animal; Hit Dice: 12d8+72 (126 hp); Speed: Swim 40 ft.; AC
 [[races]]
 id = "Whale (Cachalot)"
 name = "Cachalot Whale"
+species_family = "Whale"
+branch_axis = "subrace"
+counts_as = ["Whale"]
 size = "G"
 speed_feet = 0
 creature_type = "Animal"
@@ -1222,6 +1336,9 @@ summary = "Gargantuan Animal; Hit Dice: 12d8+84 (138 hp); Speed: Swim 40 ft.; AC
 [[races]]
 id = "Whale (Orca)"
 name = "Orca Whale"
+species_family = "Whale"
+branch_axis = "subrace"
+counts_as = ["Whale"]
 size = "H"
 speed_feet = 0
 creature_type = "Animal"
@@ -1244,6 +1361,7 @@ summary = "Huge Animal; Hit Dice: 9d8+45 (85 hp); Speed: Swim 50 ft.; AC: 16 (-2
 [[races]]
 id = "Wolf"
 name = "Wolf"
+branch_axis = "base"
 size = "M"
 speed_feet = 50
 creature_type = "Animal"
@@ -1263,6 +1381,7 @@ summary = "Medium Animal; Hit Dice: 2d8+4 (13 hp); Speed: 50 ft.; AC: 14 (+2 Dex
 [[races]]
 id = "Wolverine"
 name = "Wolverine"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Animal"
@@ -1287,6 +1406,9 @@ summary = "Medium Animal; Hit Dice: 3d8+12 (25 hp); Speed: 30 ft., burrow 10 ft.
 [[races]]
 id = "Giant Ant (Worker)"
 name = "Giant Ant, Worker"
+species_family = "Giant Ant"
+branch_axis = "subrace"
+counts_as = ["Giant Ant"]
 size = "M"
 speed_feet = 50
 creature_type = "Vermin"
@@ -1307,6 +1429,9 @@ summary = "Medium Vermin (Mindless); Hit Dice: 2d8 (9 hp); Speed: 50 ft., climb 
 [[races]]
 id = "Giant Ant (Soldier)"
 name = "Giant Ant, Soldier"
+species_family = "Giant Ant"
+branch_axis = "subrace"
+counts_as = ["Giant Ant"]
 size = "M"
 speed_feet = 50
 creature_type = "Vermin"
@@ -1328,6 +1453,9 @@ summary = "Medium Vermin (Mindless); Hit Dice: 2d8+2 (11 hp); Speed: 50 ft., cli
 [[races]]
 id = "Giant Ant (Queen)"
 name = "Giant Ant, Queen"
+species_family = "Giant Ant"
+branch_axis = "subrace"
+counts_as = ["Giant Ant"]
 size = "L"
 speed_feet = 40
 creature_type = "Vermin"
@@ -1348,6 +1476,7 @@ summary = "Large Vermin (Mindless); Hit Dice: 4d8+8 (26 hp); Speed: 40 ft.; AC: 
 [[races]]
 id = "Giant Bee"
 name = "Giant Bee"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Vermin"
@@ -1367,6 +1496,7 @@ summary = "Medium Vermin (Mindless); Hit Dice: 3d8 (13 hp); Speed: 20 ft., fly 8
 [[races]]
 id = "Giant Bombardier Beetle"
 name = "Giant Bombardier Beetle"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Vermin"
@@ -1385,6 +1515,7 @@ summary = "Medium Vermin (Mindless); Hit Dice: 2d8+4 (13 hp); Speed: 30 ft.; AC:
 [[races]]
 id = "Giant Fire Beetle"
 name = "Giant Fire Beetle"
+branch_axis = "base"
 size = "S"
 speed_feet = 30
 creature_type = "Vermin"
@@ -1403,6 +1534,7 @@ summary = "Small Vermin (Mindless); Hit Dice: 1d8 (4 hp); Speed: 30 ft.; AC: 16 
 [[races]]
 id = "Giant Stag Beetle"
 name = "Giant Stag Beetle"
+branch_axis = "base"
 size = "L"
 speed_feet = 20
 creature_type = "Vermin"
@@ -1421,6 +1553,7 @@ summary = "Large Vermin (Mindless); Hit Dice: 7d8+21 (52 hp); Speed: 20 ft.; AC:
 [[races]]
 id = "Giant Praying Mantis"
 name = "Giant Praying Mantis"
+branch_axis = "base"
 size = "L"
 speed_feet = 20
 creature_type = "Vermin"
@@ -1441,6 +1574,7 @@ summary = "Large Vermin (Mindless); Hit Dice: 4d8+8 (26 hp); Speed: 20 ft., fly 
 [[races]]
 id = "Giant Wasp"
 name = "Giant Wasp"
+branch_axis = "base"
 size = "L"
 speed_feet = 20
 creature_type = "Vermin"
@@ -1460,6 +1594,9 @@ summary = "Large Vermin (Mindless); Hit Dice: 5d8+10 (32 hp); Speed: 20 ft., fly
 [[races]]
 id = "Monstrous Centipede (Tiny)"
 name = "Monstrous Centipede, Tiny"
+species_family = "Monstrous Centipede"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Centipede"]
 size = "T"
 speed_feet = 20
 creature_type = "Vermin"
@@ -1481,6 +1618,9 @@ summary = "Tiny Vermin (Mindless); Hit Dice: 1/4 d8 (1 hp); Speed: 20 ft., climb
 [[races]]
 id = "Monstrous Centipede (Small)"
 name = "Monstrous Centipede, Small"
+species_family = "Monstrous Centipede"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Centipede"]
 size = "S"
 speed_feet = 30
 creature_type = "Vermin"
@@ -1503,6 +1643,9 @@ summary = "Small Vermin (Mindless); Hit Dice: 1/2 d8 (2 hp); Speed: 30 ft., clim
 [[races]]
 id = "Monstrous Centipede (Medium)"
 name = "Monstrous Centipede, Medium"
+species_family = "Monstrous Centipede"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Centipede"]
 size = "M"
 speed_feet = 40
 creature_type = "Vermin"
@@ -1525,6 +1668,9 @@ summary = "Medium Vermin (Mindless); Hit Dice: 1d8 (4 hp); Speed: 40 ft., climb 
 [[races]]
 id = "Monstrous Centipede (Large)"
 name = "Monstrous Centipede, Large"
+species_family = "Monstrous Centipede"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Centipede"]
 size = "L"
 speed_feet = 40
 creature_type = "Vermin"
@@ -1547,6 +1693,9 @@ summary = "Large Vermin (Mindless); Hit Dice: 3d8 (13 hp); Speed: 40 ft., climb 
 [[races]]
 id = "Monstrous Centipede (Huge)"
 name = "Monstrous Centipede, Huge"
+species_family = "Monstrous Centipede"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Centipede"]
 size = "H"
 speed_feet = 40
 creature_type = "Vermin"
@@ -1568,6 +1717,9 @@ summary = "Huge Vermin (Mindless); Hit Dice: 6d8+6 (33 hp); Speed: 40 ft., climb
 [[races]]
 id = "Monstrous Centipede (Gargantuan)"
 name = "Monstrous Centipede, Gargantuan"
+species_family = "Monstrous Centipede"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Centipede"]
 size = "G"
 speed_feet = 40
 creature_type = "Vermin"
@@ -1589,6 +1741,9 @@ summary = "Gargantuan Vermin (Mindless); Hit Dice: 12d8+12 (66 hp); Speed: 40 ft
 [[races]]
 id = "Monstrous Centipede (Colossal)"
 name = "Monstrous Centipede, Colossal"
+species_family = "Monstrous Centipede"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Centipede"]
 size = "C"
 speed_feet = 40
 creature_type = "Vermin"
@@ -1610,6 +1765,9 @@ summary = "Colossal Vermin (Mindless); Hit Dice: 24d8+24 (132 hp); Speed: 40 ft.
 [[races]]
 id = "Monstrous Scorpion (Tiny)"
 name = "Monstrous Scorpion, Tiny"
+species_family = "Monstrous Scorpion"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Scorpion"]
 size = "T"
 speed_feet = 20
 creature_type = "Vermin"
@@ -1635,6 +1793,9 @@ summary = "Tiny Vermin (Mindless); Hit Dice: 1/2 d8+2 (4 hp); Speed: 20 ft.; AC:
 [[races]]
 id = "Monstrous Scorpion (Small)"
 name = "Monstrous Scorpion, Small"
+species_family = "Monstrous Scorpion"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Scorpion"]
 size = "S"
 speed_feet = 30
 creature_type = "Vermin"
@@ -1660,6 +1821,9 @@ summary = "Small Vermin (Mindless); Hit Dice: 1d8+2 (6 hp); Speed: 30 ft.; AC: 1
 [[races]]
 id = "Monstrous Scorpion (Medium)"
 name = "Monstrous Scorpion, Medium"
+species_family = "Monstrous Scorpion"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Scorpion"]
 size = "M"
 speed_feet = 40
 creature_type = "Vermin"
@@ -1684,6 +1848,9 @@ summary = "Medium Vermin (Mindless); Hit Dice: 2d8+4 (13 hp); Speed: 40 ft.; AC:
 [[races]]
 id = "Monstrous Scorpion (Large)"
 name = "Monstrous Scorpion, Large"
+species_family = "Monstrous Scorpion"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Scorpion"]
 size = "L"
 speed_feet = 50
 creature_type = "Vermin"
@@ -1708,6 +1875,9 @@ summary = "Large Vermin (Mindless); Hit Dice: 5d8+10 (32 hp); Speed: 50 ft.; AC:
 [[races]]
 id = "Monstrous Scorpion (Huge)"
 name = "Monstrous Scorpion, Huge"
+species_family = "Monstrous Scorpion"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Scorpion"]
 size = "H"
 speed_feet = 50
 creature_type = "Vermin"
@@ -1732,6 +1902,9 @@ summary = "Huge Vermin (Mindless); Hit Dice: 10d8+30 (75 hp); Speed: 50 ft.; AC:
 [[races]]
 id = "Monstrous Scorpion (Gargantuan)"
 name = "Monstrous Scorpion, Gargantuan"
+species_family = "Monstrous Scorpion"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Scorpion"]
 size = "G"
 speed_feet = 50
 creature_type = "Vermin"
@@ -1756,6 +1929,9 @@ summary = "Gargantuan Vermin (Mindless); Hit Dice: 20d8+60 (150 hp); Speed: 50 f
 [[races]]
 id = "Monstrous Scorpion (Colossal)"
 name = "Monstrous Scorpion, Colossal"
+species_family = "Monstrous Scorpion"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Scorpion"]
 size = "C"
 speed_feet = 50
 creature_type = "Vermin"
@@ -1780,6 +1956,9 @@ summary = "Colossal Vermin (Mindless); Hit Dice: 40d8+120 (300 hp); Speed: 50 ft
 [[races]]
 id = "Monstrous Spider (Tiny)"
 name = "Monstrous Spider, Tiny"
+species_family = "Monstrous Spider"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Spider"]
 size = "T"
 speed_feet = 20
 creature_type = "Vermin"
@@ -1803,6 +1982,9 @@ summary = "Tiny Vermin (Mindless); Hit Dice: 1/2 d8 (2 hp); Speed: 20 ft. (30 ft
 [[races]]
 id = "Monstrous Spider (Small)"
 name = "Monstrous Spider, Small"
+species_family = "Monstrous Spider"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Spider"]
 size = "S"
 speed_feet = 30
 creature_type = "Vermin"
@@ -1826,6 +2008,9 @@ summary = "Small Vermin (Mindless); Hit Dice: 1d8 (4 hp); Speed: 30 ft. (40 ft. 
 [[races]]
 id = "Monstrous Spider (Medium)"
 name = "Monstrous Spider, Medium"
+species_family = "Monstrous Spider"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Spider"]
 size = "M"
 speed_feet = 30
 creature_type = "Vermin"
@@ -1850,6 +2035,9 @@ summary = "Medium Vermin (Mindless); Hit Dice: 2d8+2 (11 hp); Speed: 30 ft. (40 
 [[races]]
 id = "Monstrous Spider (Large)"
 name = "Monstrous Spider, Large"
+species_family = "Monstrous Spider"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Spider"]
 size = "L"
 speed_feet = 30
 creature_type = "Vermin"
@@ -1873,6 +2061,9 @@ summary = "Large Vermin (Mindless); Hit Dice: 4d8+4 (22 hp); Speed: 30 ft. (40 f
 [[races]]
 id = "Monstrous Spider (Huge)"
 name = "Monstrous Spider, Huge"
+species_family = "Monstrous Spider"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Spider"]
 size = "H"
 speed_feet = 30
 creature_type = "Vermin"
@@ -1896,6 +2087,9 @@ summary = "Huge Vermin (Mindless); Hit Dice: 8d8+16 (52 hp); Speed: 30 ft. (40 f
 [[races]]
 id = "Monstrous Spider (Gargantuan)"
 name = "Monstrous Spider, Gargantuan"
+species_family = "Monstrous Spider"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Spider"]
 size = "G"
 speed_feet = 30
 creature_type = "Vermin"
@@ -1919,6 +2113,9 @@ summary = "Gargantuan Vermin (Mindless); Hit Dice: 16d8+32 (104 hp); Speed: 30 f
 [[races]]
 id = "Monstrous Spider (Colossal)"
 name = "Monstrous Spider, Colossal"
+species_family = "Monstrous Spider"
+branch_axis = "monster_age_tier"
+counts_as = ["Monstrous Spider"]
 size = "C"
 speed_feet = 30
 creature_type = "Vermin"

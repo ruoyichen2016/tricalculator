@@ -807,6 +807,17 @@ impl Engine {
         target: &str,
         fortitude_roll: u32,
     ) -> EngineResult<crate::class_play::PlayResult> {
+        let synced = ledger::prepare_martial_ledger(d)?;
+        let mut working = d.clone();
+        ledger::hydrate_daily_pool_from_ledger(
+            &mut working,
+            &synced,
+            ledger::STUNNING_FIST_POOL_ID,
+            ledger::STUNNING_FIST_MIRROR_KEY,
+            1,
+            "No Stunning Fist uses remain today",
+        )?;
+        let d = &working;
         require_action_available(d)?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
@@ -897,11 +908,12 @@ impl Engine {
             .seconds
             .checked_add(6)
             .ok_or_else(|| EngineError::overflow("Time overflow"))?;
-        crate::feature_resolution::finish(
+        let play = crate::feature_resolution::finish(
             state,
             true,
             vec!["Stunning Fist declared; one daily use spent even if the attack misses.".into()],
-        )
+        )?;
+        ledger::finalize_martial_play(self, d, synced, play)
     }
 
     pub(crate) fn resolve_stunning_fist(
@@ -1473,7 +1485,7 @@ impl Engine {
             ));
         }
         let remaining = ledger.monk_ki_strike_suppressions().len();
-        crate::feature_resolution::finish_with_ledger(
+        crate::feature_resolution::finish_ledger(
             state,
             ledger,
             true,
@@ -1507,7 +1519,7 @@ impl Engine {
         let mut probe = d.clone();
         probe.encounter_ledger = ledger.clone();
         self.reopen_class_immune_stench(&probe, &mut state)?;
-        crate::feature_resolution::finish_with_ledger(
+        crate::feature_resolution::finish_ledger(
             state,
             ledger,
             true,
@@ -1676,6 +1688,30 @@ impl Engine {
         d: &CharacterDraft,
         rounds: u32,
     ) -> EngineResult<crate::class_play::PlayResult> {
+        let synced = ledger::prepare_martial_ledger(d)?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        ledger::enforce_no_active_ledger_clock(
+            &synced,
+            &self_actor,
+            ledger::MONK_EMPTY_BODY_CLOCK_ID,
+            "End the current Empty Body use first",
+        )?;
+        ledger::enforce_no_active_ledger_clock(
+            &synced,
+            &self_actor,
+            ledger::NINJA_GHOST_CLOCK_ID,
+            "Resolve the Ninja ghost effect before Empty Body",
+        )?;
+        let mut working = d.clone();
+        ledger::hydrate_daily_pool_from_ledger(
+            &mut working,
+            &synced,
+            ledger::MONK_EMPTY_BODY_POOL_ID,
+            ledger::MONK_EMPTY_BODY_MIRROR_KEY,
+            rounds,
+            "Insufficient Empty Body rounds today",
+        )?;
+        let d = &working;
         crate::spellthief::require_supernatural_use(d, "self")?;
         crate::native_charge::require_ordinary_action(d)?;
         require_action_available(d)?;
@@ -1738,19 +1774,31 @@ impl Engine {
             reserved_rounds: rounds,
         });
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(
+        let play = crate::feature_resolution::finish(
             state,
             true,
             vec![format!(
                 "Empty Body entered with a standard supernatural action for up to {rounds} rounds; daily rounds reserved"
             )],
-        )
+        )?;
+        ledger::finalize_martial_play(self, d, synced, play)
     }
 
     pub fn end_empty_body(
         &self,
         d: &CharacterDraft,
     ) -> EngineResult<crate::class_play::PlayResult> {
+        let synced = ledger::prepare_martial_ledger(d)?;
+        let mut working = d.clone();
+        ledger::hydrate_daily_pool_from_ledger(
+            &mut working,
+            &synced,
+            ledger::MONK_EMPTY_BODY_POOL_ID,
+            ledger::MONK_EMPTY_BODY_MIRROR_KEY,
+            0,
+            "Insufficient Empty Body rounds today",
+        )?;
+        let d = &working;
         let voluntary = d
             .class_play
             .martial_stealth
@@ -1802,13 +1850,14 @@ impl Engine {
             *spent = spent.saturating_sub(refund);
         }
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(
+        let play = crate::feature_resolution::finish(
             state,
             true,
             vec![format!(
                 "Empty Body ended (voluntary standard action {voluntary}); {used} rounds spent, {refund} unused reserved rounds returned. Expired materialization does not spend an action."
             )],
-        )
+        )?;
+        ledger::finalize_martial_play(self, d, synced, play)
     }
 
     /// The GM confirms both the obstruction and nearest open space, including

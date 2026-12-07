@@ -378,28 +378,16 @@ impl Engine {
                 dc,
                 adjudication: adjudication.into(),
             });
-        crate::primitives::sla::finish_checked(
+        let mut next_ledger = d.encounter_ledger.clone();
+        sync_cursed_blow_to_ledger(&state, &mut next_ledger)?;
+        crate::primitives::sla::finish_ledger_checked(
             state,
+            next_ledger,
             true,
             vec![format!(
                 "Cursed Blow on {}: one level-{slot_level} {} slot spent as a free-action rider; Will {will_die}+{save} vs DC {dc}, saved {saved}. Literal printed penalty -{slot_level} on attacks, saves and skills on either save result, until second {expires}; only the highest Cursed Blow penalty applies. SR bypassed. Adjudication: {adjudication}",
                 opportunity.target, payment.class_id
             )],
         )
-    }
-
-    /// Completes *Cursed Blow* while keeping the active penalty mark synchronized onto `EncounterLedger`.
-    pub fn complete_cursed_blow_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        slot_level: u32,
-        will_die: u32,
-        adjudication: &str,
-    ) -> EngineResult<(PlayResult, EncounterLedger)> {
-        let play = self.complete_cursed_blow(d, slot_level, will_die, adjudication)?;
-        let mut next_ledger = ledger.clone();
-        sync_cursed_blow_to_ledger(&play.state, &mut next_ledger)?;
-        Ok((play, next_ledger))
     }
 }

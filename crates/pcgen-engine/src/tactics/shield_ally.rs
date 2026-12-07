@@ -55,6 +55,15 @@ impl Engine {
         mitigation: ShieldAllyMitigation,
         immediate_available: bool,
     ) -> EngineResult<PlayResult> {
+        let next_ledger = crate::knight_defense::ledger::prepare_tactics_ledger(d)?;
+        if crate::knight_defense::ledger::is_shield_ally_active(
+            &next_ledger,
+            &pcgen_core::mechanisms::ActorId::new("self"),
+        ) {
+            return Err(EngineError::rule_failure(
+                "Shield Ally guard window is already active in the encounter ledger; end it at the knight's next turn before reactivating",
+            ));
+        }
         eligible(d, ally)?;
         let now = d.class_play.scene.encounter.seconds;
         if !immediate_available || d.class_play.combat.tactics.shield_ally_next_immediate > now {
@@ -81,14 +90,17 @@ impl Engine {
             mitigation,
         });
         state.combat.tactics.shield_ally_next_immediate = 0;
-        crate::feature_resolution::finish(state,true,vec![format!("Shield Ally protects {ally} until actual own turn {ends_on_own_turn} begins. Native immediate action spent, including its swift-action cost/debt; elapsed seconds do not renew the action or end this tracked protection. DR ordering: {mitigation:?}.")])
+        let play = crate::feature_resolution::finish(state,true,vec![format!("Shield Ally protects {ally} until actual own turn {ends_on_own_turn} begins. Native immediate action spent, including its swift-action cost/debt; elapsed seconds do not renew the action or end this tracked protection. DR ordering: {mitigation:?}.")])?;
+        crate::knight_defense::ledger::finalize_shield_ally_ledger(self, d, next_ledger, ally, play)
     }
 
     /// Use this at the actual next turn when initiative does not match elapsed time.
     pub fn end_shield_ally_at_next_turn(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+        let next_ledger = crate::knight_defense::ledger::prepare_tactics_ledger(d)?;
         let mut state = d.class_play.clone();
         state.combat.tactics.shield_ally = None;
-        crate::feature_resolution::finish(state,true,vec!["Shield Ally ended at the knight's next turn. Already committed hit decisions remain attached to their original attack.".into()])
+        let play = crate::feature_resolution::finish(state,true,vec!["Shield Ally ended at the knight's next turn. Already committed hit decisions remain attached to their original attack.".into()])?;
+        crate::knight_defense::ledger::finalize_end_shield_ally_ledger(self, d, next_ledger, play)
     }
 
     pub fn commit_shield_ally(

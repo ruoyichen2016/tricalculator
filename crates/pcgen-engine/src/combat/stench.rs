@@ -340,6 +340,7 @@ impl Engine {
         id: &str,
         roll: Option<u32>,
     ) -> EngineResult<PlayResult> {
+        let next_ledger = super::ledger::check_stench_lockout_and_stage(d, id)?;
         // Movement, source termination and effect theft can invalidate a pending
         // exposure. Commit that cleanup without demanding an obsolete save.
         let mut current = d.clone();
@@ -357,13 +358,14 @@ impl Engine {
                 .exposures
                 .contains_key(id)
         {
-            return crate::feature_resolution::finish(
+            let play = crate::feature_resolution::finish(
                 current.class_play,
                 false,
                 vec![format!(
                     "{id}: pending stench exposure ended before resolution; no save or sickened condition is applied."
                 )],
-            );
+            )?;
+            return super::ledger::finalize_stench_exposure_ledger(next_ledger, id, play);
         }
         let d = &current;
         let e = d
@@ -411,14 +413,15 @@ impl Engine {
                 .ok_or_else(|| EngineError::missing_evidence("Unknown stench exposure"))?;
             exposure.saved = Some(true);
             exposure.class_poison_immune = true;
-            return crate::feature_resolution::finish(
+            let play = crate::feature_resolution::finish(
                 s,
                 true,
                 vec![format!(
                     "{}: Ghoul Touch stench exposure closed by current class poison immunity; no saving throw rolled.",
                     e.target
                 )],
-            );
+            )?;
+            return super::ledger::finalize_stench_exposure_ledger(next_ledger, id, play);
         }
         let roll = roll.ok_or_else(|| {
             EngineError::missing_evidence(
@@ -490,6 +493,7 @@ impl Engine {
                 },
             );
         }
-        crate::feature_resolution::finish(s, true, facts)
+        let play = crate::feature_resolution::finish(s, true, facts)?;
+        super::ledger::finalize_stench_exposure_ledger(next_ledger, id, play)
     }
 }

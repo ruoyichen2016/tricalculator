@@ -1,8 +1,9 @@
-//! Deterministic `SAVE_SCHEMA = 2 -> 3` save upcasting, minimal `ExtensionPin`
+//! Current-schema (`SAVE_SCHEMA = 3`) native save parsing, minimal `ExtensionPin`
 //! computation, and fail-closed missing-extension quarantine.
 //!
-//! All legacy save compatibility lives here in `pcgen-builder` so `pcgen-core`
-//! remains 100% pure domain types with zero legacy shims.
+//! Legacy save conversion and retired-field inheritance are strictly externalized
+//! to the `pcgen-save-migrate` crate so `pcgen-builder` remains 100% pure
+//! current-schema storage and validation logic.
 
 use crate::error::BuilderError;
 use crate::repository::{NativeSaveEnvelope, SAVE_SCHEMA};
@@ -16,9 +17,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-
-/// Oldest native save schema supported for deterministic automatic upcasting.
-pub const LEGACY_SAVE_SCHEMA: u32 = 2;
 
 /// Fatal-to-dependent-domains diagnostic emitted when a loaded character save
 /// references an external extension pack that is not currently mounted.
@@ -50,7 +48,7 @@ impl fmt::Display for Diagnostic {
     }
 }
 
-/// Non-fatal audit notice recorded during save load or migration.
+/// Non-fatal audit notice recorded during save load or external migration.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum AuditNotice {
@@ -97,7 +95,7 @@ impl DomainQuarantineStatus {
     }
 }
 
-/// Lossless load result pairing the upcasted [`NativeSaveEnvelope`] with any
+/// Lossless load result pairing the parsed [`NativeSaveEnvelope`] with any
 /// fail-closed quarantine diagnostics, non-fatal audit notices, and per-domain
 /// suppression states.
 #[derive(Debug, Clone, PartialEq)]
@@ -193,16 +191,27 @@ pub fn compute_minimal_extension_pins(
     pins
 }
 
-/// Deterministically upcast raw save JSON bytes from `SAVE_SCHEMA = 2` (or
-/// current `SAVE_SCHEMA = 3`) into an in-memory schema-3 [`NativeSaveEnvelope`].
+/// Synchronize `required_extensions` between the outer save envelope and the
+/// inner character draft when only one side carries pins.
+pub fn synchronize_envelope_extension_pins(envelope: &mut NativeSaveEnvelope) {
+    if envelope.required_extensions.is_empty() && !envelope.character.required_extensions.is_empty()
+    {
+        envelope.required_extensions = envelope.character.required_extensions.clone();
+    } else if envelope.character.required_extensions.is_empty()
+        && !envelope.required_extensions.is_empty()
+    {
+        envelope.character.required_extensions = envelope.required_extensions.clone();
+    }
+}
+
+/// Strictly parse a current-schema (`SAVE_SCHEMA`) native save JSON payload.
 ///
-/// Rejects schemas below `2` or above [`SAVE_SCHEMA`] with
-/// [`BuilderError::UnsupportedSchema`]. Never strips or mutates character choices,
-/// skills, ranks, or external symbols.
-pub fn upcast_envelope_bytes(
-    bytes: &[u8],
-) -> Result<(NativeSaveEnvelope, Option<u32>), BuilderError> {
-    let mut raw: Value = serde_json::from_slice(bytes)?;
+/// Rejects older schemas (`1 <= schema < SAVE_SCHEMA`) with
+/// [`BuilderError::LegacySchemaRequiresMigration`] so callers route legacy saves
+/// through the external `pcgen-save-migrate` crate, and rejects missing/zero or
+/// future schemas (`schema > SAVE_SCHEMA`) with [`BuilderError::UnsupportedSchema`].
+pub fn parse_current_envelope_bytes(bytes: &[u8]) -> Result<NativeSaveEnvelope, BuilderError> {
+    let raw: Value = serde_json::from_slice(bytes)?;
     let schema = raw
         .get("schema")
         .and_then(Value::as_u64)
@@ -212,22 +221,17 @@ pub fn upcast_envelope_bytes(
             max: SAVE_SCHEMA,
         })?;
 
-    if !(LEGACY_SAVE_SCHEMA..=SAVE_SCHEMA).contains(&schema) {
+    if schema == 0 || schema > SAVE_SCHEMA {
         return Err(BuilderError::UnsupportedSchema {
             found: schema,
             max: SAVE_SCHEMA,
         });
     }
-
-    let migrated_from = if schema == LEGACY_SAVE_SCHEMA {
-        upcast_v2_json_to_v3(&mut raw);
-        Some(LEGACY_SAVE_SCHEMA)
-    } else {
-        None
-    };
-
-    if let Some(character_json) = raw.get_mut("character") {
-        crate::class_play_upcast::upcast_legacy_class_play_into_ledger(character_json)?;
+    if schema < SAVE_SCHEMA {
+        return Err(BuilderError::LegacySchemaRequiresMigration {
+            found: schema,
+            expected: SAVE_SCHEMA,
+        });
     }
 
     let mut envelope: NativeSaveEnvelope = serde_json::from_value(raw)?;
@@ -236,29 +240,7 @@ pub fn upcast_envelope_bytes(
         .character
         .refresh_build_projection()
         .map_err(|e| BuilderError::DerivedUnavailable(e.to_string()))?;
-    Ok((envelope, migrated_from))
-}
-
-fn upcast_v2_json_to_v3(raw: &mut Value) {
-    if let Some(obj) = raw.as_object_mut() {
-        obj.insert(
-            "schema".to_string(),
-            Value::Number(serde_json::Number::from(SAVE_SCHEMA)),
-        );
-        obj.entry("required_extensions".to_string())
-            .or_insert_with(|| Value::Array(Vec::new()));
-    }
-}
-
-fn synchronize_envelope_extension_pins(envelope: &mut NativeSaveEnvelope) {
-    if envelope.required_extensions.is_empty() && !envelope.character.required_extensions.is_empty()
-    {
-        envelope.required_extensions = envelope.character.required_extensions.clone();
-    } else if envelope.character.required_extensions.is_empty()
-        && !envelope.required_extensions.is_empty()
-    {
-        envelope.character.required_extensions = envelope.required_extensions.clone();
-    }
+    Ok(envelope)
 }
 
 /// Evaluate fail-closed extension quarantine on an already-parsed envelope
@@ -465,27 +447,18 @@ fn subordinate_belongs_to_pack(
         .any(|nested| subordinate_belongs_to_pack(nested, pack_id))
 }
 
-/// Load, deterministically upcast (`SAVE_SCHEMA 2 -> 3`), and verify extension
-/// pins against `mounted` manifests in one lossless pass.
-pub fn load_and_verify_bytes(
+/// Parse a current-schema (`SAVE_SCHEMA`) save and verify extension pins against
+/// `mounted` manifests in one lossless pass.
+pub fn load_current_and_verify_bytes(
     bytes: &[u8],
     mounted: &[ExtensionPackManifest],
 ) -> Result<SaveLoadOutcome, BuilderError> {
-    let (envelope, migrated_from_schema) = upcast_envelope_bytes(bytes)?;
-    let (diagnostics, mut audit_notices, domain_status) =
+    let envelope = parse_current_envelope_bytes(bytes)?;
+    let (diagnostics, audit_notices, domain_status) =
         evaluate_extension_quarantine(&envelope, mounted);
-    if let Some(from) = migrated_from_schema {
-        audit_notices.insert(
-            0,
-            AuditNotice::UpcastedSchema {
-                from,
-                to: SAVE_SCHEMA,
-            },
-        );
-    }
     Ok(SaveLoadOutcome {
         envelope,
-        migrated_from_schema,
+        migrated_from_schema: None,
         diagnostics,
         audit_notices,
         domain_status,

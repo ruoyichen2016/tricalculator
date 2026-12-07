@@ -16,6 +16,7 @@ pub mod consumption_aura;
 pub mod consumption_mantle;
 pub mod coords;
 pub mod corruption_aura;
+pub mod creature_body;
 pub mod decisions;
 pub mod dragon_aura;
 pub mod druid;
@@ -88,6 +89,12 @@ pub mod vocab;
 
 pub use advancement::{AdvancementFrame, AdvancementLane, LaneId};
 pub use algorithms::{strongly_connected_components, topological_sort};
+pub use creature_body::{
+    build_race_slot_tree, compose_racial_patches, compose_racial_patches_strict,
+    resolve_creature_body, resolve_race_art_patches, AbilityRule, AcquiredTemplateStep,
+    AlternateRacialTrait, AppliedTemplateRecord, CreatureBody, HitDieTransform, MovementTransform,
+    RaceBranchAxis, RacialTraitSlot, SizeTransform, TemplateCostModel, TemplateTransform,
+};
 pub use domain::{
     AbilityCategoryDefinition, AbilityDefinition, AlignmentDefinition, AttackProgression,
     BonusFeatTrack, CastingType, ClassDefinition, ClassProgression, CompanionBonus,

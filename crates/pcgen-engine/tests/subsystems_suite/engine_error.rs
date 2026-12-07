@@ -1554,7 +1554,7 @@ fn encounter_ledger_is_authoritative_for_hexblade_duskblade_and_metamagic() {
         actions::ReactiveActions,
         advancement::AdvancementLane,
         class_play::SpellDefenses,
-        encounter_ledger::{EncounterLedger, LockoutKey, RelationalMarkKey},
+        encounter_ledger::{LockoutKey, RelationalMarkKey},
         mechanisms::{ActorId, PoolResetCadence},
     };
     use pcgen_engine::{
@@ -1617,17 +1617,20 @@ fn encounter_ledger_is_authoritative_for_hexblade_duskblade_and_metamagic() {
         blocked_through_turn: None,
         turn_ids: std::collections::BTreeSet::new(),
     });
-    let (play_a, ledger_a) = require_ok(
-        engine.use_hexblade_curse_with_ledger(&hex, &EncounterLedger::new(), "bandit_a", 2, true),
+    let play_a = require_ok(
+        engine.use_hexblade_curse(&hex, "bandit_a", 2, true),
         "Hexblade curse on bandit_a",
     );
     assert!(play_a.success);
+    assert!(play_a.ledger.is_some());
+    play_a.apply_to(&mut hex);
     assert!(is_sustained_clock_active(
-        &ledger_a,
+        &hex.encounter_ledger,
         &self_actor,
         "hexblade:curse:bandit_a"
     ));
-    assert!(ledger_a
+    assert!(hex
+        .encounter_ledger
         .relational_marks
         .contains_key(&RelationalMarkKey::new(
             self_actor.clone(),
@@ -1635,31 +1638,32 @@ fn encounter_ledger_is_authoritative_for_hexblade_duskblade_and_metamagic() {
             ActorId::new("bandit_a"),
         )));
 
-    hex.class_play = play_a.state;
     hex.class_play.scene.encounter.seconds += 6;
     if let Some(turn) = hex.class_play.combat.tactics.reactive_actions.as_mut() {
         turn.turn = 2;
     }
-    let (play_b, ledger_b) = require_ok(
-        engine.use_hexblade_curse_with_ledger(&hex, &ledger_a, "bandit_b", 15, true),
+    let play_b = require_ok(
+        engine.use_hexblade_curse(&hex, "bandit_b", 15, true),
         "Hexblade curse saved by bandit_b",
     );
     assert!(!play_b.success);
+    assert!(play_b.ledger.is_some());
+    play_b.apply_to(&mut hex);
     assert!(is_lockout_active(
-        &ledger_b,
+        &hex.encounter_ledger,
         &LockoutKey::per_target(
             self_actor.clone(),
             "hexblade_curse",
             ActorId::new("bandit_b"),
         ),
     ));
-    // Even if draft encounter_ledger lockouts are cleared, passed EncounterLedger Table 7 still blocks re-cursing bandit_b.
-    hex.encounter_ledger.cooldown_lockouts.clear();
+    // Clearing ClassPlay daily mirrors cannot bypass the authoritative Table 7 lockout.
+    hex.class_play.scene.resources.daily.clear();
     if let Some(turn) = hex.class_play.combat.tactics.reactive_actions.as_mut() {
         turn.turn = 3;
     }
     let blocked_by_ledger = require_err(
-        engine.use_hexblade_curse_with_ledger(&hex, &ledger_b, "bandit_b", 2, true),
+        engine.use_hexblade_curse(&hex, "bandit_b", 2, true),
         "Table 7 lockout must block re-cursing bandit_b",
     );
     assert!(matches!(blocked_by_ledger, EngineError::RuleFailure(_)));
@@ -1675,49 +1679,49 @@ fn encounter_ledger_is_authoritative_for_hexblade_duskblade_and_metamagic() {
             vec![AdvancementLane::primary("Duskblade", lvl, 8, 0)],
         ));
     }
-    let dusk_ledger = require_ok(
-        engine.begin_duskblade_arcane_channeling_with_ledger(
-            &dusk,
-            &EncounterLedger::new(),
-            "Shocking Grasp",
-            false,
-        ),
+    let dusk_play = require_ok(
+        engine.begin_duskblade_arcane_channeling(&dusk, "Shocking Grasp", false),
         "Duskblade 3 standard Arcane Channeling",
     );
-    assert!(is_arcane_channeling_active(&dusk_ledger, &self_actor));
+    assert!(dusk_play.ledger.is_some());
+    dusk_play.apply_to(&mut dusk);
+    assert!(is_arcane_channeling_active(
+        &dusk.encounter_ledger,
+        &self_actor
+    ));
     let full_err = require_err(
-        engine.begin_duskblade_arcane_channeling_with_ledger(
-            &dusk,
-            &dusk_ledger,
-            "Shocking Grasp",
-            true,
-        ),
+        engine.begin_duskblade_arcane_channeling(&dusk, "Shocking Grasp", true),
         "Duskblade 3 cannot full-attack channel",
     );
     assert!(matches!(full_err, EngineError::RuleFailure(_)));
 
     // 3. Metamagic Rod daily pool depletion and daily cadence reset in Table 2.
     let rod_pool = require_ok(metamagic_rod_pool_id("lesser_extend"), "rod pool id");
-    let (_, rod_l1) = require_ok(
-        engine.spend_metamagic_rod_with_ledger(&dusk, &EncounterLedger::new(), "lesser_extend", 2),
+    let rod_p1 = require_ok(
+        engine.spend_metamagic_rod(&dusk, "lesser_extend", 2),
         "first rod charge",
     );
-    let (_, mut rod_l2) = require_ok(
-        engine.spend_metamagic_rod_with_ledger(&dusk, &rod_l1, "lesser_extend", 2),
+    assert!(rod_p1.ledger.is_some());
+    rod_p1.apply_to(&mut dusk);
+    let rod_p2 = require_ok(
+        engine.spend_metamagic_rod(&dusk, "lesser_extend", 2),
         "second rod charge",
     );
+    assert!(rod_p2.ledger.is_some());
+    rod_p2.apply_to(&mut dusk);
     assert_eq!(
-        ledger_pool_counter(&rod_l2, &self_actor, &rod_pool, 2).remaining(),
+        ledger_pool_counter(&dusk.encounter_ledger, &self_actor, &rod_pool, 2).remaining(),
         0
     );
+    dusk.class_play.scene.resources.daily.clear();
     let rod_exhausted = require_err(
-        engine.spend_metamagic_rod_with_ledger(&dusk, &rod_l2, "lesser_extend", 2),
-        "exhausted rod must fail",
+        engine.spend_metamagic_rod(&dusk, "lesser_extend", 2),
+        "exhausted rod must fail even with cleared ClassPlay daily mirror",
     );
     assert!(matches!(rod_exhausted, EngineError::RuleFailure(_)));
-    rod_l2.reset_cadence(PoolResetCadence::Daily);
+    dusk.encounter_ledger.reset_cadence(PoolResetCadence::Daily);
     assert_eq!(
-        ledger_pool_counter(&rod_l2, &self_actor, &rod_pool, 2).remaining(),
+        ledger_pool_counter(&dusk.encounter_ledger, &self_actor, &rod_pool, 2).remaining(),
         2
     );
 }
@@ -1728,7 +1732,7 @@ fn encounter_ledger_is_authoritative_for_warlock_invocations_and_resilience() {
         actions::ReactiveActions,
         advancement::AdvancementLane,
         class_play::HitPoints,
-        encounter_ledger::{EncounterLedger, PoolKey},
+        encounter_ledger::PoolKey,
         mechanisms::{ActorId, PoolId},
         warlock::{InvocationAcquisition, SkillInvocationActivation},
     };
@@ -1774,9 +1778,8 @@ fn encounter_ledger_is_authoritative_for_warlock_invocations_and_resilience() {
         turn_ids: std::collections::BTreeSet::new(),
     });
     let inv_out = require_ok(
-        engine.activate_warlock_skill_invocation_with_ledger(
+        engine.activate_warlock_skill_invocation(
             &warlock,
-            &EncounterLedger::new(),
             &SkillInvocationActivation {
                 name: "Devil's Sight".into(),
                 blast_shape: None,
@@ -1795,15 +1798,20 @@ fn encounter_ledger_is_authoritative_for_warlock_invocations_and_resilience() {
                 injuries: Vec::new(),
             },
         ),
-        "activate Devil's Sight with ledger",
+        "activate Devil's Sight",
     );
-    assert!(engine.is_warlock_invocation_active_in_ledger(&inv_out.ledger, "Devil's Sight"));
+    assert!(inv_out.ledger.is_some());
+    inv_out.apply_to(&mut warlock);
+    assert!(
+        engine.is_warlock_invocation_active_in_ledger(&warlock.encounter_ledger, "Devil's Sight")
+    );
 
-    warlock.class_play = inv_out.play.state;
     let res_out = require_ok(
-        engine.activate_warlock_resilience_with_ledger(&warlock, &inv_out.ledger),
-        "activate Fiendish Resilience with ledger",
+        engine.activate_warlock_resilience(&warlock),
+        "activate Fiendish Resilience",
     );
+    assert!(res_out.ledger.is_some());
+    res_out.apply_to(&mut warlock);
     let mut mirror_cleared = warlock.clone();
     mirror_cleared
         .class_play
@@ -1812,27 +1820,25 @@ fn encounter_ledger_is_authoritative_for_warlock_invocations_and_resilience() {
         .daily
         .remove("warlock_fiendish_resilience");
     let second_res = require_err(
-        engine.activate_warlock_resilience_with_ledger(&mirror_cleared, &res_out.ledger),
+        engine.activate_warlock_resilience(&mirror_cleared),
         "EncounterLedger must reject second Fiendish Resilience use",
     );
     assert!(matches!(second_res, EngineError::RuleFailure(_)));
 
-    warlock.class_play = res_out.play.state;
     if let Some(turn) = warlock.class_play.combat.tactics.reactive_actions.as_mut() {
         turn.turn = 2;
     }
     let dismissed = require_ok(
-        engine.dismiss_warlock_skill_invocation_with_ledger(
-            &warlock,
-            &res_out.ledger,
-            "Devil's Sight",
-            true,
-        ),
-        "dismiss Devil's Sight with ledger",
+        engine.dismiss_warlock_skill_invocation(&warlock, "Devil's Sight", true),
+        "dismiss Devil's Sight",
     );
-    assert!(!engine.is_warlock_invocation_active_in_ledger(&dismissed.ledger, "Devil's Sight"));
-    assert!(dismissed
-        .ledger
+    assert!(dismissed.ledger.is_some());
+    dismissed.apply_to(&mut warlock);
+    assert!(
+        !engine.is_warlock_invocation_active_in_ledger(&warlock.encounter_ledger, "Devil's Sight")
+    );
+    assert!(warlock
+        .encounter_ledger
         .pools
         .get(&PoolKey::new(
             self_actor,
@@ -1908,22 +1914,26 @@ fn encounter_ledger_is_authoritative_for_spellthief_flows() {
     assert_eq!(storage.spent, 6);
     assert_eq!(storage.remaining(), 16);
 
+    thief.encounter_ledger = thief_ledger;
     let sight_out = require_ok(
-        engine.start_spellthief_arcane_sight_with_ledger(&thief, &thief_ledger, true, true, false),
-        "start Spellthief Arcane Sight with ledger",
+        engine.start_spellthief_arcane_sight(&thief, true, true, false),
+        "start Spellthief Arcane Sight",
     );
+    assert!(sight_out.ledger.is_some());
+    sight_out.apply_to(&mut thief);
     assert!(is_sustained_clock_active(
-        &sight_out.ledger,
+        &thief.encounter_ledger,
         &self_actor,
         ARCANE_SIGHT_CLOCK_ID
     ));
-    thief.class_play = sight_out.play.state;
     let ended_sight = require_ok(
-        engine.end_spellthief_arcane_sight_with_ledger(&thief, &sight_out.ledger, true),
-        "end Spellthief Arcane Sight with ledger",
+        engine.end_spellthief_arcane_sight(&thief, true),
+        "end Spellthief Arcane Sight",
     );
+    assert!(ended_sight.ledger.is_some());
+    ended_sight.apply_to(&mut thief);
     assert!(!is_sustained_clock_active(
-        &ended_sight.ledger,
+        &thief.encounter_ledger,
         &self_actor,
         ARCANE_SIGHT_CLOCK_ID
     ));
@@ -2010,10 +2020,10 @@ fn encounter_ledger_is_authoritative_for_item_casting_and_spell_defenses() {
         ledger_pool_counter(&item_ledger, &self_actor, &staff_pool, 10).remaining(),
         7
     );
+    wizard.encounter_ledger = item_ledger;
     let recharged = require_ok(
-        engine.recharge_staff_with_ledger(
+        engine.commit_staff_recharge(
             &wizard,
-            &item_ledger,
             &StaffRechargeRequest {
                 actor: self_actor.clone(),
                 staff_id: "staff_fire".into(),
@@ -2022,14 +2032,15 @@ fn encounter_ledger_is_authoritative_for_item_casting_and_spell_defenses() {
                 sacrificed_slot_pool: SlotPoolKind::General,
             },
         ),
-        "PF1 staff recharge with ledger",
+        "PF1 staff recharge",
     );
     assert_eq!(recharged.resolution.new_charges, 8);
     assert_eq!(recharged.pool_after.remaining(), 8);
+    assert!(recharged.play.ledger.is_some());
+    recharged.play.apply_to(&mut wizard);
     let repeat_err = require_err(
-        engine.recharge_staff_with_ledger(
+        engine.commit_staff_recharge(
             &wizard,
-            &recharged.ledger,
             &StaffRechargeRequest {
                 actor: self_actor.clone(),
                 staff_id: "staff_fire".into(),
@@ -2063,10 +2074,10 @@ fn encounter_ledger_is_authoritative_for_item_casting_and_spell_defenses() {
         &self_actor,
         SpellWardKind::Shield
     ));
-    let (dmg_report, after_dmg_ledger) = require_ok(
-        engine.resolve_spell_damage_pipeline_with_ledger(
+    wizard.encounter_ledger = def_ledger;
+    let dmg_out = require_ok(
+        engine.apply_spell_damage_pipeline(
             &wizard,
-            &def_ledger,
             &self_actor,
             &DamagePipelineRequest {
                 components: vec![RawDamageComponent {
@@ -2096,12 +2107,15 @@ fn encounter_ledger_is_authoritative_for_item_casting_and_spell_defenses() {
                 },
             },
         ),
-        "resolve spell damage pipeline with ledger",
+        "apply spell damage pipeline",
     );
-    assert_eq!(dmg_report.component_traces[0].absorbed_amount, 24);
-    assert_eq!(dmg_report.lethal_hp_applied, 0);
+    assert_eq!(dmg_out.report.component_traces[0].absorbed_amount, 24);
+    assert_eq!(dmg_out.report.lethal_hp_applied, 0);
+    assert!(dmg_out.play.ledger.is_some());
+    dmg_out.play.apply_to(&mut wizard);
     assert_eq!(
-        active_energy_absorption_pools(&after_dmg_ledger, &self_actor).get(&DamageKindTag::Fire),
+        active_energy_absorption_pools(&wizard.encounter_ledger, &self_actor)
+            .get(&DamageKindTag::Fire),
         Some(&16)
     );
 }
@@ -2391,7 +2405,7 @@ fn encounter_ledger_is_authoritative_for_divine_trackers() {
             ShapeAnatomy, ShapeKind, ShapeMovement, ShapeMovementMode, ShapePhysicalScores,
             ShapeSize, WildShapeForm,
         },
-        encounter_ledger::{EncounterLedger, PoolKey},
+        encounter_ledger::PoolKey,
         mechanisms::{ActorId, PoolId},
     };
     use pcgen_engine::{
@@ -2463,13 +2477,18 @@ fn encounter_ledger_is_authoritative_for_divine_trackers() {
         templated: false,
     };
     let shaped = require_ok(
-        engine.start_wild_shape_with_ledger(&druid, &EncounterLedger::new(), wolf.clone()),
-        "start Wild Shape with ledger",
+        engine.start_wild_shape(&druid, wolf.clone()),
+        "start Wild Shape",
     );
-    assert!(is_wild_shape_active_in_ledger(&shaped.ledger, &self_actor));
+    assert!(shaped.ledger.is_some());
+    shaped.apply_to(&mut druid);
+    assert!(is_wild_shape_active_in_ledger(
+        &druid.encounter_ledger,
+        &self_actor
+    ));
     assert_eq!(
         ledger_pool_counter(
-            &shaped.ledger,
+            &druid.encounter_ledger,
             &self_actor,
             &PoolId::new(WILD_SHAPE_POOL_ID),
             1,
@@ -2478,21 +2497,17 @@ fn encounter_ledger_is_authoritative_for_divine_trackers() {
         0
     );
     // Clearing ClassPlay daily mirror cannot bypass exhausted EncounterLedger Wild Shape pool.
-    let mut druid_after = druid.clone();
-    druid_after.class_play = shaped.play.state;
-    let reverted = require_ok(
-        engine.end_wild_shape_with_ledger(&druid_after, &shaped.ledger),
-        "end Wild Shape with ledger",
-    );
+    let reverted = require_ok(engine.end_wild_shape(&druid), "end Wild Shape");
+    assert!(reverted.ledger.is_some());
+    reverted.apply_to(&mut druid);
     assert!(!is_wild_shape_active_in_ledger(
-        &reverted.ledger,
+        &druid.encounter_ledger,
         &self_actor
     ));
     let mut tampered_druid = druid.clone();
-    tampered_druid.class_play = reverted.play.state;
     tampered_druid.class_play.scene.resources.daily.clear();
     let second_shape = require_err(
-        engine.start_wild_shape_with_ledger(&tampered_druid, &reverted.ledger, wolf),
+        engine.start_wild_shape(&tampered_druid, wolf),
         "EncounterLedger must reject second Wild Shape after 1/day pool exhausted",
     );
     assert!(matches!(second_shape, EngineError::RuleFailure(_)));
@@ -2529,19 +2544,22 @@ fn encounter_ledger_is_authoritative_for_divine_trackers() {
         .actor_evil
         .insert("fiend".into(), true);
     let smite = require_ok(
-        engine.declare_smite_evil_with_ledger(&paladin, &EncounterLedger::new(), "fiend"),
-        "declare Smite Evil with ledger",
+        engine.declare_smite_evil(&paladin, "fiend"),
+        "declare Smite Evil",
     );
+    assert!(smite.ledger.is_some());
+    smite.apply_to(&mut paladin);
     assert_eq!(
-        active_smite_evil_target(&smite.ledger, &self_actor),
+        active_smite_evil_target(&paladin.encounter_ledger, &self_actor),
         Some(ActorId::new("fiend"))
     );
-    assert!(smite.ledger.pools.contains_key(&PoolKey::new(
+    assert!(paladin.encounter_ledger.pools.contains_key(&PoolKey::new(
         self_actor.clone(),
         PoolId::new(PALADIN_SMITE_EVIL_POOL_ID),
     )));
+    paladin.class_play.scene.resources.daily.clear();
     let dup_smite = require_err(
-        engine.declare_smite_evil_with_ledger(&paladin, &smite.ledger, "fiend"),
+        engine.declare_smite_evil(&paladin, "fiend"),
         "active Table 4 Smite mark must block re-declaring even if ClassPlay mirror cleared",
     );
     assert!(matches!(dup_smite, EngineError::RuleFailure(_)));
@@ -2551,7 +2569,7 @@ fn encounter_ledger_is_authoritative_for_divine_trackers() {
 fn encounter_ledger_is_authoritative_for_spirit_trackers() {
     use pcgen_core::{
         advancement::AdvancementLane,
-        encounter_ledger::{EncounterLedger, RelationalMarkKey},
+        encounter_ledger::RelationalMarkKey,
         mechanisms::{ActorId, PoolId},
     };
     use pcgen_engine::{
@@ -2597,19 +2615,17 @@ fn encounter_ledger_is_authoritative_for_spirit_trackers() {
             base_attack_bonus: 6,
         },
     );
+    let mut blessing_draft = shaman.clone();
     let form = require_ok(
-        engine.activate_spirit_form_with_ledger(
-            &shaman,
-            &EncounterLedger::new(),
-            "Spirit Form",
-            false,
-        ),
-        "activate Spirit Form with ledger",
+        engine.activate_spirit_form(&shaman, "Spirit Form", false),
+        "activate Spirit Form",
     );
-    assert!(is_spirit_form_active(&form.ledger, &self_actor));
+    assert!(form.ledger.is_some());
+    form.apply_to(&mut shaman);
+    assert!(is_spirit_form_active(&shaman.encounter_ledger, &self_actor));
     assert_eq!(
         ledger_pool_counter(
-            &form.ledger,
+            &shaman.encounter_ledger,
             &self_actor,
             &PoolId::new(SPIRIT_FORM_POOL_ID),
             1,
@@ -2617,14 +2633,16 @@ fn encounter_ledger_is_authoritative_for_spirit_trackers() {
         .remaining(),
         0
     );
+    let mut cleared_shaman = shaman.clone();
+    cleared_shaman.class_play.spirit.spirit_forms.clear();
+    cleared_shaman.class_play.scene.resources.daily.clear();
     let dup_form = require_err(
-        engine.activate_spirit_form_with_ledger(&shaman, &form.ledger, "Spirit Form", false),
+        engine.activate_spirit_form(&cleared_shaman, "Spirit Form", false),
         "EncounterLedger must reject duplicate Spirit Form even if ClassPlay mirror cleared",
     );
     assert!(matches!(dup_form, EngineError::RuleFailure(_)));
 
-    let mut blessing_draft = shaman.clone();
-    blessing_draft.class_play = require_ok(
+    let began = require_ok(
         engine.begin_spirit_blessing(
             &blessing_draft,
             "Blessing of the Spirits",
@@ -2633,40 +2651,35 @@ fn encounter_ledger_is_authoritative_for_spirit_trackers() {
             false,
         ),
         "begin spirit blessing",
-    )
-    .state;
+    );
+    began.apply_to(&mut blessing_draft);
     blessing_draft.class_play.scene.encounter.seconds += 600;
     let blessed = require_ok(
-        engine.complete_spirit_blessing_with_ledger(
-            &blessing_draft,
-            &EncounterLedger::new(),
-            true,
-            "Blessing of the Spirits",
-        ),
-        "complete Spirit Blessing with ledger",
+        engine.complete_spirit_blessing(&blessing_draft, true, "Blessing of the Spirits"),
+        "complete Spirit Blessing",
     );
-    assert!(is_spirit_blessing_active(&blessed.ledger, &self_actor));
-    assert!(blessed
-        .ledger
+    assert!(blessed.ledger.is_some());
+    blessed.apply_to(&mut blessing_draft);
+    assert!(is_spirit_blessing_active(
+        &blessing_draft.encounter_ledger,
+        &self_actor
+    ));
+    assert!(blessing_draft
+        .encounter_ledger
         .relational_marks
         .contains_key(&RelationalMarkKey::new(
             self_actor.clone(),
             SPIRIT_BLESSING_WARD_MARK_KIND,
             self_actor.clone(),
         )));
-    blessing_draft.class_play = blessed.play.state;
     let suppressed = require_ok(
-        engine.manage_spirit_blessing_with_ledger(
-            &blessing_draft,
-            &blessed.ledger,
-            "suppress",
-            "Antimagic Field",
-            true,
-        ),
-        "suppress Spirit Blessing with ledger",
+        engine.manage_spirit_blessing(&blessing_draft, "suppress", "Antimagic Field", true),
+        "suppress Spirit Blessing",
     );
+    assert!(suppressed.ledger.is_some());
+    suppressed.apply_to(&mut blessing_draft);
     assert!(is_spirit_blessing_suppressed(
-        &suppressed.ledger,
+        &blessing_draft.encounter_ledger,
         &self_actor
     ));
 }
@@ -2675,7 +2688,6 @@ fn encounter_ledger_is_authoritative_for_spirit_trackers() {
 fn encounter_ledger_is_authoritative_for_combat_and_martial_trackers() {
     use pcgen_core::{
         advancement::AdvancementLane,
-        encounter_ledger::EncounterLedger,
         mechanisms::{ActorId, ConditionId},
         tactics::NinjaGhostMode,
     };
@@ -2707,9 +2719,8 @@ fn encounter_ledger_is_authoritative_for_combat_and_martial_trackers() {
         .actors
         .insert("self".into(), self_c.clone());
     let applied = require_ok(
-        engine.apply_combat_condition_with_ledger(
+        engine.apply_combat_condition(
             &combat_draft,
-            &EncounterLedger::new(),
             CombatConditionRequest {
                 target: "self",
                 instance_key: "conf_spell",
@@ -2718,27 +2729,42 @@ fn encounter_ledger_is_authoritative_for_combat_and_martial_trackers() {
                 duration_rounds: Some(5),
             },
         ),
-        "apply confused condition with ledger",
+        "apply confused condition",
     );
-    assert!(is_confusion_active_in_ledger(&applied.ledger, &self_actor));
+    assert!(applied.ledger.is_some());
+    applied.apply_to(&mut combat_draft);
+    assert!(is_confusion_active_in_ledger(
+        &combat_draft.encounter_ledger,
+        &self_actor
+    ));
     assert!(is_sustained_clock_active(
-        &applied.ledger,
+        &combat_draft.encounter_ledger,
         &self_actor,
         &format!("{COMBAT_CONDITION_CLOCK_PREFIX}conf_spell"),
     ));
-    let mut masked = require_ok(
-        engine.apply_condition_suppression_with_ledger(
+    let masked = require_ok(
+        engine.suppress_combat_conditions(
             &combat_draft,
-            &applied.ledger,
             "self",
             ConditionSuppressionPreset::UnbreakableHeart,
             Some(2),
         ),
         "apply Unbreakable Heart suppression mask",
     );
-    assert!(!is_confusion_active_in_ledger(&masked, &self_actor));
-    require_ok(masked.advance_rounds(2), "advance suppression expiry");
-    assert!(is_confusion_active_in_ledger(&masked, &self_actor));
+    assert!(masked.ledger.is_some());
+    masked.apply_to(&mut combat_draft);
+    assert!(!is_confusion_active_in_ledger(
+        &combat_draft.encounter_ledger,
+        &self_actor
+    ));
+    require_ok(
+        combat_draft.encounter_ledger.advance_rounds(2),
+        "advance suppression expiry",
+    );
+    assert!(is_confusion_active_in_ledger(
+        &combat_draft.encounter_ledger,
+        &self_actor
+    ));
 
     // 2. Martial / Stealth: Monk Stunning Fist pool & Ninja Ghost Step pool/clock authority.
     let mut monk = CharacterDraft {
@@ -2761,16 +2787,19 @@ fn encounter_ledger_is_authoritative_for_combat_and_martial_trackers() {
         .actors
         .insert("bandit".into(), living_scene_actor(1, 0));
     let stun = require_ok(
-        engine.declare_stunning_fist_with_ledger(&monk, &EncounterLedger::new(), "bandit", 10),
-        "declare Stunning Fist with ledger",
+        engine.declare_stunning_fist(&monk, "bandit", 10),
+        "declare Stunning Fist",
     );
+    assert!(stun.ledger.is_some());
+    stun.apply_to(&mut monk);
     assert_eq!(
-        martial_pool_counter(&stun.ledger, STUNNING_FIST_POOL_ID, 1).remaining(),
+        martial_pool_counter(&monk.encounter_ledger, STUNNING_FIST_POOL_ID, 1).remaining(),
         0
     );
-    // Even with ClassPlay daily counter untouched/cleared, EncounterLedger blocks 2nd 1/day Stunning Fist.
+    // Even with ClassPlay daily counter cleared, EncounterLedger blocks 2nd 1/day Stunning Fist.
+    monk.class_play.scene.resources.daily.clear();
     let second_stun = require_err(
-        engine.declare_stunning_fist_with_ledger(&monk, &stun.ledger, "bandit", 10),
+        engine.declare_stunning_fist(&monk, "bandit", 10),
         "EncounterLedger must reject second 1/day Stunning Fist",
     );
     assert!(matches!(second_stun, EngineError::RuleFailure(_)));
@@ -2793,38 +2822,30 @@ fn encounter_ledger_is_authoritative_for_combat_and_martial_trackers() {
         .actors
         .insert("self".into(), self_c.clone());
     let ghost = require_ok(
-        engine.activate_ninja_ghost_with_ledger(
-            &ninja,
-            &EncounterLedger::new(),
-            NinjaGhostMode::InvisibleStep,
-            true,
-            true,
-        ),
-        "activate Ninja Ghost Step with ledger",
+        engine.activate_ninja_ghost(&ninja, NinjaGhostMode::InvisibleStep, true, true),
+        "activate Ninja Ghost Step",
     );
+    assert!(ghost.ledger.is_some());
+    ghost.apply_to(&mut ninja);
     assert_eq!(
-        martial_pool_counter(&ghost.ledger, NINJA_KI_POOL_ID, 0).spent,
+        martial_pool_counter(&ninja.encounter_ledger, NINJA_KI_POOL_ID, 0).spent,
         1
     );
     assert!(is_sustained_clock_active(
-        &ghost.ledger,
+        &ninja.encounter_ledger,
         &self_actor,
         NINJA_GHOST_CLOCK_ID,
     ));
-    assert!(ghost
-        .ledger
+    assert!(ninja
+        .encounter_ledger
         .has_effective_condition(&self_actor, &ConditionId::new("invisible")));
 }
 
 #[test]
 fn encounter_ledger_is_authoritative_for_tactics_trackers() {
     use pcgen_core::{
-        actions::ReactiveActions,
-        advancement::AdvancementLane,
-        combat::AttackWardKind,
-        encounter_ledger::{EncounterLedger, RelationalMarkKey},
-        mechanisms::ActorId,
-        tactics::ShieldAllyMitigation,
+        actions::ReactiveActions, advancement::AdvancementLane, combat::AttackWardKind,
+        encounter_ledger::RelationalMarkKey, mechanisms::ActorId, tactics::ShieldAllyMitigation,
     };
     use pcgen_engine::{
         attack_wards::ExternalAttackWardRequest,
@@ -2871,31 +2892,28 @@ fn encounter_ledger_is_authoritative_for_tactics_trackers() {
         turn_ids: std::collections::BTreeSet::new(),
     });
     let sb = require_ok(
-        engine.designate_shield_block_with_ledger(&knight, &EncounterLedger::new(), "ogre", true),
-        "designate Shield Block with ledger",
+        engine.designate_shield_block(&knight, "ogre", true),
+        "designate Shield Block",
     );
-    assert!(sb
-        .ledger
+    assert!(sb.ledger.is_some());
+    sb.apply_to(&mut knight);
+    assert!(knight
+        .encounter_ledger
         .relational_marks
         .contains_key(&RelationalMarkKey::new(
             self_actor.clone(),
             SHIELD_BLOCK_MARK_KIND,
             ActorId::new("ogre"),
         )));
-    knight.class_play = sb.play.state;
     let sa = require_ok(
-        engine.activate_shield_ally_with_ledger(
-            &knight,
-            &sb.ledger,
-            "ally",
-            ShieldAllyMitigation::AfterAllyDr,
-            true,
-        ),
-        "activate Shield Ally with ledger",
+        engine.activate_shield_ally(&knight, "ally", ShieldAllyMitigation::AfterAllyDr, true),
+        "activate Shield Ally",
     );
-    assert!(is_shield_ally_active(&sa.ledger, &self_actor));
-    assert!(sa
-        .ledger
+    assert!(sa.ledger.is_some());
+    sa.apply_to(&mut knight);
+    assert!(is_shield_ally_active(&knight.encounter_ledger, &self_actor));
+    assert!(knight
+        .encounter_ledger
         .relational_marks
         .contains_key(&RelationalMarkKey::new(
             self_actor.clone(),
@@ -2903,10 +2921,11 @@ fn encounter_ledger_is_authoritative_for_tactics_trackers() {
             ActorId::new("ally"),
         )));
     // Clearing ClassPlay Shield Ally mirror cannot bypass active Table 3 clock.
+    let mut cleared_knight = knight.clone();
+    cleared_knight.class_play.combat.tactics.shield_ally = None;
     let dup_sa = require_err(
-        engine.activate_shield_ally_with_ledger(
-            &knight,
-            &sa.ledger,
+        engine.activate_shield_ally(
+            &cleared_knight,
             "ally",
             ShieldAllyMitigation::AfterAllyDr,
             true,
@@ -2916,9 +2935,8 @@ fn encounter_ledger_is_authoritative_for_tactics_trackers() {
     assert!(matches!(dup_sa, EngineError::RuleFailure(_)));
 
     let ward = require_ok(
-        engine.record_external_attack_ward_with_ledger(
+        engine.record_external_attack_ward(
             &knight,
-            &sa.ledger,
             ExternalAttackWardRequest {
                 id: "ward_entropic",
                 target: "ally",
@@ -2928,11 +2946,53 @@ fn encounter_ledger_is_authoritative_for_tactics_trackers() {
                 actual_effect: true,
             },
         ),
-        "record external attack ward with ledger",
+        "record external attack ward",
     );
+    assert!(ward.ledger.is_some());
+    ward.apply_to(&mut knight);
     assert!(is_external_attack_ward_active(
-        &ward.ledger,
+        &knight.encounter_ledger,
         &ActorId::new("ally"),
         "ward_entropic",
     ));
+}
+
+#[test]
+fn pcgen_engine_sources_have_zero_with_ledger_dual_track_declarations() {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let src_dir = manifest.join("src");
+    let mut files = Vec::new();
+    collect_rs_files(&src_dir, &mut files);
+    assert!(
+        !files.is_empty(),
+        "expected Rust sources under {}",
+        src_dir.display()
+    );
+
+    let mut offenders = Vec::new();
+    for path in files {
+        let raw = require_ok(
+            std::fs::read_to_string(&path),
+            &format!("read {}", path.display()),
+        );
+        let cleaned = strip_comments_and_strings(&raw);
+        for (idx, line) in cleaned.lines().enumerate() {
+            if let Some(after_fn) = line.split("fn ").nth(1) {
+                let fn_name: String = after_fn
+                    .trim_start()
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if fn_name.contains("_with_ledger") {
+                    offenders.push(format!("{}:{}: fn {fn_name}", path.display(), idx + 1));
+                }
+            }
+        }
+    }
+
+    assert!(
+        offenders.is_empty(),
+        "Found dual-track *_with_ledger function declarations in crates/pcgen-engine/src:\n{}",
+        offenders.join("\n")
+    );
 }

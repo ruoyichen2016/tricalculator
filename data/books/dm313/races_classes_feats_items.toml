@@ -23,6 +23,7 @@ format = "gladius.module"
 [[races]]
 id = "Mortif"
 name = "Mortif (Deathtouched)"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -45,6 +46,9 @@ page = 66
 [[races]]
 id = "Ghost Elf"
 name = "Elf, Ghost"
+species_family = "Elf"
+branch_axis = "subrace"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"

@@ -10,6 +10,9 @@ kind = "inherited"
 playability = "playable"
 level_adjustment = 2
 stat_minimums = { INT = 3 }
+requires_living = true
+ability_rules = { INT = { floor = 3 } }
+cr_formula_hint = "HD<=3:+0, HD<=7:+1, HD>=8:+2"
 subtypes = ["Extraplanar"]
 vision = ["Darkvision (60 ft.)"]
 damage_reduction = [
@@ -37,6 +40,9 @@ kind = "inherited"
 playability = "playable"
 level_adjustment = 2
 stat_minimums = { INT = 3 }
+requires_living = true
+ability_rules = { INT = { floor = 3 } }
+cr_formula_hint = "HD<=3:+0, HD<=7:+1, HD>=8:+2"
 subtypes = ["Extraplanar"]
 vision = ["Darkvision (60 ft.)"]
 damage_reduction = [
@@ -65,6 +71,14 @@ cr_adjustment = 2
 ability_adjustments = { CHA = 4 }
 hit_die_override = "d12"
 type_override = "Undead"
+type_rewrite = "Undead"
+requires_living = true
+ability_rules = { CON = "nonability", CHA = { delta = 4 } }
+hit_die_transform = { override_all = 12 }
+movement_transforms = [
+  { add_mode = { mode = "fly", feet = 30 } },
+]
+cr_formula_hint = "+2"
 subtypes = ["Incorporeal"]
 vision = ["Darkvision (60 ft.)"]
 type_tags = ["Template", "Acquired"]
@@ -94,6 +108,13 @@ level_adjustment = 4
 ability_adjustments = { STR = 4, DEX = 2, CON = 4, INT = 2, WIS = 4, CHA = 4 }
 stat_minimums = { INT = 4 }
 type_override = "Outsider"
+type_rewrite = "Outsider"
+requires_living = true
+ability_rules = { STR = { delta = 4 }, DEX = { delta = 2 }, CON = { delta = 4 }, INT = { delta = 2 }, WIS = { delta = 4 }, CHA = { delta = 4 } }
+movement_transforms = [
+  { scale_from_land = { mode = "fly", numerator = 2, denominator = 1, maneuverability = "good" } },
+]
+cr_formula_hint = "HD<=5:+1, HD<=10:+2, HD>=11:+3"
 subtypes = ["Native"]
 vision = ["Darkvision (60 ft.)"]
 damage_reduction = [
@@ -126,6 +147,11 @@ level_adjustment = 3
 cr_adjustment = 2
 ability_adjustments = { STR = 8, CON = 2, INT = 2, CHA = 2 }
 type_override = "Dragon"
+type_rewrite = "Dragon"
+requires_living = true
+ability_rules = { STR = { delta = 8 }, CON = { delta = 2 }, INT = { delta = 2 }, CHA = { delta = 2 } }
+hit_die_transform = { step_racial_only = 1 }
+cr_formula_hint = "+2 (min CR 3)"
 vision = ["Darkvision (60 ft.)", "Low-Light"]
 natural_attacks = [
   { name = "Claw", count = 2, damage = "1d4", types = ["Weapon", "Natural", "Melee", "Piercing", "Slashing"] },
@@ -151,6 +177,11 @@ level_adjustment = 3
 cr_adjustment = 2
 ability_adjustments = { STR = 8, CON = 2, INT = 2, CHA = 2 }
 type_override = "Dragon"
+type_rewrite = "Dragon"
+requires_living = true
+ability_rules = { STR = { delta = 8 }, CON = { delta = 2 }, INT = { delta = 2 }, CHA = { delta = 2 } }
+hit_die_transform = { step_racial_only = 1 }
+cr_formula_hint = "+2 (min CR 3)"
 vision = ["Darkvision (60 ft.)", "Low-Light"]
 natural_attacks = [
   { name = "Claw", count = 2, damage = "1d4", types = ["Weapon", "Natural", "Melee", "Piercing", "Slashing"] },
@@ -176,6 +207,11 @@ level_adjustment = 3
 cr_adjustment = 2
 ability_adjustments = { STR = 8, CON = 2, INT = 2, CHA = 2 }
 type_override = "Dragon"
+type_rewrite = "Dragon"
+requires_living = true
+ability_rules = { STR = { delta = 8 }, CON = { delta = 2 }, INT = { delta = 2 }, CHA = { delta = 2 } }
+hit_die_transform = { step_racial_only = 1 }
+cr_formula_hint = "+2 (min CR 3)"
 vision = ["Darkvision (60 ft.)", "Low-Light"]
 natural_attacks = [
   { name = "Claw", count = 2, damage = "1d4", types = ["Weapon", "Natural", "Melee", "Piercing", "Slashing"] },
@@ -201,6 +237,11 @@ level_adjustment = 3
 cr_adjustment = 2
 ability_adjustments = { STR = 8, CON = 2, INT = 2, CHA = 2 }
 type_override = "Dragon"
+type_rewrite = "Dragon"
+requires_living = true
+ability_rules = { STR = { delta = 8 }, CON = { delta = 2 }, INT = { delta = 2 }, CHA = { delta = 2 } }
+hit_die_transform = { step_racial_only = 1 }
+cr_formula_hint = "+2 (min CR 3)"
 vision = ["Darkvision (60 ft.)", "Low-Light"]
 natural_attacks = [
   { name = "Claw", count = 2, damage = "1d4", types = ["Weapon", "Natural", "Melee", "Piercing", "Slashing"] },
@@ -226,6 +267,11 @@ level_adjustment = 3
 cr_adjustment = 2
 ability_adjustments = { STR = 8, CON = 2, INT = 2, CHA = 2 }
 type_override = "Dragon"
+type_rewrite = "Dragon"
+requires_living = true
+ability_rules = { STR = { delta = 8 }, CON = { delta = 2 }, INT = { delta = 2 }, CHA = { delta = 2 } }
+hit_die_transform = { step_racial_only = 1 }
+cr_formula_hint = "+2 (min CR 3)"
 vision = ["Darkvision (60 ft.)", "Low-Light"]
 natural_attacks = [
   { name = "Claw", count = 2, damage = "1d4", types = ["Weapon", "Natural", "Melee", "Piercing", "Slashing"] },
@@ -251,6 +297,11 @@ level_adjustment = 3
 cr_adjustment = 2
 ability_adjustments = { STR = 8, CON = 2, INT = 2, CHA = 2 }
 type_override = "Dragon"
+type_rewrite = "Dragon"
+requires_living = true
+ability_rules = { STR = { delta = 8 }, CON = { delta = 2 }, INT = { delta = 2 }, CHA = { delta = 2 } }
+hit_die_transform = { step_racial_only = 1 }
+cr_formula_hint = "+2 (min CR 3)"
 vision = ["Darkvision (60 ft.)", "Low-Light"]
 natural_attacks = [
   { name = "Claw", count = 2, damage = "1d4", types = ["Weapon", "Natural", "Melee", "Piercing", "Slashing"] },
@@ -276,6 +327,11 @@ level_adjustment = 3
 cr_adjustment = 2
 ability_adjustments = { STR = 8, CON = 2, INT = 2, CHA = 2 }
 type_override = "Dragon"
+type_rewrite = "Dragon"
+requires_living = true
+ability_rules = { STR = { delta = 8 }, CON = { delta = 2 }, INT = { delta = 2 }, CHA = { delta = 2 } }
+hit_die_transform = { step_racial_only = 1 }
+cr_formula_hint = "+2 (min CR 3)"
 vision = ["Darkvision (60 ft.)", "Low-Light"]
 natural_attacks = [
   { name = "Claw", count = 2, damage = "1d4", types = ["Weapon", "Natural", "Melee", "Piercing", "Slashing"] },
@@ -301,6 +357,11 @@ level_adjustment = 3
 cr_adjustment = 2
 ability_adjustments = { STR = 8, CON = 2, INT = 2, CHA = 2 }
 type_override = "Dragon"
+type_rewrite = "Dragon"
+requires_living = true
+ability_rules = { STR = { delta = 8 }, CON = { delta = 2 }, INT = { delta = 2 }, CHA = { delta = 2 } }
+hit_die_transform = { step_racial_only = 1 }
+cr_formula_hint = "+2 (min CR 3)"
 vision = ["Darkvision (60 ft.)", "Low-Light"]
 natural_attacks = [
   { name = "Claw", count = 2, damage = "1d4", types = ["Weapon", "Natural", "Melee", "Piercing", "Slashing"] },
@@ -326,6 +387,11 @@ level_adjustment = 3
 cr_adjustment = 2
 ability_adjustments = { STR = 8, CON = 2, INT = 2, CHA = 2 }
 type_override = "Dragon"
+type_rewrite = "Dragon"
+requires_living = true
+ability_rules = { STR = { delta = 8 }, CON = { delta = 2 }, INT = { delta = 2 }, CHA = { delta = 2 } }
+hit_die_transform = { step_racial_only = 1 }
+cr_formula_hint = "+2 (min CR 3)"
 vision = ["Darkvision (60 ft.)", "Low-Light"]
 natural_attacks = [
   { name = "Claw", count = 2, damage = "1d4", types = ["Weapon", "Natural", "Melee", "Piercing", "Slashing"] },
@@ -351,6 +417,11 @@ level_adjustment = 3
 cr_adjustment = 2
 ability_adjustments = { STR = 8, CON = 2, INT = 2, CHA = 2 }
 type_override = "Dragon"
+type_rewrite = "Dragon"
+requires_living = true
+ability_rules = { STR = { delta = 8 }, CON = { delta = 2 }, INT = { delta = 2 }, CHA = { delta = 2 } }
+hit_die_transform = { step_racial_only = 1 }
+cr_formula_hint = "+2 (min CR 3)"
 vision = ["Darkvision (60 ft.)", "Low-Light"]
 natural_attacks = [
   { name = "Claw", count = 2, damage = "1d4", types = ["Weapon", "Natural", "Melee", "Piercing", "Slashing"] },
@@ -376,6 +447,13 @@ level_adjustment = 4
 ability_adjustments = { STR = 4, DEX = 4, CON = 2, INT = 4, CHA = 2 }
 stat_minimums = { INT = 4 }
 type_override = "Outsider"
+type_rewrite = "Outsider"
+requires_living = true
+ability_rules = { STR = { delta = 4 }, DEX = { delta = 4 }, CON = { delta = 2 }, INT = { delta = 4 }, CHA = { delta = 2 } }
+movement_transforms = [
+  { scale_from_land = { mode = "fly", numerator = 1, denominator = 1, maneuverability = "average" } },
+]
+cr_formula_hint = "HD<=4:+1, HD<=10:+2, HD>=11:+3"
 subtypes = ["Native"]
 vision = ["Darkvision (60 ft.)"]
 damage_reduction = [
@@ -412,6 +490,11 @@ cr_adjustment = 2
 ability_adjustments = { INT = 2, WIS = 2, CHA = 2 }
 hit_die_override = "d12"
 type_override = "Undead"
+type_rewrite = "Undead"
+requires_living = true
+ability_rules = { CON = "nonability", INT = { delta = 2 }, WIS = { delta = 2 }, CHA = { delta = 2 } }
+hit_die_transform = { override_all = 12 }
+cr_formula_hint = "+2"
 vision = ["Darkvision (60 ft.)"]
 damage_reduction = ["15/bludgeoning and magic"]
 type_tags = ["Template", "Acquired"]
@@ -481,6 +564,8 @@ kind = "inherited"
 playability = "playable"
 cr_adjustment = 4
 racial_hd = 6
+requires_living = true
+hit_die_transform = { add_racial_hd = { count = 6, die = 8 } }
 ability_adjustments = { STR = 16, DEX = 2, CON = 8 }
 natural_attacks = [
   { name = "Claw", count = 2, damage = "1d8", types = ["Weapon", "Natural", "Melee", "Piercing", "Slashing"] },
@@ -503,6 +588,8 @@ kind = "inherited"
 playability = "playable"
 cr_adjustment = 3
 racial_hd = 3
+requires_living = true
+hit_die_transform = { add_racial_hd = { count = 3, die = 8 } }
 ability_adjustments = { STR = 4, CON = 6 }
 natural_attacks = [
   { name = "Gore", count = 1, damage = "1d8", types = ["Weapon", "Natural", "Melee", "Piercing"] },
@@ -524,6 +611,8 @@ kind = "inherited"
 playability = "playable"
 cr_adjustment = 2
 racial_hd = 1
+requires_living = true
+hit_die_transform = { add_racial_hd = { count = 1, die = 8 } }
 ability_adjustments = { DEX = 6, CON = 2 }
 natural_attacks = [
   { name = "Bite", count = 1, damage = "1d4", types = ["Weapon", "Natural", "Melee", "Bludgeoning", "Piercing", "Slashing"], special_property = "Disease (Filth Fever)" },
@@ -546,6 +635,8 @@ kind = "inherited"
 playability = "playable"
 cr_adjustment = 4
 racial_hd = 6
+requires_living = true
+hit_die_transform = { add_racial_hd = { count = 6, die = 8 } }
 ability_adjustments = { STR = 12, DEX = 4, CON = 6 }
 natural_attacks = [
   { name = "Claw", count = 2, damage = "1d8", types = ["Weapon", "Natural", "Melee", "Piercing", "Slashing"] },
@@ -573,6 +664,8 @@ kind = "inherited"
 playability = "playable"
 cr_adjustment = 2
 racial_hd = 2
+requires_living = true
+hit_die_transform = { add_racial_hd = { count = 2, die = 8 } }
 ability_adjustments = { STR = 2, DEX = 4, CON = 4 }
 natural_attacks = [
   { name = "Bite", count = 1, damage = "1d6", types = ["Weapon", "Natural", "Melee", "Bludgeoning", "Piercing", "Slashing"], special_property = "Trip" },
@@ -595,6 +688,8 @@ kind = "inherited"
 playability = "playable"
 cr_adjustment = 4
 racial_hd = 7
+requires_living = true
+hit_die_transform = { add_racial_hd = { count = 7, die = 8 } }
 ability_adjustments = { STR = 16, CON = 6 }
 natural_attacks = [
   { name = "Gore", count = 1, damage = "1d8", types = ["Weapon", "Natural", "Melee", "Piercing"] },
@@ -616,6 +711,8 @@ kind = "inherited"
 playability = "playable"
 cr_adjustment = 4
 racial_hd = 6
+requires_living = true
+hit_die_transform = { add_racial_hd = { count = 6, die = 8 } }
 ability_adjustments = { STR = 14, DEX = 4, CON = 6 }
 natural_attacks = [
   { name = "Bite", count = 1, damage = "1d8", types = ["Weapon", "Natural", "Melee", "Bludgeoning", "Piercing", "Slashing"], special_property = "Trip" },
@@ -643,6 +740,11 @@ playability = "non_playable"
 ability_adjustments = { DEX = 2 }
 hit_die_override = "d12"
 type_override = "Undead"
+type_rewrite = "Undead"
+requires_living = true
+ability_rules = { DEX = { delta = 2 }, CON = "nonability", INT = "nonability" }
+hit_die_transform = { override_all = 12 }
+cr_formula_hint = "HD-scaled (1/3 to 8)"
 vision = ["Darkvision (60 ft.)"]
 damage_reduction = ["5/bludgeoning"]
 natural_attacks = [
@@ -667,6 +769,12 @@ cr_adjustment = 2
 ability_adjustments = { STR = 6, DEX = 4, INT = 2, WIS = 2, CHA = 4 }
 hit_die_override = "d12"
 type_override = "Undead"
+type_rewrite = "Undead"
+requires_living = true
+allowed_base_types = ["Humanoid", "Monstrous Humanoid"]
+ability_rules = { STR = { delta = 6 }, DEX = { delta = 4 }, CON = "nonability", INT = { delta = 2 }, WIS = { delta = 2 }, CHA = { delta = 4 } }
+hit_die_transform = { override_all = 12 }
+cr_formula_hint = "+2"
 vision = ["Darkvision (60 ft.)"]
 damage_reduction = ["10/silver and magic"]
 natural_attacks = [
@@ -712,6 +820,11 @@ playability = "non_playable"
 ability_adjustments = { STR = 2, DEX = -2 }
 hit_die_override = "d12"
 type_override = "Undead"
+type_rewrite = "Undead"
+requires_living = true
+ability_rules = { STR = { delta = 2 }, DEX = { delta = -2 }, CON = "nonability", INT = "nonability" }
+hit_die_transform = { override_all = 12 }
+cr_formula_hint = "HD-scaled (1/4 to 6)"
 vision = ["Darkvision (60 ft.)"]
 damage_reduction = ["5/slashing"]
 natural_attacks = [

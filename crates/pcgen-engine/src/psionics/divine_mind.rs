@@ -2083,7 +2083,7 @@ impl Engine {
         ledger.set_divine_mind_aura_suppression(
             suppressed.then_some((state.scene.encounter.seconds, trimmed_source)),
         );
-        crate::feature_resolution::finish_with_ledger(state, ledger, true, vec![format!("Divine Mind psychic aura suppression {suppressed}. Selected auras are retained; other supernatural abilities require their own suppression provenance. Source: {source}")])
+        crate::feature_resolution::finish_ledger(state, ledger, true, vec![format!("Divine Mind psychic aura suppression {suppressed}. Selected auras are retained; other supernatural abilities require their own suppression provenance. Source: {source}")])
     }
     pub fn select_divine_mind_patron(
         &self,

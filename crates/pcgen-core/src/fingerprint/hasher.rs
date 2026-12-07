@@ -249,6 +249,12 @@ impl CanonicalHash for u64 {
     }
 }
 
+impl CanonicalHash for usize {
+    fn canonical_hash(&self, hasher: &mut FingerprintHasher) {
+        hasher.write_u64(*self as u64);
+    }
+}
+
 impl CanonicalHash for i32 {
     fn canonical_hash(&self, hasher: &mut FingerprintHasher) {
         hasher.write_i32(*self);

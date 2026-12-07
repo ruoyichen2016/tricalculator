@@ -280,7 +280,7 @@ pub(crate) fn build_condition_suppression_spec(
 /// Execute native *Heal* against both `ClassPlay` and `EncounterLedger`, preserving all
 /// 3.5e `apply` validations while clearing cured conditions and mirroring HP on
 /// the encounter ledger.
-pub(crate) fn apply_with_ledger_checked(
+pub(crate) fn apply_heal_to_ledger(
     state: &mut ClassPlay,
     ledger: &mut EncounterLedger,
     target: &str,
@@ -303,7 +303,7 @@ pub(crate) fn apply_with_ledger_checked(
 impl Engine {
     /// Execute native *Heal* against both `ClassPlay` and `EncounterLedger`, preserving all
     /// 3.5e validations while mirroring HP and cleared conditions onto the encounter ledger.
-    pub fn heal_with_ledger_checked(
+    pub fn apply_heal(
         &self,
         state: &mut ClassPlay,
         ledger: &mut EncounterLedger,
@@ -311,7 +311,7 @@ impl Engine {
         caster_level: u32,
         facts: &mut Vec<String>,
     ) -> EngineResult<Vec<ConditionId>> {
-        apply_with_ledger_checked(state, ledger, target, caster_level, facts)
+        apply_heal_to_ledger(state, ledger, target, caster_level, facts)
     }
 
     /// Build a declarative `MechanismIR` spec installing a non-destructive condition
@@ -388,7 +388,7 @@ mod tests {
     }
 
     #[test]
-    fn heal_with_ledger_clears_matching_conditions_and_supports_non_destructive_suppression() {
+    fn heal_clears_matching_conditions_and_supports_non_destructive_suppression() {
         use crate::mechanism_vm::{InvocationParams, MechanismVm, VmInvokeRequest, VmStep};
 
         let mut state = ClassPlay::default();
@@ -448,11 +448,10 @@ mod tests {
 
         // Heal clears blinded (on Heal's list) while leaving shaken intact, and mirrors HP 20 -> 130 (CL 11).
         let mut facts = Vec::new();
-        let cleared =
-            match apply_with_ledger_checked(&mut state, &mut ledger, "ally", 11, &mut facts) {
-                Ok(v) => v,
-                Err(err) => panic!("apply_with_ledger_checked failed: {err}"),
-            };
+        let cleared = match apply_heal_to_ledger(&mut state, &mut ledger, "ally", 11, &mut facts) {
+            Ok(v) => v,
+            Err(err) => panic!("apply_heal_to_ledger failed: {err}"),
+        };
         assert_eq!(cleared, vec![ConditionId::new("blinded")]);
         assert!(!ledger.has_effective_condition(&ally, &ConditionId::new("blinded")));
         assert!(ledger.has_effective_condition(&ally, &ConditionId::new("shaken")));

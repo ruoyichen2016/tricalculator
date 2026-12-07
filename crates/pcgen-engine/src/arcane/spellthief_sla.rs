@@ -308,7 +308,7 @@ impl Engine {
         )?;
         crate::reactive_actions::spend_standard_action(&mut result.state)?;
         result.facts.push("Willing SLA theft spends one standard action even when the executed attempt finds no available ability; actual own-turn tracking records the expenditure.".into());
-        Ok(result)
+        crate::spellthief_theft::ledger::attach_spellthief_ledger(self, d, result)
     }
 
     pub(crate) fn steal_hostile_spell_like(
@@ -791,7 +791,8 @@ impl Engine {
                 &mut facts,
             )?;
         }
-        crate::primitives::sla::finish_checked(state, passed, facts)
+        let play = crate::primitives::sla::finish_checked(state, passed, facts)?;
+        crate::spellthief_theft::ledger::attach_spellthief_ledger(self, d, play)
     }
 
     fn record_activated_stolen_sla(

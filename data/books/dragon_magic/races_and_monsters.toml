@@ -7,6 +7,9 @@ format = "gladius.module"
 [[races]]
 id = "Silverbrow Human"
 name = "Silverbrow Human"
+species_family = "Human"
+branch_axis = "dragonblood"
+counts_as = ["Human", "Dragonblood"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -27,6 +30,9 @@ page = 6
 [[races]]
 id = "Deepwyrm Drow"
 name = "Deepwyrm Drow"
+species_family = "Elf"
+branch_axis = "dragonblood"
+counts_as = ["Elf", "Drow", "Dragonblood"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -50,6 +56,9 @@ page = 6
 [[races]]
 id = "Deepwyrm Half-Drow"
 name = "Deepwyrm Half-Drow"
+species_family = "Half-Elf"
+branch_axis = "dragonblood"
+counts_as = ["Half-Elf", "Elf", "Human", "Drow", "Dragonblood"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -70,6 +79,9 @@ page = 7
 [[races]]
 id = "Fireblood Dwarf"
 name = "Fireblood Dwarf"
+species_family = "Dwarf"
+branch_axis = "dragonblood"
+counts_as = ["Dwarf", "Dragonblood"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -91,6 +103,9 @@ page = 7
 [[races]]
 id = "Forestlord Elf"
 name = "Forestlord Elf"
+species_family = "Elf"
+branch_axis = "dragonblood"
+counts_as = ["Elf", "Dragonblood"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -112,6 +127,9 @@ page = 8
 [[races]]
 id = "Forestlord Half-Elf"
 name = "Forestlord Half-Elf"
+species_family = "Half-Elf"
+branch_axis = "dragonblood"
+counts_as = ["Half-Elf", "Elf", "Human", "Dragonblood"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -132,6 +150,9 @@ page = 8
 [[races]]
 id = "Stonehunter Gnome"
 name = "Stonehunter Gnome"
+species_family = "Gnome"
+branch_axis = "dragonblood"
+counts_as = ["Gnome", "Dragonblood"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -152,6 +173,9 @@ page = 8
 [[races]]
 id = "Glimmerskin Halfling"
 name = "Glimmerskin Halfling"
+species_family = "Halfling"
+branch_axis = "dragonblood"
+counts_as = ["Halfling", "Dragonblood"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -173,6 +197,9 @@ page = 9
 [[races]]
 id = "Viletooth Lizardfolk"
 name = "Viletooth Lizardfolk"
+species_family = "Lizardfolk"
+branch_axis = "dragonblood"
+counts_as = ["Lizardfolk", "Dragonblood"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -196,6 +223,9 @@ page = 9
 [[races]]
 id = "Sunscorch Hobgoblin"
 name = "Sunscorch Hobgoblin"
+species_family = "Hobgoblin"
+branch_axis = "dragonblood"
+counts_as = ["Hobgoblin", "Goblinoid", "Dragonblood"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -217,6 +247,9 @@ page = 10
 [[races]]
 id = "Frostblood Orc"
 name = "Frostblood Orc"
+species_family = "Orc"
+branch_axis = "dragonblood"
+counts_as = ["Orc", "Dragonblood"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -238,6 +271,9 @@ page = 10
 [[races]]
 id = "Frostblood Half-Orc"
 name = "Frostblood Half-Orc"
+species_family = "Half-Orc"
+branch_axis = "dragonblood"
+counts_as = ["Half-Orc", "Human", "Orc", "Dragonblood"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -262,6 +298,7 @@ page = 10
 [[races]]
 id = "Aspect of Bahamut"
 name = "Aspect of Bahamut"
+branch_axis = "base"
 size = "H"
 speed_feet = 30
 creature_type = "Dragon"
@@ -281,6 +318,7 @@ page = 108
 [[races]]
 id = "Aspect of Tiamat"
 name = "Aspect of Tiamat"
+branch_axis = "base"
 size = "H"
 speed_feet = 30
 creature_type = "Dragon"
@@ -300,6 +338,7 @@ page = 110
 [[races]]
 id = "Blazewyrm"
 name = "Blazewyrm"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Elemental"
@@ -318,6 +357,7 @@ page = 111
 [[races]]
 id = "Drakkensteed"
 name = "Drakkensteed"
+branch_axis = "base"
 size = "L"
 speed_feet = 50
 creature_type = "Animal"
@@ -336,6 +376,7 @@ page = 113
 [[races]]
 id = "Phynxkin"
 name = "Phynxkin"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Animal"
@@ -354,6 +395,7 @@ page = 116
 [[races]]
 id = "Dire Phynxkin"
 name = "Dire Phynxkin"
+branch_axis = "base"
 size = "L"
 speed_feet = 50
 creature_type = "Animal"
@@ -372,6 +414,7 @@ page = 117
 [[races]]
 id = "Redspawn Berserker"
 name = "Redspawn Berserker"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Monstrous Humanoid"
@@ -390,6 +433,7 @@ page = 118
 [[races]]
 id = "Spelleater"
 name = "Spelleater"
+branch_axis = "base"
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -407,6 +451,7 @@ page = 119
 [[races]]
 id = "Twilight Guardian"
 name = "Twilight Guardian"
+branch_axis = "base"
 size = "L"
 speed_feet = 50
 creature_type = "Plant"
@@ -425,6 +470,7 @@ page = 121
 [[races]]
 id = "Velroc"
 name = "Velroc"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"

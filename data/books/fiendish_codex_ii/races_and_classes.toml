@@ -17,6 +17,7 @@ format = "gladius.module"
 [[races]]
 id = "Hellbred"
 name = "Hellbred"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -40,6 +41,9 @@ page = 77
 [[races]]
 id = "Hellbred (Body)"
 name = "Hellbred (Body Aspect)"
+species_family = "Hellbred"
+branch_axis = "heritage"
+counts_as = ["Hellbred"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -62,6 +66,9 @@ page = 78
 [[races]]
 id = "Hellbred (Spirit)"
 name = "Hellbred (Spirit Aspect)"
+species_family = "Hellbred"
+branch_axis = "heritage"
+counts_as = ["Hellbred"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"

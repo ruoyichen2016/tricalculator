@@ -13,6 +13,9 @@ format = "gladius.module"
 [[races]]
 id = "Neanderthal"
 name = "Neanderthal"
+species_family = "Human"
+branch_axis = "subrace"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -36,6 +39,7 @@ page = 36
 [[races]]
 id = "Uldra"
 name = "Uldra"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Fey"
@@ -56,6 +60,9 @@ page = 38
 [[races]]
 id = "Glacier Dwarf"
 name = "Glacier Dwarf"
+species_family = "Dwarf"
+branch_axis = "environmental"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -76,6 +83,9 @@ page = 40
 [[races]]
 id = "Snow Elf"
 name = "Snow Elf"
+species_family = "Elf"
+branch_axis = "environmental"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -96,6 +106,9 @@ page = 41
 [[races]]
 id = "Ice Gnome"
 name = "Ice Gnome"
+species_family = "Gnome"
+branch_axis = "environmental"
+counts_as = ["Gnome"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -115,6 +128,9 @@ page = 42
 [[races]]
 id = "Tundra Halfling"
 name = "Tundra Halfling"
+species_family = "Halfling"
+branch_axis = "environmental"
+counts_as = ["Halfling"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -138,6 +154,7 @@ page = 42
 [[races]]
 id = "Frost Folk"
 name = "Frost Folk"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"

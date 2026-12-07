@@ -277,7 +277,10 @@ fn spell_defenses_ledger_tracks_absorption_pools_and_active_wards() {
 
     // Damage pipeline reads canonical absorption pools from EncounterLedger and deducts absorbed amount.
     let engine = Engine::new(CompiledRulePack::default());
-    let draft = CharacterDraft::default();
+    let mut draft = CharacterDraft {
+        encounter_ledger: ledger,
+        ..Default::default()
+    };
     let req = DamagePipelineRequest {
         components: vec![RawDamageComponent {
             label: "Fireball".into(),
@@ -305,20 +308,21 @@ fn spell_defenses_ledger_tracks_absorption_pools_and_active_wards() {
             rage_hp_mode: None,
         },
     };
-    let (report, updated_ledger) =
-        match engine.resolve_spell_damage_pipeline_with_ledger(&draft, &ledger, &actor, &req) {
-            Ok(out) => out,
-            Err(err) => panic!("ledger-backed spell damage pipeline failed: {err}"),
-        };
-    assert_eq!(report.component_traces[0].absorbed_amount, 20);
-    assert_eq!(report.lethal_hp_applied, 0);
+    let outcome = match engine.apply_spell_damage_pipeline(&draft, &actor, &req) {
+        Ok(out) => out,
+        Err(err) => panic!("ledger-backed spell damage pipeline failed: {err}"),
+    };
+    assert_eq!(outcome.report.component_traces[0].absorbed_amount, 20);
+    assert_eq!(outcome.report.lethal_hp_applied, 0);
+    assert!(outcome.play.ledger.is_some());
+    outcome.play.apply_to(&mut draft);
     assert_eq!(
-        active_energy_absorption_pools(&updated_ledger, &actor).get(&DamageKindTag::Fire),
+        active_energy_absorption_pools(&draft.encounter_ledger, &actor).get(&DamageKindTag::Fire),
         Some(&15)
     );
 
     // Ceasing the Shield ward updates EncounterLedger immediately.
-    let mut ward_ledger = updated_ledger;
+    let mut ward_ledger = draft.encounter_ledger;
     assert!(end_spell_ward_in_ledger(&mut ward_ledger, &actor, SpellWardKind::Shield).is_ok());
     assert!(!is_spell_ward_active_in_ledger(
         &ward_ledger,

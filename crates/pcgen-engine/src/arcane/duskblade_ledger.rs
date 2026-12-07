@@ -4,10 +4,9 @@
 
 use crate::{
     class_play::PlayResult,
-    duskblade_attunement::DuskbladeAttunementContext,
     primitives::{
         ledger_error_to_engine_error,
-        pool::{ledger_pool_counter, sync_ledger_pool, DailyCounter},
+        pool::{sync_ledger_pool, DailyCounter},
         timed::{is_sustained_clock_active, sync_ledger_clock_from_seconds, SECONDS_PER_ROUND},
     },
     CharacterDraft, Engine, EngineError, EngineResult,
@@ -157,29 +156,42 @@ pub fn sync_duskblade_to_ledger(
             .or_else(|| d.stats.get("INT").copied())
             .unwrap_or(10);
         let cap = arcane_attunement_capacity(int_score);
+        let attune_id = PoolId::new(ARCANE_ATTUNEMENT_POOL_ID);
+        let attune_mirror = DailyCounter::from_map(
+            &state.scene.resources.daily,
+            ARCANE_ATTUNEMENT_DAILY_KEY,
+            cap,
+        );
+        let attune_existing = DailyCounter::from_ledger(ledger, &self_actor, &attune_id, cap);
         sync_ledger_pool(
             ledger,
             &self_actor,
-            &PoolId::new(ARCANE_ATTUNEMENT_POOL_ID),
-            DailyCounter::from_map(
-                &state.scene.resources.daily,
-                ARCANE_ATTUNEMENT_DAILY_KEY,
-                cap,
-            ),
+            &attune_id,
+            DailyCounter {
+                spent: attune_mirror.spent.max(attune_existing.spent),
+                capacity: cap,
+            },
             PoolResetCadence::Daily,
         );
 
         let quick_cap = quick_cast_daily_capacity(duskblade_level);
         if quick_cap > 0 {
+            let quick_id = PoolId::new(QUICK_CAST_POOL_ID);
+            let quick_mirror = DailyCounter::from_map(
+                &state.scene.resources.daily,
+                QUICK_CAST_DAILY_KEY,
+                quick_cap,
+            );
+            let quick_existing =
+                DailyCounter::from_ledger(ledger, &self_actor, &quick_id, quick_cap);
             sync_ledger_pool(
                 ledger,
                 &self_actor,
-                &PoolId::new(QUICK_CAST_POOL_ID),
-                DailyCounter::from_map(
-                    &state.scene.resources.daily,
-                    QUICK_CAST_DAILY_KEY,
-                    quick_cap,
-                ),
+                &quick_id,
+                DailyCounter {
+                    spent: quick_mirror.spent.max(quick_existing.spent),
+                    capacity: quick_cap,
+                },
                 PoolResetCadence::Daily,
             );
         }
@@ -269,47 +281,37 @@ pub fn sync_duskblade_to_ledger(
     Ok(())
 }
 
-/// Paired `ClassPlay` + canonical `EncounterLedger` result for Duskblade Arcane Attunement flows.
-#[derive(Debug)]
-pub struct DuskbladeLedgerOutcome {
-    pub play: PlayResult,
-    pub ledger: EncounterLedger,
-    pub attunement_pool: DailyCounter,
-}
-
-fn require_ledger_attunement_available(ledger: &EncounterLedger) -> EngineResult<()> {
+pub(crate) fn hydrate_attunement_spent(
+    d: &CharacterDraft,
+    ledger: &mut EncounterLedger,
+    cap: u32,
+) -> EngineResult<u32> {
+    sync_ledger_clock_from_seconds(ledger, d.class_play.scene.encounter.seconds)?;
     let key = PoolKey::new(ActorId::new("self"), PoolId::new(ARCANE_ATTUNEMENT_POOL_ID));
-    if ledger
-        .pools
-        .get(&key)
-        .is_some_and(|pool| pool.remaining() == 0)
-    {
+    let ledger_spent = match ledger.pools.get(&key) {
+        Some(pool) if pool.remaining() == 0 => {
+            return Err(EngineError::rule_failure(
+                "No shared Arcane Attunement uses remain",
+            ));
+        }
+        Some(pool) => pool.spent,
+        None => 0,
+    };
+    let mirror_spent = d
+        .class_play
+        .scene
+        .resources
+        .daily
+        .get(ARCANE_ATTUNEMENT_DAILY_KEY)
+        .copied()
+        .unwrap_or(0);
+    let used = mirror_spent.max(ledger_spent);
+    if used >= cap {
         return Err(EngineError::rule_failure(
             "No shared Arcane Attunement uses remain",
         ));
     }
-    Ok(())
-}
-
-fn finalize_attunement_ledger(
-    engine: &Engine,
-    d: &CharacterDraft,
-    base_ledger: &EncounterLedger,
-    play: PlayResult,
-) -> EngineResult<DuskbladeLedgerOutcome> {
-    let mut next_ledger = base_ledger.clone();
-    sync_duskblade_to_ledger(engine, d, &play.state, &mut next_ledger)?;
-    let attunement_pool = ledger_pool_counter(
-        &next_ledger,
-        &ActorId::new("self"),
-        &PoolId::new(ARCANE_ATTUNEMENT_POOL_ID),
-        0,
-    );
-    Ok(DuskbladeLedgerOutcome {
-        play,
-        ledger: next_ledger,
-        attunement_pool,
-    })
+    Ok(used)
 }
 
 impl Engine {
@@ -326,13 +328,12 @@ impl Engine {
 
     /// Open a 1-round Duskblade *Arcane Channeling* delivery window in `EncounterLedger` Table 3
     /// (`sustained_clocks`), validating Duskblade 3+ (or 13+ for full-attack channeling).
-    pub fn begin_duskblade_arcane_channeling_with_ledger(
+    pub fn begin_duskblade_arcane_channeling(
         &self,
         d: &CharacterDraft,
-        ledger: &EncounterLedger,
         spell_name: &str,
         full_attack: bool,
-    ) -> EngineResult<EncounterLedger> {
+    ) -> EngineResult<PlayResult> {
         let adapter = self.duskblade_channel_adapter(d).ok_or_else(|| {
             EngineError::rule_failure("Arcane Channeling requires at least Duskblade level 3")
         })?;
@@ -341,7 +342,7 @@ impl Engine {
                 "Full-attack Arcane Channeling requires Duskblade level 13",
             ));
         }
-        let mut next_ledger = ledger.clone();
+        let mut next_ledger = d.encounter_ledger.clone();
         sync_duskblade_to_ledger(self, d, &d.class_play, &mut next_ledger)?;
         start_arcane_channeling_window(
             &mut next_ledger,
@@ -349,75 +350,27 @@ impl Engine {
             spell_name,
             full_attack,
         )?;
-        Ok(next_ledger)
-    }
-
-    /// Activate Duskblade *Flare* while enforcing and syncing Table 2 Arcane Attunement charges.
-    pub fn activate_duskblade_flare_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        target: &str,
-        sightless: bool,
-        ctx: DuskbladeAttunementContext<'_>,
-    ) -> EngineResult<DuskbladeLedgerOutcome> {
-        require_ledger_attunement_available(ledger)?;
-        let play = self.activate_duskblade_flare(d, target, sightless, ctx)?;
-        finalize_attunement_ledger(self, d, ledger, play)
-    }
-
-    /// Activate Duskblade *Read Magic* while syncing Table 2 daily pool and Table 3 session clock.
-    pub fn activate_duskblade_read_magic_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        ctx: DuskbladeAttunementContext<'_>,
-    ) -> EngineResult<DuskbladeLedgerOutcome> {
-        require_ledger_attunement_available(ledger)?;
-        let play = self.activate_duskblade_read_magic(
-            d,
-            ctx.source,
-            ctx.activation,
-            ctx.suppressed,
-            ctx.actual_context,
-        )?;
-        finalize_attunement_ledger(self, d, ledger, play)
-    }
-
-    /// Activate Duskblade *Dancing Lights* while syncing Table 2 daily pool and Table 3 clock.
-    pub fn activate_duskblade_dancing_lights_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        center: [i32; 2],
-        positions: Vec<[i32; 2]>,
-        ctx: DuskbladeAttunementContext<'_>,
-    ) -> EngineResult<DuskbladeLedgerOutcome> {
-        require_ledger_attunement_available(ledger)?;
-        let play = self.activate_duskblade_dancing_lights(d, center, positions, ctx)?;
-        finalize_attunement_ledger(self, d, ledger, play)
-    }
-
-    /// Activate Duskblade *Ghost Sound* while syncing Table 2 daily pool and Table 3 clock.
-    pub fn activate_duskblade_ghost_sound_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        position: [i32; 2],
-        character: &str,
-        human_volume: u32,
-        ctx: DuskbladeAttunementContext<'_>,
-    ) -> EngineResult<DuskbladeLedgerOutcome> {
-        require_ledger_attunement_available(ledger)?;
-        let play =
-            self.activate_duskblade_ghost_sound(d, position, character, human_volume, ctx)?;
-        finalize_attunement_ledger(self, d, ledger, play)
+        let mode = if full_attack {
+            "full-attack"
+        } else {
+            "single-attack"
+        };
+        crate::primitives::sla::finish_ledger_checked(
+            d.class_play.clone(),
+            next_ledger,
+            true,
+            vec![format!(
+                "Duskblade Arcane Channeling ({mode}) window opened for {}",
+                spell_name.trim()
+            )],
+        )
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::primitives::pool::ledger_pool_counter;
     use crate::primitives::timed::advance_ledger_rounds;
     use pcgen_core::advancement::{AdvancementFrame, AdvancementLane};
     use pcgen_core::CompiledRulePack;
@@ -458,29 +411,29 @@ mod tests {
         let quick = ledger_pool_counter(&ledger, &self_actor, &PoolId::new(QUICK_CAST_POOL_ID), 0);
         assert_eq!(quick.capacity, 1);
         assert_eq!(quick.remaining(), 1);
+        draft.encounter_ledger = ledger;
 
-        let full_denied = engine.begin_duskblade_arcane_channeling_with_ledger(
-            &draft,
-            &ledger,
-            "Shocking Grasp",
-            true,
-        );
+        let full_denied = engine.begin_duskblade_arcane_channeling(&draft, "Shocking Grasp", true);
         assert!(matches!(full_denied, Err(EngineError::RuleFailure(_))));
 
-        let mut channeling = match engine.begin_duskblade_arcane_channeling_with_ledger(
-            &draft,
-            &ledger,
-            "Shocking Grasp",
-            false,
-        ) {
-            Ok(l) => l,
-            Err(err) => panic!("single-attack channeling failed: {err}"),
-        };
-        assert!(is_arcane_channeling_active(&channeling, &self_actor));
+        let channeling =
+            match engine.begin_duskblade_arcane_channeling(&draft, "Shocking Grasp", false) {
+                Ok(res) => res,
+                Err(err) => panic!("single-attack channeling failed: {err}"),
+            };
+        assert!(channeling.ledger.is_some());
+        channeling.apply_to(&mut draft);
+        assert!(is_arcane_channeling_active(
+            &draft.encounter_ledger,
+            &self_actor
+        ));
 
-        if let Err(err) = advance_ledger_rounds(&mut channeling, 1) {
+        if let Err(err) = advance_ledger_rounds(&mut draft.encounter_ledger, 1) {
             panic!("advance_ledger_rounds failed: {err}");
         }
-        assert!(!is_arcane_channeling_active(&channeling, &self_actor));
+        assert!(!is_arcane_channeling_active(
+            &draft.encounter_ledger,
+            &self_actor
+        ));
     }
 }

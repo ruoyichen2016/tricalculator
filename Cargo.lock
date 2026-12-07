@@ -451,6 +451,7 @@ dependencies = [
  "pcgen-engine-core",
  "pcgen-import",
  "pcgen-output",
+ "pcgen-save-migrate",
  "pcgen-tex",
  "pcgen-transpile",
  "serde_json",
@@ -556,6 +557,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "pcgen-save-migrate"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "pcgen-builder",
+ "pcgen-core",
+ "pcgen-engine-core",
+ "pcgen-import",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "pcgen-test-support"
 version = "0.1.0"
 dependencies = [
@@ -601,6 +616,7 @@ dependencies = [
  "pcgen-engine-cases",
  "pcgen-import",
  "pcgen-output",
+ "pcgen-save-migrate",
  "pcgen-tex",
  "serde",
  "serde_json",

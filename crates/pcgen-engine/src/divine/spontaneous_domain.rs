@@ -26,6 +26,20 @@ impl Engine {
         source: &str,
         sudden_timing: Option<(bool, &str)>,
     ) -> EngineResult<crate::class_play::PlayResult> {
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let pool_id = pcgen_core::mechanisms::PoolId::new(
+            crate::necromancy::ledger::DOMAIN_SPONTANEOUS_POOL_ID,
+        );
+        let _ = crate::necromancy::ledger::require_ledger_pool_available(
+            &next_ledger,
+            &pcgen_core::mechanisms::ActorId::new("self"),
+            &pool_id,
+            "No daily Spontaneous Domain Casting uses remain in EncounterLedger",
+        )?;
         crate::cleric_faith::require(d)?;
         if !r.sudden.is_empty()
             && sudden_timing
@@ -112,7 +126,28 @@ impl Engine {
             sudden_no_delay: sudden_timing.map(|(no_delay, _)| no_delay),
             kind: "Spontaneous Domain Casting",
         };
-        self.cast_and_record_domain_payment(d, r, Some(&payment))
+        let mut play = self.cast_and_record_domain_payment(d, r, Some(&payment))?;
+        let mut next_ledger = play.ledger.take().unwrap_or(next_ledger);
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            play.state.scene.encounter.seconds,
+        )?;
+        let ordinary_cap: u32 = play
+            .state
+            .divine
+            .cleric_preparation_kinds
+            .values()
+            .fold(0u32, |acc, rec| acc.saturating_add(rec.ordinary));
+        let _ = crate::necromancy::ledger::spend_or_sync_custom_daily_pool(
+            &mut next_ledger,
+            &mut play.state,
+            &pool_id,
+            crate::necromancy::ledger::SPONTANEOUS_DOMAIN_MIRROR_KEY,
+            ordinary_cap,
+        )?;
+        crate::necromancy::ledger::sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 }
 
@@ -198,7 +233,7 @@ impl Engine {
                 aggregate,
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish_with_ledger(
+        crate::feature_resolution::finish_ledger(
             state,
             ledger,
             true,

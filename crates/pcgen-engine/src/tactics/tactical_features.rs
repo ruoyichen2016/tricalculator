@@ -634,17 +634,30 @@ impl Engine {
         attacker: &str,
         target: &str,
     ) -> EngineResult<PlayResult> {
+        let next_ledger = crate::knight_defense::ledger::prepare_tactics_ledger(d)?;
+        let active_in_ledger =
+            crate::knight_defense::ledger::has_active_mettle_in_ledger(&next_ledger, target);
         let mut s = d.class_play.clone();
         if !s.scene.actors.contains_key(attacker) || !s.scene.actors.contains_key(target) {
             return Err(EngineError::missing_evidence("Register both actors"));
         }
         crate::combat::note_confusion_attack(d, &mut s, attacker, target);
         let mut facts = vec![format!("Attack event: {attacker} -> {target}")];
-        if attacker != "self" && s.combat.tactics.mettle.remove(target).is_some() {
+        if attacker != "self"
+            && (s.combat.tactics.mettle.remove(target).is_some() || active_in_ledger)
+        {
             facts.push("Test of Mettle ended for the attacked target".into());
         }
         facts.push("This attack marker does not settle HP defeat expenditures/rewards. Connected native damage consumers use original attacker, actual HP reduction and a unique damage event instead of inferring a new defeat from already-low HP.".into());
-        crate::feature_resolution::finish(s, true, facts)
+        let play = crate::feature_resolution::finish(s, true, facts)?;
+        crate::knight_defense::ledger::finalize_challenge_attack_ledger(
+            self,
+            d,
+            next_ledger,
+            attacker,
+            target,
+            play,
+        )
     }
 
     fn prepare_arcane_channel(
@@ -972,7 +985,7 @@ impl Engine {
         } else if channel.expires.is_some() || channel.targets.is_empty() {
             current.class_play.combat.tactics.channel = Some(channel);
         }
-        crate::feature_resolution::finish_with_ledger(
+        crate::feature_resolution::finish_ledger(
             current.class_play,
             current.encounter_ledger,
             true,

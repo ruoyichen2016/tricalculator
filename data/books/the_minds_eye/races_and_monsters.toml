@@ -19,6 +19,9 @@ format = "gladius.module"
 [[races]]
 id = "Aleithian Dwarf"
 name = "Aleithian Dwarf"
+species_family = "Dwarf"
+branch_axis = "subrace"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -46,6 +49,7 @@ effects = [
 [[races]]
 id = "Dreamfane"
 name = "Dreamfane"
+branch_axis = "base"
 size = "L"
 speed_feet = 0
 creature_type = "Fey"
@@ -60,6 +64,7 @@ summary = "Large Fey (Incorporeal, Psionic); CR 9, LA —; 11d6+22 hp (60 hp); f
 [[races]]
 id = "Gruesome Lurker"
 name = "Gruesome Lurker"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Construct"
@@ -75,6 +80,7 @@ summary = "Medium Construct (Psionic); CR 3, LA —; 6d10+20 hp (53 hp); speed 3
 [[races]]
 id = "Spryjack"
 name = "Spryjack"
+branch_axis = "base"
 size = "T"
 speed_feet = 40
 creature_type = "Monstrous Humanoid"
@@ -89,6 +95,7 @@ summary = "Tiny Monstrous Humanoid (Psionic); CR 3, LA —; 5d8+5 hp (27 hp); sp
 [[races]]
 id = "Usunag"
 name = "Usunag"
+branch_axis = "base"
 size = "H"
 speed_feet = 40
 creature_type = "Fey"
@@ -104,6 +111,7 @@ summary = "Huge Fey (Psionic); CR 8, LA —; 10d6+40 hp (75 hp); speed 40 ft., 1
 [[races]]
 id = "Tether Hound"
 name = "Tether Hound"
+branch_axis = "base"
 size = "L"
 speed_feet = 50
 creature_type = "Construct"
@@ -119,6 +127,7 @@ summary = "Large Construct (Extraplanar, Psionic); CR 4, LA —; 6d10+30 hp (63 
 [[races]]
 id = "Euralden Eye"
 name = "Euralden Eye"
+branch_axis = "base"
 size = "S"
 speed_feet = 5
 creature_type = "Undead"
@@ -133,6 +142,9 @@ summary = "Small Undead (Psionic); CR 7, LA —; 5d12 hp (32 hp); speed 5 ft., f
 [[races]]
 id = "Ecto Fragment (Speck)"
 name = "Ecto Fragment, Speck"
+species_family = "Ecto Fragment"
+branch_axis = "monster_age_tier"
+counts_as = ["Ecto Fragment"]
 size = "F"
 speed_feet = 20
 creature_type = "Aberration"
@@ -147,6 +159,9 @@ summary = "Fine Aberration (Psionic); CR 1/3, LA —; 1d8 hp (4 hp); speed 20 ft
 [[races]]
 id = "Ecto Fragment (Minim)"
 name = "Ecto Fragment, Minim"
+species_family = "Ecto Fragment"
+branch_axis = "monster_age_tier"
+counts_as = ["Ecto Fragment"]
 size = "F"
 speed_feet = 20
 creature_type = "Aberration"
@@ -161,6 +176,9 @@ summary = "Fine Aberration (Psionic); CR 1/3, LA —; 1d8 hp (4 hp); speed 20 ft
 [[races]]
 id = "Ecto Fragment (Jot)"
 name = "Ecto Fragment, Jot"
+species_family = "Ecto Fragment"
+branch_axis = "monster_age_tier"
+counts_as = ["Ecto Fragment"]
 size = "D"
 speed_feet = 20
 creature_type = "Aberration"
@@ -175,6 +193,9 @@ summary = "Diminutive Aberration (Psionic); CR 1/3, LA —; 1d8 hp (4 hp); speed
 [[races]]
 id = "Ecto Fragment (Bit)"
 name = "Ecto Fragment, Bit"
+species_family = "Ecto Fragment"
+branch_axis = "monster_age_tier"
+counts_as = ["Ecto Fragment"]
 size = "T"
 speed_feet = 30
 creature_type = "Aberration"
@@ -189,6 +210,9 @@ summary = "Tiny Aberration (Psionic); CR 1, LA —; 1d8 hp (4 hp); speed 30 ft.;
 [[races]]
 id = "Ecto Fragment (Mite)"
 name = "Ecto Fragment, Mite"
+species_family = "Ecto Fragment"
+branch_axis = "monster_age_tier"
+counts_as = ["Ecto Fragment"]
 size = "T"
 speed_feet = 30
 creature_type = "Aberration"
@@ -204,6 +228,9 @@ summary = "Tiny Aberration (Psionic); CR 2, LA —; 2d8 hp (9 hp); speed 30 ft.;
 [[races]]
 id = "Ecto Fragment (Mote)"
 name = "Ecto Fragment, Mote"
+species_family = "Ecto Fragment"
+branch_axis = "monster_age_tier"
+counts_as = ["Ecto Fragment"]
 size = "T"
 speed_feet = 30
 creature_type = "Aberration"

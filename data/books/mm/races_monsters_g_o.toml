@@ -8,6 +8,9 @@ format = "gladius.module"
 [[races]]
 id = "Genie (Efreeti)"
 name = "Efreeti"
+species_family = "Genie"
+branch_axis = "subrace"
+counts_as = ["Genie"]
 size = "L"
 speed_feet = 20
 creature_type = "Outsider"
@@ -34,6 +37,7 @@ page = 115
 [[races]]
 id = "Ghoul"
 name = "Ghoul"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Undead"
@@ -54,6 +58,9 @@ page = 118
 [[races]]
 id = "Ghoul (Lacedon)"
 name = "Lacedon"
+species_family = "Ghoul"
+branch_axis = "environmental"
+counts_as = ["Ghoul"]
 size = "M"
 speed_feet = 30
 creature_type = "Undead"
@@ -75,6 +82,9 @@ page = 119
 [[races]]
 id = "Ghoul (Ghast)"
 name = "Ghast"
+species_family = "Ghoul"
+branch_axis = "subrace"
+counts_as = ["Ghoul"]
 size = "M"
 speed_feet = 30
 creature_type = "Undead"
@@ -96,6 +106,9 @@ page = 119
 [[races]]
 id = "Giant (Cloud)"
 name = "Cloud Giant"
+species_family = "Giant"
+branch_axis = "subrace"
+counts_as = ["Giant"]
 size = "H"
 speed_feet = 50
 creature_type = "Giant"
@@ -119,6 +132,9 @@ page = 120
 [[races]]
 id = "Giant (Storm)"
 name = "Storm Giant"
+species_family = "Giant"
+branch_axis = "subrace"
+counts_as = ["Giant"]
 size = "H"
 speed_feet = 50
 creature_type = "Giant"
@@ -141,6 +157,7 @@ page = 125
 [[races]]
 id = "Gibbering Mouther"
 name = "Gibbering Mouther"
+branch_axis = "base"
 size = "M"
 speed_feet = 10
 creature_type = "Aberration"
@@ -167,6 +184,7 @@ page = 126
 [[races]]
 id = "Girallon"
 name = "Girallon"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -187,6 +205,9 @@ page = 126
 [[races]]
 id = "Golem (Clay)"
 name = "Clay Golem"
+species_family = "Golem"
+branch_axis = "subrace"
+counts_as = ["Golem"]
 size = "L"
 speed_feet = 20
 creature_type = "Construct"
@@ -210,6 +231,9 @@ page = 134
 [[races]]
 id = "Golem (Flesh)"
 name = "Flesh Golem"
+species_family = "Golem"
+branch_axis = "subrace"
+counts_as = ["Golem"]
 size = "L"
 speed_feet = 30
 creature_type = "Construct"
@@ -231,6 +255,9 @@ page = 135
 [[races]]
 id = "Golem (Iron)"
 name = "Iron Golem"
+species_family = "Golem"
+branch_axis = "subrace"
+counts_as = ["Golem"]
 size = "L"
 speed_feet = 20
 creature_type = "Construct"
@@ -252,6 +279,9 @@ page = 136
 [[races]]
 id = "Golem (Stone)"
 name = "Stone Golem"
+species_family = "Golem"
+branch_axis = "subrace"
+counts_as = ["Golem"]
 size = "L"
 speed_feet = 20
 creature_type = "Construct"
@@ -273,6 +303,9 @@ page = 137
 [[races]]
 id = "Golem (Greater Stone)"
 name = "Greater Stone Golem"
+species_family = "Golem"
+branch_axis = "subrace"
+counts_as = ["Golem"]
 size = "G"
 speed_feet = 20
 creature_type = "Construct"
@@ -294,6 +327,7 @@ page = 137
 [[races]]
 id = "Gorgon"
 name = "Gorgon"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Magical Beast"
@@ -314,6 +348,7 @@ page = 137
 [[races]]
 id = "Gray Render"
 name = "Gray Render"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Magical Beast"
@@ -335,6 +370,7 @@ page = 138
 [[races]]
 id = "Grick"
 name = "Grick"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Aberration"
@@ -357,6 +393,9 @@ page = 139
 [[races]]
 id = "Guardinal (Avoral)"
 name = "Avoral"
+species_family = "Guardinal"
+branch_axis = "subrace"
+counts_as = ["Guardinal"]
 size = "M"
 speed_feet = 40
 creature_type = "Outsider"
@@ -385,6 +424,9 @@ page = 141
 [[races]]
 id = "Guardinal (Leonal)"
 name = "Leonal"
+species_family = "Guardinal"
+branch_axis = "subrace"
+counts_as = ["Guardinal"]
 size = "M"
 speed_feet = 60
 creature_type = "Outsider"
@@ -418,6 +460,9 @@ page = 142
 [[races]]
 id = "Hag (Annis)"
 name = "Annis"
+species_family = "Hag"
+branch_axis = "subrace"
+counts_as = ["Hag"]
 size = "L"
 speed_feet = 40
 creature_type = "Monstrous Humanoid"
@@ -441,6 +486,9 @@ page = 143
 [[races]]
 id = "Hag (Green)"
 name = "Green Hag"
+species_family = "Hag"
+branch_axis = "subrace"
+counts_as = ["Hag"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -462,6 +510,9 @@ page = 143
 [[races]]
 id = "Hag (Sea)"
 name = "Sea Hag"
+species_family = "Hag"
+branch_axis = "subrace"
+counts_as = ["Hag"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -484,6 +535,9 @@ page = 144
 [[races]]
 id = "Hell Hound (Nessian Warhound)"
 name = "Nessian Warhound"
+species_family = "Hell Hound"
+branch_axis = "monster_age_tier"
+counts_as = ["Hell Hound"]
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -509,6 +563,7 @@ page = 151
 [[races]]
 id = "Hippogriff"
 name = "Hippogriff"
+branch_axis = "base"
 size = "L"
 speed_feet = 50
 creature_type = "Magical Beast"
@@ -528,6 +583,7 @@ page = 152
 [[races]]
 id = "Homunculus"
 name = "Homunculus"
+branch_axis = "base"
 size = "T"
 speed_feet = 20
 creature_type = "Construct"
@@ -546,6 +602,9 @@ page = 154
 [[races]]
 id = "Hydra (5-Headed)"
 name = "Five-Headed Hydra"
+species_family = "Hydra"
+branch_axis = "monster_age_tier"
+counts_as = ["Hydra"]
 size = "H"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -568,6 +627,9 @@ page = 155
 [[races]]
 id = "Hydra (6-Headed)"
 name = "Six-Headed Hydra"
+species_family = "Hydra"
+branch_axis = "monster_age_tier"
+counts_as = ["Hydra"]
 size = "H"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -590,6 +652,9 @@ page = 155
 [[races]]
 id = "Hydra (7-Headed)"
 name = "Seven-Headed Hydra"
+species_family = "Hydra"
+branch_axis = "monster_age_tier"
+counts_as = ["Hydra"]
 size = "H"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -612,6 +677,9 @@ page = 155
 [[races]]
 id = "Hydra (8-Headed)"
 name = "Eight-Headed Hydra"
+species_family = "Hydra"
+branch_axis = "monster_age_tier"
+counts_as = ["Hydra"]
 size = "H"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -634,6 +702,9 @@ page = 156
 [[races]]
 id = "Hydra (9-Headed)"
 name = "Nine-Headed Hydra"
+species_family = "Hydra"
+branch_axis = "monster_age_tier"
+counts_as = ["Hydra"]
 size = "H"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -656,6 +727,9 @@ page = 156
 [[races]]
 id = "Hydra (10-Headed)"
 name = "Ten-Headed Hydra"
+species_family = "Hydra"
+branch_axis = "monster_age_tier"
+counts_as = ["Hydra"]
 size = "H"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -678,6 +752,9 @@ page = 156
 [[races]]
 id = "Hydra (11-Headed)"
 name = "Eleven-Headed Hydra"
+species_family = "Hydra"
+branch_axis = "monster_age_tier"
+counts_as = ["Hydra"]
 size = "H"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -700,6 +777,9 @@ page = 156
 [[races]]
 id = "Hydra (12-Headed)"
 name = "Twelve-Headed Hydra"
+species_family = "Hydra"
+branch_axis = "monster_age_tier"
+counts_as = ["Hydra"]
 size = "H"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -722,6 +802,9 @@ page = 156
 [[races]]
 id = "Inevitable (Kolyarut)"
 name = "Kolyarut"
+species_family = "Inevitable"
+branch_axis = "subrace"
+counts_as = ["Inevitable"]
 size = "M"
 speed_feet = 30
 creature_type = "Construct"
@@ -749,6 +832,9 @@ page = 159
 [[races]]
 id = "Inevitable (Marut)"
 name = "Marut"
+species_family = "Inevitable"
+branch_axis = "subrace"
+counts_as = ["Inevitable"]
 size = "L"
 speed_feet = 40
 creature_type = "Construct"
@@ -775,6 +861,7 @@ page = 159
 [[races]]
 id = "Invisible Stalker"
 name = "Invisible Stalker"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Elemental"
@@ -795,6 +882,7 @@ page = 160
 [[races]]
 id = "Kraken"
 name = "Kraken"
+branch_axis = "base"
 size = "G"
 speed_feet = 0
 creature_type = "Magical Beast"
@@ -818,6 +906,7 @@ page = 162
 [[races]]
 id = "Magmin"
 name = "Magmin"
+branch_axis = "base"
 size = "S"
 speed_feet = 30
 creature_type = "Elemental"
@@ -842,6 +931,7 @@ page = 179
 [[races]]
 id = "Medusa"
 name = "Medusa"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -861,6 +951,7 @@ page = 180
 [[races]]
 id = "Mimic"
 name = "Mimic"
+branch_axis = "base"
 size = "L"
 speed_feet = 10
 creature_type = "Aberration"
@@ -884,6 +975,7 @@ page = 186
 [[races]]
 id = "Mohrg"
 name = "Mohrg"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Undead"
@@ -904,6 +996,7 @@ page = 189
 [[races]]
 id = "Mummy"
 name = "Mummy"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Undead"
@@ -925,6 +1018,7 @@ page = 190
 [[races]]
 id = "Mummy Lord"
 name = "Mummy Lord"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Undead"
@@ -947,6 +1041,9 @@ page = 191
 [[races]]
 id = "Naga (Dark)"
 name = "Dark Naga"
+species_family = "Naga"
+branch_axis = "subrace"
+counts_as = ["Naga"]
 size = "L"
 speed_feet = 40
 creature_type = "Aberration"
@@ -971,6 +1068,9 @@ page = 191
 [[races]]
 id = "Naga (Guardian)"
 name = "Guardian Naga"
+species_family = "Naga"
+branch_axis = "subrace"
+counts_as = ["Naga"]
 size = "L"
 speed_feet = 40
 creature_type = "Aberration"
@@ -992,6 +1092,9 @@ page = 192
 [[races]]
 id = "Naga (Spirit)"
 name = "Spirit Naga"
+species_family = "Naga"
+branch_axis = "subrace"
+counts_as = ["Naga"]
 size = "L"
 speed_feet = 40
 creature_type = "Aberration"
@@ -1013,6 +1116,9 @@ page = 192
 [[races]]
 id = "Naga (Water)"
 name = "Water Naga"
+species_family = "Naga"
+branch_axis = "subrace"
+counts_as = ["Naga"]
 size = "L"
 speed_feet = 30
 creature_type = "Aberration"
@@ -1034,6 +1140,7 @@ page = 193
 [[races]]
 id = "Night Hag"
 name = "Night Hag"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Outsider"
@@ -1061,6 +1168,9 @@ page = 193
 [[races]]
 id = "Nightmare (Cauchemar)"
 name = "Cauchemar"
+species_family = "Nightmare"
+branch_axis = "monster_age_tier"
+counts_as = ["Nightmare"]
 size = "H"
 speed_feet = 40
 creature_type = "Outsider"
@@ -1083,6 +1193,9 @@ page = 194
 [[races]]
 id = "Nightshade (Nightcrawler)"
 name = "Nightcrawler"
+species_family = "Nightshade"
+branch_axis = "subrace"
+counts_as = ["Nightshade"]
 size = "G"
 speed_feet = 30
 creature_type = "Undead"
@@ -1113,6 +1226,9 @@ page = 195
 [[races]]
 id = "Nightshade (Nightwalker)"
 name = "Nightwalker"
+species_family = "Nightshade"
+branch_axis = "subrace"
+counts_as = ["Nightshade"]
 size = "H"
 speed_feet = 40
 creature_type = "Undead"
@@ -1141,6 +1257,9 @@ page = 196
 [[races]]
 id = "Nightshade (Nightwing)"
 name = "Nightwing"
+species_family = "Nightshade"
+branch_axis = "subrace"
+counts_as = ["Nightshade"]
 size = "H"
 speed_feet = 20
 creature_type = "Undead"
@@ -1169,6 +1288,9 @@ page = 197
 [[races]]
 id = "Ooze (Black Pudding)"
 name = "Black Pudding"
+species_family = "Ooze"
+branch_axis = "subrace"
+counts_as = ["Ooze"]
 size = "H"
 speed_feet = 20
 creature_type = "Ooze"
@@ -1191,6 +1313,9 @@ page = 201
 [[races]]
 id = "Ooze (Elder Black Pudding)"
 name = "Elder Black Pudding"
+species_family = "Ooze"
+branch_axis = "monster_age_tier"
+counts_as = ["Ooze"]
 size = "G"
 speed_feet = 20
 creature_type = "Ooze"
@@ -1213,6 +1338,9 @@ page = 201
 [[races]]
 id = "Ooze (Gelatinous Cube)"
 name = "Gelatinous Cube"
+species_family = "Ooze"
+branch_axis = "subrace"
+counts_as = ["Ooze"]
 size = "H"
 speed_feet = 15
 creature_type = "Ooze"
@@ -1235,6 +1363,9 @@ page = 201
 [[races]]
 id = "Ooze (Gray)"
 name = "Gray Ooze"
+species_family = "Ooze"
+branch_axis = "subrace"
+counts_as = ["Ooze"]
 size = "M"
 speed_feet = 10
 creature_type = "Ooze"
@@ -1258,6 +1389,9 @@ page = 202
 [[races]]
 id = "Ooze (Ochre Jelly)"
 name = "Ochre Jelly"
+species_family = "Ooze"
+branch_axis = "subrace"
+counts_as = ["Ooze"]
 size = "L"
 speed_feet = 10
 creature_type = "Ooze"
@@ -1280,6 +1414,7 @@ page = 202
 [[races]]
 id = "Otyugh"
 name = "Otyugh"
+branch_axis = "base"
 size = "L"
 speed_feet = 20
 creature_type = "Aberration"
@@ -1302,6 +1437,7 @@ page = 204
 [[races]]
 id = "Owlbear"
 name = "Owlbear"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Magical Beast"

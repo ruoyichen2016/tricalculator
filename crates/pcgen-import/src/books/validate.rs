@@ -3,8 +3,9 @@
 use super::entity_schema::{TomlClassKind, TomlRace, TomlSpell};
 use super::manifest_schema::{BookManifestFile, CatalogBookEntry};
 use crate::error::ImportError;
-use pcgen_core::{RacePlayability, RewriteStage};
-use std::collections::BTreeMap;
+use pcgen_core::slot_algebra::{validate_slot_path, SlotPartition};
+use pcgen_core::{RaceBranchAxis, RacePlayability, RewriteStage};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 fn has_version_suffix(value: &str) -> bool {
@@ -342,6 +343,70 @@ fn validate_book_races(book: &BookManifestFile) -> Result<(), ImportError> {
                 "book '{}' race '{}': racial_hit_die set without positive racial_hd",
                 book.id, r.id
             )));
+        }
+        validate_race_ancestry_and_traits(&book.id, r)?;
+    }
+    Ok(())
+}
+
+fn validate_race_ancestry_and_traits(book_id: &str, r: &TomlRace) -> Result<(), ImportError> {
+    if r.branch_axis == RaceBranchAxis::Base && r.species_family.is_some() {
+        return Err(ImportError::validation(format!(
+            "book '{book_id}' race '{}': Base race must omit species_family (canonical root convention)",
+            r.id
+        )));
+    }
+    if r.branch_axis != RaceBranchAxis::Base
+        && r.species_family
+            .as_deref()
+            .is_none_or(|fam| fam.trim().is_empty())
+    {
+        return Err(ImportError::validation(format!(
+            "book '{book_id}' race '{}': derived branch {:?} requires non-empty species_family",
+            r.id, r.branch_axis
+        )));
+    }
+    let mut trait_paths = BTreeSet::new();
+    for slot_def in &r.racial_traits {
+        match validate_slot_path(&slot_def.slot) {
+            Ok(SlotPartition::Traits) => {
+                if !trait_paths.insert(slot_def.slot.clone()) {
+                    return Err(ImportError::validation(format!(
+                        "book '{book_id}' race '{}': duplicate racial trait slot '{}'",
+                        r.id, slot_def.slot
+                    )));
+                }
+            }
+            Ok(other) => {
+                return Err(ImportError::validation(format!(
+                    "book '{book_id}' race '{}': racial trait '{}' must use 'traits.*' partition, found '{}'",
+                    r.id,
+                    slot_def.slot,
+                    other.root_segment()
+                )));
+            }
+            Err(err) => {
+                return Err(ImportError::validation(format!(
+                    "book '{book_id}' race '{}': invalid racial trait slot '{}': {err}",
+                    r.id, slot_def.slot
+                )));
+            }
+        }
+    }
+    for art in &r.alternate_racial_traits {
+        if let Err(err) = art.to_slot_patch() {
+            return Err(ImportError::validation(format!(
+                "book '{book_id}' race '{}' ART '{}': {err}",
+                r.id, art.id
+            )));
+        }
+        for replaced in &art.replaces {
+            if !trait_paths.contains(replaced) {
+                return Err(ImportError::validation(format!(
+                    "book '{book_id}' race '{}' ART '{}': replaces unknown trait slot '{}'",
+                    r.id, art.id, replaced
+                )));
+            }
         }
     }
     Ok(())

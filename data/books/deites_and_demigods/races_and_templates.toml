@@ -25,6 +25,7 @@ format = "gladius.module"
 [[races]]
 id = "Faun"
 name = "Faun"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Fey"
@@ -45,6 +46,9 @@ page = 132
 [[races]]
 id = "Cyclops (Lesser)"
 name = "Cyclops, Lesser"
+species_family = "Cyclops"
+branch_axis = "subrace"
+counts_as = ["Cyclops"]
 size = "L"
 speed_feet = 40
 creature_type = "Giant"
@@ -64,6 +68,9 @@ page = 130
 [[races]]
 id = "Cyclops (Greater)"
 name = "Cyclops, Greater"
+species_family = "Cyclops"
+branch_axis = "subrace"
+counts_as = ["Cyclops"]
 size = "H"
 speed_feet = 40
 creature_type = "Giant"
@@ -84,6 +91,7 @@ page = 131
 [[races]]
 id = "Minion of Set"
 name = "Minion of Set"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -106,6 +114,9 @@ page = 160
 [[races]]
 id = "Energon (Xag-Ya)"
 name = "Energon, Xag-Ya"
+species_family = "Energon"
+branch_axis = "subrace"
+counts_as = ["Energon"]
 size = "M"
 speed_feet = 0
 creature_type = "Outsider"

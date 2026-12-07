@@ -5,14 +5,13 @@
 //! (`sustained_clocks`), directed Knight's Challenge / Shield Block / Shield Ally marks
 //! in Table 4 (`relational_marks`), and per-target challenge & loyalty lockouts in
 //! Table 7 (`cooldown_lockouts`), keeping legacy `ClassPlay` mirrors synchronized while
-//! enforcing `EncounterLedger` authority in `*_with_ledger` entry points.
+//! enforcing `EncounterLedger` authority in primary tactical entry points.
 
 use crate::{
-    attack_wards::ExternalAttackWardRequest,
     class_play::PlayResult,
     primitives::{
         ledger_error_to_engine_error,
-        pool::{ledger_pool_counter, sync_ledger_pool, DailyCounter},
+        pool::{sync_ledger_pool, DailyCounter},
         timed::{
             is_lockout_active, is_sustained_clock_active, record_lockout_seconds,
             sync_ledger_clock_from_seconds, SECONDS_PER_HOUR, SECONDS_PER_ROUND,
@@ -28,7 +27,6 @@ use pcgen_core::{
         StartClockRequest,
     },
     mechanisms::{ActorId, ChannelDelta, MechanismId, PoolId, PoolResetCadence},
-    tactics::ShieldAllyMitigation,
 };
 
 /// Canonical Table 2 daily pool ID for shared Knight's Challenge uses
@@ -662,29 +660,282 @@ pub fn sync_tactics_to_ledger(
     Ok(())
 }
 
-/// Paired `ClassPlay` + canonical `EncounterLedger` result for tactics operations.
-#[derive(Debug)]
-pub struct TacticsLedgerOutcome {
-    pub play: PlayResult,
-    pub ledger: EncounterLedger,
-    pub challenge_pool: DailyCounter,
+pub(crate) fn prepare_tactics_ledger(d: &CharacterDraft) -> EngineResult<EncounterLedger> {
+    let mut next_ledger = d.encounter_ledger.clone();
+    sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
+    Ok(next_ledger)
 }
 
-fn build_tactics_outcome(
+pub(crate) fn has_active_mettle_in_ledger(ledger: &EncounterLedger, target: &str) -> bool {
+    let self_actor = ActorId::new("self");
+    let mark_key = RelationalMarkKey::new(self_actor.clone(), TEST_OF_METTLE_MARK_KIND, target);
+    let clock_id = test_of_mettle_clock_id(target);
+    ledger
+        .relational_marks
+        .get(&mark_key)
+        .is_some_and(|mark| mark.active)
+        || is_sustained_clock_active(ledger, &self_actor, &clock_id)
+}
+
+pub(crate) fn finalize_challenge_attack_ledger(
     engine: &Engine,
     d: &CharacterDraft,
-    play: PlayResult,
-    ledger: EncounterLedger,
-) -> TacticsLedgerOutcome {
+    mut next_ledger: EncounterLedger,
+    attacker: &str,
+    target: &str,
+    mut play: PlayResult,
+) -> EngineResult<PlayResult> {
     let self_actor = ActorId::new("self");
-    let cap = knights_challenge_capacity(engine, d, &play.state);
-    let challenge_pool =
-        ledger_pool_counter(&ledger, &self_actor, &knights_challenge_pool_id(), cap);
-    TacticsLedgerOutcome {
-        play,
-        ledger,
-        challenge_pool,
+    if attacker != "self" {
+        let mark_key = RelationalMarkKey::new(self_actor.clone(), TEST_OF_METTLE_MARK_KIND, target);
+        let clock_id = test_of_mettle_clock_id(target);
+        next_ledger.relational_marks.remove(&mark_key);
+        next_ledger
+            .cease_clock(&self_actor, &clock_id)
+            .map_err(ledger_error_to_engine_error)?;
     }
+    let now = play.state.scene.encounter.seconds;
+    sync_tactics_pools(engine, d, &play.state, &mut next_ledger, &self_actor);
+    sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
+    play.ledger = Some(next_ledger);
+    Ok(play)
+}
+
+pub(crate) fn finalize_shield_block_ledger(
+    engine: &Engine,
+    d: &CharacterDraft,
+    mut next_ledger: EncounterLedger,
+    opponent: &str,
+    mut play: PlayResult,
+) -> EngineResult<PlayResult> {
+    let self_actor = ActorId::new("self");
+    let bonus = shield_block_ac_bonus(d.level_in_class("Knight"));
+    let deltas = if bonus > 0 {
+        vec![ChannelDelta::new("defense.ac", "shield", bonus)]
+    } else {
+        Vec::new()
+    };
+    next_ledger
+        .apply_relational_mark(ApplyMarkRequest {
+            source: self_actor.clone(),
+            kind: SHIELD_BLOCK_MARK_KIND.to_string(),
+            target: ActorId::new(opponent),
+            mechanism_id: MechanismId::new("tactics:shield_block"),
+            duration_rounds: None,
+            max_targets_per_source: 1,
+            replace_oldest_on_exceed: true,
+            bypass_dr: false,
+            channel_deltas: deltas,
+            target_cooldown_hours: None,
+        })
+        .map_err(ledger_error_to_engine_error)?;
+    let now = play.state.scene.encounter.seconds;
+    sync_tactics_pools(engine, d, &play.state, &mut next_ledger, &self_actor);
+    sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
+    play.ledger = Some(next_ledger);
+    Ok(play)
+}
+
+pub(crate) fn finalize_shield_ally_ledger(
+    engine: &Engine,
+    d: &CharacterDraft,
+    mut next_ledger: EncounterLedger,
+    ally: &str,
+    mut play: PlayResult,
+) -> EngineResult<PlayResult> {
+    let self_actor = ActorId::new("self");
+    let now = play.state.scene.encounter.seconds;
+    let rem = shield_ally_remaining_rounds(&play.state, now).unwrap_or(1);
+    next_ledger
+        .start_clock(StartClockRequest {
+            actor: self_actor.clone(),
+            clock_id: SHIELD_ALLY_CLOCK_ID.to_string(),
+            mechanism_id: MechanismId::new("tactics:shield_ally"),
+            display_name: format!("Shield Ally protecting {ally}"),
+            concurrency: None,
+            max_duration_rounds: Some(rem),
+            linger_rounds: 0,
+            on_cease_conditions: Vec::new(),
+            evict_ids: Vec::new(),
+        })
+        .map_err(ledger_error_to_engine_error)?;
+    next_ledger
+        .apply_relational_mark(ApplyMarkRequest {
+            source: self_actor.clone(),
+            kind: SHIELD_ALLY_MARK_KIND.to_string(),
+            target: ActorId::new(ally),
+            mechanism_id: MechanismId::new("tactics:shield_ally"),
+            duration_rounds: Some(rem),
+            max_targets_per_source: 1,
+            replace_oldest_on_exceed: true,
+            bypass_dr: false,
+            channel_deltas: Vec::new(),
+            target_cooldown_hours: None,
+        })
+        .map_err(ledger_error_to_engine_error)?;
+    sync_tactics_pools(engine, d, &play.state, &mut next_ledger, &self_actor);
+    sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
+    play.ledger = Some(next_ledger);
+    Ok(play)
+}
+
+pub(crate) fn finalize_end_shield_ally_ledger(
+    engine: &Engine,
+    d: &CharacterDraft,
+    mut next_ledger: EncounterLedger,
+    mut play: PlayResult,
+) -> EngineResult<PlayResult> {
+    let self_actor = ActorId::new("self");
+    next_ledger
+        .cease_clock(&self_actor, SHIELD_ALLY_CLOCK_ID)
+        .map_err(ledger_error_to_engine_error)?;
+    next_ledger
+        .relational_marks
+        .retain(|k, _| !(k.source == self_actor && k.kind == SHIELD_ALLY_MARK_KIND));
+    let now = play.state.scene.encounter.seconds;
+    sync_tactics_pools(engine, d, &play.state, &mut next_ledger, &self_actor);
+    sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
+    play.ledger = Some(next_ledger);
+    Ok(play)
+}
+
+pub(crate) fn prepare_bond_of_loyalty_ledger(
+    d: &CharacterDraft,
+) -> EngineResult<(EncounterLedger, CharacterDraft)> {
+    let next_ledger = prepare_tactics_ledger(d)?;
+    let self_actor = ActorId::new("self");
+    let loyalty_lockout = LockoutKey::self_only(self_actor.clone(), BOND_OF_LOYALTY_LOCKOUT_KIND);
+    if is_lockout_active(&next_ledger, &loyalty_lockout) {
+        return Err(EngineError::rule_failure(
+            "Bond of Loyalty has already been used this round",
+        ));
+    }
+    let pool_key = PoolKey::new(self_actor, knights_challenge_pool_id());
+    if next_ledger
+        .pools
+        .get(&pool_key)
+        .is_some_and(|pool| pool.remaining() == 0)
+    {
+        return Err(EngineError::rule_failure(
+            "No Knight's Challenge uses remain",
+        ));
+    }
+    let mut effective = d.clone();
+    if let Some(pool) = next_ledger.pools.get(&pool_key) {
+        let mirror_spent = effective
+            .class_play
+            .scene
+            .resources
+            .daily
+            .get(KNIGHTS_CHALLENGE_DAILY_KEY)
+            .copied()
+            .unwrap_or(0);
+        if pool.spent > mirror_spent {
+            effective
+                .class_play
+                .scene
+                .resources
+                .daily
+                .insert(KNIGHTS_CHALLENGE_DAILY_KEY.to_string(), pool.spent);
+        }
+    }
+    Ok((next_ledger, effective))
+}
+
+pub(crate) fn finalize_tactics_pools_and_lockouts(
+    engine: &Engine,
+    d: &CharacterDraft,
+    mut next_ledger: EncounterLedger,
+    mut play: PlayResult,
+) -> EngineResult<PlayResult> {
+    let self_actor = ActorId::new("self");
+    let now = play.state.scene.encounter.seconds;
+    sync_tactics_pools(engine, d, &play.state, &mut next_ledger, &self_actor);
+    sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
+    play.ledger = Some(next_ledger);
+    Ok(play)
+}
+
+pub(crate) fn has_active_external_ward_clock(ledger: &EncounterLedger, ward_id: &str) -> bool {
+    let ward_clock_id = external_attack_ward_clock_id(ward_id);
+    ledger.sustained_clocks.keys().any(|k| {
+        k.clock_id == ward_clock_id && is_sustained_clock_active(ledger, &k.actor, &k.clock_id)
+    })
+}
+
+pub(crate) fn active_external_ward_actors(ledger: &EncounterLedger, ward_id: &str) -> Vec<ActorId> {
+    let ward_clock_id = external_attack_ward_clock_id(ward_id);
+    ledger
+        .sustained_clocks
+        .keys()
+        .filter(|k| {
+            k.clock_id == ward_clock_id && is_sustained_clock_active(ledger, &k.actor, &k.clock_id)
+        })
+        .map(|k| k.actor.clone())
+        .collect()
+}
+
+pub(crate) fn finalize_record_attack_ward_ledger(
+    engine: &Engine,
+    d: &CharacterDraft,
+    mut next_ledger: EncounterLedger,
+    req: crate::attack_wards::ExternalAttackWardRequest<'_>,
+    mut play: PlayResult,
+) -> EngineResult<PlayResult> {
+    let now = d.class_play.scene.encounter.seconds;
+    let expires = now
+        .checked_add(req.remaining_seconds)
+        .ok_or_else(|| EngineError::overflow("Ward expiration overflow"))?;
+    next_ledger
+        .start_clock(StartClockRequest {
+            actor: ActorId::new(req.target),
+            clock_id: external_attack_ward_clock_id(req.id),
+            mechanism_id: MechanismId::new(format!(
+                "tactics:external_attack_ward:{}",
+                attack_ward_slug(req.kind)
+            )),
+            display_name: format!("{:?} ({})", req.kind, req.id),
+            concurrency: None,
+            max_duration_rounds: Some(remaining_rounds(expires, now)),
+            linger_rounds: 0,
+            on_cease_conditions: Vec::new(),
+            evict_ids: Vec::new(),
+        })
+        .map_err(ledger_error_to_engine_error)?;
+    let self_actor = ActorId::new("self");
+    sync_tactics_pools(engine, d, &play.state, &mut next_ledger, &self_actor);
+    sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
+    play.ledger = Some(next_ledger);
+    Ok(play)
+}
+
+pub(crate) fn finalize_end_attack_ward_ledger(
+    engine: &Engine,
+    d: &CharacterDraft,
+    mut next_ledger: EncounterLedger,
+    ward_id: &str,
+    active_actors: Vec<ActorId>,
+    mut play: PlayResult,
+) -> EngineResult<PlayResult> {
+    let ward_clock_id = external_attack_ward_clock_id(ward_id);
+    for actor in active_actors {
+        next_ledger
+            .cease_clock(&actor, &ward_clock_id)
+            .map_err(ledger_error_to_engine_error)?;
+    }
+    for ward in &play.state.combat.external_attack_wards {
+        if ward.id == ward_id {
+            next_ledger
+                .cease_clock(&ActorId::new(ward.target.as_str()), &ward_clock_id)
+                .map_err(ledger_error_to_engine_error)?;
+        }
+    }
+    let self_actor = ActorId::new("self");
+    let now = play.state.scene.encounter.seconds;
+    sync_tactics_pools(engine, d, &play.state, &mut next_ledger, &self_actor);
+    sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
+    play.ledger = Some(next_ledger);
+    Ok(play)
 }
 
 impl Engine {
@@ -698,353 +949,12 @@ impl Engine {
         sync_tactics_to_ledger(self, d, &d.class_play, &mut ledger)?;
         Ok(ledger)
     }
-
-    /// Record an attack event for challenge tracking while authoritatively clearing any
-    /// active Test of Mettle relational mark and clock in `EncounterLedger` (preserving
-    /// Table 7 per-target daily lockouts) and mirroring back into `PlayResult.state`.
-    pub fn record_challenge_attack_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        attacker: &str,
-        target: &str,
-    ) -> EngineResult<TacticsLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        let now = d.class_play.scene.encounter.seconds;
-        sync_ledger_clock_from_seconds(&mut next_ledger, now)?;
-        let self_actor = ActorId::new("self");
-        let mark_key = RelationalMarkKey::new(self_actor.clone(), TEST_OF_METTLE_MARK_KIND, target);
-        let clock_id = test_of_mettle_clock_id(target);
-        let active_in_ledger = next_ledger
-            .relational_marks
-            .get(&mark_key)
-            .is_some_and(|mark| mark.active)
-            || is_sustained_clock_active(&next_ledger, &self_actor, &clock_id);
-
-        let mut effective = d.clone();
-        if attacker != "self"
-            && active_in_ledger
-            && !effective
-                .class_play
-                .combat
-                .tactics
-                .mettle
-                .contains_key(target)
-        {
-            effective
-                .class_play
-                .combat
-                .tactics
-                .mettle
-                .insert(target.to_string(), now.saturating_add(SECONDS_PER_ROUND));
-        }
-
-        let play = self.record_challenge_attack(&effective, attacker, target)?;
-        if attacker != "self" {
-            next_ledger.relational_marks.remove(&mark_key);
-            next_ledger
-                .cease_clock(&self_actor, &clock_id)
-                .map_err(ledger_error_to_engine_error)?;
-        }
-        sync_tactics_pools(self, d, &play.state, &mut next_ledger, &self_actor);
-        sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
-        Ok(build_tactics_outcome(self, d, play, next_ledger))
-    }
-
-    /// Designate a Shield Block opponent while replacing the canonical Table 4 relational
-    /// mark `(self, shield_block, opponent)` in `EncounterLedger` and mirroring into `ClassPlay`.
-    pub fn designate_shield_block_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        opponent: &str,
-        during_own_action: bool,
-    ) -> EngineResult<TacticsLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        let now = d.class_play.scene.encounter.seconds;
-        sync_ledger_clock_from_seconds(&mut next_ledger, now)?;
-        let play = self.designate_shield_block(d, opponent, during_own_action)?;
-        let self_actor = ActorId::new("self");
-        let bonus = shield_block_ac_bonus(d.level_in_class("Knight"));
-        let deltas = if bonus > 0 {
-            vec![ChannelDelta::new("defense.ac", "shield", bonus)]
-        } else {
-            Vec::new()
-        };
-        next_ledger
-            .apply_relational_mark(ApplyMarkRequest {
-                source: self_actor.clone(),
-                kind: SHIELD_BLOCK_MARK_KIND.to_string(),
-                target: ActorId::new(opponent),
-                mechanism_id: MechanismId::new("tactics:shield_block"),
-                duration_rounds: None,
-                max_targets_per_source: 1,
-                replace_oldest_on_exceed: true,
-                bypass_dr: false,
-                channel_deltas: deltas,
-                target_cooldown_hours: None,
-            })
-            .map_err(ledger_error_to_engine_error)?;
-        sync_tactics_pools(self, d, &play.state, &mut next_ledger, &self_actor);
-        sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
-        Ok(build_tactics_outcome(self, d, play, next_ledger))
-    }
-
-    /// Activate Shield Ally while enforcing an authoritative Table 3 guard clock in
-    /// `EncounterLedger` (preventing cleared `ClassPlay` mirrors from re-activating over an
-    /// active guard window) and recording the `(self, shield_ally, ally)` Table 4 mark.
-    pub fn activate_shield_ally_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        ally: &str,
-        mitigation: ShieldAllyMitigation,
-        immediate_available: bool,
-    ) -> EngineResult<TacticsLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        let now = d.class_play.scene.encounter.seconds;
-        sync_ledger_clock_from_seconds(&mut next_ledger, now)?;
-        let self_actor = ActorId::new("self");
-        if is_shield_ally_active(&next_ledger, &self_actor) {
-            return Err(EngineError::rule_failure(
-                "Shield Ally guard window is already active in the encounter ledger; end it at the knight's next turn before reactivating",
-            ));
-        }
-        let play = self.activate_shield_ally(d, ally, mitigation, immediate_available)?;
-        let rem = shield_ally_remaining_rounds(&play.state, now).unwrap_or(1);
-        next_ledger
-            .start_clock(StartClockRequest {
-                actor: self_actor.clone(),
-                clock_id: SHIELD_ALLY_CLOCK_ID.to_string(),
-                mechanism_id: MechanismId::new("tactics:shield_ally"),
-                display_name: format!("Shield Ally protecting {ally}"),
-                concurrency: None,
-                max_duration_rounds: Some(rem),
-                linger_rounds: 0,
-                on_cease_conditions: Vec::new(),
-                evict_ids: Vec::new(),
-            })
-            .map_err(ledger_error_to_engine_error)?;
-        next_ledger
-            .apply_relational_mark(ApplyMarkRequest {
-                source: self_actor.clone(),
-                kind: SHIELD_ALLY_MARK_KIND.to_string(),
-                target: ActorId::new(ally),
-                mechanism_id: MechanismId::new("tactics:shield_ally"),
-                duration_rounds: Some(rem),
-                max_targets_per_source: 1,
-                replace_oldest_on_exceed: true,
-                bypass_dr: false,
-                channel_deltas: Vec::new(),
-                target_cooldown_hours: None,
-            })
-            .map_err(ledger_error_to_engine_error)?;
-        sync_tactics_pools(self, d, &play.state, &mut next_ledger, &self_actor);
-        sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
-        Ok(build_tactics_outcome(self, d, play, next_ledger))
-    }
-
-    /// End Shield Ally at the knight's next turn, ceasing the Table 3 guard clock and
-    /// removing the `(self, shield_ally, ally)` Table 4 relational mark in `EncounterLedger`.
-    pub fn end_shield_ally_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-    ) -> EngineResult<TacticsLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        let now = d.class_play.scene.encounter.seconds;
-        sync_ledger_clock_from_seconds(&mut next_ledger, now)?;
-        let play = self.end_shield_ally_at_next_turn(d)?;
-        let self_actor = ActorId::new("self");
-        next_ledger
-            .cease_clock(&self_actor, SHIELD_ALLY_CLOCK_ID)
-            .map_err(ledger_error_to_engine_error)?;
-        next_ledger
-            .relational_marks
-            .retain(|k, _| !(k.source == self_actor && k.kind == SHIELD_ALLY_MARK_KIND));
-        sync_tactics_pools(self, d, &play.state, &mut next_ledger, &self_actor);
-        sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
-        Ok(build_tactics_outcome(self, d, play, next_ledger))
-    }
-
-    /// Execute Bond of Loyalty while enforcing authoritative Table 2 Knight's Challenge
-    /// daily pool limits and Table 7 once-per-round lockouts in `EncounterLedger`, even
-    /// when `ClassPlay` mirror counters or cooldown fields have been cleared.
-    pub fn bond_of_loyalty_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        key: &str,
-        native_spell: bool,
-        roll: u32,
-    ) -> EngineResult<TacticsLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        let now = d.class_play.scene.encounter.seconds;
-        sync_ledger_clock_from_seconds(&mut next_ledger, now)?;
-        let self_actor = ActorId::new("self");
-        let loyalty_lockout =
-            LockoutKey::self_only(self_actor.clone(), BOND_OF_LOYALTY_LOCKOUT_KIND);
-        if is_lockout_active(&next_ledger, &loyalty_lockout) {
-            return Err(EngineError::rule_failure(
-                "Bond of Loyalty has already been used this round",
-            ));
-        }
-        let pool_key = PoolKey::new(self_actor.clone(), knights_challenge_pool_id());
-        if next_ledger
-            .pools
-            .get(&pool_key)
-            .is_some_and(|pool| pool.remaining() == 0)
-        {
-            return Err(EngineError::rule_failure(
-                "No Knight's Challenge uses remain",
-            ));
-        }
-        let mut effective = d.clone();
-        if let Some(pool) = next_ledger.pools.get(&pool_key) {
-            let mirror_spent = effective
-                .class_play
-                .scene
-                .resources
-                .daily
-                .get(KNIGHTS_CHALLENGE_DAILY_KEY)
-                .copied()
-                .unwrap_or(0);
-            if pool.spent > mirror_spent {
-                effective
-                    .class_play
-                    .scene
-                    .resources
-                    .daily
-                    .insert(KNIGHTS_CHALLENGE_DAILY_KEY.to_string(), pool.spent);
-            }
-        }
-        let play = self.bond_of_loyalty(&effective, key, native_spell, roll)?;
-        sync_tactics_pools(self, d, &play.state, &mut next_ledger, &self_actor);
-        sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
-        Ok(build_tactics_outcome(self, d, play, next_ledger))
-    }
-
-    /// Record an external attack ward while enforcing uniqueness against active Table 3
-    /// ward clocks in `EncounterLedger` and starting the canonical ward clock on `req.target`.
-    pub fn record_external_attack_ward_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: ExternalAttackWardRequest<'_>,
-    ) -> EngineResult<TacticsLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        let now = d.class_play.scene.encounter.seconds;
-        sync_ledger_clock_from_seconds(&mut next_ledger, now)?;
-        let ward_clock_id = external_attack_ward_clock_id(req.id);
-        let duplicate_in_ledger = next_ledger.sustained_clocks.keys().any(|k| {
-            k.clock_id == ward_clock_id
-                && is_sustained_clock_active(&next_ledger, &k.actor, &k.clock_id)
-        });
-        if duplicate_in_ledger {
-            return Err(EngineError::invalid_input(
-                "Record a unique actual external Entropic Shield/Aura of Unluck effect, remaining duration and original source; self uses its native ability lifecycle",
-            ));
-        }
-        let play = self.record_external_attack_ward(d, req)?;
-        let target = ActorId::new(req.target);
-        let expires = now
-            .checked_add(req.remaining_seconds)
-            .ok_or_else(|| EngineError::overflow("Ward expiration overflow"))?;
-        next_ledger
-            .start_clock(StartClockRequest {
-                actor: target,
-                clock_id: ward_clock_id,
-                mechanism_id: MechanismId::new(format!(
-                    "tactics:external_attack_ward:{}",
-                    attack_ward_slug(req.kind)
-                )),
-                display_name: format!("{:?} ({})", req.kind, req.id),
-                concurrency: None,
-                max_duration_rounds: Some(remaining_rounds(expires, now)),
-                linger_rounds: 0,
-                on_cease_conditions: Vec::new(),
-                evict_ids: Vec::new(),
-            })
-            .map_err(ledger_error_to_engine_error)?;
-        let self_actor = ActorId::new("self");
-        sync_tactics_pools(self, d, &play.state, &mut next_ledger, &self_actor);
-        sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
-        Ok(build_tactics_outcome(self, d, play, next_ledger))
-    }
-
-    /// End an active external attack ward in both `ClassPlay` and `EncounterLedger` Table 3,
-    /// honoring authoritative active ward clocks in `EncounterLedger` even if the `ClassPlay`
-    /// mirror vector was cleared.
-    pub fn end_external_attack_ward_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        id: &str,
-        source: &str,
-    ) -> EngineResult<TacticsLedgerOutcome> {
-        if source.trim().is_empty() || source.len() > 4000 {
-            return Err(EngineError::invalid_input(
-                "Record the actual ward-ending source or suppression event",
-            ));
-        }
-        let mut next_ledger = ledger.clone();
-        let now = d.class_play.scene.encounter.seconds;
-        sync_ledger_clock_from_seconds(&mut next_ledger, now)?;
-        let ward_clock_id = external_attack_ward_clock_id(id);
-        let active_actors: Vec<ActorId> = next_ledger
-            .sustained_clocks
-            .keys()
-            .filter(|k| {
-                k.clock_id == ward_clock_id
-                    && is_sustained_clock_active(&next_ledger, &k.actor, &k.clock_id)
-            })
-            .map(|k| k.actor.clone())
-            .collect();
-        let active_in_play = d
-            .class_play
-            .combat
-            .external_attack_wards
-            .iter()
-            .any(|ward| ward.id == id && ward.ended.is_none());
-
-        let play = if active_in_play {
-            self.end_external_attack_ward(d, id, source)?
-        } else if !active_actors.is_empty() {
-            crate::feature_resolution::finish(
-                d.class_play.clone(),
-                true,
-                vec![format!(
-                    "External attack ward {id} ended in encounter ledger; original source and historical attack outcomes remain unchanged."
-                )],
-            )?
-        } else {
-            return Err(EngineError::rule_failure(
-                "No active external attack ward with this identity",
-            ));
-        };
-
-        for actor in active_actors {
-            next_ledger
-                .cease_clock(&actor, &ward_clock_id)
-                .map_err(ledger_error_to_engine_error)?;
-        }
-        for ward in &play.state.combat.external_attack_wards {
-            if ward.id == id {
-                next_ledger
-                    .cease_clock(&ActorId::new(ward.target.as_str()), &ward_clock_id)
-                    .map_err(ledger_error_to_engine_error)?;
-            }
-        }
-        let self_actor = ActorId::new("self");
-        sync_tactics_pools(self, d, &play.state, &mut next_ledger, &self_actor);
-        sync_tactics_lockouts(&play.state, &mut next_ledger, &self_actor, now)?;
-        Ok(build_tactics_outcome(self, d, play, next_ledger))
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{attack_wards::ExternalAttackWardRequest, primitives::pool::ledger_pool_counter};
     use pcgen_core::{
         actions::ReactiveActions,
         advancement::{AdvancementFrame, AdvancementLane},
@@ -1053,7 +963,10 @@ mod tests {
         loyal_death::LoyalDeathUse,
         magic::{ClassMagic, FeatureFormula, SaveKind},
         rules::{CompiledEntity, EntityMetadata},
-        tactics::{FightingChallenge, LoyaltyEffect, RallyFearEffect, ShieldAllyProtection},
+        tactics::{
+            FightingChallenge, LoyaltyEffect, RallyFearEffect, ShieldAllyMitigation,
+            ShieldAllyProtection,
+        },
         vocab::EntityCategory,
         AttackProgression, ClassDefinition, CompiledRulePack, EntityId, RaceDefinition,
         SaveProgression,
@@ -1355,7 +1268,7 @@ mod tests {
     }
 
     #[test]
-    fn shield_block_and_shield_ally_with_ledger_enforce_marks_and_authority() {
+    fn shield_block_and_shield_ally_enforce_marks_and_authority() {
         let engine = knight_test_engine();
         let mut draft = knight_draft(16);
         draft.class_play.scene.encounter.seconds = 12;
@@ -1367,22 +1280,24 @@ mod tests {
             turn_ids: ["turn-1".to_string()].into_iter().collect(),
         });
 
-        let sb1 = match engine.designate_shield_block_with_ledger(
-            &draft,
-            &EncounterLedger::new(),
-            "foe_a",
-            true,
-        ) {
+        let sb1 = match engine.designate_shield_block(&draft, "foe_a", true) {
             Ok(out) => out,
-            Err(err) => panic!("designate_shield_block_with_ledger foe_a failed: {err}"),
+            Err(err) => panic!("designate_shield_block foe_a failed: {err}"),
         };
+        assert!(sb1.ledger.is_some());
+        sb1.apply_to(&mut draft);
         let self_actor = ActorId::new("self");
         assert_eq!(
-            sb1.play.state.combat.tactics.shield_block_target.as_deref(),
+            draft
+                .class_play
+                .combat
+                .tactics
+                .shield_block_target
+                .as_deref(),
             Some("foe_a")
         );
-        assert!(sb1
-            .ledger
+        assert!(draft
+            .encounter_ledger
             .relational_marks
             .contains_key(&RelationalMarkKey::new(
                 self_actor.clone(),
@@ -1391,22 +1306,22 @@ mod tests {
             )));
 
         // Re-designating foe_b replaces foe_a via max_targets_per_source = 1.
-        draft.class_play = sb1.play.state;
-        let sb2 =
-            match engine.designate_shield_block_with_ledger(&draft, &sb1.ledger, "foe_b", true) {
-                Ok(out) => out,
-                Err(err) => panic!("designate_shield_block_with_ledger foe_b failed: {err}"),
-            };
-        assert!(!sb2
-            .ledger
+        let sb2 = match engine.designate_shield_block(&draft, "foe_b", true) {
+            Ok(out) => out,
+            Err(err) => panic!("designate_shield_block foe_b failed: {err}"),
+        };
+        assert!(sb2.ledger.is_some());
+        sb2.apply_to(&mut draft);
+        assert!(!draft
+            .encounter_ledger
             .relational_marks
             .contains_key(&RelationalMarkKey::new(
                 self_actor.clone(),
                 SHIELD_BLOCK_MARK_KIND,
                 "foe_a"
             )));
-        assert!(sb2
-            .ledger
+        assert!(draft
+            .encounter_ledger
             .relational_marks
             .contains_key(&RelationalMarkKey::new(
                 self_actor.clone(),
@@ -1415,27 +1330,27 @@ mod tests {
             )));
 
         // Activate Shield Ally -> records Table 3 clock + Table 4 (self, shield_ally, ally) mark.
-        draft.class_play = sb2.play.state;
-        let sa = match engine.activate_shield_ally_with_ledger(
+        let sa = match engine.activate_shield_ally(
             &draft,
-            &sb2.ledger,
             "ally",
             ShieldAllyMitigation::AfterAllyDr,
             true,
         ) {
             Ok(out) => out,
-            Err(err) => panic!("activate_shield_ally_with_ledger failed: {err}"),
+            Err(err) => panic!("activate_shield_ally failed: {err}"),
         };
-        assert!(is_shield_ally_active(&sa.ledger, &self_actor));
-        assert!(sa
-            .ledger
+        assert!(sa.ledger.is_some());
+        sa.apply_to(&mut draft);
+        assert!(is_shield_ally_active(&draft.encounter_ledger, &self_actor));
+        assert!(draft
+            .encounter_ledger
             .relational_marks
             .contains_key(&RelationalMarkKey::new(
                 self_actor.clone(),
                 SHIELD_ALLY_MARK_KIND,
                 "ally"
             )));
-        assert!(sa.play.state.combat.tactics.shield_ally.is_some());
+        assert!(draft.class_play.combat.tactics.shield_ally.is_some());
 
         // Clearing ClassPlay Shield Ally & swift mirrors cannot bypass active ledger clock.
         let mut tampered = draft.clone();
@@ -1447,35 +1362,31 @@ mod tests {
             blocked_through_turn: None,
             turn_ids: ["turn-1".to_string()].into_iter().collect(),
         });
-        let bypass = engine.activate_shield_ally_with_ledger(
-            &tampered,
-            &sa.ledger,
-            "ally",
-            ShieldAllyMitigation::AfterAllyDr,
-            true,
-        );
+        let bypass =
+            engine.activate_shield_ally(&tampered, "ally", ShieldAllyMitigation::AfterAllyDr, true);
         assert!(matches!(bypass, Err(EngineError::RuleFailure(_))));
 
         // Ending Shield Ally ceases Table 3 clock, removes Table 4 mark, and clears ClassPlay mirror.
-        draft.class_play = sa.play.state;
-        let ended = match engine.end_shield_ally_with_ledger(&draft, &sa.ledger) {
+        let ended = match engine.end_shield_ally_at_next_turn(&draft) {
             Ok(out) => out,
-            Err(err) => panic!("end_shield_ally_with_ledger failed: {err}"),
+            Err(err) => panic!("end_shield_ally_at_next_turn failed: {err}"),
         };
-        assert!(!is_shield_ally_active(&ended.ledger, &self_actor));
-        assert!(!ended
-            .ledger
+        assert!(ended.ledger.is_some());
+        ended.apply_to(&mut draft);
+        assert!(!is_shield_ally_active(&draft.encounter_ledger, &self_actor));
+        assert!(!draft
+            .encounter_ledger
             .relational_marks
             .contains_key(&RelationalMarkKey::new(
                 self_actor,
                 SHIELD_ALLY_MARK_KIND,
                 "ally"
             )));
-        assert!(ended.play.state.combat.tactics.shield_ally.is_none());
+        assert!(draft.class_play.combat.tactics.shield_ally.is_none());
     }
 
     #[test]
-    fn challenge_attack_with_ledger_ends_mettle_and_preserves_daily_lockout() {
+    fn challenge_attack_ends_mettle_and_preserves_daily_lockout() {
         let engine = knight_test_engine();
         let self_actor = ActorId::new("self");
         // Seed Test of Mettle on foe_a in ledger (clock + mark + daily lockout), then clear ClassPlay mettle mirror.
@@ -1493,49 +1404,47 @@ mod tests {
             .tactics
             .mettle_used
             .insert("foe_a".to_string());
-        let mettle_ledger = match engine.sync_tactics_encounter_ledger(&mettle_draft) {
+        mettle_draft.encounter_ledger = match engine.sync_tactics_encounter_ledger(&mettle_draft) {
             Ok(l) => l,
             Err(err) => panic!("sync mettle ledger failed: {err}"),
         };
         mettle_draft.class_play.combat.tactics.mettle.clear();
 
-        let attacked = match engine.record_challenge_attack_with_ledger(
-            &mettle_draft,
-            &mettle_ledger,
-            "ally",
-            "foe_a",
-        ) {
+        let attacked = match engine.record_challenge_attack(&mettle_draft, "ally", "foe_a") {
             Ok(out) => out,
-            Err(err) => panic!("record_challenge_attack_with_ledger failed: {err}"),
+            Err(err) => panic!("record_challenge_attack failed: {err}"),
         };
-        assert!(!attacked
-            .ledger
-            .relational_marks
-            .contains_key(&RelationalMarkKey::new(
-                self_actor.clone(),
-                TEST_OF_METTLE_MARK_KIND,
-                "foe_a"
-            )));
+        assert!(attacked.ledger.is_some());
+        assert!(attacked
+            .facts
+            .iter()
+            .any(|fact| fact.contains("Test of Mettle ended")));
+        attacked.apply_to(&mut mettle_draft);
+        assert!(
+            !mettle_draft
+                .encounter_ledger
+                .relational_marks
+                .contains_key(&RelationalMarkKey::new(
+                    self_actor.clone(),
+                    TEST_OF_METTLE_MARK_KIND,
+                    "foe_a"
+                ))
+        );
         assert!(!is_sustained_clock_active(
-            &attacked.ledger,
+            &mettle_draft.encounter_ledger,
             &self_actor,
             &test_of_mettle_clock_id("foe_a")
         ));
         assert!(is_challenge_target_locked_out(
-            &attacked.ledger,
+            &mettle_draft.encounter_ledger,
             &self_actor,
             METTLE_TARGET_LOCKOUT_KIND,
             &ActorId::new("foe_a")
         ));
-        assert!(attacked
-            .play
-            .facts
-            .iter()
-            .any(|fact| fact.contains("Test of Mettle ended")));
     }
 
     #[test]
-    fn bond_of_loyalty_with_ledger_enforces_pool_and_lockout_over_cleared_mirrors() {
+    fn bond_of_loyalty_enforces_pool_and_lockout_over_cleared_mirrors() {
         let engine = knight_test_engine();
         let mut draft = knight_draft(16);
         draft.class_play.scene.encounter.seconds = 12;
@@ -1550,54 +1459,62 @@ mod tests {
             },
         );
 
-        let first = match engine.bond_of_loyalty_with_ledger(
-            &draft,
-            &EncounterLedger::new(),
-            "charm-1",
-            false,
-            10,
-        ) {
+        let first = match engine.bond_of_loyalty(&draft, "charm-1", false, 10) {
             Ok(out) => out,
-            Err(err) => panic!("first bond_of_loyalty_with_ledger failed: {err}"),
+            Err(err) => panic!("first bond_of_loyalty failed: {err}"),
         };
+        assert!(first.ledger.is_some());
+        first.apply_to(&mut draft);
         let self_actor = ActorId::new("self");
-        assert_eq!(first.challenge_pool.capacity, 10);
-        assert_eq!(first.challenge_pool.spent, 1);
+        let pool1 = ledger_pool_counter(
+            &draft.encounter_ledger,
+            &self_actor,
+            &knights_challenge_pool_id(),
+            0,
+        );
+        assert_eq!(pool1.capacity, 10);
+        assert_eq!(pool1.spent, 1);
         assert_eq!(
-            first
-                .play
-                .state
+            draft
+                .class_play
                 .scene
                 .resources
                 .daily
                 .get(KNIGHTS_CHALLENGE_DAILY_KEY),
             Some(&1)
         );
-        assert!(is_bond_of_loyalty_locked_out(&first.ledger, &self_actor));
+        assert!(is_bond_of_loyalty_locked_out(
+            &draft.encounter_ledger,
+            &self_actor
+        ));
 
         // Clearing ClassPlay mirror cooldown and daily usage cannot bypass the ledger lockout.
         let mut cleared = draft.clone();
         cleared.class_play.combat.tactics.loyalty_next_use = 0;
         cleared.class_play.combat.tactics.loyalty_action_turn = None;
         cleared.class_play.scene.resources.daily.clear();
-        let same_round =
-            engine.bond_of_loyalty_with_ledger(&cleared, &first.ledger, "charm-1", false, 10);
+        let same_round = engine.bond_of_loyalty(&cleared, "charm-1", false, 10);
         assert!(matches!(same_round, Err(EngineError::RuleFailure(_))));
 
         // Advance one round (+6s) so lockout expires, keep ClassPlay daily mirror cleared (0),
         // and verify ledger still remembers spent = 1 -> increments to 2 and mirrors 2 back.
         cleared.class_play.scene.encounter.seconds = 18;
-        let second =
-            match engine.bond_of_loyalty_with_ledger(&cleared, &first.ledger, "charm-1", false, 10)
-            {
-                Ok(out) => out,
-                Err(err) => panic!("second bond_of_loyalty_with_ledger failed: {err}"),
-            };
-        assert_eq!(second.challenge_pool.spent, 2);
+        let second = match engine.bond_of_loyalty(&cleared, "charm-1", false, 10) {
+            Ok(out) => out,
+            Err(err) => panic!("second bond_of_loyalty failed: {err}"),
+        };
+        assert!(second.ledger.is_some());
+        second.apply_to(&mut cleared);
+        let pool2 = ledger_pool_counter(
+            &cleared.encounter_ledger,
+            &self_actor,
+            &knights_challenge_pool_id(),
+            0,
+        );
+        assert_eq!(pool2.spent, 2);
         assert_eq!(
-            second
-                .play
-                .state
+            cleared
+                .class_play
                 .scene
                 .resources
                 .daily
@@ -1606,9 +1523,8 @@ mod tests {
         );
 
         // Saturate the ledger pool (10/10) while ClassPlay daily mirror is 0 -> ledger blocks spend.
-        let mut exhausted_ledger = second.ledger.clone();
         sync_ledger_pool(
-            &mut exhausted_ledger,
+            &mut cleared.encounter_ledger,
             &self_actor,
             &knights_challenge_pool_id(),
             DailyCounter {
@@ -1619,13 +1535,12 @@ mod tests {
         );
         cleared.class_play.scene.encounter.seconds = 30;
         cleared.class_play.scene.resources.daily.clear();
-        let blocked =
-            engine.bond_of_loyalty_with_ledger(&cleared, &exhausted_ledger, "charm-1", false, 10);
+        let blocked = engine.bond_of_loyalty(&cleared, "charm-1", false, 10);
         assert!(matches!(blocked, Err(EngineError::RuleFailure(_))));
     }
 
     #[test]
-    fn external_attack_wards_with_ledger_sync_and_enforce_authority() {
+    fn external_attack_wards_sync_and_enforce_authority() {
         let engine = knight_test_engine();
         let mut draft = knight_draft(16);
         draft.class_play.scene.encounter.seconds = 12;
@@ -1638,70 +1553,74 @@ mod tests {
             actual_effect: true,
         };
 
-        let recorded = match engine.record_external_attack_ward_with_ledger(
-            &draft,
-            &EncounterLedger::new(),
-            req,
-        ) {
+        let recorded = match engine.record_external_attack_ward(&draft, req) {
             Ok(out) => out,
-            Err(err) => panic!("record_external_attack_ward_with_ledger failed: {err}"),
+            Err(err) => panic!("record_external_attack_ward failed: {err}"),
         };
+        assert!(recorded.ledger.is_some());
+        let mut active_draft = draft.clone();
+        recorded.apply_to(&mut active_draft);
         let foe_a = ActorId::new("foe_a");
         assert!(is_external_attack_ward_active(
-            &recorded.ledger,
+            &active_draft.encounter_ledger,
             &foe_a,
             "ward-unluck-1"
         ));
-        assert_eq!(recorded.play.state.combat.external_attack_wards.len(), 1);
+        assert_eq!(
+            active_draft.class_play.combat.external_attack_wards.len(),
+            1
+        );
 
         // Clearing ClassPlay external_attack_wards cannot permit duplicate active ward ID in ledger.
-        let dup = engine.record_external_attack_ward_with_ledger(&draft, &recorded.ledger, req);
+        let mut cleared_wards = active_draft.clone();
+        cleared_wards
+            .class_play
+            .combat
+            .external_attack_wards
+            .clear();
+        let dup = engine.record_external_attack_ward(&cleared_wards, req);
         assert!(matches!(dup, Err(EngineError::InvalidInput(_))));
 
         // Ending ward works even when ClassPlay mirror was cleared, ceasing the ledger clock.
-        let ended_from_ledger = match engine.end_external_attack_ward_with_ledger(
-            &draft,
-            &recorded.ledger,
+        let ended_from_ledger = match engine.end_external_attack_ward(
+            &cleared_wards,
             "ward-unluck-1",
             "Dispel Magic",
         ) {
             Ok(out) => out,
-            Err(err) => panic!("end_external_attack_ward_with_ledger failed: {err}"),
+            Err(err) => panic!("end_external_attack_ward from ledger failed: {err}"),
         };
+        assert!(ended_from_ledger.ledger.is_some());
+        ended_from_ledger.apply_to(&mut cleared_wards);
         assert!(!is_external_attack_ward_active(
-            &ended_from_ledger.ledger,
+            &cleared_wards.encounter_ledger,
             &foe_a,
             "ward-unluck-1"
         ));
 
         // Ending again once ceased fails cleanly.
-        let missing = engine.end_external_attack_ward_with_ledger(
-            &draft,
-            &ended_from_ledger.ledger,
-            "ward-unluck-1",
-            "Second dispel",
-        );
+        let missing =
+            engine.end_external_attack_ward(&cleared_wards, "ward-unluck-1", "Second dispel");
         assert!(matches!(missing, Err(EngineError::RuleFailure(_))));
 
         // Normal end path mirrors ended timestamp into ClassPlay and ceases ledger clock.
-        draft.class_play = recorded.play.state;
-        let ended_normal = match engine.end_external_attack_ward_with_ledger(
-            &draft,
-            &recorded.ledger,
+        let ended_normal = match engine.end_external_attack_ward(
+            &active_draft,
             "ward-unluck-1",
             "Suppression field",
         ) {
             Ok(out) => out,
-            Err(err) => panic!("normal end_external_attack_ward_with_ledger failed: {err}"),
+            Err(err) => panic!("normal end_external_attack_ward failed: {err}"),
         };
+        assert!(ended_normal.ledger.is_some());
+        ended_normal.apply_to(&mut active_draft);
         assert!(!is_external_attack_ward_active(
-            &ended_normal.ledger,
+            &active_draft.encounter_ledger,
             &foe_a,
             "ward-unluck-1"
         ));
-        assert!(ended_normal
-            .play
-            .state
+        assert!(active_draft
+            .class_play
             .combat
             .external_attack_wards
             .iter()

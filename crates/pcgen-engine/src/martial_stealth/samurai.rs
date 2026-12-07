@@ -1097,6 +1097,17 @@ impl Engine {
         crate::feature_resolution::finish(state, !affected.is_empty(), facts)
     }
     pub fn activate_samurai_kiai(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+        let synced = crate::monk_actions::ledger::prepare_martial_ledger(d)?;
+        let mut working = d.clone();
+        crate::monk_actions::ledger::hydrate_daily_pool_from_ledger(
+            &mut working,
+            &synced,
+            crate::monk_actions::ledger::SAMURAI_KIAI_POOL_ID,
+            crate::monk_actions::ledger::SAMURAI_KIAI_MIRROR_KEY,
+            1,
+            "No Kiai Smite daily uses remain",
+        )?;
+        let d = &working;
         crate::monk_actions::require_action_available(d)?;
         if d.level_in_class("Samurai") < 3 || !charisma_features_active(d) {
             return Err(EngineError::rule_failure(
@@ -1189,14 +1200,15 @@ impl Engine {
             .resources
             .daily
             .insert("samurai_kiai_smite".into(), used + 1);
-        crate::feature_resolution::finish(
+        let play = crate::feature_resolution::finish(
             state,
             true,
             vec![format!(
                 "Kiai Smite: free-action great cry; use {}/{capacity} spent. Next attack and damage gain +{bonus}; a miss spends the pending attack benefit. This extraordinary feature is not an alignment-targeted Paladin smite.",
                 used + 1
             )],
-        )
+        )?;
+        crate::monk_actions::ledger::finalize_martial_play(self, d, synced, play)
     }
     pub fn record_samurai_dishonor(
         &self,

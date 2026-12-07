@@ -45,7 +45,14 @@ impl Engine {
                 "Touch delivery requires the held-charge attack form; it cannot bypass contact or discharge",
             ));
         }
-        self.resolve_delivered_spell(d, casting, r, false)
+        let mut play = self.resolve_delivered_spell(d, casting, r, false)?;
+        let mut next_ledger = play
+            .ledger
+            .take()
+            .unwrap_or_else(|| d.encounter_ledger.clone());
+        super::sync_spell_defenses_to_ledger(&play.state, &mut next_ledger)?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 
     pub(crate) fn resolve_delivered_spell(

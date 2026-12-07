@@ -1,6 +1,10 @@
 //! Pre-execution seeding of static character traits, proficiencies, spellcasting
 //! prerequisites, active abilities, and runtime formula vocabulary variables.
 
+use super::body::{
+    draft_all_template_names, find_race_definition, find_template_definition,
+    resolve_draft_creature_body,
+};
 use super::bonuses::seed_weapon_bonus;
 use super::execution::unavailable_class_source;
 use super::index::{
@@ -18,6 +22,9 @@ struct RaceTemplateTraits {
     templates: BTreeSet<String>,
     race_creature_type: Option<String>,
     race_subtypes: Vec<String>,
+    race_counts_as: BTreeSet<String>,
+    creature_body: Option<pcgen_core::creature_body::CreatureBody>,
+    body_diagnostics: Vec<String>,
     vision: Vec<String>,
     region: String,
     legs: u32,
@@ -83,9 +90,12 @@ pub(super) fn build_initial_effect_state(
     let ability_modifiers = derive_ability_modifiers(
         pack,
         draft,
+        race_traits.creature_body.as_ref(),
         &mut stat_diagnostics,
         &mut unresolved_variables,
     );
+    let hit_dice = compute_hit_dice(pack, draft, race_traits.creature_body.as_ref());
+    let body_diagnostics = race_traits.body_diagnostics;
 
     let mut state = EffectState {
         unresolved_variables,
@@ -94,6 +104,8 @@ pub(super) fn build_initial_effect_state(
         race_types: race_traits.race_types,
         race_creature_type: race_traits.race_creature_type,
         race_subtypes: race_traits.race_subtypes,
+        race_counts_as: race_traits.race_counts_as,
+        creature_body: race_traits.creature_body,
         skill_types,
         class_skills,
         spell_descriptors: known_spells.descriptors,
@@ -130,9 +142,10 @@ pub(super) fn build_initial_effect_state(
             .as_deref()
             .and_then(|deity| pack.deities.get(deity))
             .and_then(|definition| definition.alignment.clone()),
-        hit_dice: compute_hit_dice(pack, draft),
+        hit_dice,
         ..EffectState::default()
     };
+    state.extend_diagnostics(crate::snapshot::SnapshotDomain::CoreStats, body_diagnostics);
     if let Some(error) = favored_soul_error {
         state.push_diagnostic(crate::snapshot::SnapshotDomain::Spellcasting, error);
     }
@@ -152,27 +165,18 @@ pub(super) fn build_initial_effect_state(
     (initial, state)
 }
 
-fn find_template<'a>(
-    pack: &'a CompiledRulePack,
-    name: &str,
-) -> Option<&'a pcgen_core::domain::TemplateDefinition> {
-    pack.templates.get(name).or_else(|| {
-        pack.templates
-            .values()
-            .find(|template| template.id.eq_ignore_ascii_case(name))
-    })
-}
-
 fn derive_race_and_template_traits(
     pack: &CompiledRulePack,
     draft: &CharacterDraft,
 ) -> RaceTemplateTraits {
-    let race = pack.races.get(&draft.race_id);
-    // Resolve base size from the draft's race so PREBASESIZE* predicates work.
-    let size = race
-        .map(|race| race.size.clone())
-        .filter(|size| !size.trim().is_empty())
-        .unwrap_or_else(|| "Medium".to_string());
+    let race = find_race_definition(pack, &draft.race_id);
+    let resolution = resolve_draft_creature_body(pack, draft);
+    let ordered_template_names = draft_all_template_names(pack, draft);
+    let templates: BTreeSet<String> = ordered_template_names
+        .iter()
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
+
     let race_types = race
         .map(|race| {
             race.type_tags
@@ -181,20 +185,63 @@ fn derive_race_and_template_traits(
                 .collect()
         })
         .unwrap_or_default();
-    let mut templates: BTreeSet<String> = race
-        .map(|race| race.templates.clone())
-        .unwrap_or_default()
-        .into_iter()
-        .map(|name| name.to_ascii_lowercase())
-        .collect();
-    templates.extend(draft.templates.iter().map(|name| name.to_ascii_lowercase()));
 
-    let (race_creature_type, race_subtypes, legs) =
-        derive_creature_type_and_legs(pack, draft, race);
-    let (vision, region) = derive_vision_and_region(pack, race, &templates);
+    let size = resolution
+        .body
+        .as_ref()
+        .map(|body| body.size.clone())
+        .or_else(|| {
+            race.map(|race| race.size.clone())
+                .filter(|size| !size.trim().is_empty())
+        })
+        .unwrap_or_else(|| "Medium".to_string());
+
+    let race_creature_type = resolution.body.as_ref().and_then(|body| {
+        resolution
+            .has_explicit_creature_type
+            .then(|| body.creature_type.to_ascii_lowercase())
+    });
+    let race_subtypes = resolution
+        .body
+        .as_ref()
+        .map(|body| {
+            body.subtypes
+                .iter()
+                .map(|sub| sub.to_ascii_lowercase())
+                .collect()
+        })
+        .unwrap_or_default();
+    let race_counts_as = resolution
+        .body
+        .as_ref()
+        .map(|body| {
+            body.counts_as
+                .iter()
+                .map(|entry| entry.trim().to_ascii_lowercase())
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let legs = derive_legs(pack, race, &ordered_template_names);
+    let (mut vision, region) = derive_vision_and_region(pack, race, &templates);
+    if let Some(body) = &resolution.body {
+        for entry in &body.granted_vision {
+            if !vision
+                .iter()
+                .any(|existing| existing.eq_ignore_ascii_case(entry))
+            {
+                vision.push(entry.clone());
+            }
+        }
+    }
     let hands = race.map(|race| race.hands).unwrap_or(2);
-    let movement = crate::play_queries::druid_actions::shape_movement(draft)
-        .unwrap_or_else(|| race.map(|race| race.movement.clone()).unwrap_or_default());
+    let movement = crate::play_queries::druid_actions::shape_movement(draft).unwrap_or_else(|| {
+        resolution
+            .body
+            .as_ref()
+            .map(|body| body.movement.clone())
+            .unwrap_or_else(|| race.map(|race| race.movement.clone()).unwrap_or_default())
+    });
 
     RaceTemplateTraits {
         size,
@@ -202,6 +249,9 @@ fn derive_race_and_template_traits(
         templates,
         race_creature_type,
         race_subtypes,
+        race_counts_as,
+        creature_body: resolution.body,
+        body_diagnostics: resolution.diagnostics,
         vision,
         region,
         legs,
@@ -210,60 +260,23 @@ fn derive_race_and_template_traits(
     }
 }
 
-fn derive_creature_type_and_legs(
+fn derive_legs(
     pack: &CompiledRulePack,
-    draft: &CharacterDraft,
     race: Option<&pcgen_core::domain::RaceDefinition>,
-) -> (Option<String>, Vec<String>, u32) {
-    let mut race_creature_type = if draft.class_play.divine.necromancy.lich {
-        Some("undead".into())
-    } else {
-        race.and_then(|race| race.traits.race_type.clone())
-            .map(|kind| kind.to_ascii_lowercase())
-    };
-    let mut race_subtypes: Vec<String> = race
-        .map(|race| {
-            race.traits
-                .subtypes
-                .iter()
-                .map(|kind| kind.to_ascii_lowercase())
-                .collect()
-        })
-        .unwrap_or_default();
-    let ordered_templates = race
-        .map(|race| race.templates.as_slice())
-        .unwrap_or_default()
-        .iter()
-        .chain(draft.templates.iter());
-    if !draft.class_play.divine.necromancy.lich {
-        for name in ordered_templates.clone() {
-            if let Some(template) = find_template(pack, name) {
-                if let Some(kind) = template
-                    .type_override
-                    .as_deref()
-                    .or(template.traits.race_type.as_deref())
-                {
-                    race_creature_type = Some(kind.to_ascii_lowercase());
-                }
-                for sub in &template.traits.subtypes {
-                    let sub_lower = sub.to_ascii_lowercase();
-                    if !race_subtypes.contains(&sub_lower) {
-                        race_subtypes.push(sub_lower);
-                    }
-                }
-            }
-        }
-    }
+    ordered_templates: &[String],
+) -> u32 {
     // `LegsFacet.getLegs` starts from the race's `LEGS` — `IntegerKey.LEGS`
     // defaults to 2 — and then walks the character's templates in order, the last
     // one stating a value winning.  A character with no race has none at all.
     let mut legs = race.map(|race| race.traits.legs.unwrap_or(2)).unwrap_or(0);
     for name in ordered_templates {
-        if let Some(value) = find_template(pack, name).and_then(|template| template.traits.legs) {
+        if let Some(value) =
+            find_template_definition(pack, name).and_then(|template| template.traits.legs)
+        {
             legs = value;
         }
     }
-    (race_creature_type, race_subtypes, legs)
+    legs
 }
 
 fn derive_vision_and_region(
@@ -289,7 +302,7 @@ fn derive_vision_and_region(
     let mut region: Option<String> = None;
     let mut subregion: Option<String> = None;
     for name in templates {
-        if let Some(template) = find_template(pack, name) {
+        if let Some(template) = find_template_definition(pack, name) {
             vision.extend(template.traits.vision.iter().cloned());
             if template.traits.region.is_some() {
                 region = template.traits.region.clone();
@@ -744,12 +757,13 @@ fn derive_domains(draft: &CharacterDraft) -> BTreeSet<String> {
 fn derive_ability_modifiers(
     pack: &CompiledRulePack,
     draft: &CharacterDraft,
+    creature_body: Option<&pcgen_core::creature_body::CreatureBody>,
     diagnostics: &mut Vec<String>,
     unresolved_variables: &mut BTreeSet<String>,
 ) -> BTreeMap<String, i32> {
     let mut ability_modifiers = BTreeMap::new();
     let mut stats = crate::play_queries::feature_resolution::encounter_stats(draft);
-    if let Some(race) = pack.races.get(&draft.race_id) {
+    if let Some(race) = find_race_definition(pack, &draft.race_id) {
         for (stat, adjustment) in &race.ability_adjustments {
             if crate::play_queries::druid_actions::replaces_physical(draft, stat) {
                 continue;
@@ -758,6 +772,10 @@ fn derive_ability_modifiers(
         }
     }
     for stat in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
+        if creature_body.is_some_and(|body| body.nonabilities.contains(stat)) {
+            ability_modifiers.insert(stat.to_string(), 0);
+            continue;
+        }
         let score = stats.get(stat).copied().unwrap_or(10);
         match crate::derived::report(
             crate::engine::stat_modifier_for_pack(pack, stat, score),
@@ -774,7 +792,11 @@ fn derive_ability_modifiers(
     ability_modifiers
 }
 
-fn compute_hit_dice(pack: &CompiledRulePack, draft: &CharacterDraft) -> u32 {
+fn compute_hit_dice(
+    pack: &CompiledRulePack,
+    draft: &CharacterDraft,
+    creature_body: Option<&pcgen_core::creature_body::CreatureBody>,
+) -> u32 {
     draft.total_level()
         + if draft.class_levels().iter().any(|entry| {
             pack.classes
@@ -783,7 +805,9 @@ fn compute_hit_dice(pack: &CompiledRulePack, draft: &CharacterDraft) -> u32 {
         }) {
             0
         } else {
-            pack.races.get(&draft.race_id).map_or(0, |r| r.racial_hd)
+            creature_body
+                .map(|body| body.racial_hd)
+                .unwrap_or_else(|| pack.races.get(&draft.race_id).map_or(0, |r| r.racial_hd))
         }
 }
 

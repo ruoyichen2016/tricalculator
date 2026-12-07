@@ -744,6 +744,24 @@ impl Engine {
         source: &str,
         suppressed: bool,
     ) -> EngineResult<PlayResult> {
+        let staged = crate::spirit_shaman::ledger::prepare_staged_ledger(
+            &d.encounter_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        if crate::spirit_shaman::ledger::is_spirit_form_active(&staged, &self_actor) {
+            return Err(EngineError::rule_failure(
+                "An ongoing Spirit Form is already active in EncounterLedger",
+            ));
+        }
+        let working = crate::spirit_shaman::ledger::hydrate_daily_pool_into_draft(
+            d,
+            &staged,
+            crate::spirit_shaman::ledger::SPIRIT_FORM_POOL_ID,
+            crate::spirit_shaman::ledger::SPIRIT_FORM_DAILY_KEY,
+            "No Spirit Form daily uses remain",
+        )?;
+        let d = &working;
         crate::spellthief::require_supernatural_use(d, "self")?;
         crate::native_charge::require_ordinary_action(d)?;
         crate::monk_actions::require_action_available(d)?;
@@ -828,7 +846,8 @@ impl Engine {
                 ended: None,
                 suppressed: false,
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Spirit Form activated: standard action and daily use {}/{capacity}; incorporeal until second {expires}. Base body/type/subtype evidence, other powers and spell slots remain unchanged. Native precision/critical immunity and supported ray corporeality use the temporary form. Derived normal/touch/flat-footed AC removes ordinary material armor/shields and positive natural-armor bonuses, retains native force Shield, and uses the highest typed deflection bonus including current Charisma (minimum +1). The dedicated Dexterity-based 1d6 melee touch is available. Incoming physical weapon hits freeze and resolve nonmagical immunity / independent damage-ignore; optional attack riders, other damage paths and solid-object movement still require dedicated integration.",spent+1)])
+        let play = crate::feature_resolution::finish(state,true,vec![format!("Spirit Form activated: standard action and daily use {}/{capacity}; incorporeal until second {expires}. Base body/type/subtype evidence, other powers and spell slots remain unchanged. Native precision/critical immunity and supported ray corporeality use the temporary form. Derived normal/touch/flat-footed AC removes ordinary material armor/shields and positive natural-armor bonuses, retains native force Shield, and uses the highest typed deflection bonus including current Charisma (minimum +1). The dedicated Dexterity-based 1d6 melee touch is available. Incoming physical weapon hits freeze and resolve nonmagical immunity / independent damage-ignore; optional attack riders, other damage paths and solid-object movement still require dedicated integration.",spent+1)])?;
+        crate::spirit_shaman::ledger::finalize_spirit_play(self, d, staged, play)
     }
     pub fn end_spirit_form(
         &self,
@@ -836,6 +855,24 @@ impl Engine {
         source: &str,
         actual_end: bool,
     ) -> EngineResult<PlayResult> {
+        let mut staged = crate::spirit_shaman::ledger::prepare_staged_ledger(
+            &d.encounter_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        let clock_key = pcgen_core::encounter_ledger::ClockInstanceKey::new(
+            self_actor.clone(),
+            crate::spirit_shaman::ledger::SPIRIT_FORM_CLOCK_ID,
+        );
+        if staged
+            .sustained_clocks
+            .get(&clock_key)
+            .is_some_and(|clock| !clock.active)
+        {
+            return Err(EngineError::rule_failure(
+                "No ongoing Spirit Form in EncounterLedger",
+            ));
+        }
         if !actual_end || source.trim().is_empty() || source.len() > 1000 {
             let msg = "Confirm an actual form ending and its source; safe materialization/location consequences remain separate";
             return Err(if !actual_end {
@@ -844,18 +881,51 @@ impl Engine {
                 EngineError::invalid_input(msg)
             });
         }
-        let mut state = d.class_play.clone();
-        let now = state.scene.encounter.seconds;
-        let form = state
+        let has_mirror = d
+            .class_play
             .spirit
             .spirit_forms
-            .last_mut()
-            .filter(|form| form.ended.is_none())
-            .ok_or_else(|| EngineError::rule_failure("No ongoing Spirit Form"))?;
-        form.ended = Some((now, source.trim().into()));
-        let sequence = state.spirit.spirit_forms.len() as u64;
-        archive_pending_checks(&mut state, sequence);
-        crate::feature_resolution::finish(state,true,vec!["Spirit Form ended; base subtype evidence is retained and no daily use is refunded. This does not move the creature out of solid terrain or settle materialization damage.".into()])
+            .last()
+            .is_some_and(|form| form.ended.is_none());
+        if has_mirror {
+            let mut state = d.class_play.clone();
+            let now = state.scene.encounter.seconds;
+            let form = state
+                .spirit
+                .spirit_forms
+                .last_mut()
+                .filter(|form| form.ended.is_none())
+                .ok_or_else(|| EngineError::rule_failure("No ongoing Spirit Form"))?;
+            form.ended = Some((now, source.trim().into()));
+            let sequence = state.spirit.spirit_forms.len() as u64;
+            archive_pending_checks(&mut state, sequence);
+            let play = crate::feature_resolution::finish(state,true,vec!["Spirit Form ended; base subtype evidence is retained and no daily use is refunded. This does not move the creature out of solid terrain or settle materialization damage.".into()])?;
+            return crate::spirit_shaman::ledger::finalize_spirit_play(self, d, staged, play);
+        }
+        if !crate::spirit_shaman::ledger::is_spirit_form_active(&staged, &self_actor) {
+            return Err(EngineError::rule_failure("No ongoing Spirit Form"));
+        }
+        staged
+            .cease_clock(
+                &self_actor,
+                crate::spirit_shaman::ledger::SPIRIT_FORM_CLOCK_ID,
+            )
+            .map_err(crate::primitives::ledger_error_to_engine_error)?;
+        crate::spirit_shaman::ledger::remove_suppression_mask(
+            &mut staged,
+            &self_actor,
+            crate::spirit_shaman::ledger::SPIRIT_FORM_SUPPRESSION_MASK_ID,
+        );
+        staged.relational_marks.retain(|k, _| {
+            !(k.source == self_actor
+                && k.kind == crate::spirit_shaman::ledger::SPIRIT_FORM_MARK_KIND)
+        });
+        let play = crate::feature_resolution::finish(
+            d.class_play.clone(),
+            true,
+            vec!["Spirit Form ended in EncounterLedger; base subtype evidence is retained and no daily use is refunded.".into()],
+        )?;
+        crate::spirit_shaman::ledger::finalize_spirit_play(self, d, staged, play)
     }
 }
 

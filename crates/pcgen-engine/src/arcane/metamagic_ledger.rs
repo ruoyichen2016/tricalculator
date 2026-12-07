@@ -4,7 +4,6 @@
 
 use crate::{
     class_play::PlayResult,
-    metamagic::MetamagicResolution,
     primitives::{
         pool::{
             ledger_pool_counter, spend_ledger_pool, sync_ledger_pool, DailyCounter,
@@ -17,7 +16,7 @@ use crate::{
 use pcgen_core::{
     class_play::ClassPlay,
     encounter_ledger::EncounterLedger,
-    magic::{MetamagicMode, MetamagicRequest, SpellRule},
+    magic::{MetamagicMode, SpellRule},
     mechanisms::{ActorId, PoolId, PoolResetCadence},
 };
 
@@ -268,14 +267,6 @@ pub fn sync_metamagic_pools_to_ledger(
     Ok(())
 }
 
-/// Paired metamagic preview + canonical `EncounterLedger` outcome.
-#[derive(Debug)]
-pub struct MetamagicLedgerOutcome {
-    pub resolution: MetamagicResolution,
-    pub ledger: EncounterLedger,
-    pub pool_after: DailyCounter,
-}
-
 impl Engine {
     /// Project metamagic feature, Sudden Metamagic, Instant Metamagic, and Metamagic Rod
     /// daily pools from `draft` onto `draft.encounter_ledger`.
@@ -288,62 +279,15 @@ impl Engine {
         Ok(ledger)
     }
 
-    /// Resolve a class metamagic feature attempt (`Cooperative Metamagic` / `Metamagic Effect`)
-    /// reading and debiting its canonical Table 2 daily pool in `EncounterLedger`.
-    pub fn metamagic_preview_with_ledger(
-        &self,
-        draft: &CharacterDraft,
-        ledger: &EncounterLedger,
-        request: &MetamagicRequest,
-    ) -> EngineResult<MetamagicLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, draft.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        let pool_id = metamagic_mode_pool_id(request.mode);
-        let existing_spent = ledger_pool_counter(&next_ledger, &self_actor, &pool_id, 0).spent;
-
-        let mut merged = request.clone();
-        merged.spent = merged.spent.max(existing_spent);
-        let resolution = self.metamagic_preview(draft, &merged)?;
-
-        sync_ledger_pool(
-            &mut next_ledger,
-            &self_actor,
-            &pool_id,
-            DailyCounter {
-                spent: merged.spent,
-                capacity: resolution.uses_per_day,
-            },
-            PoolResetCadence::Daily,
-        );
-        let (_, pool_after) = spend_ledger_pool(
-            &mut next_ledger,
-            LedgerPoolSpendRequest {
-                actor: &self_actor,
-                pool_id: &pool_id,
-                capacity: resolution.uses_per_day,
-                amount: 1,
-                cadence: PoolResetCadence::Daily,
-                clamp_to_remaining: false,
-            },
-        )?;
-        Ok(MetamagicLedgerOutcome {
-            resolution,
-            ledger: next_ledger,
-            pool_after,
-        })
-    }
-
     /// Spend one daily charge from a Metamagic Rod across both `ClassPlay` and `EncounterLedger`.
-    pub fn spend_metamagic_rod_with_ledger(
+    pub fn spend_metamagic_rod(
         &self,
         draft: &CharacterDraft,
-        ledger: &EncounterLedger,
         rod_id: &str,
         uses_per_day: u32,
-    ) -> EngineResult<(PlayResult, EncounterLedger)> {
+    ) -> EngineResult<PlayResult> {
         let mut state = draft.class_play.clone();
-        let mut next_ledger = ledger.clone();
+        let mut next_ledger = draft.encounter_ledger.clone();
         sync_ledger_clock_from_seconds(&mut next_ledger, state.scene.encounter.seconds)?;
         let self_actor = ActorId::new("self");
         let pool_id =
@@ -376,31 +320,30 @@ impl Engine {
             rod_id,
             uses_per_day,
         )?;
-        let play = crate::primitives::sla::finish_checked(
+        crate::primitives::sla::finish_ledger_checked(
             state,
+            next_ledger,
             true,
             vec![format!(
                 "Metamagic rod {rod_id}: daily charge {}/{} spent.",
                 counter.spent, counter.capacity
             )],
-        )?;
-        Ok((play, next_ledger))
+        )
     }
 
     /// Spend one Sudden Metamagic daily use across both `ClassPlay` and `EncounterLedger`.
-    pub fn spend_sudden_metamagic_with_ledger(
+    pub fn spend_sudden_metamagic(
         &self,
         draft: &CharacterDraft,
-        ledger: &EncounterLedger,
         rule: SpellRule,
-    ) -> EngineResult<(PlayResult, EncounterLedger)> {
+    ) -> EngineResult<PlayResult> {
         if !crate::class_features::sudden_granted(self.pack(), draft, rule) {
             return Err(EngineError::rule_failure(
                 "Sudden metamagic is not granted by an acquired class level",
             ));
         }
         let mut state = draft.class_play.clone();
-        let mut next_ledger = ledger.clone();
+        let mut next_ledger = draft.encounter_ledger.clone();
         sync_ledger_clock_from_seconds(&mut next_ledger, state.scene.encounter.seconds)?;
         let self_actor = ActorId::new("self");
         let pool_id = sudden_metamagic_pool_id(rule);
@@ -424,52 +367,57 @@ impl Engine {
             rule,
             1,
         )?;
-        let play = crate::primitives::sla::finish_checked(
+        crate::primitives::sla::finish_ledger_checked(
             state,
+            next_ledger,
             true,
             vec![format!(
                 "Sudden {key}: daily use {}/{} spent.",
                 counter.spent, counter.capacity
             )],
-        )?;
-        Ok((play, next_ledger))
+        )
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pcgen_core::CompiledRulePack;
 
     #[test]
     fn metamagic_rod_and_sudden_pools_enforce_daily_caps_and_reset() {
-        let mut ledger = EncounterLedger::new();
-        let mut play = ClassPlay::default();
+        let engine = Engine::new(CompiledRulePack::default());
+        let mut draft = CharacterDraft::default();
         let actor = ActorId::new("self");
+        let rod_pool = match metamagic_rod_pool_id("lesser_extend") {
+            Ok(id) => id,
+            Err(err) => panic!("rod pool id failed: {err}"),
+        };
 
         for expected in 1..=3 {
-            let counter = match spend_metamagic_rod_in_ledger(
-                &mut ledger,
-                Some(&mut play),
-                &actor,
+            let play = match engine.spend_metamagic_rod(
+                &draft,
                 "lesser_extend",
                 DEFAULT_METAMAGIC_ROD_USES_PER_DAY,
             ) {
-                Ok(c) => c,
+                Ok(p) => p,
                 Err(err) => panic!("rod spend {expected} failed: {err}"),
             };
+            assert!(play.ledger.is_some());
+            play.apply_to(&mut draft);
+            let counter = ledger_pool_counter(&draft.encounter_ledger, &actor, &rod_pool, 3);
             assert_eq!(counter.spent, expected);
             assert_eq!(counter.remaining(), 3 - expected);
         }
 
-        let exhausted = spend_metamagic_rod_in_ledger(
-            &mut ledger,
-            Some(&mut play),
-            &actor,
-            "lesser_extend",
-            DEFAULT_METAMAGIC_ROD_USES_PER_DAY,
-        );
+        // Clearing ClassPlay mirror cannot bypass canonical EncounterLedger charges.
+        draft.class_play.scene.resources.daily.clear();
+        let exhausted =
+            engine.spend_metamagic_rod(&draft, "lesser_extend", DEFAULT_METAMAGIC_ROD_USES_PER_DAY);
         assert!(matches!(exhausted, Err(EngineError::RuleFailure(_))));
 
+        let mut ledger = draft.encounter_ledger.clone();
+        let mut play = draft.class_play.clone();
         let sudden_ok = spend_sudden_metamagic_in_ledger(
             &mut ledger,
             Some(&mut play),
@@ -490,10 +438,6 @@ mod tests {
         assert!(matches!(sudden_exhausted, Err(EngineError::RuleFailure(_))));
 
         ledger.reset_cadence(PoolResetCadence::Daily);
-        let rod_pool = match metamagic_rod_pool_id("lesser_extend") {
-            Ok(id) => id,
-            Err(err) => panic!("rod pool id failed: {err}"),
-        };
         assert_eq!(
             ledger_pool_counter(&ledger, &actor, &rod_pool, 3).remaining(),
             3

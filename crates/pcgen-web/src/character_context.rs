@@ -14,6 +14,13 @@ pub(super) fn load(state: &AppState, id: &str) -> FormResult<(NativeSaveEnvelope
     load_with_preloaded(state, id, None)
 }
 
+fn map_migrate_error(err: pcgen_save_migrate::MigrateError) -> FormError {
+    match err {
+        pcgen_save_migrate::MigrateError::Builder(builder_err) => FormError::from(builder_err),
+        other => FormError::rule_data(other.to_string()),
+    }
+}
+
 /// Preload a character's rule engine off the Tokio async executor and before
 /// acquiring `mutation_lock` so cold rule compilations never stall writers.
 pub(super) async fn preload_engine(
@@ -23,7 +30,8 @@ pub(super) async fn preload_engine(
     let state = state.clone();
     let id = id.to_string();
     tokio::task::spawn_blocking(move || {
-        let envelope = state.repository.load(&id)?;
+        let envelope = pcgen_save_migrate::load_migrating(&state.repository, &id)
+            .map_err(map_migrate_error)?;
         let pcc = envelope
             .pcc
             .as_deref()
@@ -43,7 +51,8 @@ pub(super) fn load_with_preloaded(
     id: &str,
     preloaded: Option<&(PathBuf, Arc<Engine>)>,
 ) -> FormResult<(NativeSaveEnvelope, Arc<Engine>)> {
-    let mut envelope = state.repository.load(id)?;
+    let mut envelope =
+        pcgen_save_migrate::load_migrating(&state.repository, id).map_err(map_migrate_error)?;
     envelope.character.refresh_build_projection()?;
     let pcc = envelope
         .pcc
@@ -130,4 +139,26 @@ pub(super) fn first_casting_track(engine: &Engine, d: &pcgen_core::CharacterDraf
         })
         .map(|l| l.class_id.clone())
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pcgen_builder::BuilderError;
+    use pcgen_save_migrate::MigrateError;
+
+    #[test]
+    fn map_migrate_error_preserves_not_found_and_maps_schema_errors_to_rule_data() {
+        let not_found = map_migrate_error(MigrateError::Builder(BuilderError::NotFound(
+            "missing-hero".to_string(),
+        )));
+        assert!(matches!(not_found, FormError::NotFound(_)));
+
+        let bad_schema = map_migrate_error(MigrateError::UnsupportedSchema {
+            found: 99,
+            min: 1,
+            max: 3,
+        });
+        assert!(matches!(bad_schema, FormError::RuleData(_)));
+    }
 }

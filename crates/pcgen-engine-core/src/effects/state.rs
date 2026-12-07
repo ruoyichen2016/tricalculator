@@ -78,6 +78,10 @@ pub struct EffectState {
     /// The race's `RACETYPE:` and `RACESUBTYPE:` values, for `PRERACE`.
     pub race_creature_type: Option<String>,
     pub race_subtypes: Vec<String>,
+    /// Lower-cased ancestry eligibility closure (`race_id`, `name`, `serves_as`, `species_family`, `counts_as`).
+    pub race_counts_as: BTreeSet<String>,
+    /// Resolved unified [`pcgen_core::creature_body::CreatureBody`] carrier.
+    pub creature_body: Option<pcgen_core::creature_body::CreatureBody>,
     /// Skill type tag (lowercased) to the skills carrying it, for
     /// `PRESKILL:1,TYPE.Perform=5`.  `predicate_holds` has no pack, so the map
     /// is built once here.

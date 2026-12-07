@@ -3,6 +3,7 @@ format = "gladius.module"
 [[races]]
 id = "Phantom Fungus"
 name = "Phantom Fungus"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Plant"
@@ -23,6 +24,7 @@ page = 207
 [[races]]
 id = "Phase Spider"
 name = "Phase Spider"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -44,6 +46,7 @@ page = 207
 [[races]]
 id = "Phasm"
 name = "Phasm"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Aberration"
@@ -68,6 +71,7 @@ page = 208
 [[races]]
 id = "Purple Worm"
 name = "Purple Worm"
+branch_axis = "base"
 size = "G"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -91,6 +95,7 @@ page = 211
 [[races]]
 id = "Rast"
 name = "Rast"
+branch_axis = "base"
 size = "M"
 speed_feet = 5
 creature_type = "Outsider"
@@ -116,6 +121,7 @@ page = 213
 [[races]]
 id = "Ravid"
 name = "Ravid"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Outsider"
@@ -140,6 +146,7 @@ page = 213
 [[races]]
 id = "Remorhaz"
 name = "Remorhaz"
+branch_axis = "base"
 size = "H"
 speed_feet = 30
 creature_type = "Magical Beast"
@@ -162,6 +169,7 @@ page = 214
 [[races]]
 id = "Roc"
 name = "Roc"
+branch_axis = "base"
 size = "G"
 speed_feet = 20
 creature_type = "Animal"
@@ -181,6 +189,7 @@ page = 215
 [[races]]
 id = "Roper"
 name = "Roper"
+branch_axis = "base"
 size = "L"
 speed_feet = 10
 creature_type = "Magical Beast"
@@ -205,6 +214,7 @@ page = 215
 [[races]]
 id = "Rust Monster"
 name = "Rust Monster"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Aberration"
@@ -223,6 +233,9 @@ page = 216
 [[races]]
 id = "Salamander (Noble)"
 name = "Noble Salamander"
+species_family = "Salamander"
+branch_axis = "subrace"
+counts_as = ["Salamander"]
 size = "L"
 speed_feet = 20
 creature_type = "Outsider"
@@ -250,6 +263,7 @@ page = 218
 [[races]]
 id = "Sea Cat"
 name = "Sea Cat"
+branch_axis = "base"
 size = "L"
 speed_feet = 10
 creature_type = "Magical Beast"
@@ -271,6 +285,7 @@ page = 220
 [[races]]
 id = "Shadow"
 name = "Shadow"
+branch_axis = "base"
 size = "M"
 speed_feet = 0
 creature_type = "Undead"
@@ -298,6 +313,9 @@ page = 221
 [[races]]
 id = "Shadow (Greater)"
 name = "Greater Shadow"
+species_family = "Shadow"
+branch_axis = "monster_age_tier"
+counts_as = ["Shadow"]
 size = "M"
 speed_feet = 0
 creature_type = "Undead"
@@ -325,6 +343,7 @@ page = 221
 [[races]]
 id = "Shield Guardian"
 name = "Shield Guardian"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Construct"
@@ -349,6 +368,7 @@ page = 223
 [[races]]
 id = "Shocker Lizard"
 name = "Shocker Lizard"
+branch_axis = "base"
 size = "S"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -377,6 +397,9 @@ page = 224
 [[races]]
 id = "Skeleton (Human Warrior)"
 name = "Human Warrior Skeleton"
+species_family = "Human"
+branch_axis = "prebaked_template"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Undead"
@@ -399,6 +422,9 @@ page = 225
 [[races]]
 id = "Skeleton (Wolf)"
 name = "Wolf Skeleton"
+species_family = "Wolf"
+branch_axis = "prebaked_template"
+counts_as = ["Wolf"]
 size = "M"
 speed_feet = 50
 creature_type = "Undead"
@@ -421,6 +447,9 @@ page = 225
 [[races]]
 id = "Skeleton (Owlbear)"
 name = "Owlbear Skeleton"
+species_family = "Owlbear"
+branch_axis = "prebaked_template"
+counts_as = ["Owlbear"]
 size = "L"
 speed_feet = 30
 creature_type = "Undead"
@@ -443,6 +472,9 @@ page = 225
 [[races]]
 id = "Skeleton (Troll)"
 name = "Troll Skeleton"
+species_family = "Troll"
+branch_axis = "prebaked_template"
+counts_as = ["Troll"]
 size = "L"
 speed_feet = 30
 creature_type = "Undead"
@@ -465,6 +497,9 @@ page = 226
 [[races]]
 id = "Skeleton (Chimera)"
 name = "Chimera Skeleton"
+species_family = "Chimera"
+branch_axis = "prebaked_template"
+counts_as = ["Chimera"]
 size = "L"
 speed_feet = 30
 creature_type = "Undead"
@@ -487,6 +522,9 @@ page = 226
 [[races]]
 id = "Skeleton (Ettin)"
 name = "Ettin Skeleton"
+species_family = "Ettin"
+branch_axis = "prebaked_template"
+counts_as = ["Ettin"]
 size = "L"
 speed_feet = 40
 creature_type = "Undead"
@@ -509,6 +547,9 @@ page = 226
 [[races]]
 id = "Skeleton (Advanced Megaraptor)"
 name = "Advanced Megaraptor Skeleton"
+species_family = "Dinosaur"
+branch_axis = "prebaked_template"
+counts_as = ["Dinosaur"]
 size = "H"
 speed_feet = 60
 creature_type = "Undead"
@@ -531,6 +572,9 @@ page = 226
 [[races]]
 id = "Skeleton (Cloud Giant)"
 name = "Cloud Giant Skeleton"
+species_family = "Giant"
+branch_axis = "prebaked_template"
+counts_as = ["Giant"]
 size = "H"
 speed_feet = 50
 creature_type = "Undead"
@@ -553,6 +597,9 @@ page = 226
 [[races]]
 id = "Skeleton (Young Adult Red Dragon)"
 name = "Young Adult Red Dragon Skeleton"
+species_family = "Dragon"
+branch_axis = "prebaked_template"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Undead"
@@ -576,6 +623,9 @@ page = 226
 [[races]]
 id = "Slaad (Red)"
 name = "Red Slaad"
+species_family = "Slaad"
+branch_axis = "subrace"
+counts_as = ["Slaad"]
 size = "L"
 speed_feet = 30
 creature_type = "Outsider"
@@ -600,6 +650,9 @@ page = 228
 [[races]]
 id = "Slaad (Blue)"
 name = "Blue Slaad"
+species_family = "Slaad"
+branch_axis = "subrace"
+counts_as = ["Slaad"]
 size = "L"
 speed_feet = 30
 creature_type = "Outsider"
@@ -623,6 +676,9 @@ page = 229
 [[races]]
 id = "Slaad (Green)"
 name = "Green Slaad"
+species_family = "Slaad"
+branch_axis = "subrace"
+counts_as = ["Slaad"]
 size = "L"
 speed_feet = 30
 creature_type = "Outsider"
@@ -646,6 +702,9 @@ page = 230
 [[races]]
 id = "Slaad (Gray)"
 name = "Gray Slaad"
+species_family = "Slaad"
+branch_axis = "subrace"
+counts_as = ["Slaad"]
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -671,6 +730,9 @@ page = 231
 [[races]]
 id = "Slaad (Death)"
 name = "Death Slaad"
+species_family = "Slaad"
+branch_axis = "subrace"
+counts_as = ["Slaad"]
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -697,6 +759,7 @@ page = 231
 [[races]]
 id = "Spectre"
 name = "Spectre"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Undead"
@@ -723,6 +786,9 @@ page = 232
 [[races]]
 id = "Sphinx (Hieracosphinx)"
 name = "Hieracosphinx"
+species_family = "Sphinx"
+branch_axis = "subrace"
+counts_as = ["Sphinx"]
 size = "L"
 speed_feet = 30
 creature_type = "Magical Beast"
@@ -744,6 +810,7 @@ page = 234
 [[races]]
 id = "Spider Eater"
 name = "Spider Eater"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Magical Beast"
@@ -767,6 +834,7 @@ page = 234
 [[races]]
 id = "Stirge"
 name = "Stirge"
+branch_axis = "base"
 size = "T"
 speed_feet = 10
 creature_type = "Magical Beast"
@@ -787,6 +855,9 @@ page = 236
 [[races]]
 id = "Swarm (Bat)"
 name = "Bat Swarm"
+species_family = "Swarm"
+branch_axis = "subrace"
+counts_as = ["Swarm"]
 size = "D"
 speed_feet = 5
 creature_type = "Animal"
@@ -810,6 +881,9 @@ page = 237
 [[races]]
 id = "Swarm (Centipede)"
 name = "Centipede Swarm"
+species_family = "Swarm"
+branch_axis = "subrace"
+counts_as = ["Swarm"]
 size = "D"
 speed_feet = 20
 creature_type = "Vermin"
@@ -835,6 +909,9 @@ page = 238
 [[races]]
 id = "Swarm (Hellwasp)"
 name = "Hellwasp Swarm"
+species_family = "Swarm"
+branch_axis = "subrace"
+counts_as = ["Swarm"]
 size = "D"
 speed_feet = 5
 creature_type = "Magical Beast"
@@ -860,6 +937,9 @@ page = 238
 [[races]]
 id = "Swarm (Locust)"
 name = "Locust Swarm"
+species_family = "Swarm"
+branch_axis = "subrace"
+counts_as = ["Swarm"]
 size = "D"
 speed_feet = 10
 creature_type = "Vermin"
@@ -883,6 +963,9 @@ page = 239
 [[races]]
 id = "Swarm (Rat)"
 name = "Rat Swarm"
+species_family = "Swarm"
+branch_axis = "subrace"
+counts_as = ["Swarm"]
 size = "T"
 speed_feet = 15
 creature_type = "Animal"
@@ -910,6 +993,9 @@ page = 239
 [[races]]
 id = "Swarm (Spider)"
 name = "Spider Swarm"
+species_family = "Swarm"
+branch_axis = "subrace"
+counts_as = ["Swarm"]
 size = "D"
 speed_feet = 20
 creature_type = "Vermin"
@@ -935,6 +1021,7 @@ page = 239
 [[races]]
 id = "Tarrasque"
 name = "Tarrasque"
+branch_axis = "base"
 size = "C"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -964,6 +1051,7 @@ page = 240
 [[races]]
 id = "Tendriculos"
 name = "Tendriculos"
+branch_axis = "base"
 size = "H"
 speed_feet = 20
 creature_type = "Plant"
@@ -986,6 +1074,7 @@ page = 241
 [[races]]
 id = "Thoqqua"
 name = "Thoqqua"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Elemental"
@@ -1010,6 +1099,7 @@ page = 242
 [[races]]
 id = "Titan"
 name = "Titan"
+branch_axis = "base"
 size = "H"
 speed_feet = 60
 creature_type = "Outsider"
@@ -1032,6 +1122,9 @@ page = 242
 [[races]]
 id = "Tojanida (Juvenile)"
 name = "Juvenile Tojanida"
+species_family = "Tojanida"
+branch_axis = "monster_age_tier"
+counts_as = ["Tojanida"]
 size = "S"
 speed_feet = 10
 creature_type = "Outsider"
@@ -1059,6 +1152,9 @@ page = 243
 [[races]]
 id = "Tojanida (Adult)"
 name = "Adult Tojanida"
+species_family = "Tojanida"
+branch_axis = "monster_age_tier"
+counts_as = ["Tojanida"]
 size = "M"
 speed_feet = 10
 creature_type = "Outsider"
@@ -1086,6 +1182,9 @@ page = 243
 [[races]]
 id = "Tojanida (Elder)"
 name = "Elder Tojanida"
+species_family = "Tojanida"
+branch_axis = "monster_age_tier"
+counts_as = ["Tojanida"]
 size = "L"
 speed_feet = 10
 creature_type = "Outsider"
@@ -1113,6 +1212,7 @@ page = 243
 [[races]]
 id = "Umber Hulk"
 name = "Umber Hulk"
+branch_axis = "base"
 size = "L"
 speed_feet = 20
 creature_type = "Aberration"
@@ -1132,6 +1232,9 @@ page = 248
 [[races]]
 id = "Umber Hulk (Truly Horrid)"
 name = "Truly Horrid Umber Hulk"
+species_family = "Umber Hulk"
+branch_axis = "monster_age_tier"
+counts_as = ["Umber Hulk"]
 size = "H"
 speed_feet = 20
 creature_type = "Aberration"
@@ -1151,6 +1254,7 @@ page = 248
 [[races]]
 id = "Vampire Spawn"
 name = "Vampire Spawn"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Undead"
@@ -1189,6 +1293,7 @@ page = 253
 [[races]]
 id = "Vargouille"
 name = "Vargouille"
+branch_axis = "base"
 size = "S"
 speed_feet = 0
 creature_type = "Outsider"
@@ -1211,6 +1316,7 @@ page = 254
 [[races]]
 id = "Wight"
 name = "Wight"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Undead"
@@ -1232,6 +1338,7 @@ page = 255
 [[races]]
 id = "Will-o'-Wisp"
 name = "Will-o'-Wisp"
+branch_axis = "base"
 size = "S"
 speed_feet = 0
 creature_type = "Aberration"
@@ -1254,6 +1361,7 @@ page = 255
 [[races]]
 id = "Wraith"
 name = "Wraith"
+branch_axis = "base"
 size = "M"
 speed_feet = 0
 creature_type = "Undead"
@@ -1282,6 +1390,9 @@ page = 257
 [[races]]
 id = "Wraith (Dread)"
 name = "Dread Wraith"
+species_family = "Wraith"
+branch_axis = "monster_age_tier"
+counts_as = ["Wraith"]
 size = "L"
 speed_feet = 0
 creature_type = "Undead"
@@ -1310,6 +1421,7 @@ page = 258
 [[races]]
 id = "Wyvern"
 name = "Wyvern"
+branch_axis = "base"
 size = "L"
 speed_feet = 20
 creature_type = "Dragon"
@@ -1333,6 +1445,9 @@ page = 259
 [[races]]
 id = "Xorn (Minor)"
 name = "Minor Xorn"
+species_family = "Xorn"
+branch_axis = "monster_age_tier"
+counts_as = ["Xorn"]
 size = "S"
 speed_feet = 20
 creature_type = "Outsider"
@@ -1359,6 +1474,9 @@ page = 260
 [[races]]
 id = "Xorn (Average)"
 name = "Average Xorn"
+species_family = "Xorn"
+branch_axis = "monster_age_tier"
+counts_as = ["Xorn"]
 size = "M"
 speed_feet = 20
 creature_type = "Outsider"
@@ -1386,6 +1504,9 @@ page = 260
 [[races]]
 id = "Xorn (Elder)"
 name = "Elder Xorn"
+species_family = "Xorn"
+branch_axis = "monster_age_tier"
+counts_as = ["Xorn"]
 size = "L"
 speed_feet = 20
 creature_type = "Outsider"
@@ -1413,6 +1534,7 @@ page = 260
 [[races]]
 id = "Yrthak"
 name = "Yrthak"
+branch_axis = "base"
 size = "H"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -1435,6 +1557,9 @@ page = 261
 [[races]]
 id = "Zombie (Kobold)"
 name = "Kobold Zombie"
+species_family = "Kobold"
+branch_axis = "prebaked_template"
+counts_as = ["Kobold"]
 size = "S"
 speed_feet = 30
 creature_type = "Undead"
@@ -1457,6 +1582,9 @@ page = 266
 [[races]]
 id = "Zombie (Human Commoner)"
 name = "Human Commoner Zombie"
+species_family = "Human"
+branch_axis = "prebaked_template"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Undead"
@@ -1479,6 +1607,9 @@ page = 266
 [[races]]
 id = "Zombie (Troglodyte)"
 name = "Troglodyte Zombie"
+species_family = "Troglodyte"
+branch_axis = "prebaked_template"
+counts_as = ["Troglodyte"]
 size = "M"
 speed_feet = 30
 creature_type = "Undead"
@@ -1501,6 +1632,9 @@ page = 266
 [[races]]
 id = "Zombie (Bugbear)"
 name = "Bugbear Zombie"
+species_family = "Bugbear"
+branch_axis = "prebaked_template"
+counts_as = ["Bugbear", "Goblinoid"]
 size = "M"
 speed_feet = 30
 creature_type = "Undead"
@@ -1523,6 +1657,9 @@ page = 267
 [[races]]
 id = "Zombie (Ogre)"
 name = "Ogre Zombie"
+species_family = "Ogre"
+branch_axis = "prebaked_template"
+counts_as = ["Ogre"]
 size = "L"
 speed_feet = 40
 creature_type = "Undead"
@@ -1545,6 +1682,9 @@ page = 267
 [[races]]
 id = "Zombie (Minotaur)"
 name = "Minotaur Zombie"
+species_family = "Minotaur"
+branch_axis = "prebaked_template"
+counts_as = ["Minotaur"]
 size = "L"
 speed_feet = 30
 creature_type = "Undead"
@@ -1567,6 +1707,9 @@ page = 267
 [[races]]
 id = "Zombie (Wyvern)"
 name = "Wyvern Zombie"
+species_family = "Wyvern"
+branch_axis = "prebaked_template"
+counts_as = ["Wyvern"]
 size = "L"
 speed_feet = 20
 creature_type = "Undead"
@@ -1590,6 +1733,9 @@ page = 267
 [[races]]
 id = "Zombie (Gray Render)"
 name = "Gray Render Zombie"
+species_family = "Gray Render"
+branch_axis = "prebaked_template"
+counts_as = ["Gray Render"]
 size = "L"
 speed_feet = 30
 creature_type = "Undead"

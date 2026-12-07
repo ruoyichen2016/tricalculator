@@ -129,7 +129,13 @@ impl Engine {
             *n = crate::play_queries::combat::modified_score_for_character(draft, "self", key, *n);
         }
         let size_rank = crate::play_queries::druid_actions::active_shape(draft).map_or_else(
-            || self.size_rank(&draft.race_id),
+            || {
+                effect_state
+                    .creature_body
+                    .as_ref()
+                    .map(|body| body.size_rank)
+                    .unwrap_or_else(|| self.size_rank(&draft.race_id))
+            },
             |shape| match shape.form.size {
                 pcgen_core::druid::ShapeSize::Tiny => 2,
                 pcgen_core::druid::ShapeSize::Small => 3,
@@ -147,11 +153,12 @@ impl Engine {
         let mut stat_mods = diagnostics.record_for(SnapshotDomain::CoreStats, |diags| {
             self.ability_modifiers(&stats, diags)
         });
-        if draft.class_play.divine.necromancy.lich {
-            stat_mods.insert("CON".into(), 0);
+        if let Some(body) = &effect_state.creature_body {
+            for nonability in &body.nonabilities {
+                stat_mods.insert(nonability.clone(), 0);
+            }
         }
-        let con_mod = stat_mods.get("CON").copied().unwrap_or(0);
-        let hp_con_mod = self.resolve_hp_con_mod(draft, con_mod, diagnostics);
+        let hp_con_mod = self.resolve_hp_ability_mod(draft, effect_state, &stat_mods, diagnostics);
         let dex_mod = stat_mods.get("DEX").copied().unwrap_or(0);
         CoreStatsContext {
             stats,
@@ -164,14 +171,28 @@ impl Engine {
         }
     }
 
-    /// Alternate Form changes Constitution-based checks and saves, but not
-    /// the hit points derived from the natural form's Constitution.
-    fn resolve_hp_con_mod(
+    /// Resolve the per-HD bonus HP ability modifier through [`pcgen_core::CreatureBody`],
+    /// honoring 3.5e vs PF1e Undead lens projection (`None` -> 0 vs `Some("CHA")`) and
+    /// preserving natural-form Constitution during Druid Wild Shape / Alternate Form.
+    fn resolve_hp_ability_mod(
         &self,
         draft: &CharacterDraft,
-        con_mod: i32,
+        effect_state: &EffectState,
+        stat_mods: &BTreeMap<String, i32>,
         diagnostics: &mut DiagnosticSink,
     ) -> i32 {
+        let hp_ability = effect_state
+            .creature_body
+            .as_ref()
+            .map(|body| body.effective_hp_ability())
+            .unwrap_or(Some("CON"));
+        let Some(ability) = hp_ability else {
+            return 0;
+        };
+        if !ability.eq_ignore_ascii_case("CON") {
+            return stat_mods.get(ability).copied().unwrap_or(0);
+        }
+        let con_mod = stat_mods.get("CON").copied().unwrap_or(0);
         if !crate::play_queries::druid_actions::replaces_physical(draft, "CON") {
             return con_mod;
         }
@@ -189,14 +210,10 @@ impl Engine {
             }
         }
         let score = original.stats.get("CON").copied().unwrap_or(10);
-        if draft.class_play.divine.necromancy.lich {
-            0
-        } else {
-            self.ability_modifiers(&BTreeMap::from([("CON".into(), score)]), &mut Vec::new())
-                .get("CON")
-                .copied()
-                .unwrap_or(0)
-        }
+        self.ability_modifiers(&BTreeMap::from([("CON".into(), score)]), &mut Vec::new())
+            .get("CON")
+            .copied()
+            .unwrap_or(0)
     }
 
     /// Stage 3: Resolve equipped armor/shields, spirit-form incorporeal rules,

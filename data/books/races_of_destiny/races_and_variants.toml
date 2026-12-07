@@ -21,6 +21,9 @@ format = "gladius.module"
 [[races]]
 id = "Illumian"
 name = "Illumian"
+species_family = "Human"
+branch_axis = "heritage"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -45,6 +48,8 @@ page = 53
 [[races]]
 id = "Half-Ogre"
 name = "Half-Ogre"
+branch_axis = "base"
+counts_as = ["Half-Ogre", "Ogre", "Human"]
 size = "L"
 speed_feet = 30
 creature_type = "Giant"
@@ -65,6 +70,9 @@ page = 96
 [[races]]
 id = "Mongrelfolk"
 name = "Mongrelfolk"
+species_family = "Human"
+branch_axis = "heritage"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -89,6 +97,9 @@ page = 98
 [[races]]
 id = "Sea Kin"
 name = "Sea Kin"
+species_family = "Human"
+branch_axis = "heritage"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -113,6 +124,9 @@ page = 102
 [[races]]
 id = "Sharakim"
 name = "Sharakim"
+species_family = "Human"
+branch_axis = "heritage"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -136,6 +150,9 @@ page = 104
 [[races]]
 id = "Skulk"
 name = "Skulk"
+species_family = "Human"
+branch_axis = "heritage"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -162,6 +179,9 @@ page = 106
 [[races]]
 id = "Underfolk"
 name = "Underfolk"
+species_family = "Human"
+branch_axis = "subrace"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"

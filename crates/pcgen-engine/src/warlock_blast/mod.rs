@@ -14,7 +14,7 @@ pub use delivery::{
 pub use essences::apply_blast_essence_condition_to_ledger;
 pub(crate) use ledger::{
     cease_warlock_invocation_in_ledger, invocation_slug, sync_warlock_blast_to_ledger,
-    WarlockBlastLedgerOutcome, WARLOCK_RESILIENCE_POOL_ID,
+    WARLOCK_RESILIENCE_POOL_ID,
 };
 
 #[cfg(test)]

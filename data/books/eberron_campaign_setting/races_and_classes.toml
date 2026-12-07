@@ -16,6 +16,7 @@ format = "gladius.module"
 [[races]]
 id = "Changeling"
 name = "Changeling"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -36,6 +37,7 @@ page = 12
 [[races]]
 id = "Kalashtar"
 name = "Kalashtar"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -57,6 +59,7 @@ page = 16
 [[races]]
 id = "Shifter"
 name = "Shifter"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -78,6 +81,7 @@ page = 18
 [[races]]
 id = "Warforged"
 name = "Warforged"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Construct"

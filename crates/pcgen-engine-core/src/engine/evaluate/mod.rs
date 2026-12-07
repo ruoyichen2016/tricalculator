@@ -175,14 +175,8 @@ impl Engine {
 
         let negative_levels =
             crate::play_queries::necromancy::negative_levels(&draft.class_play, "self");
-        let mut hit_points = self.compute_hit_points(
-            draft,
-            &prepared.class_levels,
-            gestalt.as_ref(),
-            core.total_level,
-            core.hp_con_mod,
-            negative_levels,
-        );
+        let mut hit_points =
+            self.compute_hit_points(draft, &prepared, &core, gestalt.as_ref(), negative_levels);
         let mut saves = self.compute_saves(
             draft,
             &prepared.effect_state,
@@ -434,6 +428,7 @@ impl Engine {
 
         let mut snapshot = CharacterSnapshot {
             creature_type: prepared.effect_state.race_creature_type.clone(),
+            creature_body: prepared.effect_state.creature_body,
             body_immunities: derived.body_immunities,
             rule_gaps: derived.rule_gaps,
             spell_access: spell_access_out.spell_access,

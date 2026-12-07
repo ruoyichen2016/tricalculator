@@ -270,9 +270,11 @@ impl From<pcgen_builder::BuilderError> for FormError {
         use pcgen_builder::BuilderError as B;
         match err {
             B::NotFound(_) => Self::NotFound(err.to_string()),
-            B::Io(_) | B::Json(_) | B::UnsupportedSchema { .. } | B::DerivedUnavailable(_) => {
-                Self::RuleData(err.to_string())
-            }
+            B::Io(_)
+            | B::Json(_)
+            | B::UnsupportedSchema { .. }
+            | B::LegacySchemaRequiresMigration { .. }
+            | B::DerivedUnavailable(_) => Self::RuleData(err.to_string()),
             B::InvalidId(_)
             | B::InvalidPointBuy(_)
             | B::UnknownRace(_)

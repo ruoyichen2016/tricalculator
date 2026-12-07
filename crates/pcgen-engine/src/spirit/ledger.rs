@@ -17,20 +17,17 @@ use crate::{
     class_play::PlayResult,
     primitives::{
         ledger_error_to_engine_error,
-        pool::{ledger_pool_counter, sync_ledger_pool, DailyCounter},
+        pool::{sync_ledger_pool, DailyCounter},
         timed::{
             is_lockout_active, is_sustained_clock_active, record_lockout_seconds,
             sync_ledger_clock_from_seconds, SECONDS_PER_HOUR, SECONDS_PER_ROUND,
         },
     },
-    spirit_shaman::{ChastiseSpiritsRequest, ExorciseSpiritRequest, RecallSpiritRequest},
     CharacterDraft, Engine, EngineError, EngineResult,
 };
 use pcgen_core::{
     class_play::{ClassPlay, TargetPath},
-    encounter_ledger::{
-        ApplyMarkRequest, ClockInstanceKey, EncounterLedger, LockoutKey, PoolKey, StartClockRequest,
-    },
+    encounter_ledger::{ApplyMarkRequest, EncounterLedger, LockoutKey, PoolKey, StartClockRequest},
     mechanisms::{ActorId, ChannelDelta, ConditionId, MechanismId, PoolId, PoolResetCadence},
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -228,18 +225,6 @@ pub fn is_exorcism_ban_active(ledger: &EncounterLedger, host: &str, possessor: &
     )
 }
 
-/// Paired `ClassPlay` + canonical `EncounterLedger` result for Spirit Shaman flows.
-#[derive(Debug)]
-pub struct SpiritLedgerOutcome {
-    pub play: PlayResult,
-    pub ledger: EncounterLedger,
-    pub chastise_pool: DailyCounter,
-    pub spirit_form_pool: DailyCounter,
-    pub warding_pool: DailyCounter,
-    pub recall_pool: DailyCounter,
-    pub favored_pool: DailyCounter,
-}
-
 fn remaining_rounds(expires: u64, now: u64) -> u32 {
     u32::try_from(expires.saturating_sub(now).div_ceil(SECONDS_PER_ROUND))
         .unwrap_or(u32::MAX)
@@ -272,7 +257,11 @@ fn cease_prefixed_clocks(
     Ok(())
 }
 
-fn remove_suppression_mask(ledger: &mut EncounterLedger, actor: &ActorId, mask_id: &str) {
+pub(crate) fn remove_suppression_mask(
+    ledger: &mut EncounterLedger,
+    actor: &ActorId,
+    mask_id: &str,
+) {
     if let Some(cond) = ledger.conditions.get_mut(actor) {
         cond.suppression_masks
             .retain(|mask| mask.mask_id != mask_id);
@@ -845,66 +834,28 @@ fn mirror_ledger_into_play(state: &mut ClassPlay, ledger: &EncounterLedger) {
     let _ = now;
 }
 
-fn finalize_spirit_ledger(
+pub(crate) fn finalize_spirit_play(
     engine: &Engine,
     d: &CharacterDraft,
-    base_ledger: &EncounterLedger,
+    mut next_ledger: EncounterLedger,
     mut play: PlayResult,
-) -> EngineResult<SpiritLedgerOutcome> {
-    let mut next_ledger = base_ledger.clone();
+) -> EngineResult<PlayResult> {
     sync_spirit_to_ledger(engine, d, &play.state, &mut next_ledger)?;
     mirror_ledger_into_play(&mut play.state, &next_ledger);
-
-    let level = d.level_in_class("Spirit Shaman");
-    let self_actor = ActorId::new("self");
-    let chastise_pool = ledger_pool_counter(
-        &next_ledger,
-        &self_actor,
-        &PoolId::new(CHASTISE_SPIRITS_POOL_ID),
-        chastise_spirits_daily_capacity(engine, d),
-    );
-    let spirit_form_pool = ledger_pool_counter(
-        &next_ledger,
-        &self_actor,
-        &PoolId::new(SPIRIT_FORM_POOL_ID),
-        spirit_form_daily_capacity(level),
-    );
-    let warding_pool = ledger_pool_counter(
-        &next_ledger,
-        &self_actor,
-        &PoolId::new(SPIRIT_WARDING_POOL_ID),
-        spirit_warding_daily_capacity(level),
-    );
-    let recall_pool = ledger_pool_counter(
-        &next_ledger,
-        &self_actor,
-        &PoolId::new(RECALL_SPIRIT_POOL_ID),
-        recall_spirit_weekly_capacity(level),
-    );
-    let favored_pool = ledger_pool_counter(
-        &next_ledger,
-        &self_actor,
-        &PoolId::new(FAVORED_SPIRITS_POOL_ID),
-        favored_spirits_capacity(level),
-    );
-    Ok(SpiritLedgerOutcome {
-        play,
-        ledger: next_ledger,
-        chastise_pool,
-        spirit_form_pool,
-        warding_pool,
-        recall_pool,
-        favored_pool,
-    })
+    play.ledger = Some(next_ledger);
+    Ok(play)
 }
 
-fn prepare_staged_ledger(ledger: &EncounterLedger, seconds: u64) -> EngineResult<EncounterLedger> {
+pub(crate) fn prepare_staged_ledger(
+    ledger: &EncounterLedger,
+    seconds: u64,
+) -> EngineResult<EncounterLedger> {
     let mut staged = ledger.clone();
     sync_ledger_clock_from_seconds(&mut staged, seconds)?;
     Ok(staged)
 }
 
-fn hydrate_daily_pool_into_draft(
+pub(crate) fn hydrate_daily_pool_into_draft(
     d: &CharacterDraft,
     staged: &EncounterLedger,
     pool_id: &str,
@@ -935,6 +886,37 @@ fn hydrate_daily_pool_into_draft(
     Ok(working)
 }
 
+pub(crate) fn hydrate_weekly_pool_into_draft(
+    d: &CharacterDraft,
+    staged: &EncounterLedger,
+    pool_id: &str,
+    weekly_key: &str,
+    exhausted_msg: &str,
+) -> EngineResult<CharacterDraft> {
+    let key = PoolKey::new(ActorId::new("self"), PoolId::new(pool_id));
+    let mut working = d.clone();
+    if let Some(pool) = staged.pools.get(&key) {
+        if pool.remaining() == 0 {
+            return Err(EngineError::rule_failure(exhausted_msg));
+        }
+        let mirror = working
+            .class_play
+            .scene
+            .resources
+            .weekly
+            .get(weekly_key)
+            .copied()
+            .unwrap_or(0);
+        working
+            .class_play
+            .scene
+            .resources
+            .weekly
+            .insert(weekly_key.into(), mirror.max(pool.spent));
+    }
+    Ok(working)
+}
+
 impl Engine {
     /// Project all Spirit Shaman pools, clocks, marks, suppression masks, and 24-hour
     /// Exorcism lockouts from `d.class_play` onto `d.encounter_ledger`.
@@ -946,318 +928,15 @@ impl Engine {
         sync_spirit_to_ledger(self, d, &d.class_play, &mut ledger)?;
         Ok(ledger)
     }
-
-    /// Resolve Chastise Spirits (with optional Weaken Spirits trade) while enforcing
-    /// authoritative `EncounterLedger` Table 2 daily pool limits and syncing weakening
-    /// clocks/marks.
-    pub fn chastise_spirits_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: ChastiseSpiritsRequest<'_>,
-    ) -> EngineResult<SpiritLedgerOutcome> {
-        let staged = prepare_staged_ledger(ledger, d.class_play.scene.encounter.seconds)?;
-        let working = hydrate_daily_pool_into_draft(
-            d,
-            &staged,
-            CHASTISE_SPIRITS_POOL_ID,
-            CHASTISE_SPIRITS_DAILY_KEY,
-            "No Chastise Spirits daily uses remain",
-        )?;
-        let play = self.chastise_spirits_with_weakening(&working, req)?;
-        finalize_spirit_ledger(self, &working, &staged, play)
-    }
-
-    /// Activate Spirit Form while enforcing authoritative `EncounterLedger` daily pool
-    /// limits and single-active-form clock checks, then syncing Table 2/3/4 state.
-    pub fn activate_spirit_form_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        source: &str,
-        suppressed: bool,
-    ) -> EngineResult<SpiritLedgerOutcome> {
-        let staged = prepare_staged_ledger(ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        if is_spirit_form_active(&staged, &self_actor) {
-            return Err(EngineError::rule_failure(
-                "An ongoing Spirit Form is already active in EncounterLedger",
-            ));
-        }
-        let working = hydrate_daily_pool_into_draft(
-            d,
-            &staged,
-            SPIRIT_FORM_POOL_ID,
-            SPIRIT_FORM_DAILY_KEY,
-            "No Spirit Form daily uses remain",
-        )?;
-        let play = self.activate_spirit_form(&working, source, suppressed)?;
-        finalize_spirit_ledger(self, &working, &staged, play)
-    }
-
-    /// End an active Spirit Form while ceasing its Table 3 clock, clearing its Table 4
-    /// mark and Table 8 suppression mask, and preserving spent Table 2 daily uses.
-    pub fn end_spirit_form_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        source: &str,
-        actual_end: bool,
-    ) -> EngineResult<SpiritLedgerOutcome> {
-        let mut staged = prepare_staged_ledger(ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        let clock_key = ClockInstanceKey::new(self_actor.clone(), SPIRIT_FORM_CLOCK_ID);
-        if staged
-            .sustained_clocks
-            .get(&clock_key)
-            .is_some_and(|clock| !clock.active)
-        {
-            return Err(EngineError::rule_failure(
-                "No ongoing Spirit Form in EncounterLedger",
-            ));
-        }
-        let has_mirror = d
-            .class_play
-            .spirit
-            .spirit_forms
-            .last()
-            .is_some_and(|form| form.ended.is_none());
-        if has_mirror {
-            let play = self.end_spirit_form(d, source, actual_end)?;
-            return finalize_spirit_ledger(self, d, &staged, play);
-        }
-        if !actual_end || source.trim().is_empty() || source.len() > 1000 {
-            let msg = "Confirm an actual form ending and its source; safe materialization/location consequences remain separate";
-            return Err(if !actual_end {
-                EngineError::missing_evidence(msg)
-            } else {
-                EngineError::invalid_input(msg)
-            });
-        }
-        if !is_spirit_form_active(&staged, &self_actor) {
-            return Err(EngineError::rule_failure("No ongoing Spirit Form"));
-        }
-        staged
-            .cease_clock(&self_actor, SPIRIT_FORM_CLOCK_ID)
-            .map_err(ledger_error_to_engine_error)?;
-        remove_suppression_mask(&mut staged, &self_actor, SPIRIT_FORM_SUPPRESSION_MASK_ID);
-        staged
-            .relational_marks
-            .retain(|k, _| !(k.source == self_actor && k.kind == SPIRIT_FORM_MARK_KIND));
-        let play = crate::feature_resolution::finish(
-            d.class_play.clone(),
-            true,
-            vec!["Spirit Form ended in EncounterLedger; base subtype evidence is retained and no daily use is refunded.".into()],
-        )?;
-        finalize_spirit_ledger(self, d, &staged, play)
-    }
-
-    /// Complete Blessing of the Spirits while enforcing authoritative `EncounterLedger`
-    /// non-stacking checks and installing its Table 3 clock and Table 4 ward mark.
-    pub fn complete_spirit_blessing_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        uninterrupted: bool,
-        source: &str,
-    ) -> EngineResult<SpiritLedgerOutcome> {
-        let staged = prepare_staged_ledger(ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        if is_spirit_blessing_active(&staged, &self_actor) {
-            return Err(EngineError::rule_failure(
-                "An active Blessing of the Spirits is already recorded in EncounterLedger",
-            ));
-        }
-        let play = self.complete_spirit_blessing(d, uninterrupted, source)?;
-        finalize_spirit_ledger(self, d, &staged, play)
-    }
-
-    /// Dismiss, dispel, suppress, or restore Blessing of the Spirits while enforcing
-    /// authoritative Table 3 clock and Table 8 suppression-mask state in `EncounterLedger`.
-    pub fn manage_spirit_blessing_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        operation: &str,
-        source: &str,
-        actual_event: bool,
-    ) -> EngineResult<SpiritLedgerOutcome> {
-        let staged = prepare_staged_ledger(ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        let clock_key = ClockInstanceKey::new(self_actor.clone(), SPIRIT_BLESSING_CLOCK_ID);
-        if let Some(clock) = staged.sustained_clocks.get(&clock_key) {
-            if !clock.active {
-                return Err(EngineError::rule_failure(
-                    "No active Blessing of the Spirits in EncounterLedger",
-                ));
-            }
-            if matches!(operation, "suppress" | "restore")
-                && is_spirit_blessing_suppressed(&staged, &self_actor) == (operation == "suppress")
-            {
-                return Err(EngineError::rule_failure(
-                    "This suppression state is already recorded in EncounterLedger",
-                ));
-            }
-        }
-        let play = self.manage_spirit_blessing(d, operation, source, actual_event)?;
-        finalize_spirit_ledger(self, d, &staged, play)
-    }
-
-    /// Complete Warding of the Spirits while preserving Table 2 daily-use accounting
-    /// and installing its Table 3 duration clock and Table 4 circle ward marks.
-    pub fn complete_spirit_warding_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        source: &str,
-        uninterrupted: bool,
-    ) -> EngineResult<SpiritLedgerOutcome> {
-        let staged = prepare_staged_ledger(ledger, d.class_play.scene.encounter.seconds)?;
-        let play = self.complete_spirit_warding(d, source, uninterrupted)?;
-        finalize_spirit_ledger(self, d, &staged, play)
-    }
-
-    /// Dismiss, dispel, suppress, or restore Warding of the Spirits circle `index` while
-    /// enforcing authoritative Table 3 clock and Table 8 suppression-mask state.
-    pub fn manage_spirit_warding_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        index: usize,
-        operation: &str,
-        source: &str,
-        actual_event: bool,
-    ) -> EngineResult<SpiritLedgerOutcome> {
-        let staged = prepare_staged_ledger(ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        let clock_key = ClockInstanceKey::new(self_actor, spirit_warding_clock_id(index));
-        if let Some(clock) = staged.sustained_clocks.get(&clock_key) {
-            if !clock.active
-                || clock
-                    .expires_round
-                    .is_some_and(|exp| exp <= staged.clock.round)
-            {
-                return Err(EngineError::rule_failure(
-                    "Warding of the Spirits circle is already ended or expired in EncounterLedger",
-                ));
-            }
-            if let Some(ward) = d.class_play.spirit.spirit_wardings.get(index) {
-                let center = ActorId::new(ward.center.as_str());
-                if matches!(operation, "suppress" | "restore")
-                    && is_spirit_warding_suppressed(&staged, &center, index)
-                        == (operation == "suppress")
-                {
-                    return Err(EngineError::rule_failure(
-                        "This Warding suppression state already applies in EncounterLedger",
-                    ));
-                }
-            }
-        }
-        let play = self.manage_spirit_warding(d, index, operation, source, actual_event)?;
-        finalize_spirit_ledger(self, d, &staged, play)
-    }
-
-    /// Complete Favored of the Spirits while enforcing authoritative `EncounterLedger`
-    /// single-active-protection pool and clock guards, then installing Table 2/3 state.
-    pub fn complete_favored_spirits_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        source: &str,
-        uninterrupted: bool,
-    ) -> EngineResult<SpiritLedgerOutcome> {
-        let staged = prepare_staged_ledger(ledger, d.class_play.scene.encounter.seconds)?;
-        let self_actor = ActorId::new("self");
-        let pool_exhausted = staged
-            .pools
-            .get(&PoolKey::new(
-                self_actor.clone(),
-                PoolId::new(FAVORED_SPIRITS_POOL_ID),
-            ))
-            .is_some_and(|pool| pool.remaining() == 0);
-        if is_favored_spirits_active(&staged, &self_actor) || pool_exhausted {
-            return Err(EngineError::rule_failure(
-                "An undischarged Favored of the Spirits protection is already active in EncounterLedger",
-            ));
-        }
-        let play = self.complete_favored_spirits(d, source, uninterrupted)?;
-        finalize_spirit_ledger(self, d, &staged, play)
-    }
-
-    /// Resolve Exorcism while clearing any expelled Table 4 possession mark and
-    /// recording the authoritative 24-hour Table 7 same-host/same-possessor ban.
-    pub fn exorcise_spirit_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: ExorciseSpiritRequest<'_>,
-    ) -> EngineResult<SpiritLedgerOutcome> {
-        let staged = prepare_staged_ledger(ledger, d.class_play.scene.encounter.seconds)?;
-        let play = self.exorcise_spirit(d, req)?;
-        finalize_spirit_ledger(self, d, &staged, play)
-    }
-
-    /// Record a spirit possession while enforcing authoritative Table 7 24-hour Exorcism
-    /// bans in `EncounterLedger` even if `ClassPlay` ban mirrors were cleared.
-    pub fn record_spirit_possession_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        host: &str,
-        possessor: &str,
-        source: &str,
-        actual_possession: bool,
-    ) -> EngineResult<SpiritLedgerOutcome> {
-        let staged = prepare_staged_ledger(ledger, d.class_play.scene.encounter.seconds)?;
-        if is_exorcism_ban_active(&staged, host, possessor) {
-            return Err(EngineError::rule_failure(
-                "This possessor is barred from this same host by an active 24-hour Exorcism lockout in EncounterLedger",
-            ));
-        }
-        let play = self.record_spirit_possession(d, host, possessor, source, actual_possession)?;
-        finalize_spirit_ledger(self, d, &staged, play)
-    }
-
-    /// Resolve Recall Spirit while enforcing authoritative Table 2 weekly pool limits
-    /// in `EncounterLedger`.
-    pub fn recall_spirit_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: RecallSpiritRequest<'_>,
-    ) -> EngineResult<SpiritLedgerOutcome> {
-        let staged = prepare_staged_ledger(ledger, d.class_play.scene.encounter.seconds)?;
-        let key = PoolKey::new(ActorId::new("self"), PoolId::new(RECALL_SPIRIT_POOL_ID));
-        let mut working = d.clone();
-        if let Some(pool) = staged.pools.get(&key) {
-            if pool.remaining() == 0 {
-                return Err(EngineError::rule_failure(
-                    "Recall Spirit's weekly use is already spent",
-                ));
-            }
-            let mirror = working
-                .class_play
-                .scene
-                .resources
-                .weekly
-                .get(RECALL_SPIRIT_WEEKLY_KEY)
-                .copied()
-                .unwrap_or(0);
-            working
-                .class_play
-                .scene
-                .resources
-                .weekly
-                .insert(RECALL_SPIRIT_WEEKLY_KEY.into(), mirror.max(pool.spent));
-        }
-        let play = self.recall_spirit(&working, req)?;
-        finalize_spirit_ledger(self, &working, &staged, play)
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        primitives::pool::ledger_pool_counter,
+        spirit_shaman::{ChastiseSpiritsRequest, ExorciseSpiritRequest, RecallSpiritRequest},
+    };
     use pcgen_core::{
         class_play::{CombatFacts, HitPoints, SceneActor, SpellDefenses, TargetBody},
         encounter_ledger::RelationalMarkKey,
@@ -1429,20 +1108,25 @@ mod tests {
             suppressed: false,
             weaken_rounds: 1,
         };
-        let Ok(chastised) =
-            engine.chastise_spirits_with_ledger(&shaman, &EncounterLedger::new(), req)
-        else {
-            panic!("chastise_spirits_with_ledger should succeed");
+        let Ok(chastised) = engine.chastise_spirits_with_weakening(&shaman, req) else {
+            panic!("chastise_spirits_with_weakening should succeed");
         };
-        assert_eq!(chastised.chastise_pool.spent, 1);
-        assert_eq!(chastised.chastise_pool.capacity, 5);
+        assert!(chastised.ledger.is_some());
+        chastised.apply_to(&mut shaman);
+        let chastise_pool = ledger_pool_counter(
+            &shaman.encounter_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(CHASTISE_SPIRITS_POOL_ID),
+            5,
+        );
+        assert_eq!((chastise_pool.spent, chastise_pool.capacity), (1, 5));
         assert!(is_sustained_clock_active(
-            &chastised.ledger,
+            &shaman.encounter_ledger,
             &ActorId::new("self"),
             &weakened_spirit_clock_id("fey"),
         ));
-        assert!(chastised
-            .ledger
+        assert!(shaman
+            .encounter_ledger
             .relational_marks
             .contains_key(&RelationalMarkKey::new(
                 "self",
@@ -1451,9 +1135,8 @@ mod tests {
             )));
 
         // Exhaust Chastise Spirits pool in ledger, clear ClassPlay mirror, and confirm ledger rejects.
-        let mut exhausted_ledger = chastised.ledger.clone();
         sync_ledger_pool(
-            &mut exhausted_ledger,
+            &mut shaman.encounter_ledger,
             &ActorId::new("self"),
             &PoolId::new(CHASTISE_SPIRITS_POOL_ID),
             DailyCounter {
@@ -1463,27 +1146,29 @@ mod tests {
             PoolResetCadence::Daily,
         );
         shaman.class_play.scene.resources.daily.clear();
-        let blocked = engine.chastise_spirits_with_ledger(&shaman, &exhausted_ledger, req);
+        let blocked = engine.chastise_spirits_with_weakening(&shaman, req);
         assert!(matches!(blocked, Err(EngineError::RuleFailure(_))));
 
         // Spirit Form activation -> active clock & mark; end -> clock ceased; cleared mirror cannot bypass pool.
         let mut shaman9 = shaman_draft(9);
-        let Ok(active_form) = engine.activate_spirit_form_with_ledger(
-            &shaman9,
-            &EncounterLedger::new(),
-            "Shaman shifts",
-            false,
-        ) else {
-            panic!("activate_spirit_form_with_ledger should succeed");
+        let Ok(active_form) = engine.activate_spirit_form(&shaman9, "Shaman shifts", false) else {
+            panic!("activate_spirit_form should succeed");
         };
-        assert_eq!(active_form.spirit_form_pool.spent, 1);
-        assert_eq!(active_form.spirit_form_pool.capacity, 1);
+        assert!(active_form.ledger.is_some());
+        active_form.apply_to(&mut shaman9);
+        let form_pool = ledger_pool_counter(
+            &shaman9.encounter_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(SPIRIT_FORM_POOL_ID),
+            1,
+        );
+        assert_eq!((form_pool.spent, form_pool.capacity), (1, 1));
         assert!(is_spirit_form_active(
-            &active_form.ledger,
+            &shaman9.encounter_ledger,
             &ActorId::new("self")
         ));
-        assert!(active_form
-            .ledger
+        assert!(shaman9
+            .encounter_ledger
             .relational_marks
             .contains_key(&RelationalMarkKey::new(
                 "self",
@@ -1491,29 +1176,25 @@ mod tests {
                 "self"
             )));
 
-        shaman9.class_play = active_form.play.state;
-        let Ok(ended_form) = engine.end_spirit_form_with_ledger(
-            &shaman9,
-            &active_form.ledger,
-            "Voluntary end",
-            true,
-        ) else {
-            panic!("end_spirit_form_with_ledger should succeed");
+        let Ok(ended_form) = engine.end_spirit_form(&shaman9, "Voluntary end", true) else {
+            panic!("end_spirit_form should succeed");
         };
+        assert!(ended_form.ledger.is_some());
+        ended_form.apply_to(&mut shaman9);
         assert!(!is_spirit_form_active(
-            &ended_form.ledger,
+            &shaman9.encounter_ledger,
             &ActorId::new("self")
         ));
-        assert_eq!(ended_form.spirit_form_pool.spent, 1);
-
-        shaman9.class_play = ended_form.play.state;
-        shaman9.class_play.scene.resources.daily.clear();
-        let second_attempt = engine.activate_spirit_form_with_ledger(
-            &shaman9,
-            &ended_form.ledger,
-            "Second shift",
-            false,
+        let form_pool_after = ledger_pool_counter(
+            &shaman9.encounter_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(SPIRIT_FORM_POOL_ID),
+            1,
         );
+        assert_eq!(form_pool_after.spent, 1);
+
+        shaman9.class_play.scene.resources.daily.clear();
+        let second_attempt = engine.activate_spirit_form(&shaman9, "Second shift", false);
         assert!(matches!(second_attempt, Err(EngineError::RuleFailure(_))));
     }
 
@@ -1522,7 +1203,7 @@ mod tests {
         let engine = test_engine();
         let mut shaman = shaman_draft(10);
 
-        // Seed ready Blessing rite and complete with ledger.
+        // Seed ready Blessing rite and complete.
         shaman
             .class_play
             .spirit
@@ -1537,18 +1218,18 @@ mod tests {
                 injuries: Vec::new(),
             });
         shaman.class_play.scene.encounter.seconds = 600;
-        let Ok(blessed) = engine.complete_spirit_blessing_with_ledger(
-            &shaman,
-            &EncounterLedger::new(),
-            true,
-            "Ten minutes done",
-        ) else {
-            panic!("complete_spirit_blessing_with_ledger should succeed");
+        let Ok(blessed) = engine.complete_spirit_blessing(&shaman, true, "Ten minutes done") else {
+            panic!("complete_spirit_blessing should succeed");
         };
+        assert!(blessed.ledger.is_some());
+        blessed.apply_to(&mut shaman);
         let self_id = ActorId::new("self");
-        assert!(is_spirit_blessing_active(&blessed.ledger, &self_id));
+        assert!(is_spirit_blessing_active(
+            &shaman.encounter_ledger,
+            &self_id
+        ));
         let blessing_key = RelationalMarkKey::new("self", SPIRIT_BLESSING_WARD_MARK_KIND, "self");
-        let Some(mark) = blessed.ledger.relational_marks.get(&blessing_key) else {
+        let Some(mark) = shaman.encounter_ledger.relational_marks.get(&blessing_key) else {
             panic!("blessing ward mark should exist");
         };
         assert_eq!(mark.channel_deltas.len(), 2);
@@ -1559,51 +1240,49 @@ mod tests {
         assert_eq!(mark.channel_deltas[0].amount, 2);
 
         // Suppress Blessing: Table 3 clock stays active, Table 8 suppression mask added, ward mark removed.
-        shaman.class_play = blessed.play.state;
-        let Ok(suppressed) = engine.manage_spirit_blessing_with_ledger(
-            &shaman,
-            &blessed.ledger,
-            "suppress",
-            "Antimagic field",
-            true,
-        ) else {
+        let Ok(suppressed) =
+            engine.manage_spirit_blessing(&shaman, "suppress", "Antimagic field", true)
+        else {
             panic!("suppress blessing should succeed");
         };
-        assert!(is_spirit_blessing_active(&suppressed.ledger, &self_id));
-        assert!(is_spirit_blessing_suppressed(&suppressed.ledger, &self_id));
-        assert!(!suppressed
-            .ledger
+        assert!(suppressed.ledger.is_some());
+        suppressed.apply_to(&mut shaman);
+        assert!(is_spirit_blessing_active(
+            &shaman.encounter_ledger,
+            &self_id
+        ));
+        assert!(is_spirit_blessing_suppressed(
+            &shaman.encounter_ledger,
+            &self_id
+        ));
+        assert!(!shaman
+            .encounter_ledger
             .relational_marks
             .contains_key(&blessing_key));
 
         // Tamper ClassPlay mirror to clear suppressed flag; ledger mask still blocks duplicate suppress.
         let mut tampered = shaman.clone();
-        tampered.class_play = suppressed.play.state.clone();
         if let Some(b) = tampered.class_play.spirit.spirit_blessing.as_mut() {
             b.suppressed = false;
         }
-        let dup_suppress = engine.manage_spirit_blessing_with_ledger(
-            &tampered,
-            &suppressed.ledger,
-            "suppress",
-            "Duplicate AMF",
-            true,
-        );
+        let dup_suppress =
+            engine.manage_spirit_blessing(&tampered, "suppress", "Duplicate AMF", true);
         assert!(matches!(dup_suppress, Err(EngineError::RuleFailure(_))));
 
         // Restore Blessing -> mask cleared and ward mark restored.
-        shaman.class_play = suppressed.play.state;
-        let Ok(restored) = engine.manage_spirit_blessing_with_ledger(
-            &shaman,
-            &suppressed.ledger,
-            "restore",
-            "Left AMF",
-            true,
-        ) else {
+        let Ok(restored) = engine.manage_spirit_blessing(&shaman, "restore", "Left AMF", true)
+        else {
             panic!("restore blessing should succeed");
         };
-        assert!(!is_spirit_blessing_suppressed(&restored.ledger, &self_id));
-        assert!(restored.ledger.relational_marks.contains_key(&blessing_key));
+        restored.apply_to(&mut shaman);
+        assert!(!is_spirit_blessing_suppressed(
+            &shaman.encounter_ledger,
+            &self_id
+        ));
+        assert!(shaman
+            .encounter_ledger
+            .relational_marks
+            .contains_key(&blessing_key));
     }
 
     #[test]
@@ -1633,78 +1312,67 @@ mod tests {
                 },
             });
         shaman.class_play.scene.encounter.seconds = 660;
-        let Ok(warded) = engine.complete_spirit_warding_with_ledger(
-            &shaman,
-            &EncounterLedger::new(),
-            "Circle complete",
-            true,
-        ) else {
-            panic!("complete_spirit_warding_with_ledger should succeed");
+        let Ok(warded) = engine.complete_spirit_warding(&shaman, "Circle complete", true) else {
+            panic!("complete_spirit_warding should succeed");
         };
-        assert!(is_spirit_warding_active(&warded.ledger, &self_id, 0));
+        assert!(warded.ledger.is_some());
+        warded.apply_to(&mut shaman);
+        assert!(is_spirit_warding_active(
+            &shaman.encounter_ledger,
+            &self_id,
+            0
+        ));
         let circle_key = RelationalMarkKey::new("self", SPIRIT_WARDING_CIRCLE_MARK_KIND, "ally");
-        assert!(warded.ledger.relational_marks.contains_key(&circle_key));
+        assert!(shaman
+            .encounter_ledger
+            .relational_marks
+            .contains_key(&circle_key));
 
-        shaman.class_play = warded.play.state;
-        let Ok(ward_suppressed) = engine.manage_spirit_warding_with_ledger(
-            &shaman,
-            &warded.ledger,
-            0,
-            "suppress",
-            "AMF over circle",
-            true,
-        ) else {
+        let Ok(ward_suppressed) =
+            engine.manage_spirit_warding(&shaman, 0, "suppress", "AMF over circle", true)
+        else {
             panic!("suppress warding should succeed");
         };
+        ward_suppressed.apply_to(&mut shaman);
         assert!(is_spirit_warding_active(
-            &ward_suppressed.ledger,
+            &shaman.encounter_ledger,
             &self_id,
             0
         ));
         assert!(is_spirit_warding_suppressed(
-            &ward_suppressed.ledger,
+            &shaman.encounter_ledger,
             &ActorId::new("ally"),
             0,
         ));
-        assert!(!ward_suppressed
-            .ledger
+        assert!(!shaman
+            .encounter_ledger
             .relational_marks
             .contains_key(&circle_key));
 
-        shaman.class_play = ward_suppressed.play.state;
-        let Ok(ward_restored) = engine.manage_spirit_warding_with_ledger(
-            &shaman,
-            &ward_suppressed.ledger,
-            0,
-            "restore",
-            "Left AMF",
-            true,
-        ) else {
+        let Ok(ward_restored) =
+            engine.manage_spirit_warding(&shaman, 0, "restore", "Left AMF", true)
+        else {
             panic!("restore warding should succeed");
         };
+        ward_restored.apply_to(&mut shaman);
         assert!(!is_spirit_warding_suppressed(
-            &ward_restored.ledger,
+            &shaman.encounter_ledger,
             &ActorId::new("ally"),
             0,
         ));
-        assert!(ward_restored
-            .ledger
+        assert!(shaman
+            .encounter_ledger
             .relational_marks
             .contains_key(&circle_key));
 
-        shaman.class_play = ward_restored.play.state;
-        let Ok(ward_dispelled) = engine.manage_spirit_warding_with_ledger(
-            &shaman,
-            &ward_restored.ledger,
-            0,
-            "dispel",
-            "Enemy dispel",
-            true,
-        ) else {
+        let Ok(ward_dispelled) =
+            engine.manage_spirit_warding(&shaman, 0, "dispel", "Enemy dispel", true)
+        else {
             panic!("dispel warding should succeed");
         };
+        ward_dispelled.apply_to(&mut shaman);
         assert!(!is_spirit_warding_active(
-            &ward_dispelled.ledger,
+            &shaman.encounter_ledger,
             &self_id,
             0
         ));
@@ -1747,24 +1415,29 @@ mod tests {
             });
         shaman.class_play.scene.encounter.seconds = 28_800;
 
-        let Ok(favored) = engine.complete_favored_spirits_with_ledger(
-            &shaman,
-            &EncounterLedger::new(),
-            "Rite finished",
-            true,
-        ) else {
-            panic!("complete_favored_spirits_with_ledger should succeed");
+        let mut wiped = shaman.clone();
+        let Ok(favored) = engine.complete_favored_spirits(&shaman, "Rite finished", true) else {
+            panic!("complete_favored_spirits should succeed");
         };
+        assert!(favored.ledger.is_some());
+        favored.apply_to(&mut shaman);
         let self_id = ActorId::new("self");
-        assert!(is_favored_spirits_active(&favored.ledger, &self_id));
-        assert_eq!(favored.favored_pool.spent, 1);
-        assert_eq!(favored.favored_pool.remaining(), 0);
+        assert!(is_favored_spirits_active(
+            &shaman.encounter_ledger,
+            &self_id
+        ));
+        let favored_pool = ledger_pool_counter(
+            &shaman.encounter_ledger,
+            &self_id,
+            &PoolId::new(FAVORED_SPIRITS_POOL_ID),
+            1,
+        );
+        assert_eq!((favored_pool.spent, favored_pool.remaining()), (1, 0));
 
         // Even if ClassPlay protections are wiped and another rite is queued, ledger blocks duplicate.
-        let mut wiped = shaman.clone();
+        wiped.encounter_ledger = shaman.encounter_ledger.clone();
         wiped.class_play.spirit.favored_spirit_protections.clear();
-        let duplicate =
-            engine.complete_favored_spirits_with_ledger(&wiped, &favored.ledger, "Dup", true);
+        let duplicate = engine.complete_favored_spirits(&wiped, "Dup", true);
         assert!(matches!(duplicate, Err(EngineError::RuleFailure(_))));
 
         // Exorcism clears Table 4 possession mark and records 24h Table 7 lockout.
@@ -1799,23 +1472,21 @@ mod tests {
             .actors
             .insert("ghost".into(), afflicted(base_ability_map()));
 
-        let Ok(possessed) = engine.record_spirit_possession_with_ledger(
-            &ex_shaman,
-            &EncounterLedger::new(),
-            "host",
-            "ghost",
-            "Ghost malevolence",
-            true,
-        ) else {
-            panic!("record_spirit_possession_with_ledger should succeed");
+        let Ok(possessed) =
+            engine.record_spirit_possession(&ex_shaman, "host", "ghost", "Ghost malevolence", true)
+        else {
+            panic!("record_spirit_possession should succeed");
         };
+        assert!(possessed.ledger.is_some());
+        possessed.apply_to(&mut ex_shaman);
         let poss_key = RelationalMarkKey::new("ghost", SPIRIT_POSSESSION_MARK_KIND, "host");
-        assert!(possessed.ledger.relational_marks.contains_key(&poss_key));
+        assert!(ex_shaman
+            .encounter_ledger
+            .relational_marks
+            .contains_key(&poss_key));
 
-        ex_shaman.class_play = possessed.play.state;
-        let Ok(exorcised) = engine.exorcise_spirit_with_ledger(
+        let Ok(exorcised) = engine.exorcise_spirit(
             &ex_shaman,
-            &possessed.ledger,
             ExorciseSpiritRequest {
                 event: "exorcism-1",
                 host: "host",
@@ -1825,24 +1496,27 @@ mod tests {
                 source: "Shaman chant",
             },
         ) else {
-            panic!("exorcise_spirit_with_ledger should succeed");
+            panic!("exorcise_spirit should succeed");
         };
-        assert!(exorcised.play.success);
-        assert!(!exorcised.ledger.relational_marks.contains_key(&poss_key));
-        assert!(is_exorcism_ban_active(&exorcised.ledger, "host", "ghost"));
-
-        // Clear draft encounter_ledger ban & exorcism history; passed ledger Table 7 lockout still blocks re-possession!
-        let mut cleared_bans = ex_shaman.clone();
-        cleared_bans.class_play = exorcised.play.state;
-        cleared_bans
+        assert!(exorcised.success);
+        assert!(exorcised.ledger.is_some());
+        exorcised.apply_to(&mut ex_shaman);
+        assert!(!ex_shaman
             .encounter_ledger
-            .cooldown_lockouts
-            .retain(|key, _| key.kind != EXORCISM_BAN_LOCKOUT_KIND);
+            .relational_marks
+            .contains_key(&poss_key));
+        assert!(is_exorcism_ban_active(
+            &ex_shaman.encounter_ledger,
+            "host",
+            "ghost"
+        ));
+
+        // Clear ClassPlay exorcism history; EncounterLedger Table 7 lockout still blocks re-possession!
+        let mut cleared_bans = ex_shaman.clone();
         cleared_bans.class_play.spirit.spirit_exorcisms.clear();
         cleared_bans.class_play.scene.encounter.seconds = 120;
-        let repossession = engine.record_spirit_possession_with_ledger(
+        let repossession = engine.record_spirit_possession(
             &cleared_bans,
-            &exorcised.ledger,
             "host",
             "ghost",
             "Retry possession",
@@ -1851,7 +1525,7 @@ mod tests {
         assert!(matches!(repossession, Err(EngineError::RuleFailure(_))));
 
         // After 24 hours (86_400s), Table 7 lockout expires and re-syncing confirms it is gone.
-        let mut after_day = exorcised.ledger.clone();
+        let mut after_day = ex_shaman.encounter_ledger.clone();
         let Ok(()) = sync_ledger_clock_from_seconds(&mut after_day, EXORCISM_BAN_SECONDS) else {
             panic!("clock advance to 24h should succeed");
         };
@@ -1912,6 +1586,7 @@ mod tests {
                 .capacity,
             5
         );
+        shaman.encounter_ledger = synced;
 
         let req = RecallSpiritRequest {
             target: "ally",
@@ -1923,16 +1598,25 @@ mod tests {
             sr_waived: true,
             source: "Touch fallen ally",
         };
-        let Ok(recalled) = engine.recall_spirit_with_ledger(&shaman, &synced, req) else {
-            panic!("recall_spirit_with_ledger should succeed");
+        let mut retry_shaman = shaman.clone();
+        let Ok(recalled) = engine.recall_spirit(&shaman, req) else {
+            panic!("recall_spirit should succeed");
         };
-        assert!(recalled.play.success);
-        assert_eq!(recalled.recall_pool.spent, 1);
-        assert_eq!(recalled.recall_pool.remaining(), 0);
+        assert!(recalled.success);
+        assert!(recalled.ledger.is_some());
+        recalled.apply_to(&mut shaman);
+        let recall_pool = ledger_pool_counter(
+            &shaman.encounter_ledger,
+            &self_id,
+            &PoolId::new(RECALL_SPIRIT_POOL_ID),
+            1,
+        );
+        assert_eq!((recall_pool.spent, recall_pool.remaining()), (1, 0));
 
         // Clearing ClassPlay weekly mirror cannot bypass EncounterLedger's spent weekly pool.
-        shaman.class_play.scene.resources.weekly.clear();
-        let blocked = engine.recall_spirit_with_ledger(&shaman, &recalled.ledger, req);
+        retry_shaman.encounter_ledger = shaman.encounter_ledger.clone();
+        retry_shaman.class_play.scene.resources.weekly.clear();
+        let blocked = engine.recall_spirit(&retry_shaman, req);
         assert!(matches!(blocked, Err(EngineError::RuleFailure(_))));
     }
 }

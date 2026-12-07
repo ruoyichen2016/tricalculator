@@ -85,6 +85,12 @@ fn sample_race(id: &str, size: &str, speed: i32, page: u32, supersedes: Vec<Stri
         summary: format!("{id} summary"),
         page: Some(page),
         supersedes,
+        species_family: None,
+        branch_axis: pcgen_core::RaceBranchAxis::Base,
+        counts_as: Vec::new(),
+        ability_rules: BTreeMap::new(),
+        racial_traits: Vec::new(),
+        alternate_racial_traits: Vec::new(),
     }
 }
 
@@ -158,6 +164,14 @@ fn sample_template(id: &str, la: i32, page: u32, supersedes: Vec<String>) -> Tom
         hit_die_override: None,
         racial_hd: None,
         type_override: None,
+        type_rewrite: None,
+        ability_rules: BTreeMap::new(),
+        size_transform: Default::default(),
+        hit_die_transform: Default::default(),
+        movement_transforms: Vec::new(),
+        cr_formula_hint: None,
+        requires_living: false,
+        allowed_base_types: Vec::new(),
         subtypes: Vec::new(),
         vision: Vec::new(),
         damage_reduction: Vec::new(),

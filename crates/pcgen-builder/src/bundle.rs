@@ -1,7 +1,6 @@
 //! Bundle validation, grouping, and fingerprint filtering helpers.
 
 use crate::repository::{NativeSaveEnvelope, APPLICATION_VERSION, SAVE_SCHEMA};
-use crate::save_migration::LEGACY_SAVE_SCHEMA;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -54,7 +53,7 @@ pub fn validate_bundle(characters: &[NativeSaveEnvelope]) -> BundleReport {
     let mut report = BundleReport::default();
     for envelope in characters {
         let id = envelope.character.id.clone();
-        if !(LEGACY_SAVE_SCHEMA..=SAVE_SCHEMA).contains(&envelope.schema) {
+        if envelope.schema != SAVE_SCHEMA {
             report.unsupported.push(id.clone());
         }
         if envelope.application_version != APPLICATION_VERSION {
@@ -122,13 +121,18 @@ mod tests {
     #[test]
     fn validate_bundle_flags_schema_and_fingerprint() {
         let ok = sample_envelope("ok", "Ok", "fp");
+        let mut legacy = sample_envelope("old", "Old", "fp");
+        legacy.schema = SAVE_SCHEMA - 1;
         let mut newer = sample_envelope("new", "New", "fp");
         newer.schema = SAVE_SCHEMA + 1;
         let mut other_fp = sample_envelope("fp", "FP", "other");
         other_fp.application_version = "0.0.0".to_string();
 
-        let report = validate_bundle_fingerprint(&[ok, newer, other_fp], "fp");
-        assert_eq!(report.unsupported, vec!["new".to_string()]);
+        let report = validate_bundle_fingerprint(&[ok, legacy, newer, other_fp], "fp");
+        assert_eq!(
+            report.unsupported,
+            vec!["old".to_string(), "new".to_string()]
+        );
         assert_eq!(report.fingerprint_mismatch, vec!["fp".to_string()]);
         assert_eq!(report.version_mismatch, vec!["fp".to_string()]);
         assert!(!report.is_compatible());

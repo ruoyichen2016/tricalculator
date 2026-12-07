@@ -1354,7 +1354,7 @@ impl Engine {
             )?,
             concentration_until: checked_time_add(started.now, 6, "Time overflow")?,
         });
-        crate::primitives::sla::finish_checked_with_ledger(state, ledger, true, facts)
+        crate::primitives::sla::finish_ledger_checked(state, ledger, true, facts)
     }
 
     pub fn maintain_fascinate(
@@ -1527,7 +1527,7 @@ impl Engine {
             .ok_rule("No active Fascinate performance")?
             .targets
             .retain(|id| !freed.contains(id));
-        crate::primitives::sla::finish_checked_with_ledger(state, ledger, true, facts)
+        crate::primitives::sla::finish_ledger_checked(state, ledger, true, facts)
     }
 }
 
@@ -1878,7 +1878,7 @@ impl Engine {
         context.class_play = state.clone();
         context.encounter_ledger = ledger.clone();
         let active = self.bard_suggestion_active(&context, key);
-        crate::primitives::sla::finish_checked_with_ledger(
+        crate::primitives::sla::finish_ledger_checked(
             state,
             ledger,
             true,

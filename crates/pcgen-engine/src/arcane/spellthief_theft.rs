@@ -791,7 +791,7 @@ impl Engine {
         let mut result = self.transfer_stolen_spell(d, req, false)?;
         crate::reactive_actions::spend_standard_action(&mut result.state)?;
         result.facts.push("Willing spell theft spends one standard action, including an executed attempt with no transferable spell; actual own-turn tracking records the expenditure.".into());
-        Ok(result)
+        ledger::attach_spellthief_ledger(self, d, result)
     }
 
     pub(crate) fn steal_hostile_spell(

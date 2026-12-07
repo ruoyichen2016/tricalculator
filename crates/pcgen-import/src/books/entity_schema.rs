@@ -4,8 +4,10 @@ use crate::native::{CastingAdvance, ClassFeatPool, FeatChoice, NativeCasting};
 use pcgen_core::build::CoverageState;
 use pcgen_core::magic::{ClassMagic, MetamagicCost, SpellProfile, SpellRule};
 use pcgen_core::{
-    AttackProgression, CompanionBonus, DamageReduction, Effect, MysteryGrade, NaturalAttack,
-    Predicate, RacePlayability, SaveProgression, TemplateKind, UtteranceLexicon,
+    AbilityRule, AlternateRacialTrait, AttackProgression, CompanionBonus, DamageReduction, Effect,
+    HitDieTransform, MovementTransform, MysteryGrade, NaturalAttack, Predicate, RaceBranchAxis,
+    RacePlayability, RacialTraitSlot, SaveProgression, SizeTransform, TemplateKind,
+    UtteranceLexicon,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -101,6 +103,24 @@ pub struct TomlRace {
     pub page: Option<u32>,
     #[serde(default)]
     pub supersedes: Vec<String>,
+    /// Canonical parent species family for derived branches (`None` for base/root species).
+    #[serde(default)]
+    pub species_family: Option<String>,
+    /// Structured race-branch axis (`base`, `subrace`, `environmental`, `dragonblood`, ...).
+    #[serde(default)]
+    pub branch_axis: RaceBranchAxis,
+    /// Explicit ancestry eligibility tags (e.g. `["Elf", "Human"]`, `["Elf", "Dragonblood"]`).
+    #[serde(default)]
+    pub counts_as: Vec<String>,
+    /// Structured racial ability rules (e.g. PF1 Human flexible ability bonus).
+    #[serde(default)]
+    pub ability_rules: BTreeMap<String, AbilityRule>,
+    /// Named, addressable racial trait nodes feeding the Racial `SlotTree` (`traits.*`).
+    #[serde(default)]
+    pub racial_traits: Vec<RacialTraitSlot>,
+    /// Named Alternate Racial Trait (ART) patches targeting `traits.*` slots.
+    #[serde(default)]
+    pub alternate_racial_traits: Vec<AlternateRacialTrait>,
 }
 
 fn default_medium_size() -> String {
@@ -508,6 +528,22 @@ pub struct TomlTemplate {
     pub racial_hd: Option<u32>,
     #[serde(default)]
     pub type_override: Option<String>,
+    #[serde(default)]
+    pub type_rewrite: Option<String>,
+    #[serde(default)]
+    pub ability_rules: BTreeMap<String, AbilityRule>,
+    #[serde(default)]
+    pub size_transform: SizeTransform,
+    #[serde(default)]
+    pub hit_die_transform: HitDieTransform,
+    #[serde(default)]
+    pub movement_transforms: Vec<MovementTransform>,
+    #[serde(default)]
+    pub cr_formula_hint: Option<String>,
+    #[serde(default)]
+    pub requires_living: bool,
+    #[serde(default)]
+    pub allowed_base_types: Vec<String>,
     #[serde(default)]
     pub subtypes: Vec<String>,
     #[serde(default)]

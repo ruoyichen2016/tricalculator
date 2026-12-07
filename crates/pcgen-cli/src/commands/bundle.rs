@@ -1,15 +1,18 @@
-use crate::args::{DeleteArgs, ImportBundleArgs};
+use crate::args::{DeleteArgs, ImportBundleArgs, MigrateSaveArgs};
 use crate::rules::load_pack_from_args;
 use anyhow::{bail, Context, Result};
-use pcgen_builder::{CharacterRepository, NativeSaveEnvelope};
+use pcgen_builder::CharacterRepository;
 use std::path::Path;
 
 pub(crate) fn run_export_all(dir: &Path, out: Option<&Path>) -> Result<()> {
     let repository = CharacterRepository::new(dir);
-    let summaries = repository.list()?;
+    let summaries = pcgen_save_migrate::list_migrating(&repository)?;
     let mut characters = Vec::new();
     for summary in &summaries {
-        characters.push(repository.load(&summary.id)?);
+        characters.push(pcgen_save_migrate::load_migrating(
+            &repository,
+            &summary.id,
+        )?);
     }
     let bundle = serde_json::json!({
         "schema": pcgen_builder::SAVE_SCHEMA,
@@ -44,22 +47,17 @@ pub(crate) fn run_import_bundle(args: ImportBundleArgs) -> Result<()> {
         rule_profile,
         list_groups,
     } = args;
-    let text = std::fs::read_to_string(&bundle)
-        .with_context(|| format!("failed to read {}", bundle.display()))?;
-    let value: serde_json::Value = serde_json::from_str(&text)
-        .with_context(|| format!("failed to parse {}", bundle.display()))?;
-    let characters = value
-        .get("characters")
-        .and_then(|value| value.as_array())
-        .with_context(|| "bundle has no `characters` array".to_string())?;
+    let bytes =
+        std::fs::read(&bundle).with_context(|| format!("failed to read {}", bundle.display()))?;
+    let (mut envelopes, reports) = pcgen_save_migrate::migrate_bundle_bytes(&bytes)
+        .with_context(|| format!("failed to migrate/parse bundle {}", bundle.display()))?;
+    for report in &reports {
+        for notice in &report.notices {
+            eprintln!("notice: {notice}");
+        }
+    }
     let repository = CharacterRepository::new(&dir);
     let mut imported = 0usize;
-    let mut envelopes = Vec::new();
-    for character in characters {
-        let envelope: NativeSaveEnvelope = serde_json::from_value(character.clone())
-            .with_context(|| format!("failed to parse a character in {}", bundle.display()))?;
-        envelopes.push(envelope);
-    }
     if list_groups {
         for (fingerprint, ids) in pcgen_builder::group_by_fingerprint(&envelopes) {
             println!("{fingerprint}: {}", ids.join(", "));
@@ -103,8 +101,7 @@ pub(crate) fn run_delete(args: DeleteArgs) -> Result<()> {
     } = args;
     let repository = CharacterRepository::new(&dir);
     let targets: Vec<String> = if all {
-        repository
-            .list()?
+        pcgen_save_migrate::list_migrating(&repository)?
             .into_iter()
             .map(|summary| summary.id)
             .collect()
@@ -135,6 +132,24 @@ pub(crate) fn run_delete(args: DeleteArgs) -> Result<()> {
         println!("{} character(s) would be deleted", targets.len());
     } else {
         println!("deleted {deleted} character(s)");
+    }
+    Ok(())
+}
+
+pub(crate) fn run_migrate_save(args: MigrateSaveArgs) -> Result<()> {
+    let summary = pcgen_save_migrate::run_migration_target(
+        &args.input,
+        args.out.as_deref(),
+        args.in_place,
+        args.dry_run,
+    )?;
+    if args.json {
+        println!("{}", serde_json::to_string_pretty(&summary)?);
+    } else {
+        println!(
+            "{}",
+            pcgen_save_migrate::format_migration_summary_text(&summary)
+        );
     }
     Ok(())
 }

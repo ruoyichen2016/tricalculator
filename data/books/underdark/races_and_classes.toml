@@ -24,6 +24,7 @@ format = "gladius.module"
 [[races]]
 id = "Chitine"
 name = "Chitine"
+branch_axis = "base"
 size = "S"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -47,6 +48,9 @@ page = 7
 [[races]]
 id = "Deep Imaskari"
 name = "Deep Imaskari"
+species_family = "Human"
+branch_axis = "subrace"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -66,6 +70,7 @@ page = 9
 [[races]]
 id = "Gloaming"
 name = "Gloaming"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Outsider"
@@ -86,6 +91,7 @@ page = 13
 [[races]]
 id = "Slyth"
 name = "Slyth"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"

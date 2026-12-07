@@ -173,7 +173,7 @@ impl Engine {
         let mut result = self.transfer_spell_effect(d, req, false)?;
         crate::reactive_actions::spend_standard_action(&mut result.state)?;
         result.facts.push("Willing spell-effect theft spends one standard action even when the executed attempt transfers no effect; actual own-turn tracking records the expenditure.".into());
-        Ok(result)
+        crate::spellthief_theft::ledger::attach_spellthief_ledger(self, d, result)
     }
 
     pub(crate) fn steal_hostile_spell_effect(

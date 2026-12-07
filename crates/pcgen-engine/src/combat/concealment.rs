@@ -131,14 +131,22 @@ impl Engine {
                 "Supply a registered target and percentiles from 1 to 100",
             ));
         }
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
         let mut state = d.class_play.clone();
         state.combat.tactics.next_blind_melee =
             Some((target.into(), state.scene.encounter.seconds, die, retry));
-        crate::feature_resolution::finish(
+        let mut play = crate::feature_resolution::finish(
             state,
             true,
             vec!["Queued current blindness/ward miss-chance rolls for the next native melee weapon or unwilling touch attack; Blind-Fight applies only to eligible visual concealment".into()],
-        )
+        )?;
+        super::ledger::sync_combat_state_to_ledger(&play.state, &mut next_ledger)?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 }
 

@@ -1,7 +1,7 @@
 //! Native character CRUD, bundle, level-up, history, preview, and magic-preview API handlers.
 
 use super::dto::{
-    BundleDeletePayload, BundlePayload, CharacterDetail, CharactersQuery, CreateCharacterRequest,
+    BundleDeletePayload, CharacterDetail, CharactersQuery, CreateCharacterRequest,
     CreateFromRequest, LevelUpFromRequest, PreviewRequest,
 };
 use super::options::{map_create_request_classes, resolve_class_id};
@@ -32,15 +32,11 @@ fn summary_for(envelope: &NativeSaveEnvelope) -> CharacterSummary {
 /// Report how the saved characters group by rules fingerprint.
 pub(crate) async fn bundle_groups(State(state): State<AppState>) -> impl IntoResponse {
     let result = tokio::task::spawn_blocking(move || {
-        let summaries = state
-            .repository
-            .list()
+        let summaries = pcgen_save_migrate::list_migrating(&state.repository)
             .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
         let mut envelopes = Vec::new();
         for summary in &summaries {
-            let envelope = state
-                .repository
-                .load(&summary.id)
+            let envelope = pcgen_save_migrate::load_migrating(&state.repository, &summary.id)
                 .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
             envelopes.push(envelope);
         }
@@ -53,15 +49,11 @@ pub(crate) async fn bundle_groups(State(state): State<AppState>) -> impl IntoRes
 /// Download every saved character as a single JSON bundle.
 pub(crate) async fn export_bundle(State(state): State<AppState>) -> impl IntoResponse {
     let result = tokio::task::spawn_blocking(move || {
-        let summaries = state
-            .repository
-            .list()
+        let summaries = pcgen_save_migrate::list_migrating(&state.repository)
             .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
         let mut characters = Vec::new();
         for summary in &summaries {
-            let envelope = state
-                .repository
-                .load(&summary.id)
+            let envelope = pcgen_save_migrate::load_migrating(&state.repository, &summary.id)
                 .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
             characters.push(envelope);
         }
@@ -105,12 +97,19 @@ pub(crate) async fn delete_bundle(
     blocking_api_response(result)
 }
 
-/// Import a bundle of native saves, overwriting matching ids.
+/// Import a bundle of native saves, migrating legacy saves at ingress and
+/// overwriting matching ids.
 pub(crate) async fn import_bundle(
     State(state): State<AppState>,
-    Json(payload): Json<BundlePayload>,
+    Json(payload): Json<serde_json::Value>,
 ) -> impl IntoResponse {
-    let report = pcgen_builder::validate_bundle(&payload.characters);
+    let (envelopes, migration_reports) = match pcgen_save_migrate::migrate_bundle_value(&payload) {
+        Ok(result) => result,
+        Err(error) => {
+            return api_error(StatusCode::BAD_REQUEST, error.to_string());
+        }
+    };
+    let report = pcgen_builder::validate_bundle(&envelopes);
     if !report.is_compatible() {
         return api_error(
             StatusCode::BAD_REQUEST,
@@ -120,12 +119,17 @@ pub(crate) async fn import_bundle(
             ),
         );
     }
-    let warnings = report.warnings();
+    let mut warnings = report.warnings();
+    for mig in &migration_reports {
+        for notice in &mig.notices {
+            warnings.push(notice.to_string());
+        }
+    }
     let lock = state.mutation_lock.clone();
     let _guard = lock.lock().await;
     let result = tokio::task::spawn_blocking(move || {
         let mut imported = Vec::new();
-        for envelope in &payload.characters {
+        for envelope in &envelopes {
             if let Err(error) = state.repository.save(envelope) {
                 return Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string()));
             }
@@ -149,9 +153,7 @@ pub(crate) async fn characters(
     Query(query): Query<CharactersQuery>,
 ) -> impl IntoResponse {
     let result = tokio::task::spawn_blocking(move || {
-        let list = state
-            .repository
-            .list()
+        let list = pcgen_save_migrate::list_migrating(&state.repository)
             .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
         let list = match query.pcc.as_deref() {
             Some(pcc) if !pcc.trim().is_empty() => {
@@ -263,16 +265,18 @@ pub(crate) async fn character(
     State(state): State<AppState>,
     AxumPath(id): AxumPath<String>,
 ) -> impl IntoResponse {
-    let result = tokio::task::spawn_blocking(move || match state.repository.load(&id) {
-        Ok(envelope) => Ok((
-            StatusCode::OK,
-            Json(evaluate_envelope_blocking(&state, envelope)),
-        )
-            .into_response()),
-        Err(BuilderError::NotFound(_)) => {
-            Err((StatusCode::NOT_FOUND, format!("character not found: {id}")))
+    let result = tokio::task::spawn_blocking(move || {
+        match pcgen_save_migrate::load_migrating(&state.repository, &id) {
+            Ok(envelope) => Ok((
+                StatusCode::OK,
+                Json(evaluate_envelope_blocking(&state, envelope)),
+            )
+                .into_response()),
+            Err(error) if error.is_not_found() => {
+                Err((StatusCode::NOT_FOUND, format!("character not found: {id}")))
+            }
+            Err(error) => Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
         }
-        Err(error) => Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
     })
     .await;
     blocking_api_response(result)
@@ -362,9 +366,9 @@ pub(crate) async fn level_up_character(
             let pack = engine.pack();
             let mut request = body.request;
             map_level_up_request(pack, &mut request);
-            let envelope = match state.repository.load(&id) {
+            let envelope = match pcgen_save_migrate::load_migrating(&state.repository, &id) {
                 Ok(envelope) => envelope,
-                Err(BuilderError::NotFound(_)) => {
+                Err(error) if error.is_not_found() => {
                     return Err((StatusCode::NOT_FOUND, format!("character not found: {id}")));
                 }
                 Err(error) => return Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
@@ -399,13 +403,16 @@ pub(crate) async fn level_up_character(
             let pack = engine.pack();
             let mut request = body.request;
             map_level_up_request(pack, &mut request);
-            let mut envelope = match state_for_save.repository.load(&id) {
-                Ok(envelope) => envelope,
-                Err(BuilderError::NotFound(_)) => {
-                    return Err((StatusCode::NOT_FOUND, format!("character not found: {id}")));
-                }
-                Err(error) => return Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
-            };
+            let mut envelope =
+                match pcgen_save_migrate::load_migrating(&state_for_save.repository, &id) {
+                    Ok(envelope) => envelope,
+                    Err(error) if error.is_not_found() => {
+                        return Err((StatusCode::NOT_FOUND, format!("character not found: {id}")));
+                    }
+                    Err(error) => {
+                        return Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string()));
+                    }
+                };
             if let Some(expected_rev) = body.revision {
                 if expected_rev != envelope.character.class_play.revision {
                     return Err((
@@ -488,9 +495,9 @@ pub(crate) async fn character_history(
     AxumPath(id): AxumPath<String>,
 ) -> impl IntoResponse {
     let result = tokio::task::spawn_blocking(move || {
-        match state.repository.load(&id) {
+        match pcgen_save_migrate::load_migrating(&state.repository, &id) {
             Ok(_) => {}
-            Err(BuilderError::NotFound(_)) => {
+            Err(error) if error.is_not_found() => {
                 return Err((StatusCode::NOT_FOUND, format!("character not found: {id}")));
             }
             Err(error) => return Err((StatusCode::INTERNAL_SERVER_ERROR, error.to_string())),
@@ -767,12 +774,14 @@ pub(crate) async fn magic_preview(
 ) -> impl IntoResponse {
     let joined =
         tokio::task::spawn_blocking(move || -> Result<serde_json::Value, MagicPreviewError> {
-            let envelope = state.repository.load(&id).map_err(|e| match e {
-                BuilderError::NotFound(_) => {
-                    MagicPreviewError::NotFound(format!("character not found: {id}"))
-                }
-                other => MagicPreviewError::Other(StatusCode::BAD_REQUEST, other.to_string()),
-            })?;
+            let envelope =
+                pcgen_save_migrate::load_migrating(&state.repository, &id).map_err(|e| {
+                    if e.is_not_found() {
+                        MagicPreviewError::NotFound(format!("character not found: {id}"))
+                    } else {
+                        MagicPreviewError::Other(StatusCode::BAD_REQUEST, e.to_string())
+                    }
+                })?;
             let pcc = envelope.pcc.as_deref().ok_or_else(|| {
                 MagicPreviewError::Other(
                     StatusCode::UNPROCESSABLE_ENTITY,

@@ -106,8 +106,10 @@ fn create_draft_impl(
         ..CharacterDraft::default()
     };
     validate_draft_archetypes(pack, &draft)?;
-    draft.required_extensions =
-        crate::save_migration::compute_minimal_extension_pins(&draft, &pack.mounted_extensions);
+    draft.required_extensions = crate::extension_quarantine::compute_minimal_extension_pins(
+        &draft,
+        &pack.mounted_extensions,
+    );
 
     validate_skill_budget(pack, engine, &draft, spent_skill_points)?;
     draft.id = crate::sanitize_id(&draft.id).unwrap_or_else(|_| "character".to_string());

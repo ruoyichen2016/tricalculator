@@ -322,10 +322,12 @@ impl Engine {
                 "Choose a separate registered opponent",
             ));
         }
+        let next_ledger = ledger::prepare_tactics_ledger(d)?;
         let mut state = d.class_play.clone();
         state.combat.tactics.shield_block_target = Some(opponent.into());
         state.combat.tactics.shield_block_designated_turn = Some(turn);
-        crate::feature_resolution::finish(state,true,vec![format!("Shield Block opponent designated: {opponent}, during actual own turn {turn}. A usable shield is required for the AC benefit. Designation spends no additional action and persists until changed; it does not grant a free attack or shield.")])
+        let play = crate::feature_resolution::finish(state,true,vec![format!("Shield Block opponent designated: {opponent}, during actual own turn {turn}. A usable shield is required for the AC benefit. Designation spends no additional action and persists until changed; it does not grant a free attack or shield.")])?;
+        ledger::finalize_shield_block_ledger(self, d, next_ledger, opponent, play)
     }
 
     pub fn knight_shield_block_bonus(

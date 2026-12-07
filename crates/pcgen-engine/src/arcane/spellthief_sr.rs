@@ -50,7 +50,7 @@ impl Engine {
         )?;
         crate::reactive_actions::spend_standard_action(&mut result.state)?;
         result.facts.push("Willing spell-resistance theft spends one standard action even when the executed attempt finds no SR; actual own-turn tracking records the expenditure.".into());
-        Ok(result)
+        crate::spellthief_theft::ledger::attach_spellthief_ledger(self, d, result)
     }
 
     pub(crate) fn steal_hostile_spell_resistance(

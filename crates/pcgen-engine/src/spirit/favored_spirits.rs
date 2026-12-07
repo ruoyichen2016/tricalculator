@@ -211,6 +211,27 @@ impl Engine {
         source: &str,
         uninterrupted: bool,
     ) -> EngineResult<PlayResult> {
+        let staged = crate::spirit_shaman::ledger::prepare_staged_ledger(
+            &d.encounter_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        let pool_exhausted = staged
+            .pools
+            .get(&pcgen_core::encounter_ledger::PoolKey::new(
+                self_actor.clone(),
+                pcgen_core::mechanisms::PoolId::new(
+                    crate::spirit_shaman::ledger::FAVORED_SPIRITS_POOL_ID,
+                ),
+            ))
+            .is_some_and(|pool| pool.remaining() == 0);
+        if crate::spirit_shaman::ledger::is_favored_spirits_active(&staged, &self_actor)
+            || pool_exhausted
+        {
+            return Err(EngineError::rule_failure(
+                "An undischarged Favored of the Spirits protection is already active in EncounterLedger",
+            ));
+        }
         capable(d)?;
         let record = d
             .class_play
@@ -267,7 +288,8 @@ impl Engine {
                 suppressed: false,
                 trigger: None,
             });
-        crate::feature_resolution::finish(state,true,vec!["Favored of the Spirits self protection established until dismissed/discharged. Native HP damage and ability damage/drain now trigger immediate Heal before their death consequences; the explicit Heal CL is current Spirit Shaman class level, not default SLA HD. No second XP cost, slot or daily use.".into()])
+        let play = crate::feature_resolution::finish(state,true,vec!["Favored of the Spirits self protection established until dismissed/discharged. Native HP damage and ability damage/drain now trigger immediate Heal before their death consequences; the explicit Heal CL is current Spirit Shaman class level, not default SLA HD. No second XP cost, slot or daily use.".into()])?;
+        crate::spirit_shaman::ledger::finalize_spirit_play(self, d, staged, play)
     }
     pub fn resolve_favored_spirits_injury(
         &self,

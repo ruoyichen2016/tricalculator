@@ -554,7 +554,15 @@ fn validate_node_partition_payload(
             },
             involved_sources: sources.clone(),
         }),
-        (SlotPartition::Features, _) => {}
+        (SlotPartition::Traits, SlotPayload::Chassis(_)) => conflicts.push(SlotConflict {
+            path: path.clone(),
+            reason: SlotConflictReason::PayloadKindMismatch {
+                expected: "trait payload".to_string(),
+                actual: "chassis".to_string(),
+            },
+            involved_sources: sources.clone(),
+        }),
+        (SlotPartition::Features | SlotPartition::Traits, _) => {}
     }
 }
 
@@ -598,7 +606,15 @@ fn validate_alter_delta(
                 },
                 involved_sources: sources.clone(),
             }),
-            (SlotPartition::Features, _) => {}
+            (SlotPartition::Traits, PayloadAlter::Chassis(_)) => conflicts.push(SlotConflict {
+                path: path.clone(),
+                reason: SlotConflictReason::PayloadKindMismatch {
+                    expected: "trait payload".to_string(),
+                    actual: "chassis".to_string(),
+                },
+                involved_sources: sources.clone(),
+            }),
+            (SlotPartition::Features | SlotPartition::Traits, _) => {}
         }
     }
 

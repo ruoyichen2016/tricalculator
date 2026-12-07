@@ -310,7 +310,7 @@ impl Engine {
                 .max(until);
             ledger.set_druid_equipment_lockout_until(Some(next_until));
         }
-        crate::feature_resolution::finish_with_ledger(
+        crate::feature_resolution::finish_ledger(
             state,
             ledger,
             true,
@@ -351,7 +351,7 @@ impl Engine {
                 .max(until);
             ledger.set_druid_equipment_lockout_until(Some(next_until));
         }
-        crate::feature_resolution::finish_with_ledger(
+        crate::feature_resolution::finish_ledger(
             state,
             ledger,
             true,
@@ -369,6 +369,18 @@ impl Engine {
         d: &CharacterDraft,
         appearance: pcgen_core::druid::ThousandFacesAppearance,
     ) -> EngineResult<PlayResult> {
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        crate::necromancy::ledger::require_no_druid_armor_lockout(&next_ledger, &self_actor)?;
+        if crate::necromancy::ledger::is_wild_shape_active_in_ledger(&next_ledger, &self_actor) {
+            return Err(EngineError::rule_failure(
+                "A Thousand Faces requires Druid 13 and the natural form",
+            ));
+        }
         require_druid_power(d)?;
         crate::native_charge::require_ordinary_action(d)?;
         crate::monk_actions::require_action_available(d)?;
@@ -411,17 +423,46 @@ impl Engine {
             appearance,
             expires,
         });
-        crate::feature_resolution::finish(
+        let mut play = crate::feature_resolution::finish(
             state,
             true,
             vec![
                 format!("A Thousand Faces: body appearance changed until second {expires}; standard action, no daily use spent."),
                 "Physical appearance only: possessions, voice, abilities and mannerisms are unchanged. No illusion-disbelief save. Suppressed outside natural form.".into(),
             ],
-        )
+        )?;
+        crate::necromancy::ledger::sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 
     pub fn end_thousand_faces(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        crate::necromancy::ledger::require_no_druid_armor_lockout(&next_ledger, &self_actor)?;
+        if crate::necromancy::ledger::is_wild_shape_active_in_ledger(&next_ledger, &self_actor) {
+            return Err(EngineError::rule_failure(
+                "Voluntary A Thousand Faces alteration requires Druid 13 in natural form",
+            ));
+        }
+        let clock_key = pcgen_core::encounter_ledger::ClockInstanceKey::new(
+            self_actor.clone(),
+            crate::necromancy::ledger::THOUSAND_FACES_CLOCK_ID,
+        );
+        if next_ledger.sustained_clocks.contains_key(&clock_key)
+            && !crate::necromancy::ledger::is_thousand_faces_active_in_ledger(
+                &next_ledger,
+                &self_actor,
+            )
+        {
+            return Err(EngineError::rule_failure(
+                "No active A Thousand Faces alteration is recorded in EncounterLedger",
+            ));
+        }
         require_druid_power(d)?;
         crate::native_charge::require_ordinary_action(d)?;
         crate::monk_actions::require_action_available(d)?;
@@ -446,11 +487,14 @@ impl Engine {
         state.divine.thousand_faces.take().ok_or_else(|| {
             EngineError::rule_failure("No A Thousand Faces alteration is recorded")
         })?;
-        crate::feature_resolution::finish(
+        let mut play = crate::feature_resolution::finish(
             state,
             true,
             vec!["A Thousand Faces voluntarily ended as a standard action; natural appearance restored. Automatic expiration does not spend this action.".into()],
-        )
+        )?;
+        crate::necromancy::ledger::sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 
     /// Natural-only attack routine. No manufactured weapon or touch spell is
@@ -575,7 +619,7 @@ impl Engine {
             any_hit |= outcome.hit;
             facts.extend(outcome.facts);
         }
-        crate::feature_resolution::finish_with_ledger(
+        crate::feature_resolution::finish_ledger(
             working.class_play,
             working.encounter_ledger,
             any_hit,
@@ -671,6 +715,24 @@ impl Engine {
         d: &CharacterDraft,
         form: WildShapeForm,
     ) -> EngineResult<PlayResult> {
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        crate::necromancy::ledger::require_no_druid_armor_lockout(&next_ledger, &self_actor)?;
+        let pool_id = pcgen_core::mechanisms::PoolId::new(if form.kind.elemental() {
+            crate::necromancy::ledger::ELEMENTAL_SHAPE_POOL_ID
+        } else {
+            crate::necromancy::ledger::WILD_SHAPE_POOL_ID
+        });
+        let ledger_spent = crate::necromancy::ledger::require_ledger_pool_available(
+            &next_ledger,
+            &self_actor,
+            &pool_id,
+            "No uses remain in this Wild Shape daily pool",
+        )?;
         crate::spellthief::require_supernatural_use(d, "self")?;
         require_druid_power(d)?;
         crate::native_charge::require_ordinary_action(d)?;
@@ -703,6 +765,9 @@ impl Engine {
             .daily
             .entry(resource.into())
             .or_default();
+        if let Some(ledger_used) = ledger_spent {
+            *spent = (*spent).max(ledger_used);
+        }
         if *spent >= limit {
             return Err(EngineError::rule_failure(
                 "No uses remain in this Wild Shape daily pool",
@@ -787,7 +852,10 @@ impl Engine {
             format!("Wild Shape: {name}, until encounter second {expires}; one {resource} use spent. Standard action; no opportunity provoked."),
             "Physical scores, size, natural armor and reach use the new form; mental scores and original-form hit points are retained. Carried equipment melds and its equipment effects stop. Recorded natural weapons use the native natural-attack routine; elemental abilities require their own supported execution paths.".into(),
         ]);
-        crate::feature_resolution::finish(state, true, facts)
+        let mut play = crate::feature_resolution::finish(state, true, facts)?;
+        crate::necromancy::ledger::sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 
     /// Import a source-adjudicated forced return; this is not a voluntary use.
@@ -819,6 +887,24 @@ impl Engine {
         )
     }
     pub fn end_wild_shape(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        crate::necromancy::ledger::require_no_druid_armor_lockout(&next_ledger, &self_actor)?;
+        let clock_key = pcgen_core::encounter_ledger::ClockInstanceKey::new(
+            self_actor.clone(),
+            crate::necromancy::ledger::WILD_SHAPE_CLOCK_ID,
+        );
+        if next_ledger.sustained_clocks.contains_key(&clock_key)
+            && !crate::necromancy::ledger::is_wild_shape_active_in_ledger(&next_ledger, &self_actor)
+        {
+            return Err(EngineError::rule_failure(
+                "No active Wild Shape is recorded in EncounterLedger",
+            ));
+        }
         crate::spellthief::require_supernatural_use(d, "self")?;
         require_druid_power(d)?;
         crate::native_charge::require_ordinary_action(d)?;
@@ -842,11 +928,14 @@ impl Engine {
             .take()
             .ok_or_else(|| EngineError::rule_failure("No Wild Shape is recorded"))?;
         restore_geometry(&mut state, &shape);
-        crate::feature_resolution::finish(
+        let mut play = crate::feature_resolution::finish(
             state,
             true,
             vec!["Returned to natural form as a standard action; no use refunded and no opportunity provoked.".into()],
-        )
+        )?;
+        crate::necromancy::ledger::sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 }
 

@@ -4,7 +4,7 @@
 //!   non-destructive `suppression_masks` + Table 7 `cooldown_lockouts`).
 //!
 //! Keeps 100% backward-compatible `ClassPlay` mirror adapters while making
-//! `EncounterLedger` authoritative in every `*_with_ledger` transition.
+//! `EncounterLedger` authoritative in every primary combat transition.
 
 use super::conditions::apply_condition_suppression;
 pub use super::conditions::ConditionSuppressionPreset;
@@ -45,13 +45,6 @@ pub const COMBAT_STENCH_RESOLVED_LOCKOUT_KIND: &str = "combat:stench_resolved";
 pub const COMBAT_CONCEALMENT_WARD_CLOCK_PREFIX: &str = "combat:concealment_ward:";
 /// Table 3 sustained-clock prefix for timed temporary HP pools.
 pub const COMBAT_TEMP_HP_CLOCK_PREFIX: &str = "combat:temp_hp:";
-
-/// Paired `ClassPlay` + `EncounterLedger` result for combat ledger transitions.
-#[derive(Debug)]
-pub struct CombatLedgerOutcome {
-    pub play: PlayResult,
-    pub ledger: EncounterLedger,
-}
 
 /// Request to apply a tracked combat condition to both `EncounterLedger` (Table 8 + Table 3)
 /// and `ClassPlay`.
@@ -392,7 +385,7 @@ pub fn active_combat_condition_clocks(ledger: &EncounterLedger, actor: &ActorId)
         .collect()
 }
 
-fn require_not_incapacitated_in_ledger(
+pub(crate) fn require_not_incapacitated_in_ledger(
     ledger: &EncounterLedger,
     target: &ActorId,
 ) -> EngineResult<()> {
@@ -414,6 +407,62 @@ fn require_not_incapacitated_in_ledger(
     Ok(())
 }
 
+pub(crate) fn check_stench_lockout_and_stage(
+    d: &CharacterDraft,
+    id: &str,
+) -> EngineResult<EncounterLedger> {
+    let mut next_ledger = d.encounter_ledger.clone();
+    sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
+    let lockout_key = LockoutKey::per_target(
+        ActorId::new("self"),
+        COMBAT_STENCH_RESOLVED_LOCKOUT_KIND,
+        ActorId::new(id),
+    );
+    if is_lockout_active(&next_ledger, &lockout_key) {
+        return Err(EngineError::rule_failure(
+            "Stench exposure already resolved in EncounterLedger",
+        ));
+    }
+    Ok(next_ledger)
+}
+
+pub(crate) fn finalize_stench_exposure_ledger(
+    mut next_ledger: EncounterLedger,
+    id: &str,
+    mut play: PlayResult,
+) -> EngineResult<PlayResult> {
+    if let Some(exposure) = play.state.combat.combat_state.exposures.get(id) {
+        if exposure.saved.is_some() && !exposure.class_poison_immune {
+            let remaining = play
+                .state
+                .combat
+                .combat_state
+                .stench
+                .get(&exposure.aura)
+                .map(|aura| {
+                    aura.expires
+                        .saturating_sub(play.state.scene.encounter.seconds)
+                })
+                .unwrap_or(SECONDS_PER_ROUND)
+                .max(SECONDS_PER_ROUND);
+            let lockout_key = LockoutKey::per_target(
+                ActorId::new("self"),
+                COMBAT_STENCH_RESOLVED_LOCKOUT_KIND,
+                ActorId::new(id),
+            );
+            record_lockout_seconds(
+                &mut next_ledger,
+                lockout_key,
+                remaining,
+                format!("Resolved stench exposure {id}"),
+            )?;
+        }
+    }
+    sync_combat_state_to_ledger(&play.state, &mut next_ledger)?;
+    play.ledger = Some(next_ledger);
+    Ok(play)
+}
+
 impl Engine {
     /// Build a fresh [`EncounterLedger`] synchronized from `d.class_play` combat state.
     pub fn sync_combat_encounter_ledger(
@@ -426,13 +475,12 @@ impl Engine {
     }
 
     /// Apply a tracked combat condition to Table 8 (`conditions`) and Table 3 (`sustained_clocks`)
-    /// in `EncounterLedger`, mirroring it onto `ClassPlay`.
-    pub fn apply_combat_condition_with_ledger(
+    /// in `d.encounter_ledger`, mirroring it onto `ClassPlay`.
+    pub fn apply_combat_condition(
         &self,
         d: &CharacterDraft,
-        ledger: &EncounterLedger,
         req: CombatConditionRequest<'_>,
-    ) -> EngineResult<CombatLedgerOutcome> {
+    ) -> EngineResult<PlayResult> {
         if req.target.trim().is_empty()
             || req.instance_key.trim().is_empty()
             || req.condition_name.trim().is_empty()
@@ -442,7 +490,7 @@ impl Engine {
                 "Combat condition requires non-empty target, instance key, condition name, and source",
             ));
         }
-        let mut next_ledger = ledger.clone();
+        let mut next_ledger = d.encounter_ledger.clone();
         sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
         let actor = ActorId::new(req.target);
         let cond_slug = normalize_slug(req.condition_name);
@@ -477,37 +525,33 @@ impl Engine {
             }),
             aura_radius_feet: None,
         });
-        let play = crate::feature_resolution::finish(
+        crate::feature_resolution::finish_ledger(
             state,
+            next_ledger,
             true,
             vec![format!(
                 "Applied combat condition {} to {} (source: {}) in EncounterLedger and ClassPlay",
                 req.condition_name, req.target, req.source
             )],
-        )?;
-        Ok(CombatLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
+        )
     }
 
     /// Apply a non-destructive condition suppression mask (*Unbreakable Heart*, *Remove Fear*,
-    /// *Death Ward*) to `target` in `ledger`, keeping underlying Table 8 conditions and
-    /// Table 3 clocks ticking intact.
-    pub fn apply_condition_suppression_with_ledger(
+    /// *Death Ward*) to `target` in `d.encounter_ledger`, keeping underlying Table 8 conditions
+    /// and Table 3 clocks ticking intact.
+    pub fn suppress_combat_conditions(
         &self,
         d: &CharacterDraft,
-        ledger: &EncounterLedger,
         target: &str,
         preset: ConditionSuppressionPreset,
         duration_rounds: Option<u32>,
-    ) -> EngineResult<EncounterLedger> {
+    ) -> EngineResult<PlayResult> {
         if target.trim().is_empty() {
             return Err(EngineError::invalid_input(
                 "Suppression mask target is required",
             ));
         }
-        let mut next_ledger = ledger.clone();
+        let mut next_ledger = d.encounter_ledger.clone();
         sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
         apply_condition_suppression(
             &mut next_ledger,
@@ -516,120 +560,15 @@ impl Engine {
             preset,
             duration_rounds,
         )?;
-        Ok(next_ledger)
-    }
-
-    /// Stand `target` up from prone with `EncounterLedger` Table 8 authority:
-    /// rejects if `target` is incapacitated in Table 8 (even if `ClassPlay` conditions were
-    /// cleared) or lacks `prone` in both `EncounterLedger` and `ClassPlay`.
-    pub fn stand_actor_from_prone_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        target: &str,
-        move_available: bool,
-        opportunities_resolved: bool,
-    ) -> EngineResult<CombatLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
-        let actor_id = ActorId::new(target);
-        require_not_incapacitated_in_ledger(&next_ledger, &actor_id)?;
-
-        let mut working = d.clone();
-        let ledger_has_prone =
-            next_ledger.has_effective_condition(&actor_id, &ConditionId::new("prone"));
-        if ledger_has_prone && !super::conditions::condition(&working.class_play, target, "prone") {
-            working
-                .class_play
-                .scene
-                .encounter
-                .conditions
-                .push(EncounterCondition {
-                    source: "EncounterLedger".into(),
-                    target: target.into(),
-                    name: "prone".into(),
-                    remaining_seconds: None,
-                    aura_radius_feet: None,
-                });
-        }
-        let play =
-            self.stand_actor_from_prone(&working, target, move_available, opportunities_resolved)?;
-        next_ledger.remove_condition(&actor_id, &ConditionId::new("prone"));
-        Ok(CombatLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
-    }
-
-    /// Resolve a Ghoul Touch stench exposure with `EncounterLedger` Table 7 lockout and
-    /// Table 8 `sickened` / Table 3 clock authority.
-    pub fn resolve_stench_exposure_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        id: &str,
-        roll: Option<u32>,
-    ) -> EngineResult<CombatLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
-        let lockout_key = LockoutKey::per_target(
-            ActorId::new("self"),
-            COMBAT_STENCH_RESOLVED_LOCKOUT_KIND,
-            ActorId::new(id),
-        );
-        if is_lockout_active(&next_ledger, &lockout_key) {
-            return Err(EngineError::rule_failure(
-                "Stench exposure already resolved in EncounterLedger",
-            ));
-        }
-        let play = self.resolve_stench_exposure_optional(d, id, roll)?;
-        if let Some(exposure) = play.state.combat.combat_state.exposures.get(id) {
-            if exposure.saved.is_some() && !exposure.class_poison_immune {
-                let remaining = play
-                    .state
-                    .combat
-                    .combat_state
-                    .stench
-                    .get(&exposure.aura)
-                    .map(|aura| {
-                        aura.expires
-                            .saturating_sub(play.state.scene.encounter.seconds)
-                    })
-                    .unwrap_or(SECONDS_PER_ROUND)
-                    .max(SECONDS_PER_ROUND);
-                record_lockout_seconds(
-                    &mut next_ledger,
-                    lockout_key,
-                    remaining,
-                    format!("Resolved stench exposure {id}"),
-                )?;
-            }
-        }
-        sync_combat_state_to_ledger(&play.state, &mut next_ledger)?;
-        Ok(CombatLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
-    }
-
-    /// Queue melee blindness/concealment percentiles and synchronize active concealment wards
-    /// into `EncounterLedger` Table 3.
-    pub fn queue_blind_melee_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        target: &str,
-        die: u32,
-        retry: Option<u32>,
-    ) -> EngineResult<CombatLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
-        sync_ledger_clock_from_seconds(&mut next_ledger, d.class_play.scene.encounter.seconds)?;
-        let play = self.queue_blind_melee(d, target, die, retry)?;
-        sync_combat_state_to_ledger(&play.state, &mut next_ledger)?;
-        Ok(CombatLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
+        crate::feature_resolution::finish_ledger(
+            d.class_play.clone(),
+            next_ledger,
+            true,
+            vec![format!(
+                "Applied {:?} condition suppression mask to {target} in EncounterLedger",
+                preset
+            )],
+        )
     }
 }
 
@@ -723,19 +662,27 @@ mod combat_ledger_tests {
         assert!(active_combat_condition_clocks(&ledger, &self_id).len() >= 2);
 
         // Unbreakable Heart suppresses Confusion for 2 rounds without erasing its clock.
-        let mut suppressed = match engine.apply_condition_suppression_with_ledger(
+        draft.encounter_ledger = ledger;
+        let suppressed_play = match engine.suppress_combat_conditions(
             &draft,
-            &ledger,
             "self",
             ConditionSuppressionPreset::UnbreakableHeart,
             Some(2),
         ) {
-            Ok(l) => l,
+            Ok(p) => p,
             Err(err) => panic!("suppression failed: {err}"),
         };
-        assert!(!is_confusion_active_in_ledger(&suppressed, &self_id));
-        assert!(suppressed.advance_rounds(2).is_ok());
-        assert!(is_confusion_active_in_ledger(&suppressed, &self_id));
+        assert!(suppressed_play.ledger.is_some());
+        suppressed_play.apply_to(&mut draft);
+        assert!(!is_confusion_active_in_ledger(
+            &draft.encounter_ledger,
+            &self_id
+        ));
+        assert!(draft.encounter_ledger.advance_rounds(2).is_ok());
+        assert!(is_confusion_active_in_ledger(
+            &draft.encounter_ledger,
+            &self_id
+        ));
     }
 
     #[test]
@@ -759,11 +706,12 @@ mod combat_ledger_tests {
                 remaining_seconds: None,
                 aura_radius_feet: None,
             });
-        let mut ledger = match engine.sync_combat_encounter_ledger(&draft) {
+        draft.encounter_ledger = match engine.sync_combat_encounter_ledger(&draft) {
             Ok(l) => l,
             Err(err) => panic!("sync failed: {err}"),
         };
-        assert!(ledger
+        assert!(draft
+            .encounter_ledger
             .apply_condition(
                 ActorId::new("self"),
                 "stun_override".into(),
@@ -774,31 +722,37 @@ mod combat_ledger_tests {
             .is_ok());
         // Even though ClassPlay has no stunned condition, EncounterLedger rejects standing up.
         assert!(matches!(
-            engine.stand_actor_from_prone_with_ledger(&draft, &ledger, "self", true, true),
+            engine.stand_actor_from_prone(&draft, "self", true, true),
             Err(EngineError::RuleFailure(_))
         ));
 
         // Clearing stunned lets stand-up succeed and removes prone from both ledger & ClassPlay.
-        ledger.remove_condition(&ActorId::new("self"), &ConditionId::new("stunned"));
-        let stood =
-            match engine.stand_actor_from_prone_with_ledger(&draft, &ledger, "self", true, true) {
-                Ok(out) => out,
-                Err(err) => panic!("stand up failed: {err}"),
-            };
-        assert!(!stood
-            .ledger
+        draft
+            .encounter_ledger
+            .remove_condition(&ActorId::new("self"), &ConditionId::new("stunned"));
+        let stood = match engine.stand_actor_from_prone(&draft, "self", true, true) {
+            Ok(out) => out,
+            Err(err) => panic!("stand up failed: {err}"),
+        };
+        assert!(stood.ledger.is_some());
+        stood.apply_to(&mut draft);
+        assert!(!draft
+            .encounter_ledger
             .has_effective_condition(&ActorId::new("self"), &ConditionId::new("prone")));
 
         // Table 7 stench lockout rejects duplicate resolution even if ClassPlay exposure is reopened.
-        let mut stench_ledger = stood.ledger;
         let lock_key = LockoutKey::per_target(
             ActorId::new("self"),
             COMBAT_STENCH_RESOLVED_LOCKOUT_KIND,
             ActorId::new("ghoul_1:self"),
         );
-        assert!(
-            record_lockout_seconds(&mut stench_ledger, lock_key, 60, "already resolved").is_ok()
-        );
+        assert!(record_lockout_seconds(
+            &mut draft.encounter_ledger,
+            lock_key,
+            60,
+            "already resolved"
+        )
+        .is_ok());
         draft.class_play.combat.combat_state.exposures.insert(
             "ghoul_1:self".into(),
             StenchExposure {
@@ -809,12 +763,7 @@ mod combat_ledger_tests {
             },
         );
         assert!(matches!(
-            engine.resolve_stench_exposure_with_ledger(
-                &draft,
-                &stench_ledger,
-                "ghoul_1:self",
-                Some(15)
-            ),
+            engine.resolve_stench_exposure_optional(&draft, "ghoul_1:self", Some(15)),
             Err(EngineError::RuleFailure(_))
         ));
     }

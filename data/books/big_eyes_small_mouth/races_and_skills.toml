@@ -24,6 +24,7 @@ format = "gladius.module"
 [[races]]
 id = "Artificial Construct"
 name = "Artificial Construct"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Construct"
@@ -43,6 +44,7 @@ page = 14
 [[races]]
 id = "Custom Race (BESM d20)"
 name = "Custom Race (BESM d20)"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"

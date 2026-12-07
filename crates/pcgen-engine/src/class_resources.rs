@@ -27,7 +27,7 @@ fn finish(mut state: ClassPlay, success: bool, facts: Vec<String>) -> EngineResu
     })
 }
 
-fn finish_with_ledger(
+fn finish_ledger(
     mut state: ClassPlay,
     ledger: pcgen_core::encounter_ledger::EncounterLedger,
     success: bool,
@@ -416,7 +416,7 @@ impl Engine {
             facts.push(format!("{key}: {value:+}"));
         }
         if ledger_changed {
-            finish_with_ledger(state, ledger, result.success, facts)
+            finish_ledger(state, ledger, result.success, facts)
         } else {
             finish(state, result.success, facts)
         }
@@ -432,18 +432,49 @@ impl Engine {
             MetamagicMode::Cooperative => "Cooperative Metamagic",
             MetamagicMode::Effect => "Metamagic Effect",
         };
-        request.spent = *d.class_play.scene.resources.daily.get(key).unwrap_or(&0);
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        let pool_id = crate::metamagic::ledger::metamagic_mode_pool_id(request.mode);
+        let mirror_spent = *d.class_play.scene.resources.daily.get(key).unwrap_or(&0);
+        let ledger_spent =
+            crate::primitives::pool::ledger_pool_counter(&next_ledger, &self_actor, &pool_id, 0)
+                .spent;
+        request.spent = mirror_spent.max(ledger_spent);
         let r = self.metamagic_preview(d, &request)?;
-        let mut state = d.class_play.clone();
-        state.scene.resources.daily.insert(
-            key.into(),
-            request
-                .spent
-                .checked_add(1)
-                .ok_or_else(|| EngineError::overflow("Resource overflow"))?,
+        crate::primitives::pool::sync_ledger_pool(
+            &mut next_ledger,
+            &self_actor,
+            &pool_id,
+            crate::primitives::pool::DailyCounter {
+                spent: request.spent,
+                capacity: r.uses_per_day,
+            },
+            pcgen_core::mechanisms::PoolResetCadence::Daily,
         );
-        finish(
+        let (_, pool_after) = crate::primitives::pool::spend_ledger_pool(
+            &mut next_ledger,
+            crate::primitives::pool::LedgerPoolSpendRequest {
+                actor: &self_actor,
+                pool_id: &pool_id,
+                capacity: r.uses_per_day,
+                amount: 1,
+                cadence: pcgen_core::mechanisms::PoolResetCadence::Daily,
+                clamp_to_remaining: false,
+            },
+        )?;
+        let mut state = d.class_play.clone();
+        state
+            .scene
+            .resources
+            .daily
+            .insert(key.into(), pool_after.spent);
+        finish_ledger(
             state,
+            next_ledger,
             r.success,
             vec![
                 format!(
@@ -474,7 +505,6 @@ impl Engine {
     ) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         let mut ledger = d.encounter_ledger.clone();
-        let mut ledger_changed = false;
         match period {
             "day" => {
                 state.arcane.guardian_spirit_save = None;
@@ -497,12 +527,22 @@ impl Engine {
                 state.scene.resources.turning_spent = 0;
                 ledger.set_instant_metamagic_spent(0);
                 ledger.clear_sudden_metamagic_spent();
-                ledger_changed = true;
+                ledger.reset_cadence(pcgen_core::mechanisms::PoolResetCadence::Daily);
             }
-            "week" => state.scene.resources.weekly.clear(),
+            "week" => {
+                state.scene.resources.weekly.clear();
+                for (pool_key, pool_state) in &mut ledger.pools {
+                    if matches!(
+                        pool_key.pool_id.as_str(),
+                        crate::necromancy::ledger::PALADIN_REMOVE_DISEASE_POOL_ID
+                            | crate::spirit_shaman::ledger::RECALL_SPIRIT_POOL_ID
+                    ) {
+                        pool_state.spent = 0;
+                    }
+                }
+            }
             "spells" => {
                 self.apply_spell_recovery_refresh(d, &mut state, &mut ledger)?;
-                ledger_changed = true;
             }
             _ => {
                 return Err(EngineError::invalid_input(
@@ -513,11 +553,7 @@ impl Engine {
         let facts = vec![format!(
             "New {period}: only resources with this refresh period were reset. Advance elapsed time separately."
         )];
-        if ledger_changed {
-            finish_with_ledger(state, ledger, true, facts)
-        } else {
-            finish(state, true, facts)
-        }
+        finish_ledger(state, ledger, true, facts)
     }
 
     fn apply_spell_recovery_refresh(
@@ -619,8 +655,20 @@ impl Engine {
                 state.scene.resources.tapestry = None;
             }
         }
-        finish(
+        let mut ledger = d.encounter_ledger.clone();
+        let now = ledger.clock.elapsed_seconds;
+        let step = u64::from(seconds);
+        ledger.cooldown_lockouts.retain(|key, lockout| {
+            if key.kind == crate::spirit_shaman::ledger::EXORCISM_BAN_LOCKOUT_KIND {
+                lockout.expires_seconds = lockout.expires_seconds.saturating_sub(step);
+                lockout.expires_seconds > now
+            } else {
+                true
+            }
+        });
+        finish_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Advanced tapestry and exorcism protections by {seconds} seconds. Spell control and Air effects retain their own encounter clock."
@@ -763,7 +811,7 @@ impl Engine {
             .ok_or_else(|| EngineError::rule_failure("Tapestry unavailable"))?
             .stored
             .push(stored);
-        finish_with_ledger(state, ledger, true, facts)
+        finish_ledger(state, ledger, true, facts)
     }
 
     pub fn release_weaving(
@@ -1335,7 +1383,7 @@ impl Engine {
             domain_payment,
             &mut facts,
         )? {
-            return finish_with_ledger(state, ledger, false, facts);
+            return finish_ledger(state, ledger, false, facts);
         }
         let effect = self.record_spell_effect(
             d,
@@ -1384,7 +1432,7 @@ impl Engine {
                 ));
             }
         }
-        finish_with_ledger(state, ledger, true, facts)
+        finish_ledger(state, ledger, true, facts)
     }
 
     /// Explicit perceived-foe classification for spells whose effects start now.

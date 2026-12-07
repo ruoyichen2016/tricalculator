@@ -4,6 +4,10 @@
 //! them, and the engine consumes [`ClassProgression`] tables.  They contain
 //! no PCGen syntax and no character state.
 
+use crate::creature_body::{
+    parse_legacy_hit_die_transform, AbilityRule, AlternateRacialTrait, HitDieTransform,
+    MovementTransform, RaceBranchAxis, RacialTraitSlot, SizeTransform, TemplateTransform,
+};
 use crate::gestalt::PrestigeSlotCost;
 use crate::variants::VariantDefinition;
 use serde::{Deserialize, Serialize};
@@ -174,7 +178,7 @@ pub enum RacePlayability {
 }
 
 /// Template acquisition mode (D&D 3.5e Inherited vs Acquired).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TemplateKind {
     #[default]
@@ -216,6 +220,30 @@ pub struct TemplateDefinition {
     /// Ability-score minimums (PCGen `DEFINESTAT:MINVALUE|STAT|n`).
     #[serde(default)]
     pub stat_minimums: BTreeMap<String, i32>,
+    /// Structured creature-type rewrite (preserves `"Augmented <PriorType>"` subtype).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub type_rewrite: Option<String>,
+    /// Structured ability rules (`Delta`, `Floor`, `Nonability`, `FlexibleBonus`).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ability_rules: BTreeMap<String, AbilityRule>,
+    /// Structured creature size transformation.
+    #[serde(default)]
+    pub size_transform: SizeTransform,
+    /// Structured Hit Die transformation.
+    #[serde(default)]
+    pub hit_die_transform: HitDieTransform,
+    /// Structured movement mode transformations.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub movement_transforms: Vec<MovementTransform>,
+    /// Optional CR scaling formula hint.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cr_formula_hint: Option<String>,
+    /// Whether this template requires a living intermediate creature body.
+    #[serde(default)]
+    pub requires_living: bool,
+    /// Optional whitelist of eligible intermediate creature types.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub allowed_base_types: Vec<String>,
 }
 
 impl TemplateDefinition {
@@ -236,6 +264,75 @@ impl TemplateDefinition {
             hit_die_override: None,
             add_levels: BTreeMap::new(),
             stat_minimums: BTreeMap::new(),
+            type_rewrite: None,
+            ability_rules: BTreeMap::new(),
+            size_transform: SizeTransform::default(),
+            hit_die_transform: HitDieTransform::default(),
+            movement_transforms: Vec::new(),
+            cr_formula_hint: None,
+            requires_living: false,
+            allowed_base_types: Vec::new(),
+        }
+    }
+
+    /// Synthesize the effective [`TemplateTransform`], combining explicit structured
+    /// transform fields with backward-compatible legacy fields (`type_override`,
+    /// `ability_adjustments`, `stat_minimums`, `hit_die_override`).
+    pub fn effective_transform(&self) -> TemplateTransform {
+        let type_rewrite = self
+            .type_rewrite
+            .clone()
+            .or_else(|| self.type_override.clone())
+            .or_else(|| self.traits.race_type.clone());
+
+        let mut ability_rules: BTreeMap<String, AbilityRule> = self
+            .ability_rules
+            .iter()
+            .map(|(k, &v)| (k.trim().to_ascii_uppercase(), v))
+            .collect();
+        for (stat, &delta) in &self.ability_adjustments {
+            if delta != 0 {
+                ability_rules
+                    .entry(stat.trim().to_ascii_uppercase())
+                    .or_insert(AbilityRule::Delta(delta));
+            }
+        }
+        for (stat, &min) in &self.stat_minimums {
+            ability_rules
+                .entry(stat.trim().to_ascii_uppercase())
+                .or_insert(AbilityRule::Floor(min));
+        }
+        if type_rewrite.as_deref().is_some_and(|t| {
+            t.eq_ignore_ascii_case("Undead") || t.eq_ignore_ascii_case("Construct")
+        }) {
+            ability_rules
+                .entry("CON".to_string())
+                .or_insert(AbilityRule::Nonability);
+        }
+
+        let hit_die_transform = if self.hit_die_transform != HitDieTransform::Unchanged {
+            self.hit_die_transform
+        } else if let Some(ref raw) = self.hit_die_override {
+            parse_legacy_hit_die_transform(raw)
+        } else {
+            HitDieTransform::Unchanged
+        };
+
+        let requires_living = self.requires_living
+            || type_rewrite
+                .as_deref()
+                .is_some_and(|t| t.eq_ignore_ascii_case("Undead"));
+
+        TemplateTransform {
+            kind: self.kind,
+            type_rewrite,
+            ability_rules,
+            size_transform: self.size_transform.clone(),
+            hit_die_transform,
+            movement_transforms: self.movement_transforms.clone(),
+            cr_formula_hint: self.cr_formula_hint.clone(),
+            requires_living,
+            allowed_base_types: self.allowed_base_types.clone(),
         }
     }
 }
@@ -292,6 +389,24 @@ pub struct RaceDefinition {
     /// `CHANGEPROF:Old=New` entries.
     #[serde(default)]
     pub changed_proficiencies: BTreeMap<String, String>,
+    /// Canonical parent species family for derived branches (`None` for base/root species).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub species_family: Option<String>,
+    /// Branch taxonomy axis (`Base`, `Subrace`, `Environmental`, `Dragonblood`, `MonsterAgeTier`, ...).
+    #[serde(default)]
+    pub branch_axis: RaceBranchAxis,
+    /// Explicit ancestry/bloodline eligibility tags (e.g. `Half-Elf -> ["Elf", "Human"]`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub counts_as: Vec<String>,
+    /// Structured racial ability rules (e.g. PF1 Human `+2` flexible bonus).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub ability_rules: BTreeMap<String, AbilityRule>,
+    /// Named, addressable racial trait nodes feeding the race's `traits.*` [`crate::slot_algebra::SlotTree`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub racial_traits: Vec<RacialTraitSlot>,
+    /// Named Alternate Racial Trait (ART) patches targeting `traits.*` slots.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alternate_racial_traits: Vec<AlternateRacialTrait>,
 }
 
 fn default_hands() -> u32 {
@@ -323,7 +438,21 @@ impl RaceDefinition {
             stat_minimums: BTreeMap::new(),
             skill_multiplier: None,
             changed_proficiencies: BTreeMap::new(),
+            species_family: None,
+            branch_axis: RaceBranchAxis::Base,
+            counts_as: Vec::new(),
+            ability_rules: BTreeMap::new(),
+            racial_traits: Vec::new(),
+            alternate_racial_traits: Vec::new(),
         }
+    }
+
+    /// Canonical species family name: `species_family` when set, otherwise `self.name`.
+    pub fn effective_species_family(&self) -> &str {
+        self.species_family
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(&self.name)
     }
 }
 

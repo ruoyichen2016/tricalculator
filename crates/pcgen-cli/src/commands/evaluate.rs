@@ -5,11 +5,12 @@ use crate::rules::{
     demo_draft, demo_engine, load_pack_from_source_args, resolve_evaluation_engine,
 };
 use anyhow::{Context, Result};
-use pcgen_builder::{load_and_verify_bytes, SaveLoadOutcome};
+use pcgen_builder::SaveLoadOutcome;
 use pcgen_core::coords::LensId;
 use pcgen_engine_core::{CharacterDraft, CharacterSnapshot, Engine};
 use pcgen_import::{draft_from_pcg, parse_pcg_draft_file};
 use pcgen_output::{render, render_json, render_text};
+use pcgen_save_migrate::migrate_and_verify_bytes;
 use pcgen_tex::{
     build_sheet_extras, compile_sheet_pdf_with_extras, render_sheet_with_extras, CompileConfig,
     TexExportConfig,
@@ -128,7 +129,7 @@ fn load_character_input(
         let raw_val: serde_json::Value = serde_json::from_slice(&bytes)
             .with_context(|| format!("failed to parse {}", path.display()))?;
         if raw_val.get("schema").is_some() && raw_val.get("character").is_some() {
-            let outcome = load_and_verify_bytes(&bytes, &engine.pack().mounted_extensions)
+            let outcome = migrate_and_verify_bytes(&bytes, &engine.pack().mounted_extensions)
                 .with_context(|| format!("failed to load native save {}", path.display()))?;
             let character = outcome.envelope.character.clone();
             (character, Some(outcome))

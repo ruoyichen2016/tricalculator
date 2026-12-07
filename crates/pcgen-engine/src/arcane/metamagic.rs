@@ -158,6 +158,7 @@ struct ValidatedMetamagicPreview<'a> {
     spell: &'a SpellDefinition,
     base: u32,
     uses: u32,
+    spent: u32,
     die: u32,
 }
 
@@ -273,7 +274,15 @@ impl Engine {
             EngineError::missing_evidence("Daily-use ability score is unavailable")
         })?;
         let uses = (feature.uses_base as i32 + (ability - 10).div_euclid(2)).max(0) as u32;
-        if request.spent >= uses {
+        let existing_ledger_spent = crate::primitives::pool::ledger_pool_counter(
+            &draft.encounter_ledger,
+            &pcgen_core::mechanisms::ActorId::new("self"),
+            &ledger::metamagic_mode_pool_id(request.mode),
+            0,
+        )
+        .spent;
+        let spent = request.spent.max(existing_ledger_spent);
+        if spent >= uses {
             return Err(EngineError::rule_failure(
                 "No daily uses remain for this feature",
             ));
@@ -297,6 +306,7 @@ impl Engine {
             spell,
             base,
             uses,
+            spent,
             die,
         })
     }
@@ -311,6 +321,7 @@ impl Engine {
             spell,
             base,
             uses,
+            spent,
             die,
         } = self.validate_metamagic_preview(draft, request)?;
         let mut modified = base;
@@ -406,7 +417,7 @@ impl Engine {
             success,
             uses_per_day: uses,
             uses_spent_by_attempt: 1,
-            uses_remaining_after_attempt: uses - request.spent - 1,
+            uses_remaining_after_attempt: uses - spent - 1,
             additional_spell_slots: 0,
             action: feature.action.clone(),
             provokes_attack_of_opportunity: true,

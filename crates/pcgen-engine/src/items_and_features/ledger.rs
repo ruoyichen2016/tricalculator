@@ -22,10 +22,9 @@ use crate::{
     CharacterDraft, Engine, EngineError, EngineResult,
 };
 use pcgen_core::{
-    class_play::{ClassPlay, FeatureRequest, TriggerItem, TriggerKind},
+    class_play::{ClassPlay, TriggerItem, TriggerKind},
     dragon_aura::DraconicAdaptation,
     encounter_ledger::{EncounterLedger, LockoutKey, PoolKey, StartClockRequest},
-    fear::FrightfulPresenceRequest,
     magic::SpellRule,
     mechanisms::{ActorId, ConditionId, MechanismId, PoolId, PoolResetCadence},
 };
@@ -537,11 +536,18 @@ pub fn sync_class_feature_daily_pools_to_ledger(
             if let Some(capacity) = feature.daily_uses {
                 let daily_key = format!("{}: {}", feature.class_id, feature.name);
                 if let Ok(pool_id) = class_feature_daily_pool_id(&daily_key) {
+                    let mirror =
+                        DailyCounter::from_map(&state.scene.resources.daily, &daily_key, capacity);
+                    let existing =
+                        DailyCounter::from_ledger(ledger, &self_actor, &pool_id, capacity);
                     sync_ledger_pool(
                         ledger,
                         &self_actor,
                         &pool_id,
-                        DailyCounter::from_map(&state.scene.resources.daily, &daily_key, capacity),
+                        DailyCounter {
+                            spent: mirror.spent.max(existing.spent),
+                            capacity,
+                        },
                         PoolResetCadence::Daily,
                     );
                 }
@@ -550,18 +556,22 @@ pub fn sync_class_feature_daily_pools_to_ledger(
     }
 
     let guardian = engine.has_guardian_spirit(draft);
-    let guardian_spent = state
+    let guardian_id = PoolId::new(GUARDIAN_SPIRIT_SAVE_POOL_ID);
+    let guardian_mirror = state
         .scene
         .resources
         .daily
         .get("guardian_spirit_save")
         .copied()
         .unwrap_or(0);
+    let guardian_existing =
+        DailyCounter::from_ledger(ledger, &self_actor, &guardian_id, u32::from(guardian)).spent;
+    let guardian_spent = guardian_mirror.max(guardian_existing);
     if guardian || guardian_spent > 0 {
         sync_ledger_pool(
             ledger,
             &self_actor,
-            &PoolId::new(GUARDIAN_SPIRIT_SAVE_POOL_ID),
+            &guardian_id,
             DailyCounter {
                 spent: guardian_spent,
                 capacity: u32::from(guardian).max(guardian_spent),
@@ -571,13 +581,16 @@ pub fn sync_class_feature_daily_pools_to_ledger(
     }
 
     let wu_jen_level = draft.level_in_class("Wu Jen");
-    let watchful_spent = state
+    let watchful_id = PoolId::new(WATCHFUL_SPIRIT_INITIATIVE_POOL_ID);
+    let watchful_mirror = state
         .scene
         .resources
         .daily
         .get("watchful_spirit_initiative")
         .copied()
         .unwrap_or(0);
+    let watchful_existing = DailyCounter::from_ledger(ledger, &self_actor, &watchful_id, 0).spent;
+    let watchful_spent = watchful_mirror.max(watchful_existing);
     if wu_jen_level > 0 || watchful_spent > 0 {
         let cap = if wu_jen_level == 0 {
             watchful_spent
@@ -589,7 +602,7 @@ pub fn sync_class_feature_daily_pools_to_ledger(
         sync_ledger_pool(
             ledger,
             &self_actor,
-            &PoolId::new(WATCHFUL_SPIRIT_INITIATIVE_POOL_ID),
+            &watchful_id,
             DailyCounter {
                 spent: watchful_spent,
                 capacity: cap.max(watchful_spent),
@@ -599,18 +612,21 @@ pub fn sync_class_feature_daily_pools_to_ledger(
     }
 
     let bardic_cap = engine.bardic_music_daily_limit(draft);
-    let bardic_spent = state
+    let bardic_id = PoolId::new(BARDIC_MUSIC_DAILY_POOL_ID);
+    let bardic_mirror = state
         .scene
         .resources
         .daily
         .get("bardic_music")
         .copied()
         .unwrap_or(0);
+    let bardic_existing = DailyCounter::from_ledger(ledger, &self_actor, &bardic_id, 0).spent;
+    let bardic_spent = bardic_mirror.max(bardic_existing);
     if bardic_cap > 0 || bardic_spent > 0 {
         sync_ledger_pool(
             ledger,
             &self_actor,
-            &PoolId::new(BARDIC_MUSIC_DAILY_POOL_ID),
+            &bardic_id,
             DailyCounter {
                 spent: bardic_spent,
                 capacity: bardic_cap.max(bardic_spent),
@@ -1067,69 +1083,21 @@ pub fn is_item_feature_clock_active(
     is_sustained_clock_active(ledger, actor, clock_id)
 }
 
-/// Paired `ClassPlay` + canonical `EncounterLedger` result for `items_and_features` flows.
+/// Paired PF1 staff recharge result + synchronized `PlayResult` (with `ledger`) and Table 2 pool.
 #[derive(Debug)]
-pub struct ItemsFeaturesLedgerOutcome {
-    pub play: PlayResult,
-    pub ledger: EncounterLedger,
-}
-
-/// Paired PF1 staff recharge result + synchronized `ClassPlay`, `EncounterLedger`, and Table 2 pool.
-#[derive(Debug)]
-pub struct StaffRechargeLedgerOutcome {
+pub struct StaffRechargeOutcome {
     pub resolution: StaffRechargeResolution,
-    pub state: ClassPlay,
-    pub ledger: EncounterLedger,
+    pub play: PlayResult,
     pub pool_after: DailyCounter,
 }
 
-/// Paired spell-trigger item activation result + synchronized `ClassPlay`, `EncounterLedger`,
+/// Paired spell-trigger item activation result + synchronized `PlayResult` (with `ledger`)
 /// and Table 2 charge pool.
 #[derive(Debug)]
-pub struct TriggerItemActivationLedgerOutcome {
+pub struct TriggerItemActivationOutcome {
     pub preview: ItemCastResolution,
     pub play: PlayResult,
-    pub ledger: EncounterLedger,
     pub pool_after: DailyCounter,
-}
-
-/// Request parameters for ledger-backed Wu Jen Watchful Spirit initiative rerolls.
-#[derive(Debug, Clone, Copy)]
-pub struct WatchfulSpiritLedgerRequest<'a> {
-    pub event: &'a str,
-    pub source: &'a str,
-    pub original: u32,
-    pub reroll: u32,
-    pub immediate_before_order_known: bool,
-}
-
-/// Request parameters for ledger-backed source-bound temporary poison conditions.
-#[derive(Debug, Clone, Copy)]
-pub struct PoisonConditionLedgerRequest<'a> {
-    pub index: usize,
-    pub name: &'a str,
-    pub seconds: u32,
-    pub source: &'a str,
-    pub actual_effect: bool,
-}
-
-/// Request parameters for ledger-backed native poison initial/secondary stage saves.
-#[derive(Debug, Clone, Copy)]
-pub struct PoisonStageLedgerRequest<'a> {
-    pub index: usize,
-    pub secondary: bool,
-    pub roll: Option<u32>,
-    pub dice: &'a [u32],
-    pub other_bonus: i32,
-}
-
-/// Request parameters for ledger-backed accidental hard-surface falling resolution.
-#[derive(Debug, Clone, Copy)]
-pub struct AccidentalFallLedgerRequest<'a> {
-    pub feet: u32,
-    pub wall_within_reach: bool,
-    pub dice: &'a [u32],
-    pub massive_roll: Option<u32>,
 }
 
 impl Engine {
@@ -1156,13 +1124,12 @@ impl Engine {
 
     /// Recharge a PF1 magic staff (+1 charge), enforcing Table 7 dual daily lockouts and
     /// updating the staff's Table 2 charge pool and `ClassPlay.scene.resources.trigger_items` mirror.
-    pub fn recharge_staff_with_ledger(
+    pub fn commit_staff_recharge(
         &self,
         draft: &CharacterDraft,
-        ledger: &EncounterLedger,
         req: &StaffRechargeRequest,
-    ) -> EngineResult<StaffRechargeLedgerOutcome> {
-        let mut next_ledger = ledger.clone();
+    ) -> EngineResult<StaffRechargeOutcome> {
+        let mut next_ledger = draft.encounter_ledger.clone();
         let target_seconds = draft
             .class_play
             .scene
@@ -1182,24 +1149,28 @@ impl Engine {
             &resolution.updated_staff,
             edition,
         )?;
-        Ok(StaffRechargeLedgerOutcome {
-            resolution,
+        let play = crate::primitives::sla::finish_ledger_checked(
             state,
-            ledger: next_ledger,
+            next_ledger,
+            true,
+            resolution.facts.clone(),
+        )?;
+        Ok(StaffRechargeOutcome {
+            resolution,
+            play,
             pool_after,
         })
     }
 
     /// Activate a registered spell-trigger item (`wand` / `staff`), debiting Table 2 charges
     /// alongside `ClassPlay.scene.resources.trigger_items` and recording the cast spell effect.
-    pub fn activate_trigger_item_with_ledger(
+    pub fn activate_trigger_item(
         &self,
         draft: &CharacterDraft,
-        ledger: &EncounterLedger,
         item_id: &str,
         power_id: &str,
         metamagic: &[SpellRule],
-    ) -> EngineResult<TriggerItemActivationLedgerOutcome> {
+    ) -> EngineResult<TriggerItemActivationOutcome> {
         let item = draft
             .class_play
             .scene
@@ -1215,13 +1186,17 @@ impl Engine {
         let self_actor = ActorId::new("self");
         let pool_id = item_charge_pool_id(item_id)?;
         let mut effective_item = item.clone();
-        if let Some(pool) = ledger.pools.get(&PoolKey::new(self_actor.clone(), pool_id)) {
+        if let Some(pool) = draft
+            .encounter_ledger
+            .pools
+            .get(&PoolKey::new(self_actor.clone(), pool_id))
+        {
             effective_item.charges = effective_item.charges.min(pool.remaining());
         }
 
         let preview = self.item_cast_preview(draft, &effective_item, power_id, metamagic)?;
         let mut state = draft.class_play.clone();
-        let mut next_ledger = ledger.clone();
+        let mut next_ledger = draft.encounter_ledger.clone();
         sync_ledger_clock_from_seconds(&mut next_ledger, state.scene.encounter.seconds)?;
         let edition = self.staff_edition_rule(draft);
         let pool_after = spend_item_charges_in_ledger(
@@ -1249,241 +1224,11 @@ impl Engine {
         facts.push(format!(
             "Recorded casting {effect}; resolve each target's defenses once"
         ));
-        let play = crate::primitives::sla::finish_checked(state, true, facts)?;
-        Ok(TriggerItemActivationLedgerOutcome {
+        let play = crate::primitives::sla::finish_ledger_checked(state, next_ledger, true, facts)?;
+        Ok(TriggerItemActivationOutcome {
             preview,
             play,
-            ledger: next_ledger,
             pool_after,
-        })
-    }
-
-    /// Resolve a class feature activation while keeping Table 2 daily pools and encounter
-    /// conditions/clocks synchronized in `EncounterLedger`.
-    pub fn resolve_class_feature_with_ledger(
-        &self,
-        draft: &CharacterDraft,
-        ledger: &EncounterLedger,
-        request: &FeatureRequest,
-    ) -> EngineResult<ItemsFeaturesLedgerOutcome> {
-        let mut merged_draft = draft.clone();
-        let self_actor = ActorId::new("self");
-        let daily_key = format!("{}: {}", request.class_id, request.feature);
-        if let Ok(pool_id) = class_feature_daily_pool_id(&daily_key) {
-            let ledger_spent = ledger_pool_counter(ledger, &self_actor, &pool_id, 0).spent;
-            if ledger_spent > 0 {
-                let entry = merged_draft
-                    .class_play
-                    .scene
-                    .resources
-                    .daily
-                    .entry(daily_key)
-                    .or_default();
-                *entry = (*entry).max(ledger_spent);
-            }
-        }
-        let play = self.resolve_class_feature(&merged_draft, request)?;
-        let mut next_ledger = ledger.clone();
-        sync_items_and_features_to_ledger(self, draft, &play.state, &mut next_ledger)?;
-        Ok(ItemsFeaturesLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
-    }
-
-    /// Reroll Wu Jen Watchful Spirit initiative while enforcing and debiting its Table 2
-    /// daily pool alongside `ClassPlay`.
-    pub fn reroll_watchful_spirit_initiative_with_ledger(
-        &self,
-        draft: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: WatchfulSpiritLedgerRequest<'_>,
-    ) -> EngineResult<ItemsFeaturesLedgerOutcome> {
-        let mut merged_draft = draft.clone();
-        let self_actor = ActorId::new("self");
-        let ledger_spent = ledger_pool_counter(
-            ledger,
-            &self_actor,
-            &PoolId::new(WATCHFUL_SPIRIT_INITIATIVE_POOL_ID),
-            0,
-        )
-        .spent;
-        if ledger_spent > 0 {
-            let entry = merged_draft
-                .class_play
-                .scene
-                .resources
-                .daily
-                .entry("watchful_spirit_initiative".to_string())
-                .or_default();
-            *entry = (*entry).max(ledger_spent);
-        }
-        let play = self.reroll_watchful_spirit_initiative(
-            &merged_draft,
-            req.event,
-            req.source,
-            req.original,
-            req.reroll,
-            req.immediate_before_order_known,
-        )?;
-        let mut next_ledger = ledger.clone();
-        sync_class_feature_daily_pools_to_ledger(self, draft, &play.state, &mut next_ledger)?;
-        Ok(ItemsFeaturesLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
-    }
-
-    /// Resolve external Frightful Presence while synchronizing 24h Table 7 save immunities,
-    /// Table 8 fear conditions, and Table 3 fear duration clocks onto `EncounterLedger`.
-    pub fn resolve_external_frightful_presence_with_ledger(
-        &self,
-        draft: &CharacterDraft,
-        ledger: &EncounterLedger,
-        request: &FrightfulPresenceRequest,
-    ) -> EngineResult<ItemsFeaturesLedgerOutcome> {
-        let mut merged_draft = draft.clone();
-        let origin = ActorId::new(request.origin.as_str());
-        let target = ActorId::new(request.target.as_str());
-        if let Some(lockout) = ledger.active_lockout(&LockoutKey::per_target(
-            origin,
-            FRIGHTFUL_PRESENCE_LOCKOUT_KIND,
-            target,
-        )) {
-            let current = merged_draft
-                .encounter_ledger
-                .frightful_presence_immunity_until(&request.origin, &request.target)
-                .unwrap_or(0);
-            merged_draft
-                .encounter_ledger
-                .set_frightful_presence_immunity(
-                    &request.origin,
-                    &request.target,
-                    current.max(lockout.expires_seconds),
-                );
-        }
-        let play = self.resolve_external_frightful_presence(&merged_draft, request)?;
-        let mut next_ledger = ledger.clone();
-        if let Some(updated) = &play.ledger {
-            if let Some(until) =
-                updated.frightful_presence_immunity_until(&request.origin, &request.target)
-            {
-                next_ledger.set_frightful_presence_immunity(
-                    &request.origin,
-                    &request.target,
-                    until,
-                );
-            }
-        }
-        sync_fear_effects_to_ledger(&play.state, &mut next_ledger)?;
-        Ok(ItemsFeaturesLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
-    }
-
-    /// Record a source-bound temporary poison condition while synchronizing Table 8 conditions,
-    /// Table 3 sustained clocks, and Table 7 secondary onset windows onto `EncounterLedger`.
-    pub fn record_poison_temporary_condition_with_ledger(
-        &self,
-        draft: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: PoisonConditionLedgerRequest<'_>,
-    ) -> EngineResult<ItemsFeaturesLedgerOutcome> {
-        let play = self.record_poison_temporary_condition(
-            draft,
-            req.index,
-            req.name,
-            req.seconds,
-            req.source,
-            req.actual_effect,
-        )?;
-        let mut next_ledger = ledger.clone();
-        sync_poison_effects_to_ledger(&play.state, &mut next_ledger)?;
-        Ok(ItemsFeaturesLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
-    }
-
-    /// Resolve a native poison initial or secondary ability stage while keeping Table 7 onset
-    /// lockouts, Table 8 poison conditions/suppression masks/HP, and Table 3 clocks synchronized.
-    pub fn resolve_poison_ability_stage_with_ledger(
-        &self,
-        draft: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: PoisonStageLedgerRequest<'_>,
-    ) -> EngineResult<ItemsFeaturesLedgerOutcome> {
-        let play = self.resolve_poison_ability_stage(
-            draft,
-            req.index,
-            req.secondary,
-            req.roll,
-            req.dice,
-            req.other_bonus,
-        )?;
-        let mut next_ledger = ledger.clone();
-        sync_poison_effects_to_ledger(&play.state, &mut next_ledger)?;
-        sync_class_feature_daily_pools_to_ledger(self, draft, &play.state, &mut next_ledger)?;
-        Ok(ItemsFeaturesLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
-    }
-
-    /// Resolve sleeping in current armor while projecting `"Sleep in armor"` fatigue/exhaustion
-    /// into `EncounterLedger` Table 8.
-    pub fn resolve_sleep_in_current_armor_with_ledger(
-        &self,
-        draft: &CharacterDraft,
-        ledger: &EncounterLedger,
-    ) -> EngineResult<ItemsFeaturesLedgerOutcome> {
-        let play = self.resolve_sleep_in_current_armor(draft)?;
-        let mut next_ledger = ledger.clone();
-        sync_environment_effects_to_ledger(&play.state, &mut next_ledger)?;
-        Ok(ItemsFeaturesLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
-    }
-
-    /// Recover armor-sleep fatigue/exhaustion through complete rest while updating Table 8
-    /// conditions in `EncounterLedger`.
-    pub fn recover_armor_sleep_fatigue_with_ledger(
-        &self,
-        draft: &CharacterDraft,
-        ledger: &EncounterLedger,
-        complete_rest_seconds: u32,
-    ) -> EngineResult<ItemsFeaturesLedgerOutcome> {
-        let play = self.recover_armor_sleep_fatigue(draft, complete_rest_seconds)?;
-        let mut next_ledger = ledger.clone();
-        sync_environment_effects_to_ledger(&play.state, &mut next_ledger)?;
-        Ok(ItemsFeaturesLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
-    }
-
-    /// Resolve an accidental hard-surface fall while synchronizing Feather Fall descent clocks
-    /// and resulting HP onto `EncounterLedger`.
-    pub fn resolve_accidental_hard_surface_fall_with_ledger(
-        &self,
-        draft: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: AccidentalFallLedgerRequest<'_>,
-    ) -> EngineResult<ItemsFeaturesLedgerOutcome> {
-        let play = self.resolve_accidental_hard_surface_fall(
-            draft,
-            req.feet,
-            req.wall_within_reach,
-            req.dice,
-            req.massive_roll,
-        )?;
-        let mut next_ledger = ledger.clone();
-        sync_environment_effects_to_ledger(&play.state, &mut next_ledger)?;
-        Ok(ItemsFeaturesLedgerOutcome {
-            play,
-            ledger: next_ledger,
         })
     }
 }
@@ -1659,6 +1404,7 @@ mod tests {
             Some(6)
         );
 
+        draft.encounter_ledger = ledger;
         let mut staff_after_spend = staff;
         staff_after_spend.charges = 6;
         let recharge_req = StaffRechargeRequest {
@@ -1668,15 +1414,17 @@ mod tests {
             sacrificed_slot_level: 3,
             sacrificed_slot_pool: SlotPoolKind::General,
         };
-        let recharged = match engine.recharge_staff_with_ledger(&draft, &ledger, &recharge_req) {
+        let recharged = match engine.commit_staff_recharge(&draft, &recharge_req) {
             Ok(out) => out,
-            Err(err) => panic!("recharge_staff_with_ledger failed: {err}"),
+            Err(err) => panic!("commit_staff_recharge failed: {err}"),
         };
         assert_eq!(recharged.resolution.new_charges, 7);
         assert_eq!(recharged.pool_after.remaining(), 7);
+        assert!(recharged.play.ledger.is_some());
+        recharged.play.apply_to(&mut draft);
         assert_eq!(
-            recharged
-                .state
+            draft
+                .class_play
                 .scene
                 .resources
                 .trigger_items
@@ -1685,7 +1433,7 @@ mod tests {
             Some(7)
         );
 
-        let mut cadence_ledger = recharged.ledger;
+        let mut cadence_ledger = draft.encounter_ledger.clone();
         let rod_after = match spend_rod_daily_charge_in_ledger(
             &mut cadence_ledger,
             Some(&mut draft.class_play),
@@ -1804,40 +1552,38 @@ mod tests {
             vec![AdvancementLane::primary("Wu Jen", 1, 4, 0)],
         ));
 
-        let rerolled = match engine.reroll_watchful_spirit_initiative_with_ledger(
+        let rerolled = match engine.reroll_watchful_spirit_initiative(
             &draft,
-            &EncounterLedger::new(),
-            WatchfulSpiritLedgerRequest {
-                event: "ambush_round_1",
-                source: "GM ambush check",
-                original: 4,
-                reroll: 17,
-                immediate_before_order_known: true,
-            },
+            "ambush_round_1",
+            "GM ambush check",
+            4,
+            17,
+            true,
         ) {
             Ok(out) => out,
             Err(err) => panic!("watchful spirit reroll failed: {err}"),
         };
+        assert!(rerolled.ledger.is_some());
+        rerolled.apply_to(&mut draft);
         let ws_pool = PoolId::new(WATCHFUL_SPIRIT_INITIATIVE_POOL_ID);
         assert_eq!(
-            ledger_pool_counter(&rerolled.ledger, &actor, &ws_pool, 0).spent,
+            ledger_pool_counter(&draft.encounter_ledger, &actor, &ws_pool, 0).spent,
             1
         );
         assert_eq!(
-            ledger_pool_counter(&rerolled.ledger, &actor, &ws_pool, 0).remaining(),
+            ledger_pool_counter(&draft.encounter_ledger, &actor, &ws_pool, 0).remaining(),
             0
         );
 
-        let second_same_day = engine.reroll_watchful_spirit_initiative_with_ledger(
+        // Clearing ClassPlay daily mirrors cannot bypass EncounterLedger exhaustion.
+        draft.class_play.scene.resources.daily.clear();
+        let second_same_day = engine.reroll_watchful_spirit_initiative(
             &draft,
-            &rerolled.ledger,
-            WatchfulSpiritLedgerRequest {
-                event: "ambush_round_2",
-                source: "Second combat",
-                original: 5,
-                reroll: 16,
-                immediate_before_order_known: true,
-            },
+            "ambush_round_2",
+            "Second combat",
+            5,
+            16,
+            true,
         );
         assert!(matches!(second_same_day, Err(EngineError::RuleFailure(_))));
     }
@@ -2035,14 +1781,16 @@ mod tests {
             "environment:feather_descent:0"
         ));
 
+        draft.encounter_ledger = ledger;
         let engine = Engine::new(CompiledRulePack::default());
-        let recovered =
-            match engine.recover_armor_sleep_fatigue_with_ledger(&draft, &ledger, 8 * 3600) {
-                Ok(out) => out,
-                Err(err) => panic!("recover_armor_sleep_fatigue_with_ledger failed: {err}"),
-            };
-        assert!(!recovered
-            .ledger
+        let recovered = match engine.recover_armor_sleep_fatigue(&draft, 8 * 3600) {
+            Ok(out) => out,
+            Err(err) => panic!("recover_armor_sleep_fatigue failed: {err}"),
+        };
+        assert!(recovered.ledger.is_some());
+        recovered.apply_to(&mut draft);
+        assert!(!draft
+            .encounter_ledger
             .has_effective_condition(&self_actor, &fatigued));
     }
 }

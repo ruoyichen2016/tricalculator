@@ -26,6 +26,7 @@ format = "gladius.module"
 [[races]]
 id = "Bile Wrapped in Beauty"
 name = "Bile Wrapped in Beauty"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Fey"
@@ -48,6 +49,7 @@ summary = "CR 5 · Medium Fey (acid energy fey; always NE) · 8d6 RHD + LA +3 (E
 [[races]]
 id = "Caliento"
 name = "Caliento"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Fey"
@@ -71,6 +73,7 @@ summary = "CR 5 · Small Fey (Fire) · 6d6 RHD + LA +3 (ECL 9) · Speed 20 ft., 
 [[races]]
 id = "Forestfolk"
 name = "Forestfolk"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Fey"
@@ -96,6 +99,7 @@ summary = "CR 3 · Small Fey (sonic energy fey) · 4d6 RHD + LA +1 (ECL 5) · Sp
 [[races]]
 id = "Storm Rider"
 name = "Storm Rider"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Fey"
@@ -119,6 +123,7 @@ summary = "CR 8 · Medium Fey (electricity energy fey) · 8d6 RHD + LA +3 (cohor
 [[races]]
 id = "Hoarfroster"
 name = "Hoarfroster"
+branch_axis = "base"
 size = "M"
 speed_feet = 0
 creature_type = "Fey"
@@ -138,6 +143,7 @@ summary = "CR 8 · 16d6+32 HD (88 hp) · Medium Fey (Cold, Incorporeal; always N
 [[races]]
 id = "Sleeping Blossom Sprites"
 name = "Sleeping Blossom Sprites"
+branch_axis = "base"
 size = "D"
 speed_feet = 10
 creature_type = "Fey"
@@ -156,6 +162,7 @@ summary = "CR 5 · 10d6 HD (35 hp) · Diminutive Fey (Swarm; always N) · Speed 
 [[races]]
 id = "Shimmer Swarm"
 name = "Shimmer Swarm"
+branch_axis = "base"
 size = "D"
 speed_feet = 10
 creature_type = "Vermin"
@@ -174,6 +181,7 @@ summary = "CR — (conjured by Harp of Shimmering Beauty) · 6d8 HD (27 hp) · D
 [[races]]
 id = "Throne Guardian"
 name = "Throne Guardian"
+branch_axis = "base"
 size = "H"
 speed_feet = 60
 creature_type = "Construct"

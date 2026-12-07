@@ -14,6 +14,9 @@ format = "gladius.module"
 [[races]]
 id = "Caliban"
 name = "Caliban"
+species_family = "Human"
+branch_axis = "heritage"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -34,6 +37,9 @@ page = 37
 [[races]]
 id = "Half-Vistani"
 name = "Half-Vistani"
+species_family = "Human"
+branch_axis = "heritage"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -56,6 +62,9 @@ page = 41
 [[races]]
 id = "Vistani"
 name = "Vistani"
+species_family = "Human"
+branch_axis = "subrace"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"

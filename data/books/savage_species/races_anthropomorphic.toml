@@ -12,6 +12,9 @@ format = "gladius.module"
 [[races]]
 id = "Anthropomorphic Ape"
 name = "Anthropomorphic Ape"
+species_family = "Ape"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -28,6 +31,9 @@ page = 215
 [[races]]
 id = "Anthropomorphic Badger"
 name = "Anthropomorphic Badger"
+species_family = "Badger"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "S"
 speed_feet = 20
 creature_type = "Monstrous Humanoid"
@@ -42,6 +48,9 @@ page = 215
 [[races]]
 id = "Anthropomorphic Baleen Whale"
 name = "Anthropomorphic Baleen Whale"
+species_family = "Baleen Whale"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "L"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -58,6 +67,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Bat"
 name = "Anthropomorphic Bat"
+species_family = "Bat"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "S"
 speed_feet = 5
 creature_type = "Monstrous Humanoid"
@@ -76,6 +88,9 @@ page = 215
 [[races]]
 id = "Anthropomorphic Black Bear"
 name = "Anthropomorphic Black Bear"
+species_family = "Black Bear"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -92,6 +107,9 @@ page = 215
 [[races]]
 id = "Anthropomorphic Cheetah"
 name = "Anthropomorphic Cheetah"
+species_family = "Cheetah"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "M"
 speed_feet = 50
 creature_type = "Monstrous Humanoid"
@@ -108,6 +126,9 @@ page = 215
 [[races]]
 id = "Anthropomorphic Constrictor Snake"
 name = "Anthropomorphic Constrictor Snake"
+species_family = "Constrictor Snake"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -124,6 +145,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Dog"
 name = "Anthropomorphic Dog"
+species_family = "Dog"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "S"
 speed_feet = 20
 creature_type = "Monstrous Humanoid"
@@ -138,6 +162,9 @@ page = 215
 [[races]]
 id = "Anthropomorphic Donkey"
 name = "Anthropomorphic Donkey (Onager)"
+species_family = "Donkey"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -157,6 +184,9 @@ page = 214
 [[races]]
 id = "Anthropomorphic Eagle"
 name = "Anthropomorphic Eagle"
+species_family = "Eagle"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "S"
 speed_feet = 20
 creature_type = "Monstrous Humanoid"
@@ -174,6 +204,9 @@ page = 215
 [[races]]
 id = "Anthropomorphic Elephant"
 name = "Anthropomorphic Elephant"
+species_family = "Elephant"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "L"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -190,6 +223,9 @@ page = 215
 [[races]]
 id = "Anthropomorphic Giant Octopus"
 name = "Anthropomorphic Giant Octopus"
+species_family = "Giant Octopus"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -207,6 +243,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Giant Squid"
 name = "Anthropomorphic Giant Squid"
+species_family = "Giant Squid"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "L"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -224,6 +263,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Lion"
 name = "Anthropomorphic Lion"
+species_family = "Lion"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -240,6 +282,9 @@ page = 215
 [[races]]
 id = "Anthropomorphic Monkey"
 name = "Anthropomorphic Monkey"
+species_family = "Monkey"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "S"
 speed_feet = 20
 creature_type = "Monstrous Humanoid"
@@ -258,6 +303,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Octopus"
 name = "Anthropomorphic Octopus"
+species_family = "Octopus"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "S"
 speed_feet = 20
 creature_type = "Monstrous Humanoid"
@@ -273,6 +321,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Orca Whale"
 name = "Anthropomorphic Orca Whale"
+species_family = "Orca Whale"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "L"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -289,6 +340,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Owl"
 name = "Anthropomorphic Owl"
+species_family = "Owl"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "S"
 speed_feet = 20
 creature_type = "Monstrous Humanoid"
@@ -307,6 +361,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Porpoise"
 name = "Anthropomorphic Porpoise"
+species_family = "Porpoise"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -323,6 +380,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Raven"
 name = "Anthropomorphic Raven"
+species_family = "Raven"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "S"
 speed_feet = 20
 creature_type = "Monstrous Humanoid"
@@ -337,6 +397,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Tiger"
 name = "Anthropomorphic Tiger"
+species_family = "Tiger"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -353,6 +416,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Toad"
 name = "Anthropomorphic Toad"
+species_family = "Toad"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "S"
 speed_feet = 5
 creature_type = "Monstrous Humanoid"
@@ -370,6 +436,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Weasel"
 name = "Anthropomorphic Weasel"
+species_family = "Weasel"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "S"
 speed_feet = 20
 creature_type = "Monstrous Humanoid"
@@ -384,6 +453,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Wolf"
 name = "Anthropomorphic Wolf"
+species_family = "Wolf"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -400,6 +472,9 @@ page = 216
 [[races]]
 id = "Anthropomorphic Wolverine"
 name = "Anthropomorphic Wolverine"
+species_family = "Wolverine"
+branch_axis = "prebaked_template"
+counts_as = ["Anthropomorphic Animal"]
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -420,6 +495,7 @@ page = 216
 [[races]]
 id = "Animated Chain Strips"
 name = "Animated Chain Strips"
+branch_axis = "base"
 size = "S"
 speed_feet = 30
 creature_type = "Construct"
@@ -434,6 +510,9 @@ page = 48
 [[races]]
 id = "Half-Ogre (Savage Species)"
 name = "Half-Ogre"
+species_family = "Half-Ogre"
+branch_axis = "subrace"
+counts_as = ["Half-Ogre", "Ogre", "Human"]
 size = "L"
 speed_feet = 30
 creature_type = "Giant"
@@ -448,6 +527,9 @@ page = 217
 [[races]]
 id = "Thri-Kreen (Savage Species)"
 name = "Thri-Kreen"
+species_family = "Thri-Kreen"
+branch_axis = "subrace"
+counts_as = ["Thri-Kreen"]
 size = "M"
 speed_feet = 40
 creature_type = "Monstrous Humanoid"

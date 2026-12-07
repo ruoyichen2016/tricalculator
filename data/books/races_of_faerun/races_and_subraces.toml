@@ -25,6 +25,9 @@ format = "gladius.module"
 [[races]]
 id = "Arctic Dwarf (Inugaakalikurit)"
 name = "Arctic Dwarf (Inugaakalikurit)"
+species_family = "Dwarf"
+branch_axis = "environmental"
+counts_as = ["Dwarf"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -48,6 +51,9 @@ page = 9
 [[races]]
 id = "Gold Dwarf"
 name = "Gold Dwarf"
+species_family = "Dwarf"
+branch_axis = "subrace"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -70,6 +76,9 @@ page = 11
 [[races]]
 id = "Shield Dwarf"
 name = "Shield Dwarf"
+species_family = "Dwarf"
+branch_axis = "subrace"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -92,6 +101,9 @@ page = 17
 [[races]]
 id = "Urdunnir"
 name = "Urdunnir"
+species_family = "Dwarf"
+branch_axis = "subrace"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -116,6 +128,9 @@ page = 20
 [[races]]
 id = "Wild Dwarf"
 name = "Wild Dwarf"
+species_family = "Dwarf"
+branch_axis = "subrace"
+counts_as = ["Dwarf"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -143,6 +158,9 @@ page = 23
 [[races]]
 id = "Winged Elf (Avariel)"
 name = "Winged Elf (Avariel)"
+species_family = "Elf"
+branch_axis = "subrace"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -167,6 +185,9 @@ page = 31
 [[races]]
 id = "Moon Elf"
 name = "Moon Elf"
+species_family = "Elf"
+branch_axis = "subrace"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -189,6 +210,9 @@ page = 38
 [[races]]
 id = "Sun Elf"
 name = "Sun Elf"
+species_family = "Elf"
+branch_axis = "subrace"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -211,6 +235,9 @@ page = 40
 [[races]]
 id = "Lythari"
 name = "Lythari"
+species_family = "Elf"
+branch_axis = "subrace"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -242,6 +269,9 @@ page = 143
 [[races]]
 id = "Rock Gnome"
 name = "Rock Gnome"
+species_family = "Gnome"
+branch_axis = "subrace"
+counts_as = ["Gnome"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -269,6 +299,9 @@ page = 55
 [[races]]
 id = "Half-Aquatic Elf"
 name = "Half-Aquatic Elf"
+species_family = "Half-Elf"
+branch_axis = "subrace"
+counts_as = ["Half-Elf", "Elf", "Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -293,6 +326,9 @@ page = 60
 [[races]]
 id = "Half-Drow"
 name = "Half-Drow"
+species_family = "Half-Elf"
+branch_axis = "subrace"
+counts_as = ["Half-Elf", "Elf", "Human", "Drow"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -319,6 +355,9 @@ page = 62
 [[races]]
 id = "Ghostwise Halfling"
 name = "Ghostwise Halfling"
+species_family = "Halfling"
+branch_axis = "subrace"
+counts_as = ["Halfling"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -340,6 +379,9 @@ page = 74
 [[races]]
 id = "Lightfoot Halfling"
 name = "Lightfoot Halfling"
+species_family = "Halfling"
+branch_axis = "subrace"
+counts_as = ["Halfling"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -361,6 +403,9 @@ page = 77
 [[races]]
 id = "Strongheart Halfling"
 name = "Strongheart Halfling"
+species_family = "Halfling"
+branch_axis = "subrace"
+counts_as = ["Halfling"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -388,6 +433,9 @@ page = 78
 [[races]]
 id = "Gray Orc"
 name = "Gray Orc"
+species_family = "Orc"
+branch_axis = "subrace"
+counts_as = ["Orc"]
 size = "M"
 speed_feet = 40
 creature_type = "Humanoid"
@@ -410,6 +458,9 @@ page = 65
 [[races]]
 id = "Mountain Orc"
 name = "Mountain Orc"
+species_family = "Orc"
+branch_axis = "subrace"
+counts_as = ["Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -431,6 +482,9 @@ page = 68
 [[races]]
 id = "Orog"
 name = "Orog"
+species_family = "Orc"
+branch_axis = "subrace"
+counts_as = ["Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -459,6 +513,9 @@ page = 71
 [[races]]
 id = "Air Genasi"
 name = "Air Genasi"
+species_family = "Genasi"
+branch_axis = "heritage"
+counts_as = ["Genasi", "Planetouched"]
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -481,6 +538,9 @@ page = 114
 [[races]]
 id = "Earth Genasi"
 name = "Earth Genasi"
+species_family = "Genasi"
+branch_axis = "heritage"
+counts_as = ["Genasi", "Planetouched"]
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -502,6 +562,9 @@ page = 116
 [[races]]
 id = "Fire Genasi"
 name = "Fire Genasi"
+species_family = "Genasi"
+branch_axis = "heritage"
+counts_as = ["Genasi", "Planetouched"]
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -523,6 +586,9 @@ page = 121
 [[races]]
 id = "Water Genasi"
 name = "Water Genasi"
+species_family = "Genasi"
+branch_axis = "heritage"
+counts_as = ["Genasi", "Planetouched"]
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -546,6 +612,9 @@ page = 127
 [[races]]
 id = "Fey'ri"
 name = "Fey'ri"
+species_family = "Elf"
+branch_axis = "heritage"
+counts_as = ["Elf", "Planetouched"]
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -569,6 +638,9 @@ page = 118
 [[races]]
 id = "Tanarukk"
 name = "Tanarukk"
+species_family = "Orc"
+branch_axis = "heritage"
+counts_as = ["Orc", "Planetouched"]
 size = "M"
 speed_feet = 20
 creature_type = "Outsider"
@@ -594,6 +666,9 @@ page = 123
 [[races]]
 id = "Lesser Aasimar"
 name = "Lesser Aasimar"
+species_family = "Aasimar"
+branch_axis = "lesser_variant"
+counts_as = ["Aasimar", "Planetouched"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -617,6 +692,9 @@ page = 112
 [[races]]
 id = "Lesser Tiefling"
 name = "Lesser Tiefling"
+species_family = "Tiefling"
+branch_axis = "lesser_variant"
+counts_as = ["Tiefling", "Planetouched"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -640,6 +718,9 @@ page = 125
 [[races]]
 id = "Lesser Air Genasi"
 name = "Lesser Air Genasi"
+species_family = "Genasi"
+branch_axis = "lesser_variant"
+counts_as = ["Air Genasi", "Genasi", "Planetouched"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -662,6 +743,9 @@ page = 114
 [[races]]
 id = "Lesser Earth Genasi"
 name = "Lesser Earth Genasi"
+species_family = "Genasi"
+branch_axis = "lesser_variant"
+counts_as = ["Earth Genasi", "Genasi", "Planetouched"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -683,6 +767,9 @@ page = 116
 [[races]]
 id = "Lesser Fire Genasi"
 name = "Lesser Fire Genasi"
+species_family = "Genasi"
+branch_axis = "lesser_variant"
+counts_as = ["Fire Genasi", "Genasi", "Planetouched"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -704,6 +791,9 @@ page = 121
 [[races]]
 id = "Lesser Water Genasi"
 name = "Lesser Water Genasi"
+species_family = "Genasi"
+branch_axis = "lesser_variant"
+counts_as = ["Water Genasi", "Genasi", "Planetouched"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -730,6 +820,7 @@ page = 127
 [[races]]
 id = "Aarakocra"
 name = "Aarakocra"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Monstrous Humanoid"
@@ -753,6 +844,9 @@ page = 130
 [[races]]
 id = "Dekanter Goblin"
 name = "Dekanter Goblin"
+species_family = "Goblin"
+branch_axis = "subrace"
+counts_as = ["Goblin", "Goblinoid"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -777,6 +871,7 @@ page = 137
 [[races]]
 id = "Kir-Lanan"
 name = "Kir-Lanan"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -803,6 +898,7 @@ page = 137
 [[races]]
 id = "Wemic"
 name = "Wemic"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Monstrous Humanoid"
@@ -827,6 +923,7 @@ page = 149
 [[races]]
 id = "Hybsil"
 name = "Hybsil"
+branch_axis = "base"
 size = "S"
 speed_feet = 50
 creature_type = "Fey"

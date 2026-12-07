@@ -385,7 +385,9 @@ impl Engine {
             .revision
             .checked_add(1)
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
-        Ok(PlayResult { state, ledger: None, success: true, facts: vec![
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::item_casting::ledger::sync_environment_effects_to_ledger(&state, &mut next_ledger)?;
+        Ok(PlayResult { state, ledger: Some(next_ledger), success: true, facts: vec![
             if causes_fatigue { "Sleeping in this armor causes fatigue, or exhaustion if already fatigued.".into() }
             else { "Sleeping in this armor causes no additional fatigue; existing fatigue is unchanged.".into() },
             "This resolves armor fatigue only, without advancing time or applying rest recovery.".into(),
@@ -435,7 +437,9 @@ impl Engine {
             .revision
             .checked_add(1)
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
-        Ok(PlayResult { state, ledger: None, success: true, facts: vec![
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::item_casting::ledger::sync_environment_effects_to_ledger(&state, &mut next_ledger)?;
+        Ok(PlayResult { state, ledger: Some(next_ledger), success: true, facts: vec![
             "Applied completed rest to armor-sleep fatigue only: exhaustion needs one hour to become fatigue, then fatigue needs eight hours. Other sources, time and HP are unchanged.".into()
         ] })
     }
@@ -497,7 +501,11 @@ impl Engine {
             if !dice.is_empty() || massive_roll.is_some() {
                 return Err(EngineError::invalid_input("An incorporeal creature cannot fall or take falling damage; do not supply damage dice or a massive-damage save"));
             }
-            return crate::primitives::sla::finish_checked(d.class_play.clone(),true,vec!["Incorporeal creature: no accidental fall or falling damage occurs. No HP, injury Concentration, Slow Fall use, action or position change is applied. Resolve any later corporeal arrival/altitude separately.".into()]);
+            return finish_environment_fall(
+                d,
+                d.class_play.clone(),
+                vec!["Incorporeal creature: no accidental fall or falling damage occurs. No HP, injury Concentration, Slow Fall use, action or position change is applied. Resolve any later corporeal arrival/altitude separately.".into()],
+            );
         }
         if d.class_play
             .draconic
@@ -518,7 +526,11 @@ impl Engine {
             }
             let mut state = d.class_play.clone();
             crate::dragon_adaptation::end_feather_fall_on_landing(&mut state);
-            return crate::primitives::sla::finish_checked(state,true,vec![format!("Landed after {feet} feet with active Feather Fall: no falling damage. All self Feather Fall adaptation sources end on landing; no action, slot or injury is charged. Actual descent time must already be reflected in the encounter clock; this landing operation does not simulate the trajectory.")]);
+            return finish_environment_fall(
+                d,
+                state,
+                vec![format!("Landed after {feet} feet with active Feather Fall: no falling damage. All self Feather Fall adaptation sources end on landing; no action, slot or injury is charged. Actual descent time must already be reflected in the encounter clock; this landing operation does not simulate the trajectory.")],
+            );
         }
         let helpless = actor.unconscious
             || crate::combat::condition(&d.class_play, "self", "paralyzed")
@@ -566,6 +578,16 @@ impl Engine {
                 &mut facts,
             )?;
         }
-        crate::primitives::sla::finish_checked(state, true, facts)
+        finish_environment_fall(d, state, facts)
     }
+}
+
+fn finish_environment_fall(
+    d: &CharacterDraft,
+    state: pcgen_core::class_play::ClassPlay,
+    facts: Vec<String>,
+) -> EngineResult<PlayResult> {
+    let mut next_ledger = d.encounter_ledger.clone();
+    crate::item_casting::ledger::sync_environment_effects_to_ledger(&state, &mut next_ledger)?;
+    crate::primitives::sla::finish_ledger_checked(state, next_ledger, true, facts)
 }

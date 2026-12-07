@@ -17,6 +17,7 @@ format = "gladius.module"
 [[races]]
 id = "Neogi"
 name = "Neogi"
+branch_axis = "base"
 size = "S"
 speed_feet = 30
 creature_type = "Aberration"
@@ -39,6 +40,7 @@ page = 90
 [[races]]
 id = "Grell"
 name = "Grell"
+branch_axis = "base"
 size = "M"
 speed_feet = 5
 creature_type = "Aberration"
@@ -60,6 +62,9 @@ page = 106
 [[races]]
 id = "Average Psurlon"
 name = "Average Psurlon"
+species_family = "Psurlon"
+branch_axis = "subrace"
+counts_as = ["Psurlon"]
 size = "M"
 speed_feet = 30
 creature_type = "Aberration"
@@ -90,6 +95,9 @@ page = 162
 [[races]]
 id = "Psionic Aboleth"
 name = "Psionic Aboleth"
+species_family = "Aboleth"
+branch_axis = "subrace"
+counts_as = ["Aboleth"]
 size = "H"
 speed_feet = 10
 creature_type = "Aberration"
@@ -108,6 +116,9 @@ page = 26
 [[races]]
 id = "Amphibious Aboleth"
 name = "Amphibious Aboleth"
+species_family = "Aboleth"
+branch_axis = "subrace"
+counts_as = ["Aboleth"]
 size = "H"
 speed_feet = 20
 creature_type = "Aberration"
@@ -126,6 +137,9 @@ page = 27
 [[races]]
 id = "Stygian Aboleth"
 name = "Stygian Aboleth"
+species_family = "Aboleth"
+branch_axis = "subrace"
+counts_as = ["Aboleth"]
 size = "H"
 speed_feet = 10
 creature_type = "Aberration"
@@ -145,6 +159,7 @@ page = 27
 [[races]]
 id = "Uobilyth"
 name = "Uobilyth (Aerial Aboleth)"
+branch_axis = "base"
 size = "H"
 speed_feet = 10
 creature_type = "Aberration"
@@ -165,6 +180,7 @@ page = 27
 [[races]]
 id = "Elder Orb"
 name = "Elder Orb"
+branch_axis = "base"
 size = "H"
 speed_feet = 5
 creature_type = "Aberration"
@@ -182,6 +198,7 @@ page = 37
 [[races]]
 id = "Neogi Spawn"
 name = "Neogi Spawn"
+branch_axis = "base"
 size = "T"
 speed_feet = 20
 creature_type = "Aberration"
@@ -199,6 +216,7 @@ page = 91
 [[races]]
 id = "Great Old Master"
 name = "Neogi, Great Old Master"
+branch_axis = "base"
 size = "H"
 speed_feet = 10
 creature_type = "Aberration"
@@ -216,6 +234,7 @@ page = 91
 [[races]]
 id = "Tsochar"
 name = "Tsochar"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Aberration"
@@ -237,6 +256,7 @@ page = 121
 [[races]]
 id = "Hive Mother"
 name = "Hive Mother"
+branch_axis = "base"
 size = "H"
 speed_feet = 5
 creature_type = "Aberration"
@@ -254,6 +274,7 @@ page = 135
 [[races]]
 id = "Director"
 name = "Director"
+branch_axis = "base"
 size = "S"
 speed_feet = 5
 creature_type = "Aberration"
@@ -271,6 +292,7 @@ page = 137
 [[races]]
 id = "Eye of the Deep"
 name = "Eye of the Deep"
+branch_axis = "base"
 size = "L"
 speed_feet = 5
 creature_type = "Aberration"
@@ -289,6 +311,7 @@ page = 138
 [[races]]
 id = "Overseer"
 name = "Overseer"
+branch_axis = "base"
 size = "H"
 speed_feet = 5
 creature_type = "Aberration"
@@ -306,6 +329,7 @@ page = 139
 [[races]]
 id = "Spectator"
 name = "Spectator"
+branch_axis = "base"
 size = "M"
 speed_feet = 5
 creature_type = "Aberration"
@@ -326,6 +350,7 @@ page = 140
 [[races]]
 id = "Cildabrin"
 name = "Cildabrin"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Aberration"
@@ -343,6 +368,7 @@ page = 141
 [[races]]
 id = "Shadowcloak Elder"
 name = "Cloaker, Shadowcloak Elder"
+branch_axis = "base"
 size = "H"
 speed_feet = 15
 creature_type = "Aberration"
@@ -362,6 +388,7 @@ page = 142
 [[races]]
 id = "Elder Brain"
 name = "Elder Brain"
+branch_axis = "base"
 size = "G"
 speed_feet = 0
 creature_type = "Aberration"
@@ -381,6 +408,7 @@ page = 144
 [[races]]
 id = "Gas Spore"
 name = "Gas Spore"
+branch_axis = "base"
 size = "L"
 speed_feet = 0
 creature_type = "Plant"
@@ -395,6 +423,7 @@ page = 148
 [[races]]
 id = "Hound of the Gloom"
 name = "Hound of the Gloom"
+branch_axis = "base"
 size = "L"
 speed_feet = 50
 creature_type = "Aberration"
@@ -412,6 +441,7 @@ page = 153
 [[races]]
 id = "Cessirid"
 name = "Cessirid"
+branch_axis = "base"
 size = "S"
 speed_feet = 40
 creature_type = "Aberration"
@@ -430,6 +460,7 @@ page = 154
 [[races]]
 id = "Embrac"
 name = "Embrac"
+branch_axis = "base"
 size = "L"
 speed_feet = 20
 creature_type = "Aberration"
@@ -448,6 +479,7 @@ page = 154
 [[races]]
 id = "Kigrid"
 name = "Kigrid"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Aberration"
@@ -465,6 +497,7 @@ page = 155
 [[races]]
 id = "Saltor"
 name = "Saltor"
+branch_axis = "base"
 size = "S"
 speed_feet = 30
 creature_type = "Aberration"
@@ -482,6 +515,7 @@ page = 156
 [[races]]
 id = "Ulitharid"
 name = "Mind Flayer, Ulitharid"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Aberration"
@@ -500,6 +534,9 @@ page = 158
 [[races]]
 id = "Vampiric Mind Flayer"
 name = "Mind Flayer, Vampiric"
+species_family = "Mind Flayer"
+branch_axis = "prebaked_template"
+counts_as = ["Mind Flayer"]
 size = "M"
 speed_feet = 30
 creature_type = "Undead"
@@ -519,6 +556,9 @@ page = 160
 [[races]]
 id = "Elder Psurlon"
 name = "Elder Psurlon"
+species_family = "Psurlon"
+branch_axis = "subrace"
+counts_as = ["Psurlon"]
 size = "M"
 speed_feet = 30
 creature_type = "Aberration"
@@ -538,6 +578,9 @@ page = 163
 [[races]]
 id = "Giant Psurlon"
 name = "Giant Psurlon"
+species_family = "Psurlon"
+branch_axis = "subrace"
+counts_as = ["Psurlon"]
 size = "L"
 speed_feet = 30
 creature_type = "Aberration"
@@ -557,6 +600,7 @@ page = 164
 [[races]]
 id = "Shaboath"
 name = "Shaboath"
+branch_axis = "base"
 size = "L"
 speed_feet = 20
 creature_type = "Construct"
@@ -575,6 +619,7 @@ page = 166
 [[races]]
 id = "Silthilar"
 name = "Silthilar"
+branch_axis = "base"
 size = "F"
 speed_feet = 20
 creature_type = "Aberration"
@@ -595,6 +640,7 @@ page = 168
 [[races]]
 id = "Urophion"
 name = "Urophion"
+branch_axis = "base"
 size = "L"
 speed_feet = 10
 creature_type = "Aberration"
@@ -613,6 +659,7 @@ page = 170
 [[races]]
 id = "Zeugalak"
 name = "Zeugalak"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Aberration"

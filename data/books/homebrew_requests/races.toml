@@ -19,6 +19,9 @@ format = "gladius.module"
 [[races]]
 id = "Surface Drow"
 name = "Surface Drow"
+species_family = "Elf"
+branch_axis = "subrace"
+counts_as = ["Elf", "Drow"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -42,6 +45,9 @@ page = 1
 [[races]]
 id = "Half-Drow (Homebrew Requests)"
 name = "Half-Drow"
+species_family = "Half-Elf"
+branch_axis = "subrace"
+counts_as = ["Half-Elf", "Elf", "Human", "Drow"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"

@@ -54,11 +54,13 @@ pub(crate) fn available_anchors(features: &[String], class_id: &str) -> Vec<Stri
     anchors
 }
 
-/// Read and deserialize a native character save envelope from disk.
+/// Read, migrate if legacy, and deserialize a native character save envelope from disk.
 pub(crate) fn read_envelope(path: &Path) -> Result<NativeSaveEnvelope> {
-    let text = std::fs::read_to_string(path)
-        .with_context(|| format!("failed to read {}", path.display()))?;
-    serde_json::from_str(&text).with_context(|| format!("failed to parse {}", path.display()))
+    let bytes =
+        std::fs::read(path).with_context(|| format!("failed to read {}", path.display()))?;
+    let (envelope, _) = pcgen_save_migrate::migrate_save_bytes(&bytes)
+        .with_context(|| format!("failed to load {}", path.display()))?;
+    Ok(envelope)
 }
 
 /// Write a native save through the repository so the previous version is

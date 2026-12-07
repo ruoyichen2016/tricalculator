@@ -460,6 +460,15 @@ impl SlotTree {
         }
     }
 
+    /// Construct an empty racial `SlotTree` ready for `traits.*` nodes.
+    pub fn new_racial(race_id: impl Into<String>) -> Self {
+        Self {
+            class_id: race_id.into(),
+            applied_patches: BTreeSet::new(),
+            nodes: BTreeMap::new(),
+        }
+    }
+
     /// Insert a validated [`SlotNode`] into the tree, enforcing partition and parent connectivity.
     pub fn insert_node(&mut self, node: SlotNode) -> Result<(), SlotConflictError> {
         let partition = match validate_slot_path(&node.path) {
@@ -485,11 +494,18 @@ impl SlotTree {
                 BTreeSet::new(),
             ));
         }
-        if partition == SlotPartition::Features && matches!(node.payload, SlotPayload::Chassis(_)) {
+        if matches!(partition, SlotPartition::Features | SlotPartition::Traits)
+            && matches!(node.payload, SlotPayload::Chassis(_))
+        {
+            let expected = if partition == SlotPartition::Traits {
+                "trait payload"
+            } else {
+                "feature payload"
+            };
             return Err(SlotConflictError::single(
                 node.path,
                 SlotConflictReason::PayloadKindMismatch {
-                    expected: "feature payload".to_string(),
+                    expected: expected.to_string(),
                     actual: "chassis".to_string(),
                 },
                 BTreeSet::new(),
@@ -541,6 +557,11 @@ impl SlotTree {
     /// Iterate over all `features.*` nodes.
     pub fn feature_nodes(&self) -> impl Iterator<Item = (&SlotPath, &SlotNode)> {
         self.partition_nodes(SlotPartition::Features)
+    }
+
+    /// Iterate over all `traits.*` nodes.
+    pub fn trait_nodes(&self) -> impl Iterator<Item = (&SlotPath, &SlotNode)> {
+        self.partition_nodes(SlotPartition::Traits)
     }
 
     /// Direct children (depth = parent depth + 1) of `path`.
@@ -765,6 +786,18 @@ impl SlotTree {
                             path: key.clone(),
                             reason: SlotConflictReason::PayloadKindMismatch {
                                 expected: "feature payload".to_string(),
+                                actual: "chassis".to_string(),
+                            },
+                            involved_sources: BTreeSet::new(),
+                        });
+                    }
+                }
+                Ok(SlotPartition::Traits) => {
+                    if matches!(node.payload, SlotPayload::Chassis(_)) {
+                        conflicts.push(SlotConflict {
+                            path: key.clone(),
+                            reason: SlotConflictReason::PayloadKindMismatch {
+                                expected: "trait payload".to_string(),
                                 actual: "chassis".to_string(),
                             },
                             involved_sources: BTreeSet::new(),

@@ -199,19 +199,7 @@ impl Engine {
             - 10)
             .div_euclid(2)
             .max(1) as u32;
-        let spent = d
-            .class_play
-            .scene
-            .resources
-            .daily
-            .get("spellthief_arcane_sight")
-            .copied()
-            .unwrap_or(0);
-        if spent >= cap {
-            return Err(EngineError::rule_failure(
-                "No daily Spellthief Arcane Sight uses remain",
-            ));
-        }
+        let spent = crate::spellthief_theft::ledger::hydrate_arcane_sight_spent(d, cap)?;
         let caster_level = u32::try_from(crate::spellthief::hampered_caster_level(
             &d.class_play,
             "self",
@@ -239,7 +227,13 @@ impl Engine {
             spent + 1
         )];
         if !self.resolve_grappled_casting_check(d, &mut state, 3, &mut facts)? {
-            return crate::primitives::sla::finish_checked_with_ledger(state, ledger, false, facts);
+            crate::spellthief_theft::ledger::sync_spellthief_to_ledger(
+                self,
+                d,
+                &state,
+                &mut ledger,
+            )?;
+            return crate::primitives::sla::finish_ledger_checked(state, ledger, false, facts);
         }
         state.combat.tactics.spellthief_arcane_sight = Some(SpellthiefArcaneSight {
             caster_level,
@@ -251,7 +245,8 @@ impl Engine {
         facts.push(format!(
             "Arcane Sight: caster level {caster_level} including Hamper Magic, duration {caster_level} minutes. Eyes glow blue; no continuing concentration and no spell slots/components."
         ));
-        crate::primitives::sla::finish_checked_with_ledger(state, ledger, true, facts)
+        crate::spellthief_theft::ledger::sync_spellthief_to_ledger(self, d, &state, &mut ledger)?;
+        crate::primitives::sla::finish_ledger_checked(state, ledger, true, facts)
     }
 
     pub fn scan_spellthief_arcane_sight(
@@ -372,7 +367,7 @@ impl Engine {
             crate::reactive_actions::spend_standard_action(&mut state)?;
         }
         state.combat.tactics.spellthief_arcane_sight = None;
-        crate::primitives::sla::finish_checked(
+        let play = crate::primitives::sla::finish_checked(
             state,
             true,
             vec![if active {
@@ -382,6 +377,7 @@ impl Engine {
                 "Expired Arcane Sight record cleared without an action; daily expenditure retained."
                     .into()
             }],
-        )
+        )?;
+        crate::spellthief_theft::ledger::attach_spellthief_ledger(self, d, play)
     }
 }

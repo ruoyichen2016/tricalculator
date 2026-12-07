@@ -376,6 +376,20 @@ impl Engine {
         source: &str,
         equal_duration: Option<(&str, &str)>,
     ) -> EngineResult<PlayResult> {
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let pool_id = pcgen_core::mechanisms::PoolId::new(
+            crate::necromancy::ledger::FAVORED_SOUL_DEITYS_FAVOR_POOL_ID,
+        );
+        let _ = crate::necromancy::ledger::require_ledger_pool_available(
+            &next_ledger,
+            &pcgen_core::mechanisms::ActorId::new("self"),
+            &pool_id,
+            "No daily Deity's Favor uses remain in EncounterLedger",
+        )?;
         let duration_ruling = equal_duration
             .map(|(selected, evidence)| {
                 if !matches!(selected, "spell" | "favor")
@@ -510,7 +524,18 @@ impl Engine {
         facts.push(format!(
             "Deity's Favor from {casting}: {amount} potential temporary HP with new expiration {expires}; a retained equal/larger same-source pool keeps its existing expiration. Actual class level {class_level}, effective spell level {level}. No new casting, action, spell slot or ability use spent. Source: {source}"
         ));
-        crate::feature_resolution::finish(state, true, facts)
+        let mut play = crate::feature_resolution::finish(state, true, facts)?;
+        let recorded = u32::try_from(play.state.divine.deity_favor_uses.len()).unwrap_or(u32::MAX);
+        let _ = crate::necromancy::ledger::spend_or_sync_custom_daily_pool(
+            &mut next_ledger,
+            &mut play.state,
+            &pool_id,
+            crate::necromancy::ledger::DEITYS_FAVOR_MIRROR_KEY,
+            recorded,
+        )?;
+        crate::necromancy::ledger::sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 
     pub fn select_favored_soul_deitys_favor(
@@ -1066,7 +1091,7 @@ impl Engine {
         let state = d.class_play.clone();
         let mut ledger = d.encounter_ledger.clone();
         ledger.set_favored_soul_suppression(suppressed.then_some(source.trim()));
-        crate::feature_resolution::finish_with_ledger(
+        crate::feature_resolution::finish_ledger(
             state,
             ledger,
             true,

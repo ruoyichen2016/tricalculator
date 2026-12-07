@@ -3,6 +3,7 @@
 
 use super::super::stats::{normalized_name, save_ability_modifier};
 use super::super::Engine;
+use super::core_stats::{CoreStatsContext, PreparedEvaluation};
 use super::typed_bonuses::{
     attack_bonus_targets, save_bonus_components, skill_bonus_components,
     stacked_components_with_amplifiers, EvaluatedBonuses,
@@ -67,16 +68,19 @@ pub(super) struct SpellAccessOutcome {
 
 impl Engine {
     /// Stage 7a: Compute total hit points including racial HD, Gestalt/per-level rolls,
-    /// and negative-level HP loss.
+    /// template `HitDieTransform` overrides, and negative-level HP loss.
     pub(super) fn compute_hit_points(
         &self,
         draft: &CharacterDraft,
-        class_levels: &[ClassLevelSummary],
+        prepared: &PreparedEvaluation,
+        core: &CoreStatsContext,
         gestalt: Option<&GestaltPlan>,
-        total_level: u32,
-        hp_con_mod: i32,
         negative_levels: i32,
     ) -> i32 {
+        let effect_state = &prepared.effect_state;
+        let class_levels = &prepared.class_levels;
+        let total_level = core.total_level;
+        let hp_con_mod = core.hp_con_mod;
         // Hit points are resolved per class level so PCGen's per-level
         // minimum of 1 HP is preserved.  Classes with zero HD/zero rolls stay
         // at 0, matching PCGen test/monster class records.
@@ -85,6 +89,13 @@ impl Engine {
             .any(|entry| self.class(&entry.class_id).is_some_and(|c| c.is_monster));
         let racial_hp = if has_monster_class {
             0
+        } else if let Some(body) = effect_state
+            .creature_body
+            .as_ref()
+            .filter(|b| b.racial_hd > 0)
+        {
+            let hd = body.effective_racial_hit_die().unwrap_or(8) as i32;
+            body.racial_hd as i32 * ((hd / 2 + 1) + hp_con_mod).max(1)
         } else if let Some(race) = self.race(&draft.race_id).filter(|r| r.racial_hd > 0) {
             let hd = race.racial_hit_die.unwrap_or(8) as i32;
             race.racial_hd as i32 * ((hd / 2 + 1) + hp_con_mod).max(1)
@@ -126,6 +137,20 @@ impl Engine {
         bonuses: &EvaluatedBonuses<'_>,
         diagnostics: &mut DiagnosticSink,
     ) -> BTreeMap<String, i32> {
+        let fort_ability = effect_state
+            .creature_body
+            .as_ref()
+            .map(|body| body.effective_fort_ability())
+            .unwrap_or(Some("CON"));
+        let save_mod_for = |kind: SaveKind| -> i32 {
+            if kind == SaveKind::Fortitude {
+                fort_ability
+                    .and_then(|stat| stat_mods.get(stat).copied())
+                    .unwrap_or(0)
+            } else {
+                save_ability_modifier(stat_mods, kind)
+            }
+        };
         let mut saves = if let Some(plan) = gestalt {
             let mut saves = BTreeMap::new();
             for (kind, key) in [
@@ -142,14 +167,14 @@ impl Engine {
                         SaveKind::Will => frame.will_increment,
                     })
                     .sum::<i32>()
-                    + save_ability_modifier(stat_mods, kind);
+                    + save_mod_for(kind);
                 saves.insert(key.to_string(), total);
             }
             saves
         } else {
-            let mut fort = save_ability_modifier(stat_mods, SaveKind::Fortitude);
-            let mut reflex = save_ability_modifier(stat_mods, SaveKind::Reflex);
-            let mut will = save_ability_modifier(stat_mods, SaveKind::Will);
+            let mut fort = save_mod_for(SaveKind::Fortitude);
+            let mut reflex = save_mod_for(SaveKind::Reflex);
+            let mut will = save_mod_for(SaveKind::Will);
             if let Some(base) = crate::derived::report_in(
                 crate::bab::derive_base_saves(&self.pack, draft, &effect_state.variables),
                 diagnostics,
@@ -209,11 +234,26 @@ impl Engine {
     ) -> BTreeMap<String, i32> {
         // Recompute ability modifiers for skill math using post-spell stats:
         // `stat_mods` was computed before spell STAT bonuses were folded.
-        let skill_stat_mods = diagnostics.record_for(SnapshotDomain::CoreStats, |diags| {
+        let mut skill_stat_mods = diagnostics.record_for(SnapshotDomain::CoreStats, |diags| {
             self.ability_modifiers(stats, diags)
         });
+        if let Some(body) = &effect_state.creature_body {
+            for nonability in &body.nonabilities {
+                skill_stat_mods.insert(nonability.clone(), 0);
+            }
+        }
+        let concentration_override = effect_state
+            .creature_body
+            .as_ref()
+            .and_then(|body| body.concentration_ability_override.as_deref());
         let mut skills = diagnostics.record_for(SnapshotDomain::Skills, |diags| {
-            self.skills(draft, &skill_stat_mods, armor_check_penalty, diags)
+            self.skills_with_concentration_override(
+                draft,
+                &skill_stat_mods,
+                armor_check_penalty,
+                concentration_override,
+                diags,
+            )
         });
         for (skill, total) in stacked_components_with_amplifiers(
             bonuses.typed,

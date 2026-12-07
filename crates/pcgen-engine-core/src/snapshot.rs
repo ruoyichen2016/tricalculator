@@ -363,9 +363,11 @@ impl Serialize for CharacterSnapshot {
             + usize::from(non_vancian_ok && self.truenaming.is_some())
             + usize::from(non_vancian_ok && self.martial_adept.is_some())
             + usize::from(non_vancian_ok && self.incarnum.is_some());
+        let core_stats_ok = self.is_domain_available(SnapshotDomain::CoreStats);
         let extra_kernel = usize::from(skills_ok && self.projected_skills.is_some())
             + usize::from(combat_ok && !self.multi_modal_weapons.is_empty())
-            + usize::from(!self.missing_extensions.is_empty());
+            + usize::from(!self.missing_extensions.is_empty())
+            + usize::from(core_stats_ok && self.creature_body.is_some());
         let mut output = serializer
             .serialize_struct("CharacterSnapshot", 85 + extra_non_vancian + extra_kernel)?;
         self.serialize_identity_core_and_combat(&mut output)?;
@@ -734,6 +736,13 @@ impl CharacterSnapshot {
         {
             output.serialize_field("incarnum", incarnum)?;
         }
+        self.serialize_kernel_extensions(output)
+    }
+
+    fn serialize_kernel_extensions<S: serde::ser::SerializeStruct>(
+        &self,
+        output: &mut S,
+    ) -> Result<(), S::Error> {
         output.serialize_field("active_rule_lens", &self.active_rule_lens)?;
         output.serialize_field("horizon_lens_overridden", &self.horizon_lens_overridden)?;
         if let Some(projected_skills) = self
@@ -752,12 +761,20 @@ impl CharacterSnapshot {
         if !self.missing_extensions.is_empty() {
             output.serialize_field("missing_extensions", &self.missing_extensions)?;
         }
+        if let Some(creature_body) = self
+            .available_in(SnapshotDomain::CoreStats, self.creature_body.as_ref())
+            .flatten()
+        {
+            output.serialize_field("creature_body", creature_body)?;
+        }
         Ok(())
     }
 }
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CharacterSnapshot {
     pub creature_type: Option<String>,
+    /// Unified resolved creature body (`Race ▷ ART_patches ▷ Inherited* ▷ Acquired* ▷ RuleLens`).
+    pub creature_body: Option<pcgen_core::creature_body::CreatureBody>,
     pub body_immunities: Vec<pcgen_core::class_play::BodyImmunity>,
     /// Known unimplemented native rules; distinct from numeric evaluation failures.
     pub spell_access: BTreeMap<String, Vec<crate::magic::AccessibleSpell>>,

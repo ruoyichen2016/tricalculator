@@ -363,6 +363,9 @@ fn parse_race(record: &RawRecord) -> RaceDefinition {
             .find(|part| !part.is_empty() && !part.eq_ignore_ascii_case("RACE"))
             .map(str::to_string)
     });
+    if let Some(ref parent) = race.serves_as {
+        race.counts_as.push(parent.clone());
+    }
     race.favored_class = tag(record, "FAVOREDCLASS").map(str::to_string);
     race.extra_skill_points_per_level =
         tag(record, "XTRASKILLPTSPERLVL").and_then(|value| value.trim().parse().ok());

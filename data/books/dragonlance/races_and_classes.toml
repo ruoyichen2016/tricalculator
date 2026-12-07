@@ -21,6 +21,7 @@ format = "gladius.module"
 [[races]]
 id = "Kender"
 name = "Kender"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -46,6 +47,9 @@ page = 28
 [[races]]
 id = "Afflicted Kender"
 name = "Afflicted Kender"
+species_family = "Kender"
+branch_axis = "subrace"
+counts_as = ["Kender"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -67,6 +71,9 @@ page = 30
 [[races]]
 id = "Tinker Gnome"
 name = "Tinker Gnome"
+species_family = "Gnome"
+branch_axis = "subrace"
+counts_as = ["Gnome"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -89,6 +96,9 @@ page = 22
 [[races]]
 id = "Mad Gnome"
 name = "Mad Gnome"
+species_family = "Gnome"
+branch_axis = "subrace"
+counts_as = ["Gnome"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -111,6 +121,9 @@ page = 24
 [[races]]
 id = "Qualinesti Elf"
 name = "Qualinesti Elf"
+species_family = "Elf"
+branch_axis = "subrace"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -134,6 +147,9 @@ page = 20
 [[races]]
 id = "Silvanesti Elf"
 name = "Silvanesti Elf"
+species_family = "Elf"
+branch_axis = "subrace"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -156,6 +172,9 @@ page = 18
 [[races]]
 id = "Kagonesti Elf"
 name = "Kagonesti Elf"
+species_family = "Elf"
+branch_axis = "subrace"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -178,6 +197,9 @@ page = 21
 [[races]]
 id = "Dargonesti Elf"
 name = "Dargonesti Elf"
+species_family = "Elf"
+branch_axis = "environmental"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -203,6 +225,9 @@ page = 21
 [[races]]
 id = "Dimernesti Elf"
 name = "Dimernesti Elf"
+species_family = "Elf"
+branch_axis = "environmental"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -228,6 +253,9 @@ page = 22
 [[races]]
 id = "Hill Dwarf (Neidar)"
 name = "Hill Dwarf (Neidar)"
+species_family = "Dwarf"
+branch_axis = "subrace"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -249,6 +277,9 @@ page = 15
 [[races]]
 id = "Mountain Dwarf (Hylar/Daewar)"
 name = "Mountain Dwarf (Hylar/Daewar)"
+species_family = "Dwarf"
+branch_axis = "subrace"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -270,6 +301,9 @@ page = 14
 [[races]]
 id = "Dark Dwarf (Zhakar)"
 name = "Dark Dwarf (Zhakar)"
+species_family = "Dwarf"
+branch_axis = "subrace"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -292,6 +326,9 @@ page = 16
 [[races]]
 id = "Gully Dwarf (Aghar)"
 name = "Gully Dwarf (Aghar)"
+species_family = "Dwarf"
+branch_axis = "subrace"
+counts_as = ["Dwarf"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -314,6 +351,9 @@ page = 16
 [[races]]
 id = "Minotaur (Krynn)"
 name = "Minotaur (Krynn)"
+species_family = "Minotaur"
+branch_axis = "subrace"
+counts_as = ["Minotaur"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -337,6 +377,7 @@ page = 42
 [[races]]
 id = "Irda"
 name = "Irda"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -359,6 +400,9 @@ page = 38
 [[races]]
 id = "Half-Ogre (Krynn)"
 name = "Half-Ogre (Krynn)"
+species_family = "Half-Ogre"
+branch_axis = "subrace"
+counts_as = ["Half-Ogre", "Ogre", "Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Giant"
@@ -380,6 +424,9 @@ page = 41
 [[races]]
 id = "Ogre (Krynn)"
 name = "Ogre (Krynn)"
+species_family = "Ogre"
+branch_axis = "subrace"
+counts_as = ["Ogre"]
 size = "L"
 speed_feet = 40
 creature_type = "Giant"
@@ -402,6 +449,9 @@ page = 40
 [[races]]
 id = "Centaur (Krynn)"
 name = "Centaur (Krynn)"
+species_family = "Centaur"
+branch_axis = "subrace"
+counts_as = ["Centaur"]
 size = "L"
 speed_feet = 50
 creature_type = "Monstrous Humanoid"
@@ -425,6 +475,9 @@ page = 32
 [[races]]
 id = "Baaz Draconian"
 name = "Baaz Draconian"
+species_family = "Draconian"
+branch_axis = "subrace"
+counts_as = ["Draconian"]
 size = "M"
 speed_feet = 30
 creature_type = "Dragon"
@@ -449,6 +502,9 @@ page = 34
 [[races]]
 id = "Kapak Draconian"
 name = "Kapak Draconian"
+species_family = "Draconian"
+branch_axis = "subrace"
+counts_as = ["Draconian"]
 size = "M"
 speed_feet = 30
 creature_type = "Dragon"
@@ -474,6 +530,9 @@ page = 36
 [[races]]
 id = "Bozak Draconian"
 name = "Bozak Draconian"
+species_family = "Draconian"
+branch_axis = "subrace"
+counts_as = ["Draconian"]
 size = "M"
 speed_feet = 30
 creature_type = "Dragon"
@@ -498,6 +557,9 @@ page = 218
 [[races]]
 id = "Tarmak"
 name = "Tarmak"
+species_family = "Human"
+branch_axis = "subrace"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"

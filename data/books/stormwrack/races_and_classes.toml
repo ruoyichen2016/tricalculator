@@ -16,6 +16,9 @@ format = "gladius.module"
 [[races]]
 id = "Aventi"
 name = "Aventi"
+species_family = "Human"
+branch_axis = "heritage"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -39,6 +42,7 @@ page = 34
 [[races]]
 id = "Darfellan"
 name = "Darfellan"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -63,6 +67,7 @@ page = 37
 [[races]]
 id = "Hadozee"
 name = "Hadozee"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -83,6 +88,9 @@ page = 41
 [[races]]
 id = "Seacliff Dwarf"
 name = "Seacliff Dwarf"
+species_family = "Dwarf"
+branch_axis = "environmental"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -105,6 +113,9 @@ page = 44
 [[races]]
 id = "Wavecrest Gnome"
 name = "Wavecrest Gnome"
+species_family = "Gnome"
+branch_axis = "environmental"
+counts_as = ["Gnome"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -128,6 +139,9 @@ page = 44
 [[races]]
 id = "Shoal Halfling"
 name = "Shoal Halfling"
+species_family = "Halfling"
+branch_axis = "environmental"
+counts_as = ["Halfling"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"

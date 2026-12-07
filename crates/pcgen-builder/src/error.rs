@@ -12,6 +12,10 @@ pub enum BuilderError {
     Json(#[from] serde_json::Error),
     #[error("unsupported save schema {found} (current {max})")]
     UnsupportedSchema { found: u32, max: u32 },
+    #[error(
+        "legacy save schema {found} requires migration to current schema {expected} via pcgen-save-migrate"
+    )]
+    LegacySchemaRequiresMigration { found: u32, expected: u32 },
     #[error("invalid character id: {0}")]
     InvalidId(String),
     #[error("character not found: {0}")]

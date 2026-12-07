@@ -21,6 +21,8 @@ format = "gladius.module"
 [[races]]
 id = "Spellscale"
 name = "Spellscale"
+branch_axis = "base"
+counts_as = ["Dragonblood"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"

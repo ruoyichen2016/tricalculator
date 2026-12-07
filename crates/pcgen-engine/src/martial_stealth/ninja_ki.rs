@@ -34,6 +34,23 @@ impl Engine {
         own_action: bool,
         swift_available: bool,
     ) -> EngineResult<PlayResult> {
+        let synced = crate::monk_actions::ledger::prepare_martial_ledger(d)?;
+        crate::monk_actions::ledger::enforce_no_ledger_suppression(
+            &synced,
+            &pcgen_core::mechanisms::ActorId::new("self"),
+            "ninja_ki",
+            "Ninja ki is suppressed in the encounter ledger",
+        )?;
+        let mut working = d.clone();
+        crate::monk_actions::ledger::hydrate_daily_pool_from_ledger(
+            &mut working,
+            &synced,
+            crate::monk_actions::ledger::NINJA_KI_POOL_ID,
+            crate::monk_actions::ledger::NINJA_KI_MIRROR_KEY,
+            1,
+            "No daily Ninja ki uses remain",
+        )?;
+        let d = &working;
         crate::spellthief::require_supernatural_use(d, "self")?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
@@ -113,14 +130,15 @@ impl Engine {
             crate::reactive_actions::spend_swift(&mut state)?;
         }
         state.combat.tactics.ninja_next_swift = expires;
-        crate::feature_resolution::finish(
+        let play = crate::feature_resolution::finish(
             state,
             true,
             vec![format!(
                 "Ki Dodge: swift action, no opportunity attack; one ki use spent ({}/{cap}); {miss_chance}% miss chance for six seconds. Does not stack with other concealment.",
                 spent + 1
             )],
-        )
+        )?;
+        crate::monk_actions::ledger::finalize_martial_play(self, d, synced, play)
     }
     pub fn ninja_ki_dodge_reaction(
         &self,

@@ -863,6 +863,9 @@ impl Engine {
         native_spell: bool,
         roll: u32,
     ) -> EngineResult<PlayResult> {
+        let (next_ledger, effective) =
+            crate::knight_defense::ledger::prepare_bond_of_loyalty_ledger(d)?;
+        let d = &effective;
         if d.level_in_class("Knight") < 16 {
             return Err(EngineError::rule_failure(
                 "Bond of Loyalty requires Knight 16",
@@ -985,6 +988,12 @@ impl Engine {
                 "Success ends only the selected external effect record. Update that effect's consequences in the external tracker; unrelated scene conditions are not cleared.".into()
             },
         ]);
-        crate::feature_resolution::finish(state, saved, facts)
+        let play = crate::feature_resolution::finish(state, saved, facts)?;
+        crate::knight_defense::ledger::finalize_tactics_pools_and_lockouts(
+            self,
+            d,
+            next_ledger,
+            play,
+        )
     }
 }

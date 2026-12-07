@@ -26,6 +26,7 @@ format = "gladius.module"
 [[races]]
 id = "Diabolus"
 name = "Diabolus"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -46,6 +47,7 @@ page = 7
 [[races]]
 id = "Diopsid"
 name = "Diopsid"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -67,6 +69,7 @@ page = 11
 [[races]]
 id = "Dvati"
 name = "Dvati"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -87,6 +90,7 @@ page = 14
 [[races]]
 id = "Lupin"
 name = "Lupin"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Monstrous Humanoid"
@@ -106,6 +110,7 @@ page = 18
 [[races]]
 id = "Tibbit"
 name = "Tibbit"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Monstrous Humanoid"

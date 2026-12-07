@@ -4,8 +4,8 @@
 pub(crate) mod detection_scan;
 
 pub use detection_scan::{
-    DetectionActionMode, DetectionLedgerResult, DETECTION_CONCURRENCY_GROUP,
-    DETECT_EVIL_FOCUS_MARK_KIND, GUIDE_MAGIC_CONCURRENCY_GROUP,
+    DetectionActionMode, DETECTION_CONCURRENCY_GROUP, DETECT_EVIL_FOCUS_MARK_KIND,
+    GUIDE_MAGIC_CONCURRENCY_GROUP,
 };
 
 use crate::{
@@ -23,10 +23,7 @@ use detection_scan::{
     LingeringAuraSpec, ResumeGuideRequest, StudyExecutionInput, StudyOutcome,
 };
 use pcgen_core::{
-    class_play::ClassPlay,
-    encounter_ledger::EncounterLedger,
-    mechanisms::{ActionEconomyCost, MechanismSpec},
-    spirit_shaman::SpiritObservation,
+    class_play::ClassPlay, mechanisms::MechanismSpec, spirit_shaman::SpiritObservation,
 };
 
 const DETECT_SPIRITS: DetectionProfile = DetectionProfile {
@@ -490,14 +487,30 @@ impl Engine {
                 EngineError::rule_failure(msg)
             });
         }
-        DetectionScanEngine::assign_guide_checked(
+        let mut play = DetectionScanEngine::assign_guide_checked(
             d,
             DetectionSlot::Spirits,
             source,
             "Begin an actual Detect Spirits session before assigning the guide",
             "Assign the guide once to an ongoing uninterrupted detection after resolving all existing injuries; no retroactive rescue",
             "Guide Magic assigned to Detect Spirits as a free action. The guide maintains this one SLA without the shaman's standard action or injury/grapple/environment checks. Maximum duration and staged observations remain; no separate guide actor is created. Other concentration spells and direct assignment switching require further integration.".into(),
-        )
+        )?;
+        let caster_level = play
+            .state
+            .spirit
+            .spirit_detection
+            .as_ref()
+            .map(|s| s.caster_level)
+            .unwrap_or(1);
+        let (next_ledger, _) = DetectionScanEngine::reassign_guided_clock_in_ledger(
+            &d.encounter_ledger,
+            DetectionSlot::Spirits,
+            caster_level,
+            true,
+            play.state.scene.encounter.seconds,
+        )?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 
     /// Re-establish the shaman's own concentration with its ordinary action;
@@ -769,7 +782,7 @@ impl Engine {
             "Detect Spirits first round: spirits present {}. At-will SLA; standard action, no slot/components/SR/save, caster level {caster_level}, concentration up to {caster_level} minutes.",
             !observed.is_empty()
         );
-        DetectionScanEngine::activate_immediate_round1(
+        let play = DetectionScanEngine::activate_immediate_round1(
             self,
             d,
             &DETECT_SPIRITS,
@@ -785,6 +798,20 @@ impl Engine {
                 success_fact: &success_fact,
                 failure_fact: "Detect Spirits activation failed Concentration; standard action spent, no session or aura information granted.",
             },
+        )?;
+        let cl = play
+            .state
+            .spirit
+            .spirit_detection
+            .as_ref()
+            .map(|s| s.caster_level)
+            .unwrap_or(1);
+        DetectionScanEngine::attach_activate_ledger(
+            &d.encounter_ledger,
+            DetectionSlot::Spirits,
+            play,
+            cl,
+            None,
         )
     }
 
@@ -811,8 +838,15 @@ impl Engine {
         capable(d, suppressed)?;
         let context =
             DetectionScanEngine::validate_study_session(d, &DETECT_SPIRITS, area, |_| Ok(()))?;
+        let caster_level = d
+            .class_play
+            .spirit
+            .spirit_detection
+            .as_ref()
+            .map(|s| s.caster_level)
+            .unwrap_or(1);
         let observed = self.observed_spirits(d, observations)?;
-        DetectionScanEngine::execute_study_round(
+        let play = DetectionScanEngine::execute_study_round(
             self,
             d,
             &DETECT_SPIRITS,
@@ -865,6 +899,12 @@ impl Engine {
                 }
                 Ok((round1, StudyOutcome::Continue))
             },
+        )?;
+        DetectionScanEngine::attach_study_ledger(
+            &d.encounter_ledger,
+            DetectionSlot::Spirits,
+            play,
+            caster_level,
         )
     }
 
@@ -878,7 +918,8 @@ impl Engine {
     }
 
     pub fn end_detect_spirits(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        DetectionScanEngine::end_session_checked(d, &DETECT_SPIRITS)
+        let play = DetectionScanEngine::end_session_checked(d, &DETECT_SPIRITS)?;
+        DetectionScanEngine::attach_end_ledger(&d.encounter_ledger, DetectionSlot::Spirits, play)
     }
 
     /// Build a declarative `MechanismIR` spec for Spirit Shaman *Detect Spirits* (at-will, Standard cone).
@@ -898,102 +939,6 @@ impl Engine {
             None,
         ))
     }
-
-    /// Start *Detect Spirits* (Round 1) and mirror its sustained clock onto `EncounterLedger`.
-    pub fn start_detect_spirits_with_ledger_checked(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        req: DetectSpiritsStartRequest<'_>,
-    ) -> EngineResult<DetectionLedgerResult> {
-        let play = self.start_detect_spirits_with_context(d, req)?;
-        let caster_level = play
-            .state
-            .spirit
-            .spirit_detection
-            .as_ref()
-            .map(|s| s.caster_level)
-            .unwrap_or(1);
-        DetectionScanEngine::build_activate_ledger_result(
-            ledger,
-            DetectionSlot::Spirits,
-            play,
-            caster_level,
-            None,
-        )
-    }
-
-    /// Advance *Detect Spirits* study (Rounds 2–3) and mirror progression or overwhelming stun
-    /// onto `EncounterLedger`.
-    pub fn study_detect_spirits_with_ledger_checked(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        area: &str,
-        observations: &[SpiritObservation],
-        suppressed: bool,
-    ) -> EngineResult<DetectionLedgerResult> {
-        let caster_level = d
-            .class_play
-            .spirit
-            .spirit_detection
-            .as_ref()
-            .map(|s| s.caster_level)
-            .unwrap_or(1);
-        let play =
-            self.study_detect_spirits_with_context(d, area, observations, suppressed, None, &[])?;
-        DetectionScanEngine::build_study_ledger_result(
-            ledger,
-            DetectionSlot::Spirits,
-            play,
-            caster_level,
-        )
-    }
-
-    /// Hand off *Detect Spirits* concentration to Spirit Shaman *Guide Magic*, moving its clock
-    /// in `EncounterLedger` to `guide_magic_concentration` so self concentration is freed.
-    pub fn guide_detect_spirits_with_ledger_checked(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        source: &str,
-        suppressed: bool,
-    ) -> EngineResult<DetectionLedgerResult> {
-        let play = self.guide_detect_spirits(d, source, suppressed)?;
-        let (caster_level, rounds) = play
-            .state
-            .spirit
-            .spirit_detection
-            .as_ref()
-            .map(|s| (s.caster_level, s.rounds))
-            .unwrap_or((1, 1));
-        let (next_ledger, evicted_clocks) = DetectionScanEngine::reassign_guided_clock_in_ledger(
-            ledger,
-            DetectionSlot::Spirits,
-            caster_level,
-            true,
-            play.state.scene.encounter.seconds,
-        )?;
-        Ok(DetectionLedgerResult {
-            play,
-            ledger: next_ledger,
-            action_cost: ActionEconomyCost::Free,
-            studied_rounds: rounds,
-            clock_active: true,
-            guided: true,
-            evicted_clocks,
-        })
-    }
-
-    /// End *Detect Spirits* in both `ClassPlay` and `EncounterLedger`, ceasing its sustained clock.
-    pub fn end_detect_spirits_with_ledger_checked(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-    ) -> EngineResult<DetectionLedgerResult> {
-        let play = self.end_detect_spirits(d)?;
-        DetectionScanEngine::build_end_ledger_result(ledger, DetectionSlot::Spirits, play)
-    }
 }
 
 #[cfg(test)]
@@ -1002,7 +947,7 @@ mod tests {
     use pcgen_core::{
         class_play::{CombatFacts, SceneActor, TargetBody, TargetPath},
         encounter_ledger::ClockInstanceKey,
-        mechanisms::{ActorId, ConcurrencyGroupId},
+        mechanisms::{ActionEconomyCost, ActorId, ConcurrencyGroupId},
         AdvancementFrame,
     };
     use std::collections::BTreeMap;
@@ -1085,9 +1030,8 @@ mod tests {
         };
         assert_eq!(spec.action_cost, ActionEconomyCost::Standard);
 
-        let r1 = match engine.start_detect_spirits_with_ledger_checked(
+        let r1 = match engine.start_detect_spirits_with_context(
             &shaman,
-            &EncounterLedger::new(),
             DetectSpiritsStartRequest {
                 area: "glade",
                 observations: std::slice::from_ref(&obs),
@@ -1101,10 +1045,14 @@ mod tests {
             Ok(res) => res,
             Err(err) => panic!("round 1 detect spirits failed: {err}"),
         };
-        assert_eq!(r1.studied_rounds, 1);
-        assert!(r1.clock_active);
         assert_eq!(
-            r1.ledger.group_occupancy(
+            r1.state.spirit.spirit_detection.as_ref().map(|s| s.rounds),
+            Some(1)
+        );
+        assert!(r1.ledger.is_some());
+        r1.apply_to(&mut shaman);
+        assert_eq!(
+            shaman.encounter_ledger.group_occupancy(
                 &ActorId::new("self"),
                 &ConcurrencyGroupId::new(DETECTION_CONCURRENCY_GROUP),
             ),
@@ -1112,77 +1060,81 @@ mod tests {
         );
 
         // Hand off to Guide Magic: moves clock from concentration_detection -> guide_magic_concentration!
-        shaman.class_play = r1.play.state;
-        let guided = match engine.guide_detect_spirits_with_ledger_checked(
-            &shaman,
-            &r1.ledger,
-            "Spirit Guide",
-            false,
-        ) {
+        let guided = match engine.guide_detect_spirits(&shaman, "Spirit Guide", false) {
             Ok(res) => res,
             Err(err) => panic!("guide detect spirits failed: {err}"),
         };
-        assert!(guided.guided);
-        assert_eq!(guided.action_cost, ActionEconomyCost::Free);
+        assert!(guided
+            .state
+            .spirit
+            .spirit_detection
+            .as_ref()
+            .is_some_and(|s| s.guide_source.is_some()));
+        assert!(guided.ledger.is_some());
+        guided.apply_to(&mut shaman);
         assert_eq!(
-            guided.ledger.group_occupancy(
+            shaman.encounter_ledger.group_occupancy(
                 &ActorId::new("self"),
                 &ConcurrencyGroupId::new(DETECTION_CONCURRENCY_GROUP),
             ),
             0
         );
         assert_eq!(
-            guided.ledger.group_occupancy(
+            shaman.encounter_ledger.group_occupancy(
                 &ActorId::new("self"),
                 &ConcurrencyGroupId::new(GUIDE_MAGIC_CONCURRENCY_GROUP),
             ),
             1
         );
 
-        // Study Rounds 2 and 3 while guided (action_cost == NonAction).
-        shaman.class_play = guided.play.state;
+        // Study Rounds 2 and 3 while guided.
         shaman.class_play.scene.encounter.seconds = 6;
-        let r2 = match engine.study_detect_spirits_with_ledger_checked(
+        let r2 = match engine.study_detect_spirits(
             &shaman,
-            &guided.ledger,
             "glade",
             std::slice::from_ref(&obs),
             false,
+            None,
         ) {
             Ok(res) => res,
             Err(err) => panic!("round 2 detect spirits failed: {err}"),
         };
-        assert_eq!(r2.studied_rounds, 2);
-        assert_eq!(r2.action_cost, ActionEconomyCost::NonAction);
-        assert!(r2.guided);
+        assert_eq!(
+            r2.state.spirit.spirit_detection.as_ref().map(|s| s.rounds),
+            Some(2)
+        );
+        assert!(r2
+            .state
+            .spirit
+            .spirit_detection
+            .as_ref()
+            .is_some_and(|s| s.guide_source.is_some()));
+        r2.apply_to(&mut shaman);
 
-        shaman.class_play = r2.play.state;
         shaman.class_play.scene.encounter.seconds = 12;
-        let r3 = match engine.study_detect_spirits_with_ledger_checked(
-            &shaman,
-            &r2.ledger,
-            "glade",
-            &[obs],
-            false,
-        ) {
+        let r3 = match engine.study_detect_spirits(&shaman, "glade", &[obs], false, None) {
             Ok(res) => res,
             Err(err) => panic!("round 3 detect spirits failed: {err}"),
         };
-        assert_eq!(r3.studied_rounds, 3);
-        assert!(r3
-            .ledger
+        assert_eq!(
+            r3.state.spirit.spirit_detection.as_ref().map(|s| s.rounds),
+            Some(3)
+        );
+        r3.apply_to(&mut shaman);
+        assert!(shaman
+            .encounter_ledger
             .sustained_clocks
             .get(&ClockInstanceKey::new("self", "detect_spirits"))
             .is_some_and(|c| c.active));
 
-        shaman.class_play = r3.play.state;
-        let ended = match engine.end_detect_spirits_with_ledger_checked(&shaman, &r3.ledger) {
+        let ended = match engine.end_detect_spirits(&shaman) {
             Ok(res) => res,
             Err(err) => panic!("end detect spirits failed: {err}"),
         };
-        assert!(!ended.clock_active);
-        assert!(ended
-            .ledger
+        assert!(ended.ledger.is_some());
+        ended.apply_to(&mut shaman);
+        assert!(shaman
+            .encounter_ledger
             .sustained_clocks
             .get(&ClockInstanceKey::new("self", "detect_spirits"))
             .is_some_and(|c| !c.active));

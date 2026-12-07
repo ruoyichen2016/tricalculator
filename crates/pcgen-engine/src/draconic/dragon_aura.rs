@@ -564,7 +564,7 @@ impl Engine {
                 &mut facts,
             )?;
         }
-        crate::primitives::sla::finish_checked_with_ledger(state, ledger, rate > 0, facts)
+        crate::primitives::sla::finish_ledger_checked(state, ledger, rate > 0, facts)
     }
 
     pub fn learn_draconic_aura(

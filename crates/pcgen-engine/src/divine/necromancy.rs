@@ -1200,6 +1200,48 @@ impl Engine {
         }
         Ok(())
     }
+    fn attach_turning_ledger(
+        &self,
+        d: &CharacterDraft,
+        mut next_ledger: EncounterLedger,
+        mut play: PlayResult,
+        max_uses: u32,
+        spent_before: u32,
+        rebuke: bool,
+    ) -> EngineResult<PlayResult> {
+        let actor_id = ActorId::new("self");
+        next_ledger.register_pool(
+            actor_id.clone(),
+            PoolId::new(TURN_UNDEAD_POOL_ID),
+            max_uses,
+            PoolResetCadence::Daily,
+        );
+        if let Some(p) = next_ledger.pools.get_mut(&PoolKey::new(
+            actor_id.clone(),
+            PoolId::new(TURN_UNDEAD_POOL_ID),
+        )) {
+            p.spent = spent_before.min(max_uses);
+        }
+        let spec = dnd35_turning_mechanism_spec(max_uses, rebuke);
+        let step = MechanismVm::start(
+            &next_ledger,
+            VmInvokeRequest {
+                actor: actor_id,
+                spec,
+                open_riders: Vec::new(),
+                owned_features: BTreeSet::new(),
+                flex_catalog: Vec::new(),
+                params: InvocationParams::default(),
+            },
+        )?;
+        if let VmStep::Complete(out) = step {
+            next_ledger = out.ledger;
+        }
+        ledger::sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
+    }
+
     fn resolve_undead_turning(
         &self,
         d: &CharacterDraft,
@@ -1230,10 +1272,29 @@ impl Engine {
                 "Turning mode does not match the selected action",
             ));
         }
-        let mut s = d.class_play.clone();
-        if s.scene.resources.turning_spent >= t.times_per_day.max(0) as u32 {
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let ledger_spent = ledger::require_ledger_pool_available(
+            &next_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(TURN_UNDEAD_POOL_ID),
+            "No rebuking attempts remaining",
+        )?;
+        let max_uses = t.times_per_day.max(0) as u32;
+        let spent_before = d
+            .class_play
+            .scene
+            .resources
+            .turning_spent
+            .max(ledger_spent.unwrap_or(0));
+        if spent_before >= max_uses {
             return Err(EngineError::rule_failure("No rebuking attempts remaining"));
         }
+        let mut s = d.class_play.clone();
+        s.scene.resources.turning_spent = spent_before;
         crate::reactive_actions::spend_standard_action(&mut s)?;
         let eligible = Self::collect_turning_targets(&s, rebuke)?;
         let cha = (snap
@@ -1265,8 +1326,9 @@ impl Engine {
             budget -= effective;
             Self::apply_turning_target(&mut s, id, effective, t.level, result, rebuke, &mut facts)?;
         }
-        s.scene.resources.turning_spent += 1;
-        finish(s, facts)
+        s.scene.resources.turning_spent = spent_before + 1;
+        let play = finish(s, facts)?;
+        self.attach_turning_ledger(d, next_ledger, play, max_uses, spent_before, rebuke)
     }
     pub fn bolster_undead(
         &self,
@@ -1294,7 +1356,24 @@ impl Engine {
                 "Bolstering requires undead rebuking",
             ));
         }
-        if d.class_play.scene.resources.turning_spent >= turning.times_per_day.max(0) as u32 {
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let ledger_spent = ledger::require_ledger_pool_available(
+            &next_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(TURN_UNDEAD_POOL_ID),
+            "No rebuking uses remain",
+        )?;
+        let spent_before = d
+            .class_play
+            .scene
+            .resources
+            .turning_spent
+            .max(ledger_spent.unwrap_or(0));
+        if spent_before >= turning.times_per_day.max(0) as u32 {
             return Err(EngineError::rule_failure("No rebuking uses remain"));
         }
         let charisma = (*snapshot
@@ -1348,7 +1427,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        state.scene.resources.turning_spent += 1;
+        state.scene.resources.turning_spent = spent_before + 1;
         let expires = state
             .scene
             .encounter
@@ -1384,7 +1463,10 @@ impl Engine {
                 bolstered_hd(&state, target, actual)
             ));
         }
-        finish(state, facts)
+        let mut play = finish(state, facts)?;
+        ledger::sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
     /// Import a source-adjudicated ongoing turning event, not another attempt.
     pub fn record_external_undead_turning(
@@ -1494,7 +1576,24 @@ impl Engine {
                 "Dispelling turning requires undead rebuking",
             ));
         }
-        if d.class_play.scene.resources.turning_spent >= turning.times_per_day.max(0) as u32 {
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let ledger_spent = ledger::require_ledger_pool_available(
+            &next_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(TURN_UNDEAD_POOL_ID),
+            "No rebuking uses remain",
+        )?;
+        let spent_before = d
+            .class_play
+            .scene
+            .resources
+            .turning_spent
+            .max(ledger_spent.unwrap_or(0));
+        if spent_before >= turning.times_per_day.max(0) as u32 {
             return Err(EngineError::rule_failure("No rebuking uses remain"));
         }
         let origin = d
@@ -1580,10 +1679,11 @@ impl Engine {
         candidates.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
-        state.scene.resources.turning_spent += 1;
+        state.scene.resources.turning_spent = spent_before + 1;
         let mut facts = vec![format!(
             "Dispel turning: standard action and one rebuking use spent; check {total}, HD budget {budget}, religion synergy {synergy}, ability-check/negative-level penalty -{check_penalty}."
         )];
+        let mut dispelled_targets = Vec::new();
         for (_, id, hd, original) in candidates {
             if total < original || hd > budget {
                 continue;
@@ -1597,8 +1697,18 @@ impl Engine {
             facts.push(format!(
                 "{id}: turning ended, check {total} meets original {original}; {hd} effective HD spent. No rebuke or command is applied."
             ));
+            dispelled_targets.push(id);
         }
-        finish(state, facts)
+        let mut play = finish(state, facts)?;
+        for dispelled in dispelled_targets {
+            next_ledger.remove_condition(
+                &ActorId::new(dispelled.as_str()),
+                &ConditionId::new("turned"),
+            );
+        }
+        ledger::sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
     pub fn release_rebuked_undead(
         &self,
@@ -3650,15 +3760,6 @@ pub struct ChannelEnergyOutcome {
     pub events: Vec<VmEvent>,
 }
 
-/// Paired `ClassPlay` + `EncounterLedger` result for 3.5e Turn/Rebuke Undead parity.
-#[derive(Debug)]
-pub struct TurningLedgerOutcome {
-    pub play: PlayResult,
-    pub ledger: EncounterLedger,
-    pub uses_remaining: u32,
-    pub uses_capacity: u32,
-}
-
 fn has_channel_feat(d: &CharacterDraft, owned_features: &BTreeSet<String>, names: &[&str]) -> bool {
     d.abilities.iter().any(|(_, ability)| {
         let trimmed = ability.trim();
@@ -4143,94 +4244,6 @@ impl Engine {
             target_outcomes,
             triggered_riders: vm_outcome.triggered_riders,
             events: vm_outcome.events,
-        })
-    }
-
-    /// Execute 3.5e Turn or Rebuke Undead bit-identically against `ClassPlay` and mirror
-    /// its daily turning pool spend onto `EncounterLedger` via `MechanismVm`.
-    pub fn turn_or_rebuke_undead_with_ledger_checked(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        check: u32,
-        dice: [u32; 2],
-        rebuke: bool,
-    ) -> EngineResult<TurningLedgerOutcome> {
-        let snap = self.evaluate(d);
-        let max_uses = snap
-            .turning
-            .as_ref()
-            .map(|t| t.times_per_day.max(0) as u32)
-            .unwrap_or(0);
-        let spent_before = d.class_play.scene.resources.turning_spent;
-        let play = if rebuke {
-            self.rebuke_undead(d, check, dice, &[])?
-        } else {
-            self.turn_undead(d, check, dice)?
-        };
-        let actor_id = ActorId::new("self");
-        let mut next_ledger = ledger.clone();
-        next_ledger.register_pool(
-            actor_id.clone(),
-            PoolId::new(TURN_UNDEAD_POOL_ID),
-            max_uses,
-            PoolResetCadence::Daily,
-        );
-        if let Some(p) = next_ledger.pools.get_mut(&PoolKey::new(
-            actor_id.clone(),
-            PoolId::new(TURN_UNDEAD_POOL_ID),
-        )) {
-            p.spent = spent_before.min(max_uses);
-        }
-        let spec = dnd35_turning_mechanism_spec(max_uses, rebuke);
-        let step = MechanismVm::start(
-            &next_ledger,
-            VmInvokeRequest {
-                actor: actor_id.clone(),
-                spec,
-                open_riders: Vec::new(),
-                owned_features: BTreeSet::new(),
-                flex_catalog: Vec::new(),
-                params: InvocationParams::default(),
-            },
-        )?;
-        if let VmStep::Complete(out) = step {
-            next_ledger = out.ledger;
-        }
-        let prior_count = d.class_play.scene.encounter.conditions.len();
-        for (idx, cond) in play
-            .state
-            .scene
-            .encounter
-            .conditions
-            .iter()
-            .skip(prior_count)
-            .enumerate()
-        {
-            if matches!(cond.name.as_str(), "turned" | "cowering") {
-                let rounds = cond.remaining_seconds.map(|secs| (secs / 6).max(1));
-                next_ledger
-                    .apply_condition(
-                        ActorId::new(&cond.target),
-                        format!("turning:{}:{idx}", next_ledger.clock.round),
-                        ConditionId::new(&cond.name),
-                        cond.source.clone(),
-                        rounds,
-                    )
-                    .map_err(|err| EngineError::rule_failure(err.to_string()))?;
-            }
-        }
-        let pool_key = PoolKey::new(actor_id, PoolId::new(TURN_UNDEAD_POOL_ID));
-        let (uses_remaining, uses_capacity) = next_ledger
-            .pools
-            .get(&pool_key)
-            .map(|p| (p.remaining(), p.capacity))
-            .unwrap_or((0, max_uses));
-        Ok(TurningLedgerOutcome {
-            play,
-            ledger: next_ledger,
-            uses_remaining,
-            uses_capacity,
         })
     }
 }
@@ -4794,43 +4807,32 @@ mod tests {
             .actors
             .insert("zombie".into(), AfflictedActor::default());
 
-        let ledger = EncounterLedger::new();
-        let turned = match engine.turn_or_rebuke_undead_with_ledger_checked(
-            &d,
-            &ledger,
-            18,
-            [5, 5],
-            false,
-        ) {
+        let turned = match engine.turn_undead(&d, 18, [5, 5]) {
             Ok(o) => o,
-            Err(err) => panic!("3.5e bridged turn undead failed: {err}"),
+            Err(err) => panic!("3.5e turn undead failed: {err}"),
         };
-        assert_eq!(turned.play.state.scene.resources.turning_spent, 1);
+        assert_eq!(turned.state.scene.resources.turning_spent, 1);
         assert!(turned
-            .play
             .state
             .scene
             .encounter
             .conditions
             .iter()
             .any(|c| c.target == "zombie" && c.name == "turned"));
+        assert!(turned.ledger.is_some());
+        turned.apply_to(&mut d);
         // Cleric with CHA 14 (+2) -> 5 uses/day -> 4 remaining in EncounterLedger.
-        assert_eq!(turned.uses_capacity, 5);
-        assert_eq!(turned.uses_remaining, 4);
-        assert_eq!(
-            turned
-                .ledger
-                .pools
-                .get(&PoolKey::new(
-                    ActorId::new("self"),
-                    PoolId::new(TURN_UNDEAD_POOL_ID),
-                ))
-                .map(|p| p.remaining()),
-            Some(4)
-        );
-        assert!(!turned.ledger.conditions.contains_key(&ActorId::new("self")));
-        assert!(turned
-            .ledger
+        let pool = d.encounter_ledger.pools.get(&PoolKey::new(
+            ActorId::new("self"),
+            PoolId::new(TURN_UNDEAD_POOL_ID),
+        ));
+        assert_eq!(pool.map(|p| (p.remaining(), p.capacity)), Some((4, 5)));
+        assert!(!d
+            .encounter_ledger
+            .conditions
+            .contains_key(&ActorId::new("self")));
+        assert!(d
+            .encounter_ledger
             .has_effective_condition(&ActorId::new("zombie"), &ConditionId::new("turned")));
     }
 }

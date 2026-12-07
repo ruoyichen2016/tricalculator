@@ -9,6 +9,7 @@ anyhow.workspace = true
 clap.workspace = true
 serde_json.workspace = true
 pcgen-builder = { path = "../pcgen-builder" }
+pcgen-save-migrate = { path = "../pcgen-save-migrate" }
 pcgen-core = { path = "../pcgen-core" }
 pcgen-engine-core = { path = "../pcgen-engine-core" }
 pcgen-import = { path = "../pcgen-import" }

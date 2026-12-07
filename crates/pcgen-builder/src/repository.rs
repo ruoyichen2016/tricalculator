@@ -1,8 +1,9 @@
 //! File-based native character repository with cross-process locking and atomic writes.
 
 use crate::error::BuilderError;
-use crate::save_migration::{
-    compute_minimal_extension_pins, load_and_verify_bytes, upcast_envelope_bytes, SaveLoadOutcome,
+use crate::extension_quarantine::{
+    compute_minimal_extension_pins, load_current_and_verify_bytes, parse_current_envelope_bytes,
+    SaveLoadOutcome,
 };
 use pcgen_core::extensions::{ExtensionPackManifest, ExtensionPin};
 use pcgen_engine_core::CharacterDraft;
@@ -308,8 +309,7 @@ impl CharacterRepository {
             return Err(BuilderError::NotFound(id.to_string()));
         }
         let bytes = fs::read(path)?;
-        let (envelope, _) = upcast_envelope_bytes(&bytes)?;
-        Ok(envelope)
+        parse_current_envelope_bytes(&bytes)
     }
 
     pub fn load(&self, id: &str) -> Result<NativeSaveEnvelope, BuilderError> {
@@ -318,6 +318,37 @@ impl CharacterRepository {
             return Err(BuilderError::NotFound(id.to_string()));
         }
         self.with_shared_lock(|| self.load_unlocked(id))
+    }
+
+    /// Read the raw on-disk JSON bytes for `id` under the repository's shared lock.
+    ///
+    /// Pure inversion-of-control hook enabling external migration crates to inspect
+    /// or upcast legacy saves while keeping `pcgen-builder` strictly current-schema.
+    pub fn read_raw_bytes(&self, id: &str) -> Result<Vec<u8>, BuilderError> {
+        if self.live_path.is_none() && !self.root.exists() {
+            let _ = sanitize_id(id)?;
+            return Err(BuilderError::NotFound(id.to_string()));
+        }
+        self.with_shared_lock(|| {
+            let path = self.path_for(id)?;
+            if !path.exists() {
+                return Err(BuilderError::NotFound(id.to_string()));
+            }
+            Ok(fs::read(path)?)
+        })
+    }
+
+    /// Load character `id` by delegating raw save bytes to a caller-supplied `migrator`.
+    pub fn load_with_migrator<F>(
+        &self,
+        id: &str,
+        migrator: F,
+    ) -> Result<NativeSaveEnvelope, BuilderError>
+    where
+        F: FnOnce(&[u8]) -> Result<NativeSaveEnvelope, BuilderError>,
+    {
+        let bytes = self.read_raw_bytes(id)?;
+        migrator(&bytes)
     }
 
     /// Save `envelope` after computing minimal `required_extensions` strictly
@@ -332,54 +363,58 @@ impl CharacterRepository {
         Ok(pinned)
     }
 
-    /// Load, upcast (`SAVE_SCHEMA 2 -> 3`), and verify extension pins against
+    /// Load a current-schema (`SAVE_SCHEMA`) save and verify extension pins against
     /// `mounted` manifests without stripping character data on missing extensions.
     pub fn load_with_extensions(
         &self,
         id: &str,
         mounted: &[ExtensionPackManifest],
     ) -> Result<SaveLoadOutcome, BuilderError> {
-        if self.live_path.is_none() && !self.root.exists() {
-            let _ = sanitize_id(id)?;
-            return Err(BuilderError::NotFound(id.to_string()));
-        }
-        self.with_shared_lock(|| {
-            let path = self.path_for(id)?;
-            if !path.exists() {
-                return Err(BuilderError::NotFound(id.to_string()));
-            }
-            let bytes = fs::read(path)?;
-            load_and_verify_bytes(&bytes, mounted)
-        })
+        let bytes = self.read_raw_bytes(id)?;
+        load_current_and_verify_bytes(&bytes, mounted)
     }
 
-    pub fn list(&self) -> Result<Vec<CharacterSummary>, BuilderError> {
+    /// List character summaries by delegating each raw JSON file to a caller-supplied `migrator`.
+    pub fn list_with_migrator<F>(
+        &self,
+        mut migrator: F,
+    ) -> Result<Vec<CharacterSummary>, BuilderError>
+    where
+        F: FnMut(&[u8]) -> Result<NativeSaveEnvelope, BuilderError>,
+    {
         if !self.root.exists() {
             return Ok(Vec::new());
         }
-        self.with_shared_lock(|| {
-            let mut summaries = Vec::new();
+        let raw_files: Vec<Vec<u8>> = self.with_shared_lock(|| {
+            let mut blobs = Vec::new();
             for entry in fs::read_dir(&self.root)? {
                 let entry = entry?;
                 let path = entry.path();
                 if path.extension().and_then(|value| value.to_str()) != Some("json") {
                     continue;
                 }
-                let Ok(bytes) = fs::read(&path) else {
-                    continue;
-                };
-                let Ok((envelope, _)) = upcast_envelope_bytes(&bytes) else {
-                    continue;
-                };
+                if let Ok(bytes) = fs::read(&path) {
+                    blobs.push(bytes);
+                }
+            }
+            Ok(blobs)
+        })?;
+        let mut summaries = Vec::new();
+        for bytes in raw_files {
+            if let Ok(envelope) = migrator(&bytes) {
                 summaries.push(summary(&envelope));
             }
-            summaries.sort_by(|left, right| {
-                left.name
-                    .cmp(&right.name)
-                    .then_with(|| left.id.cmp(&right.id))
-            });
-            Ok(summaries)
-        })
+        }
+        summaries.sort_by(|left, right| {
+            left.name
+                .cmp(&right.name)
+                .then_with(|| left.id.cmp(&right.id))
+        });
+        Ok(summaries)
+    }
+
+    pub fn list(&self) -> Result<Vec<CharacterSummary>, BuilderError> {
+        self.list_with_migrator(parse_current_envelope_bytes)
     }
 
     pub fn delete(&self, id: &str) -> Result<(), BuilderError> {
@@ -812,6 +847,46 @@ mod tests {
             Err(BuilderError::UnsupportedSchema { .. })
         ));
         let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn rejects_legacy_schema_and_supports_external_migrator_hook() {
+        let guard = TempRootGuard(temp_root());
+        let root = &guard.0;
+        if let Err(err) = fs::create_dir_all(root) {
+            panic!("failed creating temp root: {err}");
+        }
+        let payload = serde_json::json!({
+            "schema": SAVE_SCHEMA - 1,
+            "application_version": "0.1.0",
+            "rules_fingerprint": "fp-legacy",
+            "data_ref": null,
+            "character": sample_character("legacy", "Legacy Hero", 2),
+        });
+        let raw_bytes = match serde_json::to_vec(&payload) {
+            Ok(bytes) => bytes,
+            Err(err) => panic!("failed serializing legacy payload: {err}"),
+        };
+        if let Err(err) = fs::write(root.join("legacy.json"), &raw_bytes) {
+            panic!("failed writing legacy save: {err}");
+        }
+        let repository = CharacterRepository::new(root);
+        assert!(matches!(
+            repository.load("legacy"),
+            Err(BuilderError::LegacySchemaRequiresMigration { found, expected })
+                if found == SAVE_SCHEMA - 1 && expected == SAVE_SCHEMA
+        ));
+        let loaded = match repository.load_with_migrator("legacy", |bytes| {
+            let mut val: serde_json::Value = serde_json::from_slice(bytes)?;
+            val["schema"] = serde_json::json!(SAVE_SCHEMA);
+            let upgraded = serde_json::to_vec(&val)?;
+            parse_current_envelope_bytes(&upgraded)
+        }) {
+            Ok(env) => env,
+            Err(err) => panic!("load_with_migrator failed: {err}"),
+        };
+        assert_eq!(loaded.schema, SAVE_SCHEMA);
+        assert_eq!(loaded.character.name, "Legacy Hero");
     }
 
     #[test]

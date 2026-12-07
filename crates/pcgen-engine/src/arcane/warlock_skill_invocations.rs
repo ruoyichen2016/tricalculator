@@ -540,7 +540,14 @@ impl Engine {
         if checks.passed {
             if plan.name == "Eldritch Blast" {
                 self.record_eldritch_blast_activation(d, r, &plan, &mut state, &mut facts)?;
-                return crate::primitives::sla::finish_checked(state, true, facts);
+                let mut next_ledger = d.encounter_ledger.clone();
+                crate::warlock_blast::sync_warlock_blast_to_ledger(&state, &mut next_ledger)?;
+                return crate::primitives::sla::finish_ledger_checked(
+                    state,
+                    next_ledger,
+                    true,
+                    facts,
+                );
             }
             let effective_level = effective_invocation_level(d);
             let duration = if plan.name == "Entropic Warding" {
@@ -564,24 +571,9 @@ impl Engine {
             );
         }
         facts.push(format!("{}: standard invocation attempt, armor failure {}%, armor passed {}, defensive Concentration passed {}, overall success {}. Success grants its native skill, selected luck-save or vision effect for 24 hours, replacing any previous activation of this invocation; failure leaves the prior choice and expiration unchanged. No spell slot, verbal component, material cost or daily use is charged. Ordinary provocation and the association of supplied injuries with activation remain scene facts.", plan.name, checks.failure, checks.armor_passed, checks.defensive_passed, checks.passed));
-        crate::primitives::sla::finish_checked(state, checks.passed, facts)
-    }
-
-    /// Activate a Warlock invocation and synchronize its Table 3 sustained clock onto
-    /// `EncounterLedger` alongside `ClassPlay`.
-    pub fn activate_warlock_skill_invocation_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &pcgen_core::encounter_ledger::EncounterLedger,
-        r: &SkillInvocationActivation,
-    ) -> EngineResult<crate::warlock_blast::WarlockBlastLedgerOutcome> {
-        let play = self.activate_warlock_skill_invocation(d, r)?;
-        let mut next_ledger = ledger.clone();
-        crate::warlock_blast::sync_warlock_blast_to_ledger(&play.state, &mut next_ledger)?;
-        Ok(crate::warlock_blast::WarlockBlastLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::warlock_blast::sync_warlock_blast_to_ledger(&state, &mut next_ledger)?;
+        crate::primitives::sla::finish_ledger_checked(state, next_ledger, checks.passed, facts)
     }
 
     fn resolve_invocation_plan(
@@ -953,39 +945,24 @@ impl Engine {
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
         state.combat.tactics.warlock_skill_invocations.remove(&key);
-        crate::primitives::sla::finish_checked(
-            state,
-            true,
-            vec![format!(
-                "{key} dismissed as a standard action; its native skill contribution ends."
-            )],
-        )
-    }
-
-    /// Dismiss an active Warlock invocation and cease its Table 3 sustained clock in
-    /// `EncounterLedger` alongside `ClassPlay`.
-    pub fn dismiss_warlock_skill_invocation_with_ledger(
-        &self,
-        d: &CharacterDraft,
-        ledger: &pcgen_core::encounter_ledger::EncounterLedger,
-        name: &str,
-        standard_available: bool,
-    ) -> EngineResult<crate::warlock_blast::WarlockBlastLedgerOutcome> {
-        let play = self.dismiss_warlock_skill_invocation(d, name, standard_available)?;
-        let mut next_ledger = ledger.clone();
+        let mut next_ledger = d.encounter_ledger.clone();
         crate::primitives::timed::sync_ledger_clock_from_seconds(
             &mut next_ledger,
-            play.state.scene.encounter.seconds,
+            state.scene.encounter.seconds,
         )?;
-        let slug = crate::warlock_blast::invocation_slug(name);
+        let slug = crate::warlock_blast::invocation_slug(&key);
         crate::warlock_blast::cease_warlock_invocation_in_ledger(
             &mut next_ledger,
             &pcgen_core::mechanisms::ActorId::new("self"),
             &slug,
         )?;
-        Ok(crate::warlock_blast::WarlockBlastLedgerOutcome {
-            play,
-            ledger: next_ledger,
-        })
+        crate::primitives::sla::finish_ledger_checked(
+            state,
+            next_ledger,
+            true,
+            vec![format!(
+                "{key} dismissed as a standard action; its native skill contribution ends."
+            )],
+        )
     }
 }

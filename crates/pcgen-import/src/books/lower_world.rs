@@ -276,15 +276,29 @@ pub(super) fn lower_templates(
         def.cr_adjustment = tmpl.cr_adjustment;
         def.racial_hd = tmpl.racial_hd;
         def.type_override = tmpl.type_override.clone();
+        def.type_rewrite = tmpl.type_rewrite.clone();
+        def.ability_rules = tmpl.ability_rules.clone();
+        def.size_transform = tmpl.size_transform.clone();
+        def.hit_die_transform = tmpl.hit_die_transform;
+        def.movement_transforms = tmpl.movement_transforms.clone();
+        def.cr_formula_hint = tmpl.cr_formula_hint.clone();
+        def.requires_living = tmpl.requires_living;
+        def.allowed_base_types = tmpl.allowed_base_types.clone();
         def.summary = tmpl.summary.clone();
         def.type_tags = tmpl.type_tags.clone();
         def.hit_die_override = tmpl.hit_die_override.clone();
         def.add_levels = tmpl.add_levels.clone();
         def.stat_minimums = tmpl.stat_minimums.clone();
-        def.traits.race_type = tmpl.type_override.clone();
+        def.traits.race_type = tmpl
+            .type_rewrite
+            .clone()
+            .or_else(|| tmpl.type_override.clone());
         def.traits.subtypes = tmpl.subtypes.clone();
         def.traits.vision = tmpl.vision.clone();
-        def.traits.spell_resistance = tmpl.spell_resistance.clone();
+        def.traits.spell_resistance = tmpl
+            .spell_resistance
+            .as_deref()
+            .map(|sr| pcgen_ir::formula::normalize_pcgen_formula(sr, None));
         def.traits.natural_attacks = tmpl.natural_attacks.clone();
         def.traits.damage_reduction = tmpl
             .damage_reduction
@@ -301,26 +315,50 @@ pub(super) fn lower_templates(
         let mut effects =
             ctx.migrations
                 .migrate_effects(&tmpl.effects, &book.edition, ctx.legacy_policy);
+        let mut emitted_stat_deltas = std::collections::BTreeSet::new();
         for (stat, adj) in &tmpl.ability_adjustments {
             if *adj != 0 {
+                let upper = stat.trim().to_ascii_uppercase();
+                emitted_stat_deltas.insert(upper.clone());
                 effects.push(Effect {
                     phase: EffectPhase::Template,
                     condition: None,
                     action: EffectAction::Modify {
-                        modifier: Modifier::add(
-                            format!("STAT.{}", stat.trim().to_ascii_uppercase()),
-                            *adj,
-                        )
-                        .with_source(Provenance::new(
-                            &citation,
-                            format!("{} ability adjustment", resolved.effective_name),
-                        )),
+                        modifier: Modifier::add(format!("STAT.{upper}"), *adj).with_source(
+                            Provenance::new(
+                                &citation,
+                                format!("{} ability adjustment", resolved.effective_name),
+                            ),
+                        ),
                     },
                     source: Provenance::new(
                         &citation,
                         format!("{} template", resolved.effective_name),
                     ),
                 });
+            }
+        }
+        for (stat, rule) in &tmpl.ability_rules {
+            if let AbilityRule::Delta(adj) = *rule {
+                let upper = stat.trim().to_ascii_uppercase();
+                if adj != 0 && emitted_stat_deltas.insert(upper.clone()) {
+                    effects.push(Effect {
+                        phase: EffectPhase::Template,
+                        condition: None,
+                        action: EffectAction::Modify {
+                            modifier: Modifier::add(format!("STAT.{upper}"), adj).with_source(
+                                Provenance::new(
+                                    &citation,
+                                    format!("{} ability adjustment", resolved.effective_name),
+                                ),
+                            ),
+                        },
+                        source: Provenance::new(
+                            &citation,
+                            format!("{} template", resolved.effective_name),
+                        ),
+                    });
+                }
             }
         }
 

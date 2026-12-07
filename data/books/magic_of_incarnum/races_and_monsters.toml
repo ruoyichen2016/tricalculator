@@ -12,6 +12,9 @@ format = "gladius.module"
 [[races]]
 id = "Azurin"
 name = "Azurin"
+species_family = "Human"
+branch_axis = "heritage"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -30,6 +33,7 @@ page = 7
 [[races]]
 id = "Duskling"
 name = "Duskling"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Fey"
@@ -50,6 +54,7 @@ page = 10
 [[races]]
 id = "Rilkan"
 name = "Rilkan"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -71,6 +76,7 @@ page = 12
 [[races]]
 id = "Skarn"
 name = "Skarn"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -95,6 +101,7 @@ page = 15
 [[races]]
 id = "Dissolution Ooze"
 name = "Dissolution Ooze"
+branch_axis = "base"
 size = "L"
 speed_feet = 15
 creature_type = "Ooze"
@@ -114,6 +121,9 @@ page = 172
 [[races]]
 id = "Dragon (Incarnum Wyrmling)"
 name = "Incarnum Dragon, Wyrmling"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "T"
 speed_feet = 40
 creature_type = "Dragon"
@@ -135,6 +145,9 @@ page = 173
 [[races]]
 id = "Dragon (Incarnum Very Young)"
 name = "Incarnum Dragon, Very Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "S"
 speed_feet = 40
 creature_type = "Dragon"
@@ -156,6 +169,9 @@ page = 173
 [[races]]
 id = "Dragon (Incarnum Young)"
 name = "Incarnum Dragon, Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "S"
 speed_feet = 40
 creature_type = "Dragon"
@@ -177,6 +193,9 @@ page = 173
 [[races]]
 id = "Dragon (Incarnum Juvenile)"
 name = "Incarnum Dragon, Juvenile"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 40
 creature_type = "Dragon"
@@ -198,6 +217,9 @@ page = 173
 [[races]]
 id = "Dragon (Incarnum Young Adult)"
 name = "Incarnum Dragon, Young Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 40
 creature_type = "Dragon"
@@ -217,6 +239,9 @@ page = 173
 [[races]]
 id = "Dragon (Incarnum Adult)"
 name = "Incarnum Dragon, Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -236,6 +261,9 @@ page = 173
 [[races]]
 id = "Dragon (Incarnum Mature Adult)"
 name = "Incarnum Dragon, Mature Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -255,6 +283,9 @@ page = 173
 [[races]]
 id = "Dragon (Incarnum Old)"
 name = "Incarnum Dragon, Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -274,6 +305,9 @@ page = 173
 [[races]]
 id = "Dragon (Incarnum Very Old)"
 name = "Incarnum Dragon, Very Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -293,6 +327,9 @@ page = 173
 [[races]]
 id = "Dragon (Incarnum Ancient)"
 name = "Incarnum Dragon, Ancient"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -312,6 +349,9 @@ page = 173
 [[races]]
 id = "Dragon (Incarnum Wyrm)"
 name = "Incarnum Dragon, Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -331,6 +371,9 @@ page = 173
 [[races]]
 id = "Dragon (Incarnum Great Wyrm)"
 name = "Incarnum Dragon, Great Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -350,6 +393,9 @@ page = 173
 [[races]]
 id = "Giant (Totem)"
 name = "Totem Giant"
+species_family = "Giant"
+branch_axis = "subrace"
+counts_as = ["Giant"]
 size = "L"
 speed_feet = 40
 creature_type = "Giant"
@@ -373,6 +419,7 @@ page = 178
 [[races]]
 id = "Incarnum Golem"
 name = "Incarnum Golem"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Construct"
@@ -395,6 +442,7 @@ page = 179
 [[races]]
 id = "Incarnum Wraith"
 name = "Incarnum Wraith"
+branch_axis = "base"
 size = "M"
 speed_feet = 0
 creature_type = "Undead"
@@ -415,6 +463,9 @@ page = 180
 [[races]]
 id = "Midnight Construct (Lesser)"
 name = "Midnight Construct, Lesser"
+species_family = "Midnight Construct"
+branch_axis = "monster_age_tier"
+counts_as = ["Midnight Construct"]
 size = "M"
 speed_feet = 40
 creature_type = "Construct"
@@ -434,6 +485,7 @@ page = 184
 [[races]]
 id = "Midnight Construct"
 name = "Midnight Construct"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Construct"
@@ -453,6 +505,9 @@ page = 185
 [[races]]
 id = "Midnight Construct (Greater)"
 name = "Midnight Construct, Greater"
+species_family = "Midnight Construct"
+branch_axis = "monster_age_tier"
+counts_as = ["Midnight Construct"]
 size = "H"
 speed_feet = 50
 creature_type = "Construct"
@@ -472,6 +527,7 @@ page = 185
 [[races]]
 id = "Souleater"
 name = "Souleater"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Outsider"
@@ -493,6 +549,9 @@ page = 194
 [[races]]
 id = "Soulspark (Least)"
 name = "Least Soulspark"
+species_family = "Soulspark"
+branch_axis = "monster_age_tier"
+counts_as = ["Soulspark"]
 size = "T"
 speed_feet = 20
 creature_type = "Outsider"
@@ -512,6 +571,9 @@ page = 197
 [[races]]
 id = "Soulspark (Lesser)"
 name = "Lesser Soulspark"
+species_family = "Soulspark"
+branch_axis = "monster_age_tier"
+counts_as = ["Soulspark"]
 size = "T"
 speed_feet = 20
 creature_type = "Outsider"
@@ -531,6 +593,7 @@ page = 197
 [[races]]
 id = "Soulspark"
 name = "Soulspark"
+branch_axis = "base"
 size = "T"
 speed_feet = 20
 creature_type = "Outsider"
@@ -550,6 +613,9 @@ page = 197
 [[races]]
 id = "Soulspark (Greater)"
 name = "Greater Soulspark"
+species_family = "Soulspark"
+branch_axis = "monster_age_tier"
+counts_as = ["Soulspark"]
 size = "T"
 speed_feet = 20
 creature_type = "Outsider"

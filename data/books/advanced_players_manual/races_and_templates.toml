@@ -23,6 +23,7 @@ format = "gladius.module"
 [[races]]
 id = "Custom Race (Advanced Player's Manual)"
 name = "Custom Race (Advanced Player's Manual)"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -39,6 +40,9 @@ page = 9
 [[races]]
 id = "Greater Dwarf"
 name = "Greater Dwarf"
+species_family = "Dwarf"
+branch_axis = "subrace"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -61,6 +65,8 @@ page = 14
 [[races]]
 id = "Half-Dwarf (Advanced Player's Manual)"
 name = "Half-Dwarf (Advanced Player's Manual)"
+branch_axis = "base"
+counts_as = ["Dwarf", "Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -80,6 +86,9 @@ page = 15
 [[races]]
 id = "Human, Giant-Blooded"
 name = "Human, Giant-Blooded"
+species_family = "Human"
+branch_axis = "heritage"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Giant"
@@ -99,6 +108,9 @@ page = 11
 [[races]]
 id = "Human, Nightvision"
 name = "Human, Nightvision"
+species_family = "Human"
+branch_axis = "heritage"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -119,6 +131,9 @@ page = 11
 [[races]]
 id = "Elf, Fey"
 name = "Elf, Fey"
+species_family = "Elf"
+branch_axis = "heritage"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Fey"
@@ -140,6 +155,9 @@ page = 13
 [[races]]
 id = "Elf, Winged (Advanced Player's Manual)"
 name = "Elf, Winged (Advanced Player's Manual)"
+species_family = "Elf"
+branch_axis = "subrace"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -161,6 +179,9 @@ page = 13
 [[races]]
 id = "Gnome, Fey"
 name = "Gnome, Fey"
+species_family = "Gnome"
+branch_axis = "heritage"
+counts_as = ["Gnome"]
 size = "S"
 speed_feet = 20
 creature_type = "Fey"

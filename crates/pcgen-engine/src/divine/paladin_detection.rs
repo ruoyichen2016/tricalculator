@@ -1,5 +1,5 @@
 //! PHB Paladin Detect Evil; SRD Detect Evil aura table and staged reports.
-pub use crate::spirit_detection::{DetectionActionMode, DetectionLedgerResult};
+pub use crate::spirit_detection::DetectionActionMode;
 use crate::{
     class_play::PlayResult,
     primitives::timed::{is_active_at, SECONDS_PER_ROUND},
@@ -275,7 +275,7 @@ impl Engine {
             "Detect Evil first round: evil present {}. CL {cl}; at will, no slot or daily use; one standard action spent.",
             !visible.is_empty()
         );
-        DetectionScanEngine::activate_immediate_round1(
+        let play = DetectionScanEngine::activate_immediate_round1(
             self,
             d,
             &PALADIN_DETECT_EVIL,
@@ -291,6 +291,21 @@ impl Engine {
                 success_fact: &success_fact,
                 failure_fact: "Detect Evil activation failed its Concentration check; action spent, no information or session created.",
             },
+        )?;
+        let caster_level = play
+            .state
+            .combat
+            .tactics
+            .paladin_evil_detection
+            .as_ref()
+            .map(|s| s.caster_level)
+            .unwrap_or_else(|| d.total_level().max(1));
+        DetectionScanEngine::attach_activate_ledger(
+            &d.encounter_ledger,
+            DetectionSlot::Evil,
+            play,
+            caster_level,
+            None,
         )
     }
 
@@ -339,8 +354,16 @@ impl Engine {
                 }
                 Ok(())
             })?;
+        let caster_level = d
+            .class_play
+            .combat
+            .tactics
+            .paladin_evil_detection
+            .as_ref()
+            .map(|s| s.caster_level)
+            .unwrap_or_else(|| d.total_level().max(1));
         let visible = visible_auras(&d.class_play, auras)?;
-        DetectionScanEngine::execute_study_round(
+        let play = DetectionScanEngine::execute_study_round(
             self,
             d,
             &PALADIN_DETECT_EVIL,
@@ -394,11 +417,18 @@ impl Engine {
                 }
                 Ok((round1, StudyOutcome::Continue))
             },
+        )?;
+        DetectionScanEngine::attach_study_ledger(
+            &d.encounter_ledger,
+            DetectionSlot::Evil,
+            play,
+            caster_level,
         )
     }
 
     pub fn end_paladin_detect_evil(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        DetectionScanEngine::end_session_checked(d, &PALADIN_DETECT_EVIL)
+        let play = DetectionScanEngine::end_session_checked(d, &PALADIN_DETECT_EVIL)?;
+        DetectionScanEngine::attach_end_ledger(&d.encounter_ledger, DetectionSlot::Evil, play)
     }
 
     /// Build the declarative `MechanismIR` spec for Paladin *Detect Evil*.
@@ -435,60 +465,6 @@ impl Engine {
             mode,
             None,
         ))
-    }
-
-    /// Activate standard 3-round Paladin *Detect Evil* cone (Round 1) and mirror its sustained
-    /// clock onto `EncounterLedger` via `MechanismVm`.
-    pub fn activate_paladin_detect_evil_with_ledger_checked(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        request: PaladinDetectEvilRequest<'_>,
-    ) -> EngineResult<DetectionLedgerResult> {
-        let play = self.activate_paladin_detect_evil_with_context(d, request)?;
-        let caster_level = play
-            .state
-            .combat
-            .tactics
-            .paladin_evil_detection
-            .as_ref()
-            .map(|s| s.caster_level)
-            .unwrap_or_else(|| d.total_level().max(1));
-        DetectionScanEngine::build_activate_ledger_result(
-            ledger,
-            DetectionSlot::Evil,
-            play,
-            caster_level,
-            None,
-        )
-    }
-
-    /// Study an ongoing standard 3-round Paladin *Detect Evil* cone (Rounds 2–3) and mirror
-    /// progression, cessation, or overwhelming-aura stun onto `EncounterLedger`.
-    pub fn study_paladin_detect_evil_with_ledger_checked(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-        area: &str,
-        auras: &[EvilAura],
-        suppressed: bool,
-    ) -> EngineResult<DetectionLedgerResult> {
-        let caster_level = d
-            .class_play
-            .combat
-            .tactics
-            .paladin_evil_detection
-            .as_ref()
-            .map(|s| s.caster_level)
-            .unwrap_or_else(|| d.total_level().max(1));
-        let play =
-            self.study_paladin_detect_evil_with_context(d, area, auras, suppressed, None, &[])?;
-        DetectionScanEngine::build_study_ledger_result(
-            ledger,
-            DetectionSlot::Evil,
-            play,
-            caster_level,
-        )
     }
 
     /// Execute PF1 Paladin at-will Move-action single-target *Detect Evil* focus (PF1 CRB p.60).
@@ -599,17 +575,6 @@ impl Engine {
             evicted_clocks,
         })
     }
-
-    /// Voluntarily end an active Paladin *Detect Evil* cone or Move-focus in both `ClassPlay`
-    /// and `EncounterLedger`, ceasing its clock and clearing any active `detect_evil_focus` mark.
-    pub fn end_paladin_detect_evil_with_ledger_checked(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
-    ) -> EngineResult<DetectionLedgerResult> {
-        let play = self.end_paladin_detect_evil(d)?;
-        DetectionScanEngine::build_end_ledger_result(ledger, DetectionSlot::Evil, play)
-    }
 }
 
 #[cfg(test)]
@@ -700,9 +665,8 @@ mod tests {
             lead_sheet: false,
             wood_or_dirt_inches: 0,
         };
-        let r1 = match engine.activate_paladin_detect_evil_with_ledger_checked(
+        let r1 = match engine.activate_paladin_detect_evil_with_context(
             &d,
-            &EncounterLedger::new(),
             PaladinDetectEvilRequest {
                 area: "chapel",
                 auras: std::slice::from_ref(&cultist),
@@ -716,21 +680,27 @@ mod tests {
             Ok(res) => res,
             Err(err) => panic!("round 1 detect evil failed: {err}"),
         };
-        assert_eq!(r1.action_cost, ActionEconomyCost::Standard);
-        assert_eq!(r1.studied_rounds, 1);
-        assert!(r1.clock_active);
-        assert!(r1
-            .ledger
+        assert_eq!(
+            r1.state
+                .combat
+                .tactics
+                .paladin_evil_detection
+                .as_ref()
+                .map(|s| s.rounds),
+            Some(1)
+        );
+        assert!(r1.ledger.is_some());
+        r1.apply_to(&mut d);
+        assert!(d
+            .encounter_ledger
             .sustained_clocks
             .get(&ClockInstanceKey::new("self", "detect_evil"))
             .is_some_and(|c| c.active));
 
         // Round 2 & Round 3 progress cleanly.
-        d.class_play = r1.play.state;
         d.class_play.scene.encounter.seconds = 6;
-        let r2 = match engine.study_paladin_detect_evil_with_ledger_checked(
+        let r2 = match engine.study_paladin_detect_evil(
             &d,
-            &r1.ledger,
             "chapel",
             std::slice::from_ref(&cultist),
             false,
@@ -738,32 +708,53 @@ mod tests {
             Ok(res) => res,
             Err(err) => panic!("round 2 detect evil failed: {err}"),
         };
-        assert_eq!(r2.studied_rounds, 2);
-        assert!(r2.clock_active);
+        assert_eq!(
+            r2.state
+                .combat
+                .tactics
+                .paladin_evil_detection
+                .as_ref()
+                .map(|s| s.rounds),
+            Some(2)
+        );
+        assert!(r2.ledger.is_some());
+        r2.apply_to(&mut d);
+        assert!(d
+            .encounter_ledger
+            .sustained_clocks
+            .get(&ClockInstanceKey::new("self", "detect_evil"))
+            .is_some_and(|c| c.active));
 
-        d.class_play = r2.play.state;
         d.class_play.scene.encounter.seconds = 12;
-        let r3 = match engine.study_paladin_detect_evil_with_ledger_checked(
-            &d,
-            &r2.ledger,
-            "chapel",
-            &[cultist],
-            false,
-        ) {
+        let r3 = match engine.study_paladin_detect_evil(&d, "chapel", &[cultist], false) {
             Ok(res) => res,
             Err(err) => panic!("round 3 detect evil failed: {err}"),
         };
-        assert_eq!(r3.studied_rounds, 3);
-        assert!(r3.clock_active);
+        assert_eq!(
+            r3.state
+                .combat
+                .tactics
+                .paladin_evil_detection
+                .as_ref()
+                .map(|s| s.rounds),
+            Some(3)
+        );
+        assert!(r3.ledger.is_some());
+        r3.apply_to(&mut d);
+        assert!(d
+            .encounter_ledger
+            .sustained_clocks
+            .get(&ClockInstanceKey::new("self", "detect_evil"))
+            .is_some_and(|c| c.active));
 
-        d.class_play = r3.play.state;
-        let ended = match engine.end_paladin_detect_evil_with_ledger_checked(&d, &r3.ledger) {
+        let ended = match engine.end_paladin_detect_evil(&d) {
             Ok(res) => res,
             Err(err) => panic!("end detect evil failed: {err}"),
         };
-        assert!(!ended.clock_active);
-        assert!(ended
-            .ledger
+        assert!(ended.ledger.is_some());
+        ended.apply_to(&mut d);
+        assert!(d
+            .encounter_ledger
             .sustained_clocks
             .get(&ClockInstanceKey::new("self", "detect_evil"))
             .is_some_and(|c| !c.active));
@@ -782,9 +773,8 @@ mod tests {
             wood_or_dirt_inches: 0,
         };
         let mut stun_draft = paladin_observer(5, false);
-        let s1 = match engine.activate_paladin_detect_evil_with_ledger_checked(
+        let s1 = match engine.activate_paladin_detect_evil_with_context(
             &stun_draft,
-            &EncounterLedger::new(),
             PaladinDetectEvilRequest {
                 area: "altar",
                 auras: std::slice::from_ref(&pit_fiend),
@@ -798,22 +788,21 @@ mod tests {
             Ok(res) => res,
             Err(err) => panic!("stun r1 failed: {err}"),
         };
-        stun_draft.class_play = s1.play.state;
+        s1.apply_to(&mut stun_draft);
         stun_draft.class_play.scene.encounter.seconds = 6;
-        let s2 = match engine.study_paladin_detect_evil_with_ledger_checked(
-            &stun_draft,
-            &s1.ledger,
-            "altar",
-            &[pit_fiend],
-            false,
-        ) {
+        let s2 = match engine.study_paladin_detect_evil(&stun_draft, "altar", &[pit_fiend], false) {
             Ok(res) => res,
             Err(err) => panic!("stun r2 failed: {err}"),
         };
-        assert!(!s2.play.success);
-        assert!(!s2.clock_active);
-        assert!(s2
-            .ledger
+        assert!(!s2.success);
+        s2.apply_to(&mut stun_draft);
+        assert!(stun_draft
+            .encounter_ledger
+            .sustained_clocks
+            .get(&ClockInstanceKey::new("self", "detect_evil"))
+            .is_some_and(|c| !c.active));
+        assert!(stun_draft
+            .encounter_ledger
             .has_effective_condition(&ActorId::new("self"), &ConditionId::new("stunned")));
     }
 
@@ -920,13 +909,19 @@ mod tests {
             )));
 
         // Ending Detect Evil voluntarily also clears any active detect_evil_focus relational mark.
-        let ended_focus =
-            match engine.end_paladin_detect_evil_with_ledger_checked(&d, &focus2.ledger) {
-                Ok(o) => o,
-                Err(err) => panic!("end move focus failed: {err}"),
-            };
-        assert!(!ended_focus.clock_active);
-        assert!(ended_focus.ledger.relational_marks.is_empty());
+        let mut end_draft = d.clone();
+        end_draft.encounter_ledger = focus2.ledger.clone();
+        let ended_focus = match engine.end_paladin_detect_evil(&end_draft) {
+            Ok(o) => o,
+            Err(err) => panic!("end move focus failed: {err}"),
+        };
+        ended_focus.apply_to(&mut end_draft);
+        assert!(end_draft
+            .encounter_ledger
+            .sustained_clocks
+            .get(&ClockInstanceKey::new("self", "detect_evil"))
+            .is_some_and(|c| !c.active));
+        assert!(end_draft.encounter_ledger.relational_marks.is_empty());
 
         // Focusing on an overwhelming outsider immediately stuns the PF1 Paladin in EncounterLedger
         // and clears the detect_evil_focus mark so no stale active focus lingers after stun.

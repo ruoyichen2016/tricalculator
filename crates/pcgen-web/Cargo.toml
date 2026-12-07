@@ -15,6 +15,7 @@ serde_json.workspace = true
 tokio.workspace = true
 pcgen-core = { path = "../pcgen-core" }
 pcgen-builder = { path = "../pcgen-builder" }
+pcgen-save-migrate = { path = "../pcgen-save-migrate" }
 pcgen-engine = { path = "../pcgen-engine" }
 pcgen-engine-cases = { path = "../pcgen-engine-cases" }
 pcgen-import = { path = "../pcgen-import" }

@@ -388,13 +388,13 @@ pub fn finish_checked(
 
 /// Finalizes an encounter state transition along with an updated canonical
 /// [`pcgen_core::encounter_ledger::EncounterLedger`].
-pub fn finish_checked_with_ledger(
+pub fn finish_ledger_checked(
     state: ClassPlay,
     ledger: pcgen_core::encounter_ledger::EncounterLedger,
     success: bool,
     facts: Vec<String>,
 ) -> EngineResult<PlayResult> {
-    crate::feature_resolution::finish_with_ledger(state, ledger, success, facts)
+    crate::feature_resolution::finish_ledger(state, ledger, success, facts)
 }
 
 #[cfg(test)]

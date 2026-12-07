@@ -1464,3 +1464,106 @@ fn cli_level_up_preview_archetype_slot_tree_conflict_and_fcb_shorthands() {
         "conflicting --preview must never mutate save file"
     );
 }
+
+#[test]
+fn cli_migrate_save_and_boundary_evaluate_upgrade_legacy_schema_2_saves() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("cli-migrate-save");
+    let legacy_path = tmp.path().join("legacy_cleric.json");
+    let migrated_path = tmp.path().join("migrated_cleric.json");
+    let legacy_payload = serde_json::json!({
+        "schema": 2,
+        "application_version": "0.1.0",
+        "rules_fingerprint": "fnv1a64:legacycli",
+        "data_ref": null,
+        "pcc": null,
+        "character": {
+            "id": "legacy-cleric",
+            "name": "Legacy Cleric",
+            "race_id": "Human",
+            "campaign": "35e",
+            "alignment": "LG",
+            "stats": { "STR": 14, "DEX": 10, "CON": 12, "INT": 10, "WIS": 16, "CHA": 12 },
+            "advancement": [
+                {
+                    "character_level": 1,
+                    "lanes": [{ "lane_id": "primary", "class_id": "Cleric", "class_level": 1, "hit_points_gained": 8 }]
+                }
+            ],
+            "class_play": {
+                "air_spent": 2
+            }
+        }
+    });
+    let encoded = match serde_json::to_vec_pretty(&legacy_payload) {
+        Ok(b) => b,
+        Err(err) => panic!("serialize legacy payload failed: {err}"),
+    };
+    if let Err(err) = std::fs::write(&legacy_path, encoded) {
+        panic!("write legacy save failed: {err}");
+    }
+
+    // 1. `pcgen evaluate` loads legacy schema 2 cleanly at the CLI boundary.
+    let eval_out = match pcgen()
+        .current_dir(&root)
+        .args([
+            "evaluate",
+            legacy_path.to_string_lossy().as_ref(),
+            "--format",
+            "json",
+        ])
+        .output()
+    {
+        Ok(o) => o,
+        Err(err) => panic!("spawn pcgen evaluate failed: {err}"),
+    };
+    assert!(
+        eval_out.status.success(),
+        "evaluate on legacy schema 2 failed: {}",
+        String::from_utf8_lossy(&eval_out.stderr)
+    );
+    let eval_snap: Value = match serde_json::from_slice(&eval_out.stdout) {
+        Ok(v) => v,
+        Err(err) => panic!("parse evaluate snapshot failed: {err}"),
+    };
+    assert_eq!(eval_snap["validity"]["status"], "available");
+
+    // 2. `pcgen migrate-save --in ... --out ... --json` upgrades schema 2 + retired key to clean schema 3.
+    let mig_out = match pcgen()
+        .current_dir(&root)
+        .args([
+            "migrate-save",
+            "--in",
+            legacy_path.to_string_lossy().as_ref(),
+            "--out",
+            migrated_path.to_string_lossy().as_ref(),
+            "--json",
+        ])
+        .output()
+    {
+        Ok(o) => o,
+        Err(err) => panic!("spawn pcgen migrate-save failed: {err}"),
+    };
+    assert!(
+        mig_out.status.success(),
+        "migrate-save failed: {}",
+        String::from_utf8_lossy(&mig_out.stderr)
+    );
+    let mig_summary: Value = match serde_json::from_slice(&mig_out.stdout) {
+        Ok(v) => v,
+        Err(err) => panic!("parse migrate-save summary failed: {err}"),
+    };
+    assert_eq!(mig_summary["target"], "file");
+    assert_eq!(mig_summary["wrote"], serde_json::json!(true));
+    assert_eq!(
+        mig_summary["reports"][0]["from_schema"],
+        serde_json::json!(2)
+    );
+    assert_eq!(mig_summary["reports"][0]["to_schema"], serde_json::json!(3));
+
+    let migrated_json = read_json_file(&migrated_path);
+    assert_eq!(migrated_json["schema"], serde_json::json!(3));
+    assert!(migrated_json["character"]["class_play"]
+        .as_object()
+        .is_some_and(|cp| !cp.contains_key("air_spent")));
+}

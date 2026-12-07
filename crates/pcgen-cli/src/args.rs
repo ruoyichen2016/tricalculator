@@ -341,6 +341,25 @@ pub(crate) struct DeleteArgs {
     pub(crate) dry_run: bool,
 }
 
+#[derive(Debug, Args)]
+pub(crate) struct MigrateSaveArgs {
+    /// Input native save file, bundle JSON, or character repository directory.
+    #[arg(long = "in", value_name = "PATH")]
+    pub(crate) input: PathBuf,
+    /// Destination file or directory path (conflicts with --in-place).
+    #[arg(long = "out", value_name = "PATH", conflicts_with = "in_place")]
+    pub(crate) out: Option<PathBuf>,
+    /// Rewrite migrated files in place (conflicts with --out).
+    #[arg(long = "in-place", conflicts_with = "out")]
+    pub(crate) in_place: bool,
+    /// Inspect and report migrations without writing any files.
+    #[arg(long = "dry-run")]
+    pub(crate) dry_run: bool,
+    /// Emit structured JSON summary output instead of plain text.
+    #[arg(long = "json")]
+    pub(crate) json: bool,
+}
+
 #[derive(Debug, Parser)]
 #[command(name = "pcgen", version, about = "PCGen-Rust character engine")]
 pub(crate) struct Cli {
@@ -462,6 +481,8 @@ pub(crate) enum Command {
     ImportBundle(ImportBundleArgs),
     /// Delete one or more native characters from a directory.
     Delete(DeleteArgs),
+    /// Migrate legacy native save files, bundles, or character directories to current SAVE_SCHEMA.
+    MigrateSave(MigrateSaveArgs),
 }
 
 pub(crate) fn parse_pairs(values: &[String]) -> Result<BTreeMap<String, i32>> {

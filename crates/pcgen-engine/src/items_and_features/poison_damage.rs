@@ -497,7 +497,22 @@ impl Engine {
                 .or_default();
             progress.initial_resolved = true;
             progress.secondary_resolved = true;
-            return crate::primitives::sla::finish_checked(state,true,vec![format!("{target}: no active poison effect from this exposure (dead or poison immune); both stages closed.")]);
+            let mut next_ledger = d.encounter_ledger.clone();
+            crate::item_casting::ledger::sync_poison_effects_to_ledger(&state, &mut next_ledger)?;
+            crate::item_casting::ledger::sync_class_feature_daily_pools_to_ledger(
+                self,
+                d,
+                &state,
+                &mut next_ledger,
+            )?;
+            return crate::primitives::sla::finish_ledger_checked(
+                state,
+                next_ledger,
+                true,
+                vec![format!(
+                    "{target}: no active poison effect from this exposure (dead or poison immune); both stages closed."
+                )],
+            );
         }
         if actor.body != TargetBody::Living {
             return Err(EngineError::not_implemented(
@@ -545,6 +560,14 @@ impl Engine {
         } else {
             progress.initial_resolved = true;
         }
-        crate::primitives::sla::finish_checked(state, saved, facts)
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::item_casting::ledger::sync_poison_effects_to_ledger(&state, &mut next_ledger)?;
+        crate::item_casting::ledger::sync_class_feature_daily_pools_to_ledger(
+            self,
+            d,
+            &state,
+            &mut next_ledger,
+        )?;
+        crate::primitives::sla::finish_ledger_checked(state, next_ledger, saved, facts)
     }
 }

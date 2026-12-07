@@ -188,7 +188,17 @@ impl Engine {
                 aura_radius_feet: None,
             });
         crate::spirit_shaman::refresh_blessing_rite(&mut state);
-        crate::primitives::sla::finish_checked(state,true,vec![format!("Poison exposure {index}: recorded source-resolved {name} on {} for {seconds} remaining seconds. No save, stage resolution, damage or action is inferred. Source: {source}",exposure.target)])
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::item_casting::ledger::sync_poison_effects_to_ledger(&state, &mut next_ledger)?;
+        crate::primitives::sla::finish_ledger_checked(
+            state,
+            next_ledger,
+            true,
+            vec![format!(
+                "Poison exposure {index}: recorded source-resolved {name} on {} for {seconds} remaining seconds. No save, stage resolution, damage or action is inferred. Source: {source}",
+                exposure.target
+            )],
+        )
     }
     pub fn apply_weapon_poison(
         &self,

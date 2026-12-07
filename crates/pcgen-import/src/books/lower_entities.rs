@@ -133,6 +133,12 @@ pub(super) fn lower_races(
         def.racial_hd = race.racial_hd.unwrap_or(0);
         def.racial_hit_die = race.racial_hit_die;
         def.ability_adjustments = race.ability_adjustments.clone();
+        def.ability_rules = race.ability_rules.clone();
+        def.species_family = race.species_family.clone();
+        def.branch_axis = race.branch_axis;
+        def.counts_as = race.counts_as.clone();
+        def.racial_traits = race.racial_traits.clone();
+        def.alternate_racial_traits = race.alternate_racial_traits.clone();
         def.favored_class = race.favored_class.clone();
         def.extra_skill_points_per_level = race.extra_skill_points_per_level;
         def.skill_multiplier = race.skill_multiplier;

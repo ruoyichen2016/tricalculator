@@ -808,6 +808,16 @@ impl Engine {
         uninterrupted: bool,
         source: &str,
     ) -> EngineResult<crate::class_play::PlayResult> {
+        let staged = ledger::prepare_staged_ledger(
+            &d.encounter_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        if ledger::is_spirit_blessing_active(&staged, &pcgen_core::mechanisms::ActorId::new("self"))
+        {
+            return Err(EngineError::rule_failure(
+                "An active Blessing of the Spirits is already recorded in EncounterLedger",
+            ));
+        }
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         let rite = d
@@ -865,7 +875,8 @@ impl Engine {
         if let Some(previous) = state.spirit.spirit_blessing.replace(new_blessing) {
             state.spirit.past_spirit_blessings.push(previous);
         }
-        crate::feature_resolution::finish(state,true,vec!["Blessing of the Spirits self rite completed and source/CL recorded. The blessing has no timed expiry; dismissal/dispel and source-specific protection consumers are separate. No other creature, spell slot or daily use is affected.".into()])
+        let play = crate::feature_resolution::finish(state,true,vec!["Blessing of the Spirits self rite completed and source/CL recorded. The blessing has no timed expiry; dismissal/dispel and source-specific protection consumers are separate. No other creature, spell slot or daily use is affected.".into()])?;
+        ledger::finalize_spirit_play(self, d, staged, play)
     }
     pub fn resolve_spirit_blessing_injury(
         &self,
@@ -958,6 +969,30 @@ impl Engine {
         source: &str,
         actual_event: bool,
     ) -> EngineResult<crate::class_play::PlayResult> {
+        let staged = ledger::prepare_staged_ledger(
+            &d.encounter_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        let clock_key = pcgen_core::encounter_ledger::ClockInstanceKey::new(
+            self_actor.clone(),
+            ledger::SPIRIT_BLESSING_CLOCK_ID,
+        );
+        if let Some(clock) = staged.sustained_clocks.get(&clock_key) {
+            if !clock.active {
+                return Err(EngineError::rule_failure(
+                    "No active Blessing of the Spirits in EncounterLedger",
+                ));
+            }
+            if matches!(operation, "suppress" | "restore")
+                && ledger::is_spirit_blessing_suppressed(&staged, &self_actor)
+                    == (operation == "suppress")
+            {
+                return Err(EngineError::rule_failure(
+                    "This suppression state is already recorded in EncounterLedger",
+                ));
+            }
+        }
         if !actual_event || source.trim().is_empty() || source.len() > 1000 {
             let msg =
                 "Confirm an actual dismissal, dispel or suppression event with source evidence";
@@ -1016,7 +1051,8 @@ impl Engine {
                 source: format!("{operation}: {}", source.trim()),
             });
         }
-        crate::feature_resolution::finish(state,true,vec![format!("Blessing status event {operation} recorded. Only actual dismissal spends a defender standard action; external dispel/suppression does not grant or replay any caster action.")])
+        let play = crate::feature_resolution::finish(state,true,vec![format!("Blessing status event {operation} recorded. Only actual dismissal spends a defender standard action; external dispel/suppression does not grant or replay any caster action.")])?;
+        ledger::finalize_spirit_play(self, d, staged, play)
     }
     pub fn record_affliction_origin(
         &self,
@@ -1076,6 +1112,17 @@ impl Engine {
         sr_die: Option<u32>,
         injuries: &[pcgen_core::spelltheft::SpellLikeActivationInjury],
     ) -> EngineResult<crate::class_play::PlayResult> {
+        let staged = ledger::prepare_staged_ledger(
+            &d.encounter_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let working = ledger::hydrate_weekly_pool_into_draft(
+            d,
+            &staged,
+            ledger::RECALL_SPIRIT_POOL_ID,
+            ledger::RECALL_SPIRIT_WEEKLY_KEY,
+            "Recall Spirit's weekly use is already spent",
+        )?;
         let RecallSpiritRequest {
             target,
             defensive_die,
@@ -1084,9 +1131,9 @@ impl Engine {
             source,
             ..
         } = req;
-        let ability_recovery = validate_recall_spirit_target(d, req)?;
-        let resistance = self.resolve_recall_spirit_sr(d, target, sr_waived, sr_die)?;
-        let spent = d
+        let ability_recovery = validate_recall_spirit_target(&working, req)?;
+        let resistance = self.resolve_recall_spirit_sr(&working, target, sr_waived, sr_die)?;
+        let spent = working
             .class_play
             .scene
             .resources
@@ -1104,16 +1151,16 @@ impl Engine {
                 "Resolve ordinary spell-like activation threats or supply defensive Concentration",
             ));
         }
-        let now = d.class_play.scene.encounter.seconds;
+        let now = working.class_play.scene.encounter.seconds;
         let mut facts = Vec::new();
-        let mut state = d.class_play.clone();
+        let mut state = working.class_play.clone();
         let mut passed = if let Some(die) = defensive_die {
             let total = self.actual_concentration_total(
-                d,
+                &working,
                 &mut state,
                 crate::concentration::ConcentrationRoll {
                     die,
-                    event: &format!("recall-spirit-defensive:{}", d.class_play.revision),
+                    event: &format!("recall-spirit-defensive:{}", working.class_play.revision),
                     source,
                     combat_casting: true,
                 },
@@ -1125,7 +1172,7 @@ impl Engine {
             true
         };
         let (injuries_ok, injury_checks) =
-            self.resolve_recall_spirit_injuries(d, &mut state, injuries, &mut facts)?;
+            self.resolve_recall_spirit_injuries(&working, &mut state, injuries, &mut facts)?;
         passed &= injuries_ok;
         crate::reactive_actions::spend_standard_action(&mut state)?;
         state
@@ -1133,7 +1180,7 @@ impl Engine {
             .resources
             .weekly
             .insert("spirit_shaman_recall".into(), spent + 1);
-        passed &= self.resolve_grappled_casting_check(d, &mut state, 5, &mut facts)?;
+        passed &= self.resolve_grappled_casting_check(&working, &mut state, 5, &mut facts)?;
         if !passed {
             state
                 .spirit
@@ -1149,7 +1196,8 @@ impl Engine {
                     injury_checks,
                 });
             facts.push("Recall Spirit activation failed Concentration; standard action and weekly use remain spent, with no revival or SR roll.".into());
-            return crate::feature_resolution::finish(state, false, facts);
+            let play = crate::feature_resolution::finish(state, false, facts)?;
+            return ledger::finalize_spirit_play(self, &working, staged, play);
         }
         if let Some(check) = &resistance {
             facts.push(format!("Recall Spirit SR: d20 {} + caster level {} + penetration {} = {} vs {}; passed {}. Natural 1/20 have no automatic result.",check.die,check.caster_level,check.penetration_bonus,check.total,check.resistance,check.passed));
@@ -1174,10 +1222,12 @@ impl Engine {
             });
         if !penetrated {
             facts.push("Recall Spirit was resisted; standard action and weekly use remain spent, and the actual death/deadline is unchanged.".into());
-            return crate::feature_resolution::finish(state, false, facts);
+            let play = crate::feature_resolution::finish(state, false, facts)?;
+            return ledger::finalize_spirit_play(self, &working, staged, play);
         }
         apply_recall_spirit_recovery(&mut state, target, &ability_recovery, source, &mut facts)?;
-        crate::feature_resolution::finish(state, true, facts)
+        let play = crate::feature_resolution::finish(state, true, facts)?;
+        ledger::finalize_spirit_play(self, &working, staged, play)
     }
     fn resolve_recall_spirit_sr(
         &self,
@@ -1407,6 +1457,15 @@ impl Engine {
         source: &str,
         actual_possession: bool,
     ) -> EngineResult<crate::class_play::PlayResult> {
+        let staged = ledger::prepare_staged_ledger(
+            &d.encounter_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        if ledger::is_exorcism_ban_active(&staged, host, possessor) {
+            return Err(EngineError::rule_failure(
+                "This possessor is barred from this same host by an active 24-hour Exorcism lockout in EncounterLedger",
+            ));
+        }
         if began > d.class_play.scene.encounter.seconds {
             return Err(EngineError::invalid_input(
                 "Possession onset cannot be in the future",
@@ -1463,7 +1522,8 @@ impl Engine {
             if existing.recorded_at != began {
                 return Err(EngineError::rule_failure("An existing possession onset cannot be rewritten; resolve its actual end before recording a distinct event"));
             }
-            return crate::feature_resolution::finish(d.class_play.clone(),true,vec!["Existing authoritative possession and original source/onset retained. A later blessing/circle does not expel an already present life force, and duplicate registration cannot rewrite its evidence.".into()]);
+            let play = crate::feature_resolution::finish(d.class_play.clone(),true,vec!["Existing authoritative possession and original source/onset retained. A later blessing/circle does not expel an already present life force, and duplicate registration cannot rewrite its evidence.".into()])?;
+            return ledger::finalize_spirit_play(self, d, staged, play);
         }
         self.check_possession_ward_and_blessing_blocks(d, host, possessor, began)?;
         let mut state = d.class_play.clone();
@@ -1475,7 +1535,8 @@ impl Engine {
                 recorded_at: began,
             },
         );
-        crate::feature_resolution::finish(state,true,vec!["Actual possession recorded. No alignment, mind-control condition, source spell, HP or creature location is invented.".into()])
+        let play = crate::feature_resolution::finish(state,true,vec!["Actual possession recorded. No alignment, mind-control condition, source spell, HP or creature location is invented.".into()])?;
+        ledger::finalize_spirit_play(self, d, staged, play)
     }
     fn check_possession_ward_and_blessing_blocks(
         &self,
@@ -1602,7 +1663,10 @@ impl Engine {
         } = req;
         let expelled = total >= dc;
         let mut state = d.class_play.clone();
-        let mut ledger = d.encounter_ledger.clone();
+        let mut next_ledger = ledger::prepare_staged_ledger(
+            &d.encounter_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
         crate::reactive_actions::spend_full_round_action(&mut state)?;
         if expelled {
             state.spirit.spirit_possessions.remove(host);
@@ -1621,7 +1685,7 @@ impl Engine {
                 .seconds
                 .checked_add(86400)
                 .ok_or_else(|| EngineError::overflow("Exorcism protection expiry overflow"))?;
-            ledger.set_spirit_possession_ban(host, &possession.possessor, until);
+            next_ledger.set_spirit_possession_ban(host, &possession.possessor, until);
         }
         state.spirit.spirit_exorcisms.insert(
             event.trim().into(),
@@ -1640,7 +1704,8 @@ impl Engine {
                 ),
             },
         );
-        crate::feature_resolution::finish_with_ledger(state, ledger, expelled, vec![format!("Spirit Shaman Exorcism: class-level check {total} vs DC {dc}, expelled {expelled}. Full-round action spent on either result; natural 1/20 do not automatically decide this check. Success clears this registered possession and bars this same possessor/host pair for 24 hours. Source-specific emergence, body return, source effects and placement still require possession-method resolution; no other enchantment or possession is removed.")])
+        let play = crate::feature_resolution::finish(state, expelled, vec![format!("Spirit Shaman Exorcism: class-level check {total} vs DC {dc}, expelled {expelled}. Full-round action spent on either result; natural 1/20 do not automatically decide this check. Success clears this registered possession and bars this same possessor/host pair for 24 hours. Source-specific emergence, body return, source effects and placement still require possession-method resolution; no other enchantment or possession is removed.")])?;
+        ledger::finalize_spirit_play(self, d, next_ledger, play)
     }
     fn validate_exorcise_spirit<'a>(
         &self,
@@ -2519,6 +2584,18 @@ impl Engine {
         d: &CharacterDraft,
         req: ChastiseSpiritsRequest<'_>,
     ) -> EngineResult<crate::class_play::PlayResult> {
+        let staged = ledger::prepare_staged_ledger(
+            &d.encounter_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let working = ledger::hydrate_daily_pool_into_draft(
+            d,
+            &staged,
+            ledger::CHASTISE_SPIRITS_POOL_ID,
+            ledger::CHASTISE_SPIRITS_DAILY_KEY,
+            "No Chastise Spirits daily uses remain",
+        )?;
+        let d = &working;
         let ChastiseSpiritsRequest {
             damage_dice,
             will_dice,
@@ -2655,7 +2732,8 @@ impl Engine {
                 )?;
             }
         }
-        crate::feature_resolution::finish(state, true, facts)
+        let play = crate::feature_resolution::finish(state, true, facts)?;
+        ledger::finalize_spirit_play(self, d, staged, play)
     }
     fn collect_chastise_outcomes(
         &self,

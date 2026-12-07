@@ -76,6 +76,10 @@ impl Engine {
         d: &CharacterDraft,
         req: ExternalAttackWardRequest<'_>,
     ) -> EngineResult<PlayResult> {
+        let next_ledger = crate::knight_defense::ledger::prepare_tactics_ledger(d)?;
+        if crate::knight_defense::ledger::has_active_external_ward_clock(&next_ledger, req.id) {
+            return Err(EngineError::invalid_input("Record a unique actual external Entropic Shield/Aura of Unluck effect, remaining duration and original source; self uses its native ability lifecycle"));
+        }
         let ExternalAttackWardRequest {
             id,
             target,
@@ -122,7 +126,14 @@ impl Engine {
             ended: None,
             source: source.trim().into(),
         });
-        crate::feature_resolution::finish(state,true,vec![format!("External {kind:?} effect {id} on {target} recorded through second {expires}; no casting, activation, resource grant or action executed. Its 20% nonvisual miss chance does not establish concealment for precision damage.")])
+        let play = crate::feature_resolution::finish(state,true,vec![format!("External {kind:?} effect {id} on {target} recorded through second {expires}; no casting, activation, resource grant or action executed. Its 20% nonvisual miss chance does not establish concealment for precision damage.")])?;
+        crate::knight_defense::ledger::finalize_record_attack_ward_ledger(
+            self,
+            d,
+            next_ledger,
+            req,
+            play,
+        )
     }
     pub fn end_external_attack_ward(
         &self,
@@ -135,18 +146,49 @@ impl Engine {
                 "Record the actual ward-ending source or suppression event",
             ));
         }
-        let mut state = d.class_play.clone();
-        let now = state.scene.encounter.seconds;
-        let ward = state
+        let next_ledger = crate::knight_defense::ledger::prepare_tactics_ledger(d)?;
+        let active_actors =
+            crate::knight_defense::ledger::active_external_ward_actors(&next_ledger, id);
+        let active_in_play = d
+            .class_play
             .combat
             .external_attack_wards
-            .iter_mut()
-            .find(|ward| ward.id == id && ward.ended.is_none())
-            .ok_or_else(|| {
-                EngineError::rule_failure("No active external attack ward with this identity")
-            })?;
-        ward.ended = Some(now);
-        ward.source.push_str(&format!("; ended: {}", source.trim()));
-        crate::feature_resolution::finish(state,true,vec![format!("External attack ward {id} ended; original source and historical attack outcomes remain unchanged.")])
+            .iter()
+            .any(|ward| ward.id == id && ward.ended.is_none());
+        let play = if active_in_play {
+            let mut state = d.class_play.clone();
+            let now = state.scene.encounter.seconds;
+            let ward = state
+                .combat
+                .external_attack_wards
+                .iter_mut()
+                .find(|ward| ward.id == id && ward.ended.is_none())
+                .ok_or_else(|| {
+                    EngineError::rule_failure("No active external attack ward with this identity")
+                })?;
+            ward.ended = Some(now);
+            ward.source.push_str(&format!("; ended: {}", source.trim()));
+            crate::feature_resolution::finish(state,true,vec![format!("External attack ward {id} ended; original source and historical attack outcomes remain unchanged.")])?
+        } else if !active_actors.is_empty() {
+            crate::feature_resolution::finish(
+                d.class_play.clone(),
+                true,
+                vec![format!(
+                    "External attack ward {id} ended in encounter ledger; original source and historical attack outcomes remain unchanged."
+                )],
+            )?
+        } else {
+            return Err(EngineError::rule_failure(
+                "No active external attack ward with this identity",
+            ));
+        };
+        crate::knight_defense::ledger::finalize_end_attack_ward_ledger(
+            self,
+            d,
+            next_ledger,
+            id,
+            active_actors,
+            play,
+        )
     }
 }

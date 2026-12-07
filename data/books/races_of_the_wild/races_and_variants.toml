@@ -17,6 +17,7 @@ format = "gladius.module"
 [[races]]
 id = "Raptoran"
 name = "Raptoran"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -41,6 +42,7 @@ page = 68
 [[races]]
 id = "Catfolk"
 name = "Catfolk"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Humanoid"
@@ -62,6 +64,7 @@ page = 92
 [[races]]
 id = "Killoren"
 name = "Killoren"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Fey"

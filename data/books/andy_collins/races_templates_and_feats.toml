@@ -18,6 +18,7 @@ format = "gladius.module"
 [[races]]
 id = "Incandent"
 name = "Incandent"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -41,6 +42,7 @@ page = 1
 [[races]]
 id = "Voidling"
 name = "Voidling"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"

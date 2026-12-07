@@ -3,6 +3,8 @@ format = "gladius.module"
 [[races]]
 id = "Human"
 name = "Human"
+branch_axis = "base"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -26,6 +28,8 @@ effects = [
 [[races]]
 id = "Dwarf"
 name = "Dwarf"
+branch_axis = "base"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -54,6 +58,8 @@ effects = [
 [[races]]
 id = "Elf"
 name = "Elf"
+branch_axis = "base"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -81,6 +87,8 @@ effects = [
 [[races]]
 id = "Gnome"
 name = "Gnome"
+branch_axis = "base"
+counts_as = ["Gnome"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -109,6 +117,8 @@ effects = [
 [[races]]
 id = "Half-Elf"
 name = "Half-Elf"
+branch_axis = "base"
+counts_as = ["Elf", "Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -135,6 +145,8 @@ effects = [
 [[races]]
 id = "Half-Orc"
 name = "Half-Orc"
+branch_axis = "base"
+counts_as = ["Human", "Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -155,6 +167,8 @@ effects = [
 [[races]]
 id = "Halfling"
 name = "Halfling"
+branch_axis = "base"
+counts_as = ["Halfling"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"

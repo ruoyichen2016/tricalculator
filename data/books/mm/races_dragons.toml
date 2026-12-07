@@ -7,6 +7,9 @@ format = "gladius.module"
 [[races]]
 id = "Dragon (Black Wyrmling)"
 name = "Black Dragon, Wyrmling"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "T"
 speed_feet = 60
 creature_type = "Dragon"
@@ -30,6 +33,9 @@ page = 71
 [[races]]
 id = "Dragon (Black Very Young)"
 name = "Black Dragon, Very Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "S"
 speed_feet = 60
 creature_type = "Dragon"
@@ -53,6 +59,9 @@ page = 71
 [[races]]
 id = "Dragon (Black Young)"
 name = "Black Dragon, Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 60
 creature_type = "Dragon"
@@ -76,6 +85,9 @@ page = 71
 [[races]]
 id = "Dragon (Black Juvenile)"
 name = "Black Dragon, Juvenile"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 60
 creature_type = "Dragon"
@@ -99,6 +111,9 @@ page = 71
 [[races]]
 id = "Dragon (Black Young Adult)"
 name = "Black Dragon, Young Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 60
 creature_type = "Dragon"
@@ -123,6 +138,9 @@ page = 71
 [[races]]
 id = "Dragon (Black Adult)"
 name = "Black Dragon, Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 60
 creature_type = "Dragon"
@@ -147,6 +165,9 @@ page = 71
 [[races]]
 id = "Dragon (Black Mature Adult)"
 name = "Black Dragon, Mature Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -172,6 +193,9 @@ page = 71
 [[races]]
 id = "Dragon (Black Old)"
 name = "Black Dragon, Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -197,6 +221,9 @@ page = 71
 [[races]]
 id = "Dragon (Black Very Old)"
 name = "Black Dragon, Very Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -222,6 +249,9 @@ page = 71
 [[races]]
 id = "Dragon (Black Ancient)"
 name = "Black Dragon, Ancient"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -247,6 +277,9 @@ page = 71
 [[races]]
 id = "Dragon (Black Wyrm)"
 name = "Black Dragon, Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 60
 creature_type = "Dragon"
@@ -273,6 +306,9 @@ page = 71
 [[races]]
 id = "Dragon (Black Great Wyrm)"
 name = "Black Dragon, Great Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 60
 creature_type = "Dragon"
@@ -299,6 +335,9 @@ page = 71
 [[races]]
 id = "Dragon (Blue Wyrmling)"
 name = "Blue Dragon, Wyrmling"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "S"
 speed_feet = 40
 creature_type = "Dragon"
@@ -321,6 +360,9 @@ page = 72
 [[races]]
 id = "Dragon (Blue Very Young)"
 name = "Blue Dragon, Very Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 40
 creature_type = "Dragon"
@@ -343,6 +385,9 @@ page = 72
 [[races]]
 id = "Dragon (Blue Young)"
 name = "Blue Dragon, Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 40
 creature_type = "Dragon"
@@ -365,6 +410,9 @@ page = 72
 [[races]]
 id = "Dragon (Blue Juvenile)"
 name = "Blue Dragon, Juvenile"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -387,6 +435,9 @@ page = 72
 [[races]]
 id = "Dragon (Blue Young Adult)"
 name = "Blue Dragon, Young Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -411,6 +462,9 @@ page = 72
 [[races]]
 id = "Dragon (Blue Adult)"
 name = "Blue Dragon, Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -436,6 +490,9 @@ page = 72
 [[races]]
 id = "Dragon (Blue Mature Adult)"
 name = "Blue Dragon, Mature Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -461,6 +518,9 @@ page = 72
 [[races]]
 id = "Dragon (Blue Old)"
 name = "Blue Dragon, Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -486,6 +546,9 @@ page = 72
 [[races]]
 id = "Dragon (Blue Very Old)"
 name = "Blue Dragon, Very Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -511,6 +574,9 @@ page = 72
 [[races]]
 id = "Dragon (Blue Ancient)"
 name = "Blue Dragon, Ancient"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -537,6 +603,9 @@ page = 72
 [[races]]
 id = "Dragon (Blue Wyrm)"
 name = "Blue Dragon, Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -563,6 +632,9 @@ page = 72
 [[races]]
 id = "Dragon (Blue Great Wyrm)"
 name = "Blue Dragon, Great Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -589,6 +661,9 @@ page = 72
 [[races]]
 id = "Dragon (Green Wyrmling)"
 name = "Green Dragon, Wyrmling"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "S"
 speed_feet = 40
 creature_type = "Dragon"
@@ -612,6 +687,9 @@ page = 75
 [[races]]
 id = "Dragon (Green Very Young)"
 name = "Green Dragon, Very Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 40
 creature_type = "Dragon"
@@ -635,6 +713,9 @@ page = 75
 [[races]]
 id = "Dragon (Green Young)"
 name = "Green Dragon, Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 40
 creature_type = "Dragon"
@@ -658,6 +739,9 @@ page = 75
 [[races]]
 id = "Dragon (Green Juvenile)"
 name = "Green Dragon, Juvenile"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -681,6 +765,9 @@ page = 75
 [[races]]
 id = "Dragon (Green Young Adult)"
 name = "Green Dragon, Young Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -705,6 +792,9 @@ page = 75
 [[races]]
 id = "Dragon (Green Adult)"
 name = "Green Dragon, Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -730,6 +820,9 @@ page = 75
 [[races]]
 id = "Dragon (Green Mature Adult)"
 name = "Green Dragon, Mature Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -755,6 +848,9 @@ page = 75
 [[races]]
 id = "Dragon (Green Old)"
 name = "Green Dragon, Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -780,6 +876,9 @@ page = 75
 [[races]]
 id = "Dragon (Green Very Old)"
 name = "Green Dragon, Very Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -805,6 +904,9 @@ page = 75
 [[races]]
 id = "Dragon (Green Ancient)"
 name = "Green Dragon, Ancient"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -831,6 +933,9 @@ page = 75
 [[races]]
 id = "Dragon (Green Wyrm)"
 name = "Green Dragon, Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -857,6 +962,9 @@ page = 75
 [[races]]
 id = "Dragon (Green Great Wyrm)"
 name = "Green Dragon, Great Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -883,6 +991,9 @@ page = 75
 [[races]]
 id = "Dragon (Red Wyrmling)"
 name = "Red Dragon, Wyrmling"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 40
 creature_type = "Dragon"
@@ -906,6 +1017,9 @@ page = 76
 [[races]]
 id = "Dragon (Red Very Young)"
 name = "Red Dragon, Very Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -929,6 +1043,9 @@ page = 76
 [[races]]
 id = "Dragon (Red Young)"
 name = "Red Dragon, Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -952,6 +1069,9 @@ page = 76
 [[races]]
 id = "Dragon (Red Juvenile)"
 name = "Red Dragon, Juvenile"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -974,6 +1094,9 @@ page = 76
 [[races]]
 id = "Dragon (Red Young Adult)"
 name = "Red Dragon, Young Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -999,6 +1122,9 @@ page = 76
 [[races]]
 id = "Dragon (Red Adult)"
 name = "Red Dragon, Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1024,6 +1150,9 @@ page = 76
 [[races]]
 id = "Dragon (Red Mature Adult)"
 name = "Red Dragon, Mature Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1049,6 +1178,9 @@ page = 76
 [[races]]
 id = "Dragon (Red Old)"
 name = "Red Dragon, Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1075,6 +1207,9 @@ page = 76
 [[races]]
 id = "Dragon (Red Very Old)"
 name = "Red Dragon, Very Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1101,6 +1236,9 @@ page = 76
 [[races]]
 id = "Dragon (Red Ancient)"
 name = "Red Dragon, Ancient"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1127,6 +1265,9 @@ page = 76
 [[races]]
 id = "Dragon (Red Wyrm)"
 name = "Red Dragon, Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1153,6 +1294,9 @@ page = 76
 [[races]]
 id = "Dragon (Red Great Wyrm)"
 name = "Red Dragon, Great Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "C"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1179,6 +1323,9 @@ page = 76
 [[races]]
 id = "Dragon (White Wyrmling)"
 name = "White Dragon, Wyrmling"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "T"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1203,6 +1350,9 @@ page = 78
 [[races]]
 id = "Dragon (White Very Young)"
 name = "White Dragon, Very Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "S"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1227,6 +1377,9 @@ page = 78
 [[races]]
 id = "Dragon (White Young)"
 name = "White Dragon, Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1251,6 +1404,9 @@ page = 78
 [[races]]
 id = "Dragon (White Juvenile)"
 name = "White Dragon, Juvenile"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1275,6 +1431,9 @@ page = 78
 [[races]]
 id = "Dragon (White Young Adult)"
 name = "White Dragon, Young Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1300,6 +1459,9 @@ page = 78
 [[races]]
 id = "Dragon (White Adult)"
 name = "White Dragon, Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1325,6 +1487,9 @@ page = 78
 [[races]]
 id = "Dragon (White Mature Adult)"
 name = "White Dragon, Mature Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1351,6 +1516,9 @@ page = 78
 [[races]]
 id = "Dragon (White Old)"
 name = "White Dragon, Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1378,6 +1546,9 @@ page = 78
 [[races]]
 id = "Dragon (White Very Old)"
 name = "White Dragon, Very Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1405,6 +1576,9 @@ page = 78
 [[races]]
 id = "Dragon (White Ancient)"
 name = "White Dragon, Ancient"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1432,6 +1606,9 @@ page = 78
 [[races]]
 id = "Dragon (White Wyrm)"
 name = "White Dragon, Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1460,6 +1637,9 @@ page = 78
 [[races]]
 id = "Dragon (White Great Wyrm)"
 name = "White Dragon, Great Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1488,6 +1668,9 @@ page = 78
 [[races]]
 id = "Dragon (Brass Wyrmling)"
 name = "Brass Dragon, Wyrmling"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "T"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1511,6 +1694,9 @@ page = 80
 [[races]]
 id = "Dragon (Brass Very Young)"
 name = "Brass Dragon, Very Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "S"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1534,6 +1720,9 @@ page = 80
 [[races]]
 id = "Dragon (Brass Young)"
 name = "Brass Dragon, Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1557,6 +1746,9 @@ page = 80
 [[races]]
 id = "Dragon (Brass Juvenile)"
 name = "Brass Dragon, Juvenile"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1580,6 +1772,9 @@ page = 80
 [[races]]
 id = "Dragon (Brass Young Adult)"
 name = "Brass Dragon, Young Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1604,6 +1799,9 @@ page = 80
 [[races]]
 id = "Dragon (Brass Adult)"
 name = "Brass Dragon, Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1628,6 +1826,9 @@ page = 80
 [[races]]
 id = "Dragon (Brass Mature Adult)"
 name = "Brass Dragon, Mature Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1653,6 +1854,9 @@ page = 80
 [[races]]
 id = "Dragon (Brass Old)"
 name = "Brass Dragon, Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1678,6 +1882,9 @@ page = 80
 [[races]]
 id = "Dragon (Brass Very Old)"
 name = "Brass Dragon, Very Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1703,6 +1910,9 @@ page = 80
 [[races]]
 id = "Dragon (Brass Ancient)"
 name = "Brass Dragon, Ancient"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1728,6 +1938,9 @@ page = 80
 [[races]]
 id = "Dragon (Brass Wyrm)"
 name = "Brass Dragon, Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1754,6 +1967,9 @@ page = 80
 [[races]]
 id = "Dragon (Brass Great Wyrm)"
 name = "Brass Dragon, Great Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 60
 creature_type = "Dragon"
@@ -1781,6 +1997,9 @@ page = 80
 [[races]]
 id = "Dragon (Bronze Wyrmling)"
 name = "Bronze Dragon, Wyrmling"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "S"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1804,6 +2023,9 @@ page = 81
 [[races]]
 id = "Dragon (Bronze Very Young)"
 name = "Bronze Dragon, Very Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1827,6 +2049,9 @@ page = 81
 [[races]]
 id = "Dragon (Bronze Young)"
 name = "Bronze Dragon, Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1851,6 +2076,9 @@ page = 81
 [[races]]
 id = "Dragon (Bronze Juvenile)"
 name = "Bronze Dragon, Juvenile"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1874,6 +2102,9 @@ page = 81
 [[races]]
 id = "Dragon (Bronze Young Adult)"
 name = "Bronze Dragon, Young Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1899,6 +2130,9 @@ page = 81
 [[races]]
 id = "Dragon (Bronze Adult)"
 name = "Bronze Dragon, Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1925,6 +2159,9 @@ page = 81
 [[races]]
 id = "Dragon (Bronze Mature Adult)"
 name = "Bronze Dragon, Mature Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1951,6 +2188,9 @@ page = 81
 [[races]]
 id = "Dragon (Bronze Old)"
 name = "Bronze Dragon, Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -1977,6 +2217,9 @@ page = 81
 [[races]]
 id = "Dragon (Bronze Very Old)"
 name = "Bronze Dragon, Very Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2003,6 +2246,9 @@ page = 81
 [[races]]
 id = "Dragon (Bronze Ancient)"
 name = "Bronze Dragon, Ancient"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2030,6 +2276,9 @@ page = 81
 [[races]]
 id = "Dragon (Bronze Wyrm)"
 name = "Bronze Dragon, Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2057,6 +2306,9 @@ page = 81
 [[races]]
 id = "Dragon (Bronze Great Wyrm)"
 name = "Bronze Dragon, Great Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2084,6 +2336,9 @@ page = 81
 [[races]]
 id = "Dragon (Copper Wyrmling)"
 name = "Copper Dragon, Wyrmling"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "T"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2107,6 +2362,9 @@ page = 83
 [[races]]
 id = "Dragon (Copper Very Young)"
 name = "Copper Dragon, Very Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "S"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2130,6 +2388,9 @@ page = 83
 [[races]]
 id = "Dragon (Copper Young)"
 name = "Copper Dragon, Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2153,6 +2414,9 @@ page = 83
 [[races]]
 id = "Dragon (Copper Juvenile)"
 name = "Copper Dragon, Juvenile"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2176,6 +2440,9 @@ page = 83
 [[races]]
 id = "Dragon (Copper Young Adult)"
 name = "Copper Dragon, Young Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2200,6 +2467,9 @@ page = 83
 [[races]]
 id = "Dragon (Copper Adult)"
 name = "Copper Dragon, Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2224,6 +2494,9 @@ page = 83
 [[races]]
 id = "Dragon (Copper Mature Adult)"
 name = "Copper Dragon, Mature Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2249,6 +2522,9 @@ page = 83
 [[races]]
 id = "Dragon (Copper Old)"
 name = "Copper Dragon, Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2274,6 +2550,9 @@ page = 83
 [[races]]
 id = "Dragon (Copper Very Old)"
 name = "Copper Dragon, Very Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2299,6 +2578,9 @@ page = 83
 [[races]]
 id = "Dragon (Copper Ancient)"
 name = "Copper Dragon, Ancient"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2324,6 +2606,9 @@ page = 83
 [[races]]
 id = "Dragon (Copper Wyrm)"
 name = "Copper Dragon, Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2350,6 +2635,9 @@ page = 83
 [[races]]
 id = "Dragon (Copper Great Wyrm)"
 name = "Copper Dragon, Great Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2376,6 +2664,9 @@ page = 83
 [[races]]
 id = "Dragon (Gold Wyrmling)"
 name = "Gold Dragon, Wyrmling"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 60
 creature_type = "Dragon"
@@ -2401,6 +2692,9 @@ page = 85
 [[races]]
 id = "Dragon (Gold Very Young)"
 name = "Gold Dragon, Very Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 60
 creature_type = "Dragon"
@@ -2426,6 +2720,9 @@ page = 85
 [[races]]
 id = "Dragon (Gold Young)"
 name = "Gold Dragon, Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 60
 creature_type = "Dragon"
@@ -2451,6 +2748,9 @@ page = 85
 [[races]]
 id = "Dragon (Gold Juvenile)"
 name = "Gold Dragon, Juvenile"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 60
 creature_type = "Dragon"
@@ -2475,6 +2775,9 @@ page = 85
 [[races]]
 id = "Dragon (Gold Young Adult)"
 name = "Gold Dragon, Young Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -2502,6 +2805,9 @@ page = 85
 [[races]]
 id = "Dragon (Gold Adult)"
 name = "Gold Dragon, Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -2530,6 +2836,9 @@ page = 85
 [[races]]
 id = "Dragon (Gold Mature Adult)"
 name = "Gold Dragon, Mature Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 60
 creature_type = "Dragon"
@@ -2558,6 +2867,9 @@ page = 85
 [[races]]
 id = "Dragon (Gold Old)"
 name = "Gold Dragon, Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 60
 creature_type = "Dragon"
@@ -2588,6 +2900,9 @@ page = 85
 [[races]]
 id = "Dragon (Gold Very Old)"
 name = "Gold Dragon, Very Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 60
 creature_type = "Dragon"
@@ -2618,6 +2933,9 @@ page = 85
 [[races]]
 id = "Dragon (Gold Ancient)"
 name = "Gold Dragon, Ancient"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 60
 creature_type = "Dragon"
@@ -2648,6 +2966,9 @@ page = 85
 [[races]]
 id = "Dragon (Gold Wyrm)"
 name = "Gold Dragon, Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "C"
 speed_feet = 60
 creature_type = "Dragon"
@@ -2678,6 +2999,9 @@ page = 85
 [[races]]
 id = "Dragon (Gold Great Wyrm)"
 name = "Gold Dragon, Great Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "C"
 speed_feet = 60
 creature_type = "Dragon"
@@ -2708,6 +3032,9 @@ page = 85
 [[races]]
 id = "Dragon (Silver Wyrmling)"
 name = "Silver Dragon, Wyrmling"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "S"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2734,6 +3061,9 @@ page = 86
 [[races]]
 id = "Dragon (Silver Very Young)"
 name = "Silver Dragon, Very Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2760,6 +3090,9 @@ page = 86
 [[races]]
 id = "Dragon (Silver Young)"
 name = "Silver Dragon, Young"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "M"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2786,6 +3119,9 @@ page = 86
 [[races]]
 id = "Dragon (Silver Juvenile)"
 name = "Silver Dragon, Juvenile"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2811,6 +3147,9 @@ page = 86
 [[races]]
 id = "Dragon (Silver Young Adult)"
 name = "Silver Dragon, Young Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "L"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2838,6 +3177,9 @@ page = 86
 [[races]]
 id = "Dragon (Silver Adult)"
 name = "Silver Dragon, Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2866,6 +3208,9 @@ page = 86
 [[races]]
 id = "Dragon (Silver Mature Adult)"
 name = "Silver Dragon, Mature Adult"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2894,6 +3239,9 @@ page = 86
 [[races]]
 id = "Dragon (Silver Old)"
 name = "Silver Dragon, Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2922,6 +3270,9 @@ page = 86
 [[races]]
 id = "Dragon (Silver Very Old)"
 name = "Silver Dragon, Very Old"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "H"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2950,6 +3301,9 @@ page = 86
 [[races]]
 id = "Dragon (Silver Ancient)"
 name = "Silver Dragon, Ancient"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -2979,6 +3333,9 @@ page = 86
 [[races]]
 id = "Dragon (Silver Wyrm)"
 name = "Silver Dragon, Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "G"
 speed_feet = 40
 creature_type = "Dragon"
@@ -3008,6 +3365,9 @@ page = 86
 [[races]]
 id = "Dragon (Silver Great Wyrm)"
 name = "Silver Dragon, Great Wyrm"
+species_family = "Dragon"
+branch_axis = "monster_age_tier"
+counts_as = ["Dragon"]
 size = "C"
 speed_feet = 40
 creature_type = "Dragon"

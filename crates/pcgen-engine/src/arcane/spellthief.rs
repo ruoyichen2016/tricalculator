@@ -310,7 +310,7 @@ impl Engine {
     ) -> EngineResult<PlayResult> {
         use pcgen_core::spelltheft::{SpelleaterConsumption, SpelleaterRemedy};
         self.require_spelleater_consumption(d, spell_like, mode)?;
-        match mode {
+        let play = match mode {
             SpelleaterConsumption::Healing => self.consume_spelleater_healing(d, id, spell_like),
             SpelleaterConsumption::NeutralizePoison => {
                 self.consume_spelleater_remedy(d, id, SpelleaterRemedy::NeutralizePoison)
@@ -327,7 +327,8 @@ impl Engine {
                 drained_ability.as_deref(),
                 *other_components_resolved,
             ),
-        }
+        }?;
+        crate::spellthief_theft::ledger::attach_spellthief_ledger(self, d, play)
     }
 
     pub fn select_spellthief_cursed_blow(

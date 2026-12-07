@@ -339,6 +339,10 @@ impl Engine {
         source: &str,
         uninterrupted: bool,
     ) -> EngineResult<PlayResult> {
+        let staged = crate::spirit_shaman::ledger::prepare_staged_ledger(
+            &d.encounter_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
         capable(d)?;
         let record = d
             .class_play
@@ -408,7 +412,8 @@ impl Engine {
             suppressed: false,
             paths: Default::default(),
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Outward Warding completed around {}; ten-foot emanation until {expires}, ten minutes per captured SLA caster level. All creatures in the actual area are considered, with no ally-only filter. Native sourced resistance saves and self AC use nonstacking spirit protection. Mental control, summoned entry/contact and inward binding remain unfinished.",record.center)])
+        let play = crate::feature_resolution::finish(state,true,vec![format!("Outward Warding completed around {}; ten-foot emanation until {expires}, ten minutes per captured SLA caster level. All creatures in the actual area are considered, with no ally-only filter. Native sourced resistance saves and self AC use nonstacking spirit protection. Mental control, summoned entry/contact and inward binding remain unfinished.",record.center)])?;
+        crate::spirit_shaman::ledger::finalize_spirit_play(self, d, staged, play)
     }
     pub fn resolve_spirit_warding_injury(
         &self,
@@ -572,6 +577,38 @@ impl Engine {
         source: &str,
         actual_event: bool,
     ) -> EngineResult<PlayResult> {
+        let staged = crate::spirit_shaman::ledger::prepare_staged_ledger(
+            &d.encounter_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        let clock_key = pcgen_core::encounter_ledger::ClockInstanceKey::new(
+            self_actor,
+            crate::spirit_shaman::ledger::spirit_warding_clock_id(index),
+        );
+        if let Some(clock) = staged.sustained_clocks.get(&clock_key) {
+            if !clock.active
+                || clock
+                    .expires_round
+                    .is_some_and(|exp| exp <= staged.clock.round)
+            {
+                return Err(EngineError::rule_failure(
+                    "Warding of the Spirits circle is already ended or expired in EncounterLedger",
+                ));
+            }
+            if let Some(ward) = d.class_play.spirit.spirit_wardings.get(index) {
+                let center = pcgen_core::mechanisms::ActorId::new(ward.center.as_str());
+                if matches!(operation, "suppress" | "restore")
+                    && crate::spirit_shaman::ledger::is_spirit_warding_suppressed(
+                        &staged, &center, index,
+                    ) == (operation == "suppress")
+                {
+                    return Err(EngineError::rule_failure(
+                        "This Warding suppression state already applies in EncounterLedger",
+                    ));
+                }
+            }
+        }
         if !actual_event
             || source.trim().is_empty()
             || source.len() > 1000
@@ -637,7 +674,8 @@ impl Engine {
             ward.source
                 .push_str(&format!("; second {now}, {operation}: {}", source.trim()));
         }
-        crate::feature_resolution::finish(state,true,vec!["Warding status updated from actual source evidence. Dismissal spends a standard action; resolved external dispel/suppression spends no defender action. Restoration cannot extend the original expiry or refund its daily use.".into()])
+        let play = crate::feature_resolution::finish(state,true,vec!["Warding status updated from actual source evidence. Dismissal spends a standard action; resolved external dispel/suppression spends no defender action. Restoration cannot extend the original expiry or refund its daily use.".into()])?;
+        crate::spirit_shaman::ledger::finalize_spirit_play(self, d, staged, play)
     }
     pub fn interrupt_spirit_warding(
         &self,

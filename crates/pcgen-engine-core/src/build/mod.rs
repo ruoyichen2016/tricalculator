@@ -141,8 +141,74 @@ impl Engine {
                 ));
             }
         }
+        self.audit_creature_body_and_acquired_templates(d, Some(history), out);
         self.audit_domain_requirements(d, history, out);
         self.audit_equipment_and_modifier_requirements(d, history, out);
+    }
+
+    fn audit_creature_body_and_acquired_templates(
+        &self,
+        d: &CharacterDraft,
+        history: Option<&BuildHistory>,
+        out: &mut Vec<RuleDecision>,
+    ) {
+        let max_level = d.total_level().max(1);
+        let mut chronological_acquired = d.acquired_templates.clone();
+        chronological_acquired.sort_by_key(|step| step.acquired_at_level);
+        let mut prior_acquired = Vec::with_capacity(chronological_acquired.len());
+        for step in &chronological_acquired {
+            if step.acquired_at_level == 0 || step.acquired_at_level > max_level {
+                out.push(decision(
+                    step.acquired_at_level,
+                    &step.template_id,
+                    DecisionStatus::Failed,
+                    format!(
+                        "Acquired template '{}' scheduled at level {}, outside character levels 1..={max_level}",
+                        step.template_id, step.acquired_at_level
+                    ),
+                    None,
+                ));
+                continue;
+            }
+            if let Some(history) = history {
+                if let Some(template_entity) =
+                    self.find_identity_entity(EntityCategory::Template, &step.template_id)
+                {
+                    let mut before = d
+                        .build_at(step.acquired_at_level, history.events.len())
+                        .unwrap_or_else(|_| d.clone());
+                    // Prevent an acquired template from self-bootstrapping its own prerequisites:
+                    // only templates acquired strictly before `step` are active at qualification time.
+                    before.acquired_templates = prior_acquired.clone();
+                    before
+                        .templates
+                        .retain(|name| !name.eq_ignore_ascii_case(&step.template_id));
+                    out.extend(self.requirements_at(
+                        &before,
+                        template_entity,
+                        step.acquired_at_level,
+                        history.recorded_through >= step.acquired_at_level,
+                    ));
+                }
+            }
+            prior_acquired.push(step.clone());
+        }
+        let resolution = crate::effects::resolve_draft_creature_body(self.pack(), d);
+        for message in resolution.diagnostics {
+            let diag_level = d
+                .acquired_templates
+                .iter()
+                .map(|step| step.acquired_at_level)
+                .max()
+                .unwrap_or(1);
+            out.push(decision(
+                diag_level,
+                "Creature body",
+                DecisionStatus::Failed,
+                message,
+                None,
+            ));
+        }
     }
 
     fn audit_domain_requirements(
@@ -521,6 +587,7 @@ impl Engine {
             decisions: Vec::new(),
         };
         let Some(history) = &d.build_history else {
+            self.audit_creature_body_and_acquired_templates(d, None, &mut out.decisions);
             out.decisions.push(decision(
                 0,
                 "Build history",

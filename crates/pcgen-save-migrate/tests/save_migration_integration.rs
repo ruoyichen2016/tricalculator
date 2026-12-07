@@ -1,9 +1,11 @@
-//! Integration tests for `SAVE_SCHEMA 2 -> 3` upcasting, minimal `ExtensionPin`
-//! computation, fail-closed missing-extension quarantine, and SHA-256 drift notices.
+//! Integration tests for externalized legacy save migration (`SAVE_SCHEMA` 1/2 -> 3),
+//! all 23 retired `ClassPlay` -> `EncounterLedger` mirrors, ancestry/template upcasting,
+//! bundle & repository directory migration, standalone CLI binary execution, and strict
+//! current-schema enforcement in `pcgen-builder`.
 
 use pcgen_builder::{
-    load_and_verify_bytes, AuditNotice, BuilderError, CharacterRepository, Diagnostic,
-    DomainQuarantineStatus, NativeSaveEnvelope, LEGACY_SAVE_SCHEMA, SAVE_SCHEMA,
+    load_current_and_verify_bytes, AuditNotice, BuilderError, CharacterRepository, Diagnostic,
+    DomainQuarantineStatus, NativeSaveEnvelope, SAVE_SCHEMA,
 };
 use pcgen_core::coords::{ExtensionPackId, LensId};
 use pcgen_core::decisions::DecisionRecord;
@@ -11,9 +13,15 @@ use pcgen_core::rule_lens::{HorizonLens, SkillCutLens};
 use pcgen_core::AdvancementFrame;
 use pcgen_engine_core::{CharacterDraft, CharacterSnapshot, DomainValidity, SnapshotDomain};
 use pcgen_import::books::extension_loader::load_extension_pack;
+use pcgen_save_migrate::{
+    list_migrating, load_migrating, load_migrating_with_extensions, migrate_and_verify_bytes,
+    migrate_bundle_bytes, migrate_file, migrate_repository_dir, migrate_save_bytes, MigrateError,
+    SavePayloadKind, LEGACY_SAVE_SCHEMA,
+};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -56,20 +64,33 @@ fn pf1_crpg_extension_dir() -> PathBuf {
         .join("pf1_crpg")
 }
 
-#[test]
-fn upcasts_legacy_schema_2_save_deterministically_and_losslessly() {
-    let guard = TempDirGuard::new("v2-upcast");
-    let repo = CharacterRepository::new(guard.path());
+fn encode_json(val: &serde_json::Value) -> Vec<u8> {
+    match serde_json::to_vec_pretty(val) {
+        Ok(b) => b,
+        Err(err) => panic!("failed serializing JSON fixture: {err}"),
+    }
+}
 
-    // Hand-authored schema 2 payload (missing v3 fields `required_extensions`, `horizon_lens`, etc.).
-    let legacy_json = serde_json::json!({
-        "schema": LEGACY_SAVE_SCHEMA,
+fn write_json(path: &Path, val: &serde_json::Value) {
+    if let Some(parent) = path.parent() {
+        if let Err(err) = fs::create_dir_all(parent) {
+            panic!("failed creating parent dir {}: {err}", parent.display());
+        }
+    }
+    if let Err(err) = fs::write(path, encode_json(val)) {
+        panic!("failed writing {}: {err}", path.display());
+    }
+}
+
+fn legacy_schema_2_json(id: &str) -> serde_json::Value {
+    serde_json::json!({
+        "schema": 2,
         "application_version": "0.1.0",
         "rules_fingerprint": "fnv1a64:legacyfp",
         "data_ref": "legacy-ref",
         "pcc": null,
         "character": {
-            "id": "legacy-hero",
+            "id": id,
             "name": "Alden of Greyhawk",
             "race_id": "Human",
             "campaign": "35e",
@@ -93,33 +114,91 @@ fn upcasts_legacy_schema_2_save_deterministically_and_losslessly() {
             "choices": { "weapon_focus": "Longsword" },
             "abilities": [["FEAT", "Power Attack"]]
         }
-    });
-    let encoded = match serde_json::to_vec_pretty(&legacy_json) {
-        Ok(b) => b,
-        Err(err) => panic!("failed serializing legacy json: {err}"),
-    };
-    if let Err(err) = fs::write(guard.path().join("legacy-hero.json"), &encoded) {
-        panic!("failed writing legacy save: {err}");
-    }
+    })
+}
 
-    // Deterministic upcast across repeated loads.
-    let first = match repo.load_with_extensions("legacy-hero", &[]) {
-        Ok(v) => v,
-        Err(err) => panic!("expected schema 2 load to succeed: {err}"),
+fn legacy_schema_1_json(id: &str) -> serde_json::Value {
+    serde_json::json!({
+        "schema": LEGACY_SAVE_SCHEMA,
+        "application_version": "0.1.0",
+        "rules_fingerprint": "fnv1a64:schema1",
+        "data_ref": "schema1-ref",
+        "pcc": null,
+        "character": {
+            "id": id,
+            "name": "Kaelen the Elder",
+            "race_id": "Elf",
+            "campaign": "35e",
+            "alignment": "CG",
+            "stats": { "STR": 10, "DEX": 16, "CON": 12, "INT": 16, "WIS": 12, "CHA": 10 },
+            "class_levels": [
+                {
+                    "class_id": "Wizard",
+                    "level": 3,
+                    "hit_points_gained": 10,
+                    "hit_points_by_level": [4, 3, 3],
+                    "experience_gained": 3000
+                }
+            ],
+            "skills": { "Spellcraft": 6.0 }
+        }
+    })
+}
+
+#[test]
+fn builder_rejects_legacy_schemas_while_external_migrator_upgrades_schemas_1_and_2() {
+    let guard = TempDirGuard::new("builder-purity-and-v1-v2-upcast");
+    let repo = CharacterRepository::new(guard.path());
+
+    let schema_2 = legacy_schema_2_json("legacy-hero");
+    write_json(&guard.path().join("legacy-hero.json"), &schema_2);
+
+    let schema_1 = legacy_schema_1_json("ancient-wizard");
+    write_json(&guard.path().join("ancient-wizard.json"), &schema_1);
+
+    // Pure `pcgen-builder` MUST reject schema 1 and schema 2 with LegacySchemaRequiresMigration!
+    assert!(matches!(
+        repo.load("legacy-hero"),
+        Err(BuilderError::LegacySchemaRequiresMigration { found: 2, expected }) if expected == SAVE_SCHEMA
+    ));
+    assert!(matches!(
+        repo.load_with_extensions("legacy-hero", &[]),
+        Err(BuilderError::LegacySchemaRequiresMigration { found: 2, expected }) if expected == SAVE_SCHEMA
+    ));
+    assert!(matches!(
+        repo.load("ancient-wizard"),
+        Err(BuilderError::LegacySchemaRequiresMigration { found: 1, expected }) if expected == SAVE_SCHEMA
+    ));
+    // Pure `repo.list()` skips unmigrated legacy saves, whereas `list_migrating` surfaces both.
+    let pure_list = match repo.list() {
+        Ok(list) => list,
+        Err(err) => panic!("pure list failed: {err}"),
     };
-    let second = match repo.load_with_extensions("legacy-hero", &[]) {
+    assert!(pure_list.is_empty());
+    let migrating_list = match list_migrating(&repo) {
+        Ok(list) => list,
+        Err(err) => panic!("list_migrating failed: {err}"),
+    };
+    assert_eq!(migrating_list.len(), 2);
+
+    // Externalized `pcgen-save-migrate` upgrades schema 2 deterministically & losslessly.
+    let first = match load_migrating_with_extensions(&repo, "legacy-hero", &[]) {
         Ok(v) => v,
-        Err(err) => panic!("expected repeated schema 2 load to succeed: {err}"),
+        Err(err) => panic!("expected schema 2 migrating load to succeed: {err}"),
+    };
+    let second = match load_migrating_with_extensions(&repo, "legacy-hero", &[]) {
+        Ok(v) => v,
+        Err(err) => panic!("expected repeated schema 2 migrating load to succeed: {err}"),
     };
     assert_eq!(first, second);
     assert_eq!(first.envelope.schema, SAVE_SCHEMA);
-    assert_eq!(first.migrated_from_schema, Some(LEGACY_SAVE_SCHEMA));
+    assert_eq!(first.migrated_from_schema, Some(2));
     assert!(first.diagnostics.is_empty());
     assert!(!first.is_quarantined());
     assert_eq!(
         first.audit_notices,
         vec![AuditNotice::UpcastedSchema {
-            from: LEGACY_SAVE_SCHEMA,
+            from: 2,
             to: SAVE_SCHEMA,
         }]
     );
@@ -140,37 +219,63 @@ fn upcasts_legacy_schema_2_save_deterministically_and_losslessly() {
         vec![("FEAT".to_string(), "Power Attack".to_string())]
     );
 
-    // Schema 1 and future schema (SAVE_SCHEMA + 1) are rejected cleanly.
-    let mut bad_old = legacy_json.clone();
-    bad_old["schema"] = serde_json::json!(1);
-    if let Err(err) = fs::write(
-        guard.path().join("too-old.json"),
-        match serde_json::to_vec(&bad_old) {
-            Ok(b) => b,
-            Err(err) => panic!("serialize bad_old failed: {err}"),
-        },
-    ) {
-        panic!("write too-old failed: {err}");
-    }
+    // Schema 1 `class_levels` upgrades losslessly to 3 canonical AdvancementFrames.
+    let upgraded_s1 = match load_migrating(&repo, "ancient-wizard") {
+        Ok(env) => env,
+        Err(err) => panic!("expected schema 1 migrating load to succeed: {err}"),
+    };
+    assert_eq!(upgraded_s1.schema, SAVE_SCHEMA);
+    assert_eq!(upgraded_s1.character.total_level(), 3);
+    assert_eq!(upgraded_s1.character.advancement.len(), 3);
+    assert_eq!(
+        upgraded_s1.character.advancement[0].lanes[0].hit_points_gained,
+        Some(4)
+    );
+    assert_eq!(
+        upgraded_s1.character.advancement[0].lanes[0].experience_gained,
+        3000
+    );
+    assert_eq!(
+        upgraded_s1.character.advancement[2].lanes[0].hit_points_gained,
+        Some(3)
+    );
+    assert_eq!(upgraded_s1.character.skills.get("Spellcraft"), Some(&6.0));
+
+    // Schema 0 and future schema (`SAVE_SCHEMA + 1`) are rejected by both builder and migrator.
+    let mut bad_zero = schema_2.clone();
+    bad_zero["schema"] = serde_json::json!(0);
+    write_json(&guard.path().join("bad-zero.json"), &bad_zero);
     assert!(matches!(
-        repo.load("too-old"),
-        Err(BuilderError::UnsupportedSchema { found: 1, max }) if max == SAVE_SCHEMA
+        repo.load("bad-zero"),
+        Err(BuilderError::UnsupportedSchema { found: 0, max }) if max == SAVE_SCHEMA
+    ));
+    assert!(matches!(
+        load_migrating(&repo, "bad-zero"),
+        Err(MigrateError::UnsupportedSchema { found: 0, min, max })
+            if min == LEGACY_SAVE_SCHEMA && max == SAVE_SCHEMA
     ));
 
-    let mut bad_new = legacy_json;
+    let mut bad_new = schema_2;
     bad_new["schema"] = serde_json::json!(SAVE_SCHEMA + 1);
-    if let Err(err) = fs::write(
-        guard.path().join("too-new.json"),
-        match serde_json::to_vec(&bad_new) {
-            Ok(b) => b,
-            Err(err) => panic!("serialize bad_new failed: {err}"),
-        },
-    ) {
-        panic!("write too-new failed: {err}");
-    }
+    write_json(&guard.path().join("too-new.json"), &bad_new);
     assert!(matches!(
         repo.load("too-new"),
-        Err(BuilderError::UnsupportedSchema { found, max }) if found == SAVE_SCHEMA + 1 && max == SAVE_SCHEMA
+        Err(BuilderError::UnsupportedSchema { found, max })
+            if found == SAVE_SCHEMA + 1 && max == SAVE_SCHEMA
+    ));
+    assert!(matches!(
+        load_migrating(&repo, "too-new"),
+        Err(MigrateError::UnsupportedSchema { found, min, max })
+            if found == SAVE_SCHEMA + 1 && min == LEGACY_SAVE_SCHEMA && max == SAVE_SCHEMA
+    ));
+
+    // Malformed legacy schema 1 `class_levels` fails closed.
+    let mut malformed_s1 = schema_1;
+    malformed_s1["character"]["class_levels"] = serde_json::json!("not_an_array");
+    let bad_s1_bytes = encode_json(&malformed_s1);
+    assert!(matches!(
+        migrate_save_bytes(&bad_s1_bytes),
+        Err(MigrateError::MalformedLegacyField { path, .. }) if path == "character.class_levels"
     ));
 }
 
@@ -206,7 +311,6 @@ fn pure_tabletop_save_records_empty_required_extensions_even_when_pf1_crpg_is_mo
     );
     assert!(saved.character.required_extensions.is_empty());
 
-    // Opening later with ZERO mounted extensions succeeds with zero diagnostics or suppression.
     let loaded = match repo.load_with_extensions("tabletop-wizard", &[]) {
         Ok(o) => o,
         Err(err) => panic!("tabletop load without extensions failed: {err}"),
@@ -258,7 +362,6 @@ fn missing_extension_quarantines_dependent_domains_losslessly_and_hash_drift_is_
     };
     assert_eq!(saved.required_extensions, vec![pack.manifest.to_pin()]);
 
-    // 1. Mounted with exact matching SHA-256: completely clean!
     let clean = match repo.load_with_extensions("baron-valerie", &mounted) {
         Ok(o) => o,
         Err(err) => panic!("load with mounted extension failed: {err}"),
@@ -268,7 +371,6 @@ fn missing_extension_quarantines_dependent_domains_losslessly_and_hash_drift_is_
     assert!(clean.audit_notices.is_empty());
     assert!(clean.suppressed_domains().is_empty());
 
-    // 2. Opened WITHOUT extensions/pf1_crpg: fail-closed quarantine, ZERO data stripped!
     let quarantined = match repo.load_with_extensions("baron-valerie", &[]) {
         Ok(o) => o,
         Err(err) => panic!("missing extension must load losslessly into quarantine: {err}"),
@@ -299,7 +401,6 @@ fn missing_extension_quarantines_dependent_domains_losslessly_and_hash_drift_is_
         Some(&DomainQuarantineStatus::Active)
     );
 
-    // Character ranks, choices, decisions, and active_lens_id remain 100% intact!
     assert_eq!(
         quarantined.envelope.character.active_lens_id,
         Some(LensId::new("ext:pf1_crpg:11skill"))
@@ -323,7 +424,6 @@ fn missing_extension_quarantines_dependent_domains_losslessly_and_hash_drift_is_
     );
     assert_eq!(quarantined.envelope.character.decisions.len(), 1);
 
-    // Applying quarantine to a CharacterSnapshot suppresses Skills & General while preserving Combat.
     let mut snapshot = CharacterSnapshot::default();
     quarantined.apply_quarantine_to_snapshot(&mut snapshot);
     assert!(matches!(
@@ -336,7 +436,6 @@ fn missing_extension_quarantines_dependent_domains_losslessly_and_hash_drift_is_
     ));
     assert!(snapshot.is_domain_available(SnapshotDomain::Combat));
 
-    // 3. Opened WITH pf1_crpg whose content_sha256 has drifted: non-fatal AuditNotice!
     let mut drifted_manifest = pack.manifest.clone();
     drifted_manifest.content_sha256 = "f".repeat(64);
     let drifted = match repo.load_with_extensions("baron-valerie", &[drifted_manifest]) {
@@ -365,8 +464,6 @@ fn unpinned_mounted_extension_emits_no_false_hash_drift_and_nested_subordinate_s
     };
     let mounted = vec![pack.manifest.clone()];
 
-    // Case A: Legacy / unpinned save referencing an extension symbol (no required_extensions pin)
-    // opened WHILE the extension IS mounted -> MUST NOT emit false-positive ExtensionHashChanged!
     let mut unpinned_draft = CharacterDraft {
         id: "unpinned-crpg".to_string(),
         name: "Unpinned".to_string(),
@@ -378,9 +475,9 @@ fn unpinned_mounted_extension_emits_no_false_hash_drift_and_nested_subordinate_s
         Ok(b) => b,
         Err(err) => panic!("serialize failed: {err}"),
     };
-    let loaded_mounted = match load_and_verify_bytes(&raw_bytes, &mounted) {
+    let loaded_mounted = match load_current_and_verify_bytes(&raw_bytes, &mounted) {
         Ok(o) => o,
-        Err(err) => panic!("load_and_verify_bytes failed: {err}"),
+        Err(err) => panic!("load_current_and_verify_bytes failed: {err}"),
     };
     assert!(!loaded_mounted.is_quarantined());
     assert!(
@@ -389,8 +486,6 @@ fn unpinned_mounted_extension_emits_no_false_hash_drift_and_nested_subordinate_s
         loaded_mounted.audit_notices
     );
 
-    // Case B: Extension symbol referenced only inside a nested subordinate's master_grants ->
-    // opening WITHOUT the extension MUST quarantine SnapshotDomain::Companions!
     let mut nested_familiar = pcgen_core::subordinates::SubordinateEntity::toad_familiar(
         "fam:nested_toad",
         "Nested Toad",
@@ -420,7 +515,7 @@ fn unpinned_mounted_extension_emits_no_false_hash_drift_and_nested_subordinate_s
         Ok(b) => b,
         Err(err) => panic!("serialize sub_env failed: {err}"),
     };
-    let sub_quarantined = match load_and_verify_bytes(&sub_bytes, &[]) {
+    let sub_quarantined = match load_current_and_verify_bytes(&sub_bytes, &[]) {
         Ok(o) => o,
         Err(err) => panic!("subordinate quarantine load failed: {err}"),
     };
@@ -607,16 +702,22 @@ fn assert_all_23_mirrors_hydrated(ledger: &pcgen_core::encounter_ledger::Encount
 
 #[test]
 fn upcasts_all_23_retired_class_play_mirrors_into_encounter_ledger_and_reserializes_cleanly() {
-    for schema in [LEGACY_SAVE_SCHEMA, SAVE_SCHEMA] {
+    for schema in [LEGACY_SAVE_SCHEMA, 2, SAVE_SCHEMA] {
         let payload = legacy_save_with_all_retired_mirrors(schema);
-        let raw_bytes = match serde_json::to_vec(&payload) {
-            Ok(b) => b,
-            Err(err) => panic!("failed serializing legacy mirror payload (schema {schema}): {err}"),
+        let raw_bytes = encode_json(&payload);
+        let (migrated_env, report) = match migrate_save_bytes(&raw_bytes) {
+            Ok(pair) => pair,
+            Err(err) => panic!("failed migrating legacy mirrors (schema {schema}): {err}"),
         };
-        let loaded = match load_and_verify_bytes(&raw_bytes, &[]) {
+        assert_eq!(report.from_schema, schema);
+        assert_eq!(report.to_schema, SAVE_SCHEMA);
+        assert_eq!(report.retired_fields_migrated.len(), 23);
+
+        let loaded = match migrate_and_verify_bytes(&raw_bytes, &[]) {
             Ok(o) => o,
             Err(err) => panic!("failed upcasting legacy mirrors (schema {schema}): {err}"),
         };
+        assert_eq!(loaded.envelope, migrated_env);
         assert_eq!(loaded.envelope.schema, SAVE_SCHEMA);
         assert_eq!(loaded.envelope.character.class_play.revision, 7);
         assert_eq!(
@@ -625,7 +726,6 @@ fn upcasts_all_23_retired_class_play_mirrors_into_encounter_ledger_and_reseriali
         );
         assert_all_23_mirrors_hydrated(&loaded.envelope.character.encounter_ledger);
 
-        // Re-serialization must emit clean SAVE_SCHEMA = 3 JSON with ZERO retired ClassPlay keys.
         let reencoded_val = match serde_json::to_value(&loaded.envelope) {
             Ok(v) => v,
             Err(err) => panic!("failed re-serializing upcasted envelope: {err}"),
@@ -660,14 +760,11 @@ fn upcasts_all_23_retired_class_play_mirrors_into_encounter_ledger_and_reseriali
             }
         }
 
-        // Second round-trip from clean JSON preserves every EncounterLedger value identically.
-        let reencoded_bytes = match serde_json::to_vec(&reencoded_val) {
-            Ok(b) => b,
-            Err(err) => panic!("failed encoding clean envelope bytes: {err}"),
-        };
-        let reloaded = match load_and_verify_bytes(&reencoded_bytes, &[]) {
+        // Pure `pcgen-builder` accepts the migrated schema-3 save with zero shims!
+        let reencoded_bytes = encode_json(&reencoded_val);
+        let reloaded = match load_current_and_verify_bytes(&reencoded_bytes, &[]) {
             Ok(o) => o,
-            Err(err) => panic!("failed second round-trip load: {err}"),
+            Err(err) => panic!("pure builder load of migrated save failed: {err}"),
         };
         assert_eq!(
             reloaded.envelope.character.encounter_ledger,
@@ -691,11 +788,8 @@ fn authoritative_encounter_ledger_takes_precedence_and_malformed_retired_mirror_
     };
     payload["character"]["encounter_ledger"] = existing_val;
 
-    let bytes = match serde_json::to_vec(&payload) {
-        Ok(b) => b,
-        Err(err) => panic!("serialize precedence payload failed: {err}"),
-    };
-    let loaded = match load_and_verify_bytes(&bytes, &[]) {
+    let bytes = encode_json(&payload);
+    let loaded = match migrate_and_verify_bytes(&bytes, &[]) {
         Ok(o) => o,
         Err(err) => panic!("load precedence payload failed: {err}"),
     };
@@ -703,19 +797,215 @@ fn authoritative_encounter_ledger_takes_precedence_and_malformed_retired_mirror_
     assert_eq!(ledger.air_domain_spent(), 5);
     assert_eq!(ledger.pending_smite_target(), Some("lich"));
     assert_eq!(ledger.druid_equipment_lockout_until(), Some(99_999));
-    // Non-conflicting retired fields still hydrate cleanly alongside existing entries.
     assert_eq!(ledger.cleric_domain_slot_spent(1), 1);
     assert!(ledger.is_warlock_supernatural_suppressed());
 
-    // Malformed retired mirror values fail closed with BuilderError::Json rather than silently dropping data.
     let mut malformed = legacy_save_with_all_retired_mirrors(SAVE_SCHEMA);
     malformed["character"]["class_play"]["air_spent"] = serde_json::json!("not_a_number");
-    let bad_bytes = match serde_json::to_vec(&malformed) {
-        Ok(b) => b,
-        Err(err) => panic!("serialize malformed payload failed: {err}"),
-    };
+    let bad_bytes = encode_json(&malformed);
     assert!(matches!(
-        load_and_verify_bytes(&bad_bytes, &[]),
-        Err(BuilderError::Json(_))
+        migrate_and_verify_bytes(&bad_bytes, &[]),
+        Err(MigrateError::MalformedLegacyField { path, .. }) if path == "class_play.air_spent"
     ));
+}
+
+#[test]
+fn ancestry_upcast_inherits_lich_template_idempotently_and_fails_closed_on_malformed_flag() {
+    let mut payload = legacy_schema_2_json("dread-necro");
+    let mut cp = pcgen_core::class_play::ClassPlay::default();
+    cp.divine.necromancy.lich = true;
+    payload["character"]["class_play"] = match serde_json::to_value(&cp) {
+        Ok(v) => v,
+        Err(err) => panic!("serialize ClassPlay with lich=true failed: {err}"),
+    };
+    let bytes = encode_json(&payload);
+    let (envelope, report) = match migrate_save_bytes(&bytes) {
+        Ok(pair) => pair,
+        Err(err) => panic!("lich ancestry upcast failed: {err}"),
+    };
+    assert!(envelope
+        .character
+        .templates
+        .iter()
+        .any(|t| t.eq_ignore_ascii_case("Lich")));
+    assert!(report
+        .retired_fields_migrated
+        .contains(&"class_play.necromancy.lich".to_string()));
+
+    // Second pass is strictly idempotent: no duplicate `"Lich"` entry.
+    let reencoded = match serde_json::to_vec(&envelope) {
+        Ok(b) => b,
+        Err(err) => panic!("re-encode failed: {err}"),
+    };
+    let (second_env, second_report) = match migrate_save_bytes(&reencoded) {
+        Ok(pair) => pair,
+        Err(err) => panic!("second pass failed: {err}"),
+    };
+    assert_eq!(
+        second_env
+            .character
+            .templates
+            .iter()
+            .filter(|t| t.eq_ignore_ascii_case("Lich"))
+            .count(),
+        1
+    );
+    assert!(!second_report.changed());
+
+    // Non-boolean `lich` value fails closed.
+    payload["character"]["class_play"]["necromancy"]["lich"] = serde_json::json!("yes_please");
+    let bad_bytes = encode_json(&payload);
+    assert!(matches!(
+        migrate_save_bytes(&bad_bytes),
+        Err(MigrateError::MalformedLegacyField { path, .. })
+            if path == "class_play.necromancy.lich"
+    ));
+}
+
+#[test]
+fn migrates_legacy_bundles_and_repository_directories_and_cli_binary() {
+    let guard = TempDirGuard::new("bundle-dir-and-cli");
+
+    // 1. Bundle migration (mixed schema 1 + schema 2 + schema 3 with retired mirrors).
+    let bundle_val = serde_json::json!({
+        "schema": 2,
+        "application_version": "0.1.0",
+        "characters": [
+            legacy_schema_1_json("bundle-s1"),
+            legacy_schema_2_json("bundle-s2"),
+            legacy_save_with_all_retired_mirrors(SAVE_SCHEMA),
+        ]
+    });
+    let bundle_bytes = encode_json(&bundle_val);
+    let (envelopes, reports) = match migrate_bundle_bytes(&bundle_bytes) {
+        Ok(pair) => pair,
+        Err(err) => panic!("migrate_bundle_bytes failed: {err}"),
+    };
+    assert_eq!(envelopes.len(), 3);
+    assert_eq!(reports.len(), 3);
+    assert!(envelopes.iter().all(|e| e.schema == SAVE_SCHEMA));
+    assert_eq!(envelopes[0].character.total_level(), 3);
+    assert_all_23_mirrors_hydrated(&envelopes[2].character.encounter_ledger);
+
+    let bundle_in = guard.path().join("legacy-bundle.json");
+    let bundle_out = guard.path().join("migrated-bundle.json");
+    write_json(&bundle_in, &bundle_val);
+    let file_outcome = match migrate_file(&bundle_in, Some(&bundle_out), false) {
+        Ok(o) => o,
+        Err(err) => panic!("migrate_file on bundle failed: {err}"),
+    };
+    assert_eq!(file_outcome.kind, SavePayloadKind::Bundle);
+    assert!(file_outcome.changed);
+    assert!(file_outcome.wrote);
+    let migrated_bundle_raw = match fs::read_to_string(&bundle_out) {
+        Ok(s) => s,
+        Err(err) => panic!("read migrated bundle failed: {err}"),
+    };
+    let migrated_bundle_json: serde_json::Value = match serde_json::from_str(&migrated_bundle_raw) {
+        Ok(v) => v,
+        Err(err) => panic!("parse migrated bundle failed: {err}"),
+    };
+    assert_eq!(
+        migrated_bundle_json["schema"],
+        serde_json::json!(SAVE_SCHEMA)
+    );
+
+    // 2. Repository directory migration (dry-run preserves legacy files; real run upgrades live + .history).
+    let repo_dir = guard.path().join("repo");
+    write_json(
+        &repo_dir.join("legacy-hero.json"),
+        &legacy_schema_2_json("legacy-hero"),
+    );
+    write_json(
+        &repo_dir.join(".history/legacy-hero/000001.json"),
+        &legacy_schema_1_json("legacy-hero"),
+    );
+    let clean_env = NativeSaveEnvelope::new(
+        CharacterDraft {
+            id: "already-clean".to_string(),
+            name: "Already Clean".to_string(),
+            race_id: "Human".to_string(),
+            ..CharacterDraft::default()
+        },
+        "fp-clean",
+        None,
+    );
+    let repo = CharacterRepository::new(&repo_dir);
+    if let Err(err) = repo.save(&clean_env) {
+        panic!("saving clean_env failed: {err}");
+    }
+
+    // Dry-run reports 2 legacy files needing migration + 1 unchanged, without touching disk.
+    let dry = match migrate_repository_dir(&repo_dir, true) {
+        Ok(s) => s,
+        Err(err) => panic!("dry-run directory migration failed: {err}"),
+    };
+    assert!(dry.dry_run);
+    assert_eq!(dry.scanned, 3);
+    assert_eq!(dry.migrated, 2);
+    assert_eq!(dry.unchanged, 1);
+    assert!(matches!(
+        repo.load("legacy-hero"),
+        Err(BuilderError::LegacySchemaRequiresMigration { found: 2, .. })
+    ));
+
+    // Real migration upgrades both live and `.history` saves in place so pure builder loads cleanly!
+    let live = match migrate_repository_dir(&repo_dir, false) {
+        Ok(s) => s,
+        Err(err) => panic!("in-place directory migration failed: {err}"),
+    };
+    assert!(!live.dry_run);
+    assert_eq!(live.migrated, 2);
+    assert_eq!(live.unchanged, 1);
+
+    let loaded_pure = match repo.load("legacy-hero") {
+        Ok(env) => env,
+        Err(err) => panic!("pure builder load after directory migration failed: {err}"),
+    };
+    assert_eq!(loaded_pure.schema, SAVE_SCHEMA);
+    let restored_history = match repo.peek_undo("legacy-hero") {
+        Ok(env) => env,
+        Err(err) => panic!("pure builder peek_undo after directory migration failed: {err}"),
+    };
+    assert_eq!(restored_history.schema, SAVE_SCHEMA);
+    assert_eq!(restored_history.character.total_level(), 3);
+
+    // 3. Standalone binary `pcgen-save-migrate --in ... --out ... --json`.
+    let bin_in = guard.path().join("cli-legacy.json");
+    let bin_out = guard.path().join("cli-migrated.json");
+    write_json(&bin_in, &legacy_save_with_all_retired_mirrors(2));
+    let output = match Command::new(env!("CARGO_BIN_EXE_pcgen-save-migrate"))
+        .args([
+            "--in",
+            bin_in.to_string_lossy().as_ref(),
+            "--out",
+            bin_out.to_string_lossy().as_ref(),
+            "--json",
+        ])
+        .output()
+    {
+        Ok(o) => o,
+        Err(err) => panic!("failed spawning pcgen-save-migrate binary: {err}"),
+    };
+    assert!(
+        output.status.success(),
+        "pcgen-save-migrate failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let cli_report: serde_json::Value = match serde_json::from_slice(&output.stdout) {
+        Ok(v) => v,
+        Err(err) => panic!("failed parsing CLI JSON report: {err}"),
+    };
+    assert_eq!(cli_report["target"], "file");
+    assert_eq!(cli_report["wrote"], serde_json::json!(true));
+    let out_bytes = match fs::read(&bin_out) {
+        Ok(b) => b,
+        Err(err) => panic!("reading migrated CLI output failed: {err}"),
+    };
+    let pure_check = match load_current_and_verify_bytes(&out_bytes, &[]) {
+        Ok(o) => o,
+        Err(err) => panic!("pure builder verification of CLI output failed: {err}"),
+    };
+    assert_eq!(pure_check.envelope.schema, SAVE_SCHEMA);
+    assert_all_23_mirrors_hydrated(&pure_check.envelope.character.encounter_ledger);
 }

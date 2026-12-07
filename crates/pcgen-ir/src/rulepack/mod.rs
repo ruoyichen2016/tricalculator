@@ -455,8 +455,11 @@ fn spell_is_psionic(typed: &TypedDefinitions, entity: &CompiledEntity) -> bool {
 /// typed field while still invalidating a fingerprint when definitions change.
 fn typed_digest(typed: &TypedDefinitions) -> String {
     let mut parts = Vec::new();
-    for key in typed.races.keys() {
-        parts.push(format!("race:{key}"));
+    for (key, race) in &typed.races {
+        parts.push(format!(
+            "race:{key}:{}",
+            pcgen_core::fingerprint::race_ancestry_fingerprint(race)
+        ));
     }
     for key in typed.classes.keys() {
         parts.push(format!("class:{key}"));
@@ -482,8 +485,13 @@ fn typed_digest(typed: &TypedDefinitions) -> String {
     for key in typed.kits.keys() {
         parts.push(format!("kit:{key}"));
     }
-    for key in typed.templates.keys() {
-        parts.push(format!("template:{key}"));
+    for (key, template) in &typed.templates {
+        parts.push(format!(
+            "template:{key}:{}",
+            pcgen_core::fingerprint::template_transform_fingerprint(
+                &template.effective_transform()
+            )
+        ));
     }
     for key in typed.abilities.keys() {
         parts.push(format!("ability:{key}"));

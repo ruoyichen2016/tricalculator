@@ -130,8 +130,15 @@ impl Engine {
         state.combat.tactics.brimstone_burns.remove(casting);
         state.combat.tactics.suppressed_brimstone.remove(casting);
         state.combat.tactics.vitriolic_acid.remove(casting);
-        crate::primitives::sla::finish_checked(
+        let mut next_ledger = d.encounter_ledger.clone();
+        super::ledger::clear_dismissed_blast_from_ledger(
+            &mut next_ledger,
+            casting,
+            state.scene.encounter.seconds,
+        )?;
+        crate::primitives::sla::finish_ledger_checked(
             state,
+            next_ledger,
             true,
             vec![format!(
                 "Invocation source {casting} dismissed with a standard action and gesture; its ongoing native conditions, burning and Vitriolic acid end without reversing damage or affecting other sources. Prior forced displacement, prone status and energy-drain consequences are not undone by this operation"
@@ -162,7 +169,17 @@ impl Engine {
                 "No due active Brimstone burn for this target",
             ));
         }
-        if d.class_play
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(&mut next_ledger, now)?;
+        let self_actor = pcgen_core::mechanisms::ActorId::new("self");
+        let target_actor = pcgen_core::mechanisms::ActorId::new(target);
+        if super::ledger::is_warlock_lockout_active(
+            &next_ledger,
+            &self_actor,
+            super::ledger::BRIMSTONE_LOCKOUT_KIND,
+            Some(&target_actor),
+        ) || d
+            .class_play
             .combat
             .tactics
             .brimstone_last_damage
@@ -252,7 +269,8 @@ impl Engine {
                 &mut facts,
             )?;
         }
-        crate::primitives::sla::finish_checked(state, true, facts)
+        super::sync_warlock_blast_to_ledger(&state, &mut next_ledger)?;
+        crate::primitives::sla::finish_ledger_checked(state, next_ledger, true, facts)
     }
 
     pub fn record_brimstone_suppression(

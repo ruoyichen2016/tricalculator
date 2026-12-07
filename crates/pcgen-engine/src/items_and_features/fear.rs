@@ -170,8 +170,18 @@ impl Engine {
             && d.level_in_class("Dragon Shaman") >= 4
             && crate::dragon_aura::compatible_totem(self.pack(), d)
             && origin.creature_type.eq_ignore_ascii_case("dragon");
-        let previous_save = d
-            .encounter_ledger
+        let mut ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let origin_actor = pcgen_core::mechanisms::ActorId::new(r.origin.as_str());
+        let target_actor = pcgen_core::mechanisms::ActorId::new(r.target.as_str());
+        let previous_save = crate::item_casting::ledger::is_frightful_presence_locked_out(
+            &ledger,
+            &origin_actor,
+            &target_actor,
+        ) || ledger
             .frightful_presence_immunity_until(&r.origin, &r.target)
             .is_some_and(|until| until > d.class_play.scene.encounter.seconds);
         let dragon_recipient = origin.creature_type.eq_ignore_ascii_case("dragon")
@@ -202,7 +212,6 @@ impl Engine {
             )?)
         };
         let mut state = d.class_play.clone();
-        let mut ledger = d.encounter_ledger.clone();
         state
             .scene
             .frightful_presence_events
@@ -261,7 +270,8 @@ impl Engine {
             facts.push(format!("Effective cumulative fear severity {} (1 shaken, 2 frightened, 3 panicked). Same-source repetition does not escalate; the worst combined stage persists while any participating effect remains.",effective_severity(&state,&r.target)));
             facts.push(format!("{} for {} rounds; leaving the initial radius does not invent an early duration end.",r.failed_condition,r.duration_rounds));
         }
-        crate::primitives::sla::finish_checked_with_ledger(
+        crate::item_casting::ledger::sync_fear_effects_to_ledger(&state, &mut ledger)?;
+        crate::primitives::sla::finish_ledger_checked(
             state,
             ledger,
             immune || saved == Some(true),

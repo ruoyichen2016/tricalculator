@@ -136,11 +136,12 @@ impl Engine {
         }
     }
 
-    pub(super) fn skills(
+    pub(super) fn skills_with_concentration_override(
         &self,
         draft: &CharacterDraft,
         stat_mods: &BTreeMap<String, i32>,
         armor_check_penalty: i32,
+        concentration_ability_override: Option<&str>,
         diagnostics: &mut Vec<String>,
     ) -> BTreeMap<String, i32> {
         let mut skills = BTreeMap::new();
@@ -167,10 +168,10 @@ impl Engine {
                         diagnostics.push(format!("Skill key ability unavailable: {name}"));
                         0
                     });
-                let mod_val = if draft.class_play.divine.necromancy.lich
-                    && name.eq_ignore_ascii_case("Concentration")
-                {
-                    stat_mods.get("CHA").copied().unwrap_or(0)
+                let mod_val = if name.eq_ignore_ascii_case("Concentration") {
+                    concentration_ability_override
+                        .and_then(|stat| stat_mods.get(&stat.to_ascii_uppercase()).copied())
+                        .unwrap_or(mod_val)
                 } else {
                     mod_val
                 };

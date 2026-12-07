@@ -3,6 +3,7 @@ format = "gladius.module"
 [[races]]
 id = "Blink Dog"
 name = "Blink Dog"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -26,6 +27,9 @@ page = 28
 [[races]]
 id = "Celestial Charger"
 name = "Celestial Charger"
+species_family = "Unicorn"
+branch_axis = "prebaked_template"
+counts_as = ["Unicorn"]
 size = "L"
 speed_feet = 60
 creature_type = "Magical Beast"
@@ -60,6 +64,7 @@ page = 249
 [[races]]
 id = "Chimera"
 name = "Chimera"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Magical Beast"
@@ -83,6 +88,7 @@ page = 34
 [[races]]
 id = "Displacer Beast"
 name = "Displacer Beast"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -105,6 +111,7 @@ page = 66
 [[races]]
 id = "Dragonne"
 name = "Dragonne"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -129,6 +136,7 @@ page = 89
 [[races]]
 id = "Giant Eagle"
 name = "Giant Eagle"
+branch_axis = "base"
 size = "L"
 speed_feet = 10
 creature_type = "Magical Beast"
@@ -150,6 +158,7 @@ page = 93
 [[races]]
 id = "Giant Owl"
 name = "Giant Owl"
+branch_axis = "base"
 size = "L"
 speed_feet = 10
 creature_type = "Magical Beast"
@@ -172,6 +181,7 @@ page = 205
 [[races]]
 id = "Griffon"
 name = "Griffon"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Magical Beast"
@@ -196,6 +206,7 @@ page = 139
 [[races]]
 id = "Hell Hound"
 name = "Hell Hound"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Outsider"
@@ -223,6 +234,7 @@ page = 151
 [[races]]
 id = "Howler"
 name = "Howler"
+branch_axis = "base"
 size = "L"
 speed_feet = 60
 creature_type = "Outsider"
@@ -245,6 +257,7 @@ page = 154
 [[races]]
 id = "Krenshar"
 name = "Krenshar"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -269,6 +282,7 @@ page = 163
 [[races]]
 id = "Lammasu"
 name = "Lammasu"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Magical Beast"
@@ -294,6 +308,7 @@ page = 165
 [[races]]
 id = "Manticore"
 name = "Manticore"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Magical Beast"
@@ -317,6 +332,9 @@ page = 179
 [[races]]
 id = "Mephit (Air)"
 name = "Air Mephit"
+species_family = "Mephit"
+branch_axis = "subrace"
+counts_as = ["Mephit"]
 size = "S"
 speed_feet = 30
 creature_type = "Outsider"
@@ -342,6 +360,9 @@ page = 181
 [[races]]
 id = "Mephit (Dust)"
 name = "Dust Mephit"
+species_family = "Mephit"
+branch_axis = "subrace"
+counts_as = ["Mephit"]
 size = "S"
 speed_feet = 30
 creature_type = "Outsider"
@@ -367,6 +388,9 @@ page = 181
 [[races]]
 id = "Mephit (Earth)"
 name = "Earth Mephit"
+species_family = "Mephit"
+branch_axis = "subrace"
+counts_as = ["Mephit"]
 size = "S"
 speed_feet = 30
 creature_type = "Outsider"
@@ -393,6 +417,9 @@ page = 182
 [[races]]
 id = "Mephit (Fire)"
 name = "Fire Mephit"
+species_family = "Mephit"
+branch_axis = "subrace"
+counts_as = ["Mephit"]
 size = "S"
 speed_feet = 30
 creature_type = "Outsider"
@@ -420,6 +447,9 @@ page = 182
 [[races]]
 id = "Mephit (Ice)"
 name = "Ice Mephit"
+species_family = "Mephit"
+branch_axis = "subrace"
+counts_as = ["Mephit"]
 size = "S"
 speed_feet = 30
 creature_type = "Outsider"
@@ -447,6 +477,9 @@ page = 182
 [[races]]
 id = "Mephit (Magma)"
 name = "Magma Mephit"
+species_family = "Mephit"
+branch_axis = "subrace"
+counts_as = ["Mephit"]
 size = "S"
 speed_feet = 30
 creature_type = "Outsider"
@@ -474,6 +507,9 @@ page = 183
 [[races]]
 id = "Mephit (Ooze)"
 name = "Ooze Mephit"
+species_family = "Mephit"
+branch_axis = "subrace"
+counts_as = ["Mephit"]
 size = "S"
 speed_feet = 30
 creature_type = "Outsider"
@@ -500,6 +536,9 @@ page = 183
 [[races]]
 id = "Mephit (Salt)"
 name = "Salt Mephit"
+species_family = "Mephit"
+branch_axis = "subrace"
+counts_as = ["Mephit"]
 size = "S"
 speed_feet = 30
 creature_type = "Outsider"
@@ -525,6 +564,9 @@ page = 184
 [[races]]
 id = "Mephit (Steam)"
 name = "Steam Mephit"
+species_family = "Mephit"
+branch_axis = "subrace"
+counts_as = ["Mephit"]
 size = "S"
 speed_feet = 30
 creature_type = "Outsider"
@@ -552,6 +594,9 @@ page = 184
 [[races]]
 id = "Mephit (Water)"
 name = "Water Mephit"
+species_family = "Mephit"
+branch_axis = "subrace"
+counts_as = ["Mephit"]
 size = "S"
 speed_feet = 30
 creature_type = "Outsider"
@@ -578,6 +623,7 @@ page = 185
 [[races]]
 id = "Nightmare"
 name = "Nightmare"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -602,6 +648,7 @@ page = 194
 [[races]]
 id = "Pegasus"
 name = "Pegasus"
+branch_axis = "base"
 size = "L"
 speed_feet = 60
 creature_type = "Magical Beast"
@@ -625,6 +672,7 @@ page = 206
 [[races]]
 id = "Pseudodragon"
 name = "Pseudodragon"
+branch_axis = "base"
 size = "T"
 speed_feet = 15
 creature_type = "Dragon"
@@ -653,6 +701,7 @@ page = 210
 [[races]]
 id = "Shadow Mastiff"
 name = "Shadow Mastiff"
+branch_axis = "base"
 size = "M"
 speed_feet = 50
 creature_type = "Outsider"
@@ -677,6 +726,9 @@ page = 222
 [[races]]
 id = "Sphinx (Androsphinx)"
 name = "Androsphinx"
+species_family = "Sphinx"
+branch_axis = "subrace"
+counts_as = ["Sphinx"]
 size = "L"
 speed_feet = 50
 creature_type = "Magical Beast"
@@ -701,6 +753,9 @@ page = 232
 [[races]]
 id = "Sphinx (Criosphinx)"
 name = "Criosphinx"
+species_family = "Sphinx"
+branch_axis = "subrace"
+counts_as = ["Sphinx"]
 size = "L"
 speed_feet = 30
 creature_type = "Magical Beast"
@@ -722,6 +777,9 @@ page = 233
 [[races]]
 id = "Sphinx (Gynosphinx)"
 name = "Gynosphinx"
+species_family = "Sphinx"
+branch_axis = "subrace"
+counts_as = ["Sphinx"]
 size = "L"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -744,6 +802,7 @@ page = 233
 [[races]]
 id = "Unicorn"
 name = "Unicorn"
+branch_axis = "base"
 size = "L"
 speed_feet = 60
 creature_type = "Magical Beast"
@@ -771,6 +830,7 @@ page = 249
 [[races]]
 id = "Winter Wolf"
 name = "Winter Wolf"
+branch_axis = "base"
 size = "L"
 speed_feet = 50
 creature_type = "Magical Beast"
@@ -800,6 +860,7 @@ page = 256
 [[races]]
 id = "Worg"
 name = "Worg"
+branch_axis = "base"
 size = "M"
 speed_feet = 50
 creature_type = "Magical Beast"
@@ -825,6 +886,7 @@ page = 256
 [[races]]
 id = "Yeth Hound"
 name = "Yeth Hound"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Outsider"

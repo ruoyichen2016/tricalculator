@@ -17,6 +17,9 @@ format = "gladius.module"
 [[races]]
 id = "Aquatic Dwarf"
 name = "Aquatic Dwarf"
+species_family = "Dwarf"
+branch_axis = "environmental"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -38,6 +41,9 @@ effects = [
 [[races]]
 id = "Aquatic Gnome"
 name = "Aquatic Gnome"
+species_family = "Gnome"
+branch_axis = "environmental"
+counts_as = ["Gnome"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -61,6 +67,9 @@ effects = [
 [[races]]
 id = "Aquatic Goblin"
 name = "Aquatic Goblin"
+species_family = "Goblin"
+branch_axis = "environmental"
+counts_as = ["Goblin", "Goblinoid"]
 size = "S"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -85,6 +94,9 @@ effects = [
 [[races]]
 id = "Aquatic Half-Elf"
 name = "Aquatic Half-Elf"
+species_family = "Half-Elf"
+branch_axis = "environmental"
+counts_as = ["Half-Elf", "Elf", "Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -109,6 +121,9 @@ effects = [
 [[races]]
 id = "Aquatic Half-Orc"
 name = "Aquatic Half-Orc"
+species_family = "Half-Orc"
+branch_axis = "environmental"
+counts_as = ["Half-Orc", "Human", "Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -130,6 +145,9 @@ effects = [
 [[races]]
 id = "Aquatic Halfling"
 name = "Aquatic Halfling"
+species_family = "Halfling"
+branch_axis = "environmental"
+counts_as = ["Halfling"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -154,6 +172,9 @@ effects = [
 [[races]]
 id = "Aquatic Human"
 name = "Aquatic Human"
+species_family = "Human"
+branch_axis = "environmental"
+counts_as = ["Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -176,6 +197,9 @@ effects = [
 [[races]]
 id = "Aquatic Kobold"
 name = "Aquatic Kobold"
+species_family = "Kobold"
+branch_axis = "environmental"
+counts_as = ["Kobold"]
 size = "S"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -198,6 +222,9 @@ effects = [
 [[races]]
 id = "Aquatic Orc"
 name = "Aquatic Orc"
+species_family = "Orc"
+branch_axis = "environmental"
+counts_as = ["Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -222,6 +249,9 @@ effects = [
 [[races]]
 id = "Arctic Dwarf"
 name = "Arctic Dwarf"
+species_family = "Dwarf"
+branch_axis = "environmental"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -242,6 +272,9 @@ effects = [
 [[races]]
 id = "Arctic Elf"
 name = "Arctic Elf"
+species_family = "Elf"
+branch_axis = "environmental"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -264,6 +297,9 @@ effects = [
 [[races]]
 id = "Arctic Gnome"
 name = "Arctic Gnome"
+species_family = "Gnome"
+branch_axis = "environmental"
+counts_as = ["Gnome"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -287,6 +323,9 @@ effects = [
 [[races]]
 id = "Arctic Goblin"
 name = "Arctic Goblin"
+species_family = "Goblin"
+branch_axis = "environmental"
+counts_as = ["Goblin", "Goblinoid"]
 size = "S"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -310,6 +349,9 @@ effects = [
 [[races]]
 id = "Arctic Half-Elf"
 name = "Arctic Half-Elf"
+species_family = "Half-Elf"
+branch_axis = "environmental"
+counts_as = ["Half-Elf", "Elf", "Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -333,6 +375,9 @@ effects = [
 [[races]]
 id = "Arctic Half-Orc"
 name = "Arctic Half-Orc"
+species_family = "Half-Orc"
+branch_axis = "environmental"
+counts_as = ["Half-Orc", "Human", "Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -352,6 +397,9 @@ effects = [
 [[races]]
 id = "Arctic Halfling"
 name = "Arctic Halfling"
+species_family = "Halfling"
+branch_axis = "environmental"
+counts_as = ["Halfling"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -376,6 +424,9 @@ effects = [
 [[races]]
 id = "Arctic Kobold"
 name = "Arctic Kobold"
+species_family = "Kobold"
+branch_axis = "environmental"
+counts_as = ["Kobold"]
 size = "S"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -398,6 +449,9 @@ effects = [
 [[races]]
 id = "Arctic Orc"
 name = "Arctic Orc"
+species_family = "Orc"
+branch_axis = "environmental"
+counts_as = ["Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -422,6 +476,9 @@ effects = [
 [[races]]
 id = "Desert Dwarf"
 name = "Desert Dwarf"
+species_family = "Dwarf"
+branch_axis = "environmental"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -443,6 +500,9 @@ effects = [
 [[races]]
 id = "Desert Elf"
 name = "Desert Elf"
+species_family = "Elf"
+branch_axis = "environmental"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -467,6 +527,9 @@ effects = [
 [[races]]
 id = "Desert Gnome"
 name = "Desert Gnome"
+species_family = "Gnome"
+branch_axis = "environmental"
+counts_as = ["Gnome"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -491,6 +554,9 @@ effects = [
 [[races]]
 id = "Desert Goblin"
 name = "Desert Goblin"
+species_family = "Goblin"
+branch_axis = "environmental"
+counts_as = ["Goblin", "Goblinoid"]
 size = "S"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -514,6 +580,9 @@ effects = [
 [[races]]
 id = "Desert Half-Elf"
 name = "Desert Half-Elf"
+species_family = "Half-Elf"
+branch_axis = "environmental"
+counts_as = ["Half-Elf", "Elf", "Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -537,6 +606,9 @@ effects = [
 [[races]]
 id = "Desert Half-Orc"
 name = "Desert Half-Orc"
+species_family = "Half-Orc"
+branch_axis = "environmental"
+counts_as = ["Half-Orc", "Human", "Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -557,6 +629,9 @@ effects = [
 [[races]]
 id = "Desert Halfling"
 name = "Desert Halfling"
+species_family = "Halfling"
+branch_axis = "environmental"
+counts_as = ["Halfling"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -580,6 +655,9 @@ effects = [
 [[races]]
 id = "Desert Kobold"
 name = "Desert Kobold"
+species_family = "Kobold"
+branch_axis = "environmental"
+counts_as = ["Kobold"]
 size = "S"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -603,6 +681,9 @@ effects = [
 [[races]]
 id = "Desert Orc"
 name = "Desert Orc"
+species_family = "Orc"
+branch_axis = "environmental"
+counts_as = ["Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -627,6 +708,9 @@ effects = [
 [[races]]
 id = "Jungle Dwarf"
 name = "Jungle Dwarf"
+species_family = "Dwarf"
+branch_axis = "environmental"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -649,6 +733,9 @@ effects = [
 [[races]]
 id = "Jungle Elf"
 name = "Jungle Elf"
+species_family = "Elf"
+branch_axis = "environmental"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -672,6 +759,9 @@ effects = [
 [[races]]
 id = "Jungle Gnome"
 name = "Jungle Gnome"
+species_family = "Gnome"
+branch_axis = "environmental"
+counts_as = ["Gnome"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -695,6 +785,9 @@ effects = [
 [[races]]
 id = "Jungle Goblin"
 name = "Jungle Goblin"
+species_family = "Goblin"
+branch_axis = "environmental"
+counts_as = ["Goblin", "Goblinoid"]
 size = "S"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -717,6 +810,9 @@ effects = [
 [[races]]
 id = "Jungle Half-Elf"
 name = "Jungle Half-Elf"
+species_family = "Half-Elf"
+branch_axis = "environmental"
+counts_as = ["Half-Elf", "Elf", "Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -739,6 +835,9 @@ effects = [
 [[races]]
 id = "Jungle Half-Orc"
 name = "Jungle Half-Orc"
+species_family = "Half-Orc"
+branch_axis = "environmental"
+counts_as = ["Half-Orc", "Human", "Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -759,6 +858,9 @@ effects = [
 [[races]]
 id = "Jungle Halfling"
 name = "Jungle Halfling"
+species_family = "Halfling"
+branch_axis = "environmental"
+counts_as = ["Halfling"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -783,6 +885,9 @@ effects = [
 [[races]]
 id = "Jungle Kobold"
 name = "Jungle Kobold"
+species_family = "Kobold"
+branch_axis = "environmental"
+counts_as = ["Kobold"]
 size = "S"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -805,6 +910,9 @@ effects = [
 [[races]]
 id = "Jungle Orc"
 name = "Jungle Orc"
+species_family = "Orc"
+branch_axis = "environmental"
+counts_as = ["Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -829,6 +937,9 @@ effects = [
 [[races]]
 id = "Air Gnome"
 name = "Air Gnome"
+species_family = "Gnome"
+branch_axis = "elemental"
+counts_as = ["Gnome"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -852,6 +963,9 @@ effects = [
 [[races]]
 id = "Air Goblin"
 name = "Air Goblin"
+species_family = "Goblin"
+branch_axis = "elemental"
+counts_as = ["Goblin", "Goblinoid"]
 size = "S"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -873,6 +987,9 @@ effects = [
 [[races]]
 id = "Earth Dwarf"
 name = "Earth Dwarf"
+species_family = "Dwarf"
+branch_axis = "elemental"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -892,6 +1009,9 @@ effects = [
 [[races]]
 id = "Earth Kobold"
 name = "Earth Kobold"
+species_family = "Kobold"
+branch_axis = "elemental"
+counts_as = ["Kobold"]
 size = "S"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -913,6 +1033,9 @@ effects = [
 [[races]]
 id = "Fire Elf"
 name = "Fire Elf"
+species_family = "Elf"
+branch_axis = "elemental"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -936,6 +1059,9 @@ effects = [
 [[races]]
 id = "Fire Half-Elf"
 name = "Fire Half-Elf"
+species_family = "Half-Elf"
+branch_axis = "elemental"
+counts_as = ["Half-Elf", "Elf", "Human"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -958,6 +1084,9 @@ effects = [
 [[races]]
 id = "Fire Hobgoblin"
 name = "Fire Hobgoblin"
+species_family = "Hobgoblin"
+branch_axis = "elemental"
+counts_as = ["Hobgoblin", "Goblinoid"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -977,6 +1106,9 @@ effects = [
 [[races]]
 id = "Water Half-Orc"
 name = "Water Half-Orc"
+species_family = "Half-Orc"
+branch_axis = "elemental"
+counts_as = ["Half-Orc", "Human", "Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -996,6 +1128,9 @@ effects = [
 [[races]]
 id = "Water Halfling"
 name = "Water Halfling"
+species_family = "Halfling"
+branch_axis = "elemental"
+counts_as = ["Halfling"]
 size = "S"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -1019,6 +1154,9 @@ effects = [
 [[races]]
 id = "Water Orc"
 name = "Water Orc"
+species_family = "Orc"
+branch_axis = "elemental"
+counts_as = ["Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"

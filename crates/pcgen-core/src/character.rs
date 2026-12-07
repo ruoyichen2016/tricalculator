@@ -180,6 +180,12 @@ pub struct CharacterDraft {
     /// Applied creature templates (PCGen `TEMPLATE:` / `.pcg`).
     #[serde(default)]
     pub templates: Vec<String>,
+    /// Chronologically ordered acquired templates with explicit acquisition character level.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub acquired_templates: Vec<crate::creature_body::AcquiredTemplateStep>,
+    /// Selected Alternate Racial Trait (ART) patch IDs applied to the race's `traits.*` `SlotTree`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub racial_trait_patches: Vec<String>,
     /// Explicitly activated temporary states (PCGen `TEMPBONUS` sources).
     #[serde(default)]
     pub active_states: Vec<String>,
@@ -345,6 +351,8 @@ impl Default for CharacterDraft {
             equip_slots: BTreeMap::new(),
             abilities: Vec::new(),
             templates: Vec::new(),
+            acquired_templates: Vec::new(),
+            racial_trait_patches: Vec::new(),
             active_states: Vec::new(),
             choices: BTreeMap::new(),
             skill_mastery: BTreeMap::new(),
@@ -457,6 +465,12 @@ impl CharacterDraft {
         }
         for sub in &self.subordinates {
             collect_subordinate_external_symbols(sub, &mut push_if_ext);
+        }
+        for step in &self.acquired_templates {
+            push_if_ext(step.template_id.as_str());
+        }
+        for patch_id in &self.racial_trait_patches {
+            push_if_ext(patch_id.as_str());
         }
         symbols
     }

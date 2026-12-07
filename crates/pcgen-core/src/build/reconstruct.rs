@@ -55,6 +55,8 @@ fn prepare_draft_for_replay(
     d.build_history = None;
     d.preparations.clear();
     d.advancement.retain(|f| f.character_level <= level);
+    d.acquired_templates
+        .retain(|step| step.acquired_at_level <= level);
     if history
         .events
         .iter()

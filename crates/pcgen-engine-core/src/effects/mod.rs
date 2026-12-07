@@ -4,6 +4,7 @@
 //! `DefineVariable` and `ModifyFormula`, applies modifiers to a runtime
 //! variable table, and records `CHOOSE` resolution.
 
+mod body;
 mod bonuses;
 mod choices;
 mod execution;
@@ -23,6 +24,7 @@ pub use index::ability_matches_draft;
 pub use skills::class_skill_names;
 pub use state::{AbilityTraits, ClassTraits, EffectState, TypedBonus};
 
+pub(crate) use body::{draft_all_template_names, resolve_draft_creature_body};
 pub(crate) use choices::bind_choices;
 pub use execution::apply_effects_with_index;
 pub use index::PackEffectIndex;

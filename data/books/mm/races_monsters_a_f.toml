@@ -3,6 +3,7 @@ format = "gladius.module"
 [[races]]
 id = "Aboleth"
 name = "Aboleth"
+branch_axis = "base"
 size = "H"
 speed_feet = 10
 creature_type = "Aberration"
@@ -27,6 +28,7 @@ page = 8
 [[races]]
 id = "Achaierai"
 name = "Achaierai"
+branch_axis = "base"
 size = "L"
 speed_feet = 50
 creature_type = "Outsider"
@@ -48,6 +50,7 @@ page = 9
 [[races]]
 id = "Allip"
 name = "Allip"
+branch_axis = "base"
 size = "M"
 speed_feet = 0
 creature_type = "Undead"
@@ -71,6 +74,9 @@ page = 10
 [[races]]
 id = "Angel (Planetar)"
 name = "Angel, Planetar"
+species_family = "Angel"
+branch_axis = "subrace"
+counts_as = ["Angel"]
 size = "L"
 speed_feet = 30
 creature_type = "Outsider"
@@ -103,6 +109,9 @@ page = 11
 [[races]]
 id = "Angel (Solar)"
 name = "Angel, Solar"
+species_family = "Angel"
+branch_axis = "subrace"
+counts_as = ["Angel"]
 size = "L"
 speed_feet = 50
 creature_type = "Outsider"
@@ -135,6 +144,9 @@ page = 12
 [[races]]
 id = "Animated Object (Tiny)"
 name = "Animated Object, Tiny"
+species_family = "Animated Object"
+branch_axis = "monster_age_tier"
+counts_as = ["Animated Object"]
 size = "T"
 speed_feet = 40
 creature_type = "Construct"
@@ -154,6 +166,9 @@ page = 13
 [[races]]
 id = "Animated Object (Small)"
 name = "Animated Object, Small"
+species_family = "Animated Object"
+branch_axis = "monster_age_tier"
+counts_as = ["Animated Object"]
 size = "S"
 speed_feet = 30
 creature_type = "Construct"
@@ -174,6 +189,9 @@ page = 13
 [[races]]
 id = "Animated Object (Medium)"
 name = "Animated Object, Medium"
+species_family = "Animated Object"
+branch_axis = "monster_age_tier"
+counts_as = ["Animated Object"]
 size = "M"
 speed_feet = 30
 creature_type = "Construct"
@@ -194,6 +212,9 @@ page = 13
 [[races]]
 id = "Animated Object (Large)"
 name = "Animated Object, Large"
+species_family = "Animated Object"
+branch_axis = "monster_age_tier"
+counts_as = ["Animated Object"]
 size = "L"
 speed_feet = 20
 creature_type = "Construct"
@@ -215,6 +236,9 @@ page = 14
 [[races]]
 id = "Animated Object (Huge)"
 name = "Animated Object, Huge"
+species_family = "Animated Object"
+branch_axis = "monster_age_tier"
+counts_as = ["Animated Object"]
 size = "H"
 speed_feet = 20
 creature_type = "Construct"
@@ -236,6 +260,9 @@ page = 14
 [[races]]
 id = "Animated Object (Gargantuan)"
 name = "Animated Object, Gargantuan"
+species_family = "Animated Object"
+branch_axis = "monster_age_tier"
+counts_as = ["Animated Object"]
 size = "G"
 speed_feet = 10
 creature_type = "Construct"
@@ -257,6 +284,9 @@ page = 14
 [[races]]
 id = "Animated Object (Colossal)"
 name = "Animated Object, Colossal"
+species_family = "Animated Object"
+branch_axis = "monster_age_tier"
+counts_as = ["Animated Object"]
 size = "C"
 speed_feet = 10
 creature_type = "Construct"
@@ -278,6 +308,7 @@ page = 14
 [[races]]
 id = "Ankheg"
 name = "Ankheg"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Magical Beast"
@@ -299,6 +330,9 @@ page = 14
 [[races]]
 id = "Archon (Lantern)"
 name = "Lantern Archon"
+species_family = "Archon"
+branch_axis = "subrace"
+counts_as = ["Archon"]
 size = "S"
 speed_feet = 0
 creature_type = "Outsider"
@@ -327,6 +361,9 @@ page = 16
 [[races]]
 id = "Arrowhawk (Juvenile)"
 name = "Juvenile Arrowhawk"
+species_family = "Arrowhawk"
+branch_axis = "monster_age_tier"
+counts_as = ["Arrowhawk"]
 size = "S"
 speed_feet = 0
 creature_type = "Outsider"
@@ -352,6 +389,9 @@ page = 19
 [[races]]
 id = "Arrowhawk (Adult)"
 name = "Adult Arrowhawk"
+species_family = "Arrowhawk"
+branch_axis = "monster_age_tier"
+counts_as = ["Arrowhawk"]
 size = "M"
 speed_feet = 0
 creature_type = "Outsider"
@@ -377,6 +417,9 @@ page = 19
 [[races]]
 id = "Arrowhawk (Elder)"
 name = "Elder Arrowhawk"
+species_family = "Arrowhawk"
+branch_axis = "monster_age_tier"
+counts_as = ["Arrowhawk"]
 size = "L"
 speed_feet = 0
 creature_type = "Outsider"
@@ -403,6 +446,7 @@ page = 19
 [[races]]
 id = "Assassin Vine"
 name = "Assassin Vine"
+branch_axis = "base"
 size = "L"
 speed_feet = 5
 creature_type = "Plant"
@@ -430,6 +474,7 @@ page = 20
 [[races]]
 id = "Barghest"
 name = "Barghest"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -455,6 +500,9 @@ page = 22
 [[races]]
 id = "Barghest (Greater)"
 name = "Greater Barghest"
+species_family = "Barghest"
+branch_axis = "monster_age_tier"
+counts_as = ["Barghest"]
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -480,6 +528,7 @@ page = 23
 [[races]]
 id = "Basilisk"
 name = "Basilisk"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -499,6 +548,9 @@ page = 23
 [[races]]
 id = "Basilisk (Abyssal Greater)"
 name = "Abyssal Greater Basilisk"
+species_family = "Basilisk"
+branch_axis = "subrace"
+counts_as = ["Basilisk"]
 size = "L"
 speed_feet = 20
 creature_type = "Outsider"
@@ -522,6 +574,7 @@ page = 24
 [[races]]
 id = "Behir"
 name = "Behir"
+branch_axis = "base"
 size = "H"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -549,6 +602,7 @@ page = 24
 [[races]]
 id = "Beholder"
 name = "Beholder"
+branch_axis = "base"
 size = "L"
 speed_feet = 5
 creature_type = "Aberration"
@@ -575,6 +629,9 @@ page = 26
 [[races]]
 id = "Beholder (Gauth)"
 name = "Gauth"
+species_family = "Beholder"
+branch_axis = "subrace"
+counts_as = ["Beholder"]
 size = "M"
 speed_feet = 5
 creature_type = "Aberration"
@@ -601,6 +658,7 @@ page = 26
 [[races]]
 id = "Belker"
 name = "Belker"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Elemental"
@@ -624,6 +682,7 @@ page = 27
 [[races]]
 id = "Bodak"
 name = "Bodak"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Undead"
@@ -650,6 +709,7 @@ page = 28
 [[races]]
 id = "Bulette"
 name = "Bulette"
+branch_axis = "base"
 size = "H"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -671,6 +731,7 @@ page = 30
 [[races]]
 id = "Carrion Crawler"
 name = "Carrion Crawler"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Aberration"
@@ -693,6 +754,7 @@ page = 30
 [[races]]
 id = "Chaos Beast"
 name = "Chaos Beast"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Outsider"
@@ -715,6 +777,7 @@ page = 33
 [[races]]
 id = "Choker"
 name = "Choker"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Aberration"
@@ -741,6 +804,7 @@ page = 34
 [[races]]
 id = "Chuul"
 name = "Chuul"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Aberration"
@@ -766,6 +830,7 @@ page = 35
 [[races]]
 id = "Cloaker"
 name = "Cloaker"
+branch_axis = "base"
 size = "L"
 speed_feet = 10
 creature_type = "Aberration"
@@ -788,6 +853,7 @@ page = 36
 [[races]]
 id = "Cockatrice"
 name = "Cockatrice"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -807,6 +873,7 @@ page = 37
 [[races]]
 id = "Darkmantle"
 name = "Darkmantle"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Magical Beast"
@@ -832,6 +899,7 @@ page = 38
 [[races]]
 id = "Delver"
 name = "Delver"
+branch_axis = "base"
 size = "H"
 speed_feet = 30
 creature_type = "Aberration"
@@ -855,6 +923,9 @@ page = 39
 [[races]]
 id = "Demon (Babau)"
 name = "Babau"
+species_family = "Demon"
+branch_axis = "subrace"
+counts_as = ["Demon"]
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -890,6 +961,9 @@ page = 40
 [[races]]
 id = "Demon (Balor)"
 name = "Balor"
+species_family = "Demon"
+branch_axis = "subrace"
+counts_as = ["Demon"]
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -925,6 +999,9 @@ page = 40
 [[races]]
 id = "Demon (Bebilith)"
 name = "Bebilith"
+species_family = "Demon"
+branch_axis = "subrace"
+counts_as = ["Demon"]
 size = "H"
 speed_feet = 40
 creature_type = "Outsider"
@@ -952,6 +1029,9 @@ page = 42
 [[races]]
 id = "Demon (Glabrezu)"
 name = "Glabrezu"
+species_family = "Demon"
+branch_axis = "subrace"
+counts_as = ["Demon"]
 size = "H"
 speed_feet = 40
 creature_type = "Outsider"
@@ -985,6 +1065,9 @@ page = 43
 [[races]]
 id = "Demon (Marilith)"
 name = "Marilith"
+species_family = "Demon"
+branch_axis = "subrace"
+counts_as = ["Demon"]
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -1019,6 +1102,9 @@ page = 44
 [[races]]
 id = "Demon (Nalfeshnee)"
 name = "Nalfeshnee"
+species_family = "Demon"
+branch_axis = "subrace"
+counts_as = ["Demon"]
 size = "H"
 speed_feet = 30
 creature_type = "Outsider"
@@ -1052,6 +1138,9 @@ page = 45
 [[races]]
 id = "Demon (Quasit)"
 name = "Quasit"
+species_family = "Demon"
+branch_axis = "subrace"
+counts_as = ["Demon"]
 size = "T"
 speed_feet = 20
 creature_type = "Outsider"
@@ -1078,6 +1167,9 @@ page = 46
 [[races]]
 id = "Demon (Retriever)"
 name = "Retriever"
+species_family = "Demon"
+branch_axis = "subrace"
+counts_as = ["Demon"]
 size = "H"
 speed_feet = 50
 creature_type = "Construct"
@@ -1102,6 +1194,7 @@ page = 46
 [[races]]
 id = "Derro"
 name = "Derro"
+branch_axis = "base"
 size = "S"
 speed_feet = 20
 creature_type = "Monstrous Humanoid"
@@ -1128,6 +1221,7 @@ page = 49
 [[races]]
 id = "Destrachan"
 name = "Destrachan"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Aberration"
@@ -1152,6 +1246,9 @@ page = 49
 [[races]]
 id = "Devil (Barbed)"
 name = "Barbed Devil (Hamatula)"
+species_family = "Devil"
+branch_axis = "subrace"
+counts_as = ["Devil"]
 size = "M"
 speed_feet = 30
 creature_type = "Outsider"
@@ -1186,6 +1283,9 @@ page = 51
 [[races]]
 id = "Devil (Bone)"
 name = "Bone Devil (Osyluth)"
+species_family = "Devil"
+branch_axis = "subrace"
+counts_as = ["Devil"]
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -1218,6 +1318,9 @@ page = 52
 [[races]]
 id = "Devil (Hellcat)"
 name = "Hellcat (Bezekira)"
+species_family = "Devil"
+branch_axis = "subrace"
+counts_as = ["Devil"]
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -1247,6 +1350,9 @@ page = 54
 [[races]]
 id = "Devil (Horned)"
 name = "Horned Devil (Cornugon)"
+species_family = "Devil"
+branch_axis = "subrace"
+counts_as = ["Devil"]
 size = "L"
 speed_feet = 20
 creature_type = "Outsider"
@@ -1281,6 +1387,9 @@ page = 55
 [[races]]
 id = "Devil (Ice)"
 name = "Ice Devil (Gelugon)"
+species_family = "Devil"
+branch_axis = "subrace"
+counts_as = ["Devil"]
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -1314,6 +1423,9 @@ page = 56
 [[races]]
 id = "Devil (Imp)"
 name = "Imp"
+species_family = "Devil"
+branch_axis = "subrace"
+counts_as = ["Devil"]
 size = "T"
 speed_feet = 20
 creature_type = "Outsider"
@@ -1340,6 +1452,9 @@ page = 56
 [[races]]
 id = "Devil (Lemure)"
 name = "Lemure"
+species_family = "Devil"
+branch_axis = "subrace"
+counts_as = ["Devil"]
 size = "M"
 speed_feet = 20
 creature_type = "Outsider"
@@ -1366,6 +1481,9 @@ page = 57
 [[races]]
 id = "Devil (Pit Fiend)"
 name = "Pit Fiend"
+species_family = "Devil"
+branch_axis = "subrace"
+counts_as = ["Devil"]
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -1402,6 +1520,7 @@ page = 57
 [[races]]
 id = "Devourer"
 name = "Devourer"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Undead"
@@ -1427,6 +1546,7 @@ page = 58
 [[races]]
 id = "Digester"
 name = "Digester"
+branch_axis = "base"
 size = "M"
 speed_feet = 60
 creature_type = "Magical Beast"
@@ -1450,6 +1570,9 @@ page = 59
 [[races]]
 id = "Dinosaur (Deinonychus)"
 name = "Deinonychus"
+species_family = "Dinosaur"
+branch_axis = "subrace"
+counts_as = ["Dinosaur"]
 size = "L"
 speed_feet = 60
 creature_type = "Animal"
@@ -1475,6 +1598,9 @@ page = 60
 [[races]]
 id = "Dinosaur (Elasmosaurus)"
 name = "Elasmosaurus"
+species_family = "Dinosaur"
+branch_axis = "subrace"
+counts_as = ["Dinosaur"]
 size = "H"
 speed_feet = 20
 creature_type = "Animal"
@@ -1494,6 +1620,9 @@ page = 60
 [[races]]
 id = "Dinosaur (Megaraptor)"
 name = "Megaraptor"
+species_family = "Dinosaur"
+branch_axis = "subrace"
+counts_as = ["Dinosaur"]
 size = "H"
 speed_feet = 60
 creature_type = "Animal"
@@ -1519,6 +1648,9 @@ page = 60
 [[races]]
 id = "Dinosaur (Triceratops)"
 name = "Triceratops"
+species_family = "Dinosaur"
+branch_axis = "subrace"
+counts_as = ["Dinosaur"]
 size = "H"
 speed_feet = 30
 creature_type = "Animal"
@@ -1540,6 +1672,9 @@ page = 61
 [[races]]
 id = "Dinosaur (Tyrannosaurus)"
 name = "Tyrannosaurus"
+species_family = "Dinosaur"
+branch_axis = "subrace"
+counts_as = ["Dinosaur"]
 size = "H"
 speed_feet = 40
 creature_type = "Animal"
@@ -1563,6 +1698,7 @@ page = 61
 [[races]]
 id = "Dire Ape"
 name = "Dire Ape"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Animal"
@@ -1584,6 +1720,7 @@ page = 62
 [[races]]
 id = "Dire Badger"
 name = "Dire Badger"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Animal"
@@ -1605,6 +1742,7 @@ page = 62
 [[races]]
 id = "Dire Bat"
 name = "Dire Bat"
+branch_axis = "base"
 size = "L"
 speed_feet = 20
 creature_type = "Animal"
@@ -1626,6 +1764,7 @@ page = 62
 [[races]]
 id = "Dire Bear"
 name = "Dire Bear"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Animal"
@@ -1646,6 +1785,7 @@ page = 63
 [[races]]
 id = "Dire Boar"
 name = "Dire Boar"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Animal"
@@ -1666,6 +1806,7 @@ page = 63
 [[races]]
 id = "Dire Lion"
 name = "Dire Lion"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Animal"
@@ -1690,6 +1831,7 @@ page = 63
 [[races]]
 id = "Dire Rat"
 name = "Dire Rat"
+branch_axis = "base"
 size = "S"
 speed_feet = 40
 creature_type = "Animal"
@@ -1713,6 +1855,7 @@ page = 64
 [[races]]
 id = "Dire Shark"
 name = "Dire Shark"
+branch_axis = "base"
 size = "H"
 speed_feet = 0
 creature_type = "Animal"
@@ -1736,6 +1879,7 @@ page = 64
 [[races]]
 id = "Dire Tiger"
 name = "Dire Tiger"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Animal"
@@ -1760,6 +1904,7 @@ page = 65
 [[races]]
 id = "Dire Weasel"
 name = "Dire Weasel"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Animal"
@@ -1782,6 +1927,7 @@ page = 65
 [[races]]
 id = "Dire Wolf"
 name = "Dire Wolf"
+branch_axis = "base"
 size = "L"
 speed_feet = 50
 creature_type = "Animal"
@@ -1807,6 +1953,7 @@ page = 65
 [[races]]
 id = "Dire Wolverine"
 name = "Dire Wolverine"
+branch_axis = "base"
 size = "L"
 speed_feet = 30
 creature_type = "Animal"
@@ -1829,6 +1976,7 @@ page = 66
 [[races]]
 id = "Displacer Beast Pack Lord"
 name = "Displacer Beast Pack Lord"
+branch_axis = "base"
 size = "H"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -1851,6 +1999,7 @@ page = 66
 [[races]]
 id = "Dragon Turtle"
 name = "Dragon Turtle"
+branch_axis = "base"
 size = "H"
 speed_feet = 20
 creature_type = "Dragon"
@@ -1876,6 +2025,7 @@ page = 88
 [[races]]
 id = "Dryad"
 name = "Dryad"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Fey"
@@ -1899,6 +2049,9 @@ page = 90
 [[races]]
 id = "Eladrin (Ghaele)"
 name = "Ghaele"
+species_family = "Eladrin"
+branch_axis = "subrace"
+counts_as = ["Eladrin"]
 size = "M"
 speed_feet = 50
 creature_type = "Outsider"
@@ -1931,6 +2084,9 @@ page = 94
 [[races]]
 id = "Elemental (Air Small)"
 name = "Air Elemental, Small"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "S"
 speed_feet = 0
 creature_type = "Elemental"
@@ -1955,6 +2111,9 @@ page = 95
 [[races]]
 id = "Elemental (Air Medium)"
 name = "Air Elemental, Medium"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "M"
 speed_feet = 0
 creature_type = "Elemental"
@@ -1979,6 +2138,9 @@ page = 95
 [[races]]
 id = "Elemental (Air Large)"
 name = "Air Elemental, Large"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "L"
 speed_feet = 0
 creature_type = "Elemental"
@@ -2004,6 +2166,9 @@ page = 95
 [[races]]
 id = "Elemental (Air Huge)"
 name = "Air Elemental, Huge"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "H"
 speed_feet = 0
 creature_type = "Elemental"
@@ -2029,6 +2194,9 @@ page = 95
 [[races]]
 id = "Elemental (Air Greater)"
 name = "Air Elemental, Greater"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "H"
 speed_feet = 0
 creature_type = "Elemental"
@@ -2054,6 +2222,9 @@ page = 95
 [[races]]
 id = "Elemental (Air Elder)"
 name = "Air Elemental, Elder"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "H"
 speed_feet = 0
 creature_type = "Elemental"
@@ -2079,6 +2250,9 @@ page = 95
 [[races]]
 id = "Elemental (Earth Small)"
 name = "Earth Elemental, Small"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "S"
 speed_feet = 20
 creature_type = "Elemental"
@@ -2102,6 +2276,9 @@ page = 98
 [[races]]
 id = "Elemental (Earth Medium)"
 name = "Earth Elemental, Medium"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "M"
 speed_feet = 20
 creature_type = "Elemental"
@@ -2125,6 +2302,9 @@ page = 98
 [[races]]
 id = "Elemental (Earth Large)"
 name = "Earth Elemental, Large"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "L"
 speed_feet = 20
 creature_type = "Elemental"
@@ -2149,6 +2329,9 @@ page = 98
 [[races]]
 id = "Elemental (Earth Huge)"
 name = "Earth Elemental, Huge"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "H"
 speed_feet = 30
 creature_type = "Elemental"
@@ -2173,6 +2356,9 @@ page = 98
 [[races]]
 id = "Elemental (Earth Greater)"
 name = "Earth Elemental, Greater"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "H"
 speed_feet = 30
 creature_type = "Elemental"
@@ -2197,6 +2383,9 @@ page = 98
 [[races]]
 id = "Elemental (Earth Elder)"
 name = "Earth Elemental, Elder"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "H"
 speed_feet = 30
 creature_type = "Elemental"
@@ -2221,6 +2410,9 @@ page = 98
 [[races]]
 id = "Elemental (Fire Small)"
 name = "Fire Elemental, Small"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "S"
 speed_feet = 50
 creature_type = "Elemental"
@@ -2246,6 +2438,9 @@ page = 98
 [[races]]
 id = "Elemental (Fire Medium)"
 name = "Fire Elemental, Medium"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "M"
 speed_feet = 50
 creature_type = "Elemental"
@@ -2271,6 +2466,9 @@ page = 98
 [[races]]
 id = "Elemental (Fire Large)"
 name = "Fire Elemental, Large"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "L"
 speed_feet = 50
 creature_type = "Elemental"
@@ -2297,6 +2495,9 @@ page = 98
 [[races]]
 id = "Elemental (Fire Huge)"
 name = "Fire Elemental, Huge"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "H"
 speed_feet = 60
 creature_type = "Elemental"
@@ -2323,6 +2524,9 @@ page = 98
 [[races]]
 id = "Elemental (Fire Greater)"
 name = "Fire Elemental, Greater"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "H"
 speed_feet = 60
 creature_type = "Elemental"
@@ -2349,6 +2553,9 @@ page = 98
 [[races]]
 id = "Elemental (Fire Elder)"
 name = "Fire Elemental, Elder"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "H"
 speed_feet = 60
 creature_type = "Elemental"
@@ -2375,6 +2582,9 @@ page = 98
 [[races]]
 id = "Elemental (Water Small)"
 name = "Water Elemental, Small"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "S"
 speed_feet = 20
 creature_type = "Elemental"
@@ -2399,6 +2609,9 @@ page = 98
 [[races]]
 id = "Elemental (Water Medium)"
 name = "Water Elemental, Medium"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "M"
 speed_feet = 20
 creature_type = "Elemental"
@@ -2423,6 +2636,9 @@ page = 98
 [[races]]
 id = "Elemental (Water Large)"
 name = "Water Elemental, Large"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "L"
 speed_feet = 20
 creature_type = "Elemental"
@@ -2448,6 +2664,9 @@ page = 98
 [[races]]
 id = "Elemental (Water Huge)"
 name = "Water Elemental, Huge"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "H"
 speed_feet = 30
 creature_type = "Elemental"
@@ -2473,6 +2692,9 @@ page = 98
 [[races]]
 id = "Elemental (Water Greater)"
 name = "Water Elemental, Greater"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "H"
 speed_feet = 30
 creature_type = "Elemental"
@@ -2498,6 +2720,9 @@ page = 98
 [[races]]
 id = "Elemental (Water Elder)"
 name = "Water Elemental, Elder"
+species_family = "Elemental"
+branch_axis = "monster_age_tier"
+counts_as = ["Elemental"]
 size = "H"
 speed_feet = 30
 creature_type = "Elemental"
@@ -2523,6 +2748,7 @@ page = 98
 [[races]]
 id = "Ethereal Filcher"
 name = "Ethereal Filcher"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Aberration"
@@ -2546,6 +2772,7 @@ page = 104
 [[races]]
 id = "Ethereal Marauder"
 name = "Ethereal Marauder"
+branch_axis = "base"
 size = "M"
 speed_feet = 40
 creature_type = "Magical Beast"
@@ -2568,6 +2795,9 @@ page = 105
 [[races]]
 id = "Formian (Worker)"
 name = "Formian Worker"
+species_family = "Formian"
+branch_axis = "subrace"
+counts_as = ["Formian"]
 size = "S"
 speed_feet = 40
 creature_type = "Outsider"
@@ -2594,6 +2824,9 @@ page = 108
 [[races]]
 id = "Formian (Warrior)"
 name = "Formian Warrior"
+species_family = "Formian"
+branch_axis = "subrace"
+counts_as = ["Formian"]
 size = "M"
 speed_feet = 40
 creature_type = "Outsider"
@@ -2620,6 +2853,9 @@ page = 109
 [[races]]
 id = "Formian (Taskmaster)"
 name = "Formian Taskmaster"
+species_family = "Formian"
+branch_axis = "subrace"
+counts_as = ["Formian"]
 size = "M"
 speed_feet = 40
 creature_type = "Outsider"
@@ -2649,6 +2885,9 @@ page = 109
 [[races]]
 id = "Formian (Myrmarch)"
 name = "Formian Myrmarch"
+species_family = "Formian"
+branch_axis = "subrace"
+counts_as = ["Formian"]
 size = "L"
 speed_feet = 50
 creature_type = "Outsider"
@@ -2678,6 +2917,9 @@ page = 110
 [[races]]
 id = "Formian (Queen)"
 name = "Formian Queen"
+species_family = "Formian"
+branch_axis = "subrace"
+counts_as = ["Formian"]
 size = "L"
 speed_feet = 0
 creature_type = "Outsider"
@@ -2709,6 +2951,7 @@ page = 111
 [[races]]
 id = "Frost Worm"
 name = "Frost Worm"
+branch_axis = "base"
 size = "H"
 speed_feet = 30
 creature_type = "Magical Beast"
@@ -2732,6 +2975,7 @@ page = 111
 [[races]]
 id = "Shrieker"
 name = "Shrieker"
+branch_axis = "base"
 size = "M"
 speed_feet = 0
 creature_type = "Plant"
@@ -2752,6 +2996,7 @@ page = 113
 [[races]]
 id = "Violet Fungus"
 name = "Violet Fungus"
+branch_axis = "base"
 size = "M"
 speed_feet = 10
 creature_type = "Plant"

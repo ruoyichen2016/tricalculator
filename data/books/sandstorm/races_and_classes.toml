@@ -14,6 +14,7 @@ format = "gladius.module"
 [[races]]
 id = "Asherati"
 name = "Asherati"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -37,6 +38,8 @@ page = 37
 [[races]]
 id = "Bhuka"
 name = "Bhuka"
+branch_axis = "base"
+counts_as = ["Goblinoid"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -59,6 +62,7 @@ page = 39
 [[races]]
 id = "Crucian"
 name = "Crucian"
+branch_axis = "base"
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -78,6 +82,9 @@ page = 42
 [[races]]
 id = "Badlands Dwarf"
 name = "Badlands Dwarf"
+species_family = "Dwarf"
+branch_axis = "environmental"
+counts_as = ["Dwarf"]
 size = "M"
 speed_feet = 20
 creature_type = "Humanoid"
@@ -99,6 +106,9 @@ page = 42
 [[races]]
 id = "Painted Elf"
 name = "Painted Elf"
+species_family = "Elf"
+branch_axis = "environmental"
+counts_as = ["Elf"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"
@@ -120,6 +130,9 @@ page = 43
 [[races]]
 id = "Scablands Half-Orc"
 name = "Scablands Half-Orc"
+species_family = "Half-Orc"
+branch_axis = "environmental"
+counts_as = ["Half-Orc", "Human", "Orc"]
 size = "M"
 speed_feet = 30
 creature_type = "Humanoid"

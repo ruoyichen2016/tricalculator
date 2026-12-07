@@ -97,16 +97,6 @@ pub struct Pf1LayOnHandsOutcome {
     pub events: Vec<VmEvent>,
 }
 
-/// Paired `ClassPlay` + `EncounterLedger` result for 3.5e point-pool Lay on Hands.
-#[derive(Debug)]
-pub struct PaladinLayOnHandsLedgerOutcome {
-    pub play: PlayResult,
-    pub ledger: EncounterLedger,
-    pub points_spent: u32,
-    pub pool_remaining: u32,
-    pub pool_capacity: u32,
-}
-
 fn resolve_paladin_rule_lens(pack: &pcgen_core::CompiledRulePack, d: &CharacterDraft) -> RuleLens {
     let base = d
         .active_lens_id
@@ -566,7 +556,7 @@ impl Engine {
                 "That Aura of Courage suppression source is not recorded",
             ));
         }
-        crate::primitives::sla::finish_checked_with_ledger(
+        crate::primitives::sla::finish_ledger_checked(
             state,
             ledger,
             true,
@@ -1132,7 +1122,7 @@ impl Engine {
         });
         ledger.set_pending_smite_target(None);
         state.combat.tactics.devoted_inquisitor_save = None;
-        crate::primitives::sla::finish_checked_with_ledger(
+        crate::primitives::sla::finish_ledger_checked(
             state,
             ledger,
             true,
@@ -1368,25 +1358,73 @@ impl Engine {
         })
     }
 
+    fn finish_remove_disease_ledger(
+        &self,
+        d: &CharacterDraft,
+        mut next_ledger: EncounterLedger,
+        state: pcgen_core::class_play::ClassPlay,
+        success: bool,
+        facts: Vec<String>,
+        clear_diseased_target: Option<&str>,
+    ) -> EngineResult<PlayResult> {
+        let mut play = finish_checked(state, success, facts)?;
+        crate::necromancy::ledger::sync_paladin_to_ledger(self, d, &play.state, &mut next_ledger)?;
+        if let Some(cured_target) = clear_diseased_target {
+            next_ledger
+                .remove_condition(&ActorId::new(cured_target), &ConditionId::new("diseased"));
+        }
+        play.ledger = Some(next_ledger);
+        Ok(play)
+    }
+
     pub fn paladin_remove_disease_with_environment(
         &self,
         d: &CharacterDraft,
         request: PaladinRemoveDiseaseRequest<'_>,
     ) -> EngineResult<PlayResult> {
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let ledger_spent = crate::necromancy::ledger::require_ledger_pool_available(
+            &next_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(crate::necromancy::ledger::PALADIN_REMOVE_DISEASE_POOL_ID),
+            "No weekly Remove Disease uses remain",
+        )?;
+        let mut staged = d.clone();
+        if let Some(spent) = ledger_spent {
+            let entry = staged
+                .class_play
+                .scene
+                .resources
+                .weekly
+                .entry(crate::necromancy::ledger::PALADIN_REMOVE_DISEASE_MIRROR_KEY.to_string())
+                .or_default();
+            *entry = (*entry).max(spent);
+        }
+        let target = request.target;
+        let had_disease_before = staged
+            .class_play
+            .divine
+            .necromancy
+            .diseases
+            .iter()
+            .any(|case| case.target == target);
         let ValidatedRemoveDisease {
             snapshot,
             caster_level,
             allowance,
-        } = self.validate_remove_disease_access(d, request)?;
-        let target = request.target;
+        } = self.validate_remove_disease_access(&staged, request)?;
         let key = "paladin_remove_disease";
         let mut facts = Vec::new();
-        let mut state = d.class_play.clone();
+        let mut state = staged.class_play.clone();
         let mut passed = if let Some(die) = request.defensive_die {
-            let event = format!("remove-disease-defensive:{}", d.class_play.revision);
+            let event = format!("remove-disease-defensive:{}", staged.class_play.revision);
             let check = resolve_concentration_check(
                 self,
-                d,
+                &staged,
                 &mut state,
                 ConcentrationCheckRequest {
                     die,
@@ -1408,7 +1446,7 @@ impl Engine {
         if passed {
             passed = resolve_sla_activation_injuries_checked(
                 self,
-                d,
+                &staged,
                 &mut state,
                 3,
                 request.injuries,
@@ -1418,7 +1456,7 @@ impl Engine {
         if passed {
             passed = resolve_sla_environment_checks_checked(
                 self,
-                d,
+                &staged,
                 &mut state,
                 3,
                 request.environment,
@@ -1434,23 +1472,38 @@ impl Engine {
             "No weekly Remove Disease uses remain",
         )?;
         if passed {
-            passed = resolve_grappled_casting_check_checked(self, d, &mut state, 3, &mut facts)?;
+            passed =
+                resolve_grappled_casting_check_checked(self, &staged, &mut state, 3, &mut facts)?;
         }
         if !passed {
             facts.push(format!(
                 "Remove Disease activation failed; standard action and weekly use {}/{allowance} remain spent. No disease or condition was cured.",
                 weekly.spent
             ));
-            return finish_checked(state, false, facts);
+            return self.finish_remove_disease_ledger(
+                &staged,
+                next_ledger,
+                state,
+                false,
+                facts,
+                None,
+            );
         }
         if !self.resolve_remove_disease_sr_and_save_checked(
-            d,
+            &staged,
             &snapshot,
             request,
             caster_level,
             &mut facts,
         )? {
-            return finish_checked(state, false, facts);
+            return self.finish_remove_disease_ledger(
+                &staged,
+                next_ledger,
+                state,
+                false,
+                facts,
+                None,
+            );
         }
         // Special disease cure restrictions are retained until their separate
         // prerequisite has been resolved and removed from the scene record.
@@ -1489,7 +1542,8 @@ impl Engine {
             weekly.spent
         ));
         facts.push("Existing damage and drain remain; special cure restrictions and reinfection remain possible. A generic diseased marker is cleared only after a recorded cure leaves no disease cases; source-less markers need source-specific resolution. Parasites, unregistered source-spell distractions and source-specific save rerolls remain outside this component path.".into());
-        finish_checked(state, true, facts)
+        let clear_target = (had_disease_before && remaining == 0).then_some(target);
+        self.finish_remove_disease_ledger(&staged, next_ledger, state, true, facts, clear_target)
     }
 
     fn resolve_remove_disease_sr_and_save_checked(
@@ -1823,16 +1877,12 @@ impl Engine {
         })
     }
 
-    /// Execute 3.5e Point-Pool Lay on Hands and mirror the pool spend and resulting HP onto
-    /// `EncounterLedger` via `MechanismVm` while keeping `ClassPlay` 100% bit-identical.
-    pub fn paladin_lay_on_hands_35_with_ledger_checked(
-        &self,
-        d: &CharacterDraft,
-        ledger: &EncounterLedger,
+    fn attach_lay_on_hands_ledger(
+        mut next_ledger: EncounterLedger,
+        mut play: PlayResult,
+        pool_before: DailyCounter,
         request: PaladinLayOnHandsRequest<'_>,
-    ) -> EngineResult<PaladinLayOnHandsLedgerOutcome> {
-        let pool_before = self.paladin_lay_on_hands_pool_checked(d)?;
-        let play = self.paladin_lay_on_hands(d, request)?;
+    ) -> EngineResult<PlayResult> {
         let spent_after = play
             .state
             .scene
@@ -1842,7 +1892,6 @@ impl Engine {
             .copied()
             .unwrap_or(pool_before.spent);
         let points_spent = spent_after.saturating_sub(pool_before.spent);
-        let mut next_ledger = ledger.clone();
         let actor_id = ActorId::new("self");
         let target_id = ActorId::new(request.target);
         let pool_id = PoolId::new(PF1_LAY_ON_HANDS_POOL_ID);
@@ -1878,18 +1927,13 @@ impl Engine {
             }
             sync_ledger_hp_from_play(&mut next_ledger, &play.state, request.target);
         }
-        Ok(PaladinLayOnHandsLedgerOutcome {
-            play,
-            ledger: next_ledger,
-            points_spent,
-            pool_remaining: pool_before.capacity.saturating_sub(spent_after),
-            pool_capacity: pool_before.capacity,
-        })
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
 
     /// Typed `EngineResult`-native Paladin Lay on Hands resolver delegating
-    /// pool validation, clamping, undead positive-energy damage, and daily
-    /// spend to `crate::primitives::pool`.
+    /// pool validation, clamping, undead positive-energy damage, daily
+    /// spend, and authoritative `EncounterLedger` synchronization.
     pub fn paladin_lay_on_hands(
         &self,
         d: &CharacterDraft,
@@ -1899,14 +1943,39 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         crate::native_charge::require_ordinary_action(d)?;
-        let pool = self.paladin_lay_on_hands_pool_checked(d)?;
-        let caster = validate_target_present(&d.class_play, "self", "Register self in the scene")?;
+        let mut pool = self.paladin_lay_on_hands_pool_checked(d)?;
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let ledger_spent = crate::necromancy::ledger::require_ledger_pool_available(
+            &next_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(PF1_LAY_ON_HANDS_POOL_ID),
+            "Insufficient Lay on Hands points",
+        )?;
+        let mut staged = d.clone();
+        if let Some(spent) = ledger_spent {
+            let entry = staged
+                .class_play
+                .scene
+                .resources
+                .daily
+                .entry(LAY_ON_HANDS_POOL_KEY.to_string())
+                .or_default();
+            *entry = (*entry).max(spent);
+            pool.spent = pool.spent.max(spent);
+        }
+        let caster =
+            validate_target_present(&staged.class_play, "self", "Register self in the scene")?;
         if caster.dead || caster.unconscious {
             return Err(EngineError::rule_failure(
                 "An unconscious or dead actor cannot use this ability",
             ));
         }
-        let recipient = validate_target_present(&d.class_play, request.target, "Unknown target")?;
+        let recipient =
+            validate_target_present(&staged.class_play, request.target, "Unknown target")?;
         if recipient.dead {
             return Err(EngineError::rule_failure("Target is dead or destroyed"));
         }
@@ -1915,7 +1984,7 @@ impl Engine {
                 "Vitality rules for living constructs are not structured",
             ));
         }
-        crate::monk_actions::require_same_plane(&d.class_play, "self", request.target)?;
+        crate::monk_actions::require_same_plane(&staged.class_play, "self", request.target)?;
         if request.target != "self" {
             validate_touch_geometry(
                 caster,
@@ -1940,7 +2009,7 @@ impl Engine {
             insufficient_points_message: "Insufficient Lay on Hands points",
         };
         let outcome = resolve_touch_healing_pool(
-            &d.class_play,
+            &staged.class_play,
             &spec,
             &TouchHealingRequest {
                 target: request.target,
@@ -1950,16 +2019,17 @@ impl Engine {
                 negative_levels: 0,
             },
         )?;
-        let mut state = d.class_play.clone();
+        let mut state = staged.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
         let mut facts = vec![
             "Lay on Hands spends one standard action on the tracked actual own turn, including an unsuccessful undead touch; healing points are spent only after a successful touch.".into(),
         ];
         let needs_touch_attack = matches!(outcome.effect, TouchHealingEffect::DamagedUndead { .. })
             || request.target != "self" && !recipient.willing();
-        if needs_touch_attack && !self.resolve_paladin_touch_hit(d, request, &mut facts)? {
+        if needs_touch_attack && !self.resolve_paladin_touch_hit(&staged, request, &mut facts)? {
             facts.push("Touch missed; no healing points spent. The attempted touch action remains spent; choose the point expenditure only after a hit.".into());
-            return finish_checked(state, false, facts);
+            let play = finish_checked(state, false, facts)?;
+            return Self::attach_lay_on_hands_ledger(next_ledger, play, pool, request);
         }
         let updated = spend_daily_use(
             &mut state.scene.resources.daily,
@@ -1980,13 +2050,13 @@ impl Engine {
             }
             TouchHealingEffect::DamagedUndead { damage, .. } => {
                 let fort = self.effective_save_bonus(
-                    d,
+                    &staged,
                     request.target,
                     pcgen_core::magic::SaveKind::Fortitude,
                 )?;
                 crate::encounter_health::apply_damage(
                     self,
-                    d,
+                    &staged,
                     &mut state,
                     crate::encounter_health::DamagePacket {
                         target: request.target,
@@ -2010,7 +2080,8 @@ impl Engine {
             updated.capacity,
             updated.remaining()
         ));
-        finish_checked(state, true, facts)
+        let play = finish_checked(state, true, facts)?;
+        Self::attach_lay_on_hands_ledger(next_ledger, play, pool, request)
     }
 
     fn resolve_paladin_touch_hit(
@@ -2067,6 +2138,23 @@ impl Engine {
     }
 
     pub fn declare_smite_evil(&self, d: &CharacterDraft, target: &str) -> EngineResult<PlayResult> {
+        let mut next_ledger = d.encounter_ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            d.class_play.scene.encounter.seconds,
+        )?;
+        let self_actor = ActorId::new("self");
+        let ledger_spent = crate::necromancy::ledger::require_ledger_pool_available(
+            &next_ledger,
+            &self_actor,
+            &PoolId::new(crate::necromancy::ledger::PALADIN_SMITE_EVIL_POOL_ID),
+            "No Smite Evil uses remain",
+        )?;
+        if crate::necromancy::ledger::active_smite_evil_target(&next_ledger, &self_actor).is_some()
+            || d.encounter_ledger.pending_smite_target().is_some()
+        {
+            return Err(EngineError::rule_failure("A smite is already declared"));
+        }
         crate::spellthief::require_supernatural_use(d, "self")?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
@@ -2084,18 +2172,29 @@ impl Engine {
             ));
         }
         let total = (1 + level / 5).min(5);
-        DailyCounter::from_map(
+        let mut smite_counter = DailyCounter::from_map(
             &d.class_play.scene.resources.daily,
-            "paladin_smite_evil",
+            crate::necromancy::ledger::PALADIN_SMITE_MIRROR_KEY,
             total,
-        )
-        .require_available(1, "No Smite Evil uses remain")?;
-        if d.encounter_ledger.pending_smite_target().is_some() {
-            return Err(EngineError::rule_failure("A smite is already declared"));
+        );
+        if let Some(spent) = ledger_spent {
+            smite_counter.spent = smite_counter.spent.max(spent);
         }
+        smite_counter.require_available(1, "No Smite Evil uses remain")?;
         let mut state = d.class_play.clone();
-        let mut ledger = d.encounter_ledger.clone();
-        ledger.set_pending_smite_target(Some(target));
+        if let Some(spent) = ledger_spent {
+            let entry = state
+                .scene
+                .resources
+                .daily
+                .entry(crate::necromancy::ledger::PALADIN_SMITE_MIRROR_KEY.to_string())
+                .or_default();
+            *entry = (*entry).max(spent);
+        }
+        next_ledger.set_pending_smite_target(Some(target));
+        let mut staged = d.clone();
+        staged.encounter_ledger = next_ledger.clone();
+        crate::necromancy::ledger::sync_paladin_to_ledger(self, &staged, &state, &mut next_ledger)?;
         state.combat.tactics.devoted_inquisitor_save = None;
         state.revision = state
             .revision
@@ -2103,7 +2202,7 @@ impl Engine {
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(PlayResult {
             state,
-            ledger: Some(ledger),
+            ledger: Some(next_ledger),
             success: true,
             facts: vec!["Smite Evil declared for the next melee attack against this target; that attack consumes the daily use even on a miss or a non-evil target.".into()],
         })
@@ -2773,11 +2872,10 @@ mod tests {
         cha10.stats.insert("CHA".into(), 9);
         assert!(engine.paladin_lay_on_hands_pool_checked(&cha10).is_err());
 
-        // 3.5e bridged ledger execution spends exact points and updates EncounterLedger HP.
-        let ledger = EncounterLedger::new();
-        let bridged = match engine.paladin_lay_on_hands_35_with_ledger_checked(
-            &d,
-            &ledger,
+        // 3.5e Lay on Hands spends exact points and updates EncounterLedger HP directly.
+        let mut loh_draft = d.clone();
+        let bridged = match engine.paladin_lay_on_hands(
+            &loh_draft,
             PaladinLayOnHandsRequest {
                 target: "self",
                 points: 9,
@@ -2785,13 +2883,21 @@ mod tests {
             },
         ) {
             Ok(r) => r,
-            Err(err) => panic!("3.5e bridged loh failed: {err}"),
+            Err(err) => panic!("3.5e loh failed: {err}"),
         };
-        assert_eq!(bridged.points_spent, 9);
-        assert_eq!(bridged.pool_remaining, 15);
+        assert!(bridged.ledger.is_some());
+        bridged.apply_to(&mut loh_draft);
+        let loh_after = ledger_pool_counter(
+            &loh_draft.encounter_ledger,
+            &ActorId::new("self"),
+            &PoolId::new(PF1_LAY_ON_HANDS_POOL_ID),
+            24,
+        );
+        assert_eq!(loh_after.spent, 9);
+        assert_eq!(loh_after.remaining(), 15);
         assert_eq!(
-            bridged
-                .ledger
+            loh_draft
+                .encounter_ledger
                 .conditions
                 .get(&ActorId::new("self"))
                 .map(|s| s.current_hp),

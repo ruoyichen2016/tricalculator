@@ -328,6 +328,14 @@ impl Engine {
         updated_staff.charges = previous_charges
             .checked_add(1)
             .ok_or_else(|| EngineError::overflow("Staff charge overflow"))?;
+        let _ = ledger::credit_staff_recharge_in_ledger(
+            ledger,
+            None,
+            &req.actor,
+            staff_id,
+            &updated_staff,
+            rule,
+        )?;
 
         let facts = vec![format!(
             "Recharged PF1 staff '{staff_id}': {} -> {}/{max_charges} charges by sacrificing a level-{} general slot (highest staff spell level {highest_level}); locked until {expires_seconds}s.",

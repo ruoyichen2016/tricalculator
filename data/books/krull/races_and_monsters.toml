@@ -19,6 +19,9 @@ format = "gladius.module"
 [[races]]
 id = "Cyclops (Krull)"
 name = "Cyclops"
+species_family = "Cyclops"
+branch_axis = "subrace"
+counts_as = ["Cyclops"]
 size = "L"
 speed_feet = 40
 creature_type = "Giant"
@@ -44,6 +47,7 @@ page = 6
 [[races]]
 id = "The Beast"
 name = "The Beast"
+branch_axis = "base"
 size = "L"
 speed_feet = 40
 creature_type = "Outsider"
@@ -65,6 +69,9 @@ page = 18
 [[races]]
 id = "Changeling (Krull)"
 name = "Changeling"
+species_family = "Changeling"
+branch_axis = "subrace"
+counts_as = ["Changeling"]
 size = "M"
 speed_feet = 40
 creature_type = "Monstrous Humanoid"
@@ -84,6 +91,7 @@ page = 18
 [[races]]
 id = "Fire Mare"
 name = "Fire Mare"
+branch_axis = "base"
 size = "L"
 speed_feet = 50
 creature_type = "Magical Beast"
@@ -102,6 +110,7 @@ page = 19
 [[races]]
 id = "Slayer"
 name = "Slayer"
+branch_axis = "base"
 size = "M"
 speed_feet = 30
 creature_type = "Construct"

@@ -57,6 +57,9 @@ impl Engine {
             );
         }
 
+        if let Some(body) = &effect_state.creature_body {
+            merged.vision.extend(body.granted_vision.iter().cloned());
+        }
         apply_native_vision_modes(draft, &mut merged.vision, diagnostics);
         apply_native_damage_reductions(draft, &mut merged.damage_reduction, diagnostics);
         merged.natural_attacks.sort();
@@ -117,9 +120,6 @@ fn apply_native_vision_modes(
     vision: &mut Vec<String>,
     diagnostics: &mut Vec<String>,
 ) {
-    if draft.class_play.divine.necromancy.lich {
-        vision.push("Darkvision (60 feet)".into());
-    }
     vision.sort();
     if draft.level_in_class("Ninja") >= 16 && !draft.class_play.combat.tactics.ninja_ki_suppressed {
         vision.push("Ghost Sight (invisible and ethereal creatures)".into());

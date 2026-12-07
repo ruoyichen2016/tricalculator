@@ -365,7 +365,7 @@ impl Engine {
             let result = self.five_foot_step(&working, step)?;
             facts.extend(result.apply_to(&mut working));
         }
-        crate::feature_resolution::finish_with_ledger(
+        crate::feature_resolution::finish_ledger(
             working.class_play,
             working.encounter_ledger,
             any_hit,
