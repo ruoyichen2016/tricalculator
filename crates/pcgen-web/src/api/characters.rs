@@ -21,7 +21,7 @@ use pcgen_builder::{
     LevelUpRequest, NativeSaveEnvelope,
 };
 use pcgen_core::CompiledRulePack;
-use pcgen_import::parse_pcg_draft_file;
+use pcgen_import::{import_foundry_actor_json, parse_pcg_draft_file, FoundrySystemKind};
 use pcgen_output::{render_html, render_json};
 use serde::Deserialize;
 
@@ -850,4 +850,80 @@ pub(crate) async fn magic_preview(
         )
             .into_response(),
     }
+}
+
+pub(crate) fn default_foundry_profile_rel(
+    system: FoundrySystemKind,
+    active_lens: Option<&str>,
+) -> &'static str {
+    if active_lens.is_some_and(|l| l.eq_ignore_ascii_case("pf1_unchained")) {
+        return "data/profiles/pf1_unchained.toml";
+    }
+    match system {
+        FoundrySystemKind::Pf1 => "data/profiles/pf1_core.toml",
+        FoundrySystemKind::D35E => crate::DEFAULT_RULE_PROFILE_REL,
+    }
+}
+
+/// Import a FoundryVTT D35E or PF1 character Actor JSON body into a persisted
+/// `SAVE_SCHEMA = 3` character envelope.
+pub(crate) async fn import_foundry(
+    State(state): State<AppState>,
+    body: axum::body::Bytes,
+) -> impl IntoResponse {
+    let state_for_build = state.clone();
+    let prepared = tokio::task::spawn_blocking(move || {
+        let report = import_foundry_actor_json(&body)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
+        let profile_rel = default_foundry_profile_rel(
+            report.detected_system,
+            report.draft.active_lens_id.as_ref().map(|l| l.as_str()),
+        );
+        let pcc_path = resolve_rule_path(&state_for_build.config, profile_rel);
+        let engine = cached_engine(&state_for_build, &pcc_path)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
+        let pcc_relative = relativize_rule_path(&state_for_build.config, &pcc_path);
+        let envelope = NativeSaveEnvelope::new(
+            report.draft,
+            engine.pack().header.rules_fingerprint.clone(),
+            engine.pack().header.data_ref.clone(),
+        )
+        .with_pcc(Some(pcc_relative))
+        .with_computed_extensions(&state_for_build.mounted_extension_manifests());
+        Ok((envelope, report.detected_system, report.warnings))
+    })
+    .await;
+
+    let (envelope, detected_system, warnings) = match prepared {
+        Ok(Ok(tuple)) => tuple,
+        Ok(Err((status, message))) => return api_error(status, message),
+        Err(error) => {
+            return api_error(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("blocking task failed: {error}"),
+            );
+        }
+    };
+
+    let lock = state.mutation_lock.clone();
+    let _guard = lock.lock().await;
+    let saved = tokio::task::spawn_blocking(move || {
+        state
+            .repository
+            .save(&envelope)
+            .map_err(|error| (StatusCode::INTERNAL_SERVER_ERROR, error.to_string()))?;
+        let summary = summary_for(&envelope);
+        Ok((
+            StatusCode::CREATED,
+            Json(serde_json::json!({
+                "envelope": envelope,
+                "summary": summary,
+                "detected_system": detected_system.as_str(),
+                "warnings": warnings,
+            })),
+        )
+            .into_response())
+    })
+    .await;
+    blocking_api_response(saved)
 }

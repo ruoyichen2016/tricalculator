@@ -48,6 +48,7 @@ pub use character::{advancement_from_class_levels, draft_from_pcg, pcg_from_draf
 
 pub mod books;
 pub mod cache;
+pub mod foundry_vtt;
 pub mod native;
 
 pub use books::{collect_toml_paths, compile_toml_source};
@@ -56,3 +57,4 @@ pub use cache::{
     load_or_compile_rule_source, precompile_portable_snapshot, sibling_portable_snapshot_path,
     CachedLoad, DepStamp, PortableDepStamp, COMPILER_FINGERPRINT,
 };
+pub use foundry_vtt::{import_foundry_actor_json, FoundryImportReport, FoundrySystemKind};

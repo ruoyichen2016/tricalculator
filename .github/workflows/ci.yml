@@ -39,19 +39,21 @@ jobs:
       - name: Format
         run: cargo fmt --all -- --check
 
-      - name: Clippy (lint policy lives in [workspace.lints])
+      - name: Clippy (15-crate workspace; policy in [workspace.lints])
         run: cargo clippy --workspace --all-targets -- -D warnings
 
       # Tests that need ../raw/pcgen-master are reported as `ignored`
       # (see crates/pcgen-engine/build.rs); the full-data job runs them.
-      - name: Test
+      - name: Test (15-crate workspace)
         run: cargo test --workspace
 
-      - name: Build CLI
-        run: cargo build -q -p pcgen-cli
+      - name: Build CLI and save-migrate binaries
+        run: cargo build -q -p pcgen-cli --bin pcgen -p pcgen-save-migrate --bin pcgen-save-migrate
 
-      - name: CLI smoke
-        run: ./target/debug/pcgen demo
+      - name: CLI and save-migrate smoke
+        run: |
+          ./target/debug/pcgen demo
+          ./target/debug/pcgen-save-migrate --help >/dev/null
 
       - name: Mini import smoke
         run: ./target/debug/pcgen import-report tests/fixtures/campaign-mini/mini.pcc
@@ -93,9 +95,11 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Test core, import, engine-core, builder, save-migrate, output, and CLI
+      - name: Test portable crates (core, formula, ir, import, engine-core, builder, save-migrate, output, transpile, cli, tex --lib)
         shell: bash
-        run: cargo test -p pcgen-core -p pcgen-formula -p pcgen-ir -p pcgen-import -p pcgen-engine-core -p pcgen-builder -p pcgen-save-migrate -p pcgen-output -p pcgen-cli
+        run: |
+          cargo test -p pcgen-core -p pcgen-formula -p pcgen-ir -p pcgen-import -p pcgen-engine-core -p pcgen-builder -p pcgen-save-migrate -p pcgen-output -p pcgen-transpile -p pcgen-cli
+          cargo test -p pcgen-tex --lib
 
       - name: Validate RAW TOML books and profiles
         shell: bash

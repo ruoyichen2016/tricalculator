@@ -1,7 +1,9 @@
-use crate::args::ImportReportArgs;
-use crate::helpers::top_counts;
-use anyhow::{Context, Result};
-use pcgen_import::{compile_pcc, compile_pcc_cached};
+use crate::args::{ImportFoundryArgs, ImportReportArgs};
+use crate::helpers::{save_envelope, top_counts};
+use crate::rules::load_pack_from_args;
+use anyhow::{bail, Context, Result};
+use pcgen_builder::NativeSaveEnvelope;
+use pcgen_import::{compile_pcc, compile_pcc_cached, import_foundry_actor_json};
 use std::path::Path;
 
 pub(crate) fn run_transpile(pcc: &Path, out: &Path) -> Result<()> {
@@ -181,6 +183,68 @@ pub(crate) fn run_import_report(args: ImportReportArgs) -> Result<()> {
                 coverage.known_tag_occurrences,
                 coverage.legacy_tags
             );
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn run_import_foundry(args: ImportFoundryArgs) -> Result<()> {
+    let ImportFoundryArgs {
+        actor,
+        out,
+        rule_profile,
+        id,
+    } = args;
+    let bytes =
+        std::fs::read(&actor).with_context(|| format!("failed to read {}", actor.display()))?;
+    let mut report = import_foundry_actor_json(&bytes)
+        .with_context(|| format!("failed to import Foundry actor JSON {}", actor.display()))?;
+
+    if let Some(override_id) = id {
+        let trimmed = override_id.trim();
+        if trimmed.is_empty() {
+            bail!("--id cannot be empty");
+        }
+        report.draft.id = trimmed.to_string();
+    }
+
+    let profile_spec = rule_profile
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| report.detected_system.default_profile_slug());
+    let (source_path, pack) = load_pack_from_args(None, Some(profile_spec), false)?;
+
+    let envelope = NativeSaveEnvelope::new(
+        report.draft,
+        pack.header.rules_fingerprint.clone(),
+        pack.header.data_ref.clone(),
+    )
+    .with_pcc(Some(source_path.display().to_string()))
+    .with_computed_extensions(&pack.mounted_extensions);
+
+    save_envelope(&out, &envelope)?;
+
+    println!(
+        "imported {} ({}) [system: {}, lens: {}, schema: {}] -> {}",
+        envelope.character.name,
+        envelope.character.id,
+        report.detected_system.as_str(),
+        envelope
+            .character
+            .active_lens_id
+            .as_ref()
+            .map(|l| l.as_str())
+            .unwrap_or("default"),
+        envelope.schema,
+        out.display()
+    );
+    if report.warnings.is_empty() {
+        println!("warnings: none");
+    } else {
+        println!("warnings ({}):", report.warnings.len());
+        for warning in &report.warnings {
+            println!("  - {warning}");
         }
     }
     Ok(())

@@ -59,5 +59,8 @@ fn main() -> Result<()> {
         Command::Delete(args) => commands::bundle::run_delete(args),
         Command::MigrateSave(args) => commands::bundle::run_migrate_save(args),
         Command::CompareLenses(args) => commands::lens_diff::run_compare_lenses(args),
+        Command::ImportFoundry(args) => commands::import::run_import_foundry(args),
+        Command::Play(args) => commands::play::run_play(args),
+        Command::BatchExport(args) => commands::bundle::run_batch_export(args),
     }
 }

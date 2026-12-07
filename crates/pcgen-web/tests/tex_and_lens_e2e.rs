@@ -1737,3 +1737,169 @@ async fn zero_js_lens_diff_route_renders_deltas_filter_and_never_mutates_save() 
 
     let _ = std::fs::remove_dir_all(characters_root);
 }
+
+#[tokio::test]
+async fn foundry_pf1_import_via_api_and_build_form_exports_tex() {
+    let characters_root = temp_characters_root("foundry-pf1-web");
+    let repo = CharacterRepository::new(characters_root.clone());
+    let router = app(web_config(characters_root.clone()));
+
+    let pf1_actor = serde_json::json!({
+        "_id": "pf1-kyra-api",
+        "name": "Kyra Dawnflower",
+        "type": "character",
+        "_stats": { "systemId": "pf1" },
+        "system": {
+            "abilities": {
+                "str": { "value": 14 },
+                "dex": { "value": 10 },
+                "con": { "value": 14 },
+                "int": { "value": 10 },
+                "wis": { "value": 18 },
+                "cha": { "value": 12 }
+            },
+            "attributes": {
+                "cmb": { "total": 4 },
+                "cmd": { "total": 14 },
+                "savingThrows": {
+                    "fort": { "total": 5 },
+                    "ref": { "total": 1 },
+                    "will": { "total": 7 }
+                }
+            },
+            "traits": { "size": "med" },
+            "details": { "alignment": "ng", "deity": "Sarenrae" },
+            "skills": { "hea": { "rank": 3 }, "kre": { "rank": 3 } }
+        },
+        "items": [
+            { "name": "Human", "type": "race", "system": {} },
+            { "name": "Cleric", "type": "class", "system": { "level": 3 } },
+            { "name": "Selective Channeling", "type": "feat", "system": { "subType": "feat" } },
+            { "name": "Scimitar", "type": "weapon", "system": { "equipped": true } }
+        ]
+    });
+
+    // 1. Import via POST /api/characters/import-foundry -> 201 CREATED, SAVE_SCHEMA = 3
+    let api_req = match Request::builder()
+        .method("POST")
+        .uri("/api/characters/import-foundry")
+        .header("content-type", "application/json")
+        .body(Body::from(pf1_actor.to_string()))
+    {
+        Ok(r) => r,
+        Err(err) => panic!("build import-foundry request failed: {err}"),
+    };
+    let api_resp = match router.clone().oneshot(api_req).await {
+        Ok(r) => r,
+        Err(err) => panic!("oneshot import-foundry failed: {err}"),
+    };
+    assert_eq!(api_resp.status(), StatusCode::CREATED);
+    let api_bytes = match axum::body::to_bytes(api_resp.into_body(), usize::MAX).await {
+        Ok(b) => b,
+        Err(err) => panic!("read import-foundry response failed: {err}"),
+    };
+    let api_json: serde_json::Value = match serde_json::from_slice(&api_bytes) {
+        Ok(v) => v,
+        Err(err) => panic!("parse import-foundry JSON failed: {err}"),
+    };
+    assert_eq!(api_json["detected_system"], "pf1");
+    assert_eq!(api_json["envelope"]["schema"], pcgen_builder::SAVE_SCHEMA);
+    assert_eq!(api_json["envelope"]["character"]["id"], "pf1-kyra-api");
+    assert_eq!(
+        api_json["envelope"]["character"]["active_lens_id"],
+        "pf1_core"
+    );
+
+    // Persisted character exports cleanly via GET /characters/{id}/export/tex
+    let (st_tex_api, _, body_tex_api) =
+        send_get(&router, "/characters/pf1-kyra-api/export/tex").await;
+    assert_eq!(st_tex_api, StatusCode::OK);
+    let tex_api = String::from_utf8_lossy(&body_tex_api);
+    assert!(tex_api.contains("\\documentclass[neo-arcane]{gladius-sheet}"));
+    assert!(tex_api.contains("Kyra Dawnflower"));
+
+    // Fail-closed API rejection for non-character actor (npc) -> 400 BAD_REQUEST
+    let npc_req = match Request::builder()
+        .method("POST")
+        .uri("/api/characters/import-foundry")
+        .header("content-type", "application/json")
+        .body(Body::from(r#"{"name":"Goblin","type":"npc","system":{}}"#))
+    {
+        Ok(r) => r,
+        Err(err) => panic!("build npc request failed: {err}"),
+    };
+    let npc_resp = match router.clone().oneshot(npc_req).await {
+        Ok(r) => r,
+        Err(err) => panic!("oneshot npc failed: {err}"),
+    };
+    assert_eq!(npc_resp.status(), StatusCode::BAD_REQUEST);
+
+    // 2. Zero-JS `/build` page renders "Import FoundryVTT Actor JSON" form with zero `<script>`
+    let (st_landing, _, bytes_landing) = send_get(&router, "/build").await;
+    assert_eq!(st_landing, StatusCode::OK);
+    let landing_html = String::from_utf8_lossy(&bytes_landing);
+    assert!(!landing_html.contains("<script"));
+    assert!(landing_html.contains("Import FoundryVTT Actor JSON"));
+    assert!(landing_html.contains("name=\"foundry_json\""));
+
+    // 3. Submit Foundry PF1 Actor JSON through `/build` form -> persisted -> `/export/tex`
+    let encoded_actor: String = pf1_actor
+        .to_string()
+        .bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+                (b as char).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect();
+    let (loc, build_html) = post_form_follow(
+        &router,
+        "/build",
+        &format!("op=import_foundry&level=1&revision=0&id=kyra-build-form&pcc=&foundry_json={encoded_actor}"),
+    )
+    .await;
+    assert!(
+        loc.contains("id=kyra-build-form"),
+        "expected redirect to imported character, loc={loc}"
+    );
+    assert!(build_html.contains("Imported Kyra Dawnflower from FoundryVTT PF1"));
+    assert!(!build_html.contains("<script"));
+
+    let persisted = match repo.load("kyra-build-form") {
+        Ok(env) => env,
+        Err(err) => panic!("expected kyra-build-form saved in repository: {err}"),
+    };
+    assert_eq!(persisted.schema, pcgen_builder::SAVE_SCHEMA);
+    assert_eq!(
+        persisted
+            .character
+            .active_lens_id
+            .as_ref()
+            .map(|l| l.as_str()),
+        Some("pf1_core")
+    );
+
+    let (st_tex_form, _, body_tex_form) = send_get(
+        &router,
+        "/characters/kyra-build-form/export/tex?theme=ink-saver",
+    )
+    .await;
+    assert_eq!(st_tex_form, StatusCode::OK);
+    let tex_form = String::from_utf8_lossy(&body_tex_form);
+    assert!(tex_form.contains("\\documentclass[ink-saver]{gladius-sheet}"));
+    assert!(tex_form.contains("Kyra Dawnflower"));
+
+    // Fail-closed `/build` form submission renders unified DecisionStatus error notice
+    let (_, bad_form_html) = post_form_follow(
+        &router,
+        "/build",
+        "op=import_foundry&level=1&revision=0&id=&pcc=&foundry_json=%7Binvalid",
+    )
+    .await;
+    assert!(bad_form_html.contains("FoundryVTT import failed"));
+    assert!(!bad_form_html.contains("<script"));
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}

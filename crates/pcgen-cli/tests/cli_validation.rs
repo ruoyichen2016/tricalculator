@@ -2224,3 +2224,546 @@ fn cli_compare_lenses_undead_lich_shows_pf1_cha_to_hp_and_fort_delta() {
         "expected PF1 Core skill cut ({skill_count_pf1}) > PF1 Unchained ({skill_count_unchained})"
     );
 }
+
+#[test]
+fn cli_import_foundry_d35e_pf1_and_live_exporter_roundtrip() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("import-foundry");
+
+    // 1. Hand-crafted PF1 actor JSON -> import-foundry -> SAVE_SCHEMA = 3 envelope
+    let pf1_actor_path = tmp.path().join("valeros_pf1.json");
+    let pf1_save_path = tmp.path().join("valeros_save.json");
+    let pf1_actor = serde_json::json!({
+        "_id": "pf1-valeros",
+        "name": "Valeros",
+        "type": "character",
+        "_stats": { "systemId": "pf1" },
+        "system": {
+            "abilities": {
+                "str": { "value": 16 },
+                "dex": { "value": 15 },
+                "con": { "value": 14 },
+                "int": { "value": 10 },
+                "wis": { "value": 12 },
+                "cha": { "value": 11 }
+            },
+            "attributes": { "cmb": { "total": 4 }, "cmd": { "total": 16 } },
+            "traits": { "size": "med" },
+            "details": { "alignment": "ng", "deity": "Cayden Cailean" },
+            "skills": { "clm": { "rank": 2 }, "per": { "rank": 2 } }
+        },
+        "items": [
+            { "name": "Human", "type": "race", "system": {} },
+            { "name": "Fighter", "type": "class", "system": { "level": 2 } },
+            { "name": "Power Attack", "type": "feat", "system": { "subType": "feat" } },
+            { "name": "Longsword", "type": "weapon", "system": { "equipped": true } }
+        ]
+    });
+    if let Err(err) = std::fs::write(&pf1_actor_path, pf1_actor.to_string()) {
+        panic!("failed to write pf1 fixture: {err}");
+    }
+    let pf1_actor_arg = pf1_actor_path.to_string_lossy().to_string();
+    let pf1_save_arg = pf1_save_path.to_string_lossy().to_string();
+    let pf1_stdout = run_pcgen_ok(
+        &root,
+        &[
+            "import-foundry",
+            &pf1_actor_arg,
+            "--out",
+            &pf1_save_arg,
+            "--id",
+            "valeros-cli",
+        ],
+    );
+    let pf1_text = String::from_utf8_lossy(&pf1_stdout);
+    assert!(pf1_text.contains("system: pf1"), "stdout={pf1_text}");
+    assert!(pf1_text.contains("lens: pf1_core"), "stdout={pf1_text}");
+    assert!(pf1_text.contains("schema: 3"), "stdout={pf1_text}");
+
+    let saved_bytes = match std::fs::read(&pf1_save_path) {
+        Ok(b) => b,
+        Err(err) => panic!("failed to read saved pf1 envelope: {err}"),
+    };
+    let saved_json: Value = match serde_json::from_slice(&saved_bytes) {
+        Ok(v) => v,
+        Err(err) => panic!("invalid saved pf1 envelope JSON: {err}"),
+    };
+    assert_eq!(saved_json["schema"], 3);
+    assert_eq!(saved_json["character"]["id"], "valeros-cli");
+    assert_eq!(saved_json["character"]["active_lens_id"], "pf1_core");
+    assert_eq!(saved_json["character"]["stats"]["STR"], 16);
+
+    // 2. Live D35E export via `pcgen export --format foundry-vtt` -> `pcgen import-foundry` round-trip
+    let d35e_origin_save = tmp.path().join("tordek_origin.json");
+    let d35e_exported_foundry = tmp.path().join("tordek_foundry.json");
+    let d35e_roundtrip_save = tmp.path().join("tordek_roundtrip.json");
+    let d35e_origin_arg = d35e_origin_save.to_string_lossy().to_string();
+    let d35e_foundry_arg = d35e_exported_foundry.to_string_lossy().to_string();
+    let d35e_rt_arg = d35e_roundtrip_save.to_string_lossy().to_string();
+
+    run_pcgen_ok(
+        &root,
+        &[
+            "create",
+            "--rule-profile",
+            "wotc_official",
+            "--name",
+            "Tordek",
+            "--race",
+            "Dwarf",
+            "--class",
+            "Fighter",
+            "--level",
+            "3",
+            "--stat",
+            "STR=16",
+            "--stat",
+            "CON=16",
+            "--ability",
+            "FEAT=Power Attack",
+            "--out",
+            &d35e_origin_arg,
+        ],
+    );
+    run_pcgen_ok(
+        &root,
+        &[
+            "export",
+            &d35e_origin_arg,
+            "--rule-profile",
+            "wotc_official",
+            "--format",
+            "foundry-vtt",
+            "--out",
+            &d35e_foundry_arg,
+        ],
+    );
+    let d35e_stdout = run_pcgen_ok(
+        &root,
+        &[
+            "import-foundry",
+            &d35e_foundry_arg,
+            "--out",
+            &d35e_rt_arg,
+            "--profile",
+            "wotc_official",
+        ],
+    );
+    let d35e_text = String::from_utf8_lossy(&d35e_stdout);
+    assert!(d35e_text.contains("system: d35e"), "stdout={d35e_text}");
+    assert!(d35e_text.contains("lens: dnd35"), "stdout={d35e_text}");
+    let rt_bytes = match std::fs::read(&d35e_roundtrip_save) {
+        Ok(b) => b,
+        Err(err) => panic!("failed to read roundtrip save: {err}"),
+    };
+    let rt_json: Value = match serde_json::from_slice(&rt_bytes) {
+        Ok(v) => v,
+        Err(err) => panic!("invalid roundtrip JSON: {err}"),
+    };
+    assert_eq!(rt_json["schema"], 3);
+    assert_eq!(rt_json["character"]["name"], "Tordek");
+    assert_eq!(rt_json["character"]["race_id"], "Dwarf");
+    assert_eq!(rt_json["character"]["active_lens_id"], "dnd35");
+    assert_eq!(
+        rt_json["character"]["advancement"].as_array().map(Vec::len),
+        Some(3)
+    );
+}
+
+fn create_seeded_play_brawler(root: &Path, save_path: &Path) -> String {
+    let save_arg = save_path.to_string_lossy().to_string();
+    run_pcgen_ok(
+        root,
+        &[
+            "create",
+            "--rule-profile",
+            "pf1_core",
+            "--name",
+            "Krag",
+            "--race",
+            "Human",
+            "--class",
+            "Fighter",
+            "--level",
+            "6",
+            "--stat",
+            "STR=18",
+            "--stat",
+            "DEX=14",
+            "--out",
+            &save_arg,
+        ],
+    );
+    let raw_bytes = match std::fs::read(save_path) {
+        Ok(b) => b,
+        Err(err) => panic!("failed to read brawler save: {err}"),
+    };
+    let mut env_val: Value = match serde_json::from_slice(&raw_bytes) {
+        Ok(v) => v,
+        Err(err) => panic!("invalid save JSON: {err}"),
+    };
+    env_val["character"]["encounter_ledger"] = serde_json::json!({
+        "clock": { "round": 1, "turn_index": 0, "elapsed_seconds": 0, "active_actor": null, "next_lease_id": 1 },
+        "pools": [
+            [
+                { "actor": "self", "pool_id": "martial_flexibility_uses" },
+                { "capacity": 5, "spent": 3, "cadence": "daily" }
+            ],
+            [
+                { "actor": "self", "pool_id": "panache" },
+                { "capacity": 3, "spent": 2, "cadence": "encounter" }
+            ]
+        ]
+    });
+    env_val["character"]["decisions"] = serde_json::json!([
+        {
+            "slot_path": "features.shaman.primary_spirit",
+            "acquired_at_level": 1,
+            "cadence": "build_permanent",
+            "binding": { "kind": "bound", "value": "life" },
+            "unbound_policy": "required"
+        },
+        {
+            "slot_path": "features.shaman.wandering_spirit",
+            "acquired_at_level": 4,
+            "cadence": "daily_rest",
+            "binding": { "kind": "bound", "value": "lore" },
+            "unbound_policy": "allow_unbound_no_op"
+        }
+    ]);
+    if let Err(err) = std::fs::write(save_path, env_val.to_string()) {
+        panic!("failed to update seeded save: {err}");
+    }
+    save_arg
+}
+
+#[test]
+fn cli_play_wield_flex_and_aura() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("play-wield-flex-aura");
+    let save_path = tmp.path().join("brawler.json");
+    let save_arg = create_seeded_play_brawler(&root, &save_path);
+
+    let wield_out = run_pcgen_ok(
+        &root,
+        &[
+            "play",
+            "wield",
+            &save_arg,
+            "--weapon",
+            "Longsword",
+            "--topology",
+            "two-handed",
+        ],
+    );
+    let wield_text = String::from_utf8_lossy(&wield_out);
+    assert!(
+        wield_text.contains("two_hand_power_eligible=true"),
+        "wield={wield_text}"
+    );
+    assert!(
+        wield_text.contains("parry_eligible=true"),
+        "wield={wield_text}"
+    );
+
+    let thrown_out = run_pcgen_ok(
+        &root,
+        &[
+            "play",
+            "wield",
+            &save_arg,
+            "--weapon",
+            "Dagger",
+            "--topology",
+            "thrown",
+        ],
+    );
+    let thrown_text = String::from_utf8_lossy(&thrown_out);
+    assert!(
+        thrown_text.contains("two_hand_power_eligible=false"),
+        "thrown={thrown_text}"
+    );
+    assert!(
+        thrown_text.contains("parry_eligible=false"),
+        "thrown={thrown_text}"
+    );
+
+    let flex1 = run_pcgen_ok(
+        &root,
+        &[
+            "play",
+            "flex",
+            &save_arg,
+            "--acquire",
+            "Power Attack",
+            "--cap",
+            "2",
+        ],
+    );
+    assert!(String::from_utf8_lossy(&flex1).contains("lease:1"));
+
+    let flex2 = run_pcgen_ok(&root, &["play", "flex", &save_arg, "--acquire", "Cleave"]);
+    let flex2_text = String::from_utf8_lossy(&flex2);
+    assert!(flex2_text.contains("lease:2"), "flex2={flex2_text}");
+    assert!(flex2_text.contains("occupancy=2/2"), "flex2={flex2_text}");
+
+    let flex3_err = pcgen()
+        .current_dir(&root)
+        .args(["play", "flex", &save_arg, "--acquire", "Improved Trip"])
+        .output();
+    match flex3_err {
+        Ok(out) => assert!(
+            !out.status.success(),
+            "expected concurrency cap enforcement error, stdout={}",
+            String::from_utf8_lossy(&out.stdout)
+        ),
+        Err(err) => panic!("failed to spawn pcgen play flex: {err}"),
+    }
+
+    let evict_out = run_pcgen_ok(&root, &["play", "flex", &save_arg, "--evict", "1"]);
+    assert!(String::from_utf8_lossy(&evict_out).contains("evicted lease:1"));
+
+    let aura_accept = run_pcgen_ok(
+        &root,
+        &[
+            "play",
+            "aura",
+            &save_arg,
+            "--ally",
+            "valeros",
+            "--consent",
+            "accept",
+        ],
+    );
+    assert!(String::from_utf8_lossy(&aura_accept).contains("AcceptExternal"));
+    let aura_decline = run_pcgen_ok(
+        &root,
+        &[
+            "play",
+            "aura",
+            &save_arg,
+            "--ally",
+            "merisiel",
+            "--consent",
+            "decline",
+        ],
+    );
+    assert!(String::from_utf8_lossy(&aura_decline).contains("Decline"));
+}
+
+#[test]
+fn cli_play_status_and_rest() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("play-status-rest");
+    let save_path = tmp.path().join("brawler.json");
+    let save_arg = create_seeded_play_brawler(&root, &save_path);
+
+    run_pcgen_ok(
+        &root,
+        &["play", "flex", &save_arg, "--acquire", "Power Attack"],
+    );
+    run_pcgen_ok(
+        &root,
+        &[
+            "play",
+            "aura",
+            &save_arg,
+            "--ally",
+            "valeros",
+            "--consent",
+            "accept",
+        ],
+    );
+
+    let status_out = run_pcgen_ok(&root, &["play", "status", &save_arg]);
+    let status_text = String::from_utf8_lossy(&status_out);
+    assert!(status_text.contains("lease:1"), "status={status_text}");
+    assert!(status_text.contains("valeros"), "status={status_text}");
+    assert!(
+        status_text.contains("martial_flexibility_uses"),
+        "status={status_text}"
+    );
+    assert!(
+        status_text.contains("WieldTopology"),
+        "status={status_text}"
+    );
+
+    let rest_enc = run_pcgen_ok(&root, &["play", "rest", &save_arg, "--kind", "encounter"]);
+    assert!(
+        String::from_utf8_lossy(&rest_enc).contains("expired_leases=1"),
+        "rest_enc={}",
+        String::from_utf8_lossy(&rest_enc)
+    );
+    let after_enc_bytes = match std::fs::read(&save_path) {
+        Ok(b) => b,
+        Err(err) => panic!("read after encounter rest: {err}"),
+    };
+    let after_enc: Value = match serde_json::from_slice(&after_enc_bytes) {
+        Ok(v) => v,
+        Err(err) => panic!("parse after encounter rest: {err}"),
+    };
+    assert_eq!(
+        after_enc["character"]["decisions"][1]["binding"]["kind"], "bound",
+        "DailyRest slot must stay bound across encounter rest"
+    );
+
+    let rest_daily = run_pcgen_ok(&root, &["play", "rest", &save_arg, "--kind", "daily"]);
+    assert!(
+        String::from_utf8_lossy(&rest_daily).contains("reset_daily_decisions=1"),
+        "rest_daily={}",
+        String::from_utf8_lossy(&rest_daily)
+    );
+    let after_daily_bytes = match std::fs::read(&save_path) {
+        Ok(b) => b,
+        Err(err) => panic!("read after daily rest: {err}"),
+    };
+    let after_daily: Value = match serde_json::from_slice(&after_daily_bytes) {
+        Ok(v) => v,
+        Err(err) => panic!("parse after daily rest: {err}"),
+    };
+    let decisions = match after_daily["character"]["decisions"].as_array() {
+        Some(arr) => arr,
+        None => panic!("expected decisions array preserved after daily rest: {after_daily}"),
+    };
+    assert_eq!(decisions.len(), 2, "slot definitions must be preserved");
+    assert_eq!(decisions[0]["slot_path"], "features.shaman.primary_spirit");
+    assert_eq!(decisions[0]["binding"]["kind"], "bound");
+    assert_eq!(decisions[0]["binding"]["value"], "life");
+    assert_eq!(
+        decisions[1]["slot_path"],
+        "features.shaman.wandering_spirit"
+    );
+    assert_eq!(
+        decisions[1]["binding"]["kind"], "unbound_no_op",
+        "DailyRest slot must transition to unbound_no_op: {after_daily}"
+    );
+}
+
+#[test]
+fn cli_batch_export_multi_character_directory_to_statblock_foundry_and_tex() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("batch-export");
+    let chars_dir = tmp.path().join("chars");
+    let out_dir = tmp.path().join("exports");
+    if let Err(err) = std::fs::create_dir_all(&chars_dir) {
+        panic!("failed to create chars dir: {err}");
+    }
+
+    let hero1_path = chars_dir.join("hero_fighter.json");
+    let hero2_path = chars_dir.join("hero_wizard.json");
+    let hero1_arg = hero1_path.to_string_lossy().to_string();
+    let hero2_arg = hero2_path.to_string_lossy().to_string();
+
+    run_pcgen_ok(
+        &root,
+        &[
+            "create",
+            "--rule-profile",
+            "wotc_official",
+            "--name",
+            "Regdar",
+            "--race",
+            "Human",
+            "--class",
+            "Fighter",
+            "--level",
+            "3",
+            "--stat",
+            "STR=16",
+            "--out",
+            &hero1_arg,
+        ],
+    );
+    run_pcgen_ok(
+        &root,
+        &[
+            "create",
+            "--rule-profile",
+            "wotc_official",
+            "--name",
+            "Mialee",
+            "--race",
+            "Elf",
+            "--class",
+            "Wizard",
+            "--level",
+            "3",
+            "--stat",
+            "INT=17",
+            "--out",
+            &hero2_arg,
+        ],
+    );
+
+    let chars_arg = chars_dir.to_string_lossy().to_string();
+    let out_arg = out_dir.to_string_lossy().to_string();
+    let batch_out = run_pcgen_ok(
+        &root,
+        &[
+            "batch-export",
+            &chars_arg,
+            "--out-dir",
+            &out_arg,
+            "--formats",
+            "statblock,foundry-vtt,tex",
+            "--profile",
+            "wotc_official",
+            "--theme",
+            "ink-saver",
+        ],
+    );
+    let batch_text = String::from_utf8_lossy(&batch_out);
+    assert!(
+        batch_text.contains("batch-exported 2 character(s)"),
+        "batch_out={batch_text}"
+    );
+    assert!(batch_text.contains("6 file(s)"), "batch_out={batch_text}");
+
+    let manifest_bytes = match std::fs::read(out_dir.join("manifest.json")) {
+        Ok(b) => b,
+        Err(err) => panic!("failed to read batch-export manifest.json: {err}"),
+    };
+    let manifest: Value = match serde_json::from_slice(&manifest_bytes) {
+        Ok(v) => v,
+        Err(err) => panic!("invalid manifest.json: {err}"),
+    };
+    assert_eq!(manifest["character_count"], 2);
+    assert_eq!(manifest["exported_files"], 6);
+    assert_eq!(manifest["theme"], "ink-saver");
+
+    let chars_arr = match manifest["characters"].as_array() {
+        Some(arr) => arr,
+        None => panic!("expected characters array in manifest"),
+    };
+    assert_eq!(chars_arr.len(), 2);
+    for entry in chars_arr {
+        let files = match entry["files"].as_array() {
+            Some(f) => f,
+            None => panic!("expected files array for character entry"),
+        };
+        assert_eq!(files.len(), 3);
+        for file_obj in files {
+            let filename = file_obj["file"].as_str().unwrap_or("");
+            let full = out_dir.join(filename);
+            assert!(full.is_file(), "missing exported file {}", full.display());
+            let content = match std::fs::read_to_string(&full) {
+                Ok(c) => c,
+                Err(err) => panic!("failed reading {}: {err}", full.display()),
+            };
+            assert!(!content.trim().is_empty(), "empty file {}", full.display());
+            if filename.ends_with(".foundry.json") {
+                let parsed: Value = match serde_json::from_str(&content) {
+                    Ok(v) => v,
+                    Err(err) => panic!("invalid foundry json {}: {err}", full.display()),
+                };
+                assert_eq!(parsed["type"], "character");
+            } else if filename.ends_with(".tex") {
+                assert!(
+                    content.contains("\\documentclass"),
+                    "expected valid LaTeX source in {}",
+                    full.display()
+                );
+            }
+        }
+    }
+}

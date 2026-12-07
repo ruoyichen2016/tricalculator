@@ -308,6 +308,10 @@ fn api_routes() -> Router<AppState> {
             post(api::characters::create_character_from_request),
         )
         .route(
+            "/api/characters/import-foundry",
+            post(api::characters::import_foundry),
+        )
+        .route(
             "/api/characters/{id}",
             get(api::characters::character).delete(api::characters::delete_character),
         )

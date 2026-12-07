@@ -243,9 +243,43 @@ fn render_create_form(out: &mut String, state: &AppState, q: &QueryForm, open_by
         });
 }
 
+fn render_import_foundry_form(out: &mut String, state: &AppState) {
+    let profiles = super::available_rule_profiles(&state.config);
+    let mut profile_options = Vec::with_capacity(profiles.len() + 1);
+    profile_options.push(
+        SelectOption::new(
+            "",
+            "Auto-detect from Foundry actor (PF1 -> pf1_core, D35E -> wotc_official)",
+        )
+        .selected(true),
+    );
+    for (_, rel, label) in profiles {
+        profile_options.push(SelectOption::new(rel, label));
+    }
+
+    DetailsSpec::new("Import FoundryVTT Actor JSON")
+        .intro("Paste a FoundryVTT D35E or PF1 character Actor JSON document to create a persisted SAVE_SCHEMA = 3 character with automatic RuleLens detection.")
+        .render(out, |out| {
+            FormSpec::plain_post("/build", "Import FoundryVTT actor")
+                .hidden("op", "import_foundry")
+                .hidden("level", "1")
+                .hidden("revision", "0")
+                .div("grid", |g| {
+                    g.text("Character ID override (optional)", "id", "").select(
+                        "Rule profile override (optional)",
+                        "pcc",
+                        profile_options,
+                    )
+                })
+                .textarea_rows("FoundryVTT Actor JSON (D35E or PF1)", "foundry_json", "", 10)
+                .render_plain(out);
+        });
+}
+
 fn render_empty_landing(out: &mut String, state: &AppState, q: &QueryForm) {
     out.push_str("<section><h2>Start or select a character</h2>");
     render_create_form(out, state, q, true);
+    render_import_foundry_form(out, state);
     if let Ok(items) = state.repository.list() {
         if !items.is_empty() {
             let _ = write!(
@@ -1528,6 +1562,113 @@ async fn save_racial_art_stack(
     ))
 }
 
+async fn save_import_foundry(
+    state: AppState,
+    f: BTreeMap<String, String>,
+) -> axum::response::Response {
+    let joined = {
+        let lock = state.mutation_lock.clone();
+        let _guard = lock.lock().await;
+        let state_for_save = state.clone();
+        tokio::task::spawn_blocking(move || -> forms::FormResult<(String, u32, String, String)> {
+            let raw_json = form_required(&f, "foundry_json")?;
+            let mut report = pcgen_import::import_foundry_actor_json(raw_json.as_bytes())
+                .map_err(|err| forms::FormError::invalid_field(err.to_string()))?;
+
+            if let Some(override_id) = f.get("id").map(|s| s.trim()).filter(|s| !s.is_empty()) {
+                if !override_id
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
+                {
+                    return Err(forms::FormError::invalid_field(
+                        "Use letters, digits, hyphens or underscores for the character ID",
+                    ));
+                }
+                report.draft.id = override_id.to_string();
+            }
+
+            let requested_pcc = f
+                .get("pcc")
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| {
+                    super::api::characters::default_foundry_profile_rel(
+                        report.detected_system,
+                        report.draft.active_lens_id.as_ref().map(|l| l.as_str()),
+                    )
+                });
+            let pcc_path = super::resolve_rule_path(&state_for_save.config, requested_pcc);
+            let engine = cached_engine(&state_for_save, &pcc_path)?;
+            let pcc_relative = super::relativize_rule_path(&state_for_save.config, &pcc_path);
+
+            let imported_id = report.draft.id.clone();
+            let imported_name = report.draft.name.clone();
+            let total_level = report.draft.total_level().max(1);
+            let detected_label = report.detected_system.label();
+            let envelope = NativeSaveEnvelope::new(
+                report.draft,
+                engine.pack().header.rules_fingerprint.clone(),
+                engine.pack().header.data_ref.clone(),
+            )
+            .with_pcc(Some(pcc_relative))
+            .with_computed_extensions(&state_for_save.mounted_extension_manifests());
+
+            state_for_save
+                .repository
+                .save(&envelope)
+                .map_err(forms::FormError::from)?;
+
+            let mut warnings_html = String::new();
+            if !report.warnings.is_empty() {
+                warnings_html.push_str("<div class=\"notice\" role=\"status\"><strong>Import warnings</strong><ul>");
+                for warning in &report.warnings {
+                    let _ = write!(warnings_html, "<li>{}</li>", escape(warning));
+                }
+                warnings_html.push_str("</ul></div>");
+            }
+            let message = format!(
+                "Imported {imported_name} from {detected_label} (schema {}).",
+                envelope.schema
+            );
+            Ok((imported_id, total_level, message, warnings_html))
+        })
+        .await
+    };
+
+    match joined {
+        Ok(Ok((imported_id, total_level, message, raw_html))) => {
+            let mut entry = super::flash::FlashEntry::ok(message);
+            entry.raw_html = raw_html;
+            let tok = state.flash.put(entry).to_string();
+            let level_s = total_level.to_string();
+            super::flash::see_other(super::flash::redirect_url(
+                "/build",
+                [
+                    ("id", imported_id.as_str()),
+                    ("level", level_s.as_str()),
+                    ("flash", tok.as_str()),
+                ],
+            ))
+        }
+        Ok(Err(err)) => {
+            let entry = super::flash::FlashEntry::from_form_error("FoundryVTT import failed", &err);
+            let tok = state.flash.put(entry).to_string();
+            super::flash::see_other(super::flash::redirect_url(
+                "/build",
+                [("flash", tok.as_str())],
+            ))
+        }
+        Err(err) => {
+            let entry = super::flash::FlashEntry::blocking_failed("FoundryVTT import failed", &err);
+            let tok = state.flash.put(entry).to_string();
+            super::flash::see_other(super::flash::redirect_url(
+                "/build",
+                [("flash", tok.as_str())],
+            ))
+        }
+    }
+}
+
 pub(super) async fn save(
     State(state): State<AppState>,
     Form(f): Form<BTreeMap<String, String>>,
@@ -1542,6 +1683,9 @@ pub(super) async fn save(
     };
     if f.get("op").is_some_and(|op| op == "create") {
         return save_create(state, f, q).await;
+    }
+    if f.get("op").is_some_and(|op| op == "import_foundry") {
+        return save_import_foundry(state, f).await;
     }
     if f.get("op").is_some_and(|op| op == "archetype_stack") {
         return save_archetype_stack(state, f, q).await;

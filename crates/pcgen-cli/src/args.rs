@@ -422,6 +422,146 @@ pub(crate) struct CompareLensesArgs {
     pub(crate) format: CompareLensesFormat,
 }
 
+#[derive(Debug, Args)]
+pub(crate) struct ImportFoundryArgs {
+    /// Path to a FoundryVTT D35E or PF1 character Actor JSON file.
+    pub(crate) actor: PathBuf,
+    /// Output native save envelope path (`SAVE_SCHEMA = 3`).
+    #[arg(long)]
+    pub(crate) out: PathBuf,
+    /// Optional rule profile slug or `.toml`/`.pcc` path (defaults to detected system profile).
+    #[arg(long = "rule-profile", alias = "profile")]
+    pub(crate) rule_profile: Option<String>,
+    /// Optional explicit character ID override.
+    #[arg(long)]
+    pub(crate) id: Option<String>,
+}
+
+/// Rest cadence for `pcgen play rest`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum RestKind {
+    Encounter,
+    Daily,
+}
+
+/// Wield grip and attack delivery topology for `pcgen play wield`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum PlayWieldTopology {
+    #[value(name = "one-handed")]
+    OneHanded,
+    #[value(name = "two-handed")]
+    TwoHanded,
+    #[value(name = "two-weapon-primary")]
+    TwoWeaponPrimary,
+    #[value(name = "two-weapon-offhand")]
+    TwoWeaponOffhand,
+    #[value(name = "thrown")]
+    Thrown,
+    #[value(name = "ranged")]
+    Ranged,
+}
+
+/// Aura consent stance for `pcgen play aura`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum PlayAuraConsent {
+    #[value(alias = "accept_external")]
+    Accept,
+    #[value(name = "use-own-rage", alias = "use_own_rage_stats")]
+    UseOwnRage,
+    Decline,
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct PlayArgs {
+    /// Directory containing `<id>.json` saves when `<save_or_id>` is passed as an ID.
+    #[arg(long = "characters-dir", global = true, value_name = "DIR")]
+    pub(crate) characters_dir: Option<PathBuf>,
+    #[command(subcommand)]
+    pub(crate) command: PlayCommand,
+}
+
+#[derive(Debug, Subcommand)]
+pub(crate) enum PlayCommand {
+    /// Inspect live EncounterLedger pools, clocks, marks, lockouts, leases, aura consents, and WieldTopology.
+    Status {
+        /// Path to a native save JSON or character ID inside `--characters-dir`.
+        save_or_id: String,
+        /// Emit structured JSON instead of plain text.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run an encounter or daily rest reset on EncounterLedger pools/leases and save atomically.
+    Rest {
+        /// Path to a native save JSON or character ID inside `--characters-dir`.
+        save_or_id: String,
+        /// Reset cadence (`encounter` or `daily`).
+        #[arg(long, value_enum, ignore_case = true)]
+        kind: RestKind,
+    },
+    /// Update active WieldTopology and print live attack, parry, and two-handed power eligibility.
+    Wield {
+        /// Path to a native save JSON or character ID inside `--characters-dir`.
+        save_or_id: String,
+        /// Weapon ID or name (e.g. `Longsword`, `Dagger`, `Rapier`, `Longbow`).
+        #[arg(long)]
+        weapon: String,
+        /// Target grip and attack delivery topology.
+        #[arg(long, value_enum, ignore_case = true)]
+        topology: PlayWieldTopology,
+    },
+    /// Acquire or evict a Brawler Martial Flexibility combat feat lease with concurrency enforcement.
+    Flex {
+        /// Path to a native save JSON or character ID inside `--characters-dir`.
+        save_or_id: String,
+        /// Combat feat to acquire into a fresh timed overlay lease.
+        #[arg(long, conflicts_with = "evict", required_unless_present = "evict")]
+        acquire: Option<String>,
+        /// Active lease ID (e.g. `1` or `lease:1`) to evict.
+        #[arg(long, conflicts_with = "acquire", required_unless_present = "acquire")]
+        evict: Option<String>,
+        /// Explicit occupant IDs to evict when acquiring into a full multi-slot group.
+        #[arg(long = "evict-id")]
+        evict_ids: Vec<String>,
+        /// Lease duration in rounds when acquiring (default: 10 = 1 minute).
+        #[arg(long, default_value_t = 10)]
+        duration: u32,
+        /// Optional concurrency slot cap override (1..=4).
+        #[arg(long)]
+        cap: Option<u32>,
+    },
+    /// Update Skald (or projected) AuraConsent stance for a party ally in EncounterLedger.
+    Aura {
+        /// Path to a native save JSON or character ID inside `--characters-dir`.
+        save_or_id: String,
+        /// Ally actor ID (e.g. `valeros`, `self`).
+        #[arg(long)]
+        ally: String,
+        /// Consent stance (`accept`, `decline`, or `use-own-rage`).
+        #[arg(long, value_enum, ignore_case = true)]
+        consent: PlayAuraConsent,
+        /// Projected aura source key (defaults to `skald:inspired_rage`).
+        #[arg(long, default_value = "skald:inspired_rage")]
+        source: String,
+    },
+}
+
+#[derive(Debug, Args)]
+pub(crate) struct BatchExportArgs {
+    /// Directory containing character save JSON files (legacy saves auto-migrated at boundary).
+    pub(crate) dir: PathBuf,
+    /// Output directory where per-character exports and `manifest.json` are written.
+    #[arg(long = "out-dir")]
+    pub(crate) out_dir: PathBuf,
+    /// Comma-separated list of export formats (`text,markdown,json,html,statblock,foundry-vtt,tex,pdf`).
+    #[arg(long, value_enum, value_delimiter = ',', ignore_case = true, num_args = 1.., required = true)]
+    pub(crate) formats: Vec<CliOutputFormat>,
+    #[command(flatten)]
+    pub(crate) rules: PackSourceArgs,
+    /// Visual theme for `tex` and `pdf` exports (`neo-arcane` or `ink-saver`).
+    #[arg(long, value_enum, ignore_case = true, default_value_t = CliSheetTheme::NeoArcane)]
+    pub(crate) theme: CliSheetTheme,
+}
+
 #[derive(Debug, Parser)]
 #[command(name = "pcgen", version, about = "PCGen-Rust character engine")]
 pub(crate) struct Cli {
@@ -549,6 +689,12 @@ pub(crate) enum Command {
     MigrateSave(MigrateSaveArgs),
     /// Compare one character side by side across multiple RuleLenses (3.5e, PF1 Core, PF1 Unchained, custom).
     CompareLenses(CompareLensesArgs),
+    /// Import a FoundryVTT D35E or PF1 character Actor JSON into a canonical SAVE_SCHEMA = 3 save.
+    ImportFoundry(ImportFoundryArgs),
+    /// Live tabletop EncounterLedger and WieldTopology play commands (status, rest, wield, flex, aura).
+    Play(PlayArgs),
+    /// Batch-export every character save in a directory across multiple output formats with a manifest.
+    BatchExport(BatchExportArgs),
 }
 
 pub(crate) fn parse_pairs(values: &[String]) -> Result<BTreeMap<String, i32>> {
