@@ -2,7 +2,7 @@
 //! Resilience), Draconic Auras / Adaptation / Voice / Feather Fall / Frightful Presence,
 //! Spider Climb, and Hexblade Dark Companion / Cursed Blow / Hamper Magic / Eldritch Erosion forms.
 
-use super::super::forms::{activation_injuries, number, value, FormResult};
+use super::super::forms::{activation_injuries, number, value, FormError, FormResult};
 use super::serde_form::{
     checkbox, deserialize_form, from_str, opt_from_str, opt_nonempty, opt_parse_enum, opt_scalar,
     opt_str, parse_enum, scalar,
@@ -161,7 +161,10 @@ fn execute_blast_or_ray(
                 solid_collision: f.contains_key("repelling_collision"),
                 collision_dice: value(f, "repelling_dice")?
                     .split_whitespace()
-                    .map(|die| die.parse::<u32>().map_err(|_| "Invalid collision d6"))
+                    .map(|die| {
+                        die.parse::<u32>()
+                            .map_err(|_| FormError::invalid_field("Invalid collision d6"))
+                    })
                     .collect::<Result<Vec<_>, _>>()?,
             })
         } else {
@@ -372,7 +375,7 @@ fn execute_warlock(
             },
             f.contains_key("ordinary_scent_success"),
         )?),
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -398,11 +401,15 @@ fn execute_warlock_skill_invocation_start(
             continue;
         }
         if hit.is_empty() {
-            return Err("Supply the invocation injury hit ID".into());
+            return Err(FormError::invalid_field(
+                "Supply the invocation injury hit ID",
+            ));
         }
         injuries.push(pcgen_core::warlock::InvocationInjury {
             hit_id: hit.into(),
-            die: roll.parse().map_err(|_| "Invalid invocation injury d20")?,
+            die: roll
+                .parse()
+                .map_err(|_| FormError::invalid_field("Invalid invocation injury d20"))?,
         });
     }
     let save = opt_parse_enum(f, "luck_save", "Invalid invocation save type")?;
@@ -476,7 +483,9 @@ fn execute_draconic_auras_and_adaptation(
                 .filter(|value| !value.trim().is_empty())
                 .map(|value| {
                     serde_json::from_str(value).map_err(|error| {
-                        format!("Invalid actual adaptation environment checks: {error}")
+                        FormError::invalid_field(format!(
+                            "Invalid actual adaptation environment checks: {error}"
+                        ))
                     })
                 })
                 .transpose()?
@@ -498,7 +507,7 @@ fn execute_draconic_auras_and_adaptation(
             value(f, "hit_id")?,
             parse_enum(f, "contact", "Invalid Energy Shield contact")?,
         )?),
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -534,7 +543,9 @@ fn execute_draconic_descent_and_presence(
                 .filter(|value| !value.trim().is_empty())
                 .map(|value| {
                     serde_json::from_str(value).map_err(|error| {
-                        format!("Invalid actual Feather Fall environment checks: {error}")
+                        FormError::invalid_field(format!(
+                            "Invalid actual Feather Fall environment checks: {error}"
+                        ))
                     })
                 })
                 .transpose()?
@@ -580,7 +591,7 @@ fn execute_draconic_descent_and_presence(
                 movement_interruptions_resolved: f.contains_key("movement_interruptions_resolved"),
             },
         )?),
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -614,7 +625,9 @@ fn execute_dragon_voice(
                 .filter(|value| !value.trim().is_empty())
                 .map(|value| {
                     serde_json::from_str(value).map_err(|error| {
-                        format!("Invalid actual Ventriloquism environment checks: {error}")
+                        FormError::invalid_field(format!(
+                            "Invalid actual Ventriloquism environment checks: {error}"
+                        ))
                     })
                 })
                 .transpose()?
@@ -695,7 +708,7 @@ fn execute_dragon_voice(
                 f.contains_key("voice_dispel_path"),
             )?)
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -787,6 +800,6 @@ fn execute_hexblade_and_ambush(
                 &req.adjudication,
             )?)
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }

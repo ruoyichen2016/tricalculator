@@ -99,7 +99,7 @@ impl AppState {
     pub(crate) fn engine_with_mounted_extensions(
         &self,
         base: Arc<Engine>,
-    ) -> Result<Arc<Engine>, String> {
+    ) -> forms::FormResult<Arc<Engine>> {
         let mounted: Vec<LoadedExtensionPack> = {
             let guard = self
                 .mounted_extensions
@@ -112,7 +112,8 @@ impl AppState {
         };
         let mut pack = base.pack().clone();
         for ext in &mounted {
-            mount_extension_pack(&mut pack, ext).map_err(|err| err.to_string())?;
+            mount_extension_pack(&mut pack, ext)
+                .map_err(|err| forms::FormError::rule_data(err.to_string()))?;
         }
         Ok(Arc::new(Engine::new(pack)))
     }
@@ -364,13 +365,13 @@ fn build_router(config: WebConfig, warmup: bool) -> Router {
 pub(crate) fn save_with_history(
     repository: &CharacterRepository,
     envelope: &NativeSaveEnvelope,
-) -> Result<(), String> {
+) -> forms::FormResult<()> {
     let mut projected = envelope.clone();
     projected.character.refresh_build_projection()?;
-    repository.save(&projected).map_err(|e| e.to_string())
+    repository.save(&projected).map_err(forms::FormError::from)
 }
 
-pub(crate) fn cached_engine(state: &AppState, pcc_path: &Path) -> Result<Arc<Engine>, String> {
+pub(crate) fn cached_engine(state: &AppState, pcc_path: &Path) -> forms::FormResult<Arc<Engine>> {
     let confined = ensure_confined_path(&state.config, pcc_path.to_path_buf())?;
     let base = state.pack_cache.load(&confined)?;
     state.engine_with_mounted_extensions(base)
@@ -379,7 +380,7 @@ pub(crate) fn cached_engine(state: &AppState, pcc_path: &Path) -> Result<Arc<Eng
 pub(crate) async fn load_rule_engine(
     state: &AppState,
     raw: String,
-) -> Result<(PathBuf, Arc<Engine>), String> {
+) -> forms::FormResult<(PathBuf, Arc<Engine>)> {
     let state = state.clone();
     tokio::task::spawn_blocking(move || {
         let resolved = resolve_rule_path(&state.config, &raw);
@@ -387,7 +388,7 @@ pub(crate) async fn load_rule_engine(
         Ok((resolved, engine))
     })
     .await
-    .map_err(|error| format!("blocking task failed: {error}"))?
+    .map_err(|error| forms::FormError::rule_data(format!("blocking task failed: {error}")))?
 }
 
 mod api;

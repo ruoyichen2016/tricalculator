@@ -1,6 +1,6 @@
 //! Own-character learned powers with explicit class ownership and real effects.
 use crate::divine_mind::aura_engine::{
-    reject_rule, ActionCost, AuraContext, LegacyExt, MantleAuraEngine, MantleGate, OptionExt,
+    reject_rule, ActionCost, AuraContext, MantleAuraEngine, MantleGate, OptionExt,
     QueuedTriggerLedger, TimedSuppressionStep,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
@@ -109,8 +109,7 @@ pub(crate) fn refresh(state: &mut ClassPlay, facts: &mut Vec<String>) -> EngineR
                         remaining,
                         effect.expires,
                         facts,
-                    )
-                    .engine()?;
+                    )?;
                     state
                         .psionics
                         .native_power_effects
@@ -673,9 +672,7 @@ impl Engine {
             let fate =
                 crate::fate_granted::consume_concentration(d, state, &event_tag, die, facts)?;
             let context = MantleAuraEngine::draft_with_state(d, state);
-            let total = self
-                .skill_check_total(&context, "Concentration", Some(die), true)
-                .engine()?
+            let total = self.skill_check_total(&context, "Concentration", Some(die), true)?
                 + i64::from(combat_bonus)
                 + i64::from(repose)
                 + i64::from(fate);
@@ -750,7 +747,7 @@ fn validate_manifestation_context(
         ));
     }
     let gate = MantleAuraEngine::gate(d);
-    crate::native_charge::require_ordinary_action(d).engine()?;
+    crate::native_charge::require_ordinary_action(d)?;
     gate.require_action_available()?;
     gate.require_attention()?;
     if suppressed(&d.class_play) || d.class_play.scene.encounter.rage.is_some() {
@@ -1172,8 +1169,7 @@ fn commit_manifestation_effect(
             i64::from(plan.amount),
             expires,
             facts,
-        )
-        .engine()?;
+        )?;
     }
     state.psionics.native_power_effects.insert(
         id.clone(),

@@ -1,6 +1,6 @@
 //! English magical-writing and comprehension controls; inscription is separate.
 use super::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec};
-use super::forms::{number, value};
+use super::forms::{number, value, FormError, FormResult};
 use pcgen_core::magic::{SpellbookReconstructionMode, WuJenWriting};
 use pcgen_engine::{
     class_play::PlayResult,
@@ -16,7 +16,7 @@ const DECIPHER_METHODS: &[(&str, &str)] = &[
     ("creator_assistance", "Actual creator assistance"),
 ];
 
-fn material_value(value: &str) -> Result<u64, String> {
+fn material_value(value: &str) -> FormResult<u64> {
     let value = value.trim();
     let (whole, fraction) = value.split_once('.').unwrap_or((value, ""));
     if whole.is_empty() && fraction.is_empty()
@@ -24,29 +24,29 @@ fn material_value(value: &str) -> Result<u64, String> {
         || !whole.bytes().all(|byte| byte.is_ascii_digit())
         || !fraction.bytes().all(|byte| byte.is_ascii_digit())
     {
-        return Err(
-            "Enter a nonnegative material value in gp with at most two decimal places".into(),
-        );
+        return Err(FormError::invalid_field(
+            "Enter a nonnegative material value in gp with at most two decimal places",
+        ));
     }
     let whole = if whole.is_empty() {
         0
     } else {
         whole
             .parse::<u64>()
-            .map_err(|_| "Material value overflow")?
+            .map_err(|_| FormError::invalid_field("Material value overflow"))?
     };
     let fraction = if fraction.is_empty() {
         0
     } else {
         fraction
             .parse::<u64>()
-            .map_err(|_| "Invalid material value")?
+            .map_err(|_| FormError::invalid_field("Invalid material value"))?
             * if fraction.len() == 1 { 10 } else { 1 }
     };
     whole
         .checked_mul(100)
         .and_then(|whole| whole.checked_add(fraction))
-        .ok_or("Material value overflow".into())
+        .ok_or_else(|| FormError::invalid_field("Material value overflow"))
 }
 
 fn writing_form(op: &str, submit: &str, writing: &str) -> FormSpec {
@@ -428,77 +428,77 @@ pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     if value(f, "op")? == "writing_ink_supply" {
-        return e
-            .supply_spellbook_material_value(
-                d,
-                value(f, "event")?,
-                material_value(value(f, "value_gp")?)?,
-                value(f, "source")?,
-                f.contains_key("actual_materials"),
-            )
-            .map_err(Into::into);
+        return Ok(e.supply_spellbook_material_value(
+            d,
+            value(f, "event")?,
+            material_value(value(f, "value_gp")?)?,
+            value(f, "source")?,
+            f.contains_key("actual_materials"),
+        )?);
     }
     let id = value(f, "writing_id")?;
     let source = value(f, "source")?;
     match value(f, "op")? {
-        "writing_reconstruction_begin" => e
-            .begin_wu_jen_book_reconstruction(
-                d,
-                WuJenBookReconstructionRequest {
-                    id,
-                    spell: value(f, "spell")?,
-                    book: value(f, "book")?,
-                    original_book: f
-                        .get("original_book")
-                        .map(String::as_str)
-                        .filter(|book| !book.trim().is_empty()),
-                    source,
-                    actual_access: f.contains_key("actual_access"),
-                },
-            )
-            .map_err(Into::into),
-        "writing_reconstruction_abandon" => e
-            .abandon_wu_jen_book_reconstruction(
-                d,
+        "writing_reconstruction_begin" => Ok(e.begin_wu_jen_book_reconstruction(
+            d,
+            WuJenBookReconstructionRequest {
                 id,
-                material_value(value(f, "consumed_gp")?)?,
-                number(f, "spoiled_pages")?,
+                spell: value(f, "spell")?,
+                book: value(f, "book")?,
+                original_book: f
+                    .get("original_book")
+                    .map(String::as_str)
+                    .filter(|book| !book.trim().is_empty()),
                 source,
-                f.contains_key("actual_loss"),
-            )
-            .map_err(Into::into),
-        "writing_register" => e
-            .register_wu_jen_writing(
-                d,
-                WuJenWritingRegistration {
-                    id,
-                    spell: value(f, "spell")?,
-                    document: value(f, "document")?,
-                    scroll: f.contains_key("scroll"),
-                    source,
-                    actual_document: f.contains_key("actual_document"),
-                },
-            )
-            .map_err(Into::into),
+                actual_access: f.contains_key("actual_access"),
+            },
+        )?),
+        "writing_reconstruction_abandon" => Ok(e.abandon_wu_jen_book_reconstruction(
+            d,
+            id,
+            material_value(value(f, "consumed_gp")?)?,
+            number(f, "spoiled_pages")?,
+            source,
+            f.contains_key("actual_loss"),
+        )?),
+        "writing_register" => Ok(e.register_wu_jen_writing(
+            d,
+            WuJenWritingRegistration {
+                id,
+                spell: value(f, "spell")?,
+                document: value(f, "document")?,
+                scroll: f.contains_key("scroll"),
+                source,
+                actual_document: f.contains_key("actual_document"),
+            },
+        )?),
         "writing_decipher" => {
             let die = if f.contains_key("take_ten") {
                 None
             } else {
                 f.get("die")
                     .filter(|value| !value.trim().is_empty())
-                    .map(|value| value.parse().map_err(|_| "Invalid deciphering d20"))
+                    .map(|value| {
+                        value
+                            .parse()
+                            .map_err(|_| FormError::invalid_field("Invalid deciphering d20"))
+                    })
                     .transpose()?
             };
             let method = value(f, "method")?;
             if method == "spellcraft" && die.is_none() && !f.contains_key("take_ten") {
-                return Err("Supply a d20 or explicitly choose take 10".into());
+                return Err(FormError::invalid_field(
+                    "Supply a d20 or explicitly choose take 10",
+                ));
             }
             if method != "spellcraft" && f.contains_key("take_ten") {
-                return Err("Automatic deciphering does not use take 10".into());
+                return Err(FormError::invalid_field(
+                    "Automatic deciphering does not use take 10",
+                ));
             }
-            e.decipher_wu_jen_writing_check(
+            Ok(e.decipher_wu_jen_writing_check(
                 d,
                 WuJenDecipherCheck {
                     id,
@@ -514,9 +514,9 @@ pub(super) fn execute(
                         .get("school_modifier")
                         .filter(|value| !value.trim().is_empty())
                         .map(|value| {
-                            value
-                                .parse::<i32>()
-                                .map_err(|_| "Invalid specialist modifier")
+                            value.parse::<i32>().map_err(|_| {
+                                FormError::invalid_field("Invalid specialist modifier")
+                            })
                         })
                         .transpose()?
                         .unwrap_or(0),
@@ -524,61 +524,54 @@ pub(super) fn execute(
                     source,
                     actual_access: f.contains_key("actual_access"),
                 },
-            )
-            .map_err(Into::into)
+            )?)
         }
-        "writing_study_begin" => e
-            .begin_wu_jen_spell_study(d, id, source, f.contains_key("actual_access"))
-            .map_err(Into::into),
-        "writing_study_complete" => e
-            .complete_wu_jen_spell_study_check(
-                d,
-                WuJenSpellStudyCheck {
-                    id,
-                    die: if f.contains_key("take_ten") {
-                        None
-                    } else {
-                        Some(number(f, "die")?)
-                    },
-                    threatened_or_distracted: !f.contains_key("actual_quiet"),
-                    requested_school_modifier: f
-                        .get("school_modifier")
-                        .filter(|value| !value.trim().is_empty())
-                        .map(|value| {
-                            value
-                                .parse::<i32>()
-                                .map_err(|_| "Invalid specialist modifier")
-                        })
-                        .transpose()?
-                        .unwrap_or(0),
-                    included_school_modifier: f.contains_key("included_school_modifier"),
-                    source,
-                    actual_day_study: f.contains_key("actual_day_study"),
+        "writing_study_begin" => {
+            Ok(e.begin_wu_jen_spell_study(d, id, source, f.contains_key("actual_access"))?)
+        }
+        "writing_study_complete" => Ok(e.complete_wu_jen_spell_study_check(
+            d,
+            WuJenSpellStudyCheck {
+                id,
+                die: if f.contains_key("take_ten") {
+                    None
+                } else {
+                    Some(number(f, "die")?)
                 },
-            )
-            .map_err(Into::into),
-        "writing_study_abandon" => e
-            .abandon_wu_jen_spell_study(d, id, source)
-            .map_err(Into::into),
-        "writing_inscription_begin" => e
-            .begin_wu_jen_inscription(
-                d,
-                id,
-                value(f, "book")?,
+                threatened_or_distracted: !f.contains_key("actual_quiet"),
+                requested_school_modifier: f
+                    .get("school_modifier")
+                    .filter(|value| !value.trim().is_empty())
+                    .map(|value| {
+                        value
+                            .parse::<i32>()
+                            .map_err(|_| FormError::invalid_field("Invalid specialist modifier"))
+                    })
+                    .transpose()?
+                    .unwrap_or(0),
+                included_school_modifier: f.contains_key("included_school_modifier"),
                 source,
-                f.contains_key("actual_access"),
-            )
-            .map_err(Into::into),
-        "writing_inscription_abandon" => e
-            .abandon_wu_jen_inscription_value(
-                d,
-                id,
-                material_value(value(f, "consumed_gp")?)?,
-                number(f, "spoiled_pages")?,
-                source,
-                f.contains_key("actual_consumption"),
-            )
-            .map_err(Into::into),
-        _ => Err("Unknown magical-writing operation".into()),
+                actual_day_study: f.contains_key("actual_day_study"),
+            },
+        )?),
+        "writing_study_abandon" => Ok(e.abandon_wu_jen_spell_study(d, id, source)?),
+        "writing_inscription_begin" => Ok(e.begin_wu_jen_inscription(
+            d,
+            id,
+            value(f, "book")?,
+            source,
+            f.contains_key("actual_access"),
+        )?),
+        "writing_inscription_abandon" => Ok(e.abandon_wu_jen_inscription_value(
+            d,
+            id,
+            material_value(value(f, "consumed_gp")?)?,
+            number(f, "spoiled_pages")?,
+            source,
+            f.contains_key("actual_consumption"),
+        )?),
+        _ => Err(FormError::invalid_field(
+            "Unknown magical-writing operation",
+        )),
     }
 }

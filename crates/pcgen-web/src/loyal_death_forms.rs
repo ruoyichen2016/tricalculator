@@ -1,7 +1,7 @@
 //! PHB II p.27: intact-body injury choice and explicit survival settlement.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::value,
+    forms::{value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -231,47 +231,51 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "loyal_death_declare" => engine.declare_loyal_death(
+        "loyal_death_declare" => Ok(engine.declare_loyal_death(
             d,
             value(f, "hit")?,
             value(f, "source")?,
             f.contains_key("body_intact"),
-        ),
-        "loyal_death_spell" => engine.declare_loyal_death_spell(
+        )?),
+        "loyal_death_spell" => Ok(engine.declare_loyal_death_spell(
             d,
             value(f, "casting")?,
             value(f, "source")?,
             f.contains_key("body_intact"),
-        ),
-        "loyal_death_redirect" => engine.declare_loyal_death_redirect(
+        )?),
+        "loyal_death_redirect" => Ok(engine.declare_loyal_death_redirect(
             d,
             value(f, "hit")?,
             value(f, "source")?,
             f.contains_key("body_intact"),
-        ),
-        "loyal_death_order" => engine.set_loyal_death_order(
+        )?),
+        "loyal_death_order" => Ok(engine.set_loyal_death_order(
             d,
             match value(f, "order")? {
                 "defeat_first" => pcgen_core::loyal_death::KnightSurvivalOrder::DefeatFirst,
                 "survival_first" => pcgen_core::loyal_death::KnightSurvivalOrder::SurvivalFirst,
                 _ => {
-                    return Err(
-                        "Choose the actual original challenge/survival ordering ruling".into(),
-                    )
+                    return Err(FormError::invalid_field(
+                        "Choose the actual original challenge/survival ordering ruling",
+                    ))
                 }
             },
             value(f, "source")?,
             f.contains_key("before_damage"),
-        ),
-        "loyal_death_clear" => engine.clear_loyal_death_declaration(d),
+        )?),
+        "loyal_death_clear" => Ok(engine.clear_loyal_death_declaration(d)?),
         "loyal_death_settle" => match value(f, "transition")? {
-            "continue" => engine.settle_loyal_death(d, true, value(f, "source")?, true),
-            "stop" => engine.settle_loyal_death(d, false, value(f, "source")?, true),
-            "destroy" => engine.settle_loyal_death(d, false, value(f, "source")?, false),
-            _ => Err("Choose the actual survival transition".into()),
+            "continue" => Ok(engine.settle_loyal_death(d, true, value(f, "source")?, true)?),
+            "stop" => Ok(engine.settle_loyal_death(d, false, value(f, "source")?, true)?),
+            "destroy" => Ok(engine.settle_loyal_death(d, false, value(f, "source")?, false)?),
+            _ => Err(FormError::invalid_field(
+                "Choose the actual survival transition",
+            )),
         },
-        _ => Err("Unknown Loyal Beyond Death operation".into()),
+        _ => Err(FormError::invalid_field(
+            "Unknown Loyal Beyond Death operation",
+        )),
     }
 }

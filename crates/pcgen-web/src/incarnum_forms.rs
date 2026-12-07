@@ -133,22 +133,22 @@ fn render_allocation_form(
     });
 }
 
-fn apply_form_inputs(c: &mut IncarnumCase, f: &BTreeMap<String, String>) -> Result<(), String> {
+fn apply_form_inputs(c: &mut IncarnumCase, f: &BTreeMap<String, String>) -> forms::FormResult<()> {
     if f.is_empty() {
         return Ok(());
     }
     c.loadout.investments.clear();
     for (key, name) in INVESTMENTS {
-        let n = field_val(f, key, "0")
-            .parse::<u32>()
-            .map_err(|_| format!("{name}: enter a nonnegative integer"))?;
+        let n = field_val(f, key, "0").parse::<u32>().map_err(|_| {
+            forms::FormError::invalid_field(format!("{name}: enter a nonnegative integer"))
+        })?;
         if n > 0 {
             c.loadout.investments.insert(name.into(), n);
         }
     }
     let bind = field_val(f, "bind", "Blink Shirt");
     if !CASE_SOULMELDS.contains(&bind.as_str()) {
-        return Err("Unknown totem bind".into());
+        return Err(forms::FormError::invalid_field("Unknown totem bind"));
     }
     c.loadout.binds = BTreeMap::from([(bind.clone(), "Totem".into())]);
     if bind == "Girallon Arms" {
@@ -156,10 +156,10 @@ fn apply_form_inputs(c: &mut IncarnumCase, f: &BTreeMap<String, String>) -> Resu
     }
     c.turn.target_feet = field_val(f, "distance", "20")
         .parse()
-        .map_err(|_| "Invalid target distance")?;
+        .map_err(|_| forms::FormError::invalid_field("Invalid target distance"))?;
     c.turn.healing_rounds_spent = field_val(f, "spent", "0")
         .parse()
-        .map_err(|_| "Invalid spent rounds")?;
+        .map_err(|_| forms::FormError::invalid_field("Invalid spent rounds"))?;
     c.turn.denied_dex = f.contains_key("denied");
     c.turn.flanking = f.contains_key("flank");
     c.turn.precision_immune = f.contains_key("immune");
@@ -203,7 +203,7 @@ fn apply_form_inputs(c: &mut IncarnumCase, f: &BTreeMap<String, String>) -> Resu
             actor_initiative: 15,
             ally_initiative: 20,
         }],
-        _ => return Err("Unknown action sequence".into()),
+        _ => return Err(forms::FormError::invalid_field("Unknown action sequence")),
     };
     Ok(())
 }
@@ -331,7 +331,7 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
         &mut out,
         "Read-only case study. The original post omits abilities, alignment and skill history. This probe assumes NG, CON 14, medium size, speed 30 and two light weapons. It removes the duplicate Bonus Essentia and replaces Dancing Mongoose with Wolf Fang Strike. These changes do not certify the original character.",
     );
-    let result = (|| -> Result<(), String> {
+    let result = (|| -> forms::FormResult<()> {
         let mut c = pcgen_engine_cases::cases::warforged_umbral_case()?.clone();
         render_allocation_form(&mut out, id, &c, f);
         apply_form_inputs(&mut c, f)?;
@@ -347,7 +347,7 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
         Ok(())
     })();
     if let Err(e) = result {
-        super::ui::notice(&mut out, &e, true);
+        super::ui::notice_form_error(&mut out, &e);
     }
     super::ui::finish(
         &mut out,

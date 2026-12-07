@@ -1,7 +1,7 @@
 //! Complete Adventurer pp.6-8: Ninja Acrobatics and Great Leap.
 use crate::rogue_strike::precision_pipeline::{
     evaluate_available_checked, evaluate_class_play_sudden_strike, finish_play, registered_actor,
-    validate_d20, LegacyExt, OptionExt,
+    validate_d20, OptionExt,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 pub(crate) use pcgen_engine_core::play_queries::ninja::acrobatics;
@@ -226,14 +226,14 @@ impl Engine {
         d: &CharacterDraft,
         r: &pcgen_core::tactics::NinjaSpeedClimb,
     ) -> EngineResult<PlayResult> {
-        crate::five_foot_step::require_no_step(&d.class_play).engine()?;
+        crate::five_foot_step::require_no_step(&d.class_play)?;
         crate::painful_strike::require_lacerate_free_hand(&d.class_play)?;
         if crate::spirit_form::incorporeal(&d.class_play, "self") {
             return Err(EngineError::rule_failure(
                 "Incorporeal movement does not use this physical free-hand wall-climbing/fall workflow; use its own supported movement path",
             ));
         }
-        crate::monk_actions::require_action_available(d).engine()?;
+        crate::monk_actions::require_action_available(d)?;
         if d.level_in_class("Ninja") < 7
             || !r.free_hand
             || !r.starts_horizontal
@@ -278,13 +278,12 @@ impl Engine {
                 "One Speed Climb move action cannot exceed current speed",
             ));
         }
-        let total = self
-            .skill_check_total_with_hand_context(d, "Climb", Some(r.die), true, false, true)
-            .engine()?;
+        let total =
+            self.skill_check_total_with_hand_context(d, "Climb", Some(r.die), true, false, true)?;
         let passed = total >= i64::from(r.dc);
         let falls = total + 5 <= i64::from(r.dc) || (passed && !r.ends_horizontal);
         let mut working = d.clone();
-        crate::reactive_actions::spend_move_action(&mut working.class_play).engine()?;
+        crate::reactive_actions::spend_move_action(&mut working.class_play)?;
         if passed {
             crate::five_foot_step::note_movement(&mut working.class_play);
         }
@@ -300,8 +299,7 @@ impl Engine {
                 r.fall_wall_within_reach,
                 &r.fall_dice,
                 r.massive_roll,
-            )
-            .engine()?
+            )?
         } else {
             if !r.fall_dice.is_empty() || r.massive_roll.is_some() {
                 return Err(EngineError::invalid_input(
@@ -348,10 +346,7 @@ impl Engine {
             .iter()
             .any(|id| id.eq_ignore_ascii_case("run"));
         let run_bonus = if running && (leap || has_run) { 4 } else { 0 };
-        let total = self
-            .skill_check_total(d, "Jump", Some(die), false)
-            .engine()?
-            + run_bonus;
+        let total = self.skill_check_total(d, "Jump", Some(die), false)? + run_bonus;
         let dc = if running {
             running_start_dc
         } else {

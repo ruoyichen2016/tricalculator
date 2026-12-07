@@ -1,6 +1,6 @@
 //! CPsi p.68: class-level bonus, actual focus expenditure, one use per day.
 use crate::divine_mind::aura_engine::{
-    reject_input, reject_rule, AuraContext, LegacyExt, MantleAuraEngine, MantleGate, OptionExt,
+    reject_input, reject_rule, AuraContext, MantleAuraEngine, MantleGate, OptionExt,
     QueuedTriggerLedger,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
@@ -148,8 +148,7 @@ impl Engine {
         let bonus = consume(d, &mut state, class, event, die, source)?;
         let context = MantleAuraEngine::draft_with_state(d, &state);
         let base = if skill.is_some() {
-            self.skill_check_total(&context, &name, Some(die), true)
-                .engine()?
+            self.skill_check_total(&context, &name, Some(die), true)?
         } else {
             let snapshot = MantleGate::evaluate_available(self, &context, None)?;
             let score = *snapshot

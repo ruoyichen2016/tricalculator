@@ -1,7 +1,7 @@
 //! CPsi p.71 Time mantle: one native direct incoming weapon damage delay.
 use crate::divine_mind::aura_engine::{
-    reject_input, reject_rule, ActionCost, AuraContext, LegacyExt, MantleAuraEngine, MantleGate,
-    OptionExt, QueuedTriggerLedger,
+    reject_input, reject_rule, ActionCost, AuraContext, MantleAuraEngine, MantleGate, OptionExt,
+    QueuedTriggerLedger,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{
@@ -82,8 +82,7 @@ fn settle_delayed_knight_defeat(
                     after: defeat_after,
                 },
                 facts,
-            )
-            .engine()?;
+            )?;
             facts.push("Delayed Knight defeat used matching impact and settlement eligibility; no new choice between competing source-time interpretations was needed.".into());
             TimeKnightSettlementStatus::MatchingContext
         } else {
@@ -380,7 +379,7 @@ impl Engine {
                 || incoming.registered_seconds != Some(d.class_play.scene.encounter.seconds),
             "Time delay currently supports one current uncancelled direct weapon hit on self, before damage and without Shield Ally splitting",
         )?;
-        crate::mounted_combat::require_resolved_weapon_miss_chance(incoming).engine()?;
+        crate::mounted_combat::require_resolved_weapon_miss_chance(incoming)?;
         reject_rule(
             d.class_play.scene.actors.get("self").is_none_or(|actor| {
                 actor.dead
@@ -541,7 +540,7 @@ impl Engine {
             damage >= 50 && record.massive_saved.is_none(),
             "Legacy delayed massive damage lacks its original-context save outcome; sourced reconciliation is required rather than using current defenses",
         )?;
-        crate::loyal_death::trigger_time(self, d, &mut state, hit, damage, &mut facts).engine()?;
+        crate::loyal_death::trigger_time(self, d, &mut state, hit, damage, &mut facts)?;
         let context = MantleAuraEngine::draft_with_state(d, &state);
         crate::encounter_health::apply_damage_frozen_massive(
             self,
@@ -557,8 +556,7 @@ impl Engine {
             },
             record.massive_saved,
             &mut facts,
-        )
-        .engine()?;
+        )?;
         settle_delayed_knight_defeat(
             d,
             &mut state,

@@ -1,5 +1,5 @@
 //! PHB II p.37: sourced ordinary-preparation conversion.
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 pub(crate) use pcgen_engine_core::play_queries::spontaneous_domain::cleric_alignment_axes;
 pub(crate) struct DomainConversionPayment {
     pub preparation: pcgen_core::class_play::ClericPreparationKinds,
@@ -15,7 +15,7 @@ impl Engine {
         r: &pcgen_core::magic::CastRequest,
         sacrifice: &str,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         self.cast_spontaneous_domain_with_sudden_timing(d, r, sacrifice, source, None)
     }
     pub fn cast_spontaneous_domain_with_sudden_timing(
@@ -25,16 +25,20 @@ impl Engine {
         sacrifice: &str,
         source: &str,
         sudden_timing: Option<(bool, &str)>,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         crate::cleric_faith::require(d)?;
         if !r.sudden.is_empty()
             && sudden_timing
                 .is_none_or(|(_, source)| source.trim().is_empty() || source.len() > 1000)
         {
-            Err("Sudden metamagic on domain conversion requires an explicit sourced casting-time ruling")?;
+            return Err(EngineError::needs_ruling(
+                "Sudden metamagic on domain conversion requires an explicit sourced casting-time ruling",
+            ));
         }
         if r.sudden.is_empty() && sudden_timing.is_some() {
-            Err("No Sudden application needs a casting-time ruling")?;
+            return Err(EngineError::invalid_input(
+                "No Sudden application needs a casting-time ruling",
+            ));
         }
         if source.trim().is_empty()
             || source.len() > 1000
@@ -45,20 +49,24 @@ impl Engine {
             || r.earth
             || r.instant_metamagic.is_some()
         {
-            return Err("Use a sourced Cleric domain conversion; tapestry, Earth/Versatile and Instant Metamagic need separate integration".into());
+            return Err(EngineError::rule_failure(
+                "Use a sourced Cleric domain conversion; tapestry, Earth/Versatile and Instant Metamagic need separate integration",
+            ));
         }
         let choice = d
             .class_play
             .divine
             .spontaneous_domain_casting
             .as_ref()
-            .ok_or("Select Spontaneous Domain Casting first")?;
+            .ok_or_else(|| EngineError::rule_failure("Select Spontaneous Domain Casting first"))?;
         if !d
             .domains
             .iter()
             .any(|domain| domain.eq_ignore_ascii_case(&choice.domain))
         {
-            return Err("The permanent selected domain is no longer accessible; resolve its source-specific loss before casting".into());
+            return Err(EngineError::rule_failure(
+                "The permanent selected domain is no longer accessible; resolve its source-specific loss before casting",
+            ));
         }
         let domain = self
             .pack()
@@ -66,19 +74,23 @@ impl Engine {
             .iter()
             .find(|(id, _)| id.eq_ignore_ascii_case(&choice.domain))
             .map(|(_, value)| value)
-            .ok_or("Selected domain definition unavailable")?;
+            .ok_or_else(|| EngineError::rule_data("Selected domain definition unavailable"))?;
         let spell = self
             .pack()
             .spells
             .values()
             .find(|spell| spell.name.eq_ignore_ascii_case(&r.spell))
-            .ok_or("Select a native domain spell by name")?;
+            .ok_or_else(|| EngineError::invalid_input("Select a native domain spell by name"))?;
         let spell_level = domain
             .domain_spells
             .iter()
             .find(|entry| entry.name.eq_ignore_ascii_case(&spell.name))
             .map(|entry| entry.level)
-            .ok_or("The spell has no explicit level on the permanent selected domain list")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure(
+                    "The spell has no explicit level on the permanent selected domain list",
+                )
+            })?;
         let preparation = self.ordinary_cleric_conversion_preparation(d, sacrifice, spell_level)?;
         let payment = DomainConversionPayment {
             preparation: preparation.clone(),
@@ -113,16 +125,18 @@ impl Engine {
         domain: u32,
         source: &str,
         actual: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if !actual || source.trim().is_empty() || source.len() > 1000 {
-            Err("Supply the actual cumulative ordinary/domain spending and its source")?;
+            return Err(EngineError::invalid_input(
+                "Supply the actual cumulative ordinary/domain spending and its source",
+            ));
         }
         let definition = self
             .pack()
             .spells
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(spell) || s.id.eq_ignore_ascii_case(spell))
-            .ok_or("Select the actual prepared spell")?;
+            .ok_or_else(|| EngineError::invalid_input("Select the actual prepared spell"))?;
         let key = format!("cleric|{}", definition.name.to_ascii_lowercase());
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
@@ -137,15 +151,19 @@ impl Engine {
         let record = divine
             .cleric_preparation_kinds
             .get_mut(&key)
-            .ok_or("Record current preparation origins before spending")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Record current preparation origins before spending")
+            })?;
         let total = ordinary
             .checked_add(domain)
-            .ok_or("Classified expenditure overflow")?;
+            .ok_or_else(|| EngineError::overflow("Classified expenditure overflow"))?;
         let previous = record
             .ordinary_spent
             .checked_add(record.domain_spent)
-            .ok_or("Prior classified expenditure overflow")?;
-        if d.prepared_copies("Cleric", &definition.name)? != record.copies
+            .ok_or_else(|| EngineError::overflow("Prior classified expenditure overflow"))?;
+        if d.prepared_copies("Cleric", &definition.name)
+            .map_err(EngineError::from_legacy)?
+            != record.copies
             || ordinary < record.ordinary_spent
             || domain < record.domain_spent
             || ordinary > record.ordinary
@@ -153,7 +171,9 @@ impl Engine {
             || total > aggregate
             || total <= previous
         {
-            Err("Classify additional actual spent copies monotonically within current origins and aggregate expenditure; no refund or reclassification of prior evidence")?;
+            return Err(EngineError::rule_failure(
+                "Classify additional actual spent copies monotonically within current origins and aggregate expenditure; no refund or reclassification of prior evidence",
+            ));
         }
         let newly_classified_domain = domain - record.domain_spent;
         if newly_classified_domain > 0 {
@@ -164,9 +184,11 @@ impl Engine {
             let after = domain_slots
                 .checked_add(newly_classified_domain)
                 .filter(|count| record.level > 0 && *count <= 1)
-                .ok_or(
-                    "Classifying this domain expenditure would exceed the additional domain slot",
-                )?;
+                .ok_or_else(|| {
+                    EngineError::rule_failure(
+                        "Classifying this domain expenditure would exceed the additional domain slot",
+                    )
+                })?;
             *domain_slots = after;
         }
         record.ordinary_spent = ordinary;
@@ -180,7 +202,14 @@ impl Engine {
                 aggregate,
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Cleric {} cumulative spending classified: {ordinary} ordinary, {domain} domain, actual aggregate {aggregate}. No resource refunded or newly spent. Source: {source}",definition.name)]).map_err(Into::into)
+        crate::feature_resolution::finish(
+            state,
+            true,
+            vec![format!(
+                "Cleric {} cumulative spending classified: {ordinary} ordinary, {domain} domain, actual aggregate {aggregate}. No resource refunded or newly spent. Source: {source}",
+                definition.name
+            )],
+        )
     }
 }
 
@@ -191,29 +220,35 @@ impl Engine {
         r: &pcgen_core::magic::CastRequest,
         domain: bool,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if !r.class_id.eq_ignore_ascii_case("Cleric")
             || r.quiescent
             || r.tapestry
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            Err("Use a sourced ordinary Cleric preparation with no alternate delivery or storage")?;
+            return Err(EngineError::invalid_input(
+                "Use a sourced ordinary Cleric preparation with no alternate delivery or storage",
+            ));
         }
         let spell = self
             .pack()
             .spells
             .values()
             .find(|spell| spell.name.eq_ignore_ascii_case(&r.spell))
-            .ok_or("Select a native prepared spell")?;
+            .ok_or_else(|| EngineError::invalid_input("Select a native prepared spell"))?;
         let key = format!("cleric|{}", spell.name.to_ascii_lowercase());
         let record = d
             .class_play
             .divine
             .cleric_preparation_kinds
             .get(&key)
-            .ok_or("Record current preparation origins before casting")?;
-        let copies = d.prepared_copies("Cleric", &spell.name)?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Record current preparation origins before casting")
+            })?;
+        let copies = d
+            .prepared_copies("Cleric", &spell.name)
+            .map_err(EngineError::from_legacy)?;
         let aggregate = d
             .class_play
             .scene
@@ -225,10 +260,10 @@ impl Engine {
         let classified = record
             .ordinary_spent
             .checked_add(record.domain_spent)
-            .ok_or("Classified spending overflow")?;
-        let unknown = aggregate
-            .checked_sub(classified)
-            .ok_or("Classified spending exceeds actual expenditure")?;
+            .ok_or_else(|| EngineError::overflow("Classified spending overflow"))?;
+        let unknown = aggregate.checked_sub(classified).ok_or_else(|| {
+            EngineError::rule_failure("Classified spending exceeds actual expenditure")
+        })?;
         let (capacity, spent) = if domain {
             (record.domain, record.domain_spent)
         } else {
@@ -240,7 +275,9 @@ impl Engine {
                 .checked_add(unknown)
                 .is_none_or(|used| used >= capacity)
         {
-            Err("Require an unchanged and provably unspent preparation of the chosen slot origin; classify unknown spending first")?;
+            return Err(EngineError::rule_failure(
+                "Require an unchanged and provably unspent preparation of the chosen slot origin; classify unknown spending first",
+            ));
         }
         if domain
             && !self.alternative_domain_preparation_allowed(d, &spell.name, record.level)
@@ -260,7 +297,9 @@ impl Engine {
                     })
                 })
         {
-            Err("The selected domain copy must match a current domain's explicit same-level spell entry; alternative cure/inflict copies require the recorded original conversion polarity")?;
+            return Err(EngineError::rule_failure(
+                "The selected domain copy must match a current domain's explicit same-level spell entry; alternative cure/inflict copies require the recorded original conversion polarity",
+            ));
         }
         self.cast_and_record_preparation_origin(d, r, domain, source.trim())
     }
@@ -273,13 +312,16 @@ impl Engine {
         cure: bool,
         source: &str,
         actual: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
-        if !actual
-            || d.level_in_class("Cleric") == 0
-            || source.trim().is_empty()
-            || source.len() > 1000
-        {
-            Err("Supply the actual original Cleric cure/inflict conversion choice and source")?;
+    ) -> EngineResult<crate::class_play::PlayResult> {
+        if !actual || source.trim().is_empty() || source.len() > 1000 {
+            return Err(EngineError::invalid_input(
+                "Supply the actual original Cleric cure/inflict conversion choice and source",
+            ));
+        }
+        if d.level_in_class("Cleric") == 0 {
+            return Err(EngineError::rule_failure(
+                "Supply the actual original Cleric cure/inflict conversion choice and source",
+            ));
         }
         let (_, morality) = cleric_alignment_axes(&d.alignment)?;
         if morality == 0 {
@@ -291,14 +333,18 @@ impl Engine {
                 if let Some(alignment) = deity.alignment.as_deref() {
                     let (_, deity_morality) = cleric_alignment_axes(alignment)?;
                     if deity_morality != 0 && (deity_morality > 0) != cure {
-                        Err("The neutral Cleric's recorded deity determines cure/inflict polarity; the source cannot contradict its known alignment")?;
+                        return Err(EngineError::rule_failure(
+                            "The neutral Cleric's recorded deity determines cure/inflict polarity; the source cannot contradict its known alignment",
+                        ));
                     }
                 }
             }
         }
         let mut state = d.class_play.clone();
         if state.divine.cleric_polarity.is_some() {
-            Err("The permanent Cleric polarity is already recorded; ordinary selection cannot overwrite it")?;
+            return Err(EngineError::rule_failure(
+                "The permanent Cleric polarity is already recorded; ordinary selection cannot overwrite it",
+            ));
         }
         if state
             .divine
@@ -306,10 +352,14 @@ impl Engine {
             .as_ref()
             .is_some_and(|choice| choice.original_cure.is_some())
         {
-            Err("The original ACF polarity is already recorded; reconcile historical identity through a sourced correction rather than selecting again")?;
+            return Err(EngineError::rule_failure(
+                "The original ACF polarity is already recorded; reconcile historical identity through a sourced correction rather than selecting again",
+            ));
         }
         if crate::snapshot::alignment_morality(&d.alignment).is_some_and(|good| good != cure) {
-            Err("Current good Clerics use cure and evil Clerics use inflict; a historical alignment/polarity change requires its own source-specific lifecycle")?;
+            return Err(EngineError::rule_failure(
+                "Current good Clerics use cure and evil Clerics use inflict; a historical alignment/polarity change requires its own source-specific lifecycle",
+            ));
         }
         state.divine.cleric_polarity = Some(pcgen_core::class_play::ClericPolarity {
             cure,
@@ -322,7 +372,14 @@ impl Engine {
             choice.original_cure = Some(cure);
             choice.polarity_source = Some(source.trim().into());
         }
-        crate::feature_resolution::finish(state,true,vec![format!("Original Cleric conversion polarity recorded as {}; this enables eligibility checks only, without granting preparations or restoring surrendered spontaneous conversion. Source: {source}",if cure {"cure"} else {"inflict"})]).map_err(Into::into)
+        crate::feature_resolution::finish(
+            state,
+            true,
+            vec![format!(
+                "Original Cleric conversion polarity recorded as {}; this enables eligibility checks only, without granting preparations or restoring surrendered spontaneous conversion. Source: {source}",
+                if cure { "cure" } else { "inflict" }
+            )],
+        )
     }
     pub(crate) fn alternative_domain_preparation_allowed(
         &self,
@@ -372,17 +429,122 @@ impl Engine {
 }
 
 impl Engine {
+    fn resolve_domain_preparation_level(
+        &self,
+        current: &CharacterDraft,
+        spell: &pcgen_core::SpellDefinition,
+    ) -> EngineResult<u32> {
+        let native_level = spell
+            .class_levels
+            .iter()
+            .find(|(class, _)| class.eq_ignore_ascii_case("Cleric"))
+            .map(|(_, level)| *level);
+        let domain_levels = current
+            .domains
+            .iter()
+            .filter_map(|id| {
+                self.pack()
+                    .domains
+                    .iter()
+                    .find(|(key, _)| key.eq_ignore_ascii_case(id))
+                    .map(|(_, domain)| domain)
+            })
+            .flat_map(|domain| domain.domain_spells.iter())
+            .filter(|entry| entry.name.eq_ignore_ascii_case(&spell.name))
+            .map(|entry| entry.level)
+            .collect::<std::collections::BTreeSet<_>>();
+        let level = if let Some(level) = native_level.filter(|level| {
+            domain_levels.contains(level)
+                || self.alternative_domain_preparation_allowed(current, &spell.name, *level)
+        }) {
+            level
+        } else if domain_levels.len() == 1 {
+            *domain_levels
+                .iter()
+                .next()
+                .ok_or_else(|| EngineError::rule_data("Domain level unavailable"))?
+        } else {
+            return Err(EngineError::rule_failure(
+                "Choose an explicit domain spell or permitted cure/inflict spell with one unambiguous preparation level",
+            ));
+        };
+        if level == 0
+            || current
+                .class_play
+                .divine
+                .cleric_preparation_kinds
+                .values()
+                .any(|record| record.level == level && record.domain > 0)
+        {
+            return Err(EngineError::rule_failure(
+                "The additional domain preparation at this nonzero level must be unassigned; replacement requires a new preparation cycle",
+            ));
+        }
+        Ok(level)
+    }
+
+    fn validate_cleric_domain_slot_access(
+        &self,
+        current: &CharacterDraft,
+        level: u32,
+    ) -> EngineResult<String> {
+        let class = self
+            .pack()
+            .classes
+            .values()
+            .find(|class| class.id.eq_ignore_ascii_case("Cleric"))
+            .ok_or_else(|| EngineError::rule_data("Cleric casting track unavailable"))?;
+        let mut errors = Vec::new();
+        let tracks = crate::magic::casting_levels(self.pack(), current, &mut errors);
+        if !errors.is_empty() {
+            return Err(EngineError::rule_failure(errors.join("; ")));
+        }
+        let progression = tracks
+            .get(&class.id)
+            .ok_or_else(|| EngineError::rule_data("Cleric casting progression unavailable"))?;
+        if class
+            .spell_slots
+            .get(progression)
+            .and_then(|row| row.get(level as usize))
+            .is_none_or(|base| *base == 0)
+        {
+            return Err(EngineError::rule_failure(
+                "The Cleric has not acquired this domain spell level",
+            ));
+        }
+        let snapshot = self.evaluate(current);
+        if !snapshot.is_available() {
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
+        }
+        let ability = class
+            .spellcasting_ability
+            .as_ref()
+            .ok_or_else(|| EngineError::rule_data("Cleric casting ability unavailable"))?;
+        if snapshot
+            .stats
+            .get(ability)
+            .is_none_or(|score| *score < 10 + level as i32)
+        {
+            return Err(EngineError::rule_failure(
+                "Casting ability is too low for this domain preparation",
+            ));
+        }
+        Ok(class.id.clone())
+    }
+
     pub fn prepare_cleric_domain_spell(
         &self,
         d: &CharacterDraft,
         name: &str,
         source: &str,
         actual: bool,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         if !actual || source.trim().is_empty() || source.len() > 1000 {
-            Err("Confirm actual prayer/preparation conditions and domain-slot source")?;
+            return Err(EngineError::invalid_input(
+                "Confirm actual prayer/preparation conditions and domain-slot source",
+            ));
         }
-        let current = d.materialized()?;
+        let current = d.materialized().map_err(EngineError::from_legacy)?;
         crate::cleric_faith::require(&current)?;
         crate::monk_actions::require_action_available(&current)?;
         crate::combat::require_attention(&current)?;
@@ -408,7 +570,9 @@ impl Engine {
                 .iter()
                 .any(|(key, n)| key.starts_with("cleric|") && *n > 0)
         {
-            Err("Prepare a domain slot only before any current-cycle Cleric expenditure, following actual recovery")?;
+            return Err(EngineError::rule_failure(
+                "Prepare a domain slot only before any current-cycle Cleric expenditure, following actual recovery",
+            ));
         }
         let spell = self
             .pack()
@@ -417,89 +581,14 @@ impl Engine {
             .find(|spell| {
                 spell.name.eq_ignore_ascii_case(name) || spell.id.eq_ignore_ascii_case(name)
             })
-            .ok_or("Choose a native spell definition")?;
+            .ok_or_else(|| EngineError::invalid_input("Choose a native spell definition"))?;
         self.require_cleric_spell_alignment(&current, &spell.descriptors)?;
-        let native_level = spell
-            .class_levels
-            .iter()
-            .find(|(class, _)| class.eq_ignore_ascii_case("Cleric"))
-            .map(|(_, level)| *level);
-        let domain_levels = current
-            .domains
-            .iter()
-            .filter_map(|id| {
-                self.pack()
-                    .domains
-                    .iter()
-                    .find(|(key, _)| key.eq_ignore_ascii_case(id))
-                    .map(|(_, domain)| domain)
-            })
-            .flat_map(|domain| domain.domain_spells.iter())
-            .filter(|entry| entry.name.eq_ignore_ascii_case(&spell.name))
-            .map(|entry| entry.level)
-            .collect::<std::collections::BTreeSet<_>>();
-        let level = if let Some(level) = native_level.filter(|level| {
-            domain_levels.contains(level)
-                || self.alternative_domain_preparation_allowed(&current, &spell.name, *level)
-        }) {
-            level
-        } else if domain_levels.len() == 1 {
-            *domain_levels
-                .iter()
-                .next()
-                .ok_or("Domain level unavailable")?
-        } else {
-            return Err("Choose an explicit domain spell or permitted cure/inflict spell with one unambiguous preparation level")?;
-        };
-        if level == 0
-            || current
-                .class_play
-                .divine
-                .cleric_preparation_kinds
-                .values()
-                .any(|record| record.level == level && record.domain > 0)
-        {
-            Err("The additional domain preparation at this nonzero level must be unassigned; replacement requires a new preparation cycle")?;
-        }
-        let class = self
-            .pack()
-            .classes
-            .values()
-            .find(|class| class.id.eq_ignore_ascii_case("Cleric"))
-            .ok_or("Cleric casting track unavailable")?;
-        let mut errors = Vec::new();
-        let tracks = crate::magic::casting_levels(self.pack(), &current, &mut errors);
-        if !errors.is_empty() {
-            return Err(errors.join("; "));
-        }
-        let progression = tracks
-            .get(&class.id)
-            .ok_or("Cleric casting progression unavailable")?;
-        if class
-            .spell_slots
-            .get(progression)
-            .and_then(|row| row.get(level as usize))
-            .is_none_or(|base| *base == 0)
-        {
-            Err("The Cleric has not acquired this domain spell level")?;
-        }
-        let snapshot = self.evaluate(&current);
-        if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
-        }
-        let ability = class
-            .spellcasting_ability
-            .as_ref()
-            .ok_or("Cleric casting ability unavailable")?;
-        if snapshot
-            .stats
-            .get(ability)
-            .is_none_or(|score| *score < 10 + level as i32)
-        {
-            Err("Casting ability is too low for this domain preparation")?;
-        }
+        let level = self.resolve_domain_preparation_level(&current, spell)?;
+        let class_id = self.validate_cleric_domain_slot_access(&current, level)?;
         let key = format!("cleric|{}", spell.name.to_ascii_lowercase());
-        let copies = current.prepared_copies("Cleric", &spell.name)?;
+        let copies = current
+            .prepared_copies("Cleric", &spell.name)
+            .map_err(EngineError::from_legacy)?;
         let previous = current
             .class_play
             .divine
@@ -514,12 +603,18 @@ impl Engine {
                     || record.level != level
             })
         {
-            Err("Bind existing copies as same-level ordinary preparations before adding the domain copy; different-level versions need separate identities")?;
+            return Err(EngineError::rule_failure(
+                "Bind existing copies as same-level ordinary preparations before adding the domain copy; different-level versions need separate identities",
+            ));
         }
         if copies == 0 && previous.is_some() {
-            Err("Current preparation provenance is stale")?;
+            return Err(EngineError::rule_failure(
+                "Current preparation provenance is stale",
+            ));
         }
-        let total = copies.checked_add(1).ok_or("Preparation count overflow")?;
+        let total = copies
+            .checked_add(1)
+            .ok_or_else(|| EngineError::overflow("Preparation count overflow"))?;
         let mut updated = d.clone();
         updated.preparations.retain(|entry| {
             !(entry
@@ -531,7 +626,7 @@ impl Engine {
         updated.preparations.push(pcgen_core::DraftSpell {
             name: spell.name.clone(),
             level,
-            class_id: Some(class.id.clone()),
+            class_id: Some(class_id),
             times_memorized: total,
             book: Some("Daily Cleric preparation with one sourced domain copy".into()),
         });
@@ -557,12 +652,14 @@ impl Engine {
             .divine
             .cleric_preparation_kinds
             .insert(key, record);
-        updated.refresh_build_projection()?;
+        updated
+            .refresh_build_projection()
+            .map_err(EngineError::from_legacy)?;
         updated.class_play.revision = updated
             .class_play
             .revision
             .checked_add(1)
-            .ok_or("Revision overflow")?;
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(updated)
     }
 }
@@ -578,7 +675,7 @@ impl Engine {
     pub fn cleric_domain_preparation_options(
         &self,
         d: &CharacterDraft,
-    ) -> Result<Vec<DomainPreparationOption>, String> {
+    ) -> EngineResult<Vec<DomainPreparationOption>> {
         if d.level_in_class("Cleric") == 0 || !crate::cleric_faith::active(d) {
             return Ok(Vec::new());
         }
@@ -587,23 +684,23 @@ impl Engine {
             .classes
             .values()
             .find(|class| class.id.eq_ignore_ascii_case("Cleric"))
-            .ok_or("Cleric track unavailable")?;
+            .ok_or_else(|| EngineError::rule_data("Cleric track unavailable"))?;
         let mut errors = Vec::new();
         let tracks = crate::magic::casting_levels(self.pack(), d, &mut errors);
         if !errors.is_empty() {
-            return Err(errors.join("; "));
+            return Err(EngineError::rule_failure(errors.join("; ")));
         }
         let row = class
             .spell_slots
             .get(
                 tracks
                     .get(&class.id)
-                    .ok_or("Cleric progression unavailable")?,
+                    .ok_or_else(|| EngineError::rule_data("Cleric progression unavailable"))?,
             )
-            .ok_or("Cleric slots unavailable")?;
+            .ok_or_else(|| EngineError::rule_data("Cleric slots unavailable"))?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let score = *snapshot
             .stats
@@ -611,9 +708,9 @@ impl Engine {
                 class
                     .spellcasting_ability
                     .as_ref()
-                    .ok_or("Cleric casting ability unavailable")?,
+                    .ok_or_else(|| EngineError::rule_data("Cleric casting ability unavailable"))?,
             )
-            .ok_or("Cleric casting score unavailable")?;
+            .ok_or_else(|| EngineError::missing_evidence("Cleric casting score unavailable"))?;
         let mut entries = std::collections::BTreeMap::new();
         for id in &d.domains {
             if let Some(domain) = self
@@ -678,7 +775,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         descriptors: &[String],
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let aligned = descriptors.iter().any(|descriptor| {
             matches!(
                 descriptor.to_ascii_lowercase().as_str(),
@@ -690,15 +787,25 @@ impl Engine {
         }
         let mut alignments = vec![("Cleric", cleric_alignment_axes(&d.alignment)?)];
         if let Some(deity) = d.deity.as_deref().filter(|name| !name.trim().is_empty()) {
-            let definition=self.pack().deities.values().find(|entry|entry.id.eq_ignore_ascii_case(deity) || entry.name.eq_ignore_ascii_case(deity)).ok_or("Aligned Cleric spell requires the selected deity's actual catalog alignment; no alignment is inferred from its name")?;
+            let definition = self
+                .pack()
+                .deities
+                .values()
+                .find(|entry| {
+                    entry.id.eq_ignore_ascii_case(deity) || entry.name.eq_ignore_ascii_case(deity)
+                })
+                .ok_or_else(|| {
+                    EngineError::missing_evidence(
+                        "Aligned Cleric spell requires the selected deity's actual catalog alignment; no alignment is inferred from its name",
+                    )
+                })?;
             alignments.push((
                 "deity",
-                cleric_alignment_axes(
-                    definition
-                        .alignment
-                        .as_deref()
-                        .ok_or("Selected deity alignment unavailable for aligned Cleric spell")?,
-                )?,
+                cleric_alignment_axes(definition.alignment.as_deref().ok_or_else(|| {
+                    EngineError::rule_data(
+                        "Selected deity alignment unavailable for aligned Cleric spell",
+                    )
+                })?)?,
             ));
         }
         for (owner, (law, good)) in alignments {
@@ -711,7 +818,9 @@ impl Engine {
                     _ => false,
                 },
             ) {
-                return Err(format!("The spell's alignment descriptor opposes the current {owner} alignment; domain access does not waive this Cleric restriction"));
+                return Err(EngineError::rule_failure(format!(
+                    "The spell's alignment descriptor opposes the current {owner} alignment; domain access does not waive this Cleric restriction"
+                )));
             }
         }
         Ok(())
@@ -726,9 +835,8 @@ impl Engine {
         reason: &str,
         source: &str,
         actual_loss: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if !actual_loss
-            || d.level_in_class("Cleric") == 0
             || source.trim().is_empty()
             || source.len() > 1000
             || !matches!(
@@ -736,25 +844,38 @@ impl Engine {
                 "alignment_change" | "deity_change" | "dramatic_event"
             )
         {
-            Err("Record an actual qualifying domain-access loss, its cause and source")?;
+            return Err(EngineError::invalid_input(
+                "Record an actual qualifying domain-access loss, its cause and source",
+            ));
+        }
+        if d.level_in_class("Cleric") == 0 {
+            return Err(EngineError::rule_failure(
+                "Record an actual qualifying domain-access loss, its cause and source",
+            ));
         }
         let previous = d
             .class_play
             .divine
             .spontaneous_domain_casting
             .as_ref()
-            .ok_or("Select the original permanent domain first")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("Select the original permanent domain first")
+            })?;
         if d.domains
             .iter()
             .any(|domain| domain.eq_ignore_ascii_case(&previous.domain))
         {
-            Err("The original domain is still selected; this exception requires actual loss of access, not a preference to change domains")?;
+            return Err(EngineError::rule_failure(
+                "The original domain is still selected; this exception requires actual loss of access, not a preference to change domains",
+            ));
         }
         let replacement = d
             .domains
             .iter()
             .find(|domain| domain.eq_ignore_ascii_case(new_domain.trim()))
-            .ok_or("Choose a currently selected replacement domain")?;
+            .ok_or_else(|| {
+                EngineError::invalid_input("Choose a currently selected replacement domain")
+            })?;
         if replacement.eq_ignore_ascii_case(&previous.domain)
             || !self
                 .pack()
@@ -762,20 +883,26 @@ impl Engine {
                 .keys()
                 .any(|id| id.eq_ignore_ascii_case(replacement))
         {
-            Err("Choose a distinct available native replacement domain")?;
+            return Err(EngineError::invalid_input(
+                "Choose a distinct available native replacement domain",
+            ));
         }
         if let Some(context) = &previous.context {
             if reason == "alignment_change"
                 && cleric_alignment_axes(&context.alignment)?
                     == cleric_alignment_axes(&d.alignment)?
             {
-                Err("The recorded alignment has not changed; use the actual qualifying cause")?;
+                return Err(EngineError::rule_failure(
+                    "The recorded alignment has not changed; use the actual qualifying cause",
+                ));
             }
             if reason == "deity_change"
                 && context.deity.as_deref().map(str::to_ascii_lowercase)
                     == d.deity.as_deref().map(str::to_ascii_lowercase)
             {
-                Err("The recorded deity has not changed; use the actual qualifying cause")?;
+                return Err(EngineError::rule_failure(
+                    "The recorded deity has not changed; use the actual qualifying cause",
+                ));
             }
         }
         let mut state = d.class_play.clone();
@@ -798,7 +925,14 @@ impl Engine {
             deity: d.deity.clone(),
         });
         state.divine.spontaneous_domain_casting = Some(choice);
-        crate::feature_resolution::finish(state,true,vec![format!("Spontaneous Domain Casting replaced inaccessible {} with {} after {reason}. Previous choice retained; no preparations, resources, polarity or active spells reset. Source: {source}",previous.domain,replacement)]).map_err(Into::into)
+        crate::feature_resolution::finish(
+            state,
+            true,
+            vec![format!(
+                "Spontaneous Domain Casting replaced inaccessible {} with {} after {reason}. Previous choice retained; no preparations, resources, polarity or active spells reset. Source: {source}",
+                previous.domain, replacement
+            )],
+        )
     }
 }
 
@@ -810,7 +944,7 @@ impl Engine {
         d: &CharacterDraft,
         sacrifice: &str,
         spell_level: u32,
-    ) -> Result<pcgen_core::class_play::ClericPreparationKinds, String> {
+    ) -> EngineResult<pcgen_core::class_play::ClericPreparationKinds> {
         let original = self
             .pack()
             .spells
@@ -819,15 +953,23 @@ impl Engine {
                 spell.name.eq_ignore_ascii_case(sacrifice)
                     || spell.id.eq_ignore_ascii_case(sacrifice)
             })
-            .ok_or("Choose the actual prepared spell to surrender")?;
+            .ok_or_else(|| {
+                EngineError::invalid_input("Choose the actual prepared spell to surrender")
+            })?;
         let key = format!("cleric|{}", original.name.to_ascii_lowercase());
         let preparation = d
             .class_play
             .divine
             .cleric_preparation_kinds
             .get(&key)
-            .ok_or("Record this preparation's ordinary/domain origins before spending")?;
-        let copies = d.prepared_copies("Cleric", &original.name)?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence(
+                    "Record this preparation's ordinary/domain origins before spending",
+                )
+            })?;
+        let copies = d
+            .prepared_copies("Cleric", &original.name)
+            .map_err(EngineError::from_legacy)?;
         let spent = d
             .class_play
             .scene
@@ -839,21 +981,23 @@ impl Engine {
         let classified = preparation
             .ordinary_spent
             .checked_add(preparation.domain_spent)
-            .ok_or("Classified expenditure overflow")?;
-        let unknown = spent
-            .checked_sub(classified)
-            .ok_or("Classified preparation spending exceeds the actual ledger")?;
+            .ok_or_else(|| EngineError::overflow("Classified expenditure overflow"))?;
+        let unknown = spent.checked_sub(classified).ok_or_else(|| {
+            EngineError::rule_failure("Classified preparation spending exceeds the actual ledger")
+        })?;
         let ordinary_unavailable = preparation
             .ordinary_spent
             .checked_add(unknown)
-            .ok_or("Ordinary expenditure overflow")?;
+            .ok_or_else(|| EngineError::overflow("Ordinary expenditure overflow"))?;
         if copies != preparation.copies
             || preparation.ordinary.checked_add(preparation.domain) != Some(copies)
             || preparation.ordinary <= ordinary_unavailable
             || preparation.domain_spent > preparation.domain
             || preparation.level < spell_level
         {
-            Err("Require unchanged preparations and a provably unspent ordinary copy of the same or higher level; aggregate prior expenditure is conservatively charged against ordinary copies")?;
+            return Err(EngineError::rule_failure(
+                "Require unchanged preparations and a provably unspent ordinary copy of the same or higher level; aggregate prior expenditure is conservatively charged against ordinary copies",
+            ));
         }
         Ok(preparation.clone())
     }
@@ -864,12 +1008,12 @@ impl Engine {
         sacrifice: &str,
         source: &str,
         sudden_timing: Option<(bool, &str)>,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         crate::cleric_faith::require(d)?;
         if d.class_play.divine.spontaneous_domain_casting.is_some() {
-            return Err(
-                "Spontaneous Domain Casting surrendered baseline cure/inflict conversion".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Spontaneous Domain Casting surrendered baseline cure/inflict conversion",
+            ));
         }
         if source.trim().is_empty()
             || source.len() > 1000
@@ -880,44 +1024,54 @@ impl Engine {
             || r.earth
             || r.instant_metamagic.is_some()
         {
-            return Err("Use ordinary sourced Cleric conversion; alternate storage and delivery payments require separate integration".into());
+            return Err(EngineError::rule_failure(
+                "Use ordinary sourced Cleric conversion; alternate storage and delivery payments require separate integration",
+            ));
         }
         if !r.sudden.is_empty()
             && sudden_timing
                 .is_none_or(|(_, source)| source.trim().is_empty() || source.len() > 1000)
         {
-            return Err(
-                "Sudden metamagic conversion requires a bounded actual casting-time ruling".into(),
-            );
+            return Err(EngineError::needs_ruling(
+                "Sudden metamagic conversion requires a bounded actual casting-time ruling",
+            ));
         }
         if r.sudden.is_empty() && sudden_timing.is_some() {
-            return Err("No Sudden application needs a timing ruling".into());
+            return Err(EngineError::invalid_input(
+                "No Sudden application needs a timing ruling",
+            ));
         }
-        let cure = self
-            .cleric_conversion_cure(d)?
-            .ok_or("Record the actual permanent neutral Cleric polarity before conversion")?;
+        let cure = self.cleric_conversion_cure(d)?.ok_or_else(|| {
+            EngineError::missing_evidence(
+                "Record the actual permanent neutral Cleric polarity before conversion",
+            )
+        })?;
         let wanted = if cure { "cure" } else { "inflict" };
         let spell = self
             .pack()
             .spells
             .values()
             .find(|spell| spell.name.eq_ignore_ascii_case(&r.spell))
-            .ok_or("Choose a native resulting spell")?;
+            .ok_or_else(|| EngineError::invalid_input("Choose a native resulting spell"))?;
         if !spell
             .name
             .split(|c: char| !c.is_ascii_alphabetic())
             .any(|word| word.eq_ignore_ascii_case(wanted))
         {
-            return Err(format!(
+            return Err(EngineError::rule_failure(format!(
                 "The actual Cleric polarity permits {wanted} spells only"
-            ));
+            )));
         }
         let spell_level = *spell
             .class_levels
             .iter()
             .find(|(class, _)| class.eq_ignore_ascii_case("Cleric"))
             .map(|(_, level)| level)
-            .ok_or("The resulting spell requires an ordinary Cleric-list level")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure(
+                    "The resulting spell requires an ordinary Cleric-list level",
+                )
+            })?;
         let preparation = self.ordinary_cleric_conversion_preparation(d, sacrifice, spell_level)?;
         let payment = DomainConversionPayment {
             preparation,

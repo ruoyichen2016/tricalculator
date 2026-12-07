@@ -1,7 +1,7 @@
 //! CPsi p.67: actual wound-triggered immediate temporary HP.
 use crate::divine_mind::aura_engine::{
-    reject_missing, reject_rule, ActionCost, AuraContext, LegacyExt, MantleAuraEngine, MantleGate,
-    OptionExt, TimedSuppressionStep,
+    reject_missing, reject_rule, ActionCost, AuraContext, MantleAuraEngine, MantleGate, OptionExt,
+    TimedSuppressionStep,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineResult};
 use pcgen_core::{
@@ -59,8 +59,7 @@ pub(crate) fn refresh(state: &mut ClassPlay, facts: &mut Vec<String>) -> EngineR
                         remaining,
                         record.expires,
                         facts,
-                    )
-                    .engine()?;
+                    )?;
                     state.psionics.consumption_wound_uses[index].suppressed_hp = None;
                     facts.push(format!("Consumption mantle restored only {remaining} unspent temporary HP through original expiry {}.", record.expires));
                 }
@@ -155,8 +154,7 @@ impl Engine {
             ));
             record.suppressed_hp = None;
         }
-        crate::combat::apply_temporary(&mut state, "self", POOL, 5, expires, &mut facts)
-            .engine()?;
+        crate::combat::apply_temporary(&mut state, "self", POOL, 5, expires, &mut facts)?;
         state
             .psionics
             .consumption_wound_uses

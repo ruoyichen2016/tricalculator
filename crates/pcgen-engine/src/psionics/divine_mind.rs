@@ -7,7 +7,7 @@ pub mod weighted_concurrency;
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use aura_engine::{
     reject_input, reject_missing, reject_rule, reject_ruling, ActionCost, AuraContext,
-    AuraEligibilitySpec, LegacyExt, MantleAuraEngine, MantleGate, MantleSourceSelection, OptionExt,
+    AuraEligibilitySpec, MantleAuraEngine, MantleGate, MantleSourceSelection, OptionExt,
     QueuedTriggerLedger,
 };
 use pcgen_engine_core::play_queries::divine_mind::axes;
@@ -363,8 +363,7 @@ pub(crate) fn planar_spell_penetration(
     let bonus = basic_aura_bonus(d, caster, pcgen_core::magic::DivineMindAura::ThePlanes);
     if bonus == 0
         || !engine
-            .magical_creature_type(d, target)
-            .engine()?
+            .magical_creature_type(d, target)?
             .eq_ignore_ascii_case("outsider")
     {
         return Ok(0);
@@ -729,8 +728,7 @@ impl Engine {
         let heal = i64::try_from(points)
             .ok()
             .or_overflow("Healing amount overflow")?;
-        crate::encounter_health::apply_healing(&mut state, target, heal, false, &mut facts)
-            .engine()?;
+        crate::encounter_health::apply_healing(&mut state, target, heal, false, &mut facts)?;
         state
             .psionics
             .divine_mind_aura_healing
@@ -1067,19 +1065,17 @@ impl Engine {
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
         if hit {
-            let result = self
-                .record_incoming_weapon_hit(
-                    d,
-                    crate::mounted_combat::IncomingWeaponHitRequest {
-                        id: &r.event,
-                        attacker: &r.attacker,
-                        target: &r.target,
-                        attack_total,
-                        source: r.weapon_source,
-                        traits: r.traits.clone(),
-                    },
-                )
-                .engine()?;
+            let result = self.record_incoming_weapon_hit(
+                d,
+                crate::mounted_combat::IncomingWeaponHitRequest {
+                    id: &r.event,
+                    attacker: &r.attacker,
+                    target: &r.target,
+                    attack_total,
+                    source: r.weapon_source,
+                    traits: r.traits.clone(),
+                },
+            )?;
             state = result.state;
             facts.extend(result.facts);
             state.revision = d.class_play.revision;
@@ -1312,8 +1308,7 @@ impl Engine {
                 Some(r.die),
                 true,
                 r.dc <= 10,
-            )
-            .engine()?
+            )?
         } else {
             i64::from(r.die) + i64::from(r.modifier) - i64::from(r.included_aura) + i64::from(aura)
         };
@@ -1407,9 +1402,7 @@ impl Engine {
         } else {
             0
         };
-        let (bluff, favored) = self
-            .favored_enemy_skill_check(d, target, "Bluff", die)
-            .engine()?;
+        let (bluff, favored) = self.favored_enemy_skill_check(d, target, "Bluff", die)?;
         let total = bluff + 2 - i64::from(penalty);
         let modifier = total - i64::from(die);
         let other = combat.sense_motive + combat.base_attack_bonus;
@@ -1430,8 +1423,7 @@ impl Engine {
         } else {
             "standard"
         };
-        let action =
-            crate::feature_resolution::choose_feint_action(best, requested_action).engine()?;
+        let action = crate::feature_resolution::choose_feint_action(best, requested_action)?;
         reject_rule(
             spend_focus && action != "move",
             "The explicit Deception focus alternative requires its granted move action; omit focus expenditure to use another feint action",
@@ -1458,8 +1450,7 @@ impl Engine {
                 &mut state,
                 target,
                 d.level_in_class("Beguiler") >= 2,
-            )
-            .engine()?;
+            )?;
         }
         MantleAuraEngine::finish(state, passed, vec![format!("Deception feint: Bluff {total} including +2 aura, source-qualified Favored Enemy +{favored} and -{penalty} creature penalty vs Sense Motive + BAB {opposed}, passed {passed}. {action} action spent; focus spent {spend_focus}. Success binds existing next-melee Dexterity denial, with Surprise Casting spell eligibility at actual Beguiler 2; no attack or damage is created. Source: {source}")])
     }
@@ -1572,8 +1563,7 @@ impl Engine {
         }
         let check_context = MantleAuraEngine::draft_with_state(d, &state);
         let modifier = if r.execute_pin_escape {
-            self.skill_check_total(&check_context, "Escape Artist", Some(r.die), true)
-                .engine()?
+            self.skill_check_total(&check_context, "Escape Artist", Some(r.die), true)?
                 - i64::from(r.die)
         } else {
             i64::from(r.modifier) - i64::from(r.included_aura) + i64::from(aura)
@@ -1675,7 +1665,7 @@ impl Engine {
         if !recipient.willing() {
             return Ok(false);
         }
-        Ok(crate::necromancy::score(&d.class_play, actor, "INT").engine()? >= 3)
+        Ok(crate::necromancy::score(&d.class_play, actor, "INT")? >= 3)
     }
     pub fn record_aura_mindlink_exchange(
         &self,

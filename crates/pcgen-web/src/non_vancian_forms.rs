@@ -7,7 +7,7 @@ use crate::form_spec::{
     datalist, paragraph, DetailsSpec, FieldBuilder, FieldDef as F, FormSpec, SectionSpec,
     SelectOption, StatusList, TableSpec,
 };
-use crate::forms::value;
+use crate::forms::{value, FormError, FormResult};
 use pcgen_core::class_play::PactQuality;
 use pcgen_core::shadow_magic::MysteryGrade;
 use pcgen_core::truenaming::UtteranceLexicon;
@@ -874,28 +874,26 @@ fn required_trimmed<'a>(
     f: &'a BTreeMap<String, String>,
     key: &str,
     empty_err: &str,
-) -> Result<&'a str, String> {
+) -> FormResult<&'a str> {
     let raw = value(f, key)?;
     if raw.is_empty() {
-        Err(empty_err.into())
+        Err(FormError::invalid_field(empty_err))
     } else {
         Ok(raw)
     }
 }
 
-fn parse_u32(f: &BTreeMap<String, String>, key: &str, err: &str) -> Result<u32, String> {
-    value(f, key)?.parse::<u32>().map_err(|_| err.into())
+fn parse_u32(f: &BTreeMap<String, String>, key: &str, err: &str) -> FormResult<u32> {
+    value(f, key)?
+        .parse::<u32>()
+        .map_err(|_| FormError::invalid_field(err))
 }
 
-fn parse_opt_i32(
-    f: &BTreeMap<String, String>,
-    key: &str,
-    err: &str,
-) -> Result<Option<i32>, String> {
+fn parse_opt_i32(f: &BTreeMap<String, String>, key: &str, err: &str) -> FormResult<Option<i32>> {
     f.get(key)
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
-        .map(|s| s.parse::<i32>().map_err(|_| err.into()))
+        .map(|s| s.parse::<i32>().map_err(|_| FormError::invalid_field(err)))
         .transpose()
 }
 
@@ -905,7 +903,7 @@ pub(crate) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match op {
         NonVancianOp::BindVestige => {
             let vestige_id = required_trimmed(f, "vestige_id", "Choose a vestige to bind")?;
@@ -913,23 +911,17 @@ pub(crate) fn execute(
             let misc_bonus =
                 parse_opt_i32(f, "misc_bonus", "Invalid binding misc bonus")?.unwrap_or(0);
             let suppress_sign = f.contains_key("suppress_sign");
-            engine
-                .bind_vestige(d, vestige_id, d20_roll, misc_bonus, suppress_sign)
-                .map_err(|e| e.to_string())
+            Ok(engine.bind_vestige(d, vestige_id, d20_roll, misc_bonus, suppress_sign)?)
         }
         NonVancianOp::ExpelVestige => {
             let vestige_id = required_trimmed(f, "vestige_id", "Choose a vestige to expel")?;
-            engine
-                .expel_vestige(d, vestige_id)
-                .map_err(|e| e.to_string())
+            Ok(engine.expel_vestige(d, vestige_id)?)
         }
         NonVancianOp::CastMystery => {
             let mystery_id = required_trimmed(f, "mystery_id", "Choose a mystery to cast")?;
-            engine
-                .cast_mystery(d, mystery_id)
-                .map_err(|e| e.to_string())
+            Ok(engine.cast_mystery(d, mystery_id)?)
         }
-        NonVancianOp::RefreshMysteries => engine.refresh_mysteries(d).map_err(|e| e.to_string()),
+        NonVancianOp::RefreshMysteries => Ok(engine.refresh_mysteries(d)?),
         NonVancianOp::SpeakUtterance => {
             let utterance_id = required_trimmed(f, "utterance_id", "Choose an utterance to speak")?;
             let target_cr_or_level =
@@ -937,11 +929,17 @@ pub(crate) fn execute(
             let d20_roll = parse_u32(f, "d20_roll", "Invalid Truespeak d20 roll")?;
             let misc_bonus =
                 parse_opt_i32(f, "misc_bonus", "Invalid Truespeak misc bonus")?.unwrap_or(0);
-            engine
-                .speak_utterance(d, utterance_id, target_cr_or_level, d20_roll, misc_bonus)
-                .map_err(|e| e.to_string())
+            Ok(
+                engine.speak_utterance(
+                    d,
+                    utterance_id,
+                    target_cr_or_level,
+                    d20_roll,
+                    misc_bonus,
+                )?,
+            )
         }
-        NonVancianOp::RefreshUtterances => engine.refresh_utterances(d).map_err(|e| e.to_string()),
+        NonVancianOp::RefreshUtterances => Ok(engine.refresh_utterances(d)?),
         NonVancianOp::ReadyManeuvers => {
             let maneuvers: Vec<String> = value(f, "maneuvers")?
                 .split([';', '\n'])
@@ -949,52 +947,38 @@ pub(crate) fn execute(
                 .filter(|s| !s.is_empty())
                 .map(str::to_string)
                 .collect();
-            engine
-                .ready_maneuvers(d, &maneuvers)
-                .map_err(|e| e.to_string())
+            Ok(engine.ready_maneuvers(d, &maneuvers)?)
         }
         NonVancianOp::InitiateManeuver => {
             let maneuver_name =
                 required_trimmed(f, "maneuver_name", "Choose a maneuver to initiate")?;
-            engine
-                .initiate_maneuver(d, maneuver_name)
-                .map_err(|e| e.to_string())
+            Ok(engine.initiate_maneuver(d, maneuver_name)?)
         }
         NonVancianOp::RecoverManeuvers => {
             let maneuver_name = f
                 .get("maneuver_name")
                 .map(|s| s.trim())
                 .filter(|s| !s.is_empty());
-            engine
-                .recover_maneuvers(d, maneuver_name)
-                .map_err(|e| e.to_string())
+            Ok(engine.recover_maneuvers(d, maneuver_name)?)
         }
         NonVancianOp::SwitchStance => {
             let stance_name = required_trimmed(f, "stance_name", "Choose a stance")?;
-            engine
-                .switch_stance(d, stance_name)
-                .map_err(|e| e.to_string())
+            Ok(engine.switch_stance(d, stance_name)?)
         }
         NonVancianOp::ShapeSoulmeld => {
             let soulmeld_id = required_trimmed(f, "soulmeld_id", "Choose a soulmeld to shape")?;
-            engine
-                .shape_soulmeld(d, soulmeld_id)
-                .map_err(|e| e.to_string())
+            Ok(engine.shape_soulmeld(d, soulmeld_id)?)
         }
         NonVancianOp::BindChakra => {
             let soulmeld_id = required_trimmed(f, "soulmeld_id", "Choose a soulmeld to bind")?;
             let chakra = required_trimmed(f, "chakra", "Choose a chakra slot")?;
-            engine
-                .bind_chakra(d, soulmeld_id, chakra)
-                .map_err(|e| e.to_string())
+            Ok(engine.bind_chakra(d, soulmeld_id, chakra)?)
         }
         NonVancianOp::InvestEssentia => {
             let target = required_trimmed(f, "target", "Choose an essentia receptacle")?;
             let points = parse_u32(f, "points", "Invalid essentia points")?;
-            engine
-                .invest_essentia(d, target, points)
-                .map_err(|e| e.to_string())
+            Ok(engine.invest_essentia(d, target, points)?)
         }
-        NonVancianOp::UnshapeSoulmelds => engine.unshape_soulmelds(d).map_err(|e| e.to_string()),
+        NonVancianOp::UnshapeSoulmelds => Ok(engine.unshape_soulmelds(d)?),
     }
 }

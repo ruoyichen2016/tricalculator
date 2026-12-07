@@ -1,7 +1,7 @@
 //! Dragon #344 Hinder declarations and ordinary affected-actor movement.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -163,10 +163,10 @@ pub(super) fn execute(
                 event: value(f, "event")?.into(),
                 x: value(f, "x")?
                     .parse()
-                    .map_err(|_| "Invalid destination x")?,
+                    .map_err(|_| FormError::invalid_field("Invalid destination x"))?,
                 y: value(f, "y")?
                     .parse()
-                    .map_err(|_| "Invalid destination y")?,
+                    .map_err(|_| FormError::invalid_field("Invalid destination y"))?,
                 path_feet: number(f, "path_feet")?,
                 move_action_available: f.contains_key("move_action_available"),
                 ordinary_land_conditions: f.contains_key("ordinary_land_conditions"),
@@ -174,6 +174,6 @@ pub(super) fn execute(
                 source: value(f, "source")?.into(),
             },
         )?),
-        _ => Err("Unknown Hinder action".into()),
+        _ => Err(FormError::invalid_field("Unknown Hinder action")),
     }
 }

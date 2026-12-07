@@ -1,7 +1,7 @@
 //! Native forms for ordinary Wild Empathy interactions.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption, StatusList},
-    forms::{number, value},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::social::*;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -179,7 +179,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
     );
 }
 
-fn request(f: &BTreeMap<String, String>) -> Result<WildEmpathyRequest, String> {
+fn request(f: &BTreeMap<String, String>) -> FormResult<WildEmpathyRequest> {
     Ok(WildEmpathyRequest {
         class: match value(f, "class")? {
             "Druid" => WildEmpathyClass::Druid,
@@ -187,14 +187,18 @@ fn request(f: &BTreeMap<String, String>) -> Result<WildEmpathyRequest, String> {
             "Spirit Shaman" => WildEmpathyClass::SpiritShaman,
             "Divine Mind" => WildEmpathyClass::DivineMind,
             "Ardent" => WildEmpathyClass::Ardent,
-            _ => return Err("Choose an acquired Druid, Ranger, Spirit Shaman or Natural World mantle wild empathy track".into()),
+            _ => {
+                return Err(FormError::invalid_field(
+                    "Choose an acquired Druid, Ranger, Spirit Shaman or Natural World mantle wild empathy track",
+                ))
+            }
         },
         target: value(f, "target")?.into(),
         initial_attitude: ATTITUDES
             .iter()
             .find(|(name, _)| f.get("attitude").is_some_and(|v| v == name))
             .map(|(_, a)| *a)
-            .ok_or("Choose a valid initial attitude")?,
+            .ok_or_else(|| FormError::invalid_field("Choose a valid initial attitude"))?,
         die: number(f, "die")?,
         interaction_seconds: number(f, "interaction_seconds")?,
         timing_source: f
@@ -209,14 +213,14 @@ pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let request = request(f)?;
     let fate = f
         .get("fate_class")
         .map(|value| value.trim())
         .filter(|value| !value.is_empty())
         .map(|class| {
-            Ok::<_, String>(pcgen_core::fate_granted::FateCheckChoice {
+            Ok::<_, FormError>(pcgen_core::fate_granted::FateCheckChoice {
                 class_id: class.into(),
                 event: value(f, "fate_event")?.into(),
                 source: value(f, "fate_source")?.into(),
@@ -225,16 +229,14 @@ pub(super) fn execute(
         })
         .transpose()?;
     if f.contains_key("perform_work") {
-        e.perform_wild_empathy_with_fate(
+        Ok(e.perform_wild_empathy_with_fate(
             d,
             &request,
             f.contains_key("uninterrupted"),
             fate.as_ref(),
-        )
-        .map_err(Into::into)
+        )?)
     } else {
-        e.wild_empathy_with_fate(d, &request, fate.as_ref())
-            .map_err(Into::into)
+        Ok(e.wild_empathy_with_fate(d, &request, fate.as_ref())?)
     }
 }
 

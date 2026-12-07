@@ -794,9 +794,7 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
         anchors,
     );
     if let Some(fl) = flash {
-        if !fl.message.is_empty() {
-            ui::notice_with_status(&mut out, &fl.message, fl.is_error, fl.decision_status);
-        }
+        ui::notice_flash(&mut out, fl);
         if !fl.raw_html.is_empty() {
             out.push_str(&fl.raw_html);
         }
@@ -834,7 +832,7 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
     );
     ui::history_bar(&mut out, state, &q.id, "/build", &[("level", &level_s)]);
 
-    let result = (|| -> Result<(), String> {
+    let result = (|| -> forms::FormResult<()> {
         let (env, e) = character_context::load(state, &q.id)?;
         let d = &env.character;
         let snapshot = e.evaluate(d);
@@ -859,7 +857,7 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
         Ok(())
     })();
     if let Err(err) = result {
-        ui::notice(&mut out, &err, true);
+        ui::notice_form_error(&mut out, &err);
     }
     ui::finish(
         &mut out,
@@ -880,21 +878,23 @@ pub(super) async fn page(
     .await
 }
 
-fn form_required<'a>(f: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str, String> {
+fn form_required<'a>(f: &'a BTreeMap<String, String>, key: &str) -> forms::FormResult<&'a str> {
     f.get(key)
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| format!("Missing {key}"))
+        .ok_or_else(|| forms::FormError::invalid_field(format!("Missing {key}")))
 }
 
-fn parse_starting_stats(f: &BTreeMap<String, String>) -> Result<BTreeMap<String, i32>, String> {
+fn parse_starting_stats(f: &BTreeMap<String, String>) -> forms::FormResult<BTreeMap<String, i32>> {
     let mut stats = BTreeMap::new();
     for key in ABILITIES {
         let score = form_required(f, key)?
             .parse::<i32>()
-            .map_err(|_| "Invalid starting score")?;
+            .map_err(|_| forms::FormError::invalid_field("Invalid starting score"))?;
         if !(1..=100).contains(&score) {
-            return Err("Starting score must be 1 through 100".into());
+            return Err(forms::FormError::invalid_field(
+                "Starting score must be 1 through 100",
+            ));
         }
         stats.insert(key.into(), score);
     }
@@ -905,16 +905,20 @@ fn create_build_draft(
     state: &AppState,
     f: &BTreeMap<String, String>,
     preloaded: Option<&(PathBuf, Arc<Engine>)>,
-) -> Result<(), String> {
+) -> forms::FormResult<()> {
     let id = form_required(f, "id")?;
     if !id
         .bytes()
         .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
     {
-        return Err("Use letters, digits, hyphens or underscores for the character ID".into());
+        return Err(forms::FormError::invalid_field(
+            "Use letters, digits, hyphens or underscores for the character ID",
+        ));
     }
     if state.repository.load(id).is_ok() {
-        return Err(format!("Character '{id}' already exists"));
+        return Err(forms::FormError::conflict(format!(
+            "Character '{id}' already exists"
+        )));
     }
     let requested_pcc = f
         .get("pcc")
@@ -922,7 +926,8 @@ fn create_build_draft(
         .filter(|s| !s.is_empty())
         .unwrap_or(super::DEFAULT_RULE_PROFILE_REL);
     let resolved = super::resolve_rule_path(&state.config, requested_pcc);
-    let pcc_path = std::path::absolute(&resolved).map_err(|e| e.to_string())?;
+    let pcc_path =
+        std::path::absolute(&resolved).map_err(|e| forms::FormError::rule_data(e.to_string()))?;
     let engine = match preloaded {
         Some((preloaded_path, preloaded_engine)) if *preloaded_path == resolved => {
             preloaded_engine.clone()
@@ -931,17 +936,23 @@ fn create_build_draft(
     };
     let stats = parse_starting_stats(f)?;
     let class = form_required(f, "class")?;
-    let def = engine.pack().classes.get(class).ok_or("Unknown class")?;
+    let def = engine
+        .pack()
+        .classes
+        .get(class)
+        .ok_or_else(|| forms::FormError::invalid_field("Unknown class"))?;
     let hp = form_required(f, "hp")?
         .parse::<i32>()
-        .map_err(|_| "Invalid HP roll")?;
+        .map_err(|_| forms::FormError::invalid_field("Invalid HP roll"))?;
     let die = def
         .hit_die
         .trim_start_matches('d')
         .parse::<i32>()
-        .map_err(|_| "Unknown hit die")?;
+        .map_err(|_| forms::FormError::rule_data("Unknown hit die"))?;
     if hp < 1 || hp > die {
-        return Err("HP roll is outside the hit die".into());
+        return Err(forms::FormError::invalid_field(
+            "HP roll is outside the hit die",
+        ));
     }
     let alignment = form_required(f, "alignment")?.to_string();
     let character_type = f
@@ -961,16 +972,16 @@ fn create_build_draft(
         if let Some(race) = race_def {
             match race.playability {
                 pcgen_core::RacePlayability::NonPlayable => {
-                    return Err(format!(
+                    return Err(forms::FormError::rejected(format!(
                         "Race '{}' is non-playable (LA: —) and cannot be used for a PC",
                         race.name
-                    ));
+                    )));
                 }
                 pcgen_core::RacePlayability::CohortOnly => {
-                    return Err(format!(
+                    return Err(forms::FormError::rejected(format!(
                         "Race '{}' is cohort-only and cannot be used for a PC",
                         race.name
-                    ));
+                    )));
                 }
                 pcgen_core::RacePlayability::Playable => {}
             }
@@ -1001,7 +1012,7 @@ fn create_build_draft(
         engine.pack().header.data_ref.clone(),
     )
     .with_pcc(Some(pcc_str));
-    state.repository.save(&env).map_err(|e| e.to_string())
+    state.repository.save(&env).map_err(forms::FormError::from)
 }
 
 async fn save_create(
@@ -1030,11 +1041,9 @@ async fn save_create(
         Ok((Ok(()), _)) => {
             let tok_s = state
                 .flash
-                .put(super::flash::FlashEntry {
-                    message: "Created character with explicit acquisition history.".into(),
-                    is_error: false,
-                    ..Default::default()
-                })
+                .put(super::flash::FlashEntry::ok(
+                    "Created character with explicit acquisition history.",
+                ))
                 .to_string();
             super::flash::see_other(super::flash::redirect_url(
                 "/build",
@@ -1046,16 +1055,9 @@ async fn save_create(
             ))
         }
         Ok((Err(e), f)) => {
-            let restore_form = serde_json::to_value(&f).ok().map(|v| ("/build", v));
-            let tok_s = state
-                .flash
-                .put(super::flash::FlashEntry {
-                    message: format!("Not saved: {e}"),
-                    is_error: true,
-                    restore_form,
-                    ..Default::default()
-                })
-                .to_string();
+            let mut entry = super::flash::FlashEntry::from_form_error("Not saved", &e);
+            entry.restore_form = serde_json::to_value(&f).ok().map(|v| ("/build", v));
+            let tok_s = state.flash.put(entry).to_string();
             super::flash::see_other(super::flash::redirect_url(
                 "/build",
                 [("flash", tok_s.as_str())],
@@ -1064,11 +1066,7 @@ async fn save_create(
         Err(e) => {
             let tok_s = state
                 .flash
-                .put(super::flash::FlashEntry {
-                    message: format!("Not saved: blocking task failed: {e}"),
-                    is_error: true,
-                    ..Default::default()
-                })
+                .put(super::flash::FlashEntry::blocking_failed("Not saved", &e))
                 .to_string();
             super::flash::see_other(super::flash::redirect_url(
                 "/build",
@@ -1083,19 +1081,20 @@ fn apply_class_level(
     engine: &Engine,
     f: &BTreeMap<String, String>,
     q_level: u32,
-) -> Result<(), String> {
+) -> forms::FormResult<()> {
     if q_level == 0 || q_level > d.total_level() + 1 {
-        return Err("Add consecutive levels only".into());
+        return Err(forms::FormError::invalid_field(
+            "Add consecutive levels only",
+        ));
     }
     let lane2_class = f
         .get("lane2_class")
         .map(|s| s.trim())
         .filter(|s| !s.is_empty());
     if d.advancement.iter().any(|fr| fr.lanes.len() != 1) && lane2_class.is_none() {
-        return Err(
-            "This form edits single-lane builds; gestalt history requires a separate lane editor"
-                .into(),
-        );
+        return Err(forms::FormError::invalid_field(
+            "This form edits single-lane builds; gestalt history requires a separate lane editor",
+        ));
     }
     let class = form_required(f, "class")?;
     if q_level > d.total_level() {
@@ -1104,17 +1103,23 @@ fn apply_class_level(
             engine.require_class_advancement(d, secondary)?;
         }
     }
-    let def = engine.pack().classes.get(class).ok_or("Unknown class")?;
+    let def = engine
+        .pack()
+        .classes
+        .get(class)
+        .ok_or_else(|| forms::FormError::invalid_field("Unknown class"))?;
     let hp = form_required(f, "hp")?
         .parse::<i32>()
-        .map_err(|_| "Invalid HP roll")?;
+        .map_err(|_| forms::FormError::invalid_field("Invalid HP roll"))?;
     let die = def
         .hit_die
         .trim_start_matches('d')
         .parse::<i32>()
-        .map_err(|_| "Unknown hit die")?;
+        .map_err(|_| forms::FormError::rule_data("Unknown hit die"))?;
     if hp < 1 || hp > die {
-        return Err("HP roll is outside the hit die".into());
+        return Err(forms::FormError::invalid_field(
+            "HP roll is outside the hit die",
+        ));
     }
     let mut frame = pcgen_core::AdvancementFrame::single(q_level, class, 1, hp, 0);
     if let Some(track) = f.get("track").filter(|s| !s.trim().is_empty()) {
@@ -1125,7 +1130,7 @@ fn apply_class_level(
             .pack()
             .classes
             .get(c2)
-            .ok_or("Unknown secondary class")?;
+            .ok_or_else(|| forms::FormError::invalid_field("Unknown secondary class"))?;
         let hp2 = f
             .get("lane2_hp")
             .and_then(|s| s.trim().parse::<i32>().ok())
@@ -1134,9 +1139,11 @@ fn apply_class_level(
             .hit_die
             .trim_start_matches('d')
             .parse::<i32>()
-            .map_err(|_| "Unknown secondary hit die")?;
+            .map_err(|_| forms::FormError::rule_data("Unknown secondary hit die"))?;
         if hp2 < 1 || hp2 > die2 {
-            return Err("Secondary HP roll is outside the hit die".into());
+            return Err(forms::FormError::invalid_field(
+                "Secondary HP roll is outside the hit die",
+            ));
         }
         let mut lane2 = pcgen_core::AdvancementLane::new("secondary", c2, 1, hp2, 0);
         if let Some(t2) = f.get("lane2_track").filter(|s| !s.trim().is_empty()) {
@@ -1169,18 +1176,21 @@ fn apply_build_op(
     engine: &Engine,
     f: &BTreeMap<String, String>,
     q_level: u32,
-) -> Result<(), String> {
+) -> forms::FormResult<()> {
     match form_required(f, "op")? {
         "origin" => {
             let stats = parse_starting_stats(f)?;
             d.name = form_required(f, "name")?.into();
-            let history = d.build_history.as_mut().ok_or("Start a history first")?;
+            let history = d
+                .build_history
+                .as_mut()
+                .ok_or_else(|| forms::FormError::rejected("Start a history first"))?;
             history.initial_stats = stats;
             history.initial_alignment = form_required(f, "alignment")?.into();
         }
         "start" => {
             if d.build_history.is_some() {
-                return Err("History already exists".into());
+                return Err(forms::FormError::conflict("History already exists"));
             }
             let stats = parse_starting_stats(f)?;
             d.build_history = Some(BuildHistory {
@@ -1194,54 +1204,65 @@ fn apply_build_op(
         "completeness" => {
             let n = form_required(f, "through")?
                 .parse::<u32>()
-                .map_err(|_| "Invalid completeness level")?;
+                .map_err(|_| forms::FormError::invalid_field("Invalid completeness level"))?;
             if n > d.total_level() {
-                return Err("Completeness exceeds recorded levels".into());
+                return Err(forms::FormError::invalid_field(
+                    "Completeness exceeds recorded levels",
+                ));
             }
             d.build_history
                 .as_mut()
-                .ok_or("Start a history first")?
+                .ok_or_else(|| forms::FormError::rejected("Start a history first"))?
                 .recorded_through = n;
         }
         "earlier" | "later" => {
             let i = form_required(f, "index")?
                 .parse::<usize>()
-                .map_err(|_| "Invalid acquisition index")?;
+                .map_err(|_| forms::FormError::invalid_field("Invalid acquisition index"))?;
             let neighbor = if form_required(f, "op")? == "earlier" {
                 i.checked_sub(1)
             } else {
                 i.checked_add(1)
             }
-            .ok_or("No neighboring acquisition")?;
-            let h = d.build_history.as_mut().ok_or("Start a history first")?;
+            .ok_or_else(|| forms::FormError::invalid_field("No neighboring acquisition"))?;
+            let h = d
+                .build_history
+                .as_mut()
+                .ok_or_else(|| forms::FormError::rejected("Start a history first"))?;
             if [i, neighbor]
                 .iter()
                 .any(|j| h.events.get(*j).is_none_or(|e| e.level != q_level))
             {
-                return Err("Reorder acquisitions within the same level only".into());
+                return Err(forms::FormError::invalid_field(
+                    "Reorder acquisitions within the same level only",
+                ));
             }
             h.events.swap(i, neighbor);
         }
         "remove" => {
             let i = form_required(f, "index")?
                 .parse::<usize>()
-                .map_err(|_| "Invalid event index")?;
-            let h = d.build_history.as_mut().ok_or("Start a history first")?;
+                .map_err(|_| forms::FormError::invalid_field("Invalid event index"))?;
+            let h = d
+                .build_history
+                .as_mut()
+                .ok_or_else(|| forms::FormError::rejected("Start a history first"))?;
             if h.events.get(i).is_none_or(|e| e.level != q_level) {
-                return Err("Acquisition no longer exists at this level".into());
+                return Err(forms::FormError::not_found(
+                    "Acquisition no longer exists at this level",
+                ));
             }
             h.events.remove(i);
         }
         "lens_settings" => crate::lens_build_forms::apply_lens_settings(d, engine, f)?,
-        "bind_decision" => crate::lens_build_forms::apply_bind_decision(d, f)?,
-        "add_fcb" => crate::lens_build_forms::apply_add_fcb(d, engine, f, q_level)
-            .map_err(|err| err.to_string())?,
-        "remove_fcb" => {
-            crate::lens_build_forms::apply_remove_fcb(d, f).map_err(|err| err.to_string())?
-        }
+        "bind_decision" => crate::lens_build_forms::apply_bind_decision_typed(d, f)?,
+        "add_fcb" => crate::lens_build_forms::apply_add_fcb(d, engine, f, q_level)?,
+        "remove_fcb" => crate::lens_build_forms::apply_remove_fcb(d, f)?,
         op => {
             if q_level == 0 || q_level > d.total_level() {
-                return Err("Record the class level before acquisitions".into());
+                return Err(forms::FormError::rejected(
+                    "Record the class level before acquisitions",
+                ));
             }
             let name = form_required(f, "name")?.to_string();
             let action = match op {
@@ -1249,7 +1270,7 @@ fn apply_build_op(
                     name,
                     ranks: form_required(f, "amount")?
                         .parse()
-                        .map_err(|_| "Invalid rank increment")?,
+                        .map_err(|_| forms::FormError::invalid_field("Invalid rank increment"))?,
                 },
                 "feat" => Acquisition::Feat { name },
                 "retrain" => Acquisition::RetrainFeat {
@@ -1262,7 +1283,7 @@ fn apply_build_op(
                         class_id: Some(form_required(f, "track")?.into()),
                         level: form_required(f, "amount")?
                             .parse()
-                            .map_err(|_| "Invalid spell level")?,
+                            .map_err(|_| forms::FormError::invalid_field("Invalid spell level"))?,
                         times_memorized: 0,
                         book: None,
                     },
@@ -1273,9 +1294,16 @@ fn apply_build_op(
                 },
                 "evidence" => Acquisition::Evidence { statement: name },
                 "ability" => Acquisition::AbilityIncrease { ability: name },
-                _ => return Err("Unknown acquisition action".into()),
+                _ => {
+                    return Err(forms::FormError::invalid_field(
+                        "Unknown acquisition action",
+                    ))
+                }
             };
-            let h = d.build_history.as_mut().ok_or("Start a history first")?;
+            let h = d
+                .build_history
+                .as_mut()
+                .ok_or_else(|| forms::FormError::rejected("Start a history first"))?;
             let index = h.events.partition_point(|e| e.level <= q_level);
             h.events.insert(
                 index,
@@ -1293,7 +1321,7 @@ fn validate_build_edits(
     engine: &Engine,
     previous: &CharacterDraft,
     draft: &CharacterDraft,
-) -> Result<(), String> {
+) -> forms::FormResult<()> {
     engine.require_beguiler_learning_choice_edit(previous, draft)?;
     engine.require_warmage_learning_choice_edit(previous, draft)?;
     engine.require_warlock_energy_choice_edit(previous, draft)?;
@@ -1337,77 +1365,51 @@ async fn save_archetype_stack(
         let _lock = lock.lock().await;
         let state_for_save = state.clone();
         let q_id = q.id.clone();
-        tokio::task::spawn_blocking(
-            move || -> crate::forms::FormResult<(String, String, bool)> {
-                let (mut env, engine) = character_context::load_with_preloaded(
-                    &state_for_save,
-                    &q_id,
-                    preloaded.as_ref(),
-                )
-                .map_err(crate::forms::FormError::Message)?;
-                let mode = f.get("arch_mode").map(|s| s.trim()).unwrap_or("preview");
-                if mode == "apply" {
-                    let revision = form_required(&f, "revision")
-                        .map_err(crate::forms::FormError::Message)?
-                        .parse::<u64>()
-                        .map_err(|_| crate::forms::FormError::Message("Invalid revision".into()))?;
-                    if revision != env.character.class_play.revision {
-                        return Err(crate::forms::FormError::Message(
-                            "Character changed; reload before saving".into(),
-                        ));
-                    }
+        tokio::task::spawn_blocking(move || -> forms::FormResult<(String, String, bool)> {
+            let (mut env, engine) =
+                character_context::load_with_preloaded(&state_for_save, &q_id, preloaded.as_ref())?;
+            let mode = f.get("arch_mode").map(|s| s.trim()).unwrap_or("preview");
+            if mode == "apply" {
+                let revision = form_required(&f, "revision")?
+                    .parse::<u64>()
+                    .map_err(|_| forms::FormError::invalid_field("Invalid revision"))?;
+                if revision != env.character.class_play.revision {
+                    return Err(forms::FormError::conflict(
+                        "Character changed; reload before saving",
+                    ));
                 }
-                let (msg, card_html, mutated) = crate::lens_build_forms::run_archetype_stack_op(
-                    &mut env.character,
-                    &engine,
-                    &f,
-                )?;
-                if mutated {
-                    pcgen_builder::validate_draft_archetypes(engine.pack(), &env.character)
-                        .map_err(|err| {
-                            crate::forms::FormError::Engine(
-                                pcgen_engine::EngineError::rule_failure(err.to_string()),
-                            )
-                        })?;
-                    env.character
-                        .refresh_build_projection()
-                        .map_err(crate::forms::FormError::Message)?;
-                    env.character.class_play.revision = env
-                        .character
-                        .class_play
-                        .revision
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            crate::forms::FormError::Message("Revision overflow".into())
-                        })?;
-                    let env =
-                        env.with_computed_extensions(&state_for_save.mounted_extension_manifests());
-                    crate::save_with_history(&state_for_save.repository, &env)
-                        .map_err(crate::forms::FormError::Message)?;
-                }
-                Ok((msg, card_html, mutated))
-            },
-        )
+            }
+            let (msg, card_html, mutated) =
+                crate::lens_build_forms::run_archetype_stack_op(&mut env.character, &engine, &f)?;
+            if mutated {
+                pcgen_builder::validate_draft_archetypes(engine.pack(), &env.character)?;
+                env.character.refresh_build_projection()?;
+                env.character.class_play.revision = env
+                    .character
+                    .class_play
+                    .revision
+                    .checked_add(1)
+                    .ok_or_else(|| {
+                        forms::FormError::Engine(pcgen_engine::EngineError::overflow(
+                            "Revision overflow",
+                        ))
+                    })?;
+                let env =
+                    env.with_computed_extensions(&state_for_save.mounted_extension_manifests());
+                crate::save_with_history(&state_for_save.repository, &env)?;
+            }
+            Ok((msg, card_html, mutated))
+        })
         .await
     };
     let entry = match joined {
-        Ok(Ok((message, raw_html, _))) => super::flash::FlashEntry {
-            message,
-            is_error: false,
-            raw_html,
-            ..Default::default()
-        },
-        Ok(Err(err)) => super::flash::FlashEntry {
-            message: format!("Not saved: {err}"),
-            is_error: true,
-            decision_status: err.decision_status(),
-            ..Default::default()
-        },
-        Err(err) => super::flash::FlashEntry {
-            message: format!("Not saved: blocking task failed: {err}"),
-            is_error: true,
-            ..Default::default()
-        },
+        Ok(Ok((message, raw_html, _))) => {
+            let mut fl = super::flash::FlashEntry::ok(message);
+            fl.raw_html = raw_html;
+            fl
+        }
+        Ok(Err(err)) => super::flash::FlashEntry::from_form_error("Not saved", &err),
+        Err(err) => super::flash::FlashEntry::blocking_failed("Not saved", &err),
     };
     let tok_s = state.flash.put(entry).to_string();
     let level_s = q.level.to_string();
@@ -1448,19 +1450,14 @@ pub(super) async fn save(
             crate::lens_build_forms::apply_extension_mount_op(&state_for_ext, &op_owned, &f)
         })
         .await;
-        let (message, is_error) = match joined {
-            Ok(Ok(msg)) => (msg, false),
-            Ok(Err(err)) => (format!("Extension update failed: {err}"), true),
-            Err(err) => (format!("Extension update failed: {err}"), true),
+        let entry = match joined {
+            Ok(Ok(msg)) => super::flash::FlashEntry::ok(msg),
+            Ok(Err(err)) => {
+                super::flash::FlashEntry::from_form_error("Extension update failed", &err)
+            }
+            Err(err) => super::flash::FlashEntry::blocking_failed("Extension update failed", &err),
         };
-        let tok_s = state
-            .flash
-            .put(super::flash::FlashEntry {
-                message,
-                is_error,
-                ..Default::default()
-            })
-            .to_string();
+        let tok_s = state.flash.put(entry).to_string();
         let level_s = q.level.to_string();
         return super::flash::see_other(super::flash::redirect_url(
             "/build",
@@ -1479,47 +1476,39 @@ pub(super) async fn save(
         let state_for_save = state.clone();
         let q_id = q.id.clone();
         let q_level = q.level;
-        tokio::task::spawn_blocking(move || -> Result<(), String> {
+        tokio::task::spawn_blocking(move || -> forms::FormResult<()> {
             let (mut env, engine) =
                 character_context::load_with_preloaded(&state_for_save, &q_id, preloaded.as_ref())?;
             let previous_character = env.character.clone();
             let d = &mut env.character;
             let revision = form_required(&f, "revision")?
                 .parse::<u64>()
-                .map_err(|_| "Invalid revision")?;
+                .map_err(|_| forms::FormError::invalid_field("Invalid revision"))?;
             if revision != d.class_play.revision {
-                return Err("Character changed; reload before saving".into());
+                return Err(forms::FormError::conflict(
+                    "Character changed; reload before saving",
+                ));
             }
             apply_build_op(d, &engine, &f, q_level)?;
             d.refresh_build_projection()?;
             validate_build_edits(&engine, &previous_character, d)?;
-            d.class_play.revision = d
-                .class_play
-                .revision
-                .checked_add(1)
-                .ok_or("Revision overflow")?;
+            d.class_play.revision = d.class_play.revision.checked_add(1).ok_or_else(|| {
+                forms::FormError::Engine(pcgen_engine::EngineError::overflow("Revision overflow"))
+            })?;
             let env = env.with_computed_extensions(&state_for_save.mounted_extension_manifests());
             crate::save_with_history(&state_for_save.repository, &env)?;
             Ok(())
         })
         .await
     };
-    let (message, is_error) = match joined {
-        Ok(Ok(())) => (
-            "Saved acquisition inputs. Review the audit below.".into(),
-            false,
-        ),
-        Ok(Err(e)) => (format!("Not saved: {e}"), true),
-        Err(e) => (format!("Not saved: blocking task failed: {e}"), true),
+    let entry = match joined {
+        Ok(Ok(())) => {
+            super::flash::FlashEntry::ok("Saved acquisition inputs. Review the audit below.")
+        }
+        Ok(Err(e)) => super::flash::FlashEntry::from_form_error("Not saved", &e),
+        Err(e) => super::flash::FlashEntry::blocking_failed("Not saved", &e),
     };
-    let tok_s = state
-        .flash
-        .put(super::flash::FlashEntry {
-            message,
-            is_error,
-            ..Default::default()
-        })
-        .to_string();
+    let tok_s = state.flash.put(entry).to_string();
     let level_s = q.level.to_string();
     super::flash::see_other(super::flash::redirect_url(
         "/build",

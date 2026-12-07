@@ -2,6 +2,8 @@ use super::ops::{
     choice, hide_context, non_empty_field, parse_impairments, parse_woodland_steps, TrackingOp,
 };
 use super::{execute, render};
+use crate::forms::{FormError, NoticeBadge};
+use pcgen_core::build::DecisionStatus;
 use pcgen_core::tracking::{TrackSize, TrackSurface, TrackingPace, TrailPresence};
 use pcgen_core::{AdvancementFrame, CompiledRulePack, SkillDefinition, StatDefinition};
 use pcgen_engine::{CharacterDraft, Engine};
@@ -67,18 +69,18 @@ fn parses_all_bc09fc4_tracking_ops() {
 
 #[test]
 fn rejects_missing_or_unknown_tracking_ops() {
-    assert_eq!(
-        TrackingOp::from_form(&BTreeMap::new()),
-        Err("Missing op".to_string())
-    );
+    let missing = TrackingOp::from_form(&BTreeMap::new()).unwrap_err();
+    assert_eq!(missing, FormError::invalid_field("Missing op"));
+    assert_eq!(missing.decision_status(), DecisionStatus::Failed);
+    assert_eq!(missing.notice_badge(), NoticeBadge::InvalidInput);
     for invalid in ["", "unknown_op", "AGE_TRANSITION", "hide", "tracking_extra"] {
         assert_eq!(
             TrackingOp::parse(invalid),
-            Err("Unknown operation".to_string())
+            Err(FormError::invalid_field("Unknown operation"))
         );
         assert_eq!(
             TrackingOp::from_form(&form(&[("op", invalid)])),
-            Err("Unknown operation".to_string())
+            Err(FormError::invalid_field("Unknown operation"))
         );
     }
 }
@@ -137,8 +139,10 @@ fn parses_helpers_with_wire_compatibility() {
         parse_woodland_steps(&BTreeMap::new()).unwrap_err(),
         "Missing woodland_steps"
     );
-    assert!(parse_woodland_steps(&form(&[("woodland_steps", "bad")]))
-        .unwrap_err()
+    let bad_route = parse_woodland_steps(&form(&[("woodland_steps", "bad")])).unwrap_err();
+    assert!(matches!(bad_route, FormError::InvalidField(_)));
+    assert!(bad_route
+        .to_string()
         .starts_with("Invalid Woodland Stride route:"));
 
     let fields = form(&[

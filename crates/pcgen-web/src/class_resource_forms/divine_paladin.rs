@@ -2,7 +2,7 @@
 //! Favored Soul (Deity's Favor, feats, wings, DR, resistance), Paladin (fall, atonement,
 //! courage, special mount, Remove Disease, Devoted Inquisitor), and drain/ability recovery forms.
 
-use super::super::forms::{number, value, FormResult};
+use super::super::forms::{number, value, FormError, FormResult};
 use super::serde_form::{
     checkbox, deserialize_form, from_str, non_empty_lines, opt_nonempty, opt_scalar, opt_str,
     parse_enum, scalar,
@@ -149,7 +149,7 @@ fn execute_cleric(
             match value(f, "conversion_polarity")? {
                 "cure" => true,
                 "inflict" => false,
-                _ => return Err("Choose cure or inflict".into()),
+                _ => return Err(FormError::invalid_field("Choose cure or inflict")),
             },
             value(f, "source")?,
             f.contains_key("actual_polarity"),
@@ -203,7 +203,7 @@ fn execute_cleric(
             value(f, "source")?,
             f.contains_key("historical"),
         )?),
-        _ => Err("Unknown Cleric operation".into()),
+        _ => Err(FormError::invalid_field("Unknown Cleric operation")),
     }
 }
 
@@ -272,7 +272,7 @@ fn execute_favored_soul(
             value(f, "source")?,
             f.contains_key("historical_choice"),
         )?),
-        _ => Err("Unknown Favored Soul operation".into()),
+        _ => Err(FormError::invalid_field("Unknown Favored Soul operation")),
     }
 }
 
@@ -328,10 +328,10 @@ fn execute_paladin(
             for index in 0..3 {
                 own[index] = value(f, &format!("mount_own_{index}"))?
                     .parse()
-                    .map_err(|_| "Invalid mount own base save")?;
+                    .map_err(|_| FormError::invalid_field("Invalid mount own base save"))?;
                 included[index] = value(f, &format!("mount_included_{index}"))?
                     .parse()
-                    .map_err(|_| "Invalid included base save")?;
+                    .map_err(|_| FormError::invalid_field("Invalid included base save"))?;
             }
             Ok(engine.record_paladin_mount_saves(
                 d,
@@ -349,7 +349,7 @@ fn execute_paladin(
             value(f, "source")?,
             f.contains_key("actual_rule"),
         )?),
-        _ => Err("Unknown Paladin operation".into()),
+        _ => Err(FormError::invalid_field("Unknown Paladin operation")),
     }
 }
 
@@ -379,13 +379,15 @@ fn execute_paladin_remove_disease(
             continue;
         }
         if hit.is_empty() {
-            return Err("Select the actual injury for each Concentration roll".into());
+            return Err(FormError::invalid_field(
+                "Select the actual injury for each Concentration roll",
+            ));
         }
         injuries.push(pcgen_core::spelltheft::SpellLikeActivationInjury {
             hit_id: hit.into(),
-            die: die
-                .parse()
-                .map_err(|_| "Supply a Concentration d20 for each selected injury")?,
+            die: die.parse().map_err(|_| {
+                FormError::invalid_field("Supply a Concentration d20 for each selected injury")
+            })?,
         });
     }
     let sr = opt_scalar(f, "paladin_disease_sr_die", "Invalid Remove Disease SR d20")?;
@@ -408,7 +410,9 @@ fn execute_paladin_remove_disease(
         }
         environment.push(pcgen_core::spelltheft::SpellLikeEnvironmentCheck {
             kind: pcgen_core::tactics::DetectionEnvironment::deserialize(key.into_deserializer())
-                .map_err(|_: de::value::Error| "Invalid environment kind")?,
+                .map_err(|_: de::value::Error| {
+                FormError::invalid_field("Invalid environment kind")
+            })?,
             die: number(f, &format!("disease_env_{key}_die"))?,
             source: value(f, &format!("disease_env_{key}_source"))?.into(),
             actual_during_activation: true,
@@ -464,8 +468,9 @@ fn execute_recovery(
                 .collect::<Vec<_>>();
             let care: Option<BTreeMap<String, u32>> = if f.contains_key("recovery_care") {
                 Some(
-                    serde_json::from_str(value(f, "recovery_care_rolls")?)
-                        .map_err(|error| format!("Invalid per-patient Heal rolls: {error}"))?,
+                    serde_json::from_str(value(f, "recovery_care_rolls")?).map_err(|error| {
+                        FormError::invalid_field(format!("Invalid per-patient Heal rolls: {error}"))
+                    })?,
                 )
             } else {
                 None
@@ -507,6 +512,6 @@ fn execute_recovery(
                 .map(str::to_owned)
                 .collect(),
         )?),
-        _ => Err("Unknown recovery operation".into()),
+        _ => Err(FormError::invalid_field("Unknown recovery operation")),
     }
 }

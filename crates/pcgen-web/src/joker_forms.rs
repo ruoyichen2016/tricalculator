@@ -32,7 +32,7 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
         &mut out,
         "Read-only analysis of the supplied forum build. Missing history is not treated as satisfied prerequisites.",
     );
-    let result = (|| -> Result<(), String> {
+    let result = (|| -> forms::FormResult<()> {
         let e = cached_engine(
             state,
             &state
@@ -81,9 +81,12 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
                 }
                 form.render(out, id, 0);
             });
-        let value = |key: &str, default: u32| -> Result<u32, String> {
+        let value = |key: &str, default: u32| -> forms::FormResult<u32> {
             f.get(key)
-                .map(|v| v.parse().map_err(|_| format!("Invalid {key}")))
+                .map(|v| {
+                    v.parse()
+                        .map_err(|_| forms::FormError::invalid_field(format!("Invalid {key}")))
+                })
                 .unwrap_or(Ok(default))
         };
         match deity_favor(DeityFavorRequest {
@@ -103,12 +106,12 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
                     b.temporary_hp, b.duration_rounds, b.recipients
                 ),
             ),
-            Err(err) => ui::notice(&mut out, &err.to_string(), true),
+            Err(err) => ui::notice_form_error(&mut out, &forms::FormError::from(err)),
         }
         Ok(())
     })();
     if let Err(err) = result {
-        ui::notice(&mut out, &err, true);
+        ui::notice_form_error(&mut out, &err);
     }
     ui::finish(
         &mut out,

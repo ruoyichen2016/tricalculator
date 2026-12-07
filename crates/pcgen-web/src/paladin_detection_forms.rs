@@ -8,7 +8,7 @@ use super::{
         StartContextLayout, StudyRoundSpec, PALADIN_BARRIER_LABELS,
     },
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::tactics::{EvilAura, EvilAuraKind};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -43,7 +43,7 @@ fn add_aura_fields(form: FormSpec) -> FormSpec {
         })
 }
 
-fn auras(f: &BTreeMap<String, String>) -> Result<Vec<EvilAura>, String> {
+fn auras(f: &BTreeMap<String, String>) -> FormResult<Vec<EvilAura>> {
     let mut result = vec![];
     for index in 0..4 {
         let prefix = format!("evil_{index}_");
@@ -187,7 +187,7 @@ pub(super) fn execute(
             number(f, "power")?,
             value(f, "ended_at")?
                 .parse()
-                .map_err(|_| "Invalid source end time")?,
+                .map_err(|_| FormError::invalid_field("Invalid source end time"))?,
             number(f, "die")?,
         )?),
         "paladin_detect_start" => {
@@ -235,6 +235,8 @@ pub(super) fn execute(
             number(f, "die")?,
         )?),
         "paladin_detect_end" => Ok(engine.end_paladin_detect_evil(d)?),
-        _ => Err("Unknown Paladin detection operation".into()),
+        _ => Err(FormError::invalid_field(
+            "Unknown Paladin detection operation",
+        )),
     }
 }

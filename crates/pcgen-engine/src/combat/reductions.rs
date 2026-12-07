@@ -320,7 +320,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         target: &str,
-    ) -> Result<Vec<PhysicalReduction>, String> {
+    ) -> EngineResult<Vec<PhysicalReduction>> {
         let mut rules = d
             .class_play
             .combat
@@ -329,7 +329,11 @@ impl Engine {
             .get(target)
             .cloned()
             .or_else(|| (target == "self").then(Vec::new))
-            .ok_or("Record target DR (an explicit empty list means no DR)")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence(
+                    "Record target DR (an explicit empty list means no DR)",
+                )
+            })?;
         let guardian = crate::divine_mind::guardian_reduction(d, target);
         if guardian > 0 {
             rules.push(PhysicalReduction {
@@ -367,7 +371,7 @@ impl Engine {
             }
             let snapshot = self.evaluate(d);
             if !snapshot.is_available() {
-                return Err("Character DR unavailable".into());
+                return Err(EngineError::missing_evidence("Character DR unavailable"));
             }
             for raw in &snapshot.damage_reduction {
                 rules.push(parse_reduction(raw)?);
@@ -383,7 +387,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         setup: WeaponSetup,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let setup = self.validated_melee_weapon_setup(d, setup)?;
         let mut s = d.class_play.clone();
         if let Some(binding) = s
@@ -406,19 +410,18 @@ impl Engine {
                     .into(),
             ],
         )
-        .map_err(Into::into)
     }
 
     pub(crate) fn validated_melee_weapon_setup(
         &self,
         d: &CharacterDraft,
         mut setup: WeaponSetup,
-    ) -> Result<WeaponSetup, String> {
+    ) -> EngineResult<WeaponSetup> {
         let eq = self
             .pack()
             .equipment
             .get(&setup.equipment)
-            .ok_or("Choose a known RAW weapon")?;
+            .ok_or_else(|| EngineError::invalid_input("Choose a known RAW weapon"))?;
         if eq.damage.is_none()
             || !eq.type_tags.iter().any(|t| t.eq_ignore_ascii_case("Melee"))
             || setup.enhancement > 10
@@ -432,7 +435,9 @@ impl Engine {
                 )
             })
         {
-            return Err("Invalid melee weapon properties".into());
+            return Err(EngineError::invalid_input(
+                "Invalid melee weapon properties",
+            ));
         }
         if eq
             .wield
@@ -451,14 +456,16 @@ impl Engine {
         d: &CharacterDraft,
         target: &str,
         rules: Vec<PhysicalReduction>,
-    ) -> Result<PlayResult, String> {
-        if !d.class_play.scene.actors.contains_key(target)
-            || rules.len() > 100
+    ) -> EngineResult<PlayResult> {
+        if !d.class_play.scene.actors.contains_key(target) {
+            return Err(EngineError::missing_evidence("Invalid DR facts"));
+        }
+        if rules.len() > 100
             || rules
                 .iter()
                 .any(|r| r.amount > 1000 || r.bypass.iter().any(|a| a.is_empty()))
         {
-            return Err("Invalid DR facts".into());
+            return Err(EngineError::invalid_input("Invalid DR facts"));
         }
         let mut s = d.class_play.clone();
         s.combat
@@ -471,23 +478,25 @@ impl Engine {
             vec![format!(
                 "{target}: physical DR facts saved; alternatives and combined requirements are distinct"
             )],
-        ).map_err(Into::into)
+        )
     }
 
     pub fn select_melee_nonlethal_mode(
         &self,
         d: &CharacterDraft,
         nonlethal: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let weapon = d
             .class_play
             .combat
             .combat_state
             .weapon
             .as_ref()
-            .ok_or("Save the selected melee weapon first")?;
+            .ok_or_else(|| EngineError::missing_evidence("Save the selected melee weapon first"))?;
         if !self.pack().equipment.contains_key(&weapon.equipment) {
-            return Err("Selected weapon definition unavailable".into());
+            return Err(EngineError::rule_data(
+                "Selected weapon definition unavailable",
+            ));
         }
         let mut state = d.class_play.clone();
         state
@@ -503,7 +512,7 @@ impl Engine {
                 if nonlethal { "nonlethal" } else { "lethal" },
                 weapon.equipment
             )],
-        ).map_err(Into::into)
+        )
     }
 
     /// Resolve a physical/mixed damage packet through the canonical 6-stage damage pipeline

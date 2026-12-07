@@ -18,12 +18,11 @@ pub(crate) fn apply_temporary(
     n: i64,
     expires: u64,
     facts: &mut Vec<String>,
-) -> Result<(), String> {
-    let hp = s
-        .scene
-        .health
-        .get_mut(target)
-        .ok_or("Temporary HP recipient HP unavailable")?;
+) -> EngineResult<()> {
+    let hp =
+        s.scene.health.get_mut(target).ok_or_else(|| {
+            EngineError::missing_evidence("Temporary HP recipient HP unavailable")
+        })?;
     let entries = s
         .combat
         .combat_state
@@ -58,9 +57,11 @@ pub(crate) fn apply_spell_temporary(
     n: i64,
     expires: u64,
     facts: &mut Vec<String>,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     if n < 0 {
-        return Err("Spell temporary HP cannot be negative".into());
+        return Err(EngineError::invalid_input(
+            "Spell temporary HP cannot be negative",
+        ));
     }
     let prior_remaining = s
         .combat

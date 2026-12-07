@@ -8,7 +8,7 @@ use super::serde_form::{
 };
 use crate::{
     detection_cone_forms::{activation_injuries_lines, env_checks_json, opt_u32, parse_index},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_engine::{
     class_play::PlayResult,
@@ -143,13 +143,17 @@ pub(super) struct SpellthiefDetectStudyForm {
     pub(super) maintenance_environment: Vec<pcgen_core::spelltheft::SpellLikeEnvironmentCheck>,
 }
 
-fn parse_grid_positions(raw: &str, pair_err: &str) -> Result<Vec<[i32; 2]>, String> {
+fn parse_grid_positions(raw: &str, pair_err: &str) -> FormResult<Vec<[i32; 2]>> {
     raw.split_whitespace()
         .map(|entry| {
-            let (x, y) = entry.split_once(',').ok_or(pair_err)?;
+            let (x, y) = entry
+                .split_once(',')
+                .ok_or_else(|| FormError::invalid_field(pair_err))?;
             Ok([
-                x.parse::<i32>().map_err(|_| "Invalid light x")?,
-                y.parse::<i32>().map_err(|_| "Invalid light y")?,
+                x.parse::<i32>()
+                    .map_err(|_| FormError::invalid_field("Invalid light x"))?,
+                y.parse::<i32>()
+                    .map_err(|_| FormError::invalid_field("Invalid light y"))?,
             ])
         })
         .collect()
@@ -157,7 +161,7 @@ fn parse_grid_positions(raw: &str, pair_err: &str) -> Result<Vec<[i32; 2]>, Stri
 
 fn simple_sla_activation(
     f: &BTreeMap<String, String>,
-) -> Result<pcgen_core::tactics::DetectMagicActivation, String> {
+) -> FormResult<pcgen_core::tactics::DetectMagicActivation> {
     let defensive_die = opt_u32(f, "defensive_die", "Invalid defensive Concentration d20")?;
     Ok(pcgen_core::tactics::DetectMagicActivation {
         defensive_die,
@@ -310,7 +314,7 @@ fn execute_spellskill_and_spelleater(
                 .record_spellthief_supernatural_suppression(d, f.contains_key("suppressed"))?)
         }
         Op::SpellthiefSpellgrace => Ok(engine.spellgrace_casting_context(d, value(f, "casting")?)?),
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -345,7 +349,7 @@ fn execute_spelltheft_register(
                 .collect(),
         };
         if spells.insert(id.into(), spell).is_some() {
-            return Err("Duplicate spell resource ID".into());
+            return Err(FormError::invalid_field("Duplicate spell resource ID"));
         }
     }
     let resources = if f.contains_key("spontaneous") {
@@ -466,7 +470,7 @@ fn execute_spelltheft_steal(
             }
         }
         Op::SpelltheftSrClear => Ok(engine.clear_steal_sr_attack(d)?),
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -550,7 +554,7 @@ fn execute_spelltheft_sla_and_effects(
             }
         }
         Op::SpelltheftEffectClear => Ok(engine.clear_steal_effect_attack(d)?),
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -574,13 +578,15 @@ fn execute_spelltheft_cast_and_use(
                     continue;
                 }
                 if hit.is_empty() {
-                    return Err("Supply the SLA activation injury hit ID".into());
+                    return Err(FormError::invalid_field(
+                        "Supply the SLA activation injury hit ID",
+                    ));
                 }
                 injuries.push(pcgen_core::spelltheft::SpellLikeActivationInjury {
                     hit_id: hit.into(),
-                    die: roll
-                        .parse()
-                        .map_err(|_| "Invalid SLA injury Concentration d20")?,
+                    die: roll.parse().map_err(|_| {
+                        FormError::invalid_field("Invalid SLA injury Concentration d20")
+                    })?,
                 });
             }
             let environment =
@@ -659,7 +665,7 @@ fn execute_spelltheft_cast_and_use(
                 },
             )?)
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -784,7 +790,7 @@ fn execute_read_magic_and_ghost_sound(
                 },
             )?)
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -810,7 +816,7 @@ fn execute_duskblade_cantrips(
                 .map(|value| {
                     value
                         .parse::<u32>()
-                        .map_err(|_| "Invalid light path distance")
+                        .map_err(|_| FormError::invalid_field("Invalid light path distance"))
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(engine.redirect_dancing_lights(
@@ -867,7 +873,7 @@ fn execute_duskblade_cantrips(
                 },
             )?)
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -971,6 +977,6 @@ fn execute_detection(
                 },
             )?)
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }

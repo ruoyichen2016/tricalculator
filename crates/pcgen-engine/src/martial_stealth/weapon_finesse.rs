@@ -1,6 +1,6 @@
 //! SRD Weapon Finesse, Complete Warrior's unconditional Swashbuckler grant,
 //! and multi-modal `WeaponSpec` / `wield_eval` two-handed grip eligibility.
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::abstract_values::{CritProfile, D20Mult, DiceTerm};
 use pcgen_core::rational::Rational;
 use pcgen_core::weapon_modes::{
@@ -261,7 +261,7 @@ pub(crate) fn attack_delta(
     snapshot: &crate::CharacterSnapshot,
     weapon: &pcgen_core::EquipmentDefinition,
     natural: bool,
-) -> Result<i32, String> {
+) -> EngineResult<i32> {
     let choice = match d
         .class_play
         .combat
@@ -286,10 +286,22 @@ pub(crate) fn attack_delta(
         || choice.shield_check_penalty > 100
         || choice.source.trim().is_empty()
     {
-        return Err("Queued Weapon Finesse no longer has an active feat, eligible weapon or actual sourced shield penalty; clear or update it".into());
+        return Err(EngineError::rule_failure(
+            "Queued Weapon Finesse no longer has an active feat, eligible weapon or actual sourced shield penalty; clear or update it",
+        ));
     }
-    let strength = (*snapshot.stats.get("STR").ok_or("Strength unavailable")? - 10).div_euclid(2);
-    let dexterity = (*snapshot.stats.get("DEX").ok_or("Dexterity unavailable")? - 10).div_euclid(2);
+    let strength = (*snapshot
+        .stats
+        .get("STR")
+        .ok_or_else(|| EngineError::missing_evidence("Strength unavailable"))?
+        - 10)
+        .div_euclid(2);
+    let dexterity = (*snapshot
+        .stats
+        .get("DEX")
+        .ok_or_else(|| EngineError::missing_evidence("Dexterity unavailable"))?
+        - 10)
+        .div_euclid(2);
     Ok(dexterity - strength - choice.shield_check_penalty as i32)
 }
 pub(crate) fn close_sequence(
@@ -319,9 +331,11 @@ impl Engine {
         shield_check_penalty: u32,
         source: &str,
         actual_context: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if modes.is_empty() || modes.len() > 32 {
-            return Err("Record between one and 32 ordered Strength/Dexterity choices for this weapon's actual upcoming attacks".into());
+            return Err(EngineError::invalid_input(
+                "Record between one and 32 ordered Strength/Dexterity choices for this weapon's actual upcoming attacks",
+            ));
         }
         let mut result = self.queue_weapon_finesse(
             d,
@@ -337,7 +351,7 @@ impl Engine {
             .tactics
             .next_weapon_finesse
             .remove(equipment)
-            .ok_or("Validated finesse choice disappeared")?;
+            .ok_or_else(|| EngineError::missing_evidence("Validated finesse choice disappeared"))?;
         result.state.combat.tactics.weapon_finesse_sequences.insert(
             equipment.into(),
             modes
@@ -345,7 +359,15 @@ impl Engine {
                 .map(|mode| mode.then(|| choice.clone()))
                 .collect(),
         );
-        result.facts=vec![format!("Weapon {equipment}: {} actual upcoming attacks have ordered ability choices [{}]. Each matching attack, hit or miss, consumes one entry; confirmation and Lucky consume no extra entry. No attacks, hands, actions or iterative bonuses are granted. Supported routine and own-turn endings clear unused sequence entries; update changed shield/weapon facts before attacks. Source: {source}",modes.len(),modes.iter().map(|mode|if *mode {"DEX"} else {"STR"}).collect::<Vec<_>>().join(", "))];
+        result.facts = vec![format!(
+            "Weapon {equipment}: {} actual upcoming attacks have ordered ability choices [{}]. Each matching attack, hit or miss, consumes one entry; confirmation and Lucky consume no extra entry. No attacks, hands, actions or iterative bonuses are granted. Supported routine and own-turn endings clear unused sequence entries; update changed shield/weapon facts before attacks. Source: {source}",
+            modes.len(),
+            modes
+                .iter()
+                .map(|mode| if *mode { "DEX" } else { "STR" })
+                .collect::<Vec<_>>()
+                .join(", ")
+        )];
         Ok(result)
     }
     pub fn queue_weapon_finesse(
@@ -356,7 +378,7 @@ impl Engine {
         shield_check_penalty: u32,
         source: &str,
         actual_context: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let mut state = d.class_play.clone();
         state
             .combat
@@ -365,29 +387,41 @@ impl Engine {
             .remove(equipment);
         if !use_finesse {
             state.combat.tactics.next_weapon_finesse.remove(equipment);
-            return crate::feature_resolution::finish(state,true,vec![format!("Pending Weapon Finesse cleared for {equipment}; ordinary Strength remains in use.")]).map_err(Into::into);
+            return crate::feature_resolution::finish(
+                state,
+                true,
+                vec![format!(
+                    "Pending Weapon Finesse cleared for {equipment}; ordinary Strength remains in use."
+                )],
+            );
         }
         if !actual_context
             || shield_check_penalty > 100
             || source.trim().is_empty()
             || source.len() > 4000
         {
-            return Err("Confirm actual appropriately sized weapon and current shield-check penalty with bounded source evidence".into());
+            return Err(EngineError::invalid_input(
+                "Confirm actual appropriately sized weapon and current shield-check penalty with bounded source evidence",
+            ));
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let weapon = snapshot
             .equipment
             .iter()
             .find(|weapon| weapon.id == equipment)
-            .ok_or("Select current actual equipment for Weapon Finesse")?;
+            .ok_or_else(|| {
+                EngineError::invalid_input("Select current actual equipment for Weapon Finesse")
+            })?;
         if !active(d, &snapshot)
             || !eligible(weapon, false)
             || crate::druid_actions::equipment_is_melded(d, equipment)
         {
-            return Err("Require active Weapon Finesse and an available eligible light weapon, unarmed strike, rapier, whip or spiked chain".into());
+            return Err(EngineError::rule_failure(
+                "Require active Weapon Finesse and an available eligible light weapon, unarmed strike, rapier, whip or spiked chain",
+            ));
         }
         state.combat.tactics.next_weapon_finesse.insert(
             equipment.into(),
@@ -396,7 +430,13 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Weapon Finesse queued for the next native attack using {equipment}, including its confirmation; actual shield penalty -{shield_check_penalty}. The declaration is consumed by that attack even on a miss. No action, attack or damage bonus is granted. Source: {source}")]).map_err(Into::into)
+        crate::feature_resolution::finish(
+            state,
+            true,
+            vec![format!(
+                "Weapon Finesse queued for the next native attack using {equipment}, including its confirmation; actual shield penalty -{shield_check_penalty}. The declaration is consumed by that attack even on a miss. No action, attack or damage bonus is granted. Source: {source}"
+            )],
+        )
     }
 
     /// Evaluate all simultaneous usage modes of a multi-modal [`WeaponSpec`] via `wield_eval`.

@@ -1,6 +1,6 @@
 //! Native outward spirit circle controls; all work/UI text is English.
 use super::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec};
-use super::forms::{number, value};
+use super::forms::{number, value, FormError, FormResult};
 use pcgen_engine::{
     class_play::PlayResult, spirit_warding::ExternalSpiritDispel, CharacterDraft, Engine,
 };
@@ -185,15 +185,15 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "spirit_warding_dispel" => engine.dispel_spirit_warding(
+        "spirit_warding_dispel" => Ok(engine.dispel_spirit_warding(
             d,
             value(f, "index")?
                 .parse()
-                .map_err(|_| "Invalid ward index")?,
+                .map_err(|_| FormError::invalid_field("Invalid ward index"))?,
             serde_json::from_value(serde_json::Value::String(value(f, "path")?.into()))
-                .map_err(|_| "Invalid source path")?,
+                .map_err(|_| FormError::invalid_field("Invalid source path"))?,
             ExternalSpiritDispel {
                 event: value(f, "event")?,
                 attacker: value(f, "attacker")?,
@@ -203,64 +203,70 @@ pub(super) fn execute(
                 source: value(f, "source")?,
                 casting_resolved: f.contains_key("casting_resolved"),
             },
-        ),
-        "spirit_circle_ac_baseline" => engine.record_spirit_circle_ac_baseline(
+        )?),
+        "spirit_circle_ac_baseline" => Ok(engine.record_spirit_circle_ac_baseline(
             d,
             value(f, "target")?,
             number(f, "included")?,
             value(f, "source")?,
-        ),
+        )?),
         "spirit_warding_begin" => {
             let die = f
                 .get("die")
                 .filter(|value| !value.trim().is_empty())
-                .map(|value| value.parse().map_err(|_| "Invalid defensive d20"))
+                .map(|value| {
+                    value
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid defensive d20"))
+                })
                 .transpose()?;
-            engine.begin_spirit_warding(
+            Ok(engine.begin_spirit_warding(
                 d,
                 value(f, "center")?,
                 value(f, "source")?,
                 die,
                 f.contains_key("threats"),
                 f.contains_key("suppressed"),
-            )
+            )?)
         }
-        "spirit_warding_complete" => {
-            engine.complete_spirit_warding(d, value(f, "source")?, f.contains_key("uninterrupted"))
-        }
-        "spirit_warding_interrupt" => engine.interrupt_spirit_warding(d, value(f, "source")?),
-        "spirit_warding_injury" => engine.resolve_spirit_warding_injury(
+        "spirit_warding_complete" => Ok(engine.complete_spirit_warding(
+            d,
+            value(f, "source")?,
+            f.contains_key("uninterrupted"),
+        )?),
+        "spirit_warding_interrupt" => Ok(engine.interrupt_spirit_warding(d, value(f, "source")?)?),
+        "spirit_warding_injury" => Ok(engine.resolve_spirit_warding_injury(
             d,
             value(f, "index")?
                 .parse()
-                .map_err(|_| "Invalid injury index")?,
+                .map_err(|_| FormError::invalid_field("Invalid injury index"))?,
             number(f, "die")?,
-        ),
-        "spirit_warding_path" => engine.record_spirit_warding_path(
+        )?),
+        "spirit_warding_path" => Ok(engine.record_spirit_warding_path(
             d,
             value(f, "index")?
                 .parse()
-                .map_err(|_| "Invalid Warding index")?,
+                .map_err(|_| FormError::invalid_field("Invalid Warding index"))?,
             value(f, "target")?,
             serde_json::from_value(serde_json::Value::String(value(f, "path")?.into()))
-                .map_err(|_| "Invalid path")?,
+                .map_err(|_| FormError::invalid_field("Invalid path"))?,
             value(f, "source")?,
-        ),
-        "spirit_warding_manage" => engine.manage_spirit_warding(
+        )?),
+        "spirit_warding_manage" => Ok(engine.manage_spirit_warding(
             d,
             value(f, "index")?
                 .parse()
-                .map_err(|_| "Invalid Warding index")?,
+                .map_err(|_| FormError::invalid_field("Invalid Warding index"))?,
             value(f, "operation")?,
             value(f, "source")?,
             f.contains_key("actual_event"),
-        ),
-        "spirit_circle_save_baseline" => engine.record_spirit_circle_save_baseline(
+        )?),
+        "spirit_circle_save_baseline" => Ok(engine.record_spirit_circle_save_baseline(
             d,
             value(f, "target")?,
             [number(f, "fort")?, number(f, "reflex")?, number(f, "will")?],
             value(f, "source")?,
-        ),
-        _ => Err("Unknown Warding operation".into()),
+        )?),
+        _ => Err(FormError::invalid_field("Unknown Warding operation")),
     }
 }

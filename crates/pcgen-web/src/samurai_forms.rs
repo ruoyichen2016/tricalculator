@@ -1,7 +1,7 @@
 //! Native Samurai actions and source-bound encounter facts.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FieldGroup, FormCtx, FormSpec, ALIGNMENTS},
-    forms::{number, value},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -286,130 +286,150 @@ fn render_frightful_presence(ui: &mut FormCtx, d: &CharacterDraft) {
     }
 }
 
+fn execute_samurai_daisho(
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> FormResult<PlayResult> {
+    let weapon = |prefix: &str| -> FormResult<pcgen_core::combat::WeaponSetup> {
+        let alignments = [
+            ("good", pcgen_core::combat::WeaponTrait::Good),
+            ("evil", pcgen_core::combat::WeaponTrait::Evil),
+            ("lawful", pcgen_core::combat::WeaponTrait::Lawful),
+            ("chaotic", pcgen_core::combat::WeaponTrait::Chaotic),
+        ]
+        .into_iter()
+        .filter(|(name, _)| f.contains_key(&format!("{prefix}_{name}")))
+        .map(|(_, kind)| kind)
+        .collect();
+        Ok(pcgen_core::combat::WeaponSetup {
+            equipment: value(f, &format!("{prefix}_equipment"))?.into(),
+            enhancement: number(f, &format!("{prefix}_enhancement"))?,
+            material: serde_json::from_value(serde_json::Value::String(
+                value(f, &format!("{prefix}_material"))?.into(),
+            ))
+            .map_err(|_| FormError::invalid_field("Invalid daisho material"))?,
+            masterwork: f.contains_key(&format!("{prefix}_masterwork")),
+            two_handed: false,
+            alignments,
+        })
+    };
+    let mut strikes = vec![];
+    let mut gap = false;
+    for index in 0..7 {
+        let key = |suffix: &str| format!("daisho_{index}_{suffix}");
+        let target = f
+            .get(&key("target"))
+            .map(|value| value.trim())
+            .unwrap_or("");
+        if target.is_empty() {
+            gap = true;
+            continue;
+        }
+        if gap {
+            return Err(FormError::invalid_field(
+                "Only trailing daisho attacks may be omitted",
+            ));
+        }
+        let optional = |suffix: &str| -> FormResult<Option<u32>> {
+            f.get(&key(suffix))
+                .filter(|value| !value.trim().is_empty())
+                .map(|value| {
+                    value
+                        .parse()
+                        .map_err(|_| FormError::invalid_field(format!("Invalid {suffix} d20")))
+                })
+                .transpose()
+        };
+        let critical = f
+            .get(&key("critical"))
+            .filter(|value| !value.trim().is_empty())
+            .map(|value| {
+                value
+                    .parse()
+                    .map_err(|_| FormError::invalid_field("Invalid critical dice total"))
+            })
+            .transpose()?;
+        let defense = pcgen_core::class_play::DefenseRequest {
+            massive_roll: optional("massive")?,
+            ..pcgen_core::class_play::DefenseRequest::default()
+        };
+        strikes.push(pcgen_core::samurai::DaishoStrike {
+            off_hand: f.contains_key(&key("off")),
+            strike: pcgen_core::tactics::MeleeStrike {
+                target: target.into(),
+                roll: number(f, &key("roll"))?,
+                weapon_dice_roll: value(f, &key("damage"))?
+                    .parse()
+                    .map_err(|_| FormError::invalid_field("Invalid daisho damage dice"))?,
+                confirmation_roll: optional("confirm")?,
+                critical_dice_roll: critical,
+                spell: defense,
+            },
+        });
+    }
+    Ok(engine.samurai_daisho_full_attack(
+        d,
+        &weapon("katana")?,
+        &weapon("wakizashi")?,
+        &strikes,
+        f.contains_key("draws_and_hands"),
+    )?)
+}
+
 pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "samurai_kiai" => engine.activate_samurai_kiai(d),
-        "samurai_blade_initialize" => engine.initialize_samurai_blade(
+        "samurai_kiai" => Ok(engine.activate_samurai_kiai(d)?),
+        "samurai_blade_initialize" => Ok(engine.initialize_samurai_blade(
             d,
             value(f, "equipment")?,
             f.contains_key("drawn"),
             f.contains_key("daisho_confirmed"),
             value(f, "source")?,
-        ),
-        "samurai_draw" => engine.draw_samurai_blade(
+        )?),
+        "samurai_draw" => Ok(engine.draw_samurai_blade(
             d,
             value(f, "event")?,
             value(f, "equipment")?,
             f.contains_key("free_draw"),
             f.contains_key("free_hand"),
             value(f, "source")?,
-        ),
-        "samurai_sheathe" => engine.sheathe_samurai_blade(d, value(f, "equipment")?),
-        "samurai_daisho" => {
-            let weapon = |prefix: &str| -> Result<pcgen_core::combat::WeaponSetup, String> {
-                let alignments = [
-                    ("good", pcgen_core::combat::WeaponTrait::Good),
-                    ("evil", pcgen_core::combat::WeaponTrait::Evil),
-                    ("lawful", pcgen_core::combat::WeaponTrait::Lawful),
-                    ("chaotic", pcgen_core::combat::WeaponTrait::Chaotic),
-                ]
-                .into_iter()
-                .filter(|(name, _)| f.contains_key(&format!("{prefix}_{name}")))
-                .map(|(_, kind)| kind)
-                .collect();
-                Ok(pcgen_core::combat::WeaponSetup {
-                    equipment: value(f, &format!("{prefix}_equipment"))?.into(),
-                    enhancement: number(f, &format!("{prefix}_enhancement"))?,
-                    material: serde_json::from_value(serde_json::Value::String(
-                        value(f, &format!("{prefix}_material"))?.into(),
-                    ))
-                    .map_err(|_| "Invalid daisho material")?,
-                    masterwork: f.contains_key(&format!("{prefix}_masterwork")),
-                    two_handed: false,
-                    alignments,
-                })
-            };
-            let mut strikes = vec![];
-            let mut gap = false;
-            for index in 0..7 {
-                let key = |suffix: &str| format!("daisho_{index}_{suffix}");
-                let target = f
-                    .get(&key("target"))
-                    .map(|value| value.trim())
-                    .unwrap_or("");
-                if target.is_empty() {
-                    gap = true;
-                    continue;
-                }
-                if gap {
-                    return Err("Only trailing daisho attacks may be omitted".into());
-                }
-                let optional = |suffix: &str| -> Result<Option<u32>, String> {
-                    f.get(&key(suffix))
-                        .filter(|value| !value.trim().is_empty())
-                        .map(|value| value.parse().map_err(|_| format!("Invalid {suffix} d20")))
-                        .transpose()
-                };
-                let critical = f
-                    .get(&key("critical"))
-                    .filter(|value| !value.trim().is_empty())
-                    .map(|value| value.parse().map_err(|_| "Invalid critical dice total"))
-                    .transpose()?;
-                let defense = pcgen_core::class_play::DefenseRequest {
-                    massive_roll: optional("massive")?,
-                    ..pcgen_core::class_play::DefenseRequest::default()
-                };
-                strikes.push(pcgen_core::samurai::DaishoStrike {
-                    off_hand: f.contains_key(&key("off")),
-                    strike: pcgen_core::tactics::MeleeStrike {
-                        target: target.into(),
-                        roll: number(f, &key("roll"))?,
-                        weapon_dice_roll: value(f, &key("damage"))?
-                            .parse()
-                            .map_err(|_| "Invalid daisho damage dice")?,
-                        confirmation_roll: optional("confirm")?,
-                        critical_dice_roll: critical,
-                        spell: defense,
-                    },
-                });
-            }
-            engine.samurai_daisho_full_attack(
-                d,
-                &weapon("katana")?,
-                &weapon("wakizashi")?,
-                &strikes,
-                f.contains_key("draws_and_hands"),
-            )
-        }
-        "samurai_dishonor" => engine.record_samurai_dishonor(d, value(f, "source")?),
-        "samurai_atonement" => engine.record_samurai_atonement(
+        )?),
+        "samurai_sheathe" => Ok(engine.sheathe_samurai_blade(d, value(f, "equipment")?)?),
+        "samurai_daisho" => execute_samurai_daisho(engine, d, f),
+        "samurai_dishonor" => Ok(engine.record_samurai_dishonor(d, value(f, "source")?)?),
+        "samurai_atonement" => Ok(engine.record_samurai_atonement(
             d,
             value(f, "source")?,
             f.contains_key("completed"),
             f.contains_key("lord_redemption"),
-        ),
-        "samurai_prestige_permission" => engine.record_samurai_prestige_permission(
+        )?),
+        "samurai_prestige_permission" => Ok(engine.record_samurai_prestige_permission(
             d,
             value(f, "prestige_class")?,
             value(f, "source")?,
             f.contains_key("dm_approved"),
-        ),
-        "samurai_blade_draw" => engine.record_samurai_blade_draw(
+        )?),
+        "samurai_blade_draw" => Ok(engine.record_samurai_blade_draw(
             d,
             value(f, "event")?,
             value(f, "equipment")?,
             value(f, "source")?,
             f.contains_key("draw_completed"),
-        ),
+        )?),
         "samurai_presence" => {
             let save_die = f
                 .get("save_die")
                 .filter(|value| !value.trim().is_empty())
-                .map(|value| value.parse().map_err(|_| "Invalid Will d20"))
+                .map(|value| {
+                    value
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid Will d20"))
+                })
                 .transpose()?;
             let dice = [
                 number(f, "duration_0")?,
@@ -417,13 +437,13 @@ pub(super) fn execute(
                 number(f, "duration_2")?,
                 number(f, "duration_3")?,
             ];
-            engine.resolve_samurai_frightful_presence(
+            Ok(engine.resolve_samurai_frightful_presence(
                 d,
                 value(f, "event")?,
                 value(f, "target")?,
                 save_die,
                 dice,
-            )
+            )?)
         }
         "samurai_staredown" => {
             let mut opponents = vec![];
@@ -437,20 +457,20 @@ pub(super) fn execute(
                     level_die: number(f, &key("die"))?,
                     fear_save_modifier: value(f, &key("fear"))?
                         .parse()
-                        .map_err(|_| "Invalid fear-specific modifier")?,
+                        .map_err(|_| FormError::invalid_field("Invalid fear-specific modifier"))?,
                     can_see_samurai: f.contains_key(&key("sees")),
                     threatened_in_melee: f.contains_key(&key("threatened")),
                     source: value(f, &key("source"))?.into(),
                 });
             }
-            engine.resolve_samurai_staredown(
+            Ok(engine.resolve_samurai_staredown(
                 d,
                 number(f, "intimidate_die")?,
                 f.contains_key("mass"),
                 f.contains_key("use_move"),
                 &opponents,
-            )
+            )?)
         }
-        _ => Err("Unknown Samurai action".into()),
+        _ => Err(FormError::invalid_field("Unknown Samurai action")),
     }
 }

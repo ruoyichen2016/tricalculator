@@ -1,7 +1,7 @@
 //! Complete Adventurer pp.12-13: Scout conditional class bonuses.
 use crate::rogue_strike::precision_pipeline::{
     checked_expiry, evaluate_available_checked, evaluate_class_play_skirmish, finish_play,
-    registered_actor, validate_d20, validate_source_text, LegacyExt, OptionExt,
+    registered_actor, validate_d20, validate_source_text, OptionExt,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::EquipmentDefinition;
@@ -374,7 +374,7 @@ impl Engine {
             None
         };
         let input = battle.as_ref().unwrap_or(input);
-        let luck = self.warlock_luck_save_context(input, target).engine()?;
+        let luck = self.warlock_luck_save_context(input, target)?;
         let input = luck.as_ref().unwrap_or(input);
         let mount_delta = self.mount_save_adjustments(input, target)?;
         Ok((input.clone(), mount_delta))
@@ -410,7 +410,7 @@ impl Engine {
     ) -> EngineResult<bool> {
         let (input, delta) = self.prepare_effective_save_context_checked(d, target, kind)?;
         let adjusted = Self::apply_mount_save_delta_checked(input, target, delta)?;
-        crate::feature_resolution::fear_saved(&adjusted, target, kind, dc, roll, facts).engine()
+        crate::feature_resolution::fear_saved(&adjusted, target, kind, dc, roll, facts)
     }
 
     pub(crate) fn effective_save_bonus(
@@ -428,7 +428,7 @@ impl Engine {
                 _ => 0,
             })
             .unwrap_or(0);
-        Ok(crate::feature_resolution::save_bonus(&input, target, kind).engine()? + delta)
+        Ok(crate::feature_resolution::save_bonus(&input, target, kind)? + delta)
     }
 
     pub(crate) fn effective_save(
@@ -442,7 +442,7 @@ impl Engine {
     ) -> EngineResult<bool> {
         let (input, delta) = self.prepare_effective_save_context_checked(d, target, kind)?;
         let adjusted = Self::apply_mount_save_delta_checked(input, target, delta)?;
-        crate::feature_resolution::saved(&adjusted, target, kind, dc, roll, facts).engine()
+        crate::feature_resolution::saved(&adjusted, target, kind, dc, roll, facts)
     }
 
     /// CAd p.13 / Freedom of Movement. A rules query, not effect dispelling.
@@ -540,7 +540,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         target: &str,
-    ) -> Result<bool, String> {
+    ) -> EngineResult<bool> {
         Ok(attack_blindsight(d, target))
     }
 
@@ -908,7 +908,7 @@ impl Engine {
                 "Record actual movement during the open Scout turn, not just an edited position",
             ));
         }
-        crate::monk_actions::require_action_available(d).engine()?;
+        crate::monk_actions::require_action_available(d)?;
         let actor = registered_actor(&d.class_play, "self", "Register self")?;
         if actor.dead
             || actor.unconscious

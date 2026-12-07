@@ -1,5 +1,5 @@
 //! Shared, bounded incarnum allocation. Never grant each feature the entire pool.
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::actions::{ActionCost, TurnBudget};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -358,7 +358,7 @@ fn attack_routine(
     s: &IncarnumSnapshot,
     p: &IncarnumTurn,
     mongoose: bool,
-) -> Result<Vec<IncarnumAttack>, String> {
+) -> EngineResult<Vec<IncarnumAttack>> {
     let ls = class_levels(d);
     let has = |name: &str| {
         has_feat(d, name)
@@ -402,7 +402,9 @@ fn attack_routine(
         })
     };
     if l.binds.get("Wormtail Belt").is_some_and(|c| c == "Totem") {
-        return Err("Wormtail Belt stinger is the only attack permitted that round; it cannot be appended to this mixed full attack".into());
+        return Err(EngineError::rule_failure(
+            "Wormtail Belt stinger is the only attack permitted that round; it cannot be appended to this mixed full attack",
+        ));
     }
     // Scenario equipment: two light manufactured weapons. Only ordinary feats/style affect these.
     let penalty = if !p.dual_wield {
@@ -451,6 +453,244 @@ fn attack_routine(
     }
     Ok(attacks)
 }
+
+struct IncarnumReplayState<'a> {
+    d: &'a CharacterDraft,
+    p: &'a IncarnumTurn,
+    active_abilities: &'a [String],
+    bab: i32,
+    loadout: IncarnumLoadout,
+    snapshot: IncarnumSnapshot,
+    budget: TurnBudget,
+    ended: bool,
+    mongoose: bool,
+    healed: bool,
+    ready: BTreeSet<String>,
+    out: IncarnumReplay,
+}
+
+fn execute_incarnum_attack_action(
+    ctx: &mut IncarnumReplayState<'_>,
+    action: &IncarnumAction,
+) -> EngineResult<()> {
+    if !ctx.budget.available(ActionCost::FullRound) {
+        return Err(EngineError::rule_failure(
+            "Full attack / Pouncing Charge requires a full-round action",
+        ));
+    }
+    if let IncarnumAction::PouncingCharge { feet, path_clear } = action {
+        if !path_clear || *feet < 10 || *feet > 60 {
+            return Err(EngineError::rule_failure(
+                "Charge requires a clear path and 10-60 feet of movement for this speed-30 case",
+            ));
+        }
+    }
+    if ctx.p.target_feet > ctx.snapshot.effects.own_turn_reach_feet {
+        return Err(EngineError::rule_failure(
+            "Target outside own-turn melee reach",
+        ));
+    }
+    let mut attacks = attack_routine(
+        ctx.active_abilities,
+        ctx.d,
+        ctx.bab,
+        &ctx.loadout,
+        &ctx.snapshot,
+        ctx.p,
+        ctx.mongoose,
+    )?;
+    if matches!(action, IncarnumAction::PouncingCharge { .. }) {
+        for hit in &mut attacks {
+            hit.base_bonus += 2;
+        }
+    }
+    ctx.out.attacks.extend(attacks);
+    ctx.budget
+        .spend(ActionCost::FullRound)
+        .map_err(EngineError::from_legacy)?;
+    if !ctx.p.soulchilling_used_this_round && ctx.snapshot.effects.soulchilling_strength > 0 {
+        ctx.out.soulchilling_triggers_max = 1;
+    }
+    Ok(())
+}
+
+fn execute_incarnum_fast_healing(
+    ctx: &mut IncarnumReplayState<'_>,
+    index: usize,
+) -> EngineResult<()> {
+    if index != 0 {
+        return Err(EngineError::rule_failure(
+            "Fast Healing ticks at the start of the turn, before other actions",
+        ));
+    }
+    if ctx.healed {
+        return Err(EngineError::rule_failure(
+            "Fast Healing cannot heal repeatedly within the same turn",
+        ));
+    }
+    if ctx.snapshot.effects.fast_healing == 0 || ctx.out.healing_rounds_remaining == 0 {
+        return Err(EngineError::rule_failure(
+            "No invested Fast Healing or daily rounds exhausted",
+        ));
+    }
+    ctx.out.healing_rounds_remaining -= 1;
+    ctx.out.healing_this_turn = if ctx.d.race_id == "Warforged" {
+        ctx.out.log.push(
+            "ECS living construct rule: supernatural Fast Healing is halved, rounded down".into(),
+        );
+        ctx.snapshot.effects.fast_healing / 2
+    } else {
+        ctx.snapshot.effects.fast_healing
+    };
+    ctx.healed = true;
+    Ok(())
+}
+
+fn execute_incarnum_action(
+    engine: &Engine,
+    ctx: &mut IncarnumReplayState<'_>,
+    index: usize,
+    action: &IncarnumAction,
+) -> EngineResult<()> {
+    if ctx.ended {
+        return Err(EngineError::rule_failure(
+            "Blink Shirt ends further actions until the next turn",
+        ));
+    }
+    let maneuver = match action {
+        IncarnumAction::SuddenLeap { .. } => Some("Sudden Leap"),
+        IncarnumAction::DancingMongoose => Some("Dancing Mongoose"),
+        IncarnumAction::PouncingCharge { .. } => Some("Pouncing Charge"),
+        IncarnumAction::WhiteRavenTactics { .. } => Some("White Raven Tactics"),
+        _ => None,
+    };
+    if let Some(name) = maneuver {
+        if !ctx.ready.contains(name) {
+            return Err(EngineError::rule_failure(format!(
+                "{name}: not readied or already expended"
+            )));
+        }
+    }
+    match action {
+        IncarnumAction::Reallocate { investments } => {
+            if !ctx.budget.available(ActionCost::Swift) {
+                return Err(EngineError::rule_failure(
+                    "No swift action for essentia reallocation",
+                ));
+            }
+            let mut next = ctx.loadout.clone();
+            next.investments = investments.clone();
+            let check = engine.incarnum_snapshot(ctx.d, &next);
+            if !check.errors.is_empty() {
+                return Err(EngineError::rule_failure(check.errors.join("; ")));
+            }
+            ctx.loadout = next;
+            ctx.snapshot = check;
+            ctx.budget
+                .spend(ActionCost::Swift)
+                .map_err(EngineError::from_legacy)?;
+        }
+        IncarnumAction::Blink { feet } => {
+            if ctx.snapshot.effects.blink_distance_feet == 0
+                || *feet > ctx.snapshot.effects.blink_distance_feet
+            {
+                return Err(EngineError::rule_failure(
+                    "Blink Shirt absent or teleport exceeds invested range",
+                ));
+            }
+            let (cost, err_msg) = if ctx.snapshot.effects.blink_move_action {
+                (ActionCost::Move, "No move action for bound Blink Shirt")
+            } else {
+                (ActionCost::Standard, "No standard action for Blink Shirt")
+            };
+            if !ctx.budget.available(cost) {
+                return Err(EngineError::rule_failure(err_msg));
+            }
+            ctx.budget.spend(cost).map_err(EngineError::from_legacy)?;
+            ctx.ended = true;
+        }
+        IncarnumAction::FullAttack | IncarnumAction::PouncingCharge { .. } => {
+            execute_incarnum_attack_action(ctx, action)?;
+        }
+        IncarnumAction::SuddenLeap {
+            feet,
+            jump_check,
+            running_start,
+        } => {
+            if !ctx.budget.available(ActionCost::Swift) {
+                return Err(EngineError::rule_failure("No swift action for Sudden Leap"));
+            }
+            let max = (*jump_check).max(0) as u32 / if *running_start { 1 } else { 2 };
+            if *feet > max {
+                return Err(EngineError::rule_failure(
+                    "Sudden Leap distance exceeds supplied Jump check (double DC without running start)",
+                ));
+            }
+            ctx.budget
+                .spend(ActionCost::Swift)
+                .map_err(EngineError::from_legacy)?;
+            ctx.out.log.push(
+                "Sudden Leap supplies movement, not an extra action; movement can provoke attacks of opportunity"
+                    .into(),
+            );
+        }
+        IncarnumAction::DancingMongoose => {
+            if !ctx.budget.available(ActionCost::Swift) {
+                return Err(EngineError::rule_failure(
+                    "No swift action for Dancing Mongoose",
+                ));
+            }
+            ctx.mongoose = true;
+            ctx.budget
+                .spend(ActionCost::Swift)
+                .map_err(EngineError::from_legacy)?;
+        }
+        IncarnumAction::WhiteRavenTactics {
+            target_is_self,
+            feet,
+            actor_initiative,
+            ally_initiative,
+        } => {
+            if !ctx.budget.available(ActionCost::Swift) {
+                return Err(EngineError::rule_failure(
+                    "No swift action for White Raven Tactics",
+                ));
+            }
+            if *target_is_self {
+                return Err(EngineError::needs_ruling(
+                    "Self-target White Raven Tactics needs an explicit ruling; this replay models another ally only",
+                ));
+            }
+            if *feet > 10 {
+                return Err(EngineError::rule_failure(
+                    "White Raven Tactics range is 10 feet",
+                ));
+            }
+            let next = actor_initiative
+                .checked_sub(1)
+                .ok_or_else(|| EngineError::overflow("Initiative underflow"))?;
+            if *ally_initiative != next {
+                ctx.out.ally_initiative = Some(next);
+            } else {
+                ctx.out.log.push(
+                    "Ally initiative is already equal to the new count; White Raven Tactics has no effect"
+                        .into(),
+                );
+            }
+            ctx.budget
+                .spend(ActionCost::Swift)
+                .map_err(EngineError::from_legacy)?;
+        }
+        IncarnumAction::FastHealingTick => {
+            execute_incarnum_fast_healing(ctx, index)?;
+        }
+    }
+    if let Some(name) = maneuver {
+        ctx.ready.remove(name);
+    }
+    Ok(())
+}
+
 impl Engine {
     /// One actor's turn only. WRT updates an ally's initiative; it never recursively replays this actor.
     pub fn replay_incarnum_turn(
@@ -460,8 +700,8 @@ impl Engine {
         p: &IncarnumTurn,
     ) -> IncarnumReplay {
         let mut out = IncarnumReplay::default();
-        let mut l = loadout.clone();
-        let mut s = self.incarnum_snapshot(d, &l);
+        let l = loadout.clone();
+        let s = self.incarnum_snapshot(d, &l);
         out.errors.extend(s.errors.clone());
         let training = self.martial_training(d);
         out.errors.extend(training.errors);
@@ -490,185 +730,38 @@ impl Engine {
             return out;
         }
         let active_abilities = self.evaluate(d).active_abilities;
-        let mut budget = TurnBudget::default();
-        let mut ended = false;
-        let mut mongoose = false;
-        let mut healed = false;
-        let mut ready = p.readied.clone();
         let levels = class_levels(d);
         let bab = levels
             .iter()
             .filter_map(|(c, n)| self.pack().progressions.get(c).map(|r| r.bab(*n)))
             .sum();
+        let mut ctx = IncarnumReplayState {
+            d,
+            p,
+            active_abilities: &active_abilities,
+            bab,
+            loadout: l,
+            snapshot: s,
+            budget: TurnBudget::default(),
+            ended: false,
+            mongoose: false,
+            healed: false,
+            ready: p.readied.clone(),
+            out,
+        };
         for (i, a) in p.actions.iter().enumerate() {
-            let action = (|| -> Result<(), String> {
-                if ended {
-                    return Err("Blink Shirt ends further actions until the next turn".into());
-                }
-                let maneuver = match a {
-                    IncarnumAction::SuddenLeap { .. } => Some("Sudden Leap"),
-                    IncarnumAction::DancingMongoose => Some("Dancing Mongoose"),
-                    IncarnumAction::PouncingCharge { .. } => Some("Pouncing Charge"),
-                    IncarnumAction::WhiteRavenTactics { .. } => Some("White Raven Tactics"),
-                    _ => None,
-                };
-                if let Some(n) = maneuver {
-                    if !ready.contains(n) {
-                        return Err(format!("{n}: not readied or already expended"));
-                    }
-                }
-                match a {
-                    IncarnumAction::Reallocate { investments } => {
-                        if !budget.available(ActionCost::Swift) {
-                            return Err("No swift action for essentia reallocation".into());
-                        }
-                        let mut next = l.clone();
-                        next.investments = investments.clone();
-                        let check = self.incarnum_snapshot(d, &next);
-                        if !check.errors.is_empty() {
-                            return Err(check.errors.join("; "));
-                        }
-                        l = next;
-                        s = check;
-                        budget.spend(ActionCost::Swift)?;
-                    }
-                    IncarnumAction::Blink { feet } => {
-                        if s.effects.blink_distance_feet == 0
-                            || *feet > s.effects.blink_distance_feet
-                        {
-                            return Err(
-                                "Blink Shirt absent or teleport exceeds invested range".into()
-                            );
-                        }
-                        if s.effects.blink_move_action {
-                            if !budget.available(ActionCost::Move) {
-                                return Err("No move action for bound Blink Shirt".into());
-                            }
-                            budget.spend(ActionCost::Move)?;
-                        } else {
-                            if !budget.available(ActionCost::Standard) {
-                                return Err("No standard action for Blink Shirt".into());
-                            }
-                            budget.spend(ActionCost::Standard)?;
-                        }
-                        ended = true;
-                    }
-                    IncarnumAction::FullAttack | IncarnumAction::PouncingCharge { .. } => {
-                        if !budget.available(ActionCost::FullRound) {
-                            return Err(
-                                "Full attack / Pouncing Charge requires a full-round action".into(),
-                            );
-                        }
-                        if let IncarnumAction::PouncingCharge { feet, path_clear } = a {
-                            if !path_clear || *feet < 10 || *feet > 60 {
-                                return Err("Charge requires a clear path and 10-60 feet of movement for this speed-30 case".into());
-                            }
-                        }
-                        if p.target_feet > s.effects.own_turn_reach_feet {
-                            return Err("Target outside own-turn melee reach".into());
-                        }
-                        let mut attacks =
-                            attack_routine(&active_abilities, d, bab, &l, &s, p, mongoose)?;
-                        if matches!(a, IncarnumAction::PouncingCharge { .. }) {
-                            for hit in &mut attacks {
-                                hit.base_bonus += 2;
-                            }
-                        }
-                        out.attacks.extend(attacks);
-                        budget.spend(ActionCost::FullRound)?;
-                        if !p.soulchilling_used_this_round && s.effects.soulchilling_strength > 0 {
-                            out.soulchilling_triggers_max = 1;
-                        }
-                    }
-                    IncarnumAction::SuddenLeap {
-                        feet,
-                        jump_check,
-                        running_start,
-                    } => {
-                        if !budget.available(ActionCost::Swift) {
-                            return Err("No swift action for Sudden Leap".into());
-                        }
-                        let max = (*jump_check).max(0) as u32 / if *running_start { 1 } else { 2 };
-                        if *feet > max {
-                            return Err("Sudden Leap distance exceeds supplied Jump check (double DC without running start)".into());
-                        }
-                        budget.spend(ActionCost::Swift)?;
-                        out.log.push("Sudden Leap supplies movement, not an extra action; movement can provoke attacks of opportunity".into());
-                    }
-                    IncarnumAction::DancingMongoose => {
-                        if !budget.available(ActionCost::Swift) {
-                            return Err("No swift action for Dancing Mongoose".into());
-                        }
-                        // Reserve the boost's extra attacks for this turn's attack action.
-                        mongoose = true;
-                        budget.spend(ActionCost::Swift)?;
-                    }
-                    IncarnumAction::WhiteRavenTactics {
-                        target_is_self,
-                        feet,
-                        actor_initiative,
-                        ally_initiative,
-                    } => {
-                        if !budget.available(ActionCost::Swift) {
-                            return Err("No swift action for White Raven Tactics".into());
-                        }
-                        if *target_is_self {
-                            return Err("Self-target White Raven Tactics needs an explicit ruling; this replay models another ally only".into());
-                        }
-                        if *feet > 10 {
-                            return Err("White Raven Tactics range is 10 feet".into());
-                        }
-                        let next = actor_initiative
-                            .checked_sub(1)
-                            .ok_or("Initiative underflow")?;
-                        if *ally_initiative != next {
-                            out.ally_initiative = Some(next);
-                        } else {
-                            out.log.push("Ally initiative is already equal to the new count; White Raven Tactics has no effect".into());
-                        }
-                        budget.spend(ActionCost::Swift)?;
-                    }
-                    IncarnumAction::FastHealingTick => {
-                        if i != 0 {
-                            return Err(
-                                "Fast Healing ticks at the start of the turn, before other actions"
-                                    .into(),
-                            );
-                        }
-                        if healed {
-                            return Err(
-                                "Fast Healing cannot heal repeatedly within the same turn".into()
-                            );
-                        }
-                        if s.effects.fast_healing == 0 || out.healing_rounds_remaining == 0 {
-                            return Err("No invested Fast Healing or daily rounds exhausted".into());
-                        }
-                        out.healing_rounds_remaining -= 1;
-                        // ECS p.23 halves supernatural healing for a Warforged; round down.
-                        out.healing_this_turn = if d.race_id == "Warforged" {
-                            out.log.push("ECS living construct rule: supernatural Fast Healing is halved, rounded down".into());
-                            s.effects.fast_healing / 2
-                        } else {
-                            s.effects.fast_healing
-                        };
-                        healed = true;
-                    }
-                }
-                if let Some(n) = maneuver {
-                    ready.remove(n);
-                }
-                Ok(())
-            })();
-            match action {
-                Ok(()) => out.log.push(format!("Action {}: {:?}", i + 1, a)),
+            match execute_incarnum_action(self, &mut ctx, i, a) {
+                Ok(()) => ctx.out.log.push(format!("Action {}: {:?}", i + 1, a)),
                 Err(e) => {
-                    out.errors.push(format!("Action {}: {e}", i + 1));
+                    ctx.out
+                        .errors
+                        .push(format!("Action {}: {}", i + 1, e.message()));
                     break;
                 }
             }
         }
-        out.final_allocation = l.investments;
-        out
+        ctx.out.final_allocation = ctx.loadout.investments;
+        ctx.out
     }
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -695,9 +788,11 @@ pub fn resolve_incarnum_debuffs(
     staggering_strike: bool,
     strength_immune: bool,
     already_used_this_round: bool,
-) -> Result<IncarnumDebuffs, String> {
+) -> EngineResult<IncarnumDebuffs> {
     if !s.errors.is_empty() {
-        return Err("Cannot resolve effects from an invalid allocation".into());
+        return Err(EngineError::rule_failure(
+            "Cannot resolve effects from an invalid allocation",
+        ));
     }
     let mut out = IncarnumDebuffs::default();
     for h in hits.iter().filter(|h| h.hit) {
@@ -706,7 +801,9 @@ pub fn resolve_incarnum_debuffs(
             && s.effects.soulchilling_strength > 0
         {
             if !(1..=20).contains(&h.soulchilling_natural_roll) {
-                return Err("Soulchilling save needs a natural d20 roll in 1-20".into());
+                return Err(EngineError::invalid_input(
+                    "Soulchilling save needs a natural d20 roll in 1-20",
+                ));
             }
             out.soulchilling_saves = 1;
             let saved = h.soulchilling_natural_roll == 20
@@ -718,7 +815,9 @@ pub fn resolve_incarnum_debuffs(
         }
         if staggering_strike && h.sneak_applies && h.actual_damage > 0 {
             if !(1..=20).contains(&h.staggering_natural_roll) {
-                return Err("Staggering save needs a natural d20 roll in 1-20".into());
+                return Err(EngineError::invalid_input(
+                    "Staggering save needs a natural d20 roll in 1-20",
+                ));
             }
             out.staggering_saves += 1;
             let saved = h.staggering_natural_roll == 20

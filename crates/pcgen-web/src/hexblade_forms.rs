@@ -1,7 +1,7 @@
 //! Complete Warrior Hexblade curse controls and current implementation boundaries.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{number, value},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -363,25 +363,21 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "hexblade_curse_remove" => engine
-            .record_external_hexblade_curse_removal(
-                d,
-                value(f, "target")?,
-                value(f, "source")?,
-                f.contains_key("actual"),
-            )
-            .map_err(Into::into),
-        "hexblade_unluck" => engine.activate_hexblade_unluck(d).map_err(Into::into),
-        "hexblade_curse" => engine
-            .use_hexblade_curse(
-                d,
-                value(f, "target")?,
-                number(f, "will_die")?,
-                f.contains_key("visible"),
-            )
-            .map_err(Into::into),
-        _ => Err("Unknown Hexblade action".into()),
+        "hexblade_curse_remove" => Ok(engine.record_external_hexblade_curse_removal(
+            d,
+            value(f, "target")?,
+            value(f, "source")?,
+            f.contains_key("actual"),
+        )?),
+        "hexblade_unluck" => Ok(engine.activate_hexblade_unluck(d)?),
+        "hexblade_curse" => Ok(engine.use_hexblade_curse(
+            d,
+            value(f, "target")?,
+            number(f, "will_die")?,
+            f.contains_key("visible"),
+        )?),
+        _ => Err(FormError::invalid_field("Unknown Hexblade action")),
     }
 }

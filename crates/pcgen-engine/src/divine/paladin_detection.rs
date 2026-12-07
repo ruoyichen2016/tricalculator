@@ -324,8 +324,8 @@ impl Engine {
         grapple_die: Option<u32>,
         environment: &[pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::rule_failure)?;
-        crate::combat::require_attention(d).map_err(EngineError::rule_failure)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let context =
             DetectionScanEngine::validate_study_session(d, &PALADIN_DETECT_EVIL, area, |_| {
                 if !crate::paladin::active(d)
@@ -541,8 +541,7 @@ impl Engine {
             "Invalid SLA caster level",
         )?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state)
-            .map_err(EngineError::rule_failure)?;
+        crate::reactive_actions::spend_move_action(&mut state)?;
         // Focusing on one creature/item replaces an active unguided cone session.
         if !DetectionSlot::Evil.is_guided(&state) {
             DetectionSlot::Evil.clear(&mut state);

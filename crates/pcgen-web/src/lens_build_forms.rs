@@ -710,8 +710,9 @@ pub(crate) fn render_archetype_preview_card(out: &mut String, preview: &Archetyp
             .unwrap_or("none");
         let _ = write!(
             out,
-            r#"<div class="notice result archetype-stack-ok" role="status"><strong>SlotTree ⊗ Compatible ({}):</strong> <span>{}</span> · {} patch op(s) · fingerprint <code>{}</code>"#,
+            r#"<div class="notice result archetype-stack-ok" role="status"><strong>SlotTree ⊗ Compatible ({}):</strong> {} <span>{}</span> · {} patch op(s) · fingerprint <code>{}</code>"#,
             escape(&preview.class_id),
+            crate::ui::decision_badge_html(crate::forms::NoticeBadge::Preview),
             escape(&preview.stack_expression()),
             preview.op_count,
             escape(fp),
@@ -728,8 +729,9 @@ pub(crate) fn render_archetype_preview_card(out: &mut String, preview: &Archetyp
     } else {
         let _ = write!(
             out,
-            r#"<div class="notice error archetype-stack-conflict" role="alert"><strong>SlotTree ⊗ Conflict ({}):</strong> <span>{}</span><ul>"#,
+            r#"<div class="notice error archetype-stack-conflict" role="alert"><strong>SlotTree ⊗ Conflict ({}):</strong> {} <span>{}</span><ul>"#,
             escape(&preview.class_id),
+            crate::ui::decision_badge_html(crate::forms::NoticeBadge::Rejected),
             escape(&preview.stack_expression()),
         );
         for conflict in &preview.conflicts {
@@ -1089,7 +1091,7 @@ pub(crate) fn apply_lens_settings(
     draft: &mut CharacterDraft,
     engine: &Engine,
     f: &BTreeMap<String, String>,
-) -> Result<(), String> {
+) -> FormResult<()> {
     let active_lens_raw = f.get("active_lens_id").map(|s| s.trim()).unwrap_or("");
     if active_lens_raw.is_empty() {
         draft.active_lens_id = None;
@@ -1098,9 +1100,9 @@ pub(crate) fn apply_lens_settings(
         if !engine.pack().rule_lenses.is_empty()
             && !engine.pack().rule_lenses.contains_key(&lens_id)
         {
-            return Err(format!(
+            return Err(FormError::invalid_field(format!(
                 "Unknown or unmounted rule lens `{active_lens_raw}`"
-            ));
+            )));
         }
         draft.active_lens_id = Some(lens_id);
     }
@@ -1116,7 +1118,11 @@ pub(crate) fn apply_lens_settings(
         "pf1_core" => Some(HorizonLens::pf1_core()),
         "pf1_unchained" => Some(HorizonLens::pf1_unchained()),
         "custom" => Some(parse_custom_horizon(engine, draft, f)?),
-        other => return Err(format!("Unsupported HorizonLens preset `{other}`")),
+        other => {
+            return Err(FormError::invalid_field(format!(
+                "Unsupported HorizonLens preset `{other}`"
+            )));
+        }
     };
     Ok(())
 }
@@ -1125,7 +1131,7 @@ fn parse_custom_horizon(
     engine: &Engine,
     draft: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<HorizonLens, String> {
+) -> FormResult<HorizonLens> {
     let mut base = engine.effective_rule_lens(draft).horizon;
     if let Some(cut) = f
         .get("horizon_skill_cut")
@@ -1138,7 +1144,9 @@ fn parse_custom_horizon(
         if (!engine.pack().skill_cuts.is_empty() && !known)
             || (engine.pack().skill_cuts.is_empty() && !is_builtin)
         {
-            return Err(format!("Unknown or unmounted skill cut `{cut}`"));
+            return Err(FormError::invalid_field(format!(
+                "Unknown or unmounted skill cut `{cut}`"
+            )));
         }
         base.skill_cut = SkillCutLens::new(cut_id);
     }
@@ -1147,7 +1155,11 @@ fn parse_custom_horizon(
             "dnd35_opposed" => ContestLens::Dnd35Opposed,
             "pf1_cmb_cmd" => ContestLens::Pf1CmbCmd,
             "" => base.contest,
-            other => return Err(format!("Invalid contest axis `{other}`")),
+            other => {
+                return Err(FormError::invalid_field(format!(
+                    "Invalid contest axis `{other}`"
+                )));
+            }
         };
     }
     if let Some(cadence) = f.get("horizon_feat_cadence").map(|s| s.trim()) {
@@ -1155,7 +1167,11 @@ fn parse_custom_horizon(
             "every3_levels" => FeatCadence::Every3Levels,
             "every2_levels" => FeatCadence::Every2Levels,
             "" => base.feat_cadence,
-            other => return Err(format!("Invalid feat cadence `{other}`")),
+            other => {
+                return Err(FormError::invalid_field(format!(
+                    "Invalid feat cadence `{other}`"
+                )));
+            }
         };
     }
     if let Some(agg) = f.get("horizon_aggregation").map(|s| s.trim()) {
@@ -1164,7 +1180,11 @@ fn parse_custom_horizon(
             "fractional_unified" => AggLens::FractionalUnified,
             "gestalt_frame_max" => AggLens::GestaltFrameMax,
             "" => base.aggregation,
-            other => return Err(format!("Invalid aggregation axis `{other}`")),
+            other => {
+                return Err(FormError::invalid_field(format!(
+                    "Invalid aggregation axis `{other}`"
+                )));
+            }
         };
     }
     if let Some(crit) = f.get("horizon_crit_stack").map(|s| s.trim()) {
@@ -1172,7 +1192,11 @@ fn parse_custom_horizon(
             "non_stacking" => CritStackLens::NonStacking,
             "additive_d20_mult" => CritStackLens::AdditiveD20Mult,
             "" => base.crit_stack,
-            other => return Err(format!("Invalid crit_stack axis `{other}`")),
+            other => {
+                return Err(FormError::invalid_field(format!(
+                    "Invalid crit_stack axis `{other}`"
+                )));
+            }
         };
     }
     if let Some(die) = f.get("horizon_die_size_chart").map(|s| s.trim()) {
@@ -1180,7 +1204,11 @@ fn parse_custom_horizon(
             "dnd35_dmg" => DieSizeChart::Dnd35Dmg,
             "pf1_unified2015" => DieSizeChart::Pf1Unified2015,
             "" => base.die_size_chart,
-            other => return Err(format!("Invalid die_size_chart axis `{other}`")),
+            other => {
+                return Err(FormError::invalid_field(format!(
+                    "Invalid die_size_chart axis `{other}`"
+                )));
+            }
         };
     }
     if let Some(conc) = f.get("horizon_concentration").map(|s| s.trim()) {
@@ -1188,7 +1216,11 @@ fn parse_custom_horizon(
             "skill_on_demand" => ConcentrationLens::SkillOnDemand,
             "caster_check" => ConcentrationLens::CasterCheck,
             "" => base.concentration,
-            other => return Err(format!("Invalid concentration axis `{other}`")),
+            other => {
+                return Err(FormError::invalid_field(format!(
+                    "Invalid concentration axis `{other}`"
+                )));
+            }
         };
     }
     if let Some(dr) = f.get("horizon_dr_closure").map(|s| s.trim()) {
@@ -1196,7 +1228,11 @@ fn parse_custom_horizon(
             "dnd35_strict" => DrClosureLens::Dnd35Strict,
             "pf1_enhancement_closure" => DrClosureLens::Pf1EnhancementClosure,
             "" => base.dr_closure,
-            other => return Err(format!("Invalid dr_closure axis `{other}`")),
+            other => {
+                return Err(FormError::invalid_field(format!(
+                    "Invalid dr_closure axis `{other}`"
+                )));
+            }
         };
     }
     Ok(base)
@@ -1325,14 +1361,6 @@ pub(crate) fn apply_bind_decision_typed(
     Ok(())
 }
 
-/// String-error adapter preserving `/build`'s `apply_build_op` call signature.
-pub(crate) fn apply_bind_decision(
-    draft: &mut CharacterDraft,
-    f: &BTreeMap<String, String>,
-) -> Result<(), String> {
-    apply_bind_decision_typed(draft, f).map_err(|err| err.to_string())
-}
-
 /// Apply `op=daily_rebind` (Shaman *Wandering Spirit / Wandering Hex*) on `/decisions`,
 /// strictly enforcing `DailyRest` cadence and preserving `BuildPermanent` immutability.
 pub(crate) fn apply_daily_rebind(
@@ -1455,12 +1483,12 @@ pub(crate) fn apply_extension_mount_op(
     state: &AppState,
     op: &str,
     f: &BTreeMap<String, String>,
-) -> Result<String, String> {
+) -> FormResult<String> {
     let pack_id = f
         .get("pack_id")
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| "Missing extension pack_id".to_string())?;
+        .ok_or_else(|| FormError::invalid_field("Missing extension pack_id"))?;
     match op {
         "mount_extension" => {
             let loaded = load_confined_extension(&state.config, pack_id)?;
@@ -1475,10 +1503,14 @@ pub(crate) fn apply_extension_mount_op(
             if state.unmount_extension(pack_id) {
                 Ok(format!("Unmounted extension `{pack_id}`."))
             } else {
-                Err(format!("Extension `{pack_id}` is not currently mounted"))
+                Err(FormError::not_found(format!(
+                    "Extension `{pack_id}` is not currently mounted"
+                )))
             }
         }
-        other => Err(format!("Unsupported extension op `{other}`")),
+        other => Err(FormError::invalid_field(format!(
+            "Unsupported extension op `{other}`"
+        ))),
     }
 }
 
@@ -1528,9 +1560,7 @@ pub(crate) async fn decisions_page(
             ],
         );
         if let Some(fl) = &flash {
-            if !fl.message.is_empty() {
-                crate::ui::notice_with_status(&mut out, &fl.message, fl.is_error, fl.decision_status);
-            }
+            crate::ui::notice_flash(&mut out, fl);
         }
         if q.id.is_empty() {
             out.push_str("<p class=\"muted\">Pass <code>?id=&lt;character_id&gt;</code> or select a character from <a href=\"/build\">Build</a>.</p>");
@@ -1562,7 +1592,7 @@ pub(crate) async fn decisions_page(
                         &permanent_ids,
                     );
                 }
-                Err(err) => crate::ui::notice(&mut out, &err, true),
+                Err(err) => crate::ui::notice_form_error(&mut out, &err),
             }
         }
         crate::ui::finish(&mut out, "Zero-JS decision binding & DailyRest rebind forms");
@@ -1583,17 +1613,14 @@ pub(crate) async fn decisions_post(
         let state_for_save = state.clone();
         let id_for_save = id.clone();
         tokio::task::spawn_blocking(move || -> FormResult<String> {
-            let mut env = state_for_save
-                .repository
-                .load(&id_for_save)
-                .map_err(|e| FormError::Message(e.to_string()))?;
+            let mut env = state_for_save.repository.load(&id_for_save)?;
             let rev = f
                 .get("revision")
                 .and_then(|s| s.trim().parse::<u64>().ok())
                 .ok_or_else(|| FormError::Engine(EngineError::invalid_input("Invalid revision")))?;
             if rev != env.character.class_play.revision {
-                return Err(FormError::Message(
-                    "Character changed; reload before saving".into(),
+                return Err(FormError::conflict(
+                    "Character changed; reload before saving",
                 ));
             }
             let op = f.get("op").map(|s| s.trim()).unwrap_or("bind_decision");
@@ -1617,26 +1644,17 @@ pub(crate) async fn decisions_post(
                 .checked_add(1)
                 .ok_or_else(|| FormError::Engine(EngineError::overflow("Revision overflow")))?;
             let env = env.with_computed_extensions(&state_for_save.mounted_extension_manifests());
-            crate::save_with_history(&state_for_save.repository, &env)
-                .map_err(FormError::Message)?;
+            crate::save_with_history(&state_for_save.repository, &env)?;
             Ok(msg)
         })
         .await
     };
-    let (message, is_error, decision_status) = match joined {
-        Ok(Ok(msg)) => (msg, false, None),
-        Ok(Err(e)) => (format!("Not saved: {e}"), true, e.decision_status()),
-        Err(e) => (format!("Not saved: blocking task failed: {e}"), true, None),
+    let entry = match joined {
+        Ok(Ok(msg)) => crate::flash::FlashEntry::ok(msg),
+        Ok(Err(e)) => crate::flash::FlashEntry::from_form_error("Not saved", &e),
+        Err(e) => crate::flash::FlashEntry::blocking_failed("Not saved", &e),
     };
-    let tok = state
-        .flash
-        .put(crate::flash::FlashEntry {
-            message,
-            is_error,
-            decision_status,
-            ..Default::default()
-        })
-        .to_string();
+    let tok = state.flash.put(entry).to_string();
     crate::flash::see_other(crate::flash::redirect_url(
         "/decisions",
         [("id", id.as_str()), ("flash", tok.as_str())],
@@ -2035,14 +2053,7 @@ pub(crate) async fn play_cards_page(
                 ],
             );
             if let Some(fl) = &flash {
-                if !fl.message.is_empty() {
-                    crate::ui::notice_with_status(
-                        &mut out,
-                        &fl.message,
-                        fl.is_error,
-                        fl.decision_status,
-                    );
-                }
+                crate::ui::notice_flash(&mut out, fl);
             }
             if q.id.is_empty() {
                 out.push_str("<p class=\"muted\">Pass <code>?id=&lt;character_id&gt;</code> or open <a href=\"/class-play\">Encounter Desk</a>.</p>");
@@ -2099,7 +2110,7 @@ pub(crate) async fn play_cards_page(
                             url(&q.id)
                         );
                     }
-                    Err(err) => crate::ui::notice(&mut out, &err, true),
+                    Err(err) => crate::ui::notice_form_error(&mut out, &err),
                 }
             }
             crate::ui::finish(&mut out, "Zero-JS encounter mechanism cards");
@@ -2507,17 +2518,14 @@ pub(crate) async fn play_cards_post(
         let state_for_save = state.clone();
         let id_for_save = id.clone();
         tokio::task::spawn_blocking(move || -> FormResult<String> {
-            let mut env = state_for_save
-                .repository
-                .load(&id_for_save)
-                .map_err(|e| FormError::Message(e.to_string()))?;
+            let mut env = state_for_save.repository.load(&id_for_save)?;
             let rev = f
                 .get("revision")
                 .and_then(|s| s.trim().parse::<u64>().ok())
                 .ok_or_else(|| FormError::Engine(EngineError::invalid_input("Invalid revision")))?;
             if rev != env.character.class_play.revision {
-                return Err(FormError::Message(
-                    "Character changed; reload before submitting".into(),
+                return Err(FormError::conflict(
+                    "Character changed; reload before submitting",
                 ));
             }
             let msg = apply_play_card_op(&mut env.character, &f)?;
@@ -2527,30 +2535,17 @@ pub(crate) async fn play_cards_post(
                 .revision
                 .checked_add(1)
                 .ok_or_else(|| FormError::Engine(EngineError::overflow("Revision overflow")))?;
-            crate::save_with_history(&state_for_save.repository, &env)
-                .map_err(FormError::Message)?;
+            crate::save_with_history(&state_for_save.repository, &env)?;
             Ok(msg)
         })
         .await
     };
-    let (message, is_error, decision_status) = match joined {
-        Ok(Ok(msg)) => (msg, false, None),
-        Ok(Err(e)) => (format!("Not recorded: {e}"), true, e.decision_status()),
-        Err(e) => (
-            format!("Not recorded: blocking task failed: {e}"),
-            true,
-            None,
-        ),
+    let entry = match joined {
+        Ok(Ok(msg)) => crate::flash::FlashEntry::ok(msg),
+        Ok(Err(e)) => crate::flash::FlashEntry::from_form_error("Not recorded", &e),
+        Err(e) => crate::flash::FlashEntry::blocking_failed("Not recorded", &e),
     };
-    let tok = state
-        .flash
-        .put(crate::flash::FlashEntry {
-            message,
-            is_error,
-            decision_status,
-            ..Default::default()
-        })
-        .to_string();
+    let tok = state.flash.put(entry).to_string();
     crate::flash::see_other(crate::flash::redirect_url(
         "/play-cards",
         [("id", id.as_str()), ("flash", tok.as_str())],

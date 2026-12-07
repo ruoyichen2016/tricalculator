@@ -1,6 +1,6 @@
 //! Divine Mind, Ardent, psionic mantles/auras, psionic focus/reserve, and Lurk forms.
 
-use super::super::forms::{number, value, FormResult};
+use super::super::forms::{number, value, FormError, FormResult};
 use super::serde_form::{
     checkbox, deserialize_form, from_str, opt_nonempty, opt_scalar, opt_serde_str, opt_str,
     parse_enum, scalar,
@@ -345,7 +345,7 @@ fn execute_mantle_activation_and_focus(
                 req.fate_mantle_class.as_deref(),
             )?)
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -474,7 +474,7 @@ fn execute_divine_mind_state(
             },
             value(f, "source")?,
         )?),
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -581,17 +581,20 @@ fn execute_grapple_escape_skill(
         let mut rerolls = Vec::new();
         let pairs = f.get(&key("rerolls")).map(String::as_str).unwrap_or("");
         if pairs.len() > 2000 {
-            return Err("Tie-break dice entry is too long".into());
+            return Err(FormError::invalid_field("Tie-break dice entry is too long"));
         }
         for pair in pairs.split_whitespace() {
-            let (own, other) = pair
-                .split_once('/')
-                .ok_or("Enter tie-break dice as self/opponent pairs, separated by spaces")?;
+            let (own, other) = pair.split_once('/').ok_or_else(|| {
+                FormError::invalid_field(
+                    "Enter tie-break dice as self/opponent pairs, separated by spaces",
+                )
+            })?;
             rerolls.push([
-                own.parse().map_err(|_| "Invalid self tie-break d20")?,
+                own.parse()
+                    .map_err(|_| FormError::invalid_field("Invalid self tie-break d20"))?,
                 other
                     .parse()
-                    .map_err(|_| "Invalid opponent tie-break d20")?,
+                    .map_err(|_| FormError::invalid_field("Invalid opponent tie-break d20"))?,
             ]);
         }
         opponents.push(GrappleEscapeOpponent {
@@ -751,7 +754,7 @@ fn execute_mantle_checks(
                 },
             )?)
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -825,7 +828,7 @@ fn execute_lurk_core(
             number(f, "base_pp_cost")?,
             value(f, "source")?,
         )?),
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -896,7 +899,10 @@ fn execute_lurk_augments(
                 .map(String::as_str)
                 .unwrap_or("")
                 .split_whitespace()
-                .map(|die| die.parse().map_err(|_| "Invalid Planar Attack d6"))
+                .map(|die| {
+                    die.parse()
+                        .map_err(|_| FormError::invalid_field("Invalid Planar Attack d6"))
+                })
                 .collect::<Result<Vec<u32>, _>>()?;
             Ok(engine.record_lurk_planar_roll(
                 d,
@@ -914,7 +920,7 @@ fn execute_lurk_augments(
             value(f, "lurk_ability")?,
             value(f, "lurk_source")?,
         )?),
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 

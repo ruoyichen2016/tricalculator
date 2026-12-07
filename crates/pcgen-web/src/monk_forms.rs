@@ -3,7 +3,7 @@ use super::{
     form_spec::{
         FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption, ALIGNMENTS, MATERIAL_OPTIONS,
     },
-    forms::{number, value},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -277,7 +277,7 @@ fn execute_monk_flurry(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let mut strikes = Vec::new();
     let mut gap = false;
     for index in 0..6 {
@@ -290,18 +290,26 @@ fn execute_monk_flurry(
             continue;
         }
         if gap {
-            return Err("Only trailing attacks may be omitted".into());
+            return Err(FormError::invalid_field(
+                "Only trailing attacks may be omitted",
+            ));
         }
-        let optional = |key: &str| -> Result<Option<u32>, String> {
+        let optional = |key: &str| -> FormResult<Option<u32>> {
             f.get(&format!("{key}_{index}"))
                 .filter(|s| !s.trim().is_empty())
-                .map(|s| s.parse().map_err(|_| format!("Invalid {key} die")))
+                .map(|s| {
+                    s.parse()
+                        .map_err(|_| FormError::invalid_field(format!("Invalid {key} die")))
+                })
                 .transpose()
         };
         let critical = f
             .get(&format!("critical_{index}"))
             .filter(|s| !s.trim().is_empty())
-            .map(|s| s.parse::<i64>().map_err(|_| "Invalid critical dice total"))
+            .map(|s| {
+                s.parse::<i64>()
+                    .map_err(|_| FormError::invalid_field("Invalid critical dice total"))
+            })
             .transpose()?;
         let defense = pcgen_core::class_play::DefenseRequest {
             massive_roll: optional("massive")?,
@@ -309,10 +317,11 @@ fn execute_monk_flurry(
         };
         let attack = pcgen_core::tactics::MeleeStrike {
             target: target.into(),
-            roll: optional("roll")?.ok_or("Attack d20 required")?,
+            roll: optional("roll")?
+                .ok_or_else(|| FormError::invalid_field("Attack d20 required"))?,
             weapon_dice_roll: value(f, &format!("damage_{index}"))?
                 .parse()
-                .map_err(|_| "Invalid damage total")?,
+                .map_err(|_| FormError::invalid_field("Invalid damage total"))?,
             confirmation_roll: optional("confirm")?,
             critical_dice_roll: critical,
             spell: defense,
@@ -327,7 +336,11 @@ fn execute_monk_flurry(
                 .combat_state
                 .weapon
                 .clone()
-                .ok_or("Save a weapon setup or specify a weapon for each attack")?
+                .ok_or_else(|| {
+                    FormError::invalid_field(
+                        "Save a weapon setup or specify a weapon for each attack",
+                    )
+                })?
         } else {
             use pcgen_core::combat::{WeaponSetup, WeaponTrait};
             let alignments = [
@@ -346,7 +359,7 @@ fn execute_monk_flurry(
                 material: serde_json::from_value(serde_json::Value::String(
                     value(f, &format!("material_{index}"))?.into(),
                 ))
-                .map_err(|_| "Invalid weapon material")?,
+                .map_err(|_| FormError::invalid_field("Invalid weapon material"))?,
                 masterwork: f.contains_key(&format!("masterwork_{index}")),
                 two_handed: false,
                 alignments,
@@ -358,21 +371,21 @@ fn execute_monk_flurry(
             stunning_fist_save: optional("stunning")?,
         });
     }
-    engine.monk_mixed_flurry(d, f.contains_key("light_load"), &strikes)
+    Ok(engine.monk_mixed_flurry(d, f.contains_key("light_load"), &strikes)?)
 }
 
 fn execute_abundant_step(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use pcgen_engine::monk_actions::StepArrival;
     let x = value(f, "x")?
         .parse()
-        .map_err(|_| "Invalid destination X")?;
+        .map_err(|_| FormError::invalid_field("Invalid destination X"))?;
     let y = value(f, "y")?
         .parse()
-        .map_err(|_| "Invalid destination Y")?;
+        .map_err(|_| FormError::invalid_field("Invalid destination Y"))?;
     let outcome = value(f, "arrival")?;
     let mut passengers = BTreeMap::new();
     for target in d
@@ -391,63 +404,84 @@ fn execute_abundant_step(
                 size: serde_json::from_value(serde_json::Value::String(
                     value(f, &format!("size_{target}"))?.into(),
                 ))
-                .map_err(|_| "Invalid passenger size")?,
+                .map_err(|_| FormError::invalid_field("Invalid passenger size"))?,
                 within_maximum_load: f.contains_key(&format!("passenger_load_{target}")),
                 touching: value(f, &format!("touching_{target}"))?.into(),
                 arrival_x: value(f, &format!("passenger_x_{target}"))?
                     .parse()
-                    .map_err(|_| "Invalid passenger arrival X")?,
+                    .map_err(|_| FormError::invalid_field("Invalid passenger arrival X"))?,
                 arrival_y: value(f, &format!("passenger_y_{target}"))?
                     .parse()
-                    .map_err(|_| "Invalid passenger arrival Y")?,
+                    .map_err(|_| FormError::invalid_field("Invalid passenger arrival Y"))?,
                 arrival_clear: f.contains_key(&format!("passenger_clear_{target}")),
             },
         );
     }
     if outcome == "clear" {
         if !f.contains_key("clear") {
-            return Err("Confirm the monk's destination is open".into());
+            return Err(FormError::invalid_field(
+                "Confirm the monk's destination is open",
+            ));
         }
-        return engine.abundant_step_group_clear(d, x, y, f.contains_key("load"), &passengers);
+        return Ok(engine.abundant_step_group_clear(
+            d,
+            x,
+            y,
+            f.contains_key("load"),
+            &passengers,
+        )?);
     }
     if !f.contains_key("occupied") {
-        return Err("Confirm that the intended destination is occupied".into());
+        return Err(FormError::invalid_field(
+            "Confirm that the intended destination is occupied",
+        ));
     }
     let dice = value(f, "damage_dice")?
         .split_whitespace()
-        .map(|die| die.parse::<u32>().map_err(|_| "Invalid d6 result"))
-        .collect::<Result<Vec<_>, _>>()?;
+        .map(|die| {
+            die.parse::<u32>()
+                .map_err(|_| FormError::invalid_field("Invalid d6 result"))
+        })
+        .collect::<FormResult<Vec<_>>>()?;
     let arrival = match outcome {
         "near" | "far" => {
             if !f.contains_key("arrival_clear") {
-                return Err("Confirm a random open arrival on a suitable surface".into());
+                return Err(FormError::invalid_field(
+                    "Confirm a random open arrival on a suitable surface",
+                ));
             }
             let x = value(f, "arrival_x")?
                 .parse()
-                .map_err(|_| "Invalid arrival X")?;
+                .map_err(|_| FormError::invalid_field("Invalid arrival X"))?;
             let y = value(f, "arrival_y")?
                 .parse()
-                .map_err(|_| "Invalid arrival Y")?;
+                .map_err(|_| FormError::invalid_field("Invalid arrival Y"))?;
             if outcome == "near" {
                 StepArrival::Shunted100 {
                     x,
                     y,
-                    damage: dice.try_into().map_err(|_| "Supply one d6")?,
+                    damage: dice
+                        .try_into()
+                        .map_err(|_| FormError::invalid_field("Supply one d6"))?,
                 }
             } else {
                 StepArrival::Shunted1000 {
                     x,
                     y,
-                    damage: dice.try_into().map_err(|_| "Supply three d6 results")?,
+                    damage: dice
+                        .try_into()
+                        .map_err(|_| FormError::invalid_field("Supply three d6 results"))?,
                     no_space_within_100: f.contains_key("no_near"),
                 }
             }
         }
         "failed" => StepArrival::Failed {
-            damage: dice.try_into().map_err(|_| "Supply seven d6 results")?,
+            damage: dice
+                .try_into()
+                .map_err(|_| FormError::invalid_field("Supply seven d6 results"))?,
             no_space_within_1000: f.contains_key("no_far"),
         },
-        _ => return Err("Unknown arrival outcome".into()),
+        _ => return Err(FormError::invalid_field("Unknown arrival outcome")),
     };
     let mut passenger_damage = BTreeMap::new();
     for target in passengers.keys() {
@@ -457,11 +491,14 @@ fn execute_abundant_step(
             .unwrap_or("");
         let rolls = text
             .split_whitespace()
-            .map(|die| die.parse::<u32>().map_err(|_| "Invalid passenger d6"))
-            .collect::<Result<Vec<_>, _>>()?;
+            .map(|die| {
+                die.parse::<u32>()
+                    .map_err(|_| FormError::invalid_field("Invalid passenger d6"))
+            })
+            .collect::<FormResult<Vec<_>>>()?;
         passenger_damage.insert(target.clone(), rolls);
     }
-    engine.abundant_step_group(
+    Ok(engine.abundant_step_group(
         d,
         pcgen_engine::monk_actions::AbundantStepGroupRequest {
             x,
@@ -471,18 +508,18 @@ fn execute_abundant_step(
             arrival: &arrival,
             passenger_damage: &passenger_damage,
         },
-    )
+    )?)
 }
 
 pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
         "monk_load" => {
             let load = serde_json::from_value(serde_json::Value::String(value(f, "load")?.into()))
-                .map_err(|_| "Invalid load category")?;
+                .map_err(|_| FormError::invalid_field("Invalid load category"))?;
             let mut context = d.class_play.combat.land_movement.clone().unwrap_or(
                 pcgen_core::movement::LandMovementContext {
                     load,
@@ -498,12 +535,15 @@ pub(super) fn execute(
                 .get("reduced_speed")
                 .filter(|value| !value.trim().is_empty())
             {
-                context.standard_reduced_speed =
-                    Some(speed.parse().map_err(|_| "Invalid reduced speed")?);
+                context.standard_reduced_speed = Some(
+                    speed
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid reduced speed"))?,
+                );
             }
-            engine.record_land_movement(d, context)
+            Ok(engine.record_land_movement(d, context)?)
         }
-        "deflect_arrows" => engine.deflect_arrows(
+        "deflect_arrows" => Ok(engine.deflect_arrows(
             d,
             &pcgen_core::tactics::DeflectArrowsRequest {
                 attack_id: value(f, "attack_id")?.trim().into(),
@@ -515,37 +555,47 @@ pub(super) fn execute(
                 unusually_massive: f.contains_key("massive"),
                 spell_generated: f.contains_key("spell_generated"),
             },
-        ),
+        )?),
         "stunning_fist_declare" => {
-            engine.declare_stunning_fist(d, value(f, "target")?, number(f, "fortitude")?)
+            Ok(engine.declare_stunning_fist(d, value(f, "target")?, number(f, "fortitude")?)?)
         }
         "monk_flurry" => execute_monk_flurry(engine, d, f),
-        "actor_plane" => engine.record_actor_plane(
+        "actor_plane" => Ok(engine.record_actor_plane(
             d,
             value(f, "target")?,
             serde_json::from_value(serde_json::Value::String(value(f, "plane")?.into()))
-                .map_err(|_| "Invalid plane")?,
-        ),
-        "empty_body_start" => engine.start_empty_body(d, number(f, "rounds")?),
-        "empty_body_end" => engine.end_empty_body(d),
+                .map_err(|_| FormError::invalid_field("Invalid plane"))?,
+        )?),
+        "empty_body_start" => Ok(engine.start_empty_body(d, number(f, "rounds")?)?),
+        "empty_body_end" => Ok(engine.end_empty_body(d)?),
         "empty_body_shunt" => {
             let dice = value(f, "dice")?
                 .split_whitespace()
-                .map(|n| n.parse::<u32>().map_err(|_| "Invalid d6"))
-                .collect::<Result<Vec<_>, _>>()?;
+                .map(|n| {
+                    n.parse::<u32>()
+                        .map_err(|_| FormError::invalid_field("Invalid d6"))
+                })
+                .collect::<FormResult<Vec<_>>>()?;
             let massive = f
                 .get("massive")
                 .filter(|s| !s.is_empty())
-                .map(|s| s.parse::<u32>().map_err(|_| "Invalid Fortitude die"))
+                .map(|s| {
+                    s.parse::<u32>()
+                        .map_err(|_| FormError::invalid_field("Invalid Fortitude die"))
+                })
                 .transpose()?;
-            engine.end_empty_body_shunted(
+            Ok(engine.end_empty_body_shunted(
                 d,
-                value(f, "x")?.parse().map_err(|_| "Invalid X")?,
-                value(f, "y")?.parse().map_err(|_| "Invalid Y")?,
+                value(f, "x")?
+                    .parse()
+                    .map_err(|_| FormError::invalid_field("Invalid X"))?,
+                value(f, "y")?
+                    .parse()
+                    .map_err(|_| FormError::invalid_field("Invalid Y"))?,
                 f.contains_key("nearest"),
                 &dice,
                 massive,
-            )
+            )?)
         }
         "monk_communication" => {
             let languages = value(f, "languages")?
@@ -573,13 +623,15 @@ pub(super) fn execute(
             })
         }
         "abundant_step" => execute_abundant_step(engine, d, f),
-        "palm_declare" => engine.declare_quivering_palm(d, value(f, "target")?),
-        "palm_blow" => engine.resolve_quivering_palm_blow(
+        "palm_declare" => Ok(engine.declare_quivering_palm(d, value(f, "target")?)?),
+        "palm_blow" => Ok(engine.resolve_quivering_palm_blow(
             d,
             f.contains_key("dealt_damage"),
             f.contains_key("incorporeal"),
-        ),
-        "palm_trigger" => engine.trigger_quivering_palm(d, value(f, "target")?, number(f, "roll")?),
-        _ => Err("Unknown Monk action".into()),
+        )?),
+        "palm_trigger" => {
+            Ok(engine.trigger_quivering_palm(d, value(f, "target")?, number(f, "roll")?)?)
+        }
+        _ => Err(FormError::invalid_field("Unknown Monk action")),
     }
 }

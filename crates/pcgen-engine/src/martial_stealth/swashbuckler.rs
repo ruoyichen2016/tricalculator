@@ -8,7 +8,7 @@ use crate::mechanism_vm::{
 };
 use crate::rogue_strike::precision_pipeline::{
     checked_expiry, evaluate_available_checked, evaluate_class_play_insightful_strike, finish_play,
-    registered_actor, validate_d20, validate_source_text, LegacyExt, OptionExt,
+    registered_actor, validate_d20, validate_source_text, OptionExt,
 };
 use crate::{CharacterDraft, EngineError, EngineResult};
 use pcgen_core::encounter_ledger::{EncounterLedger, PoolKey};
@@ -543,13 +543,13 @@ pub(crate) fn critical_abilities(
     {
         return Ok(());
     }
-    crate::ability_damage::apply(d, state, target, "STR", 2, facts).engine()?;
+    crate::ability_damage::apply(d, state, target, "STR", 2, facts)?;
     facts.push(
         "Swashbuckler Weakening Critical: two Strength damage from the confirmed critical; no save and no multiplication by critical multiplier"
             .into(),
     );
     if level >= 19 {
-        crate::ability_damage::apply(d, state, target, "CON", 2, facts).engine()?;
+        crate::ability_damage::apply(d, state, target, "CON", 2, facts)?;
         facts.push(
             "Swashbuckler Wounding Critical: two Constitution damage in addition to Weakening Critical; no save and no multiplication by critical multiplier"
                 .into(),
@@ -824,10 +824,8 @@ impl crate::Engine {
         }
         let (original_total, reroll_total) = match r.kind {
             pcgen_core::tactics::LuckyCheckKind::Skill => (
-                self.skill_check_total(d, &r.subject, Some(r.original), true)
-                    .engine()?,
-                self.skill_check_total(d, &r.subject, Some(r.reroll), true)
-                    .engine()?,
+                self.skill_check_total(d, &r.subject, Some(r.original), true)?,
+                self.skill_check_total(d, &r.subject, Some(r.reroll), true)?,
             ),
             pcgen_core::tactics::LuckyCheckKind::Ability => {
                 let key = r.subject.trim().to_ascii_uppercase();
@@ -1069,7 +1067,7 @@ impl crate::Engine {
         target: &str,
         during_action: bool,
     ) -> EngineResult<crate::class_play::PlayResult> {
-        crate::monk_actions::require_action_available(d).engine()?;
+        crate::monk_actions::require_action_available(d)?;
         let actor = registered_actor(&d.class_play, "self", "Register self")?;
         if d.level_in_class("Swashbuckler") < 5
             || !during_action
@@ -1244,19 +1242,17 @@ impl crate::Engine {
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
         if hit {
-            let recorded = self
-                .record_incoming_weapon_hit(
-                    d,
-                    crate::mounted_combat::IncomingWeaponHitRequest {
-                        id: &r.event,
-                        attacker: &r.attacker,
-                        target: "self",
-                        attack_total: total,
-                        source: pcgen_core::tactics::PhysicalWeaponSource::Melee,
-                        traits: r.traits.clone(),
-                    },
-                )
-                .engine()?;
+            let recorded = self.record_incoming_weapon_hit(
+                d,
+                crate::mounted_combat::IncomingWeaponHitRequest {
+                    id: &r.event,
+                    attacker: &r.attacker,
+                    target: "self",
+                    attack_total: total,
+                    source: pcgen_core::tactics::PhysicalWeaponSource::Melee,
+                    traits: r.traits.clone(),
+                },
+            )?;
             state = recorded.state;
             facts.extend(recorded.facts);
             // The enclosing resolution commits exactly one revision.

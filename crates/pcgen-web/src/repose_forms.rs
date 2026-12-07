@@ -1,7 +1,7 @@
 //! Shared Repose single-check declaration for actual native consumers.
 use super::{
     form_spec::{FieldDef as F, FormCtx},
-    forms::{value, FormResult},
+    forms::{value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -74,6 +74,6 @@ pub(super) fn execute(
             f.contains_key("before_roll"),
         )?),
         "repose_clear" => Ok(engine.clear_repose_check(d)?),
-        _ => Err("Unknown Repose operation".into()),
+        _ => Err(FormError::invalid_field("Unknown Repose operation")),
     }
 }

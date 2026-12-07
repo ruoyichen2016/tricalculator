@@ -3,7 +3,7 @@ use super::{
     form_spec::{
         FieldBuilder, FieldDef as F, FormCtx, FormSpec, StatusList, SubmitSpec, ABILITIES,
     },
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -471,7 +471,7 @@ pub(super) fn configure_base(
             score.into(),
             value(f, &format!("base_{score}"))?
                 .parse()
-                .map_err(|_| "Invalid base ability score")?,
+                .map_err(|_| FormError::invalid_field("Invalid base ability score"))?,
         );
     }
     let class_skills = value(f, "base_class_skills")?
@@ -488,24 +488,28 @@ pub(super) fn configure_base(
     {
         let (name, rank) = line
             .split_once('=')
-            .ok_or("Use Skill=rank for each base rank")?;
+            .ok_or_else(|| FormError::invalid_field("Use Skill=rank for each base rank"))?;
         let (whole, fraction) = rank.trim().split_once('.').unwrap_or((rank.trim(), "0"));
         let half = whole
             .parse::<u32>()
-            .map_err(|_| "Invalid base rank")?
+            .map_err(|_| FormError::invalid_field("Invalid base rank"))?
             .checked_mul(2)
-            .ok_or("Base rank overflow")?
+            .ok_or_else(|| FormError::invalid_field("Base rank overflow"))?
             .checked_add(match fraction {
                 "0" => 0,
                 "5" => 1,
-                _ => return Err("Skill ranks must use whole or half ranks".into()),
+                _ => {
+                    return Err(FormError::invalid_field(
+                        "Skill ranks must use whole or half ranks",
+                    ))
+                }
             })
-            .ok_or("Base rank overflow")?;
+            .ok_or_else(|| FormError::invalid_field("Base rank overflow"))?;
         if base_skill_ranks_half
             .insert(name.trim().into(), half)
             .is_some()
         {
-            return Err("Duplicate base skill rank".into());
+            return Err(FormError::invalid_field("Duplicate base skill rank"));
         }
     }
     Ok(e.configure_companion_base_profile(
@@ -514,12 +518,20 @@ pub(super) fn configure_base(
             armor_class: f
                 .get("base_ac")
                 .filter(|value| !value.trim().is_empty())
-                .map(|value| value.parse().map_err(|_| "Invalid base AC"))
+                .map(|value| {
+                    value
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid base AC"))
+                })
                 .transpose()?,
             touch_armor_class: f
                 .get("base_touch_ac")
                 .filter(|value| !value.trim().is_empty())
-                .map(|value| value.parse().map_err(|_| "Invalid base touch AC"))
+                .map(|value| {
+                    value
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid base touch AC"))
+                })
                 .transpose()?,
             base_feats: value(f, "base_feats")?
                 .lines()
@@ -536,25 +548,29 @@ pub(super) fn configure_base(
             hit_dice: number(f, "base_hd")?,
             hit_points: value(f, "base_hp")?
                 .parse()
-                .map_err(|_| "Invalid base hit points")?,
+                .map_err(|_| FormError::invalid_field("Invalid base hit points"))?,
             scores,
             base_attack_bonus: value(f, "base_bab")?
                 .parse()
-                .map_err(|_| "Invalid base attack bonus")?,
+                .map_err(|_| FormError::invalid_field("Invalid base attack bonus"))?,
             fortitude: value(f, "base_fortitude")?
                 .parse()
-                .map_err(|_| "Invalid Fortitude total")?,
+                .map_err(|_| FormError::invalid_field("Invalid Fortitude total"))?,
             reflex: value(f, "base_reflex")?
                 .parse()
-                .map_err(|_| "Invalid Reflex total")?,
+                .map_err(|_| FormError::invalid_field("Invalid Reflex total"))?,
             will: value(f, "base_will")?
                 .parse()
-                .map_err(|_| "Invalid Will total")?,
+                .map_err(|_| FormError::invalid_field("Invalid Will total"))?,
             natural_armor: number(f, "base_natural_armor")?,
             bonus_hit_die_rolls: value(f, "bonus_d8")?
                 .split_whitespace()
-                .map(|value| value.parse().map_err(|_| "Invalid bonus d8 roll"))
-                .collect::<Result<Vec<_>, _>>()?,
+                .map(|value| {
+                    value
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid bonus d8 roll"))
+                })
+                .collect::<FormResult<Vec<_>>>()?,
         },
     )?)
 }
@@ -563,13 +579,13 @@ fn execute_wild_shape_attacks(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let shape = d
         .class_play
         .divine
         .wild_shape
         .as_ref()
-        .ok_or("No Wild Shape")?;
+        .ok_or_else(|| FormError::not_found("No Wild Shape"))?;
     let mut attacks = Vec::new();
     for (index, profile) in shape.form.natural_attacks.iter().enumerate() {
         for ordinal in 0..profile.count {
@@ -580,10 +596,13 @@ fn execute_wild_shape_attacks(
             else {
                 continue;
             };
-            let optional = |key: &str| -> Result<Option<u32>, String> {
+            let optional = |key: &str| -> FormResult<Option<u32>> {
                 f.get(&format!("{prefix}_{key}"))
                     .filter(|text| !text.trim().is_empty())
-                    .map(|text| text.parse().map_err(|_| "Invalid attack die".to_string()))
+                    .map(|text| {
+                        text.parse()
+                            .map_err(|_| FormError::invalid_field("Invalid attack die"))
+                    })
                     .transpose()
             };
             attacks.push(pcgen_core::druid::ShapeStrike {
@@ -593,12 +612,15 @@ fn execute_wild_shape_attacks(
                     roll: number(f, &format!("{prefix}_roll"))?,
                     weapon_dice_roll: value(f, &format!("{prefix}_damage"))?
                         .parse()
-                        .map_err(|_| "Invalid damage total")?,
+                        .map_err(|_| FormError::invalid_field("Invalid damage total"))?,
                     confirmation_roll: optional("confirm")?,
                     critical_dice_roll: f
                         .get(&format!("{prefix}_critical"))
                         .filter(|text| !text.trim().is_empty())
-                        .map(|text| text.parse().map_err(|_| "Invalid critical damage"))
+                        .map(|text| {
+                            text.parse()
+                                .map_err(|_| FormError::invalid_field("Invalid critical damage"))
+                        })
                         .transpose()?,
                     spell: pcgen_core::class_play::DefenseRequest {
                         massive_roll: optional("massive")?,
@@ -608,14 +630,14 @@ fn execute_wild_shape_attacks(
             });
         }
     }
-    e.wild_shape_attacks(d, &attacks, f.contains_key("full_attack"))
+    Ok(e.wild_shape_attacks(d, &attacks, f.contains_key("full_attack"))?)
 }
 
 fn execute_wild_shape_start(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use pcgen_core::druid::{ShapeMovement, ShapeMovementMode};
     let mut speeds = BTreeMap::new();
     for mode in [
@@ -626,7 +648,12 @@ fn execute_wild_shape_start(
         ShapeMovementMode::Burrow,
     ] {
         if let Some(speed) = f.get(mode.key()).filter(|value| !value.trim().is_empty()) {
-            speeds.insert(mode, speed.parse().map_err(|_| "Invalid movement speed")?);
+            speeds.insert(
+                mode,
+                speed
+                    .parse()
+                    .map_err(|_| FormError::invalid_field("Invalid movement speed"))?,
+            );
         }
     }
     let flight_maneuverability = f
@@ -634,7 +661,7 @@ fn execute_wild_shape_start(
         .filter(|value| !value.is_empty())
         .map(|value| {
             serde_json::from_value(serde_json::Value::String(value.clone()))
-                .map_err(|_| "Invalid flight maneuverability")
+                .map_err(|_| FormError::invalid_field("Invalid flight maneuverability"))
         })
         .transpose()?;
     let mut natural_attacks = Vec::new();
@@ -666,7 +693,7 @@ fn execute_wild_shape_start(
             damage_types,
         });
     }
-    e.start_wild_shape(
+    Ok(e.start_wild_shape(
         d,
         pcgen_core::druid::WildShapeForm {
             natural_attacks,
@@ -685,13 +712,13 @@ fn execute_wild_shape_start(
             physical: Some(pcgen_core::druid::ShapePhysicalScores {
                 strength: value(f, "strength")?
                     .parse()
-                    .map_err(|_| "Invalid form Strength")?,
+                    .map_err(|_| FormError::invalid_field("Invalid form Strength"))?,
                 dexterity: value(f, "dexterity")?
                     .parse()
-                    .map_err(|_| "Invalid form Dexterity")?,
+                    .map_err(|_| FormError::invalid_field("Invalid form Dexterity"))?,
                 constitution: value(f, "constitution")?
                     .parse()
-                    .map_err(|_| "Invalid form Constitution")?,
+                    .map_err(|_| FormError::invalid_field("Invalid form Constitution"))?,
             }),
             name: value(f, "name")?.trim().into(),
             source: value(f, "source")?.trim().into(),
@@ -699,11 +726,11 @@ fn execute_wild_shape_start(
             familiar: f.contains_key("familiar"),
             templated: f.contains_key("templated"),
             kind: serde_json::from_value(serde_json::Value::String(value(f, "kind")?.into()))
-                .map_err(|_| "Invalid shape kind")?,
+                .map_err(|_| FormError::invalid_field("Invalid shape kind"))?,
             size: serde_json::from_value(serde_json::Value::String(value(f, "size")?.into()))
-                .map_err(|_| "Invalid shape size")?,
+                .map_err(|_| FormError::invalid_field("Invalid shape size"))?,
         },
-    )
+    )?)
 }
 
 pub(super) fn execute(
@@ -726,7 +753,7 @@ pub(super) fn execute(
         "druid_fall" => Ok(e.record_druid_fall(
             d,
             serde_json::from_value(serde_json::Value::String(value(f, "reason")?.into()))
-                .map_err(|_| "Invalid Druid loss reason")?,
+                .map_err(|_| FormError::invalid_field("Invalid Druid loss reason"))?,
             value(f, "note")?,
         )?),
         "druid_atonement" => {
@@ -740,11 +767,11 @@ pub(super) fn execute(
                 kind: serde_json::from_value(serde_json::Value::String(
                     value(f, "druid_item_kind")?.into(),
                 ))
-                .map_err(|_| "Choose armor or shield")?,
+                .map_err(|_| FormError::invalid_field("Choose armor or shield"))?,
                 material: serde_json::from_value(serde_json::Value::String(
                     value(f, "druid_item_material")?.into(),
                 ))
-                .map_err(|_| "Choose the actual material")?,
+                .map_err(|_| FormError::invalid_field("Choose the actual material"))?,
                 in_use: f.contains_key("druid_item_in_use"),
             },
         )?),
@@ -755,14 +782,16 @@ pub(super) fn execute(
         "animal_companion_enchantment_save" => Ok(e.companion_enchantment_save(
             d,
             value(f, "companion_target")?,
-            value(f, "dc")?.parse().map_err(|_| "Invalid save DC")?,
+            value(f, "dc")?
+                .parse()
+                .map_err(|_| FormError::invalid_field("Invalid save DC"))?,
             number(f, "roll")?,
         )?),
         "animal_companion_handle" => Ok(e.handle_animal_companion(
             d,
             pcgen_engine::animal_companion::HandleAnimalCompanionRequest {
                 trick: serde_json::from_value(serde_json::Value::String(value(f, "trick")?.into()))
-                    .map_err(|_| "Invalid companion trick")?,
+                    .map_err(|_| FormError::invalid_field("Invalid companion trick"))?,
                 roll: number(f, "roll")?,
                 push: f.contains_key("push"),
                 known_normally: f.contains_key("trained"),
@@ -779,14 +808,14 @@ pub(super) fn execute(
                 description: value(f, "appearance")?.trim().into(),
                 height_change_inches: value(f, "height_change")?
                     .parse()
-                    .map_err(|_| "Invalid height change")?,
+                    .map_err(|_| FormError::invalid_field("Invalid height change"))?,
                 same_body_type: f.contains_key("same_body_type"),
                 used_as_disguise: f.contains_key("disguise"),
             },
         )?),
-        "wild_shape_attacks" => Ok(execute_wild_shape_attacks(e, d, f)?),
+        "wild_shape_attacks" => execute_wild_shape_attacks(e, d, f),
         "wild_shape_end" => Ok(e.end_wild_shape(d)?),
-        "wild_shape_start" => Ok(execute_wild_shape_start(e, d, f)?),
-        _ => Err("Unknown Druid action".into()),
+        "wild_shape_start" => execute_wild_shape_start(e, d, f),
+        _ => Err(FormError::invalid_field("Unknown Druid action")),
     }
 }

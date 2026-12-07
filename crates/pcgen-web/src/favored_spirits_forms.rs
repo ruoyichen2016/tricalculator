@@ -1,7 +1,7 @@
 //! English native XP-paid Favored of the Spirits rite and source events.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{number, value},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -123,38 +123,46 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
         "favored_spirits_begin" => {
             let die = f
                 .get("die")
                 .filter(|value| !value.trim().is_empty())
-                .map(|value| value.parse().map_err(|_| "Invalid defensive d20"))
+                .map(|value| {
+                    value
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid defensive d20"))
+                })
                 .transpose()?;
-            engine.begin_favored_spirits(
+            Ok(engine.begin_favored_spirits(
                 d,
                 value(f, "source")?,
                 die,
                 f.contains_key("threats"),
                 f.contains_key("suppressed"),
-            )
+            )?)
         }
-        "favored_spirits_complete" => {
-            engine.complete_favored_spirits(d, value(f, "source")?, f.contains_key("uninterrupted"))
-        }
-        "favored_spirits_injury" => engine.resolve_favored_spirits_injury(
+        "favored_spirits_complete" => Ok(engine.complete_favored_spirits(
+            d,
+            value(f, "source")?,
+            f.contains_key("uninterrupted"),
+        )?),
+        "favored_spirits_injury" => Ok(engine.resolve_favored_spirits_injury(
             d,
             value(f, "index")?
                 .parse()
-                .map_err(|_| "Invalid injury index")?,
+                .map_err(|_| FormError::invalid_field("Invalid injury index"))?,
             number(f, "die")?,
-        ),
-        "favored_spirits_manage" => engine.manage_favored_spirits(
+        )?),
+        "favored_spirits_manage" => Ok(engine.manage_favored_spirits(
             d,
             value(f, "operation")?,
             value(f, "source")?,
             f.contains_key("actual_event"),
-        ),
-        _ => Err("Unknown Favored of the Spirits operation".into()),
+        )?),
+        _ => Err(FormError::invalid_field(
+            "Unknown Favored of the Spirits operation",
+        )),
     }
 }

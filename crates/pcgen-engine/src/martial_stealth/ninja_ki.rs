@@ -1,5 +1,5 @@
 //! CAd pp.6-8: daily ki and Ki Dodge. Expenditure is separate from temporary effects.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 pub(crate) use pcgen_engine_core::play_queries::ninja_ki::capacity;
 #[derive(Debug, Clone, Copy)]
 pub struct NinjaConcealmentRequest<'a> {
@@ -17,17 +17,23 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         suppressed: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         state.combat.tactics.ninja_ki_suppressed = suppressed;
-        crate::feature_resolution::finish(state,true,vec![format!("Ninja supernatural suppression recorded: {suppressed}. Spent daily uses and expiration times are unchanged.")]).map_err(Into::into)
+        crate::feature_resolution::finish(
+            state,
+            true,
+            vec![format!(
+                "Ninja supernatural suppression recorded: {suppressed}. Spent daily uses and expiration times are unchanged."
+            )],
+        )
     }
     pub fn activate_ninja_ki_dodge(
         &self,
         d: &CharacterDraft,
         own_action: bool,
         swift_available: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         crate::spellthief::require_supernatural_use(d, "self")?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
@@ -41,25 +47,35 @@ impl Engine {
                     || d.class_play.combat.tactics.spellthief_next_swift
                         > d.class_play.scene.encounter.seconds)
         {
-            return Err("Ki Dodge requires Ninja 6, unsuppressed power and an available swift action during the ninja's own action".into());
+            return Err(EngineError::rule_failure(
+                "Ki Dodge requires Ninja 6, unsuppressed power and an available swift action during the ninja's own action",
+            ));
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         if actor.dead || actor.unconscious {
-            return Err("A conscious ninja is required".into());
+            return Err(EngineError::rule_failure("A conscious ninja is required"));
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         if !crate::ninja::unarmored_light(d, &snapshot.equipment) {
-            return Err("Ki powers require no armor and light load".into());
+            return Err(EngineError::rule_failure(
+                "Ki powers require no armor and light load",
+            ));
         }
-        let cap = capacity(d, *snapshot.stats.get("WIS").ok_or("Wisdom unavailable")?);
+        let cap = capacity(
+            d,
+            *snapshot
+                .stats
+                .get("WIS")
+                .ok_or_else(|| EngineError::missing_evidence("Wisdom unavailable"))?,
+        );
         let spent = d
             .class_play
             .scene
@@ -69,19 +85,21 @@ impl Engine {
             .copied()
             .unwrap_or(0);
         if spent >= cap {
-            return Err("No daily Ninja ki uses remain".into());
+            return Err(EngineError::rule_failure("No daily Ninja ki uses remain"));
         }
         let mut state = d.class_play.clone();
         state.scene.resources.daily.insert(
             "ninja_ki".into(),
-            spent.checked_add(1).ok_or("Ki use overflow")?,
+            spent
+                .checked_add(1)
+                .ok_or_else(|| EngineError::overflow("Ki use overflow"))?,
         );
         let expires = state
             .scene
             .encounter
             .seconds
             .checked_add(6)
-            .ok_or("Time overflow")?;
+            .ok_or_else(|| EngineError::overflow("Time overflow"))?;
         let miss_chance = if d.level_in_class("Ninja") >= 18 {
             50
         } else {
@@ -95,7 +113,14 @@ impl Engine {
             crate::reactive_actions::spend_swift(&mut state)?;
         }
         state.combat.tactics.ninja_next_swift = expires;
-        crate::feature_resolution::finish(state,true,vec![format!("Ki Dodge: swift action, no opportunity attack; one ki use spent ({}/{cap}); {miss_chance}% miss chance for six seconds. Does not stack with other concealment.",spent+1)]).map_err(Into::into)
+        crate::feature_resolution::finish(
+            state,
+            true,
+            vec![format!(
+                "Ki Dodge: swift action, no opportunity attack; one ki use spent ({}/{cap}); {miss_chance}% miss chance for six seconds. Does not stack with other concealment.",
+                spent + 1
+            )],
+        )
     }
     pub fn ninja_ki_dodge_reaction(
         &self,
@@ -104,7 +129,7 @@ impl Engine {
         percentile: u32,
         attacker_true_seeing: bool,
         other_concealment: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.ninja_concealment_reaction(
             d,
             NinjaConcealmentRequest {
@@ -122,7 +147,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         req: NinjaConcealmentRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let NinjaConcealmentRequest {
             hit_id,
             percentile,
@@ -133,9 +158,9 @@ impl Engine {
             reroll,
         } = req;
         if !(1..=100).contains(&percentile) || other_concealment > 50 {
-            return Err(
-                "Supply percentile 1-100 and other remaining concealment chance 0-50".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Supply percentile 1-100 and other remaining concealment chance 0-50",
+            ));
         }
         let hit = d
             .class_play
@@ -143,7 +168,7 @@ impl Engine {
             .tactics
             .incoming_weapon_hits
             .get(hit_id)
-            .ok_or("Register the incoming weapon hit")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the incoming weapon hit"))?;
         if hit.cancelled
             || hit.resolved_damage.is_some()
             || hit.ki_dodge_checked
@@ -152,7 +177,9 @@ impl Engine {
                 && !hit.entropic_ward
                 && !hit.hexblade_unluck
         {
-            return Err("This pending hit has no unresolved recorded concealment, Entropic Warding or Aura of Unluck".into());
+            return Err(EngineError::rule_failure(
+                "This pending hit has no unresolved recorded concealment, Entropic Warding or Aura of Unluck",
+            ));
         }
         let ki = if attacker_true_seeing {
             0
@@ -176,16 +203,19 @@ impl Engine {
             && concealment > 0
             && concealment == chance;
         let missed = if may_reroll {
-            let roll = reroll.filter(|roll| (1..=100).contains(roll)).ok_or(
-                "Supply the melee Blind-Fight reroll percentile after the first concealment miss",
-            )?;
+            let roll = reroll
+                .filter(|roll| (1..=100).contains(roll))
+                .ok_or_else(|| {
+                    EngineError::invalid_input(
+                        "Supply the melee Blind-Fight reroll percentile after the first concealment miss",
+                    )
+                })?;
             roll <= chance
         } else {
             if reroll.is_some() {
-                return Err(
-                    "Blind-Fight reroll requires a first-roll concealment miss on a melee attack"
-                        .into(),
-                );
+                return Err(EngineError::rule_failure(
+                    "Blind-Fight reroll requires a first-roll concealment miss on a melee attack",
+                ));
             }
             first_miss
         };
@@ -196,7 +226,7 @@ impl Engine {
             .tactics
             .incoming_weapon_hits
             .get_mut(hit_id)
-            .ok_or("Hit unavailable")?;
+            .ok_or_else(|| EngineError::missing_evidence("Hit unavailable"))?;
         hit.ki_dodge_checked = true;
         hit.cancelled = missed;
         if missed {
@@ -204,6 +234,12 @@ impl Engine {
         }
         hit.ninja_unseen = invisible > 0;
         hit.ninja_concealed = ki.max(invisible).max(other_concealment) > 0;
-        crate::feature_resolution::finish(state,missed,vec![format!("Miss percentile {percentile} vs {chance}%; Entropic Shield/Warding {ward}%; Aura of Unluck {unluck}%; captured ward sources {ward_sources:?}; Ki Dodge {ki}%; invisibility {invisible}%; other remaining concealment {other_concealment}%; True Seeing {attacker_true_seeing}; Blind-Fight reroll {reroll:?}; hit cancelled {missed}. See Invisibility bypasses invisibility alone. Highest chance used once; Blind-Fight permits one eligible melee concealment reroll, never a ward-only reroll or one roll per source.")]).map_err(Into::into)
+        crate::feature_resolution::finish(
+            state,
+            missed,
+            vec![format!(
+                "Miss percentile {percentile} vs {chance}%; Entropic Shield/Warding {ward}%; Aura of Unluck {unluck}%; captured ward sources {ward_sources:?}; Ki Dodge {ki}%; invisibility {invisible}%; other remaining concealment {other_concealment}%; True Seeing {attacker_true_seeing}; Blind-Fight reroll {reroll:?}; hit cancelled {missed}. See Invisibility bypasses invisibility alone. Highest chance used once; Blind-Fight permits one eligible melee concealment reroll, never a ward-only reroll or one roll per source."
+            )],
+        )
     }
 }

@@ -139,9 +139,10 @@ pub(crate) async fn local_csrf_and_host_guard(
 pub(crate) fn ensure_confined_path(
     config: &WebConfig,
     candidate: PathBuf,
-) -> Result<PathBuf, String> {
-    let canonical = std::fs::canonicalize(&candidate)
-        .map_err(|_| "requested rule or data file was not found".to_string())?;
+) -> crate::forms::FormResult<PathBuf> {
+    let canonical = std::fs::canonicalize(&candidate).map_err(|_| {
+        crate::forms::FormError::not_found("requested rule or data file was not found")
+    })?;
     let mut allowed = Vec::new();
     for root in [&config.data_root, &config.cohort_root] {
         if let Ok(canon_root) = std::fs::canonicalize(root) {
@@ -153,7 +154,9 @@ pub(crate) fn ensure_confined_path(
     if allowed.iter().any(|root| canonical.starts_with(root)) {
         Ok(canonical)
     } else {
-        Err("requested path is outside allowed data and cohort roots".to_string())
+        Err(crate::forms::FormError::invalid_field(
+            "requested path is outside allowed data and cohort roots",
+        ))
     }
 }
 
@@ -358,14 +361,18 @@ pub(crate) fn discover_confined_extensions(config: &WebConfig) -> Vec<LoadedExte
 pub(crate) fn load_confined_extension(
     config: &WebConfig,
     raw_spec: &str,
-) -> Result<LoadedExtensionPack, String> {
+) -> crate::forms::FormResult<LoadedExtensionPack> {
     let trimmed = raw_spec.trim();
     if trimmed.is_empty() {
-        return Err("extension identifier must not be empty".to_string());
+        return Err(crate::forms::FormError::invalid_field(
+            "extension identifier must not be empty",
+        ));
     }
     let path = Path::new(trimmed);
     if has_parent_dir(path) {
-        return Err("extension path traversal is not allowed".to_string());
+        return Err(crate::forms::FormError::invalid_field(
+            "extension path traversal is not allowed",
+        ));
     }
     let is_plain_id = trimmed
         .bytes()
@@ -385,11 +392,12 @@ pub(crate) fn load_confined_extension(
     for candidate in candidates {
         if let Ok(confined) = ensure_confined_path(config, candidate) {
             if confined.is_dir() && confined.join("extension.toml").is_file() {
-                return load_extension_pack(&confined).map_err(|err| err.to_string());
+                return load_extension_pack(&confined)
+                    .map_err(|err| crate::forms::FormError::rule_data(err.to_string()));
             }
         }
     }
-    Err(format!(
+    Err(crate::forms::FormError::not_found(format!(
         "extension pack `{trimmed}` was not found inside allowed roots"
-    ))
+    )))
 }

@@ -78,7 +78,8 @@ fn prepare_tex_input(
         .as_deref()
         .unwrap_or(crate::DEFAULT_RULE_PROFILE_REL);
     let pcc_path = resolve_rule_path(&state.config, pcc_raw);
-    let engine = cached_engine(state, &pcc_path).map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+    let engine =
+        cached_engine(state, &pcc_path).map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
 
     let mut snapshot = engine.evaluate(&envelope.character);
     let mounted = state.mounted_extension_manifests();

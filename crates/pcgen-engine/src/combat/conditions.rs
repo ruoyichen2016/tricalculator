@@ -217,19 +217,21 @@ pub(crate) fn deafened(s: &ClassPlay, target: &str) -> bool {
     condition(s, target, "deaf") || condition(s, target, "deafened")
 }
 
-pub(crate) fn require_attention(d: &CharacterDraft) -> Result<(), String> {
+pub(crate) fn require_attention(d: &CharacterDraft) -> EngineResult<()> {
     if condition(&d.class_play, "self", "nauseated") {
-        return Err("Nauseated creatures cannot attack, cast, concentrate or perform actions requiring attention; only one move action is permitted".into());
+        return Err(EngineError::rule_failure("Nauseated creatures cannot attack, cast, concentrate or perform actions requiring attention; only one move action is permitted"));
     }
     Ok(())
 }
 
 /// Only callers whose actual task requires patience or concentration use this
 /// stricter gate. Rage does not prohibit every ordinary action or ability check.
-pub(crate) fn require_patient_attention(d: &CharacterDraft) -> Result<(), String> {
+pub(crate) fn require_patient_attention(d: &CharacterDraft) -> EngineResult<()> {
     require_attention(d)?;
     if d.class_play.scene.encounter.rage.is_some() {
-        return Err("Rage prevents this activity requiring patience or concentration".into());
+        return Err(EngineError::rule_failure(
+            "Rage prevents this activity requiring patience or concentration",
+        ));
     }
     Ok(())
 }
@@ -309,7 +311,7 @@ pub(crate) fn ability_check_condition_penalty(state: &ClassPlay, target: &str) -
 
 /// Apply to AC after ability-score deltas. Stun retains negative Dexterity
 /// modifiers but removes a positive bonus and imposes a further -2 penalty.
-pub(crate) fn stunned_ac_delta(s: &ClassPlay, target: &str) -> Result<i32, String> {
+pub(crate) fn stunned_ac_delta(s: &ClassPlay, target: &str) -> EngineResult<i32> {
     if !condition(s, target, "stunned") {
         return Ok(0);
     }
@@ -321,7 +323,7 @@ pub(crate) fn stunned_ac_delta(s: &ClassPlay, target: &str) -> Result<i32, Strin
 }
 
 /// Blindness removes positive Dexterity once even when stun already denies it.
-pub(crate) fn blinded_ac_delta(s: &ClassPlay, target: &str) -> Result<i32, String> {
+pub(crate) fn blinded_ac_delta(s: &ClassPlay, target: &str) -> EngineResult<i32> {
     if !condition(s, target, "blind") && !condition(s, target, "blinded") {
         return Ok(0);
     }
@@ -347,7 +349,7 @@ pub(crate) fn helpless(state: &ClassPlay, target: &str) -> bool {
 }
 
 /// Treat Dexterity as zero for AC without changing the actual ability score.
-pub(crate) fn helpless_ac_delta(state: &ClassPlay, target: &str) -> Result<i32, String> {
+pub(crate) fn helpless_ac_delta(state: &ClassPlay, target: &str) -> EngineResult<i32> {
     if !helpless(state, target) {
         return Ok(0);
     }
@@ -379,7 +381,7 @@ impl Engine {
         d: &CharacterDraft,
         move_available: bool,
         opportunities_resolved: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.stand_actor_from_prone(d, "self", move_available, opportunities_resolved)
     }
 
@@ -389,7 +391,7 @@ impl Engine {
         target: &str,
         move_available: bool,
         opportunities_resolved: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if target == "self" {
             crate::monk_actions::require_action_available(d)?;
         }
@@ -398,7 +400,7 @@ impl Engine {
             .scene
             .actors
             .get(target)
-            .ok_or("Register the standing actor")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the standing actor"))?;
         if !move_available
             || !opportunities_resolved
             || actor.dead
@@ -414,10 +416,10 @@ impl Engine {
             .iter()
             .any(|name| condition(&d.class_play, target, name))
         {
-            return Err("Require an available move action and completed standing-up opportunity reactions while still prone".into());
+            return Err(EngineError::rule_failure("Require an available move action and completed standing-up opportunity reactions while still prone"));
         }
         if !condition(&d.class_play, target, "prone") {
-            return Err("The actor is not prone".into());
+            return Err(EngineError::rule_failure("The actor is not prone"));
         }
         let mut state = d.class_play.clone();
         if target == "self" {
@@ -434,7 +436,7 @@ impl Engine {
             vec![format!(
                 "{target} stood up using its own move action after provoking opportunity reactions were resolved while prone; position unchanged. External actor action availability is a scene fact."
             )],
-        ).map_err(Into::into)
+        )
     }
 
     /// Apply a non-destructive suppression mask (*Unbreakable Heart*, *Remove Fear*, *Death Ward*)

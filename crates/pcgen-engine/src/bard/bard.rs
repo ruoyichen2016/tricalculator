@@ -17,10 +17,9 @@ use crate::bard::performance::{
     require_injuries_resolved_checked, require_no_active_performance_checked,
     require_performer_eligible_checked, require_same_plane_checked, spend_music_start_checked,
     stamp_linger_checked, suggestion_original_cl, update_hearing_checked,
-    validate_hearing_listener_checked, BardPerformanceEngine, HearingTransition, LegacyResultExt,
-    ListenerFilter, OptionErrExt, PerformerRequirement, RefreshContext, COUNTERSONG_SPEC,
-    FASCINATE_SPEC, INSPIRE_COMPETENCE_SPEC, INSPIRE_COURAGE_SPEC, MASS_SUGGESTION_SPEC,
-    SUGGESTION_SPEC,
+    validate_hearing_listener_checked, BardPerformanceEngine, HearingTransition, ListenerFilter,
+    OptionErrExt, PerformerRequirement, RefreshContext, COUNTERSONG_SPEC, FASCINATE_SPEC,
+    INSPIRE_COMPETENCE_SPEC, INSPIRE_COURAGE_SPEC, MASS_SUGGESTION_SPEC, SUGGESTION_SPEC,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{
@@ -174,8 +173,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
         let granted_fate = if let Some(class) = fate_class {
-            crate::fate_granted::consume(d, &mut state, class, event, request.die, source)
-                .into_engine()?
+            crate::fate_granted::consume(d, &mut state, class, event, request.die, source)?
         } else {
             0
         };
@@ -197,21 +195,19 @@ impl Engine {
                 ));
             }
         }
-        let fate = self
-            .consume_divine_mind_fate(
-                &context,
-                &mut state,
-                crate::mantle_fate::DivineMindFateCheck {
-                    recipient: "self",
-                    roll: FateAuraRoll::BardicKnowledge,
-                    subject: event,
-                    die: request.die,
-                    event: &format!("bardic-knowledge:{event}"),
-                    save: None,
-                },
-                &mut facts,
-            )
-            .into_engine()?;
+        let fate = self.consume_divine_mind_fate(
+            &context,
+            &mut state,
+            crate::mantle_fate::DivineMindFateCheck {
+                recipient: "self",
+                roll: FateAuraRoll::BardicKnowledge,
+                subject: event,
+                die: request.die,
+                event: &format!("bardic-knowledge:{event}"),
+                save: None,
+            },
+            &mut facts,
+        )?;
         let total = result
             .total
             .checked_add(i64::from(fate))
@@ -302,8 +298,7 @@ impl Engine {
             .values()
             .any(|skill| skill.name.eq_ignore_ascii_case("Knowledge (history)"))
         {
-            self.actual_skill_ranks(draft, "Knowledge (history)")
-                .into_engine()?
+            self.actual_skill_ranks(draft, "Knowledge (history)")?
         } else {
             0.0
         };
@@ -341,7 +336,7 @@ impl Engine {
         difficulty: u32,
         distraction: &str,
     ) -> EngineResult<PlayResult> {
-        crate::combat::require_attention(d).into_engine()?;
+        crate::combat::require_attention(d)?;
         if !is_concentrating(&d.class_play) {
             return Err(EngineError::rule_failure(
                 "No performance currently requires concentration",
@@ -356,34 +351,32 @@ impl Engine {
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
         let event_key = format!("performance-concentration:{}", d.class_play.revision);
-        facts.extend(
-            crate::weaken_heart::trigger_attempt(&mut state, "self", &event_key, distraction)
-                .into_engine()?,
-        );
-        let repose = crate::repose::consume(d, &mut state, &event_key, &mut facts).into_engine()?;
-        let granted_fate =
-            crate::fate_granted::consume_concentration(d, &mut state, &event_key, roll, &mut facts)
-                .into_engine()?;
+        facts.extend(crate::weaken_heart::trigger_attempt(
+            &mut state,
+            "self",
+            &event_key,
+            distraction,
+        )?);
+        let repose = crate::repose::consume(d, &mut state, &event_key, &mut facts)?;
+        let granted_fate = crate::fate_granted::consume_concentration(
+            d, &mut state, &event_key, roll, &mut facts,
+        )?;
         let mut context = d.clone();
         context.class_play = state.clone();
-        let fate = self
-            .consume_divine_mind_fate(
-                &context,
-                &mut state,
-                crate::mantle_fate::DivineMindFateCheck {
-                    recipient: "self",
-                    roll: FateAuraRoll::PerformanceConcentration,
-                    subject: "Performance Concentration",
-                    die: roll,
-                    event: &event_key,
-                    save: None,
-                },
-                &mut facts,
-            )
-            .into_engine()?;
-        let total = self
-            .skill_check_total(&context, "Concentration", Some(roll), true)
-            .into_engine()?
+        let fate = self.consume_divine_mind_fate(
+            &context,
+            &mut state,
+            crate::mantle_fate::DivineMindFateCheck {
+                recipient: "self",
+                roll: FateAuraRoll::PerformanceConcentration,
+                subject: "Performance Concentration",
+                die: roll,
+                event: &event_key,
+                save: None,
+            },
+            &mut facts,
+        )?;
+        let total = self.skill_check_total(&context, "Concentration", Some(roll), true)?
             + i64::from(fate)
             + i64::from(repose)
             + i64::from(granted_fate);
@@ -967,9 +960,7 @@ impl Engine {
                 COUNTERSONG_LISTENER_FILTER,
             )?;
         }
-        let total = self
-            .skill_check_total(d, skill, Some(roll), false)
-            .into_engine()?;
+        let total = self.skill_check_total(d, skill, Some(roll), false)?;
         let now = d.class_play.scene.encounter.seconds;
         let mut state = d.class_play.clone();
         let maximum = if start {
@@ -1257,9 +1248,7 @@ impl Engine {
                 return Ok(());
             }
         }
-        let bonus = self
-            .effective_save_bonus(ctx.draft, id, SaveKind::Will)
-            .into_engine()?;
+        let bonus = self.effective_save_bonus(ctx.draft, id, SaveKind::Will)?;
         let saved = crate::feature_resolution::saving_throw_succeeds(
             ctx.draft,
             id,
@@ -1315,9 +1304,7 @@ impl Engine {
             "Choose eligible attentive targets in a peaceful scene, within the level-based limit",
         )?;
         let source = require_actor(&d.class_play, "self", "Register self")?;
-        let total = self
-            .skill_check_total(d, &r.perform_skill, Some(r.perform_roll), false)
-            .into_engine()?;
+        let total = self.skill_check_total(d, &r.perform_skill, Some(r.perform_roll), false)?;
         let (base_cl, caster_level) = music_sla_caster_level_checked(
             d,
             "Fascinate caster level overflow",
@@ -1461,8 +1448,8 @@ impl Engine {
         roll: u32,
         saves: &BTreeMap<String, u32>,
     ) -> EngineResult<PlayResult> {
-        crate::combat::require_patient_attention(d).into_engine()?;
-        crate::combat::require_attention(d).into_engine()?;
+        crate::combat::require_patient_attention(d)?;
+        crate::combat::require_attention(d)?;
         require_injuries_resolved_checked(&d.class_play)?;
         if performer_incapacitated(&d.class_play) || crate::combat::blinded(&d.class_play, "self") {
             return Err(EngineError::rule_failure(
@@ -1510,9 +1497,7 @@ impl Engine {
                 ));
             }
         }
-        let dc = self
-            .skill_check_total(d, skill, Some(roll), false)
-            .into_engine()?;
+        let dc = self.skill_check_total(d, skill, Some(roll), false)?;
         let mut state = d.class_play.clone();
         let mut freed = Vec::new();
         let mut facts = Vec::new();
@@ -1520,9 +1505,7 @@ impl Engine {
             if !(1..=20).contains(die) {
                 return Err(EngineError::invalid_input("Supply a d20 roll from 1 to 20"));
             }
-            let bonus = self
-                .effective_save_bonus(d, target, SaveKind::Will)
-                .into_engine()?;
+            let bonus = self.effective_save_bonus(d, target, SaveKind::Will)?;
             let saved =
                 crate::feature_resolution::saving_throw_succeeds(d, target, *die, bonus, dc);
             if saved {
@@ -1581,18 +1564,14 @@ impl Engine {
             return Ok(());
         }
         let sr = self
-            .encounter_spell_defenses(ctx.draft, target)
-            .into_engine()?
+            .encounter_spell_defenses(ctx.draft, target)?
             .spell_resistance;
-        let protection = self
-            .encounter_protections(ctx.draft, target)
-            .into_engine()?;
+        let protection = self.encounter_protections(ctx.draft, target)?;
         let lowered = crate::spell_resistance::lowered(
             ctx.draft,
             target,
             ctx.lowered_targets.contains(target),
-        )
-        .into_engine()?;
+        )?;
         if protection.spell_immunity && !lowered {
             facts.push(format!(
                 "{target}: SR-style spell immunity stopped Suggestion"
@@ -1615,9 +1594,7 @@ impl Engine {
         if lowered {
             facts.push(format!("{target}: supplied actual lowered-resistance fact bypasses the initial SR check; resolve the one pending restored-SR check when resistance returns against the ongoing suggestion."));
         }
-        let bonus = self
-            .effective_save_bonus(ctx.draft, target, SaveKind::Will)
-            .into_engine()?
+        let bonus = self.effective_save_bonus(ctx.draft, target, SaveKind::Will)?
             - input.reasonable_save_penalty as i32;
         let saved = crate::feature_resolution::saving_throw_succeeds(
             ctx.draft,
@@ -1942,20 +1919,16 @@ impl Engine {
             .as_ref()
             .filter(|resistance| resistance.lowered_on_delivery && resistance.resisted.is_none())
             .ok_rule("This Suggestion has no pending first resistance check")?;
-        if !resistance_restored
-            || crate::spell_resistance::lowered(d, &effect.target, false).into_engine()?
-        {
+        if !resistance_restored || crate::spell_resistance::lowered(d, &effect.target, false)? {
             return Err(EngineError::rule_failure(
                 "Confirm that this recipient's resistance returned on its actual next turn",
             ));
         }
         let sr = self
-            .encounter_spell_defenses(d, &effect.target)
-            .into_engine()?
+            .encounter_spell_defenses(d, &effect.target)?
             .spell_resistance;
         let immunity = self
-            .encounter_protections(d, &effect.target)
-            .into_engine()?
+            .encounter_protections(d, &effect.target)?
             .spell_immunity;
         let die = if sr > 0 && !immunity {
             Some(
@@ -2063,10 +2036,7 @@ impl Engine {
             .copied()
             .unwrap_or_else(|| crate::monk_actions::actor_plane(&d.class_play, caster));
         let target_plane = crate::monk_actions::actor_plane(&d.class_play, &effect.target);
-        if !self
-            .spell_reaches_between_planes(source_plane, target_plane, &dispel.spell)
-            .into_engine()?
-        {
+        if !self.spell_reaches_between_planes(source_plane, target_plane, &dispel.spell)? {
             return Err(EngineError::rule_failure(
                 "Dispel Magic cannot reach this effect across the actual planes",
             ));
@@ -2238,7 +2208,7 @@ impl Engine {
             }) {
                 continue;
             }
-            qualifies |= self.actual_skill_ranks(d, &skill.id).into_engine()? >= minimum;
+            qualifies |= self.actual_skill_ranks(d, &skill.id)? >= minimum;
         }
         Ok(qualifies)
     }

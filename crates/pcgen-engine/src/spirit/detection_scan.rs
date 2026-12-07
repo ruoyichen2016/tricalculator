@@ -8,10 +8,10 @@ use crate::{
         ledger_error_to_engine_error,
         pool::{sync_ledger_pool, DailyCounter},
         sla::{
-            finish_checked, injury_concentration_dc, map_legacy_check_error,
-            resolve_concentration_check, resolve_grappled_casting_check_checked,
-            resolve_ongoing_environment_checks_checked, resolve_sla_activation_injuries_checked,
-            resolve_sla_environment_checks_checked, validate_d20, ConcentrationCheckRequest,
+            finish_checked, injury_concentration_dc, resolve_concentration_check,
+            resolve_grappled_casting_check_checked, resolve_ongoing_environment_checks_checked,
+            resolve_sla_activation_injuries_checked, resolve_sla_environment_checks_checked,
+            validate_d20, ConcentrationCheckRequest,
         },
         timed::{
             checked_expiry, is_active_at, round_expiry, sync_ledger_clock_from_seconds,
@@ -200,7 +200,7 @@ impl DetectionSlot {
         self,
         state: &mut ClassPlay,
     ) -> EngineResult<()> {
-        let res = match self {
+        match self {
             Self::Evil => crate::reactive_actions::spend_detection_standard_action(state, false),
             Self::Magic => crate::reactive_actions::spend_detection_standard_action(state, true),
             Self::Spirits => {
@@ -209,8 +209,7 @@ impl DetectionSlot {
                 state.spirit.spirit_detection = saved;
                 spent
             }
-        };
-        res.map_err(EngineError::rule_failure)
+        }
     }
 }
 
@@ -537,8 +536,7 @@ pub(crate) fn hampered_sla_caster_level(
     invalid_msg: &'static str,
 ) -> EngineResult<u32> {
     let base = i32::try_from(base_level).map_err(|_| EngineError::overflow(overflow_msg))?;
-    let hampered = crate::spellthief::hampered_caster_level(state, "self", base)
-        .map_err(EngineError::rule_failure)?;
+    let hampered = crate::spellthief::hampered_caster_level(state, "self", base)?;
     u32::try_from(hampered).map_err(|_| EngineError::rule_failure(invalid_msg))
 }
 
@@ -554,8 +552,8 @@ impl DetectionScanEngine {
         finish_checked(state, success, facts)
     }
 
-    pub(crate) fn map_concentration_err(message: String) -> EngineError {
-        map_legacy_check_error(message)
+    pub(crate) fn map_concentration_err(err: EngineError) -> EngineError {
+        err
     }
 
     pub(crate) fn require_activation_guards(
@@ -565,13 +563,13 @@ impl DetectionScanEngine {
     ) -> EngineResult<()> {
         crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
         if require_ordinary {
-            crate::native_charge::require_ordinary_action(d).map_err(EngineError::rule_failure)?;
+            crate::native_charge::require_ordinary_action(d)?;
         }
-        crate::combat::require_confusion_nonattack_action(d).map_err(EngineError::rule_failure)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::rule_failure)?;
-        crate::combat::require_attention(d).map_err(EngineError::rule_failure)?;
+        crate::combat::require_confusion_nonattack_action(d)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         if require_confusion_spell {
-            crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::rule_failure)?;
+            crate::combat::require_confusion_spell_allowed(d)?;
         }
         Ok(())
     }
@@ -640,8 +638,7 @@ impl DetectionScanEngine {
             true
         };
         if profile.spend_standard_first {
-            crate::reactive_actions::spend_standard_action(state)
-                .map_err(EngineError::rule_failure)?;
+            crate::reactive_actions::spend_standard_action(state)?;
         }
         passed &= resolve_sla_activation_injuries_checked(
             engine,
@@ -660,8 +657,7 @@ impl DetectionScanEngine {
             facts,
         )?;
         if !profile.spend_standard_first {
-            crate::reactive_actions::spend_standard_action(state)
-                .map_err(EngineError::rule_failure)?;
+            crate::reactive_actions::spend_standard_action(state)?;
         }
         if let Some(other) = checks.clear_other_unguided {
             if !other.is_guided(state) {
@@ -756,9 +752,8 @@ impl DetectionScanEngine {
             EngineError::rule_failure(format!("Activate {} first", profile.title))
         })?;
         if !session.guided {
-            crate::combat::require_confusion_nonattack_action(d)
-                .map_err(EngineError::rule_failure)?;
-            crate::native_charge::require_ordinary_action(d).map_err(EngineError::rule_failure)?;
+            crate::combat::require_confusion_nonattack_action(d)?;
+            crate::native_charge::require_ordinary_action(d)?;
         }
         if session.injuries.iter().any(|i| i.passed != Some(true)) {
             let msg = match profile.slot {
@@ -1103,8 +1098,7 @@ impl DetectionScanEngine {
         if is_spirits {
             slot.spend_maintenance_standard_action(&mut state)?;
         } else {
-            crate::reactive_actions::spend_standard_action(&mut state)
-                .map_err(EngineError::rule_failure)?;
+            crate::reactive_actions::spend_standard_action(&mut state)?;
         }
         if passed {
             with_slot_mut!(slot, state, |s| {
@@ -1568,7 +1562,7 @@ fn resolve_study_grapple(
         check_facts,
     )?;
     if !outcome.passed {
-        crate::reactive_actions::spend_standard_action(state).map_err(EngineError::rule_failure)?;
+        crate::reactive_actions::spend_standard_action(state)?;
         profile.slot.clear(state);
         check_facts.extend(profile.grapple_facts(outcome.total, outcome.dc, false));
         return Ok(GrappleStep::Failed);
@@ -1741,24 +1735,36 @@ mod tests {
             invalid_message: "bad",
             overflow_message: "overflow",
         };
+        let ok_or_panic = |res: EngineResult<(u32, u64)>, msg: &str| match res {
+            Ok(val) => val,
+            Err(err) => panic!("{msg}: {err}"),
+        };
+        let err_or_panic = |res: EngineResult<(u32, u64)>, msg: &str| match res {
+            Ok(val) => panic!("{msg}: unexpectedly succeeded with {val:?}"),
+            Err(err) => err,
+        };
         assert_eq!(
-            compute_lingering_expiry(120, spec, || Ok(3)).expect("valid"),
+            ok_or_panic(compute_lingering_expiry(120, spec, || Ok(3)), "valid"),
             (3, 2500)
         );
-        let bad_die = compute_lingering_expiry(120, LingeringAuraSpec { die: 7, ..spec }, || Ok(2))
-            .expect_err("die > 6");
+        let bad_die = err_or_panic(
+            compute_lingering_expiry(120, LingeringAuraSpec { die: 7, ..spec }, || Ok(2)),
+            "die > 6",
+        );
         assert_eq!(bad_die.decision_status(), DecisionStatus::Failed);
         assert!(matches!(bad_die, EngineError::InvalidInput(_)));
-        let ovf = compute_lingering_expiry(
-            u64::MAX,
-            LingeringAuraSpec {
-                ended_at: u64::MAX,
-                die: 1,
-                ..spec
-            },
-            || Ok(4),
-        )
-        .expect_err("overflow");
+        let ovf = err_or_panic(
+            compute_lingering_expiry(
+                u64::MAX,
+                LingeringAuraSpec {
+                    ended_at: u64::MAX,
+                    die: 1,
+                    ..spec
+                },
+                || Ok(4),
+            ),
+            "overflow",
+        );
         assert!(matches!(ovf, EngineError::ArithmeticOverflow(_)));
 
         let clear = ConeBarrierCheck {
@@ -1827,25 +1833,27 @@ mod tests {
             injuries: &[],
             environment: &[],
         };
-        let missing = engine
-            .activate_paladin_detect_evil_with_context(&paladin, req)
-            .expect_err("missing threats");
+        let Err(missing) = engine.activate_paladin_detect_evil_with_context(&paladin, req) else {
+            panic!("missing threats");
+        };
         assert_eq!(missing.decision_status(), DecisionStatus::MissingEvidence);
-        let started = engine
-            .activate_paladin_detect_evil_with_context(
-                &paladin,
-                PaladinDetectEvilRequest {
-                    threats_resolved: true,
-                    ..req
-                },
-            )
-            .expect("round 1");
+        let Ok(started) = engine.activate_paladin_detect_evil_with_context(
+            &paladin,
+            PaladinDetectEvilRequest {
+                threats_resolved: true,
+                ..req
+            },
+        ) else {
+            panic!("round 1");
+        };
         let mut r2 = paladin.clone();
         r2.class_play = started.state;
         r2.class_play.scene.encounter.seconds = SECONDS_PER_ROUND;
-        let stunned = engine
-            .study_paladin_detect_evil_with_context(&r2, "nave", &[fiend], false, None, &[])
-            .expect("stun");
+        let Ok(stunned) =
+            engine.study_paladin_detect_evil_with_context(&r2, "nave", &[fiend], false, None, &[])
+        else {
+            panic!("stun");
+        };
         assert!(
             !stunned.success
                 && stunned
@@ -1855,9 +1863,11 @@ mod tests {
                     .paladin_evil_detection
                     .is_none()
         );
-        let no_sess = engine
-            .study_paladin_detect_evil_with_context(&paladin, "nave", &[], false, None, &[])
-            .expect_err("no session");
+        let Err(no_sess) =
+            engine.study_paladin_detect_evil_with_context(&paladin, "nave", &[], false, None, &[])
+        else {
+            panic!("no session");
+        };
         assert_eq!(no_sess.decision_status(), DecisionStatus::Failed);
     }
 
@@ -1866,34 +1876,34 @@ mod tests {
         let engine = test_engine();
         let mut warlock = observer("Warlock", 4, "CN");
         warlock.class_play.scene.encounter.seconds = 60;
-        warlock.class_play = engine
-            .record_lingering_magic_aura(
-                &warlock,
-                LingeringMagicAuraRecord {
-                    id: "ward",
-                    source: "Glyph",
-                    spell_level: Some(4),
-                    item_level: None,
-                    ended_at: 60,
-                    die: 3,
-                },
-            )
-            .expect("linger")
-            .state;
-        warlock.class_play = engine
-            .activate_detect_magic_with_initial_auras(
-                &warlock,
-                DetectMagicInitialAurasRequest {
-                    class: "Warlock",
-                    area: "vault",
-                    standard_available: true,
-                    suppressed: false,
-                    activation: &Default::default(),
-                    auras: &[],
-                },
-            )
-            .expect("activate")
-            .state;
+        let Ok(linger) = engine.record_lingering_magic_aura(
+            &warlock,
+            LingeringMagicAuraRecord {
+                id: "ward",
+                source: "Glyph",
+                spell_level: Some(4),
+                item_level: None,
+                ended_at: 60,
+                die: 3,
+            },
+        ) else {
+            panic!("linger");
+        };
+        warlock.class_play = linger.state;
+        let Ok(activated) = engine.activate_detect_magic_with_initial_auras(
+            &warlock,
+            DetectMagicInitialAurasRequest {
+                class: "Warlock",
+                area: "vault",
+                standard_available: true,
+                suppressed: false,
+                activation: &Default::default(),
+                auras: &[],
+            },
+        ) else {
+            panic!("activate");
+        };
+        warlock.class_play = activated.state;
         let study = DetectMagicStudyRequest {
             area: "vault",
             auras: &[],
@@ -1916,18 +1926,19 @@ mod tests {
                 remaining_seconds: None,
                 aura_radius_feet: None,
             });
+        let Err(grapple_err) = engine.study_spellthief_detect_magic_with_context(&grappled, study)
+        else {
+            panic!("missing grapple die");
+        };
         assert_eq!(
-            engine
-                .study_spellthief_detect_magic_with_context(&grappled, study)
-                .expect_err("missing grapple die")
-                .decision_status(),
+            grapple_err.decision_status(),
             DecisionStatus::MissingEvidence
         );
         warlock.class_play.scene.encounter.seconds = 66;
-        warlock.class_play = engine
-            .study_spellthief_detect_magic_with_context(&warlock, study)
-            .expect("r2")
-            .state;
+        let Ok(r2_play) = engine.study_spellthief_detect_magic_with_context(&warlock, study) else {
+            panic!("r2");
+        };
+        warlock.class_play = r2_play.state;
         warlock.class_play.scene.encounter.seconds = 72;
         let residual = DetectMagicAura {
             id: "ward".into(),
@@ -1944,15 +1955,15 @@ mod tests {
             in_line_of_sight: true,
             spellcraft_die: Some(12),
         };
-        let ruling = engine
-            .study_spellthief_detect_magic_with_context(
-                &warlock,
-                DetectMagicStudyRequest {
-                    auras: &[residual],
-                    ..study
-                },
-            )
-            .expect_err("needs ruling");
+        let Err(ruling) = engine.study_spellthief_detect_magic_with_context(
+            &warlock,
+            DetectMagicStudyRequest {
+                auras: &[residual],
+                ..study
+            },
+        ) else {
+            panic!("needs ruling");
+        };
         assert!(matches!(ruling, EngineError::NeedsRuling(_)));
         assert_eq!(ruling.decision_status(), DecisionStatus::NeedsRuling);
     }
@@ -1992,41 +2003,39 @@ mod tests {
             injuries: &[],
             environment: &[],
         };
+        let Err(unreg_err) = engine.start_detect_spirits_with_context(&shaman, start_req) else {
+            panic!("unregistered");
+        };
+        assert_eq!(unreg_err.decision_status(), DecisionStatus::MissingEvidence);
+        let Err(unconf_err) = engine.record_spirit_residual_aura(
+            &shaman,
+            SpiritResidualAuraRecord {
+                id: "ash",
+                original_power: 2,
+                ended_at: 0,
+                x: 10,
+                y: 0,
+                plane: EncounterPlane::Material,
+                die: 3,
+                destroyed_spirit_confirmed: false,
+                source: "Rumor",
+            },
+        ) else {
+            panic!("unconfirmed");
+        };
         assert_eq!(
-            engine
-                .start_detect_spirits_with_context(&shaman, start_req)
-                .expect_err("unregistered")
-                .decision_status(),
-            DecisionStatus::MissingEvidence
-        );
-        assert_eq!(
-            engine
-                .record_spirit_residual_aura(
-                    &shaman,
-                    SpiritResidualAuraRecord {
-                        id: "ash",
-                        original_power: 2,
-                        ended_at: 0,
-                        x: 10,
-                        y: 0,
-                        plane: EncounterPlane::Material,
-                        die: 3,
-                        destroyed_spirit_confirmed: false,
-                        source: "Rumor",
-                    },
-                )
-                .expect_err("unconfirmed")
-                .decision_status(),
+            unconf_err.decision_status(),
             DecisionStatus::MissingEvidence
         );
         let empty_start = DetectSpiritsStartRequest {
             observations: &[],
             ..start_req
         };
-        shaman.class_play = engine
-            .start_detect_spirits_with_context(&shaman, empty_start)
-            .expect("start")
-            .state;
+        let Ok(started_spirits) = engine.start_detect_spirits_with_context(&shaman, empty_start)
+        else {
+            panic!("start");
+        };
+        shaman.class_play = started_spirits.state;
         if let Some(session) = shaman.class_play.spirit.spirit_detection.as_mut() {
             session.injuries.push(DetectionConcentrationDamage {
                 damage: 30,
@@ -2035,34 +2044,38 @@ mod tests {
                 passed: None,
             });
         }
-        let inj = engine
-            .resolve_detect_spirits_injury(&shaman, 0, 1)
-            .expect("injury");
+        let Ok(inj) = engine.resolve_detect_spirits_injury(&shaman, 0, 1) else {
+            panic!("injury");
+        };
         assert!(!inj.success && inj.state.spirit.spirit_detection.is_none());
         shaman.class_play = inj.state;
-        shaman.class_play = engine
-            .start_detect_spirits_with_context(&shaman, empty_start)
-            .expect("restart")
-            .state;
+        let Ok(restarted_spirits) = engine.start_detect_spirits_with_context(&shaman, empty_start)
+        else {
+            panic!("restart");
+        };
+        shaman.class_play = restarted_spirits.state;
         shaman.class_play.scene.encounter.seconds = SECONDS_PER_ROUND;
-        let env = engine
-            .study_detect_spirits_with_context(
-                &shaman,
-                "shrine",
-                &[],
-                false,
-                None,
-                &[SpellLikeEnvironmentCheck {
-                    kind: DetectionEnvironment::ExtraordinaryMotion,
-                    source: "Quake".into(),
-                    die: 1,
-                    actual_during_activation: true,
-                    spell: None,
-                }],
-            )
-            .expect("env fail");
+        let Ok(env) = engine.study_detect_spirits_with_context(
+            &shaman,
+            "shrine",
+            &[],
+            false,
+            None,
+            &[SpellLikeEnvironmentCheck {
+                kind: DetectionEnvironment::ExtraordinaryMotion,
+                source: "Quake".into(),
+                die: 1,
+                actual_during_activation: true,
+                spell: None,
+            }],
+        ) else {
+            panic!("env fail");
+        };
         assert!(!env.success && env.state.spirit.spirit_detection.is_none());
-        assert!(engine.end_detect_spirits(&shaman).expect("end").success);
+        let Ok(ended_spirits) = engine.end_detect_spirits(&shaman) else {
+            panic!("end");
+        };
+        assert!(ended_spirits.success);
     }
 
     #[test]
@@ -2080,68 +2093,67 @@ mod tests {
                 base_attack_bonus: 7,
             },
         );
-        shaman.class_play = engine
-            .start_detect_spirits_with_context(
-                &shaman,
-                DetectSpiritsStartRequest {
-                    area: "grove",
-                    observations: &[],
-                    suppressed: false,
-                    defensive_die: None,
-                    threats_resolved: true,
-                    injuries: &[],
-                    environment: &[],
-                },
-            )
-            .expect("start")
-            .state;
-        shaman.class_play = engine
-            .guide_detect_spirits(&shaman, "Guide takes watch", false)
-            .expect("assign guide")
-            .state;
+        let Ok(started_grove) = engine.start_detect_spirits_with_context(
+            &shaman,
+            DetectSpiritsStartRequest {
+                area: "grove",
+                observations: &[],
+                suppressed: false,
+                defensive_die: None,
+                threats_resolved: true,
+                injuries: &[],
+                environment: &[],
+            },
+        ) else {
+            panic!("start");
+        };
+        shaman.class_play = started_grove.state;
+        let Ok(guided_grove) = engine.guide_detect_spirits(&shaman, "Guide takes watch", false)
+        else {
+            panic!("assign guide");
+        };
+        shaman.class_play = guided_grove.state;
         assert!(DetectionSlot::Spirits.is_guided(&shaman.class_play));
 
         shaman.class_play.scene.encounter.seconds = 12;
-        let guide_env_err = engine
-            .study_detect_spirits_with_context(
-                &shaman,
-                "grove",
-                &[],
-                false,
-                None,
-                &[SpellLikeEnvironmentCheck {
-                    kind: DetectionEnvironment::VigorousMotion,
-                    source: "Boat".into(),
-                    die: 15,
-                    actual_during_activation: true,
-                    spell: None,
-                }],
-            )
-            .expect_err("guide-owned session rejects self environmental checks");
+        let Err(guide_env_err) = engine.study_detect_spirits_with_context(
+            &shaman,
+            "grove",
+            &[],
+            false,
+            None,
+            &[SpellLikeEnvironmentCheck {
+                kind: DetectionEnvironment::VigorousMotion,
+                source: "Boat".into(),
+                die: 15,
+                actual_during_activation: true,
+                spell: None,
+            }],
+        ) else {
+            panic!("guide-owned session rejects self environmental checks");
+        };
         assert_eq!(guide_env_err.decision_status(), DecisionStatus::Failed);
 
-        let resumed = engine
-            .resume_detect_spirits_with_environment(&shaman, "Shaman resumes", None, &[])
-            .expect("resume");
+        let Ok(resumed) =
+            engine.resume_detect_spirits_with_environment(&shaman, "Shaman resumes", None, &[])
+        else {
+            panic!("resume");
+        };
         assert!(resumed.success);
         assert!(!DetectionSlot::Spirits.is_guided(&resumed.state));
 
         // Typed EngineResult errors preserve inner rule messages.
-        let detect_err = engine
-            .resolve_detect_evil_injury(&shaman, 0, 10)
-            .expect_err("no ongoing Detect Evil");
+        let Err(detect_err) = engine.resolve_detect_evil_injury(&shaman, 0, 10) else {
+            panic!("no ongoing Detect Evil");
+        };
         assert!(detect_err.message().contains("No ongoing Detect Evil"));
-        assert!(
-            engine
-                .end_paladin_detect_evil(&shaman)
-                .expect("end evil")
-                .success
-        );
-        assert!(
-            engine
-                .end_spellthief_detect_magic(&shaman)
-                .expect("end magic")
-                .success
-        );
+        let Ok(end_evil) = engine.end_paladin_detect_evil(&shaman) else {
+            panic!("end evil");
+        };
+        assert!(end_evil.success);
+        let Ok(end_magic) = engine.end_spellthief_detect_magic(&shaman) else {
+            panic!("end magic");
+        };
+        assert!(end_magic.success);
     }
 }

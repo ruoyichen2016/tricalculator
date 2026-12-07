@@ -3,8 +3,8 @@ use crate::bard::performance::{
     check_target_limit_checked, consume_daily_music_use, finish_checked,
     refresh_lingering_performances, require_actor, spend_music_start_checked,
     stop_hearing_in_group_checked, stop_performance_checked, validate_hearing_listener_checked,
-    BardPerformanceEngine, LegacyResultExt, ListenerFilter, OptionErrExt, PerformerRequirement,
-    RefreshContext, INSPIRE_GREATNESS_SPEC,
+    BardPerformanceEngine, ListenerFilter, OptionErrExt, PerformerRequirement, RefreshContext,
+    INSPIRE_GREATNESS_SPEC,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::class_play::{BodyImmunity, ClassPlay};
@@ -131,7 +131,7 @@ impl Engine {
                     .get("CON")
                     .ok_data("Constitution unavailable")?
             } else {
-                crate::necromancy::score(&state, target, "CON").into_engine()?
+                crate::necromancy::score(&state, target, "CON")?
             };
             let modifier = (constitution - 10).div_euclid(2);
             let hp = dice
@@ -145,8 +145,7 @@ impl Engine {
                 hp,
                 u64::MAX,
                 &mut facts,
-            )
-            .into_engine()?;
+            )?;
             listeners.insert(target.clone(), None);
         }
         consume_daily_music_use(&mut state, started.spent);

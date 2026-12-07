@@ -1,7 +1,7 @@
 //! Saved weapon and DR facts in plain static forms; all arithmetic stays in the engine.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption},
-    forms::{number, value},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::{class_play::BodyImmunity, combat::*};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -55,9 +55,9 @@ fn trait_options(selected: Option<WeaponTrait>) -> Vec<SelectOption> {
         .collect()
 }
 
-fn parse<T: serde::de::DeserializeOwned>(v: &str) -> Result<T, String> {
+fn parse<T: serde::de::DeserializeOwned>(v: &str) -> FormResult<T> {
     serde_json::from_value(serde_json::Value::String(v.into()))
-        .map_err(|_| format!("Invalid rule property {v}"))
+        .map_err(|_| FormError::invalid_field(format!("Invalid rule property {v}")))
 }
 
 pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &Engine) {
@@ -254,9 +254,9 @@ pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "combat_weapon" => e.save_weapon_setup(
+        "combat_weapon" => Ok(e.save_weapon_setup(
             d,
             WeaponSetup {
                 equipment: value(f, "equipment")?.into(),
@@ -268,13 +268,15 @@ pub(super) fn execute(
                     .iter()
                     .filter(|(k, _)| f.contains_key(*k))
                     .map(|(k, _)| parse(k))
-                    .collect::<Result<_, _>>()?,
+                    .collect::<FormResult<_>>()?,
             },
-        ),
+        )?),
         "combat_dr" => {
             let mut rules = vec![];
             for (k, v) in f.iter().filter(|(k, _)| k.starts_with("amount_")) {
-                let n = v.parse::<u32>().map_err(|_| "Invalid DR amount")?;
+                let n = v
+                    .parse::<u32>()
+                    .map_err(|_| FormError::invalid_field("Invalid DR amount"))?;
                 if n == 0 {
                     continue;
                 }
@@ -299,7 +301,7 @@ pub(super) fn execute(
                 .iter()
                 .filter(|(k, _)| f.contains_key(*k))
                 .map(|(k, _)| parse::<BodyImmunity>(k))
-                .collect::<Result<_, _>>()?;
+                .collect::<FormResult<_>>()?;
             result
                 .state
                 .combat
@@ -308,22 +310,22 @@ pub(super) fn execute(
                 .insert(value(f, "target")?.into(), immunities);
             Ok(result)
         }
-        "combat_power_attack" => e.declare_power_attack(
+        "combat_power_attack" => Ok(e.declare_power_attack(
             d,
             number(f, "penalty")?,
             value(f, "source")?,
             f.contains_key("before_attacks"),
-        ),
+        )?),
         "combat_stench_sr" => {
             let roll = f
                 .get("roll")
                 .filter(|v| !v.trim().is_empty())
                 .map(|v| {
                     v.parse::<u32>()
-                        .map_err(|_| "Invalid stench SR d20".to_string())
+                        .map_err(|_| FormError::invalid_field("Invalid stench SR d20"))
                 })
                 .transpose()?;
-            e.resolve_stench_spell_resistance(d, value(f, "exposure")?, roll)
+            Ok(e.resolve_stench_spell_resistance(d, value(f, "exposure")?, roll)?)
         }
         "combat_stench" => {
             let roll = f
@@ -331,11 +333,11 @@ pub(super) fn execute(
                 .filter(|v| !v.trim().is_empty())
                 .map(|v| {
                     v.parse::<u32>()
-                        .map_err(|_| "Invalid stench Fortitude d20".to_string())
+                        .map_err(|_| FormError::invalid_field("Invalid stench Fortitude d20"))
                 })
                 .transpose()?;
-            e.resolve_stench_exposure_optional(d, value(f, "exposure")?, roll)
+            Ok(e.resolve_stench_exposure_optional(d, value(f, "exposure")?, roll)?)
         }
-        _ => Err("Unknown combat action".into()),
+        _ => Err(FormError::invalid_field("Unknown combat action")),
     }
 }

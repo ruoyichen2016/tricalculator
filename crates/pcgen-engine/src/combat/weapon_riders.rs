@@ -53,7 +53,7 @@ impl Engine {
         augment: LurkSynaptic,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if !state
             .scene
             .actors
@@ -62,9 +62,11 @@ impl Engine {
         {
             return Ok(());
         }
-        let save = augment
-            .save
-            .ok_or("Prepare current target Will d20 for Synaptic Disconnect before this hit")?;
+        let save = augment.save.ok_or_else(|| {
+            EngineError::missing_evidence(
+                "Prepare current target Will d20 for Synaptic Disconnect before this hit",
+            )
+        })?;
         validate_lurk_save_evidence(
             &save.target,
             save.seconds,
@@ -96,7 +98,11 @@ impl Engine {
                 .tactics
                 .reactive_actions
                 .as_ref()
-                .map(|turn| turn.turn.checked_add(1).ok_or("Synaptic turn overflow"))
+                .map(|turn| {
+                    turn.turn
+                        .checked_add(1)
+                        .ok_or_else(|| EngineError::overflow("Synaptic turn overflow"))
+                })
                 .transpose()?;
             state.psionics.synaptic_blocks.push(SynapticBlock {
                 target: target.to_string(),
@@ -105,7 +111,7 @@ impl Engine {
                     .encounter
                     .seconds
                     .checked_add(6)
-                    .ok_or("Synaptic expiry overflow")?,
+                    .ok_or_else(|| EngineError::overflow("Synaptic expiry overflow"))?,
                 ends_on_turn,
                 source: augment.source,
             });
@@ -121,7 +127,7 @@ impl Engine {
         augment: LurkStunning,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if !state
             .scene
             .actors
@@ -136,9 +142,11 @@ impl Engine {
             );
             return Ok(());
         }
-        let save = augment
-            .save
-            .ok_or("Prepare current target Fortitude d20 for Stunning Attack before this hit")?;
+        let save = augment.save.ok_or_else(|| {
+            EngineError::missing_evidence(
+                "Prepare current target Fortitude d20 for Stunning Attack before this hit",
+            )
+        })?;
         validate_lurk_save_evidence(
             &save.target,
             save.seconds,
@@ -177,12 +185,18 @@ impl Engine {
                 .tactics
                 .reactive_actions
                 .as_ref()
-                .ok_or("Restore actual turns for Stunning Attack duration")?
+                .ok_or_else(|| {
+                    EngineError::missing_evidence(
+                        "Restore actual turns for Stunning Attack duration",
+                    )
+                })?
                 .turn;
             state.psionics.lurk_stuns.push(StunningFistStun {
                 target: target.to_string(),
                 applied_turn: turn,
-                ends_on_turn: turn.checked_add(rounds).ok_or("Stun duration overflow")?,
+                ends_on_turn: turn
+                    .checked_add(rounds)
+                    .ok_or_else(|| EngineError::overflow("Stun duration overflow"))?,
                 started: state.scene.encounter.seconds,
                 ended: None,
                 source: format!(
@@ -203,7 +217,7 @@ impl Engine {
         augment: LurkUnfocusing,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if !state
             .scene
             .actors
@@ -212,9 +226,11 @@ impl Engine {
         {
             return Ok(());
         }
-        let save = augment.save.ok_or(
-            "Record current target focus and Will d20 for Unfocusing Strike before resolving this hit",
-        )?;
+        let save = augment.save.ok_or_else(|| {
+            EngineError::missing_evidence(
+                "Record current target focus and Will d20 for Unfocusing Strike before resolving this hit",
+            )
+        })?;
         validate_lurk_save_evidence(
             &save.target,
             save.seconds,
@@ -231,11 +247,13 @@ impl Engine {
                 .psionics
                 .external_psionic_focus
                 .get(target)
-                .ok_or("Record actual target focus")?;
+                .ok_or_else(|| EngineError::missing_evidence("Record actual target focus"))?;
             if evidence.seconds != state.scene.encounter.seconds
                 || evidence.source.trim().is_empty()
             {
-                return Err("Refresh actual target focus evidence".into());
+                return Err(EngineError::missing_evidence(
+                    "Refresh actual target focus evidence",
+                ));
             }
             evidence.focused
         };
@@ -277,7 +295,7 @@ impl Engine {
         amount: i64,
         critical: bool,
         commit: &mut AttackCommitOutcome,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if let Some(augment) = commit.lurk.mental_assault.take() {
             if commit
                 .state
@@ -289,7 +307,9 @@ impl Engine {
                 let mental_damage = augment
                     .damage
                     .checked_mul(if critical { 2 } else { 1 })
-                    .ok_or("Mental Assault critical ability damage overflow")?;
+                    .ok_or_else(|| {
+                        EngineError::overflow("Mental Assault critical ability damage overflow")
+                    })?;
                 crate::ability_damage::apply(
                     d,
                     &mut commit.state,
@@ -364,7 +384,7 @@ impl Engine {
         hit: &WeaponHitResolution<'_>,
         amount: i64,
         commit: &mut AttackCommitOutcome,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let target = &ctx.strike.target;
         if let (Some(attack), Some((recipient, dice, packet_precision))) = (
             commit.queued.burning_link.as_ref(),
@@ -454,11 +474,9 @@ impl Engine {
                     seconds: commit.state.scene.encounter.seconds,
                     sneak_damage: hit.precision.sneak_attack,
                     physical_damage: amount,
-                    available_revision: commit
-                        .state
-                        .revision
-                        .checked_add(1)
-                        .ok_or("Cursed Blow event revision overflow")?,
+                    available_revision: commit.state.revision.checked_add(1).ok_or_else(|| {
+                        EngineError::overflow("Cursed Blow event revision overflow")
+                    })?,
                 });
             commit.facts.push("A native damaging Sneak Attack provides a Cursed Blow follow-up opportunity. No slot has been spent and no curse applied; complete its free-action rider before another committed transition.".into());
         }

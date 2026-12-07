@@ -1,7 +1,7 @@
 //! Dragon 344 p.103: actual ambush delivery and physical-check consequences.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -155,7 +155,7 @@ pub(super) fn execute(
                 precision: serde_json::from_value(serde_json::Value::String(
                     value(f, "precision")?.into(),
                 ))
-                .map_err(|_| "Invalid precision pool")?,
+                .map_err(|_| FormError::invalid_field("Invalid precision pool"))?,
                 fortitude_die: number(f, "die")?,
                 dc_class: value(f, "dc_class")?,
                 dc_class_source: value(f, "dc_class_source")?,
@@ -183,6 +183,8 @@ pub(super) fn execute(
                 actual_context: f.contains_key("actual_context"),
             },
         )?),
-        _ => Err("Unknown Weaken the Heart operation".into()),
+        _ => Err(FormError::invalid_field(
+            "Unknown Weaken the Heart operation",
+        )),
     }
 }

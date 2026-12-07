@@ -37,6 +37,7 @@ use super::wu_jen_casting::{
     OneRoundCompleteForm, OneRoundHailStartForm, WatchfulSpiritInitiativeForm,
     WuJenBookCapacityForm, WuJenCastingOp,
 };
+use crate::forms::{FormError, NoticeBadge};
 use pcgen_core::magic::{ArmorWeight, MantleElement, ShieldWeight};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -2043,11 +2044,17 @@ fn all_direct_domain_ops_parse_cleanly_and_match_bc09fc4_parity() {
 
 #[test]
 fn missing_empty_and_unknown_ops_return_clear_errors() {
-    assert_eq!(parse_op(&BTreeMap::new()), Err("Missing op".to_string()));
     assert_eq!(
-        parse_op(&form(&[("id", "hero"), ("revision", "1")])),
-        Err("Missing op".to_string())
+        parse_op(&BTreeMap::new()),
+        Err(FormError::invalid_field("Missing op"))
     );
+    let missing_err = parse_op(&form(&[("id", "hero"), ("revision", "1")])).unwrap_err();
+    assert_eq!(missing_err, FormError::invalid_field("Missing op"));
+    assert_eq!(
+        missing_err.decision_status(),
+        pcgen_core::build::DecisionStatus::Failed
+    );
+    assert_eq!(missing_err.notice_badge(), NoticeBadge::InvalidInput);
     for invalid in [
         "",
         "   ",
@@ -2060,7 +2067,7 @@ fn missing_empty_and_unknown_ops_return_clear_errors() {
     ] {
         assert_eq!(
             parse_op(&form_with_op(invalid)),
-            Err("Unknown operation".to_string()),
+            Err(FormError::invalid_field("Unknown operation")),
             "expected Unknown operation for `{invalid}`"
         );
     }

@@ -130,7 +130,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if !state
             .combat
             .combat_state
@@ -170,7 +170,7 @@ impl Engine {
         d: &CharacterDraft,
         id: &str,
         roll: Option<u32>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let mut input = d.clone();
         refresh_stench(&mut input.class_play);
         let exposure = input
@@ -181,14 +181,14 @@ impl Engine {
             .get(id)
             .filter(|e| e.saved.is_none())
             .cloned()
-            .ok_or("No current pending stench exposure")?;
+            .ok_or_else(|| EngineError::missing_evidence("No current pending stench exposure"))?;
         let aura = input
             .class_play
             .combat
             .combat_state
             .stench
             .get(&exposure.aura)
-            .ok_or("Stench expired")?;
+            .ok_or_else(|| EngineError::rule_failure("Stench expired"))?;
         let casting = aura.casting.clone();
         for e in input.class_play.combat.combat_state.exposures.values_mut() {
             if e.target == exposure.target && e.saved.is_none() {
@@ -200,25 +200,29 @@ impl Engine {
             .scene
             .cast_effects
             .get(&casting)
-            .ok_or("Original stench casting missing")?;
+            .ok_or_else(|| EngineError::missing_evidence("Original stench casting missing"))?;
         if cast.bypass_sr || cast.sr_results.contains_key(&exposure.target) {
-            return Err(
-                "Stench casting bypasses SR or already has this recipient's one SR result".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Stench casting bypasses SR or already has this recipient's one SR result",
+            ));
         }
         if crate::spell_resistance::lowered(&input, &exposure.target, false)? {
-            return Err("Current lowered SR does not permit a penetration check; resolve the exposure instead".into());
+            return Err(EngineError::rule_failure("Current lowered SR does not permit a penetration check; resolve the exposure instead"));
         }
         let defense = self.encounter_spell_defenses(&input, &exposure.target)?;
         let immunity = self
             .encounter_protections(&input, &exposure.target)?
             .spell_immunity;
         if defense.spell_resistance == 0 && !immunity {
-            return Err("No current stench recipient spell resistance".into());
+            return Err(EngineError::rule_failure(
+                "No current stench recipient spell resistance",
+            ));
         }
         let source = cast.caster_actor.as_deref().unwrap_or("self");
         if source == exposure.target {
-            return Err("The original caster is excluded from its stench".into());
+            return Err(EngineError::rule_failure(
+                "The original caster is excluded from its stench",
+            ));
         }
         let mut facts = Vec::new();
         let resisted = if immunity {
@@ -227,9 +231,9 @@ impl Engine {
             );
             true
         } else {
-            let die = roll
-                .filter(|die| (1..=20).contains(die))
-                .ok_or("Supply the original caster's SR-check d20")?;
+            let die = roll.filter(|die| (1..=20).contains(die)).ok_or_else(|| {
+                EngineError::invalid_input("Supply the original caster's SR-check d20")
+            })?;
             let power =
                 crate::spell_resistance::penetration_power(self, &input, cast, &exposure.target)?;
             let planar = crate::divine_mind::planar_spell_penetration(
@@ -254,14 +258,14 @@ impl Engine {
             .scene
             .cast_effects
             .get_mut(&casting)
-            .ok_or("Original casting disappeared")?
+            .ok_or_else(|| EngineError::missing_evidence("Original casting disappeared"))?
             .sr_results
             .insert(exposure.target.clone(), resisted);
         facts.push(format!(
             "Original casting {casting}: recipient {} resisted {resisted}; result retained for later encounters with this same casting, without rolling a Fortitude save.",
             exposure.target
         ));
-        crate::feature_resolution::finish(state, true, facts).map_err(Into::into)
+        crate::feature_resolution::finish(state, true, facts)
     }
 
     pub fn resolve_stench_exposure(
@@ -269,7 +273,7 @@ impl Engine {
         d: &CharacterDraft,
         id: &str,
         roll: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.resolve_stench_exposure_optional(d, id, Some(roll))
     }
 
@@ -279,7 +283,7 @@ impl Engine {
         target: &str,
         casting: &CastEffect,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         // Source traits belong to the original caster, never the paralyzed
         // creature emitting the odor or a later recipient of a stolen effect.
         let adj = self.spell_save_adjustments(
@@ -310,11 +314,13 @@ impl Engine {
                 .scene
                 .defenses
                 .get_mut(target)
-                .ok_or("Stench recipient saving throws unavailable")?;
+                .ok_or_else(|| {
+                    EngineError::missing_evidence("Stench recipient saving throws unavailable")
+                })?;
             defense.fortitude = defense
                 .fortitude
                 .checked_add(conditional)
-                .ok_or("Stench conditional Fortitude overflow")?;
+                .ok_or_else(|| EngineError::overflow("Stench conditional Fortitude overflow"))?;
             facts.push(format!("Stench source-dependent class save adjustments: Spellgrace {spellgrace:+}, Arcane Resistance {arcane_resistance:+}, Resist Nature's Lure {natures_lure:+}, Elemental Mastery {elemental_mastery:+}. Competence deltas use the same original context before applying the combined adjustment."));
             facts.push(format!("Stench original-source defenses: caster {source_actor}; spirit resistance delta {spirit_resistance:+}, Law/Chaos resistance delta {alignment_resistance:+}, familiar resistance delta {familiar_resistance:+}; highest resistance delta {resistance:+} (familiar part already in the recorded save), classified psychic aura adjustment {psychic_aura:+}."));
             if adj.class_spell != 0 || adj.morale() != 0 {
@@ -333,7 +339,7 @@ impl Engine {
         d: &CharacterDraft,
         id: &str,
         roll: Option<u32>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         // Movement, source termination and effect theft can invalidate a pending
         // exposure. Commit that cleanup without demanding an obsolete save.
         let mut current = d.clone();
@@ -357,7 +363,7 @@ impl Engine {
                 vec![format!(
                     "{id}: pending stench exposure ended before resolution; no save or sickened condition is applied."
                 )],
-            ).map_err(Into::into);
+            );
         }
         let d = &current;
         let e = d
@@ -366,9 +372,9 @@ impl Engine {
             .combat_state
             .exposures
             .get(id)
-            .ok_or("Unknown stench exposure")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown stench exposure"))?;
         if e.saved.is_some() && !e.class_poison_immune {
-            return Err("Exposure already resolved".into());
+            return Err(EngineError::rule_failure("Exposure already resolved"));
         }
         let aura = d
             .class_play
@@ -376,7 +382,7 @@ impl Engine {
             .combat_state
             .stench
             .get(&e.aura)
-            .ok_or("Stench expired")?;
+            .ok_or_else(|| EngineError::rule_failure("Stench expired"))?;
         if e.class_poison_immune {
             validate_class_immune_stench_recheck(d, aura, &e.target)?;
         }
@@ -402,7 +408,7 @@ impl Engine {
                 .combat_state
                 .exposures
                 .get_mut(id)
-                .ok_or("Unknown stench exposure")?;
+                .ok_or_else(|| EngineError::missing_evidence("Unknown stench exposure"))?;
             exposure.saved = Some(true);
             exposure.class_poison_immune = true;
             return crate::feature_resolution::finish(
@@ -412,10 +418,13 @@ impl Engine {
                     "{}: Ghoul Touch stench exposure closed by current class poison immunity; no saving throw rolled.",
                     e.target
                 )],
-            ).map_err(Into::into);
+            );
         }
-        let roll =
-            roll.ok_or("Stench Fortitude d20 required without current class poison immunity")?;
+        let roll = roll.ok_or_else(|| {
+            EngineError::missing_evidence(
+                "Stench Fortitude d20 required without current class poison immunity",
+            )
+        })?;
         // This secondary saving throw belongs to the original casting. Do not
         // lose Spellgrace merely because it resolves through the aura workflow.
         let casting = input
@@ -424,7 +433,11 @@ impl Engine {
             .cast_effects
             .get(&aura.casting)
             .cloned()
-            .ok_or("Stench saving throw requires its original casting origin")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence(
+                    "Stench saving throw requires its original casting origin",
+                )
+            })?;
         let lowered = crate::spell_resistance::lowered(&input, &e.target, false)?;
         let defense = self.encounter_spell_defenses(&input, &e.target)?;
         let sr_applies = !casting.bypass_sr;
@@ -436,7 +449,7 @@ impl Engine {
                     .encounter_protections(&input, &e.target)?
                     .spell_immunity)
         {
-            return Err("Resolve this recipient's original stench casting SR check before its Fortitude save".into());
+            return Err(EngineError::rule_failure("Resolve this recipient's original stench casting SR check before its Fortitude save"));
         }
         self.apply_stench_conditional_save_adjustments(
             &mut input, &e.target, &casting, &mut facts,
@@ -461,7 +474,7 @@ impl Engine {
             .combat_state
             .exposures
             .get_mut(id)
-            .ok_or("Unknown stench exposure")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown stench exposure"))?;
         exposure.saved = Some(saved);
         exposure.class_poison_immune = false;
         if !saved {
@@ -477,6 +490,6 @@ impl Engine {
                 },
             );
         }
-        crate::feature_resolution::finish(s, true, facts).map_err(Into::into)
+        crate::feature_resolution::finish(s, true, facts)
     }
 }

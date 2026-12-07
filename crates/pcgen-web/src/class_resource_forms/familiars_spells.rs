@@ -2,7 +2,7 @@
 //! save/growth synchronization) and general external spell effect forms
 //! (Confusion, Magic Missile, Shield, External Spell Effect).
 
-use super::super::forms::{number, value, FormResult};
+use super::super::forms::{number, value, FormError, FormResult};
 use super::serde_form::{checkbox, deserialize_form, from_str, parse_enum, scalar};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use serde::de::{self, IntoDeserializer};
@@ -204,7 +204,9 @@ fn execute_augment_familiar(
         Op::AugmentFamiliarStop => {
             Ok(engine.stop_augment_familiar_concentration(d, value(f, "casting")?)?)
         }
-        _ => Err("Unknown Augment Familiar operation".into()),
+        _ => Err(FormError::invalid_field(
+            "Unknown Augment Familiar operation",
+        )),
     }
 }
 
@@ -261,18 +263,17 @@ fn execute_familiar_management(
             let included = match (intelligence, armor) {
                 (None, None) => None,
                 (Some(intelligence), Some(armor)) => Some((
-                    intelligence
-                        .parse()
-                        .map_err(|_| "Invalid included Intelligence base")?,
-                    armor
-                        .parse()
-                        .map_err(|_| "Invalid included familiar armor adjustment")?,
+                    intelligence.parse().map_err(|_| {
+                        FormError::invalid_field("Invalid included Intelligence base")
+                    })?,
+                    armor.parse().map_err(|_| {
+                        FormError::invalid_field("Invalid included familiar armor adjustment")
+                    })?,
                 )),
                 _ => {
-                    return Err(
-                        "Supply both included growth components or leave both blank to reuse a current binding"
-                            .into(),
-                    );
+                    return Err(FormError::invalid_field(
+                        "Supply both included growth components or leave both blank to reuse a current binding",
+                    ));
                 }
             };
             Ok(engine.synchronize_familiar_growth(
@@ -308,10 +309,9 @@ fn execute_familiar_management(
                     scalar(f, "will_included_base")?,
                 ])
             } else {
-                return Err(
-                    "Supply all three included base saves or leave all three blank to use a current stored binding"
-                        .into(),
-                );
+                return Err(FormError::invalid_field(
+                    "Supply all three included base saves or leave all three blank to use a current stored binding",
+                ));
             };
             Ok(engine.synchronize_familiar_saves(
                 d,
@@ -336,7 +336,9 @@ fn execute_familiar_management(
             value(f, "familiar")?,
             value(f, "source")?,
         )?),
-        _ => Err("Unknown familiar management operation".into()),
+        _ => Err(FormError::invalid_field(
+            "Unknown familiar management operation",
+        )),
     }
 }
 
@@ -364,21 +366,27 @@ fn execute_confusion_and_spells(
                 .map(str::trim)
                 .filter(|line| !line.is_empty())
             {
-                let (target, path) = line
-                    .split_once('|')
-                    .ok_or("Each external missile path must be target ID | path")?;
+                let (target, path) = line.split_once('|').ok_or_else(|| {
+                    FormError::invalid_field("Each external missile path must be target ID | path")
+                })?;
                 if target.trim().is_empty() {
-                    return Err("External missile path needs a target ID".into());
+                    return Err(FormError::invalid_field(
+                        "External missile path needs a target ID",
+                    ));
                 }
                 let path = pcgen_core::class_play::TargetPath::deserialize(
                     path.trim().into_deserializer(),
                 )
-                .map_err(|_: de::value::Error| "Invalid external missile path")?;
+                .map_err(|_: de::value::Error| {
+                    FormError::invalid_field("Invalid external missile path")
+                })?;
                 if source_paths
                     .insert(target.trim().to_string(), path)
                     .is_some()
                 {
-                    return Err("Supply each external missile target path only once".into());
+                    return Err(FormError::invalid_field(
+                        "Supply each external missile target path only once",
+                    ));
                 }
             }
             Ok(engine.allocate_magic_missiles(
@@ -469,6 +477,6 @@ fn execute_confusion_and_spells(
                 delivery.as_ref(),
             )?)
         }
-        _ => Err("Unknown spell effect operation".into()),
+        _ => Err(FormError::invalid_field("Unknown spell effect operation")),
     }
 }

@@ -1,7 +1,7 @@
 //! Native favored-enemy selection and scene subtype forms.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{number, value},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::favored_enemy::*;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -91,8 +91,8 @@ pub(super) fn select(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<CharacterDraft, String> {
-    let category = |kind: &str, subtype: &str| -> Result<EnemyCategory, String> {
+) -> FormResult<CharacterDraft> {
+    let category = |kind: &str, subtype: &str| -> FormResult<EnemyCategory> {
         Ok(EnemyCategory {
             creature_type: value(f, kind)?.into(),
             subtype: f.get(subtype).filter(|s| !s.trim().is_empty()).cloned(),
@@ -115,17 +115,14 @@ pub(super) fn select(
         .class_play
         .revision
         .checked_add(1)
-        .ok_or("Revision overflow")?;
+        .ok_or_else(|| FormError::rule_data("Revision overflow"))?;
     Ok(updated)
 }
 
-pub(super) fn subtypes(
-    d: &CharacterDraft,
-    f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+pub(super) fn subtypes(d: &CharacterDraft, f: &BTreeMap<String, String>) -> FormResult<PlayResult> {
     let target = value(f, "target")?;
     if !d.class_play.scene.actors.contains_key(target) {
-        return Err("Unknown actor".into());
+        return Err(FormError::not_found("Unknown actor"));
     }
     let mut subtypes: Vec<String> = f
         .get("subtypes")
@@ -141,13 +138,16 @@ pub(super) fn subtypes(
                 .chars()
                 .all(|c| c.is_ascii_alphabetic() || c == '_' || c == ' ')
     }) {
-        return Err("Invalid creature subtype".into());
+        return Err(FormError::invalid_field("Invalid creature subtype"));
     }
     subtypes.sort();
     subtypes.dedup();
     let mut state = d.class_play.clone();
     state.scene.actor_subtypes.insert(target.into(), subtypes);
-    state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
+    state.revision = state
+        .revision
+        .checked_add(1)
+        .ok_or_else(|| FormError::rule_data("Revision overflow"))?;
     Ok(PlayResult {
         state,
         success: true,
@@ -159,7 +159,7 @@ pub(super) fn skill(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let (total, bonus) = e.favored_enemy_skill_check(
         d,
         value(f, "target")?,
@@ -167,7 +167,10 @@ pub(super) fn skill(
         number(f, "roll")?,
     )?;
     let mut state = d.class_play.clone();
-    state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
+    state.revision = state
+        .revision
+        .checked_add(1)
+        .ok_or_else(|| FormError::rule_data("Revision overflow"))?;
     Ok(PlayResult {
         state,
         success: true,

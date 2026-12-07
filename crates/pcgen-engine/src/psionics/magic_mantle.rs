@@ -1,9 +1,9 @@
 //! CPsi p.70: sourced Magic mantle UMD rank reconciliation for current drafts.
 use crate::divine_mind::aura_engine::{
-    reject_input, reject_missing, reject_rule, reject_unimpl, AuraContext, LegacyExt,
-    MantleAuraEngine, MantleGate,
+    reject_input, reject_missing, reject_rule, reject_unimpl, AuraContext, MantleAuraEngine,
+    MantleGate,
 };
-use crate::{CharacterDraft, Engine, EngineResult};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 
 impl Engine {
     pub fn reconcile_magic_mantle_umd(
@@ -78,7 +78,9 @@ impl Engine {
                         .is_some_and(|event| event.level > d.total_level()),
                 "Complete the ordered acquisition history through the actual current level before appending this adjustment",
             )?;
-            let before = d.build_at(d.total_level(), history.events.len()).engine()?;
+            let before = d
+                .build_at(d.total_level(), history.events.len())
+                .map_err(EngineError::from_legacy)?;
             reject_rule(
                 key != &definition.name
                     || before.skills.get(&definition.name).copied() != Some(original)
@@ -94,7 +96,9 @@ impl Engine {
                 level: record.character_level,
                 action: pcgen_core::build::Acquisition::MagicMantleSkillRanks { record },
             });
-            updated.refresh_build_projection().engine()?;
+            updated
+                .refresh_build_projection()
+                .map_err(EngineError::from_legacy)?;
         }
         MantleGate::bump_revision(&mut updated, "Magic skill reconciliation revision overflow")?;
         Ok(updated)

@@ -1,6 +1,6 @@
 //! Native object registration and one standard-action sunder attack.
 use super::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec};
-use super::forms::{number, value, FormResult};
+use super::forms::{number, value, FormError, FormResult};
 use pcgen_core::sunder::*;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -214,14 +214,14 @@ fn render_sunder_attack(ui: &mut FormCtx, d: &CharacterDraft) {
     }
 }
 
-fn defending_weapon(f: &BTreeMap<String, String>) -> Result<SunderDefendingWeapon, String> {
+fn defending_weapon(f: &BTreeMap<String, String>) -> FormResult<SunderDefendingWeapon> {
     Ok(SunderDefendingWeapon {
         equipment: value(f, "defending_equipment")?.into(),
         grip: serde_json::from_value(serde_json::Value::String(value(f, "grip")?.into()))
-            .map_err(|_| "Invalid defending weapon grip")?,
+            .map_err(|_| FormError::invalid_field("Invalid defending weapon grip"))?,
         attack_modifier: value(f, "defending_modifier")?
             .parse()
-            .map_err(|_| "Invalid defending attack modifier")?,
+            .map_err(|_| FormError::invalid_field("Invalid defending attack modifier"))?,
         source: value(f, "defending_source")?.into(),
     })
 }
@@ -235,7 +235,7 @@ pub(super) fn execute(
         "sunder_register" => {
             let kind: SunderObjectKind =
                 serde_json::from_value(serde_json::Value::String(value(f, "kind")?.into()))
-                    .map_err(|_| "Invalid object kind")?;
+                    .map_err(|_| FormError::invalid_field("Invalid object kind"))?;
             Ok(engine.register_sunder_object(
                 d,
                 value(f, "object")?,
@@ -250,7 +250,7 @@ pub(super) fn execute(
                     size: serde_json::from_value(serde_json::Value::String(
                         value(f, "size")?.into(),
                     ))
-                    .map_err(|_| "Invalid object size")?,
+                    .map_err(|_| FormError::invalid_field("Invalid object size"))?,
                     hardness: number(f, "hardness")?,
                     maximum_hp: number(f, "maximum_hp")?,
                     current_hp: number(f, "current_hp")?,
@@ -272,10 +272,14 @@ pub(super) fn execute(
             defending_weapon(f)?,
         )?),
         "sunder_attack" => {
-            let optional = |key: &str| -> Result<Option<u32>, String> {
+            let optional = |key: &str| -> FormResult<Option<u32>> {
                 f.get(key)
                     .filter(|value| !value.trim().is_empty())
-                    .map(|value| value.parse().map_err(|_| format!("Invalid {key}")))
+                    .map(|value| {
+                        value
+                            .parse()
+                            .map_err(|_| FormError::invalid_field(format!("Invalid {key}")))
+                    })
                     .transpose()
             };
             let ties = f
@@ -284,17 +288,19 @@ pub(super) fn execute(
                 .unwrap_or("")
                 .split_whitespace()
                 .map(|pair| {
-                    let (own, other) = pair
-                        .split_once('/')
-                        .ok_or("Supply tie-break dice as attacker/defender pairs")?;
+                    let (own, other) = pair.split_once('/').ok_or_else(|| {
+                        FormError::invalid_field("Supply tie-break dice as attacker/defender pairs")
+                    })?;
                     Ok([
-                        own.parse().map_err(|_| "Invalid attacker tie-break d20")?,
-                        other
-                            .parse()
-                            .map_err(|_| "Invalid defender tie-break d20")?,
+                        own.parse().map_err(|_| {
+                            FormError::invalid_field("Invalid attacker tie-break d20")
+                        })?,
+                        other.parse().map_err(|_| {
+                            FormError::invalid_field("Invalid defender tie-break d20")
+                        })?,
                     ])
                 })
-                .collect::<Result<Vec<[u32; 2]>, String>>()?;
+                .collect::<FormResult<Vec<[u32; 2]>>>()?;
             let damage = f
                 .get("damage_dice")
                 .map(String::as_str)
@@ -302,16 +308,18 @@ pub(super) fn execute(
                 .split_whitespace()
                 .map(|die| {
                     die.parse()
-                        .map_err(|_| "Invalid weapon damage die".to_string())
+                        .map_err(|_| FormError::invalid_field("Invalid weapon damage die"))
                 })
-                .collect::<Result<Vec<u32>, String>>()?;
+                .collect::<FormResult<Vec<u32>>>()?;
             let destruction_focus = f
                 .get("destruction_focus_timing")
                 .filter(|value| !value.trim().is_empty())
-                .map(|timing| -> Result<SunderDestructionFocus, String> {
+                .map(|timing| -> FormResult<SunderDestructionFocus> {
                     Ok(SunderDestructionFocus {
                         timing: serde_json::from_value(serde_json::Value::String(timing.clone()))
-                            .map_err(|_| "Invalid Destruction focus timing")?,
+                            .map_err(|_| {
+                            FormError::invalid_field("Invalid Destruction focus timing")
+                        })?,
                         declared_before_roll: f.contains_key("destruction_focus_declared"),
                         source: value(f, "destruction_focus_source")?.into(),
                     })
@@ -320,15 +328,17 @@ pub(super) fn execute(
             let hardness_order = f
                 .get("hardness_operations")
                 .filter(|value| !value.trim().is_empty())
-                .map(|operations| -> Result<SunderHardnessOrder, String> {
+                .map(|operations| -> FormResult<SunderHardnessOrder> {
                     Ok(SunderHardnessOrder {
                         operations: operations
                             .split_whitespace()
                             .map(|operation| {
                                 serde_json::from_value(serde_json::Value::String(operation.into()))
-                                    .map_err(|_| "Invalid hardness operation".to_string())
+                                    .map_err(|_| {
+                                        FormError::invalid_field("Invalid hardness operation")
+                                    })
                             })
-                            .collect::<Result<Vec<SunderHardnessOperation>, String>>()?,
+                            .collect::<FormResult<Vec<SunderHardnessOperation>>>()?,
                         source: value(f, "hardness_order_source")?.into(),
                     })
                 })
@@ -354,6 +364,6 @@ pub(super) fn execute(
                 },
             )?)
         }
-        _ => Err("Unknown sunder action".into()),
+        _ => Err(FormError::invalid_field("Unknown sunder action")),
     }
 }

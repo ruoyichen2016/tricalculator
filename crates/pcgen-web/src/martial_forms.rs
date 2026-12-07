@@ -63,7 +63,7 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
         },
     );
     match evaluate_martial_case(state, f) {
-        Err(e) => super::ui::notice(&mut out, &e, true),
+        Err(e) => super::ui::notice_form_error(&mut out, &e),
         Ok(r) => render_martial_report(&mut out, &r),
     }
     super::ui::finish(
@@ -76,7 +76,7 @@ fn render(state: &AppState, id: &str, f: &BTreeMap<String, String>) -> String {
 fn evaluate_martial_case(
     state: &AppState,
     f: &BTreeMap<String, String>,
-) -> Result<MartialCaseReport, String> {
+) -> forms::FormResult<MartialCaseReport> {
     let mut c = pcgen_engine_cases::cases::shadow_pounce_case()?.clone();
     if !f.is_empty() {
         c.plan.denied_dex = f.contains_key("denied_dex");
@@ -89,12 +89,14 @@ fn evaluate_martial_case(
     c.plan.target_visible_before = !f.contains_key("unseen");
     c.plan.nightstick = !f.contains_key("no_nightstick");
     c.plan.fire_resistance = f.get("resistance").map_or(Ok(0), |n| {
-        n.parse::<u32>()
-            .map_err(|_| "Fire resistance must be a nonnegative integer".to_string())
+        n.parse::<u32>().map_err(|_| {
+            forms::FormError::invalid_field("Fire resistance must be a nonnegative integer")
+        })
     })?;
     c.plan.teleport_distance_feet = f.get("distance").map_or(Ok(50), |n| {
-        n.parse::<u32>()
-            .map_err(|_| "Teleport distance must be a nonnegative integer".to_string())
+        n.parse::<u32>().map_err(|_| {
+            forms::FormError::invalid_field("Teleport distance must be a nonnegative integer")
+        })
     })?;
     let engine = cached_engine(
         state,

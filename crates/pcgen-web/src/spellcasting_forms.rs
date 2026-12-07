@@ -225,10 +225,12 @@ fn render_cleric_domain_prep(
                 });
         }
         Err(error) => {
+            let form_err = forms::FormError::from(error);
             let _ = write!(
                 out,
-                "<p>Domain preparation unavailable: {}</p>",
-                escape(&error)
+                "<p>Domain preparation unavailable: {} {}</p>",
+                ui::decision_badge_html(form_err.notice_badge()),
+                escape(&form_err.to_string())
             );
         }
         _ => {}
@@ -560,17 +562,12 @@ fn render_spell_access_section(
         });
 }
 
-fn render(
-    state: &AppState,
-    q: &Selection,
-    message: &str,
-    is_error: bool,
-    plan: Option<&pcgen_engine::execution::CastPlan>,
-) -> String {
+fn render(state: &AppState, q: &Selection, flash: Option<&super::flash::FlashEntry>) -> String {
+    let plan = flash.and_then(|fl| fl.cast_plan.as_ref());
     let preloaded = if q.id.is_empty() {
         None
     } else {
-        Some((|| -> Result<_, String> {
+        Some((|| -> forms::FormResult<_> {
             let (env, e) = character_context::load(state, &q.id)?;
             let track = if q.track.is_empty() {
                 character_context::first_casting_track(&e, &env.character)
@@ -606,8 +603,8 @@ fn render(
         "Choose a casting track, then a spell. Preview uses saved remaining resources.",
         &anchors,
     );
-    if !message.is_empty() {
-        ui::notice(&mut out, message, is_error);
+    if let Some(fl) = flash {
+        ui::notice_flash(&mut out, fl);
     }
     let context_links: Vec<(String, &str)> = if q.id.is_empty() {
         vec![
@@ -639,7 +636,7 @@ fn render(
         &[("track", &q.track)],
         &link_refs,
     );
-    let result = (|| -> Result<(), String> {
+    let result = (|| -> forms::FormResult<()> {
         let Some(preloaded) = preloaded else {
             out.push_str(
                 "<section><p>Select a character above or on the <a href=\"/\">Character page</a> first.</p></section>",
@@ -674,7 +671,7 @@ fn render(
         Ok(())
     })();
     if let Err(e) = result {
-        ui::notice(&mut out, &e, true);
+        ui::notice_form_error(&mut out, &e);
     }
     ui::finish(
         &mut out,
@@ -690,11 +687,7 @@ pub(super) async fn page(
     let flash = state.flash.take(q.flash);
     let id = q.id.clone();
     ui::render_blocking(ui::Page::Spellcasting, id, "Spellcasting", move || {
-        let (msg, is_err, plan) = match &flash {
-            Some(fl) => (fl.message.as_str(), fl.is_error, fl.cast_plan.as_ref()),
-            None => ("", false, None),
-        };
-        render(&state, &q, msg, is_err, plan)
+        render(&state, &q, flash.as_ref())
     })
     .await
 }
@@ -718,7 +711,7 @@ pub(super) async fn action(
         let q_track = q.track.clone();
         let q_spell = q.spell.clone();
         tokio::task::spawn_blocking(
-            move || -> Result<(String, Option<pcgen_engine::execution::CastPlan>), String> {
+            move || -> forms::FormResult<(String, Option<pcgen_engine::execution::CastPlan>)> {
                 let (mut env, e) = character_context::load_with_preloaded(
                     &state_for_save,
                     &q_id,
@@ -727,13 +720,17 @@ pub(super) async fn action(
                 let revision = f
                     .get("revision")
                     .and_then(|s| s.parse::<u64>().ok())
-                    .ok_or("Missing revision")?;
+                    .ok_or_else(|| forms::FormError::invalid_field("Missing revision"))?;
                 if revision != env.character.class_play.revision {
-                    return Err("Character changed; reload this form".into());
+                    return Err(forms::FormError::conflict(
+                        "Character changed; reload this form",
+                    ));
                 }
                 if f.get("op").is_some_and(|op| op == "prepare_domain") {
                     if !q_track.eq_ignore_ascii_case("Cleric") {
-                        return Err("Domain preparation uses the Cleric track".into());
+                        return Err(forms::FormError::invalid_field(
+                            "Domain preparation uses the Cleric track",
+                        ));
                     }
                     env.character = e.prepare_cleric_domain_spell(
                         &env.character,
@@ -754,7 +751,7 @@ pub(super) async fn action(
                     let copies = f
                         .get("copies")
                         .and_then(|s| s.parse().ok())
-                        .ok_or("Invalid preparation count")?;
+                        .ok_or_else(|| forms::FormError::invalid_field("Invalid preparation count"))?;
                     env.character =
                         e.prepare_spell(&env.character, &q_track, &q_spell, copies)?;
                     crate::save_with_history(&state_for_save.repository, &env)?;
@@ -773,7 +770,7 @@ pub(super) async fn action(
                     if let Some(rule) = key.strip_prefix("meta:") {
                         r.metamagic.push(
                             serde_json::from_value(serde_json::Value::String(rule.into()))
-                                .map_err(|_| "Unknown metamagic")?,
+                                .map_err(|_| forms::FormError::invalid_field("Unknown metamagic"))?,
                         );
                     }
                 }
@@ -807,22 +804,13 @@ pub(super) async fn action(
         .await
     };
     let entry = match joined {
-        Ok(Ok((message, cast_plan))) => super::flash::FlashEntry {
-            message,
-            is_error: false,
-            cast_plan,
-            ..Default::default()
-        },
-        Ok(Err(e)) => super::flash::FlashEntry {
-            message: format!("Cannot execute: {e}"),
-            is_error: true,
-            ..Default::default()
-        },
-        Err(e) => super::flash::FlashEntry {
-            message: format!("Cannot execute: blocking task failed: {e}"),
-            is_error: true,
-            ..Default::default()
-        },
+        Ok(Ok((message, cast_plan))) => {
+            let mut fl = super::flash::FlashEntry::ok(message);
+            fl.cast_plan = cast_plan;
+            fl
+        }
+        Ok(Err(e)) => super::flash::FlashEntry::from_form_error("Cannot execute", &e),
+        Err(e) => super::flash::FlashEntry::blocking_failed("Cannot execute", &e),
     };
     let tok_s = state.flash.put(entry).to_string();
     super::flash::see_other(super::flash::redirect_url(

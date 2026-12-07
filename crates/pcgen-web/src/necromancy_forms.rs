@@ -4,7 +4,7 @@ use super::{
         DetailsSpec, FieldBuilder, FieldDef as F, FieldGroup, FieldSpec, FormCtx, FormSpec,
         SelectOption, ABILITIES,
     },
-    forms::{number, value},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::necromancy::*;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -42,11 +42,14 @@ pub(super) fn touch_inputs(out: &mut String, d: &CharacterDraft) {
     }
 }
 
-pub(super) fn parse_rolls(f: &BTreeMap<String, String>) -> Result<AfflictionRolls, String> {
-    fn optional(f: &BTreeMap<String, String>, k: &str) -> Result<Option<u32>, String> {
+pub(super) fn parse_rolls(f: &BTreeMap<String, String>) -> FormResult<AfflictionRolls> {
+    fn optional(f: &BTreeMap<String, String>, k: &str) -> FormResult<Option<u32>> {
         f.get(k)
             .filter(|v| !v.trim().is_empty())
-            .map(|v| v.parse().map_err(|_| format!("Invalid {k}")))
+            .map(|v| {
+                v.parse()
+                    .map_err(|_| FormError::invalid_field(format!("Invalid {k}")))
+            })
             .transpose()
     }
     let mut r = AfflictionRolls {
@@ -427,9 +430,9 @@ pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "necro_order" => e.order_undead(d, value(f, "target")?, value(f, "order")?),
+        "necro_order" => Ok(e.order_undead(d, value(f, "target")?, value(f, "order")?)?),
         "necro_spell" => {
             let mut r = UndeadSpellRequest {
                 cast: pcgen_core::magic::CastRequest {
@@ -444,7 +447,10 @@ pub(super) fn execute(
                 onyx_gp: f
                     .get("onyx_gp")
                     .filter(|v| !v.is_empty())
-                    .map(|v| v.parse().map_err(|_| "Invalid onyx value"))
+                    .map(|v| {
+                        v.parse()
+                            .map_err(|_| FormError::invalid_field("Invalid onyx value"))
+                    })
                     .transpose()?
                     .unwrap_or(0),
                 ..Default::default()
@@ -464,7 +470,9 @@ pub(super) fn execute(
                     if let Some(v) = f.get(&format!("{prefix}_{i}")).filter(|v| !v.is_empty()) {
                         map.insert(
                             target.clone(),
-                            v.parse().map_err(|_| format!("Invalid {prefix} roll"))?,
+                            v.parse().map_err(|_| {
+                                FormError::invalid_field(format!("Invalid {prefix} roll"))
+                            })?,
                         );
                     }
                 }
@@ -473,17 +481,19 @@ pub(super) fn execute(
                 .keys()
                 .filter_map(|k| k.strip_prefix("release_").map(str::to_string))
                 .collect();
-            e.resolve_undead_spell(d, &r)
+            Ok(e.resolve_undead_spell(d, &r)?)
         }
         "necro_rebuild" => {
-            let signed = |k: &str| -> Result<i32, String> {
-                value(f, k)?.parse().map_err(|_| format!("Invalid {k}"))
+            let signed = |k: &str| -> FormResult<i32> {
+                value(f, k)?
+                    .parse()
+                    .map_err(|_| FormError::invalid_field(format!("Invalid {k}")))
             };
             let mut scores = BTreeMap::new();
             for k in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
                 scores.insert(k.into(), signed(k)?);
             }
-            e.rebuild_drained_actor(
+            Ok(e.rebuild_drained_actor(
                 d,
                 value(f, "target")?,
                 scores,
@@ -501,7 +511,7 @@ pub(super) fn execute(
                     will: signed("will")?,
                     spell_resistance: number(f, "sr")?,
                 },
-            )
+            )?)
         }
         "necro_facts" => {
             let mut a = AfflictedActor {
@@ -515,67 +525,70 @@ pub(super) fn execute(
                     k.into(),
                     f.get(k)
                         .filter(|v| !v.is_empty())
-                        .map(|v| v.parse().map_err(|_| "Invalid ability score"))
+                        .map(|v| {
+                            v.parse()
+                                .map_err(|_| FormError::invalid_field("Invalid ability score"))
+                        })
                         .transpose()?
                         .unwrap_or(0),
                 );
             }
-            e.save_affliction_actor(d, value(f, "target")?, a)
+            Ok(e.save_affliction_actor(d, value(f, "target")?, a)?)
         }
-        "necro_arm_disease" => e.arm_necromantic_touch(d, Some(value(f, "disease")?), 1),
-        "necro_arm_drain" => e.arm_necromantic_touch(d, None, number(f, "count")?),
+        "necro_arm_disease" => Ok(e.arm_necromantic_touch(d, Some(value(f, "disease")?), 1)?),
+        "necro_arm_drain" => Ok(e.arm_necromantic_touch(d, None, number(f, "count")?)?),
         "necro_disease_day" => {
-            e.resolve_disease_day(d, number(f, "index")? as usize, &parse_rolls(f)?)
+            Ok(e.resolve_disease_day(d, number(f, "index")? as usize, &parse_rolls(f)?)?)
         }
-        "necro_cure" => e.cure_disease(d, number(f, "index")? as usize),
+        "necro_cure" => Ok(e.cure_disease(d, number(f, "index")? as usize)?),
         "necro_recover" => {
-            e.recover_ability_damage(d, value(f, "target")?, f.contains_key("bed_rest"))
+            Ok(e.recover_ability_damage(d, value(f, "target")?, f.contains_key("bed_rest"))?)
         }
-        "necro_bolster" => e.bolster_undead(
+        "necro_bolster" => Ok(e.bolster_undead(
             d,
             number(f, "roll")?,
             &f.keys()
                 .filter_map(|key| key.strip_prefix("bolster_").map(str::to_owned))
                 .collect::<Vec<_>>(),
             f.contains_key("recipients_adjudicated"),
-        ),
-        "necro_focus" => e.record_turning_focus(
+        )?),
+        "necro_focus" => Ok(e.record_turning_focus(
             d,
             value(f, "symbol")?,
             f.contains_key("presented"),
             value(f, "source")?,
             f.contains_key("actual_focus"),
-        ),
-        "necro_external_turning" => e.record_external_undead_turning(
+        )?),
+        "necro_external_turning" => Ok(e.record_external_undead_turning(
             d,
             value(f, "origin")?,
             value(f, "target")?,
             value(f, "original_check")?
                 .parse()
-                .map_err(|_| "Invalid original turning check")?,
+                .map_err(|_| FormError::invalid_field("Invalid original turning check"))?,
             number(f, "remaining")?,
             value(f, "source")?,
-        ),
-        "necro_dispel_turning" => e.dispel_undead_turning(
+        )?),
+        "necro_dispel_turning" => Ok(e.dispel_undead_turning(
             d,
             number(f, "roll")?,
             [number(f, "die1")?, number(f, "die2")?],
-        ),
-        "necro_turn" => e.turn_undead(
+        )?),
+        "necro_turn" => Ok(e.turn_undead(
             d,
             number(f, "roll")?,
             [number(f, "die1")?, number(f, "die2")?],
-        ),
-        "necro_rebuke" => e.rebuke_undead(
+        )?),
+        "necro_rebuke" => Ok(e.rebuke_undead(
             d,
             number(f, "roll")?,
             [number(f, "die1")?, number(f, "die2")?],
             &f.keys()
                 .filter_map(|k| k.strip_prefix("undead_").map(str::to_string))
                 .collect::<Vec<_>>(),
-        ),
-        "necro_release" => e.release_rebuked_undead(d, value(f, "target")?),
-        _ => Err("Unknown necromancy action".into()),
+        )?),
+        "necro_release" => Ok(e.release_rebuked_undead(d, value(f, "target")?)?),
+        _ => Err(FormError::invalid_field("Unknown necromancy action")),
     }
 }
 
@@ -583,25 +596,28 @@ pub(super) fn character_change(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<(CharacterDraft, Vec<String>), String> {
+) -> FormResult<(CharacterDraft, Vec<String>)> {
     if value(f, "op")? == "necro_lich" {
         let rolls = (0..d.advancement.iter().map(|f| f.lanes.len()).sum::<usize>())
             .map(|i| number(f, &format!("hp_{i}")))
-            .collect::<Result<Vec<_>, _>>()?;
-        return e.transform_dread_lich(d, &rolls);
+            .collect::<FormResult<Vec<_>>>()?;
+        return Ok(e.transform_dread_lich(d, &rolls)?);
     }
     let mut ranks = BTreeMap::new();
     for (k, name) in f.iter().filter(|(k, _)| k.starts_with("skill_")) {
         let n = value(f, &format!("ranks_{}", &k[6..]))?
             .parse()
-            .map_err(|_| "Invalid removed ranks")?;
+            .map_err(|_| FormError::invalid_field("Invalid removed ranks"))?;
         ranks.insert(name.clone(), n);
     }
     let nonempty = |k: &str| f.get(k).filter(|v| !v.is_empty()).map(String::as_str);
     let hp = nonempty("lost_hp")
-        .map(|v| v.parse().map_err(|_| "Invalid lost HP"))
+        .map(|v| {
+            v.parse()
+                .map_err(|_| FormError::invalid_field("Invalid lost HP"))
+        })
         .transpose()?;
-    e.resolve_negative_level(
+    Ok(e.resolve_negative_level(
         d,
         pcgen_engine::necromancy::NegativeLevelResolution {
             index: number(f, "index")? as usize,
@@ -611,5 +627,5 @@ pub(super) fn character_change(
             lost_feat: nonempty("lost_feat"),
             external_hp_loss: hp,
         },
-    )
+    )?)
 }

@@ -1,7 +1,7 @@
 //! Terrain, tactical encounter forms, hiding, undergrowth, and Woodland Stride execution.
 use super::ops::{hide_context, non_empty_field, parse_woodland_steps};
 use crate::form_spec::{FieldBuilder, FieldDef as F, FieldSpec, FormCtx, FormSpec, StatusList};
-use crate::forms::{number, value};
+use crate::forms::{number, value, FormError, FormResult};
 use pcgen_core::class_play::ClassPlay;
 use pcgen_core::tracking::{UndergrowthPassage, WoodlandTrailChoice};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -149,9 +149,9 @@ pub(super) fn execute_hide_opposed(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let ctx = hide_context(f);
-    e.resolve_hide_opposed(
+    Ok(e.resolve_hide_opposed(
         d,
         pcgen_engine::tracking::HideOpposedRequest {
             observer: value(f, "observer")?,
@@ -160,13 +160,12 @@ pub(super) fn execute_hide_opposed(
             spot_die: number(f, "spot_die")?,
             spot_bonus: value(f, "spot_bonus")?
                 .parse()
-                .map_err(|_| "Invalid observer Spot modifier")?,
+                .map_err(|_| FormError::invalid_field("Invalid observer Spot modifier"))?,
             movement_penalty: value(f, "movement_penalty")?
                 .parse()
-                .map_err(|_| "Invalid Hide movement penalty")?,
+                .map_err(|_| FormError::invalid_field("Invalid Hide movement penalty"))?,
         },
-    )
-    .map_err(Into::into)
+    )?)
 }
 
 pub(super) fn execute_hide_eligibility(
@@ -174,7 +173,7 @@ pub(super) fn execute_hide_eligibility(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
     state: ClassPlay,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let ctx = hide_context(f);
     let r = e.hide_eligibility(d, &ctx)?;
     let mut facts = vec![format!(
@@ -195,7 +194,7 @@ pub(super) fn execute_woodland_stride_move(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let steps = parse_woodland_steps(f)?;
     let trail = WoodlandTrailChoice {
         conceal_trail: Some(f.contains_key("woodland_conceal_trail")),
@@ -210,7 +209,7 @@ pub(super) fn execute_woodland_stride_move(
         ordinary_damage: 0,
         ordinary_impairments: Vec::new(),
     };
-    e.traverse_woodland_stride_with_trail(
+    Ok(e.traverse_woodland_stride_with_trail(
         d,
         pcgen_engine::tracking::WoodlandStrideRequest {
             event: value(f, "woodland_event")?,
@@ -220,8 +219,7 @@ pub(super) fn execute_woodland_stride_move(
             source: value(f, "woodland_source")?,
             trail: Some(&trail),
         },
-    )
-    .map_err(Into::into)
+    )?)
 }
 
 pub(super) fn execute_undergrowth(
@@ -229,7 +227,7 @@ pub(super) fn execute_undergrowth(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
     state: ClassPlay,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let r = e.resolve_undergrowth(
         d,
         &UndergrowthPassage {

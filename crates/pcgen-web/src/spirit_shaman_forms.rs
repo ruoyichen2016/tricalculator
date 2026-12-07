@@ -1,7 +1,7 @@
 //! Native Spirit Shaman daily meditation and retrieved-variant controls.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FieldGroup, FieldSpec, FormCtx, FormSpec},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::{
     magic::SpellRule,
@@ -43,7 +43,7 @@ const AFFLICTION_ORIGINS: &[(&str, &str)] = &[
 
 pub(super) fn retrieval_choices(
     f: &BTreeMap<String, String>,
-) -> Result<Vec<SpiritRetrievalChoice>, String> {
+) -> FormResult<Vec<SpiritRetrievalChoice>> {
     let mut result = Vec::new();
     for index in 0..30 {
         let key = |suffix: &str| format!("retrieve_{index}_{suffix}");
@@ -60,7 +60,7 @@ pub(super) fn retrieval_choices(
             .filter(|v| !v.trim().is_empty())
             .map(|v| {
                 v.parse::<u32>()
-                    .map_err(|_| "Invalid retrieved Heighten level")
+                    .map_err(|_| FormError::invalid_field("Invalid retrieved Heighten level"))
             })
             .transpose()?;
         let mut metamagic = Vec::new();
@@ -379,23 +379,23 @@ fn execute_spirit_form(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
     op: &str,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match op {
-        "spirit_form_suppression" => engine.record_spirit_form_suppression(
+        "spirit_form_suppression" => Ok(engine.record_spirit_form_suppression(
             d,
             f.contains_key("suppressed"),
             value(f, "source")?,
             f.contains_key("actual_event"),
-        ),
-        "spirit_form_move" => engine.move_spirit_form(
+        )?),
+        "spirit_form_move" => Ok(engine.move_spirit_form(
             d,
             &pcgen_core::spirit_shaman::SpiritFormMove {
                 x: value(f, "x")?
                     .parse()
-                    .map_err(|_| "Invalid destination x")?,
+                    .map_err(|_| FormError::invalid_field("Invalid destination x"))?,
                 y: value(f, "y")?
                     .parse()
-                    .map_err(|_| "Invalid destination y")?,
+                    .map_err(|_| FormError::invalid_field("Invalid destination y"))?,
                 path_feet: number(f, "path_feet")?,
                 largest_crossed_object_space: number(f, "object_space")?,
                 destination_inside: f.contains_key("inside"),
@@ -404,26 +404,31 @@ fn execute_spirit_form(
                 opportunities_resolved: f.contains_key("opportunities"),
                 source: value(f, "source")?.into(),
             },
-        ),
-        "spirit_form_materialize" => engine.resolve_spirit_form_materialization(
+        )?),
+        "spirit_form_materialize" => Ok(engine.resolve_spirit_form_materialization(
             d,
             value(f, "x")?
                 .parse()
-                .map_err(|_| "Invalid materialization x")?,
+                .map_err(|_| FormError::invalid_field("Invalid materialization x"))?,
             value(f, "y")?
                 .parse()
-                .map_err(|_| "Invalid materialization y")?,
+                .map_err(|_| FormError::invalid_field("Invalid materialization y"))?,
             value(f, "source")?,
             f.contains_key("resolved"),
-        ),
-        "spirit_form_spell_check" => {
-            engine.record_spirit_form_spell_check(d, value(f, "casting")?, number(f, "die")?)
-        }
+        )?),
+        "spirit_form_spell_check" => Ok(engine.record_spirit_form_spell_check(
+            d,
+            value(f, "casting")?,
+            number(f, "die")?,
+        )?),
         "spirit_form_touch" => {
-            let optional = |key: &str| -> Result<Option<u32>, String> {
+            let optional = |key: &str| -> FormResult<Option<u32>> {
                 f.get(key)
                     .filter(|v| !v.trim().is_empty())
-                    .map(|v| v.parse().map_err(|_| format!("Invalid {key} die")))
+                    .map(|v| {
+                        v.parse()
+                            .map_err(|_| FormError::invalid_field(format!("Invalid {key} die")))
+                    })
                     .transpose()
             };
             let dice = value(f, "damage_dice")?
@@ -431,10 +436,10 @@ fn execute_spirit_form(
                 .filter(|v| !v.is_empty())
                 .map(|v| {
                     v.parse::<u32>()
-                        .map_err(|_| "Invalid spirit-touch damage d6".to_string())
+                        .map_err(|_| FormError::invalid_field("Invalid spirit-touch damage d6"))
                 })
-                .collect::<Result<Vec<_>, _>>()?;
-            engine.spirit_form_touch(
+                .collect::<FormResult<Vec<_>>>()?;
+            Ok(engine.spirit_form_touch(
                 d,
                 &pcgen_core::spirit_shaman::SpiritFormTouch {
                     target: value(f, "target")?.into(),
@@ -446,15 +451,17 @@ fn execute_spirit_form(
                     concealment_retry: optional("concealment_retry")?,
                     source: value(f, "source")?.into(),
                 },
-            )
+            )?)
         }
-        "spirit_form_activate" => {
-            engine.activate_spirit_form(d, value(f, "source")?, f.contains_key("suppressed"))
-        }
+        "spirit_form_activate" => Ok(engine.activate_spirit_form(
+            d,
+            value(f, "source")?,
+            f.contains_key("suppressed"),
+        )?),
         "spirit_form_end" => {
-            engine.end_spirit_form(d, value(f, "source")?, f.contains_key("actual_end"))
+            Ok(engine.end_spirit_form(d, value(f, "source")?, f.contains_key("actual_end"))?)
         }
-        _ => Err("Unknown Spirit Shaman operation".into()),
+        _ => Err(FormError::invalid_field("Unknown Spirit Shaman operation")),
     }
 }
 
@@ -462,7 +469,7 @@ fn execute_spirit_chastise(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     use pcgen_engine::spirit_shaman::SpiritEvidenceKind;
     let dice = value(f, "damage_dice")?
         .split(',')
@@ -470,9 +477,9 @@ fn execute_spirit_chastise(
         .map(|die| {
             die.trim()
                 .parse::<u32>()
-                .map_err(|_| "Invalid individual Chastise Spirits d6")
+                .map_err(|_| FormError::invalid_field("Invalid individual Chastise Spirits d6"))
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<FormResult<Vec<_>>>()?;
     let mut will = BTreeMap::new();
     let mut massive = BTreeMap::new();
     let mut additional = BTreeMap::new();
@@ -481,12 +488,13 @@ fn execute_spirit_chastise(
             continue;
         }
         let key = |suffix: &str| format!("spirit_{index}_{suffix}");
-        let optional = |suffix: &str| -> Result<Option<u32>, String> {
+        let optional = |suffix: &str| -> FormResult<Option<u32>> {
             f.get(&key(suffix))
                 .filter(|v| !v.trim().is_empty())
                 .map(|v| {
-                    v.parse()
-                        .map_err(|_| format!("Invalid {suffix} d20 for {target}"))
+                    v.parse().map_err(|_| {
+                        FormError::invalid_field(format!("Invalid {suffix} d20 for {target}"))
+                    })
                 })
                 .transpose()
         };
@@ -503,13 +511,17 @@ fn execute_spirit_chastise(
             "folk" => Some(SpiritEvidenceKind::SpiritFolk),
             "telthor" => Some(SpiritEvidenceKind::Telthor),
             "spell" => Some(SpiritEvidenceKind::SpellCreatedSpirit),
-            _ => return Err("Unknown additional spirit category".into()),
+            _ => {
+                return Err(FormError::invalid_field(
+                    "Unknown additional spirit category",
+                ))
+            }
         };
         if let Some(kind) = kind {
             additional.insert(target.clone(), (kind, value(f, &key("source"))?.into()));
         }
     }
-    engine.chastise_spirits_with_weakening(
+    Ok(engine.chastise_spirits_with_weakening(
         d,
         ChastiseSpiritsRequest {
             damage_dice: &dice,
@@ -519,7 +531,46 @@ fn execute_spirit_chastise(
             suppressed: f.contains_key("suppressed"),
             weaken_rounds: number(f, "weaken_rounds")?,
         },
-    )
+    )?)
+}
+
+fn execute_spirit_recall(
+    engine: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> FormResult<PlayResult> {
+    let die = f
+        .get("defensive_die")
+        .filter(|die| !die.trim().is_empty())
+        .map(|die| {
+            die.parse::<u32>()
+                .map_err(|_| FormError::invalid_field("Invalid defensive Concentration d20"))
+        })
+        .transpose()?;
+    let sr_die = f
+        .get("sr_die")
+        .filter(|die| !die.trim().is_empty())
+        .map(|die| {
+            die.parse::<u32>()
+                .map_err(|_| FormError::invalid_field("Invalid Recall Spirit caster-level d20"))
+        })
+        .transpose()?;
+    let injuries = super::forms::activation_injuries(f, "recall_")?;
+    Ok(engine.recall_spirit_with_activation(
+        d,
+        RecallSpiritRequest {
+            target: value(f, "target")?,
+            soul_free_willing: f.contains_key("soul_willing"),
+            body_and_cause_eligible: f.contains_key("eligible"),
+            suppressed: f.contains_key("suppressed"),
+            defensive_die: die,
+            threats_resolved: f.contains_key("threats_resolved"),
+            sr_waived: f.contains_key("sr_waived"),
+            source: value(f, "source")?,
+        },
+        sr_die,
+        &injuries,
+    )?)
 }
 
 pub(super) fn execute(
@@ -535,57 +586,24 @@ pub(super) fn execute(
         | "spirit_form_spell_check"
         | "spirit_form_touch"
         | "spirit_form_activate"
-        | "spirit_form_end" => Ok(execute_spirit_form(engine, d, f, op)?),
+        | "spirit_form_end" => execute_spirit_form(engine, d, f, op),
         "spirit_affliction_origin" => Ok(engine.record_affliction_origin(
             d,
             f.contains_key("poison"),
             value(f, "index")?
                 .parse()
-                .map_err(|_| "Invalid affliction index")?,
+                .map_err(|_| FormError::invalid_field("Invalid affliction index"))?,
             serde_json::from_value(serde_json::Value::String(value(f, "origin")?.into()))
-                .map_err(|_| "Invalid affliction origin")?,
+                .map_err(|_| FormError::invalid_field("Invalid affliction origin"))?,
             value(f, "source")?,
         )?),
-        "spirit_recall" => {
-            let die = f
-                .get("defensive_die")
-                .filter(|die| !die.trim().is_empty())
-                .map(|die| {
-                    die.parse::<u32>()
-                        .map_err(|_| "Invalid defensive Concentration d20")
-                })
-                .transpose()?;
-            let sr_die = f
-                .get("sr_die")
-                .filter(|die| !die.trim().is_empty())
-                .map(|die| {
-                    die.parse::<u32>()
-                        .map_err(|_| "Invalid Recall Spirit caster-level d20")
-                })
-                .transpose()?;
-            let injuries = super::forms::activation_injuries(f, "recall_")?;
-            Ok(engine.recall_spirit_with_activation(
-                d,
-                RecallSpiritRequest {
-                    target: value(f, "target")?,
-                    soul_free_willing: f.contains_key("soul_willing"),
-                    body_and_cause_eligible: f.contains_key("eligible"),
-                    suppressed: f.contains_key("suppressed"),
-                    defensive_die: die,
-                    threats_resolved: f.contains_key("threats_resolved"),
-                    sr_waived: f.contains_key("sr_waived"),
-                    source: value(f, "source")?,
-                },
-                sr_die,
-                &injuries,
-            )?)
-        }
+        "spirit_recall" => execute_spirit_recall(engine, d, f),
         "spirit_external_death" => Ok(engine.record_external_death(
             d,
             value(f, "target")?,
             value(f, "death_seconds")?
                 .parse()
-                .map_err(|_| "Invalid death encounter second")?,
+                .map_err(|_| FormError::invalid_field("Invalid death encounter second"))?,
             value(f, "source")?,
             f.contains_key("actual_death"),
         )?),
@@ -602,7 +620,7 @@ pub(super) fn execute(
                 .filter(|v| !v.trim().is_empty())
                 .map(|v| {
                     v.parse::<u64>()
-                        .map_err(|_| "Invalid actual possession onset")
+                        .map_err(|_| FormError::invalid_field("Invalid actual possession onset"))
                 })
                 .transpose()?
                 .unwrap_or(d.class_play.scene.encounter.seconds);
@@ -640,10 +658,10 @@ pub(super) fn execute(
                 die: number(f, "die")?,
                 attack_bonus: value(f, "attack_bonus")?
                     .parse()
-                    .map_err(|_| "Invalid current attack bonus")?,
+                    .map_err(|_| FormError::invalid_field("Invalid current attack bonus"))?,
                 normal_ac: value(f, "normal_ac")?
                     .parse()
-                    .map_err(|_| "Invalid current normal AC")?,
+                    .map_err(|_| FormError::invalid_field("Invalid current normal AC"))?,
                 ordinary_contact_confirmed: f.contains_key("ordinary_contact"),
                 suppressed: f.contains_key("suppressed"),
                 source: value(f, "source")?,
@@ -655,7 +673,7 @@ pub(super) fn execute(
             number(f, "die")?,
             f.contains_key("suppressed"),
         )?),
-        "spirit_chastise" => Ok(execute_spirit_chastise(engine, d, f)?),
+        "spirit_chastise" => execute_spirit_chastise(engine, d, f),
         "spirit_meditation_begin" => Ok(engine.begin_spirit_meditation(
             d,
             number(f, "scheduled_second")?,
@@ -678,15 +696,20 @@ pub(super) fn execute(
             {
                 let fields = line.split(',').map(str::trim).collect::<Vec<_>>();
                 if fields.len() != 3 {
-                    return Err(
-                        "Each prior cast needs encounter second, paid slot level, slots spent"
-                            .into(),
-                    );
+                    return Err(FormError::invalid_field(
+                        "Each prior cast needs encounter second, paid slot level, slots spent",
+                    ));
                 }
                 prior.push(SpiritSlotExpenditure {
-                    seconds: fields[0].parse().map_err(|_| "Invalid prior cast time")?,
-                    level: fields[1].parse().map_err(|_| "Invalid prior slot level")?,
-                    count: fields[2].parse().map_err(|_| "Invalid prior slot count")?,
+                    seconds: fields[0]
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid prior cast time"))?,
+                    level: fields[1]
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid prior slot level"))?,
+                    count: fields[2]
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid prior slot count"))?,
                 });
             }
             Ok(engine.recover_spirit_spells(
@@ -696,7 +719,7 @@ pub(super) fn execute(
                 value(f, "source")?,
             )?)
         }
-        _ => Err("Unknown Spirit Shaman operation".into()),
+        _ => Err(FormError::invalid_field("Unknown Spirit Shaman operation")),
     }
 }
 

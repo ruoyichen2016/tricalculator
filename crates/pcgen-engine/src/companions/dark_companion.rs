@@ -1,6 +1,6 @@
 //! PHB II p.47: independent noncreature Hexblade familiar replacement.
 use crate::{
-    animal_companion::subordinates::bond_lifecycle::{self as bond, LegacyResultExt, OptionErrExt},
+    animal_companion::subordinates::bond_lifecycle::{self as bond, OptionErrExt},
     class_play::PlayResult,
     CharacterDraft, Engine, EngineError, EngineResult,
 };
@@ -133,8 +133,8 @@ impl Engine {
         source: &str,
         materials_paid: bool,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).into_engine()?;
-        crate::combat::require_attention(d).into_engine()?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let trimmed = source.trim();
         bond::reject_rule(
             !materials_paid
@@ -183,8 +183,8 @@ impl Engine {
         source: &str,
         uninterrupted: bool,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).into_engine()?;
-        crate::combat::require_attention(d).into_engine()?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let trimmed = source.trim();
         bond::reject_rule(
             !uninterrupted
@@ -496,8 +496,8 @@ impl Engine {
                 || path_feet > 10_000,
             "Supply an actual bounded route, maintained line of effect, movement mode and source",
         )?;
-        crate::monk_actions::require_action_available(d).into_engine()?;
-        crate::combat::require_attention(d).into_engine()?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         bond::require_active_hexblade(
             d,
             4,

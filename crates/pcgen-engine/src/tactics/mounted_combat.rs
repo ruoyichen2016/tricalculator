@@ -2,14 +2,14 @@
 //! their damage still uses native dice validation, DR and encounter HP transitions.
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{combat::WeaponTrait, tactics::*};
-pub(crate) fn require_resolved_weapon_miss_chance(hit: &IncomingWeaponHit) -> Result<(), String> {
+pub(crate) fn require_resolved_weapon_miss_chance(hit: &IncomingWeaponHit) -> EngineResult<()> {
     if !hit.ki_dodge_checked
         && (hit.ninja_invisibility
             || hit.ninja_ki_miss_chance > 0
             || hit.entropic_ward
             || hit.hexblade_unluck)
     {
-        return Err("Resolve the captured weapon miss chance before confirming contact or committing damage-dependent protection".into());
+        return Err(EngineError::rule_failure("Resolve the captured weapon miss chance before confirming contact or committing damage-dependent protection"));
     }
     Ok(())
 }
@@ -75,11 +75,9 @@ fn try_resolve_prevented_weapon_hit(
             "Incoming hit was cancelled before damage",
             &mut facts,
         );
-        return crate::feature_resolution::finish(state, false, facts)
-            .map(Some)
-            .map_err(EngineError::from_legacy);
+        return crate::feature_resolution::finish(state, false, facts).map(Some);
     }
-    require_resolved_weapon_miss_chance(hit).map_err(EngineError::from_legacy)?;
+    require_resolved_weapon_miss_chance(hit)?;
     if let Some(defense) = &hit.spirit_form_defense {
         if !defense.resolved {
             return Err(EngineError::rule_failure("Resolve this hit's captured Spirit Form nonmagical immunity / independent damage-ignore first"));
@@ -112,9 +110,7 @@ fn try_resolve_prevented_weapon_hit(
                 "Captured Spirit Form prevented the weapon damage",
                 &mut facts,
             );
-            return crate::feature_resolution::finish(state, false, facts)
-                .map(Some)
-                .map_err(EngineError::from_legacy);
+            return crate::feature_resolution::finish(state, false, facts).map(Some);
         }
     } else if hit.target == "self"
         && hit.registered_seconds.is_none()
@@ -241,20 +237,20 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         mount: Option<&str>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if let Some(target) = mount {
             let rider = d
                 .class_play
                 .scene
                 .actors
                 .get("self")
-                .ok_or("Register self")?;
+                .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
             let actor = d
                 .class_play
                 .scene
                 .actors
                 .get(target)
-                .ok_or("Unknown mount")?;
+                .ok_or_else(|| EngineError::invalid_input("Unknown mount"))?;
             if target == "self"
                 || rider.dead
                 || rider.unconscious
@@ -262,10 +258,9 @@ impl Engine {
                 || actor.unconscious
                 || !actor.willing()
             {
-                return Err(
-                    "A conscious rider and a separate, willing, conscious mount are required"
-                        .into(),
-                );
+                return Err(EngineError::rule_failure(
+                    "A conscious rider and a separate, willing, conscious mount are required",
+                ));
             }
             crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
             if rider.x < actor.x
@@ -273,19 +268,19 @@ impl Engine {
                 || i64::from(rider.x) >= i64::from(actor.x) + i64::from(actor.space)
                 || i64::from(rider.y) >= i64::from(actor.y) + i64::from(actor.space)
             {
-                return Err("Record the rider within the mount's occupied space before binding the relationship".into());
+                return Err(EngineError::rule_failure("Record the rider within the mount's occupied space before binding the relationship"));
             }
         }
         let mut state = d.class_play.clone();
         state.combat.tactics.riding_mount = mount.map(str::to_string);
-        crate::feature_resolution::finish(state,true,vec![format!("Riding relationship recorded: {}. Mounting/dismounting action costs are adjudicated separately.",mount.unwrap_or("none"))]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("Riding relationship recorded: {}. Mounting/dismounting action costs are adjudicated separately.",mount.unwrap_or("none"))])
     }
 
     pub fn record_incoming_weapon_hit(
         &self,
         d: &CharacterDraft,
         req: IncomingWeaponHitRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let IncomingWeaponHitRequest {
             id,
             attacker,
@@ -311,7 +306,7 @@ impl Engine {
             || !d.class_play.scene.actors.contains_key(target)
             || !(-1000..=1000).contains(&attack_total)
         {
-            return Err("Record a unique confirmed weapon-hit ID, separate registered actors and a bounded attack total".into());
+            return Err(EngineError::invalid_input("Record a unique confirmed weapon-hit ID, separate registered actors and a bounded attack total"));
         }
         crate::monk_actions::require_same_plane(&d.class_play, attacker, target)?;
         if !traits.iter().any(|kind| {
@@ -320,7 +315,9 @@ impl Engine {
                 WeaponTrait::Bludgeoning | WeaponTrait::Piercing | WeaponTrait::Slashing
             )
         }) {
-            return Err("Record at least one physical weapon damage type".into());
+            return Err(EngineError::invalid_input(
+                "Record at least one physical weapon damage type",
+            ));
         }
         let mut traits = traits;
         for aura_trait in crate::divine_mind::weapon_aura_traits(d, attacker) {
@@ -419,7 +416,7 @@ impl Engine {
                 resolved_damage: None,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Confirmed weapon hit {id} recorded before damage. Resolve eligible reactions before applying damage.")]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("Confirmed weapon hit {id} recorded before damage. Resolve eligible reactions before applying damage.")])
     }
 
     pub fn mounted_combat_reaction(
@@ -427,43 +424,46 @@ impl Engine {
         d: &CharacterDraft,
         hit_id: &str,
         ride_die: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let hit = d
             .class_play
             .combat
             .tactics
             .incoming_weapon_hits
             .get(hit_id)
-            .ok_or("Unknown incoming hit")?;
+            .ok_or_else(|| EngineError::invalid_input("Unknown incoming hit"))?;
         if hit.resolved_damage.is_some() || hit.cancelled || hit.mounted_combat_attempted {
-            return Err("This hit is resolved, cancelled or already checked".into());
+            return Err(EngineError::rule_failure(
+                "This hit is resolved, cancelled or already checked",
+            ));
         }
         require_resolved_weapon_miss_chance(hit)?;
         if d.class_play.combat.tactics.riding_mount.as_deref() != Some(hit.target.as_str()) {
-            return Err("This hit must target the mount currently being ridden".into());
+            return Err(EngineError::rule_failure(
+                "This hit must target the mount currently being ridden",
+            ));
         }
         let rider = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         let mount = d
             .class_play
             .scene
             .actors
             .get(&hit.target)
-            .ok_or("Mount unavailable")?;
+            .ok_or_else(|| EngineError::missing_evidence("Mount unavailable"))?;
         crate::monk_actions::require_same_plane(&d.class_play, "self", &hit.target)?;
         if rider.x < mount.x
             || rider.y < mount.y
             || i64::from(rider.x) >= i64::from(mount.x) + i64::from(mount.space)
             || i64::from(rider.y) >= i64::from(mount.y) + i64::from(mount.space)
         {
-            return Err(
-                "Rider and mount positions no longer establish the recorded riding relationship"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Rider and mount positions no longer establish the recorded riding relationship",
+            ));
         }
         if rider.dead
             || rider.unconscious
@@ -473,15 +473,16 @@ impl Engine {
                 .iter()
                 .any(|condition| crate::combat::condition(&d.class_play, "self", condition))
         {
-            return Err("The rider cannot make this mounted reaction".into());
+            return Err(EngineError::rule_failure(
+                "The rider cannot make this mounted reaction",
+            ));
         }
         if d.class_play.combat.mounted_combat_used_turn.is_some()
             && d.class_play.combat.tactics.reactive_actions.is_none()
         {
-            return Err(
-                "Restore actual turn tracking before another turn-bound Mounted Combat attempt"
-                    .into(),
-            );
+            return Err(EngineError::missing_evidence(
+                "Restore actual turn tracking before another turn-bound Mounted Combat attempt",
+            ));
         }
         let tracked_turn = d
             .class_play
@@ -500,31 +501,33 @@ impl Engine {
                 > d.class_play.scene.encounter.seconds
         };
         if used_this_round {
-            return Err("Mounted Combat has already been attempted this actual round; advancing seconds does not refresh it".into());
+            return Err(EngineError::rule_failure("Mounted Combat has already been attempted this actual round; advancing seconds does not refresh it"));
         }
         let definition = self
             .pack()
             .skills
             .values()
             .find(|skill| skill.name.eq_ignore_ascii_case("Ride"))
-            .ok_or("Ride skill unavailable")?;
+            .ok_or_else(|| EngineError::rule_data("Ride skill unavailable"))?;
         if !d.skills.iter().any(|(name, ranks)| {
             *ranks >= 1.0
                 && (name.eq_ignore_ascii_case(&definition.name)
                     || name.eq_ignore_ascii_case(&definition.id))
         }) {
-            return Err("Mounted Combat requires at least one Ride rank".into());
+            return Err(EngineError::rule_failure(
+                "Mounted Combat requires at least one Ride rank",
+            ));
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         if !snapshot
             .active_abilities
             .iter()
             .any(|key| key.eq_ignore_ascii_case("mounted_combat"))
         {
-            return Err("Mounted Combat is not active".into());
+            return Err(EngineError::rule_failure("Mounted Combat is not active"));
         }
         let total = self.skill_check_total(d, "Ride", Some(ride_die), true)?;
         let negated = total > i64::from(hit.attack_total);
@@ -534,17 +537,17 @@ impl Engine {
             .encounter
             .seconds
             .checked_add(6)
-            .ok_or("Time overflow")?;
+            .ok_or_else(|| EngineError::overflow("Time overflow"))?;
         state.combat.mounted_combat_used_turn = tracked_turn;
         let recorded = state
             .combat
             .tactics
             .incoming_weapon_hits
             .get_mut(hit_id)
-            .ok_or("Hit unavailable")?;
+            .ok_or_else(|| EngineError::missing_evidence("Hit unavailable"))?;
         recorded.mounted_combat_attempted = true;
         recorded.cancelled = negated;
-        crate::feature_resolution::finish(state,negated,vec![format!("Mounted Combat Ride {total} vs attack total {}; hit negated {negated}. Equality does not negate the hit; one round's attempt spent.",hit.attack_total)]).map_err(Into::into)
+        crate::feature_resolution::finish(state,negated,vec![format!("Mounted Combat Ride {total} vs attack total {}; hit negated {negated}. Equality does not negate the hit; one round's attempt spent.",hit.attack_total)])
     }
 
     fn apply_physical_dr_and_shield_ally(
@@ -555,16 +558,13 @@ impl Engine {
         facts: &mut Vec<String>,
     ) -> EngineResult<(i64, i64)> {
         let traits = hit.traits.iter().copied().collect();
-        let mut reductions = self
-            .encounter_physical_reductions(d, &hit.target)
-            .map_err(EngineError::from_legacy)?;
+        let mut reductions = self.encounter_physical_reductions(d, &hit.target)?;
         crate::mantle_elements_aura::apply(
             hit.elements_aura.as_ref(),
             &hit.target,
             &mut reductions,
             facts,
-        )
-        .map_err(EngineError::from_legacy)?;
+        )?;
         let Some(absorption) = &hit.shield_ally_absorption else {
             return Ok((
                 crate::combat::physical_after_dr(&reductions, &traits, raw, facts),
@@ -585,16 +585,13 @@ impl Engine {
         match absorption.mitigation {
             ShieldAllyMitigation::AfterAllyDr => Ok((ally, knight)),
             ShieldAllyMitigation::BeforeRecipientDr => {
-                let mut knight_reductions = self
-                    .encounter_physical_reductions(d, "self")
-                    .map_err(EngineError::from_legacy)?;
+                let mut knight_reductions = self.encounter_physical_reductions(d, "self")?;
                 crate::mantle_elements_aura::apply(
                     absorption.elements_aura.as_ref(),
                     "self",
                     &mut knight_reductions,
                     facts,
-                )
-                .map_err(EngineError::from_legacy)?;
+                )?;
                 Ok((
                     crate::combat::physical_after_dr(&reductions, &traits, ally, facts),
                     crate::combat::physical_after_dr(&knight_reductions, &traits, knight, facts),
@@ -627,9 +624,7 @@ impl Engine {
             if hit.shield_ally_absorption.is_some() {
                 return Err(EngineError::needs_ruling("Energy aura packets with Shield Ally require separate physical/energy splitting before recipient defenses"));
             }
-            let protections = self
-                .encounter_protections(d, &hit.target)
-                .map_err(EngineError::from_legacy)?;
+            let protections = self.encounter_protections(d, &hit.target)?;
             let extra = crate::encounter_health::energy_after_resistance(
                 &protections,
                 energy,
@@ -667,8 +662,7 @@ impl Engine {
                 },
                 state,
                 facts,
-            )
-            .map_err(EngineError::from_legacy)?
+            )?
             .0
         } else {
             amount
@@ -713,8 +707,7 @@ impl Engine {
                 )?;
             if !delayed {
                 if hit.target == "self" {
-                    crate::loyal_death::trigger(self, d, state, hit_id, amount, facts)
-                        .map_err(EngineError::from_legacy)?;
+                    crate::loyal_death::trigger(self, d, state, hit_id, amount, facts)?;
                 }
                 let knight_hp = if hit.target == "self" {
                     let hp = state
@@ -742,8 +735,7 @@ impl Engine {
                         fort: fortitude,
                     },
                     facts,
-                )
-                .map_err(EngineError::from_legacy)?;
+                )?;
                 if let Some((before, after)) = knight_hp {
                     crate::tactical_features::record_native_knight_defeat(
                         d,
@@ -756,8 +748,7 @@ impl Engine {
                             after,
                         },
                         facts,
-                    )
-                    .map_err(EngineError::from_legacy)?;
+                    )?;
                 }
             }
         }
@@ -767,8 +758,7 @@ impl Engine {
         if absorbed > 0 {
             let fortitude =
                 self.effective_save_bonus(d, "self", pcgen_core::magic::SaveKind::Fortitude)?;
-            crate::loyal_death::trigger_shield_ally(self, d, state, hit_id, absorbed, facts)
-                .map_err(EngineError::from_legacy)?;
+            crate::loyal_death::trigger_shield_ally(self, d, state, hit_id, absorbed, facts)?;
             let hp = state
                 .scene
                 .health
@@ -789,8 +779,7 @@ impl Engine {
                     fort: fortitude,
                 },
                 facts,
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
             crate::tactical_features::record_native_knight_defeat(
                 d,
                 state,
@@ -802,8 +791,7 @@ impl Engine {
                     after,
                 },
                 facts,
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
         }
         if hit.shield_ally_absorption.is_some() {
             facts.push(format!(
@@ -864,7 +852,7 @@ impl Engine {
             "Original weapon/absorbed packet completed without triggering this declaration",
             &mut facts,
         );
-        crate::feature_resolution::finish(state, true, facts).map_err(EngineError::from_legacy)
+        crate::feature_resolution::finish(state, true, facts)
     }
 
     pub fn resolve_incoming_weapon_damage(

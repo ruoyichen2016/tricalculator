@@ -1,7 +1,7 @@
 //! Native learned class powers: explicit ownership, finite PP and real effects.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::native_powers::*;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -249,13 +249,15 @@ fn acquisition_history(ui: &mut FormCtx, acquisition: Option<&NativePowerAcquisi
     }
 }
 
-fn roll(f: &BTreeMap<String, String>, key: &str) -> Result<Option<PowerConcentrationRoll>, String> {
+fn roll(f: &BTreeMap<String, String>, key: &str) -> FormResult<Option<PowerConcentrationRoll>> {
     let die = f
         .get(&format!("{key}_die"))
         .filter(|value| !value.trim().is_empty());
     let focus = f.contains_key(&format!("{key}_focus"));
     if die.is_some() && focus {
-        return Err("Choose a d20 or focus expenditure for one check, not both".into());
+        return Err(FormError::invalid_field(
+            "Choose a d20 or focus expenditure for one check, not both",
+        ));
     }
     if focus {
         return Ok(Some(PowerConcentrationRoll::ExpendFocus));
@@ -264,7 +266,7 @@ fn roll(f: &BTreeMap<String, String>, key: &str) -> Result<Option<PowerConcentra
         value
             .parse::<u32>()
             .map(|die| PowerConcentrationRoll::Die { die })
-            .map_err(|_| "Invalid Concentration d20".into())
+            .map_err(|_| FormError::invalid_field("Invalid Concentration d20"))
     })
     .transpose()
 }
@@ -290,7 +292,11 @@ pub(super) fn execute(
                 "ardent" => NativePowerClass::Ardent,
                 "divine_mind" => NativePowerClass::DivineMind,
                 "lurk" => NativePowerClass::Lurk,
-                _ => return Err("Choose the native class that actually learned this power".into()),
+                _ => {
+                    return Err(FormError::invalid_field(
+                        "Choose the native class that actually learned this power",
+                    ))
+                }
             };
             let power = match value(f, "power")? {
                 "force_screen" => NativePower::ForceScreen,
@@ -298,7 +304,11 @@ pub(super) fn execute(
                 "burst" => NativePower::Burst,
                 "chameleon" => NativePower::Chameleon,
                 "offensive_precognition" => NativePower::OffensivePrecognition,
-                _ => return Err("Choose an implemented native power".into()),
+                _ => {
+                    return Err(FormError::invalid_field(
+                        "Choose an implemented native power",
+                    ))
+                }
             };
             let mut checks = Vec::new();
             for (key, distraction) in [
@@ -322,12 +332,18 @@ pub(super) fn execute(
             match (injury, roll(f, "injury")?) {
                 (Some(event), Some(roll)) => checks.push(PowerConcentrationInput {
                     distraction: PowerDistraction::Injury {
-                        damage_event: event.parse().map_err(|_| "Invalid injury event")?,
+                        damage_event: event
+                            .parse()
+                            .map_err(|_| FormError::invalid_field("Invalid injury event"))?,
                     },
                     roll,
                 }),
                 (None, None) => {}
-                _ => return Err("Select both the actual injury and its Concentration input".into()),
+                _ => {
+                    return Err(FormError::invalid_field(
+                        "Select both the actual injury and its Concentration input",
+                    ))
+                }
             }
             let casting = f
                 .get("distraction_casting")
@@ -342,10 +358,9 @@ pub(super) fn execute(
                 }),
                 (None, None) => {}
                 _ => {
-                    return Err(
-                        "Select both the actual nondamaging effect and its Concentration input"
-                            .into(),
-                    )
+                    return Err(FormError::invalid_field(
+                        "Select both the actual nondamaging effect and its Concentration input",
+                    ))
                 }
             }
             Ok(engine.manifest_native_power_with_swift(
@@ -365,6 +380,6 @@ pub(super) fn execute(
                 f.contains_key("swift_augmentation"),
             )?)
         }
-        _ => Err("Unknown native power operation".into()),
+        _ => Err(FormError::invalid_field("Unknown native power operation")),
     }
 }

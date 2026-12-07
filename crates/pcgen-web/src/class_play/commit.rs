@@ -4,7 +4,7 @@ use super::ops::{route_op, ClassPlayOp, ClassPlayRoute};
 use super::{
     air_control, arcane_draconic, companions_martial, hexblade_spellbook, psionics_writing,
 };
-use crate::forms::{value, FormResult};
+use crate::forms::{value, FormError, FormResult};
 use crate::AppState;
 use axum::extract::State;
 use axum::Form;
@@ -15,14 +15,14 @@ use std::collections::BTreeMap;
 pub(super) fn validate_revision(
     fields: &BTreeMap<String, String>,
     current_revision: u64,
-) -> Result<(), String> {
+) -> FormResult<()> {
     let revision = value(fields, "revision")?
         .parse::<u64>()
-        .map_err(|_| "Invalid revision")?;
+        .map_err(|_| FormError::invalid_field("Invalid revision"))?;
     if revision != current_revision {
-        return Err(
-            "Stale or already submitted form. Reload before performing another action.".into(),
-        );
+        return Err(FormError::conflict(
+            "Stale or already submitted form. Reload before performing another action.",
+        ));
     }
     Ok(())
 }
@@ -98,24 +98,12 @@ pub(crate) async fn commit(
         })
         .await
     };
-    let (message, is_error, decision_status) = match joined {
-        Ok(Ok(msg)) => (msg, false, None),
-        Ok(Err(e)) => (format!("Not recorded: {e}"), true, e.decision_status()),
-        Err(e) => (
-            format!("Not recorded: blocking task failed: {e}"),
-            true,
-            None,
-        ),
+    let flash_entry = match joined {
+        Ok(Ok(msg)) => crate::flash::FlashEntry::ok(msg),
+        Ok(Err(e)) => crate::flash::FlashEntry::from_form_error("Not recorded", &e),
+        Err(e) => crate::flash::FlashEntry::blocking_failed("Not recorded", &e),
     };
-    let tok_s = state
-        .flash
-        .put(crate::flash::FlashEntry {
-            message,
-            is_error,
-            decision_status,
-            ..Default::default()
-        })
-        .to_string();
+    let tok_s = state.flash.put(flash_entry).to_string();
     crate::flash::see_other(crate::flash::redirect_url(
         "/class-play",
         [

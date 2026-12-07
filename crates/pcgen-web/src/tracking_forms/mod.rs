@@ -89,29 +89,20 @@ pub(super) fn execute(
     f: &BTreeMap<String, String>,
 ) -> FormResult<PlayResult> {
     let mut state = d.class_play.clone();
-    state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
+    state.revision = state
+        .revision
+        .checked_add(1)
+        .ok_or_else(|| FormError::rule_data("Revision overflow"))?;
     match TrackingOp::from_form(f)? {
-        TrackingOp::AgeTransition => {
-            field_tracking::execute_age_transition(e, d, f).map_err(FormError::from)
-        }
-        TrackingOp::HideOpposed => terrain::execute_hide_opposed(e, d, f).map_err(FormError::from),
-        TrackingOp::HideEligibility => {
-            terrain::execute_hide_eligibility(e, d, f, state).map_err(FormError::from)
-        }
+        TrackingOp::AgeTransition => field_tracking::execute_age_transition(e, d, f),
+        TrackingOp::HideOpposed => terrain::execute_hide_opposed(e, d, f),
+        TrackingOp::HideEligibility => terrain::execute_hide_eligibility(e, d, f, state),
         TrackingOp::ScoutFlawlessStride => {
             martial_and_stealth::execute_scout_flawless_stride(e, d, f)
         }
-        TrackingOp::WoodlandStrideMove => {
-            terrain::execute_woodland_stride_move(e, d, f).map_err(FormError::from)
-        }
-        TrackingOp::Undergrowth => {
-            terrain::execute_undergrowth(e, d, f, state).map_err(FormError::from)
-        }
-        TrackingOp::TrailPresence => {
-            field_tracking::execute_trail_presence(e, d, f, state).map_err(FormError::from)
-        }
-        TrackingOp::Tracking => {
-            field_tracking::execute_tracking(e, d, f, state).map_err(FormError::from)
-        }
+        TrackingOp::WoodlandStrideMove => terrain::execute_woodland_stride_move(e, d, f),
+        TrackingOp::Undergrowth => terrain::execute_undergrowth(e, d, f, state),
+        TrackingOp::TrailPresence => field_tracking::execute_trail_presence(e, d, f, state),
+        TrackingOp::Tracking => field_tracking::execute_tracking(e, d, f, state),
     }
 }

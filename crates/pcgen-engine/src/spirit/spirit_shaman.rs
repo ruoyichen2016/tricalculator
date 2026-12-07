@@ -1,5 +1,7 @@
 //! CD p.17: spirit eligibility is not synonymous with incorporeality or plane.
-use crate::{CharacterDraft, Engine};
+#[path = "ledger.rs"]
+pub mod ledger;
+use crate::{CharacterDraft, CharacterSnapshot, EffectState, Engine, EngineError, EngineResult};
 pub(crate) fn interrupt_blessing_rite(
     state: &mut pcgen_core::class_play::ClassPlay,
     source: &str,
@@ -97,7 +99,7 @@ pub(crate) fn capture_native_death(
 fn recall_ability_recovery(
     state: &pcgen_core::class_play::ClassPlay,
     target: &str,
-) -> Result<std::collections::BTreeMap<String, u32>, String> {
+) -> EngineResult<std::collections::BTreeMap<String, u32>> {
     let mut recovery = std::collections::BTreeMap::new();
     let Some(actor) = state.divine.necromancy.actors.get(target) else {
         return Ok(recovery);
@@ -108,9 +110,9 @@ fn recall_ability_recovery(
         }
         let damage = actor.damage.get(key).copied().unwrap_or(0);
         if damage > 10000 {
-            return Err(
-                "Recall Spirit ability recovery requires bounded actual damage records".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Recall Spirit ability recovery requires bounded actual damage records",
+            ));
         }
         let mut probe = state.clone();
         probe
@@ -118,12 +120,12 @@ fn recall_ability_recovery(
             .necromancy
             .actors
             .get_mut(target)
-            .ok_or("Ability profile disappeared")?
+            .ok_or_else(|| EngineError::rule_failure("Ability profile disappeared"))?
             .damage
             .insert(key.into(), 0);
         if crate::necromancy::score(&probe, target, key)? == 0 {
             if key == "CON" {
-                return Err("Constitution remains zero after removing temporary damage; Recall Spirit does not cure permanent drain or an independent zero-score penalty".into());
+                return Err(EngineError::rule_failure("Constitution remains zero after removing temporary damage; Recall Spirit does not cure permanent drain or an independent zero-score penalty"));
             }
             continue;
         }
@@ -135,7 +137,7 @@ fn recall_ability_recovery(
                 .necromancy
                 .actors
                 .get_mut(target)
-                .ok_or("Ability profile disappeared")?
+                .ok_or_else(|| EngineError::rule_failure("Ability profile disappeared"))?
                 .damage
                 .insert(key.into(), middle);
             if crate::necromancy::score(&probe, target, key)? >= 1 {
@@ -255,11 +257,26 @@ pub(crate) fn refresh_meditation(state: &mut pcgen_core::class_play::ClassPlay) 
 pub(crate) fn retrieved_cast(
     d: &CharacterDraft,
     request: &pcgen_core::magic::CastRequest,
-) -> Result<pcgen_core::spirit_shaman::RetrievedSpiritSpell, String> {
-    let session=d.class_play.spirit.spirit_meditation.as_ref().and_then(|record|record.sessions.iter().rev().find(|session|session.retrieval_committed))
-        .ok_or("Complete daily meditation and commit the retrieved variants before Spirit Shaman casting")?;
+) -> EngineResult<pcgen_core::spirit_shaman::RetrievedSpiritSpell> {
+    let session = d
+        .class_play
+        .spirit
+        .spirit_meditation
+        .as_ref()
+        .and_then(|record| {
+            record
+                .sessions
+                .iter()
+                .rev()
+                .find(|session| session.retrieval_committed)
+        })
+        .ok_or_else(|| {
+            EngineError::rule_failure(
+                "Complete daily meditation and commit the retrieved variants before Spirit Shaman casting",
+            )
+        })?;
     if !session.recovery_applied {
-        return Err("Spirit Shaman retrieval is recorded, but its native spell recovery/recent-cast transaction is not yet applied".into());
+        return Err(EngineError::rule_failure("Spirit Shaman retrieval is recorded, but its native spell recovery/recent-cast transaction is not yet applied"));
     }
     if request.instant_metamagic.is_some()
         || !request.sudden.is_empty()
@@ -268,11 +285,28 @@ pub(crate) fn retrieved_cast(
         || request.versatile
         || request.inside_sanctum
     {
-        return Err("This retrieval-bound casting path does not support on-the-fly payment, Earth/Versatile conversion or dynamic Sanctum context; those require separate source-specific integration".into());
+        return Err(EngineError::not_implemented("This retrieval-bound casting path does not support on-the-fly payment, Earth/Versatile conversion or dynamic Sanctum context; those require separate source-specific integration"));
     }
-    session.retrieved.iter().find(|spell|spell.spell.eq_ignore_ascii_case(&request.spell) && spell.heighten_to==request.heighten_to
-        && spell.metamagic.iter().copied().filter(|rule|*rule!=pcgen_core::magic::SpellRule::Heighten).collect::<Vec<_>>()==request.metamagic)
-        .cloned().ok_or("This exact spell/metamagic/Heighten variant was not retrieved; base spell knowledge does not permit changing it while casting".into())
+    session
+        .retrieved
+        .iter()
+        .find(|spell| {
+            spell.spell.eq_ignore_ascii_case(&request.spell)
+                && spell.heighten_to == request.heighten_to
+                && spell
+                    .metamagic
+                    .iter()
+                    .copied()
+                    .filter(|rule| *rule != pcgen_core::magic::SpellRule::Heighten)
+                    .collect::<Vec<_>>()
+                    == request.metamagic
+        })
+        .cloned()
+        .ok_or_else(|| {
+            EngineError::rule_failure(
+                "This exact spell/metamagic/Heighten variant was not retrieved; base spell knowledge does not permit changing it while casting",
+            )
+        })
 }
 
 /// Additional printed categories that cannot be inferred from encounter types.
@@ -281,8 +315,8 @@ pub use pcgen_core::spirit_shaman::SpiritEvidenceKind;
 
 /// CD does not designate a caster level for these SLAs. Apply the general
 /// SLA default (actual HD), not divine spellcasting's Spirit Shaman track.
-pub(crate) fn spirit_sla_caster_level(d: &CharacterDraft) -> Result<i32, String> {
-    crate::concentration::default_sla_caster_level(d).map_err(Into::into)
+pub(crate) fn spirit_sla_caster_level(d: &CharacterDraft) -> EngineResult<i32> {
+    crate::concentration::default_sla_caster_level(d)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -354,13 +388,15 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         req: ExternalSpiritDispel<'_>,
-    ) -> Result<i64, String> {
+    ) -> EngineResult<i64> {
         let path = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register the actual protected/detecting creature")?
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Register the actual protected/detecting creature")
+            })?
             .path;
         self.external_spirit_dispel_check_target(d, "self", path, req)
     }
@@ -370,7 +406,7 @@ impl Engine {
         target_id: &str,
         path: pcgen_core::class_play::TargetPath,
         req: ExternalSpiritDispel<'_>,
-    ) -> Result<i64, String> {
+    ) -> EngineResult<i64> {
         let ExternalSpiritDispel {
             event,
             attacker,
@@ -380,13 +416,11 @@ impl Engine {
             source,
             casting_resolved,
         } = req;
-        if !casting_resolved
-            || event.trim().is_empty()
-            || event.len() > 200
-            || d.class_play
-                .spirit
-                .spirit_detection_dispels
-                .contains_key(event.trim())
+        let duplicate_event = d
+            .class_play
+            .spirit
+            .spirit_detection_dispels
+            .contains_key(event.trim())
             || d.class_play
                 .spirit
                 .spirit_blessing_dispels
@@ -394,27 +428,32 @@ impl Engine {
             || d.class_play
                 .spirit
                 .spirit_warding_dispels
-                .contains_key(event.trim())
+                .contains_key(event.trim());
+        if !casting_resolved
+            || event.trim().is_empty()
+            || event.len() > 200
+            || duplicate_event
             || source.trim().is_empty()
             || source.len() > 1000
             || !(1..=20).contains(&die)
             || !(1..=1000).contains(&caster_level)
             || attacker == "self"
         {
-            return Err("Supply a unique external targeted dispel source, another caster, actual CL/d20, correct ordinary/Greater version and successful casting/expenditure evidence; self can dismiss its own effect".into());
+            let msg = "Supply a unique external targeted dispel source, another caster, actual CL/d20, correct ordinary/Greater version and successful casting/expenditure evidence; self can dismiss its own effect";
+            return Err(if !casting_resolved {
+                EngineError::missing_evidence(msg)
+            } else if duplicate_event {
+                EngineError::rule_failure(msg)
+            } else {
+                EngineError::invalid_input(msg)
+            });
         }
-        let caster = d
-            .class_play
-            .scene
-            .actors
-            .get(attacker)
-            .ok_or("Register the external dispelling caster")?;
-        let target = d
-            .class_play
-            .scene
-            .actors
-            .get(target_id)
-            .ok_or("Register the actual effect center/recipient")?;
+        let caster = d.class_play.scene.actors.get(attacker).ok_or_else(|| {
+            EngineError::missing_evidence("Register the external dispelling caster")
+        })?;
+        let target = d.class_play.scene.actors.get(target_id).ok_or_else(|| {
+            EngineError::missing_evidence("Register the actual effect center/recipient")
+        })?;
         crate::monk_actions::require_same_plane(&d.class_play, attacker, target_id)?;
         if crate::targeting::distance(caster, target) > 100 + 10 * caster_level
             || !matches!(
@@ -423,7 +462,7 @@ impl Engine {
                     | pcgen_core::class_play::TargetPath::Obscured
             )
         {
-            return Err("Establish the targeted dispel's medium range and line of effect to the actual effect source".into());
+            return Err(EngineError::rule_failure("Establish the targeted dispel's medium range and line of effect to the actual effect source"));
         }
         Ok(i64::from(die) + i64::from(caster_level.min(if greater { 20 } else { 10 })))
     }
@@ -431,7 +470,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         req: ExternalSpiritDispel<'_>,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let ExternalSpiritDispel {
             event,
             attacker,
@@ -447,9 +486,11 @@ impl Engine {
             .spirit_blessing
             .as_ref()
             .filter(|blessing| blessing.ended.is_none())
-            .ok_or("No undismissed/undispelled Blessing of the Spirits")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("No undismissed/undispelled Blessing of the Spirits")
+            })?;
         if blessing.suppressed {
-            return Err("Resolve the suppressing area's dispel interaction first; this path targets an active blessing outside suppression".into());
+            return Err(EngineError::rule_failure("Resolve the suppressing area's dispel interaction first; this path targets an active blessing outside suppression"));
         }
         let total = self.external_spirit_dispel_check(d, req)?;
         let dc = 11 + i64::from(blessing.caster_level);
@@ -475,23 +516,22 @@ impl Engine {
                 blessing: blessing.clone(),
             },
         );
-        crate::feature_resolution::finish(state,dispelled,vec![format!("Targeted {} dispel vs Blessing of the Spirits: {total} vs DC {dc}, dispelled {dispelled}. Natural 1/20 have no automatic result. Success records the actual blessing ending; failure preserves protection and history. No defender action or external casting cost is replayed; a new blessing still requires a new ten-minute rite.",if greater {"Greater"} else {"ordinary"})]).map_err(Into::into)
+        crate::feature_resolution::finish(state,dispelled,vec![format!("Targeted {} dispel vs Blessing of the Spirits: {total} vs DC {dc}, dispelled {dispelled}. Natural 1/20 have no automatic result. Success records the actual blessing ending; failure preserves protection and history. No defender action or external casting cost is replayed; a new blessing still requires a new ten-minute rite.",if greater {"Greater"} else {"ordinary"})])
     }
     pub fn record_spirit_ward_ac_baseline(
         &self,
         d: &CharacterDraft,
         included: u32,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if included > 1000 || source.trim().is_empty() || source.len() > 1000 {
-            return Err(
-                "Supply the existing deflection component (0–1000) and current source evidence"
-                    .into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Supply the existing deflection component (0–1000) and current source evidence",
+            ));
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let mut state = d.class_play.clone();
         state.spirit.spirit_ward_ac_baseline =
@@ -500,14 +540,14 @@ impl Engine {
                 totals: [snapshot.armor_class, snapshot.touch_ac],
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish(state,true,vec!["Spirit blessing deflection component bound to derived normal/touch AC. Registration grants no protection by itself; changed totals/components require fresh evidence.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["Spirit blessing deflection component bound to derived normal/touch AC. Registration grants no protection by itself; changed totals/components require fresh evidence.".into()])
     }
     pub(crate) fn spirit_blessing_ac_delta(
         &self,
         d: &CharacterDraft,
         attacker: &str,
         totals: [i32; 2],
-    ) -> Result<i32, String> {
+    ) -> EngineResult<i32> {
         let blessing = d
             .class_play
             .spirit
@@ -533,9 +573,13 @@ impl Engine {
             .spirit
             .spirit_ward_ac_baseline
             .as_ref()
-            .ok_or("Record the deflection bonus already included in the blessed shaman's AC")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence(
+                    "Record the deflection bonus already included in the blessed shaman's AC",
+                )
+            })?;
         if baseline.source.trim().is_empty() || baseline.totals != totals {
-            return Err("Spirit blessing AC baseline is stale; record current derived normal/touch AC deflection components".into());
+            return Err(EngineError::missing_evidence("Spirit blessing AC baseline is stale; record current derived normal/touch AC deflection components"));
         }
         Ok(2u32.saturating_sub(baseline.included) as i32)
     }
@@ -546,21 +590,23 @@ impl Engine {
         kind: Option<SpiritEvidenceKind>,
         expires: Option<u64>,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if source.trim().is_empty()
             || source.len() > 1000
             || expires.is_some_and(|until| until <= d.class_play.scene.encounter.seconds)
         {
-            return Err("Supply current spirit-category source evidence and a future expiry for a temporary category".into());
+            return Err(EngineError::invalid_input("Supply current spirit-category source evidence and a future expiry for a temporary category"));
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get(target)
-            .ok_or("Register the actual creature")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the actual creature"))?;
         if actor.dead || actor.body == pcgen_core::class_play::TargetBody::Object {
-            return Err("Record a current creature category, not a corpse/object".into());
+            return Err(EngineError::rule_failure(
+                "Record a current creature category, not a corpse/object",
+            ));
         }
         let mut state = d.class_play.clone();
         if let Some(kind) = kind {
@@ -569,7 +615,7 @@ impl Engine {
                 SpiritEvidenceKind::AstralFormOrBody | SpiritEvidenceKind::SpellCreatedSpirit
             ) && expires.is_none()
             {
-                return Err("Temporary astral/spell-created spirit evidence needs its actual expiration; it cannot grant an indefinite category".into());
+                return Err(EngineError::invalid_input("Temporary astral/spell-created spirit evidence needs its actual expiration; it cannot grant an indefinite category"));
             }
             state.spirit.spirit_category_evidence.insert(
                 target.into(),
@@ -584,26 +630,23 @@ impl Engine {
         } else {
             state.spirit.spirit_category_evidence.remove(target);
         }
-        crate::feature_resolution::finish(state,true,vec!["Actual additional spirit-category evidence updated. Expiry or a changed creature/body profile invalidates it. No creature type, astral travel, spell effect or action is granted.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["Actual additional spirit-category evidence updated. Expiry or a changed creature/body profile invalidates it. No creature type, astral travel, spell effect or action is granted.".into()])
     }
     pub fn record_spirit_ward_save_baseline(
         &self,
         d: &CharacterDraft,
         included: [u32; 3],
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if included.iter().any(|component| *component > 1000)
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            return Err("Supply included Fortitude/Reflex/Will resistance components, each 0–1000, and their current source".into());
+            return Err(EngineError::invalid_input("Supply included Fortitude/Reflex/Will resistance components, each 0–1000, and their current source"));
         }
-        let saves = d
-            .class_play
-            .scene
-            .defenses
-            .get("self")
-            .ok_or("Register actual self save totals first")?;
+        let saves = d.class_play.scene.defenses.get("self").ok_or_else(|| {
+            EngineError::missing_evidence("Register actual self save totals first")
+        })?;
         let mut state = d.class_play.clone();
         state.spirit.spirit_ward_save_baseline =
             Some(pcgen_core::spirit_shaman::SpiritWardSaveBaseline {
@@ -611,7 +654,7 @@ impl Engine {
                 totals: [saves.fortitude, saves.reflex, saves.will],
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish(state,true,vec!["Spirit-ward save resistance baseline bound to current registered self totals. No bonus is granted by registration alone; typed changes require fresh evidence.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["Spirit-ward save resistance baseline bound to current registered self totals. No bonus is granted by registration alone; typed changes require fresh evidence.".into()])
     }
     pub(crate) fn spirit_blessing_save_delta(
         &self,
@@ -619,7 +662,7 @@ impl Engine {
         target: &str,
         kind: pcgen_core::magic::SaveKind,
         caster_spirit: Option<bool>,
-    ) -> Result<i32, String> {
+    ) -> EngineResult<i32> {
         use pcgen_core::magic::SaveKind;
         if kind == SaveKind::None || caster_spirit == Some(false) {
             return Ok(0);
@@ -634,25 +677,31 @@ impl Engine {
         {
             return Ok(0);
         }
-        if !caster_spirit.ok_or("Blessing of the Spirits requires the original casting's native spirit-source classification; legacy unknown source facts cannot silently decide protection")? {return Ok(0);}
+        if !caster_spirit.ok_or_else(|| {
+            EngineError::missing_evidence(
+                "Blessing of the Spirits requires the original casting's native spirit-source classification; legacy unknown source facts cannot silently decide protection",
+            )
+        })? {
+            return Ok(0);
+        }
         let baseline = if target == "self" {
             d.class_play.spirit.spirit_ward_save_baseline.as_ref()
         } else {
             d.class_play.spirit.spirit_circle_save_baselines.get(target)
         }
-        .ok_or(
-            "Record resistance components already included in this protected recipient's saves",
-        )?;
-        let saves = d
-            .class_play
-            .scene
-            .defenses
-            .get(target)
-            .ok_or("Recipient save totals unavailable")?;
+        .ok_or_else(|| {
+            EngineError::missing_evidence(
+                "Record resistance components already included in this protected recipient's saves",
+            )
+        })?;
+        let saves =
+            d.class_play.scene.defenses.get(target).ok_or_else(|| {
+                EngineError::missing_evidence("Recipient save totals unavailable")
+            })?;
         if baseline.source.trim().is_empty()
             || baseline.totals != [saves.fortitude, saves.reflex, saves.will]
         {
-            return Err("Spirit-ward save baseline is stale after registered totals changed; supply current resistance components".into());
+            return Err(EngineError::missing_evidence("Spirit-ward save baseline is stale after registered totals changed; supply current resistance components"));
         }
         let index = match kind {
             SaveKind::Fortitude => 0,
@@ -669,20 +718,20 @@ impl Engine {
         defensive_die: Option<u32>,
         threats_resolved: bool,
         suppressed: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
         crate::combat::require_confusion_spell_allowed(d)?;
         crate::native_charge::require_ordinary_action(d)?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         if crate::concentration::grappled(&d.class_play) {
-            return Err("A ten-minute blessing rite cannot be activated as an ordinary grapple spell-like action; resolve the grapple first".into());
+            return Err(EngineError::rule_failure("A ten-minute blessing rite cannot be activated as an ordinary grapple spell-like action; resolve the grapple first"));
         }
+        let source_invalid = source.trim().is_empty() || source.len() > 1000;
         if d.level_in_class("Spirit Shaman") < 4
             || suppressed
             || d.class_play.scene.encounter.rage.is_some()
-            || source.trim().is_empty()
-            || source.len() > 1000
+            || source_invalid
             || d.class_play
                 .scene
                 .actors
@@ -699,13 +748,17 @@ impl Engine {
                 .as_ref()
                 .is_some_and(|blessing| blessing.ended.is_none())
         {
-            return Err("Require capable Spirit Shaman 4, an unsuppressed SLA, source evidence and no ongoing rite or existing blessing; the rite cannot stack another copy".into());
+            let msg = "Require capable Spirit Shaman 4, an unsuppressed SLA, source evidence and no ongoing rite or existing blessing; the rite cannot stack another copy";
+            return Err(if source_invalid {
+                EngineError::invalid_input(msg)
+            } else {
+                EngineError::rule_failure(msg)
+            });
         }
         if defensive_die.is_none() && !threats_resolved {
-            return Err(
-                "Resolve initial spell-like activation threats or supply defensive Concentration"
-                    .into(),
-            );
+            return Err(EngineError::missing_evidence(
+                "Resolve initial spell-like activation threats or supply defensive Concentration",
+            ));
         }
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
@@ -725,7 +778,7 @@ impl Engine {
             true
         };
         let caster_level = u32::try_from(spirit_sla_caster_level(d)?)
-            .map_err(|_| "Invalid blessing caster level")?;
+            .map_err(|_| EngineError::rule_failure("Invalid blessing caster level"))?;
         crate::reactive_actions::spend_full_round_action(&mut state)?;
         passed &= self.resolve_grappled_casting_check(d, &mut state, 1, &mut facts)?;
         if passed {
@@ -733,7 +786,9 @@ impl Engine {
             state.spirit.spirit_blessing_rites.push(
                 pcgen_core::spirit_shaman::SpiritBlessingRite {
                     started: now,
-                    ready_at: now.checked_add(600).ok_or("Blessing rite time overflow")?,
+                    ready_at: now
+                        .checked_add(600)
+                        .ok_or_else(|| EngineError::overflow("Blessing rite time overflow"))?,
                     caster_level,
                     source: source.trim().into(),
                     ended: None,
@@ -745,14 +800,14 @@ impl Engine {
         } else {
             facts.push("Blessing rite activation failed Concentration; initial action spent, no rite or protection created.".into());
         }
-        crate::feature_resolution::finish(state, passed, facts).map_err(Into::into)
+        crate::feature_resolution::finish(state, passed, facts)
     }
     pub fn complete_spirit_blessing(
         &self,
         d: &CharacterDraft,
         uninterrupted: bool,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         let rite = d
@@ -761,11 +816,11 @@ impl Engine {
             .spirit_blessing_rites
             .last()
             .filter(|rite| rite.ended.is_none() && !rite.completed)
-            .ok_or("Begin the blessing rite first")?;
+            .ok_or_else(|| EngineError::rule_failure("Begin the blessing rite first"))?;
+        let source_invalid = source.trim().is_empty() || source.len() > 1000;
         if d.level_in_class("Spirit Shaman") < 4
             || !uninterrupted
-            || source.trim().is_empty()
-            || source.len() > 1000
+            || source_invalid
             || d.class_play.scene.encounter.seconds < rite.ready_at
             || rite
                 .injuries
@@ -778,7 +833,12 @@ impl Engine {
                 .get("self")
                 .is_none_or(|actor| actor.dead || actor.unconscious)
         {
-            return Err("Complete ten actual uninterrupted minutes with a capable shaman, resolved injury checks and source evidence".into());
+            let msg = "Complete ten actual uninterrupted minutes with a capable shaman, resolved injury checks and source evidence";
+            return Err(if source_invalid {
+                EngineError::invalid_input(msg)
+            } else {
+                EngineError::rule_failure(msg)
+            });
         }
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
@@ -786,7 +846,7 @@ impl Engine {
             .spirit
             .spirit_blessing_rites
             .last_mut()
-            .ok_or("Rite disappeared")?;
+            .ok_or_else(|| EngineError::rule_failure("Rite disappeared"))?;
         rite.completed = true;
         rite.source
             .push_str(&format!("; completion: {}", source.trim()));
@@ -805,28 +865,28 @@ impl Engine {
         if let Some(previous) = state.spirit.spirit_blessing.replace(new_blessing) {
             state.spirit.past_spirit_blessings.push(previous);
         }
-        crate::feature_resolution::finish(state,true,vec!["Blessing of the Spirits self rite completed and source/CL recorded. The blessing has no timed expiry; dismissal/dispel and source-specific protection consumers are separate. No other creature, spell slot or daily use is affected.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["Blessing of the Spirits self rite completed and source/CL recorded. The blessing has no timed expiry; dismissal/dispel and source-specific protection consumers are separate. No other creature, spell slot or daily use is affected.".into()])
     }
     pub fn resolve_spirit_blessing_injury(
         &self,
         d: &CharacterDraft,
         index: usize,
         die: u32,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let rite = d
             .class_play
             .spirit
             .spirit_blessing_rites
             .last()
             .filter(|rite| rite.ended.is_none() && !rite.completed)
-            .ok_or("No ongoing blessing rite")?;
+            .ok_or_else(|| EngineError::rule_failure("No ongoing blessing rite"))?;
         let injury = rite
             .injuries
             .get(index)
             .filter(|injury| injury.passed.is_none())
-            .ok_or("Choose an unresolved actual rite injury")?;
+            .ok_or_else(|| EngineError::invalid_input("Choose an unresolved actual rite injury"))?;
         if injury.seconds != d.class_play.scene.encounter.seconds {
-            return Err("Resolve the injury at its actual event time; historical Concentration modifiers require ordered replay".into());
+            return Err(EngineError::rule_failure("Resolve the injury at its actual event time; historical Concentration modifiers require ordered replay"));
         }
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
@@ -847,14 +907,17 @@ impl Engine {
             injury.damage
         })
         .checked_add(11)
-        .ok_or("Blessing injury DC overflow")?;
+        .ok_or_else(|| EngineError::overflow("Blessing injury DC overflow"))?;
         let passed = total >= dc;
         let rite = state
             .spirit
             .spirit_blessing_rites
             .last_mut()
-            .ok_or("Rite disappeared")?;
-        let injury = rite.injuries.get_mut(index).ok_or("Injury disappeared")?;
+            .ok_or_else(|| EngineError::rule_failure("Rite disappeared"))?;
+        let injury = rite
+            .injuries
+            .get_mut(index)
+            .ok_or_else(|| EngineError::rule_failure("Injury disappeared"))?;
         injury.die = Some(die);
         injury.total = Some(total);
         injury.passed = Some(passed);
@@ -865,15 +928,17 @@ impl Engine {
             ));
         }
         facts.push(format!("Blessing rite injury: Concentration {total} vs DC {dc}, continued {passed}; level-one effect included, no Combat Casting injury bonus or repeated damage."));
-        crate::feature_resolution::finish(state, passed, facts).map_err(Into::into)
+        crate::feature_resolution::finish(state, passed, facts)
     }
     pub fn interrupt_spirit_blessing(
         &self,
         d: &CharacterDraft,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if source.trim().is_empty() || source.len() > 1000 {
-            return Err("Supply the actual rite interruption source".into());
+            return Err(EngineError::invalid_input(
+                "Supply the actual rite interruption source",
+            ));
         }
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
@@ -882,9 +947,9 @@ impl Engine {
             .spirit_blessing_rites
             .last_mut()
             .filter(|rite| rite.ended.is_none() && !rite.completed)
-            .ok_or("No ongoing blessing rite")?;
+            .ok_or_else(|| EngineError::rule_failure("No ongoing blessing rite"))?;
         rite.ended = Some((now, source.trim().into()));
-        crate::feature_resolution::finish(state,true,vec!["Blessing rite interrupted; no protection acquired. A new rite requires a new ten-minute interval.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["Blessing rite interrupted; no protection acquired. A new rite requires a new ten-minute interval.".into()])
     }
     pub fn manage_spirit_blessing(
         &self,
@@ -892,15 +957,20 @@ impl Engine {
         operation: &str,
         source: &str,
         actual_event: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if !actual_event || source.trim().is_empty() || source.len() > 1000 {
-            return Err(
-                "Confirm an actual dismissal, dispel or suppression event with source evidence"
-                    .into(),
-            );
+            let msg =
+                "Confirm an actual dismissal, dispel or suppression event with source evidence";
+            return Err(if !actual_event {
+                EngineError::missing_evidence(msg)
+            } else {
+                EngineError::invalid_input(msg)
+            });
         }
         if !["dismiss", "dispel", "suppress", "restore"].contains(&operation) {
-            return Err("Choose dismiss, dispel, suppress or restore suppression".into());
+            return Err(EngineError::invalid_input(
+                "Choose dismiss, dispel, suppress or restore suppression",
+            ));
         }
         let mut state = d.class_play.clone();
         if state
@@ -909,7 +979,7 @@ impl Engine {
             .as_ref()
             .is_none_or(|blessing| blessing.ended.is_some())
         {
-            return Err("No existing undismissed/undispelled blessing; suppression restoration cannot recreate it".into());
+            return Err(EngineError::rule_failure("No existing undismissed/undispelled blessing; suppression restoration cannot recreate it"));
         }
         if matches!(operation, "suppress" | "restore")
             && state
@@ -918,7 +988,7 @@ impl Engine {
                 .as_ref()
                 .is_some_and(|blessing| blessing.suppressed == (operation == "suppress"))
         {
-            return Err("This suppression state is already recorded; duplicate events cannot rewrite its onset".into());
+            return Err(EngineError::rule_failure("This suppression state is already recorded; duplicate events cannot rewrite its onset"));
         }
         if operation == "dismiss" {
             crate::monk_actions::require_action_available(d)?;
@@ -930,7 +1000,7 @@ impl Engine {
             .spirit
             .spirit_blessing
             .as_mut()
-            .ok_or("Blessing disappeared")?;
+            .ok_or_else(|| EngineError::rule_failure("Blessing disappeared"))?;
         if operation == "dismiss" || operation == "dispel" {
             blessing.ended = Some((now, format!("{operation}: {}", source.trim())));
         } else {
@@ -946,7 +1016,7 @@ impl Engine {
                 source: format!("{operation}: {}", source.trim()),
             });
         }
-        crate::feature_resolution::finish(state,true,vec![format!("Blessing status event {operation} recorded. Only actual dismissal spends a defender standard action; external dispel/suppression does not grant or replay any caster action.")]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("Blessing status event {operation} recorded. Only actual dismissal spends a defender standard action; external dispel/suppression does not grant or replay any caster action.")])
     }
     pub fn record_affliction_origin(
         &self,
@@ -955,12 +1025,12 @@ impl Engine {
         index: usize,
         origin: pcgen_core::necromancy::AfflictionOrigin,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if origin == pcgen_core::necromancy::AfflictionOrigin::Unknown
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            return Err("Supply an actual ordinary, magical or supernatural origin with bounded source evidence; unknown is not ordinary".into());
+            return Err(EngineError::invalid_input("Supply an actual ordinary, magical or supernatural origin with bounded source evidence; unknown is not ordinary"));
         }
         let mut state = d.class_play.clone();
         if poison {
@@ -969,7 +1039,7 @@ impl Engine {
                 .tactics
                 .poison_exposures
                 .get_mut(index)
-                .ok_or("Unknown current poison exposure")?;
+                .ok_or_else(|| EngineError::invalid_input("Unknown current poison exposure"))?;
             exposure.origin = origin;
             exposure.origin_source = source.trim().into();
         } else {
@@ -978,17 +1048,17 @@ impl Engine {
                 .necromancy
                 .diseases
                 .get_mut(index)
-                .ok_or("Unknown current disease case")?;
+                .ok_or_else(|| EngineError::invalid_input("Unknown current disease case"))?;
             case.origin = origin;
             case.origin_source = source.trim().into();
         }
-        crate::feature_resolution::finish(state,true,vec!["Actual affliction origin recorded on this case/exposure. No cure, saving throw, damage recovery or action is granted.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["Actual affliction origin recorded on this case/exposure. No cure, saving throw, damage recovery or action is granted.".into()])
     }
     pub fn recall_spirit(
         &self,
         d: &CharacterDraft,
         req: RecallSpiritRequest<'_>,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         self.recall_spirit_with_sr(d, req, None)
     }
     pub fn recall_spirit_with_sr(
@@ -996,7 +1066,7 @@ impl Engine {
         d: &CharacterDraft,
         req: RecallSpiritRequest<'_>,
         sr_die: Option<u32>,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         self.recall_spirit_with_activation(d, req, sr_die, &[])
     }
     pub fn recall_spirit_with_activation(
@@ -1005,7 +1075,7 @@ impl Engine {
         req: RecallSpiritRequest<'_>,
         sr_die: Option<u32>,
         injuries: &[pcgen_core::spelltheft::SpellLikeActivationInjury],
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let RecallSpiritRequest {
             target,
             defensive_die,
@@ -1025,13 +1095,14 @@ impl Engine {
             .copied()
             .unwrap_or(0);
         if spent >= 1 {
-            return Err("Recall Spirit's weekly use is already spent".into());
+            return Err(EngineError::rule_failure(
+                "Recall Spirit's weekly use is already spent",
+            ));
         }
         if defensive_die.is_none() && !threats_resolved {
-            return Err(
-                "Resolve ordinary spell-like activation threats or supply defensive Concentration"
-                    .into(),
-            );
+            return Err(EngineError::missing_evidence(
+                "Resolve ordinary spell-like activation threats or supply defensive Concentration",
+            ));
         }
         let now = d.class_play.scene.encounter.seconds;
         let mut facts = Vec::new();
@@ -1078,7 +1149,7 @@ impl Engine {
                     injury_checks,
                 });
             facts.push("Recall Spirit activation failed Concentration; standard action and weekly use remain spent, with no revival or SR roll.".into());
-            return crate::feature_resolution::finish(state, false, facts).map_err(Into::into);
+            return crate::feature_resolution::finish(state, false, facts);
         }
         if let Some(check) = &resistance {
             facts.push(format!("Recall Spirit SR: d20 {} + caster level {} + penetration {} = {} vs {}; passed {}. Natural 1/20 have no automatic result.",check.die,check.caster_level,check.penetration_bonus,check.total,check.resistance,check.passed));
@@ -1103,10 +1174,10 @@ impl Engine {
             });
         if !penetrated {
             facts.push("Recall Spirit was resisted; standard action and weekly use remain spent, and the actual death/deadline is unchanged.".into());
-            return crate::feature_resolution::finish(state, false, facts).map_err(Into::into);
+            return crate::feature_resolution::finish(state, false, facts);
         }
         apply_recall_spirit_recovery(&mut state, target, &ability_recovery, source, &mut facts)?;
-        crate::feature_resolution::finish(state, true, facts).map_err(Into::into)
+        crate::feature_resolution::finish(state, true, facts)
     }
     fn resolve_recall_spirit_sr(
         &self,
@@ -1114,17 +1185,19 @@ impl Engine {
         target: &str,
         sr_waived: bool,
         sr_die: Option<u32>,
-    ) -> Result<Option<pcgen_core::spirit_shaman::RecallSpiritResistance>, String> {
+    ) -> EngineResult<Option<pcgen_core::spirit_shaman::RecallSpiritResistance>> {
         let defense = self.encounter_spell_defenses(d, target)?;
         if defense.spell_resistance == 0 || sr_waived {
             return Ok(None);
         }
-        let die = sr_die.filter(|die| (1..=20).contains(die)).ok_or(
-            "Supply an actual caster-level d20 against the deceased target's nonwaived harmless SR",
-        )?;
+        let die = sr_die.filter(|die| (1..=20).contains(die)).ok_or_else(|| {
+            EngineError::invalid_input(
+                "Supply an actual caster-level d20 against the deceased target's nonwaived harmless SR",
+            )
+        })?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let has = |name: &str| {
             self.pack().entities.iter().any(|entity| {
@@ -1152,11 +1225,11 @@ impl Engine {
         state: &mut pcgen_core::class_play::ClassPlay,
         injuries: &[pcgen_core::spelltheft::SpellLikeActivationInjury],
         facts: &mut Vec<String>,
-    ) -> Result<(bool, Vec<pcgen_core::spirit_shaman::RecallSpiritInjury>), String> {
+    ) -> EngineResult<(bool, Vec<pcgen_core::spirit_shaman::RecallSpiritInjury>)> {
         if injuries.len() > 100 {
-            return Err(
-                "Supply at most 100 distinct actual Recall Spirit activation injuries".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Supply at most 100 distinct actual Recall Spirit activation injuries",
+            ));
         }
         let now = d.class_play.scene.encounter.seconds;
         let mut seen = std::collections::BTreeSet::new();
@@ -1172,22 +1245,21 @@ impl Engine {
                     .incoming_weapon_hits
                     .contains_key(&injury.hit_id)
                 {
-                    return Err("Ambiguous legacy weapon/native damage identity; reconcile the event identity before resolving Concentration".into());
+                    return Err(EngineError::needs_ruling("Ambiguous legacy weapon/native damage identity; reconcile the event identity before resolving Concentration"));
                 }
-                let index = index
-                    .parse::<usize>()
-                    .map_err(|_| "Invalid native damage event identity")?;
+                let index = index.parse::<usize>().map_err(|_| {
+                    EngineError::invalid_input("Invalid native damage event identity")
+                })?;
                 let event = d
                     .class_play
                     .combat
                     .native_damage_events
                     .get(index)
-                    .ok_or("Unknown native damage event")?;
+                    .ok_or_else(|| EngineError::invalid_input("Unknown native damage event"))?;
                 if event.target != "self" || event.seconds != now || event.damage <= 0 {
-                    return Err(
-                        "Select actual current native damage to the shaman during this activation"
-                            .into(),
-                    );
+                    return Err(EngineError::rule_failure(
+                        "Select actual current native damage to the shaman during this activation",
+                    ));
                 }
                 (
                     event.damage,
@@ -1205,18 +1277,24 @@ impl Engine {
                     .tactics
                     .incoming_weapon_hits
                     .get(&injury.hit_id)
-                    .ok_or("Resolve the actual interrupting hit first")?;
+                    .ok_or_else(|| {
+                        EngineError::missing_evidence("Resolve the actual interrupting hit first")
+                    })?;
                 let damage = hit
                     .resolved_damage
                     .filter(|damage| *damage > 0)
-                    .ok_or("The activation injury must be an actual damaging resolved hit")?;
+                    .ok_or_else(|| {
+                        EngineError::rule_failure(
+                            "The activation injury must be an actual damaging resolved hit",
+                        )
+                    })?;
                 if hit.target != "self" || hit.cancelled || hit.resolved_at != Some(now) {
-                    return Err("Recall Spirit injury evidence must be a current resolved hit on the shaman, actually occurring during this activation".into());
+                    return Err(EngineError::rule_failure("Recall Spirit injury evidence must be a current resolved hit on the shaman, actually occurring during this activation"));
                 }
                 (damage, false, format!("weapon:{}", injury.hit_id))
             };
             if !seen.insert(identity) {
-                return Err("The same injury cannot be checked again through a weapon-hit/native-damage alias".into());
+                return Err(EngineError::rule_failure("The same injury cannot be checked again through a weapon-hit/native-damage alias"));
             }
             let total = self.actual_concentration_total(
                 d,
@@ -1235,7 +1313,7 @@ impl Engine {
             let basis = if continuous { damage / 2 } else { damage };
             let dc = basis
                 .checked_add(15)
-                .ok_or("Recall Spirit injury DC overflow")?;
+                .ok_or_else(|| EngineError::overflow("Recall Spirit injury DC overflow"))?;
             let survived = total >= dc;
             passed &= survived;
             injury_checks.push(pcgen_core::spirit_shaman::RecallSpiritInjury {
@@ -1258,25 +1336,29 @@ impl Engine {
         seconds: u64,
         source: &str,
         actual_death_confirmed: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if !actual_death_confirmed
             || seconds > d.class_play.scene.encounter.seconds
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            return Err("Supply an actual past/current death event and bounded evidence; observing a dead actor does not establish when it died".into());
+            let msg = "Supply an actual past/current death event and bounded evidence; observing a dead actor does not establish when it died";
+            return Err(if !actual_death_confirmed {
+                EngineError::missing_evidence(msg)
+            } else {
+                EngineError::invalid_input(msg)
+            });
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get(target)
-            .ok_or("Register the deceased actor")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the deceased actor"))?;
         if !actor.dead || actor.body == pcgen_core::class_play::TargetBody::Object {
-            return Err(
-                "Use an actually dead creature actor; this operation does not kill a creature"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Use an actually dead creature actor; this operation does not kill a creature",
+            ));
         }
         if d.class_play
             .spirit
@@ -1284,7 +1366,7 @@ impl Engine {
             .get(target)
             .is_some_and(|event| event.revived.is_none())
         {
-            return Err("This death already has an authoritative time; do not replace it to reopen a revival deadline".into());
+            return Err(EngineError::rule_failure("This death already has an authoritative time; do not replace it to reopen a revival deadline"));
         }
         let mut state = d.class_play.clone();
         state.spirit.recorded_deaths.insert(
@@ -1295,7 +1377,7 @@ impl Engine {
                 revived: None,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Death of {target} recorded at actual second {seconds}. No revival, deadline extension, HP edit or spell recovery is granted.")]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("Death of {target} recorded at actual second {seconds}. No revival, deadline extension, HP edit or spell recovery is granted.")])
     }
     pub fn record_spirit_possession(
         &self,
@@ -1304,7 +1386,7 @@ impl Engine {
         possessor: &str,
         source: &str,
         actual_possession: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         self.record_spirit_possession_at(
             d,
             host,
@@ -1324,26 +1406,31 @@ impl Engine {
         began: u64,
         source: &str,
         actual_possession: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if began > d.class_play.scene.encounter.seconds {
-            return Err("Possession onset cannot be in the future".into());
+            return Err(EngineError::invalid_input(
+                "Possession onset cannot be in the future",
+            ));
         }
         if !actual_possession
             || host == possessor
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            return Err("Supply distinct actual host/possessor actors and bounded evidence of an existing possession; this does not grant possession".into());
+            let msg = "Supply distinct actual host/possessor actors and bounded evidence of an existing possession; this does not grant possession";
+            return Err(if !actual_possession {
+                EngineError::missing_evidence(msg)
+            } else {
+                EngineError::invalid_input(msg)
+            });
         }
         for target in [host, possessor] {
-            let actor = d
-                .class_play
-                .scene
-                .actors
-                .get(target)
-                .ok_or("Register both possession actors")?;
+            let actor =
+                d.class_play.scene.actors.get(target).ok_or_else(|| {
+                    EngineError::missing_evidence("Register both possession actors")
+                })?;
             if actor.dead || actor.body == pcgen_core::class_play::TargetBody::Object {
-                return Err("Possession requires surviving creature actors, not an ordinary object or dead body".into());
+                return Err(EngineError::rule_failure("Possession requires surviving creature actors, not an ordinary object or dead body"));
             }
         }
         if d.class_play
@@ -1352,7 +1439,7 @@ impl Engine {
             .iter()
             .any(|record| record.host == host && began <= record.ended)
         {
-            return Err("New possession onset overlaps an already ended possession on this host. Historical backfill or same-second ordering requires an ordered event record; do not reopen an ended event".into());
+            return Err(EngineError::rule_failure("New possession onset overlaps an already ended possession on this host. Historical backfill or same-second ordering requires an ordered event record; do not reopen an ended event"));
         }
         if d.class_play.spirit.spirit_exorcisms.values().any(|event| {
             event.expelled
@@ -1361,7 +1448,7 @@ impl Engine {
                 && event.seconds <= began
                 && began < event.seconds.saturating_add(86400)
         }) {
-            return Err("This actual possession onset falls within the native successful Exorcism's same-host/same-possessor 24-hour ban; waiting until registration cannot bypass it".into());
+            return Err(EngineError::rule_failure("This actual possession onset falls within the native successful Exorcism's same-host/same-possessor 24-hour ban; waiting until registration cannot bypass it"));
         }
         if d.class_play
             .spirit
@@ -1370,80 +1457,18 @@ impl Engine {
             .and_then(|bans| bans.get(possessor))
             .is_some_and(|until| *until > d.class_play.scene.encounter.seconds)
         {
-            return Err("This possessor is barred from this same host by a successful Spirit Shaman exorcism".into());
+            return Err(EngineError::rule_failure("This possessor is barred from this same host by a successful Spirit Shaman exorcism"));
         }
-        if d.class_play
-            .spirit
-            .spirit_possessions
-            .get(host)
-            .is_some_and(|record| record.possessor != possessor)
-        {
-            return Err("Resolve the host's existing distinct possessor before replacing the possession record".into());
-        }
-        if d.class_play
-            .spirit
-            .spirit_possessions
-            .get(host)
-            .is_some_and(|record| record.recorded_at != began)
-        {
-            return Err("An existing possession onset cannot be rewritten; resolve its actual end before recording a distinct event".into());
-        }
-        if d.class_play
-            .spirit
-            .spirit_possessions
-            .get(host)
-            .is_some_and(|record| record.possessor == possessor && record.recorded_at == began)
-        {
-            return crate::feature_resolution::finish(d.class_play.clone(),true,vec!["Existing authoritative possession and original source/onset retained. A later blessing/circle does not expel an already present life force, and duplicate registration cannot rewrite its evidence.".into()]).map_err(Into::into);
-        }
-        if self.spirit_shaman_target_eligibility(d, possessor, None)? {
-            if began == d.class_play.scene.encounter.seconds {
-                if crate::spirit_warding::covers(d, host)? {
-                    return Err("Warding of the Spirits currently covers this host and prevents a new spirit possession; the protection applies regardless of the possessor's spell resistance. An earlier possession is not expelled".into());
-                }
-            } else if d.class_play.spirit.spirit_wardings.iter().any(|ward| {
-                ward.created <= began
-                    && began < ward.expires
-                    && ward.ended.as_ref().is_none_or(|(ended, _)| began <= *ended)
-            }) {
-                return Err("Historical possession overlaps a possible Warding interval; current positions, paths and suppression cannot establish past coverage. Supply ordered historical source geometry before registering this onset".into());
+        if let Some(existing) = d.class_play.spirit.spirit_possessions.get(host) {
+            if existing.possessor != possessor {
+                return Err(EngineError::rule_failure("Resolve the host's existing distinct possessor before replacing the possession record"));
             }
-        }
-        if host == "self" && self.spirit_shaman_target_eligibility(d, possessor, None)? {
-            for blessing in d
-                .class_play
-                .spirit
-                .past_spirit_blessings
-                .iter()
-                .chain(d.class_play.spirit.spirit_blessing.iter())
-            {
-                if began < blessing.created
-                    || blessing
-                        .ended
-                        .as_ref()
-                        .is_some_and(|(ended, _)| began > *ended)
-                {
-                    continue;
-                }
-                let protected = if began == d.class_play.scene.encounter.seconds {
-                    blessing.ended.is_none() && !blessing.suppressed
-                } else {
-                    let history=blessing.status_history.as_ref().ok_or("Historical possession overlaps a legacy blessing without suppression history; do not infer past protection from its current status")?;
-                    if history.iter().any(|event| event.seconds == began) {
-                        return Err("Possession and blessing status changed in the same historical second; their order needs explicit event-order integration".into());
-                    }
-                    history
-                        .iter()
-                        .rev()
-                        .find(|event| event.seconds <= began)
-                        .map(|event| event.active)
-                        .ok_or("Blessing history does not cover possession onset")?
-                };
-                if protected {
-                    return Err("Blessing of the Spirits was active at possession onset and blocks this new spirit possession; an earlier possession is not expelled".into());
-                }
+            if existing.recorded_at != began {
+                return Err(EngineError::rule_failure("An existing possession onset cannot be rewritten; resolve its actual end before recording a distinct event"));
             }
+            return crate::feature_resolution::finish(d.class_play.clone(),true,vec!["Existing authoritative possession and original source/onset retained. A later blessing/circle does not expel an already present life force, and duplicate registration cannot rewrite its evidence.".into()]);
         }
+        self.check_possession_ward_and_blessing_blocks(d, host, possessor, began)?;
         let mut state = d.class_play.clone();
         state.spirit.spirit_possessions.insert(
             host.into(),
@@ -1453,7 +1478,75 @@ impl Engine {
                 recorded_at: began,
             },
         );
-        crate::feature_resolution::finish(state,true,vec!["Actual possession recorded. No alignment, mind-control condition, source spell, HP or creature location is invented.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["Actual possession recorded. No alignment, mind-control condition, source spell, HP or creature location is invented.".into()])
+    }
+    fn check_possession_ward_and_blessing_blocks(
+        &self,
+        d: &CharacterDraft,
+        host: &str,
+        possessor: &str,
+        began: u64,
+    ) -> EngineResult<()> {
+        if !self.spirit_shaman_target_eligibility(d, possessor, None)? {
+            return Ok(());
+        }
+        let now = d.class_play.scene.encounter.seconds;
+        if began == now {
+            if crate::spirit_warding::covers(d, host)? {
+                return Err(EngineError::rule_failure("Warding of the Spirits currently covers this host and prevents a new spirit possession; the protection applies regardless of the possessor's spell resistance. An earlier possession is not expelled"));
+            }
+        } else if d.class_play.spirit.spirit_wardings.iter().any(|ward| {
+            ward.created <= began
+                && began < ward.expires
+                && ward.ended.as_ref().is_none_or(|(ended, _)| began <= *ended)
+        }) {
+            return Err(EngineError::missing_evidence("Historical possession overlaps a possible Warding interval; current positions, paths and suppression cannot establish past coverage. Supply ordered historical source geometry before registering this onset"));
+        }
+        if host != "self" {
+            return Ok(());
+        }
+        for blessing in d
+            .class_play
+            .spirit
+            .past_spirit_blessings
+            .iter()
+            .chain(d.class_play.spirit.spirit_blessing.iter())
+        {
+            if began < blessing.created
+                || blessing
+                    .ended
+                    .as_ref()
+                    .is_some_and(|(ended, _)| began > *ended)
+            {
+                continue;
+            }
+            let protected = if began == now {
+                blessing.ended.is_none() && !blessing.suppressed
+            } else {
+                let history = blessing.status_history.as_ref().ok_or_else(|| {
+                    EngineError::missing_evidence(
+                        "Historical possession overlaps a legacy blessing without suppression history; do not infer past protection from its current status",
+                    )
+                })?;
+                if history.iter().any(|event| event.seconds == began) {
+                    return Err(EngineError::needs_ruling("Possession and blessing status changed in the same historical second; their order needs explicit event-order integration"));
+                }
+                history
+                    .iter()
+                    .rev()
+                    .find(|event| event.seconds <= began)
+                    .map(|event| event.active)
+                    .ok_or_else(|| {
+                        EngineError::missing_evidence(
+                            "Blessing history does not cover possession onset",
+                        )
+                    })?
+            };
+            if protected {
+                return Err(EngineError::rule_failure("Blessing of the Spirits was active at possession onset and blocks this new spirit possession; an earlier possession is not expelled"));
+            }
+        }
+        Ok(())
     }
     pub fn end_spirit_possession(
         &self,
@@ -1462,20 +1555,27 @@ impl Engine {
         possessor: &str,
         source: &str,
         actual_end: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if !actual_end || source.trim().is_empty() || source.len() > 1000 {
-            return Err("Confirm an actually resolved possession ending and its source; registration does not dispel or exorcise a creature".into());
+            let msg = "Confirm an actually resolved possession ending and its source; registration does not dispel or exorcise a creature";
+            return Err(if !actual_end {
+                EngineError::missing_evidence(msg)
+            } else {
+                EngineError::invalid_input(msg)
+            });
         }
         let possession = d
             .class_play
             .spirit
             .spirit_possessions
             .get(host)
-            .ok_or("No registered ongoing possession on this host")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("No registered ongoing possession on this host")
+            })?;
         if possession.possessor != possessor
             || possession.recorded_at > d.class_play.scene.encounter.seconds
         {
-            return Err("Match the actual ongoing possessor/host and its valid onset before recording an end".into());
+            return Err(EngineError::rule_failure("Match the actual ongoing possessor/host and its valid onset before recording an end"));
         }
         let mut state = d.class_play.clone();
         state.spirit.spirit_possessions.remove(host);
@@ -1488,118 +1588,21 @@ impl Engine {
                 exorcism: None,
             },
         );
-        crate::feature_resolution::finish(state,true,vec!["Actual possession end recorded with original onset/source retained. No action, dispel, expulsion, new immunity, same-host ban, body movement or removal of independent control effects is granted. Existing Exorcism bans remain unchanged.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["Actual possession end recorded with original onset/source retained. No action, dispel, expulsion, new immunity, same-host ban, body movement or removal of independent control effects is granted. Existing Exorcism bans remain unchanged.".into()])
     }
     pub fn exorcise_spirit(
         &self,
         d: &CharacterDraft,
         req: ExorciseSpiritRequest<'_>,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
+        let (possession, total, dc) = self.validate_exorcise_spirit(d, req)?;
         let ExorciseSpiritRequest {
             event,
             host,
             die,
-            suppressed,
-            access_confirmed,
             source,
+            ..
         } = req;
-        crate::spellthief::require_supernatural_use(d, "self")?;
-        crate::native_charge::require_ordinary_action(d)?;
-        crate::monk_actions::require_action_available(d)?;
-        let level = d.level_in_class("Spirit Shaman");
-        if level < 13
-            || suppressed
-            || !access_confirmed
-            || !(1..=20).contains(&die)
-            || event.trim().is_empty()
-            || event.len() > 200
-            || source.trim().is_empty()
-            || source.len() > 1000
-            || d.class_play
-                .spirit
-                .spirit_exorcisms
-                .contains_key(event.trim())
-        {
-            return Err("Require unsuppressed Spirit Shaman 13, a unique full-round attempt, actual d20 and sourced access to the possessed host".into());
-        }
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register the shaman")?;
-        if actor.dead
-            || actor.unconscious
-            || ["paralyzed", "fascinated", "panicked", "cowering"]
-                .iter()
-                .any(|name| crate::combat::condition(&d.class_play, "self", name))
-        {
-            return Err("The shaman cannot perform the exorcism full-round action".into());
-        }
-        if crate::mantle_confusion::confused(d, "self")
-            && !d
-                .class_play
-                .combat
-                .tactics
-                .confusion_turn
-                .is_some_and(|(_, behavior)| {
-                    behavior == pcgen_core::combat::ConfusionBehavior::ActNormally
-                })
-        {
-            return Err("Exorcism during confusion requires Act Normally".into());
-        }
-        crate::monk_actions::require_same_plane(&d.class_play, "self", host)?;
-        let possession = d
-            .class_play
-            .spirit
-            .spirit_possessions
-            .get(host)
-            .ok_or("Record the actual possession first")?;
-        let victim = d
-            .class_play
-            .scene
-            .actors
-            .get(host)
-            .ok_or("Register the host")?;
-        if victim.dead {
-            return Err("A dead host needs source-specific possession/death resolution".into());
-        }
-        if d.class_play
-            .scene
-            .actors
-            .get(&possession.possessor)
-            .is_none_or(|actor| actor.dead)
-        {
-            return Err("The recorded possessor is unavailable or dead; reconcile the possession source before exorcising it".into());
-        }
-        crate::necromancy::require_actor(&d.class_play, &possession.possessor)?;
-        let hd = d
-            .class_play
-            .scene
-            .encounter
-            .combat
-            .get(&possession.possessor)
-            .filter(|facts| facts.hit_dice > 0)
-            .ok_or("Record the possessor's actual Hit Dice")?
-            .hit_dice;
-        let enemy_charisma =
-            (crate::necromancy::score(&d.class_play, &possession.possessor, "CHA")? - 10)
-                .div_euclid(2);
-        let snapshot = self.evaluate(d);
-        if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
-        }
-        let charisma = (*snapshot
-            .stats
-            .get("CHA")
-            .ok_or("Shaman Charisma unavailable")?
-            - 10)
-            .div_euclid(2);
-        let effective_level = level.saturating_sub(
-            crate::necromancy::negative_levels(&d.class_play, "self").max(0) as u32,
-        );
-        let total = i64::from(die) + i64::from(effective_level) + i64::from(charisma);
-        let dc = 10 + i64::from(hd) + i64::from(enemy_charisma);
         let expelled = total >= dc;
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_full_round_action(&mut state)?;
@@ -1626,7 +1629,9 @@ impl Engine {
                         .encounter
                         .seconds
                         .checked_add(86400)
-                        .ok_or("Exorcism protection expiry overflow")?,
+                        .ok_or_else(|| {
+                            EngineError::overflow("Exorcism protection expiry overflow")
+                        })?,
                 );
         }
         state.spirit.spirit_exorcisms.insert(
@@ -1646,7 +1651,133 @@ impl Engine {
                 ),
             },
         );
-        crate::feature_resolution::finish(state,expelled,vec![format!("Spirit Shaman Exorcism: class-level check {total} vs DC {dc}, expelled {expelled}. Full-round action spent on either result; natural 1/20 do not automatically decide this check. Success clears this registered possession and bars this same possessor/host pair for 24 hours. Source-specific emergence, body return, source effects and placement still require possession-method resolution; no other enchantment or possession is removed.")]).map_err(Into::into)
+        crate::feature_resolution::finish(state,expelled,vec![format!("Spirit Shaman Exorcism: class-level check {total} vs DC {dc}, expelled {expelled}. Full-round action spent on either result; natural 1/20 do not automatically decide this check. Success clears this registered possession and bars this same possessor/host pair for 24 hours. Source-specific emergence, body return, source effects and placement still require possession-method resolution; no other enchantment or possession is removed.")])
+    }
+    fn validate_exorcise_spirit<'a>(
+        &self,
+        d: &'a CharacterDraft,
+        req: ExorciseSpiritRequest<'_>,
+    ) -> EngineResult<(&'a pcgen_core::spirit_shaman::SpiritPossession, i64, i64)> {
+        let ExorciseSpiritRequest {
+            event,
+            host,
+            die,
+            suppressed,
+            access_confirmed,
+            source,
+        } = req;
+        crate::spellthief::require_supernatural_use(d, "self")?;
+        crate::native_charge::require_ordinary_action(d)?;
+        crate::monk_actions::require_action_available(d)?;
+        let level = d.level_in_class("Spirit Shaman");
+        let input_invalid = !(1..=20).contains(&die)
+            || event.trim().is_empty()
+            || event.len() > 200
+            || source.trim().is_empty()
+            || source.len() > 1000;
+        if level < 13
+            || suppressed
+            || !access_confirmed
+            || input_invalid
+            || d.class_play
+                .spirit
+                .spirit_exorcisms
+                .contains_key(event.trim())
+        {
+            let msg = "Require unsuppressed Spirit Shaman 13, a unique full-round attempt, actual d20 and sourced access to the possessed host";
+            return Err(if !access_confirmed {
+                EngineError::missing_evidence(msg)
+            } else if input_invalid {
+                EngineError::invalid_input(msg)
+            } else {
+                EngineError::rule_failure(msg)
+            });
+        }
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or_else(|| EngineError::missing_evidence("Register the shaman"))?;
+        if actor.dead
+            || actor.unconscious
+            || ["paralyzed", "fascinated", "panicked", "cowering"]
+                .iter()
+                .any(|name| crate::combat::condition(&d.class_play, "self", name))
+        {
+            return Err(EngineError::rule_failure(
+                "The shaman cannot perform the exorcism full-round action",
+            ));
+        }
+        if crate::mantle_confusion::confused(d, "self")
+            && !d
+                .class_play
+                .combat
+                .tactics
+                .confusion_turn
+                .is_some_and(|(_, behavior)| {
+                    behavior == pcgen_core::combat::ConfusionBehavior::ActNormally
+                })
+        {
+            return Err(EngineError::rule_failure(
+                "Exorcism during confusion requires Act Normally",
+            ));
+        }
+        crate::monk_actions::require_same_plane(&d.class_play, "self", host)?;
+        let possession = d
+            .class_play
+            .spirit
+            .spirit_possessions
+            .get(host)
+            .ok_or_else(|| EngineError::missing_evidence("Record the actual possession first"))?;
+        let victim = d
+            .class_play
+            .scene
+            .actors
+            .get(host)
+            .ok_or_else(|| EngineError::missing_evidence("Register the host"))?;
+        if victim.dead {
+            return Err(EngineError::rule_failure(
+                "A dead host needs source-specific possession/death resolution",
+            ));
+        }
+        if d.class_play
+            .scene
+            .actors
+            .get(&possession.possessor)
+            .is_none_or(|actor| actor.dead)
+        {
+            return Err(EngineError::rule_failure("The recorded possessor is unavailable or dead; reconcile the possession source before exorcising it"));
+        }
+        crate::necromancy::require_actor(&d.class_play, &possession.possessor)?;
+        let hd = d
+            .class_play
+            .scene
+            .encounter
+            .combat
+            .get(&possession.possessor)
+            .filter(|facts| facts.hit_dice > 0)
+            .ok_or_else(|| EngineError::missing_evidence("Record the possessor's actual Hit Dice"))?
+            .hit_dice;
+        let enemy_charisma =
+            (crate::necromancy::score(&d.class_play, &possession.possessor, "CHA")? - 10)
+                .div_euclid(2);
+        let snapshot = self.evaluate(d);
+        if !snapshot.is_available() {
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
+        }
+        let charisma = (*snapshot
+            .stats
+            .get("CHA")
+            .ok_or_else(|| EngineError::missing_evidence("Shaman Charisma unavailable"))?
+            - 10)
+            .div_euclid(2);
+        let effective_level = level.saturating_sub(
+            crate::necromancy::negative_levels(&d.class_play, "self").max(0) as u32,
+        );
+        let total = i64::from(die) + i64::from(effective_level) + i64::from(charisma);
+        let dc = 10 + i64::from(hd) + i64::from(enemy_charisma);
+        Ok((possession, total, dc))
     }
     pub fn record_ghost_warrior_weapon(
         &self,
@@ -1654,12 +1785,15 @@ impl Engine {
         held: bool,
         suppressed: bool,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
-        if d.level_in_class("Spirit Shaman") < 6 || source.trim().is_empty() || source.len() > 1000
-        {
-            return Err(
-                "Require Spirit Shaman 6 and current held-weapon/suppression evidence".into(),
-            );
+    ) -> EngineResult<crate::class_play::PlayResult> {
+        let source_invalid = source.trim().is_empty() || source.len() > 1000;
+        if d.level_in_class("Spirit Shaman") < 6 || source_invalid {
+            let msg = "Require Spirit Shaman 6 and current held-weapon/suppression evidence";
+            return Err(if source_invalid {
+                EngineError::invalid_input(msg)
+            } else {
+                EngineError::rule_failure(msg)
+            });
         }
         let weapon = d
             .class_play
@@ -1667,9 +1801,11 @@ impl Engine {
             .combat_state
             .weapon
             .as_ref()
-            .ok_or("Select the actual melee weapon first")?;
+            .ok_or_else(|| EngineError::missing_evidence("Select the actual melee weapon first"))?;
         if !self.pack().equipment.contains_key(&weapon.equipment) {
-            return Err("Selected weapon definition unavailable".into());
+            return Err(EngineError::rule_data(
+                "Selected weapon definition unavailable",
+            ));
         }
         let mut state = d.class_play.clone();
         state.spirit.ghost_warrior_weapon = Some(pcgen_core::spirit_shaman::GhostWarriorWeapon {
@@ -1678,29 +1814,35 @@ impl Engine {
             suppressed,
             source: source.trim().into(),
         });
-        crate::feature_resolution::finish(state,true,vec!["Ghost Warrior held-weapon facts recorded for the selected weapon. Ghost touch is conditional while held and unsuppressed; no enhancement bonus, permanent item property, draw action or DR bypass is granted. Update these facts after releasing/disarming the weapon.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["Ghost Warrior held-weapon facts recorded for the selected weapon. Ghost touch is conditional while held and unsuppressed; no enhancement bonus, permanent item property, draw action or DR bypass is granted. Update these facts after releasing/disarming the weapon.".into()])
     }
     pub fn queue_incorporeal_melee(
         &self,
         d: &CharacterDraft,
         target: &str,
         die: u32,
-    ) -> Result<crate::class_play::PlayResult, String> {
-        if !(1..=100).contains(&die)
+    ) -> EngineResult<crate::class_play::PlayResult> {
+        let die_invalid = !(1..=100).contains(&die);
+        if die_invalid
             || d.class_play.spirit.next_incorporeal_melee.is_some()
             || !crate::spirit_form::incorporeal(&d.class_play, target)
         {
-            return Err("Queue one separate damage-ignore percentile for a current incorporeal target; clear an earlier queue first".into());
+            let msg = "Queue one separate damage-ignore percentile for a current incorporeal target; clear an earlier queue first";
+            return Err(if die_invalid {
+                EngineError::invalid_input(msg)
+            } else {
+                EngineError::rule_failure(msg)
+            });
         }
         let mut state = d.class_play.clone();
         state.spirit.next_incorporeal_melee =
             Some((target.into(), state.scene.encounter.seconds, die));
-        crate::feature_resolution::finish(state,true,vec!["Queued one current melee incorporeal damage-ignore percentile. It is consumed by the next melee attack even if it misses or attacks another target, and is separate from concealment/Blind-Fight.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["Queued one current melee incorporeal damage-ignore percentile. It is consumed by the next melee attack even if it misses or attacks another target, and is separate from concealment/Blind-Fight.".into()])
     }
     pub fn clear_incorporeal_melee(
         &self,
         d: &CharacterDraft,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let mut state = d.class_play.clone();
         state.spirit.next_incorporeal_melee = None;
         crate::feature_resolution::finish(
@@ -1708,7 +1850,6 @@ impl Engine {
             true,
             vec!["Pending incorporeal melee percentile cleared.".into()],
         )
-        .map_err(Into::into)
     }
     /// Resolve only contact for an externally spent incoming incorporeal touch.
     /// Its source-specific damage/ability effects must not be treated as weapon
@@ -1717,7 +1858,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         req: GhostWarriorTouchRequest<'_>,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let GhostWarriorTouchRequest {
             event,
             attacker,
@@ -1728,36 +1869,40 @@ impl Engine {
             suppressed,
             source,
         } = req;
-        if d.level_in_class("Spirit Shaman") < 6
-            || suppressed
-            || !ordinary_contact_confirmed
-            || !(1..=20).contains(&die)
+        let input_invalid = !(1..=20).contains(&die)
             || !(-1000..=1000).contains(&attack_bonus)
             || !(-1000..=1000).contains(&normal_ac)
             || event.trim().is_empty()
             || event.len() > 200
             || source.trim().is_empty()
-            || source.len() > 1000
+            || source.len() > 1000;
+        if d.level_in_class("Spirit Shaman") < 6
+            || suppressed
+            || !ordinary_contact_confirmed
+            || input_invalid
             || d.class_play
                 .spirit
                 .ghost_warrior_touches
                 .contains_key(event.trim())
         {
-            return Err("Require unsuppressed Spirit Shaman 6, a unique incoming touch event, valid d20, sourced current complete attack bonus/normal AC and confirmed ordinary physical contact circumstances".into());
+            let msg = "Require unsuppressed Spirit Shaman 6, a unique incoming touch event, valid d20, sourced current complete attack bonus/normal AC and confirmed ordinary physical contact circumstances";
+            return Err(if !ordinary_contact_confirmed {
+                EngineError::missing_evidence(msg)
+            } else if input_invalid {
+                EngineError::invalid_input(msg)
+            } else {
+                EngineError::rule_failure(msg)
+            });
         }
         crate::spellthief::require_supernatural_use(d, "self")?;
-        let origin = d
-            .class_play
-            .scene
-            .actors
-            .get(attacker)
-            .ok_or("Register the incorporeal attacker")?;
-        let target = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register the Spirit Shaman defender")?;
+        let origin =
+            d.class_play.scene.actors.get(attacker).ok_or_else(|| {
+                EngineError::missing_evidence("Register the incorporeal attacker")
+            })?;
+        let target =
+            d.class_play.scene.actors.get("self").ok_or_else(|| {
+                EngineError::missing_evidence("Register the Spirit Shaman defender")
+            })?;
         if attacker == "self"
             || origin.dead
             || origin.unconscious
@@ -1770,7 +1915,7 @@ impl Engine {
             )
             || !crate::spirit_form::incorporeal(&d.class_play, attacker)
         {
-            return Err("Use an actual capable separate incorporeal attacker in reach of the surviving defender; ordinary corporeal and remote-touch attacks need their own workflow".into());
+            return Err(EngineError::rule_failure("Use an actual capable separate incorporeal attacker in reach of the surviving defender; ordinary corporeal and remote-touch attacks need their own workflow"));
         }
         crate::monk_actions::require_same_plane(&d.class_play, attacker, "self")?;
         crate::necromancy::require_actor(&d.class_play, attacker)?;
@@ -1785,7 +1930,7 @@ impl Engine {
         {
             let native_ac = self.knight_ac_against(d, attacker, false)?;
             if normal_ac != native_ac {
-                return Err(format!("With an active spirit blessing, supply native current normal AC {native_ac}, including its nonstacking deflection adjustment; exceptional external AC components need separate integration"));
+                return Err(EngineError::rule_failure(format!("With an active spirit blessing, supply native current normal AC {native_ac}, including its nonstacking deflection adjustment; exceptional external AC components need separate integration")));
             }
         }
         let contact = die == 20
@@ -1804,7 +1949,7 @@ impl Engine {
             },
         );
         crate::combat::note_confusion_attack(d, &mut state, attacker, "self");
-        crate::feature_resolution::finish(state,contact,vec![format!("Ghost Warrior incoming incorporeal touch {event}: d20 {die} + {attack_bonus} vs normal AC {normal_ac}, contact {contact}. Normal armor/shield/natural-armor contributions remain eligible rather than using touch AC. Current complete totals and ordinary contact circumstances are sourced; no defender action, attacker action refresh, damage, critical or source ability effect is granted/replayed.")]).map_err(Into::into)
+        crate::feature_resolution::finish(state,contact,vec![format!("Ghost Warrior incoming incorporeal touch {event}: d20 {die} + {attack_bonus} vs normal AC {normal_ac}, contact {contact}. Normal armor/shield/natural-armor contributions remain eligible rather than using touch AC. Current complete totals and ordinary contact circumstances are sourced; no defender action, attacker action refresh, damage, critical or source ability effect is granted/replayed.")])
     }
     pub fn recover_spirit_spells(
         &self,
@@ -1812,23 +1957,36 @@ impl Engine {
         prior: &[pcgen_core::spirit_shaman::SpiritSlotExpenditure],
         complete_prior_history: bool,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let now = d.class_play.scene.encounter.seconds;
         let record = d
             .class_play
             .spirit
             .spirit_meditation
             .as_ref()
-            .ok_or("No native daily meditation")?;
-        let session=record.sessions.last().filter(|session|session.completed==Some(now) && session.retrieval_committed && !session.recovery_applied && session.interrupted.is_none()).ok_or("Recover once at the actual completed meditation after committing its retrieved selections")?;
-        if session.class_level != d.level_in_class("Spirit Shaman")
-            || source.trim().is_empty()
-            || source.len() > 1000
-            || prior.len() > 1000
-        {
-            return Err(
-                "Require unchanged class level and a bounded recovery/history source".into(),
-            );
+            .ok_or_else(|| EngineError::rule_failure("No native daily meditation"))?;
+        let session = record
+            .sessions
+            .last()
+            .filter(|session| {
+                session.completed == Some(now)
+                    && session.retrieval_committed
+                    && !session.recovery_applied
+                    && session.interrupted.is_none()
+            })
+            .ok_or_else(|| {
+                EngineError::rule_failure(
+                    "Recover once at the actual completed meditation after committing its retrieved selections",
+                )
+            })?;
+        let input_invalid = source.trim().is_empty() || source.len() > 1000 || prior.len() > 1000;
+        if session.class_level != d.level_in_class("Spirit Shaman") || input_invalid {
+            let msg = "Require unchanged class level and a bounded recovery/history source";
+            return Err(if input_invalid {
+                EngineError::invalid_input(msg)
+            } else {
+                EngineError::rule_failure(msg)
+            });
         }
         if d.class_play
             .divine
@@ -1837,14 +1995,14 @@ impl Engine {
             .iter()
             .any(|loss| loss.target == "self" && loss.expires > now)
         {
-            return Err("Spirit Shaman recovery with active timed negative-level slot losses requires its dedicated track-choice integration before recovery".into());
+            return Err(EngineError::not_implemented("Spirit Shaman recovery with active timed negative-level slot losses requires its dedicated track-choice integration before recovery"));
         }
-        let tracking = record
-            .cast_tracking_started
-            .ok_or("Native cast-history coverage is unavailable")?;
+        let tracking = record.cast_tracking_started.ok_or_else(|| {
+            EngineError::missing_evidence("Native cast-history coverage is unavailable")
+        })?;
         let cutoff = now.saturating_sub(28800);
         if (now < 28800 || tracking > cutoff) && !complete_prior_history {
-            return Err("Confirm complete actual spell-slot expenditure history for the part of the preceding eight hours before native tracking began, including an explicit empty history if none".into());
+            return Err(EngineError::missing_evidence("Confirm complete actual spell-slot expenditure history for the part of the preceding eight hours before native tracking began, including an explicit empty history if none"));
         }
         if !prior.is_empty()
             && record
@@ -1852,7 +2010,7 @@ impl Engine {
                 .iter()
                 .any(|session| session.recovery_applied)
         {
-            return Err("Pre-tracking history was already established by an earlier recovery; do not submit it again".into());
+            return Err(EngineError::rule_failure("Pre-tracking history was already established by an earlier recovery; do not submit it again"));
         }
         let mut recent = std::collections::BTreeMap::<u32, u32>::new();
         for event in prior {
@@ -1863,7 +2021,7 @@ impl Engine {
                 || event.count == 0
                 || event.count > 1000
             {
-                return Err("External history covers only actual bounded expenditures in the preceding eight hours before native tracking; do not duplicate native events".into());
+                return Err(EngineError::invalid_input("External history covers only actual bounded expenditures in the preceding eight hours before native tracking; do not duplicate native events"));
             }
         }
         for event in record
@@ -1873,9 +2031,9 @@ impl Engine {
             .filter(|event| event.seconds >= cutoff && event.seconds <= now)
         {
             let count = recent.entry(event.level).or_default();
-            *count = count
-                .checked_add(event.count)
-                .ok_or("Recent Spirit Shaman expenditure overflow")?;
+            *count = count.checked_add(event.count).ok_or_else(|| {
+                EngineError::overflow("Recent Spirit Shaman expenditure overflow")
+            })?;
         }
         let mut state = d.class_play.clone();
         state
@@ -1892,20 +2050,23 @@ impl Engine {
             .spirit
             .spirit_meditation
             .as_mut()
-            .ok_or("Meditation disappeared")?;
+            .ok_or_else(|| EngineError::rule_failure("Meditation disappeared"))?;
         record.expenditures.extend_from_slice(prior);
-        let session = record.sessions.last_mut().ok_or("Meditation disappeared")?;
+        let session = record
+            .sessions
+            .last_mut()
+            .ok_or_else(|| EngineError::rule_failure("Meditation disappeared"))?;
         session.recovery_applied = true;
         session
             .source
             .push_str(&format!("; recovery/history: {}", source.trim()));
-        crate::feature_resolution::finish(state,true,vec![format!("Spirit Shaman daily spell recovery applied once; preceding-eight-hour expenditure remains unavailable by slot level: {recent:?}. Other class slots, daily powers and existing spell effects are preserved. Recovery source: {}",source.trim())]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("Spirit Shaman daily spell recovery applied once; preceding-eight-hour expenditure remains unavailable by slot level: {recent:?}. Other class slots, daily powers and existing spell effects are preserved. Recovery source: {}",source.trim())])
     }
     pub fn commit_spirit_retrieval(
         &self,
         d: &CharacterDraft,
         spells: &[String],
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         let choices = spells
             .iter()
             .map(|spell| pcgen_core::spirit_shaman::SpiritRetrievalChoice {
@@ -1920,145 +2081,62 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         spells: &[pcgen_core::spirit_shaman::SpiritRetrievalChoice],
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         if d.build_history.is_some() || spells.len() > 100 {
-            return Err("Use current daily retrieval with at most 100 selected variants; historical acquisition needs its own ordered path".into());
+            let msg = "Use current daily retrieval with at most 100 selected variants; historical acquisition needs its own ordered path";
+            return Err(if spells.len() > 100 {
+                EngineError::invalid_input(msg)
+            } else {
+                EngineError::not_implemented(msg)
+            });
         }
-        let session=d.class_play.spirit.spirit_meditation.as_ref().and_then(|record|record.sessions.last())
-            .filter(|session|session.completed.is_some() && session.interrupted.is_none() && !session.retrieval_committed)
-            .ok_or("Complete an unused uninterrupted meditation before committing the entire daily selection")?;
+        let session = d
+            .class_play
+            .spirit
+            .spirit_meditation
+            .as_ref()
+            .and_then(|record| record.sessions.last())
+            .filter(|session| {
+                session.completed.is_some()
+                    && session.interrupted.is_none()
+                    && !session.retrieval_committed
+            })
+            .ok_or_else(|| {
+                EngineError::rule_failure(
+                    "Complete an unused uninterrupted meditation before committing the entire daily selection",
+                )
+            })?;
         if session.completed != Some(d.class_play.scene.encounter.seconds)
             || session.class_level != d.level_in_class("Spirit Shaman")
         {
-            return Err("Bind retrieval to the actual completion time and unchanged class level; do not reconstruct past selections using later qualifications".into());
+            return Err(EngineError::rule_failure("Bind retrieval to the actual completion time and unchanged class level; do not reconstruct past selections using later qualifications"));
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
-        let wisdom = *snapshot.stats.get("WIS").ok_or("Wisdom unavailable")?;
-        let catalog = self.spell_catalog(d, "Spirit Shaman")?;
-        let mut selected = Vec::new();
-        let mut names = std::collections::BTreeSet::new();
-        let mut counts = std::collections::BTreeMap::<u32, u32>::new();
+        let wisdom = *snapshot
+            .stats
+            .get("WIS")
+            .ok_or_else(|| EngineError::missing_evidence("Wisdom unavailable"))?;
+        let catalog = self.spell_catalog_checked(d, "Spirit Shaman")?;
         let effects = self.apply_effects(d);
         let mut qualified = d.clone();
         qualified.stats = snapshot.stats.clone();
+        let ctx = SpiritRetrievalContext {
+            wisdom,
+            snapshot: &snapshot,
+            catalog: &catalog,
+            effects: &effects,
+            qualified: &qualified,
+        };
+        let mut selected = Vec::new();
+        let mut names = std::collections::BTreeSet::new();
+        let mut counts = std::collections::BTreeMap::<u32, u32>::new();
         for choice in spells {
-            let name = &choice.spell;
-            let candidate = catalog
-                .iter()
-                .find(|entry| entry.spell.eq_ignore_ascii_case(name) && !entry.prohibited)
-                .ok_or_else(|| {
-                    format!("{name}: unavailable on the current Spirit Shaman source list")
-                })?;
-            let definition = self
-                .pack()
-                .spells
-                .values()
-                .find(|spell| spell.name.eq_ignore_ascii_case(&candidate.spell))
-                .ok_or("Retrieved spell definition unavailable")?;
-            let mut retrieval_level = candidate.level;
-            let mut effective = candidate.level as i32;
-            let mut duration = definition.profile.duration.clone();
-            let mut multiplier = 1;
-            let mut applied = Vec::new();
-            for rule in &choice.metamagic {
-                if applied.contains(rule) {
-                    return Err(
-                        "The same metamagic feat cannot be applied twice to one retrieved variant"
-                            .into(),
-                    );
-                }
-                let entity=self.pack().entities.iter().find(|entity|entity.metadata.spell_rule==Some(*rule)
-                    && (crate::effects::ability_matches_draft(self.pack(), d, entity) || effects.active_abilities.contains(&entity.id.key)))
-                    .ok_or_else(||format!("The retrieved variant requires an actually held metamagic feat: {rule:?}"))?;
-                for requirement in &entity.requirements {
-                    if crate::effects::predicate_result(Some(requirement), &qualified, &effects)
-                        != Some(true)
-                    {
-                        return Err(format!(
-                            "Unmet or unresolved retrieval feat prerequisite: {}",
-                            entity.name
-                        ));
-                    }
-                }
-                let increase = if *rule == pcgen_core::magic::SpellRule::Heighten {
-                    let heightened=choice.heighten_to.filter(|level|*level>candidate.level && *level<=9).ok_or("Heighten retrieval requires an explicit higher effective spell level, at most nine")?;
-                    effective = heightened as i32;
-                    heightened - candidate.level
-                } else {
-                    let adjustment = crate::metamagic::transform(
-                        self.pack(),
-                        definition,
-                        *rule,
-                        false,
-                        crate::metamagic::MetamagicState {
-                            effective: &mut effective,
-                            duration: &mut duration,
-                            range: definition.profile.range,
-                            multiplier: &mut multiplier,
-                        },
-                    )?;
-                    crate::class_features::improved_cost(self.pack(), d, adjustment)
-                };
-                retrieval_level = retrieval_level
-                    .checked_add(increase)
-                    .ok_or("Retrieval slot level overflow")?;
-                applied.push(*rule);
-            }
-            if choice.heighten_to.is_some()
-                && !applied.contains(&pcgen_core::magic::SpellRule::Heighten)
-            {
-                return Err(
-                    "A heightened level requires Heighten Spell in this retrieved variant".into(),
-                );
-            }
-            if candidate.level > 9 || retrieval_level > 9 || wisdom < 10 + effective {
-                return Err("Retrieval requires supported spell/slot levels through nine and sufficient Wisdom for the effective spell level".into());
-            }
-            let mut identity = applied
-                .iter()
-                .map(|rule| format!("{rule:?}"))
-                .collect::<Vec<_>>();
-            identity.sort();
-            if !names.insert(format!(
-                "{}|{}|{:?}",
-                candidate.spell.to_ascii_lowercase(),
-                identity.join(","),
-                choice.heighten_to
-            )) {
-                return Err("Do not retrieve an identical variant twice; one identity permits repeated casts from daily slots".into());
-            }
-            if snapshot
-                .spell_slots
-                .get(&format!("Spirit Shaman|{retrieval_level}"))
-                .copied()
-                .unwrap_or(0)
-                == 0
-            {
-                return Err(
-                    "The retrieved variant's adjusted level has no current daily casting capacity"
-                        .into(),
-                );
-            }
-            let count = counts.entry(retrieval_level).or_default();
-            *count += 1;
-            let limit = snapshot
-                .known_limits
-                .get(&format!("Spirit Shaman|{retrieval_level}"))
-                .copied()
-                .unwrap_or(0);
-            if *count > limit {
-                return Err(format!("Spell level {retrieval_level} exceeds its printed daily retrieval limit {limit}"));
-            }
-            selected.push(pcgen_core::spirit_shaman::RetrievedSpiritSpell {
-                spell: candidate.spell.clone(),
-                base_level: candidate.level,
-                retrieval_level,
-                metamagic: applied,
-                heighten_to: choice.heighten_to,
-            });
+            let entry =
+                self.resolve_retrieved_spirit_choice(d, &ctx, choice, &mut names, &mut counts)?;
+            selected.push(entry);
         }
         let mut result = d.clone();
         result.spells.retain(|spell| {
@@ -2089,15 +2167,161 @@ impl Engine {
             .spirit_meditation
             .as_mut()
             .and_then(|record| record.sessions.last_mut())
-            .ok_or("Meditation disappeared")?;
+            .ok_or_else(|| EngineError::rule_failure("Meditation disappeared"))?;
         session.retrieved = selected;
         session.retrieval_committed = true;
         result.class_play.revision = result
             .class_play
             .revision
             .checked_add(1)
-            .ok_or("Revision overflow")?;
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(result)
+    }
+    fn resolve_retrieved_spirit_choice(
+        &self,
+        d: &CharacterDraft,
+        ctx: &SpiritRetrievalContext<'_>,
+        choice: &pcgen_core::spirit_shaman::SpiritRetrievalChoice,
+        names: &mut std::collections::BTreeSet<String>,
+        counts: &mut std::collections::BTreeMap<u32, u32>,
+    ) -> EngineResult<pcgen_core::spirit_shaman::RetrievedSpiritSpell> {
+        let name = &choice.spell;
+        let candidate = ctx
+            .catalog
+            .iter()
+            .find(|entry| entry.spell.eq_ignore_ascii_case(name) && !entry.prohibited)
+            .ok_or_else(|| {
+                EngineError::rule_failure(format!(
+                    "{name}: unavailable on the current Spirit Shaman source list"
+                ))
+            })?;
+        let definition = self
+            .pack()
+            .spells
+            .values()
+            .find(|spell| spell.name.eq_ignore_ascii_case(&candidate.spell))
+            .ok_or_else(|| EngineError::rule_data("Retrieved spell definition unavailable"))?;
+        let mut retrieval_level = candidate.level;
+        let mut effective = candidate.level as i32;
+        let mut duration = definition.profile.duration.clone();
+        let mut multiplier = 1;
+        let mut applied = Vec::new();
+        for rule in &choice.metamagic {
+            if applied.contains(rule) {
+                return Err(EngineError::invalid_input(
+                    "The same metamagic feat cannot be applied twice to one retrieved variant",
+                ));
+            }
+            let entity = self
+                .pack()
+                .entities
+                .iter()
+                .find(|entity| {
+                    entity.metadata.spell_rule == Some(*rule)
+                        && (crate::effects::ability_matches_draft(self.pack(), d, entity)
+                            || ctx.effects.active_abilities.contains(&entity.id.key))
+                })
+                .ok_or_else(|| {
+                    EngineError::rule_failure(format!(
+                        "The retrieved variant requires an actually held metamagic feat: {rule:?}"
+                    ))
+                })?;
+            for requirement in &entity.requirements {
+                if crate::effects::predicate_result(Some(requirement), ctx.qualified, ctx.effects)
+                    != Some(true)
+                {
+                    return Err(EngineError::rule_failure(format!(
+                        "Unmet or unresolved retrieval feat prerequisite: {}",
+                        entity.name
+                    )));
+                }
+            }
+            let increase = if *rule == pcgen_core::magic::SpellRule::Heighten {
+                let heightened = choice
+                    .heighten_to
+                    .filter(|level| *level > candidate.level && *level <= 9)
+                    .ok_or_else(|| {
+                        EngineError::invalid_input(
+                            "Heighten retrieval requires an explicit higher effective spell level, at most nine",
+                        )
+                    })?;
+                effective = heightened as i32;
+                heightened - candidate.level
+            } else {
+                let adjustment = crate::metamagic::transform(
+                    self.pack(),
+                    definition,
+                    *rule,
+                    false,
+                    crate::metamagic::MetamagicState {
+                        effective: &mut effective,
+                        duration: &mut duration,
+                        range: definition.profile.range,
+                        multiplier: &mut multiplier,
+                    },
+                )?;
+                crate::class_features::improved_cost(self.pack(), d, adjustment)
+            };
+            retrieval_level = retrieval_level
+                .checked_add(increase)
+                .ok_or_else(|| EngineError::overflow("Retrieval slot level overflow"))?;
+            applied.push(*rule);
+        }
+        if choice.heighten_to.is_some()
+            && !applied.contains(&pcgen_core::magic::SpellRule::Heighten)
+        {
+            return Err(EngineError::invalid_input(
+                "A heightened level requires Heighten Spell in this retrieved variant",
+            ));
+        }
+        if candidate.level > 9 || retrieval_level > 9 || ctx.wisdom < 10 + effective {
+            return Err(EngineError::rule_failure("Retrieval requires supported spell/slot levels through nine and sufficient Wisdom for the effective spell level"));
+        }
+        let mut identity = applied
+            .iter()
+            .map(|rule| format!("{rule:?}"))
+            .collect::<Vec<_>>();
+        identity.sort();
+        if !names.insert(format!(
+            "{}|{}|{:?}",
+            candidate.spell.to_ascii_lowercase(),
+            identity.join(","),
+            choice.heighten_to
+        )) {
+            return Err(EngineError::invalid_input("Do not retrieve an identical variant twice; one identity permits repeated casts from daily slots"));
+        }
+        if ctx
+            .snapshot
+            .spell_slots
+            .get(&format!("Spirit Shaman|{retrieval_level}"))
+            .copied()
+            .unwrap_or(0)
+            == 0
+        {
+            return Err(EngineError::rule_failure(
+                "The retrieved variant's adjusted level has no current daily casting capacity",
+            ));
+        }
+        let count = counts.entry(retrieval_level).or_default();
+        *count += 1;
+        let limit = ctx
+            .snapshot
+            .known_limits
+            .get(&format!("Spirit Shaman|{retrieval_level}"))
+            .copied()
+            .unwrap_or(0);
+        if *count > limit {
+            return Err(EngineError::rule_failure(format!(
+                "Spell level {retrieval_level} exceeds its printed daily retrieval limit {limit}"
+            )));
+        }
+        Ok(pcgen_core::spirit_shaman::RetrievedSpiritSpell {
+            spell: candidate.spell.clone(),
+            base_level: candidate.level,
+            retrieval_level,
+            metamagic: applied,
+            heighten_to: choice.heighten_to,
+        })
     }
     pub fn begin_spirit_meditation(
         &self,
@@ -2105,52 +2329,60 @@ impl Engine {
         scheduled_second: u32,
         earliest_after_missed_time: bool,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         let level = d.level_in_class("Spirit Shaman");
         let now = d.class_play.scene.encounter.seconds;
-        if level == 0
-            || d.build_history.is_some()
-            || scheduled_second >= 86400
-            || source.trim().is_empty()
-            || source.len() > 1000
-        {
-            return Err("Require a current Spirit Shaman, daily scheduled second 0–86399 and a bounded source for quiet meditation; historical retrieval requires an ordered history".into());
+        let input_invalid =
+            scheduled_second >= 86400 || source.trim().is_empty() || source.len() > 1000;
+        if level == 0 || d.build_history.is_some() || input_invalid {
+            let msg = "Require a current Spirit Shaman, daily scheduled second 0–86399 and a bounded source for quiet meditation; historical retrieval requires an ordered history";
+            return Err(if input_invalid {
+                EngineError::invalid_input(msg)
+            } else if d.build_history.is_some() {
+                EngineError::not_implemented(msg)
+            } else {
+                EngineError::rule_failure(msg)
+            });
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register the shaman")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the shaman"))?;
         if actor.dead
             || actor.unconscious
             || crate::bard::fascinated(d, "self")
             || d.class_play.scene.encounter.rage.is_some()
         {
-            return Err("The shaman must be conscious and able to meditate quietly".into());
+            return Err(EngineError::rule_failure(
+                "The shaman must be conscious and able to meditate quietly",
+            ));
         }
         if now % 86400 != u64::from(scheduled_second) && !earliest_after_missed_time {
-            return Err("Begin at the chosen daily time, or supply evidence that this is the first opportunity after missing it".into());
+            return Err(EngineError::rule_failure("Begin at the chosen daily time, or supply evidence that this is the first opportunity after missing it"));
         }
         if let Some(record) = &d.class_play.spirit.spirit_meditation {
             if record.scheduled_second != scheduled_second {
-                return Err("The chosen daily meditation time is already fixed; this operation cannot move it to obtain another recovery".into());
+                return Err(EngineError::rule_failure("The chosen daily meditation time is already fixed; this operation cannot move it to obtain another recovery"));
             }
             if record
                 .sessions
                 .iter()
                 .any(|session| session.completed.is_none() && session.interrupted.is_none())
             {
-                return Err("Complete or interrupt the ongoing meditation first".into());
+                return Err(EngineError::rule_failure(
+                    "Complete or interrupt the ongoing meditation first",
+                ));
             }
             if record
                 .sessions
                 .iter()
                 .any(|session| session.day == now / 86400 && session.completed.is_some())
             {
-                return Err("This daily meditation has already been completed; retrieval cannot create another recovery today".into());
+                return Err(EngineError::rule_failure("This daily meditation has already been completed; retrieval cannot create another recovery today"));
             }
         }
         let mut state = d.class_play.clone();
@@ -2181,14 +2413,14 @@ impl Engine {
                 recovery_applied: false,
                 retrieved: Vec::new(),
             });
-        crate::feature_resolution::finish(state,true,vec!["One-hour Spirit Shaman meditation started; elapsed time must advance separately. No slots, retrieved spells or daily class powers are refreshed at the start.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["One-hour Spirit Shaman meditation started; elapsed time must advance separately. No slots, retrieved spells or daily class powers are refreshed at the start.".into()])
     }
     pub fn complete_spirit_meditation(
         &self,
         d: &CharacterDraft,
         uninterrupted: bool,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         let record = d
@@ -2196,37 +2428,44 @@ impl Engine {
             .spirit
             .spirit_meditation
             .as_ref()
-            .ok_or("Begin the daily meditation first")?;
+            .ok_or_else(|| EngineError::rule_failure("Begin the daily meditation first"))?;
         let session = record
             .sessions
             .last()
             .filter(|session| session.completed.is_none() && session.interrupted.is_none())
-            .ok_or("No unfinished meditation")?;
+            .ok_or_else(|| EngineError::rule_failure("No unfinished meditation"))?;
         let now = d.class_play.scene.encounter.seconds;
+        let ready_at = session
+            .started
+            .checked_add(3600)
+            .ok_or_else(|| EngineError::overflow("Meditation time overflow"))?;
+        let source_invalid = source.trim().is_empty() || source.len() > 1000;
         if !uninterrupted
-            || source.trim().is_empty()
-            || source.len() > 1000
-            || now
-                < session
-                    .started
-                    .checked_add(3600)
-                    .ok_or("Meditation time overflow")?
+            || source_invalid
+            || now < ready_at
             || session.class_level != d.level_in_class("Spirit Shaman")
         {
-            return Err("Complete one uninterrupted hour at the recorded class level with current source evidence; beginning or waiting less than an hour grants no recovery".into());
+            let msg = "Complete one uninterrupted hour at the recorded class level with current source evidence; beginning or waiting less than an hour grants no recovery";
+            return Err(if source_invalid {
+                EngineError::invalid_input(msg)
+            } else {
+                EngineError::rule_failure(msg)
+            });
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register the shaman")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the shaman"))?;
         if actor.dead
             || actor.unconscious
             || crate::bard::fascinated(d, "self")
             || d.class_play.scene.encounter.rage.is_some()
         {
-            return Err("The shaman cannot complete quiet meditation in this state".into());
+            return Err(EngineError::rule_failure(
+                "The shaman cannot complete quiet meditation in this state",
+            ));
         }
         let mut state = d.class_play.clone();
         let session = state
@@ -2234,20 +2473,22 @@ impl Engine {
             .spirit_meditation
             .as_mut()
             .and_then(|record| record.sessions.last_mut())
-            .ok_or("Meditation disappeared")?;
+            .ok_or_else(|| EngineError::rule_failure("Meditation disappeared"))?;
         session.completed = Some(now);
         session
             .source
             .push_str(&format!("; completion: {}", source.trim()));
-        crate::feature_resolution::finish(state,true,vec!["One uninterrupted hour of Spirit Shaman meditation completed. The completed event is available for a single retrieval transaction; this operation alone does not clear spent slots, grant spells or reset Chastise Spirits.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["One uninterrupted hour of Spirit Shaman meditation completed. The completed event is available for a single retrieval transaction; this operation alone does not clear spent slots, grant spells or reset Chastise Spirits.".into()])
     }
     pub fn interrupt_spirit_meditation(
         &self,
         d: &CharacterDraft,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if source.trim().is_empty() || source.len() > 1000 {
-            return Err("Supply a bounded interruption source".into());
+            return Err(EngineError::invalid_input(
+                "Supply a bounded interruption source",
+            ));
         }
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
@@ -2257,9 +2498,9 @@ impl Engine {
             .as_mut()
             .and_then(|record| record.sessions.last_mut())
             .filter(|session| session.completed.is_none() && session.interrupted.is_none())
-            .ok_or("No ongoing meditation")?;
+            .ok_or_else(|| EngineError::rule_failure("No ongoing meditation"))?;
         session.interrupted = Some((now, source.trim().into()));
-        crate::feature_resolution::finish(state,true,vec!["Spirit meditation interrupted; no spell recovery or retrieval awarded. A later attempt must complete a new uninterrupted hour.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["Spirit meditation interrupted; no spell recovery or retrieval awarded. A later attempt must complete a new uninterrupted hour.".into()])
     }
     /// CD p.17: one area pulse, one use and one standard action. The map supplies
     /// saves for every eligible registered recipient, not a selected enemy list.
@@ -2271,7 +2512,7 @@ impl Engine {
         additional: &std::collections::BTreeMap<String, (SpiritEvidenceKind, String)>,
         massive_dice: &std::collections::BTreeMap<String, u32>,
         suppressed: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         self.chastise_spirits_with_weakening(
             d,
             ChastiseSpiritsRequest {
@@ -2288,7 +2529,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         req: ChastiseSpiritsRequest<'_>,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let ChastiseSpiritsRequest {
             damage_dice,
             will_dice,
@@ -2307,15 +2548,15 @@ impl Engine {
             || weaken_rounds > level / 3
             || weaken_rounds > 0 && level < 16
         {
-            return Err("Require unsuppressed Spirit Shaman 2–20; weakening needs level 16 and trades three damage dice per round".into());
+            return Err(EngineError::rule_failure("Require unsuppressed Spirit Shaman 2–20; weakening needs level 16 and trades three damage dice per round"));
         }
         let damage_count = level - weaken_rounds * 3;
         if damage_dice.len() != damage_count as usize
             || damage_dice.iter().any(|die| !(1..=6).contains(die))
         {
-            return Err(format!(
+            return Err(EngineError::invalid_input(format!(
                 "Supply exactly {damage_count} actual damage d6 after the weakening exchange"
-            ));
+            )));
         }
         if crate::mantle_confusion::confused(d, "self")
             && !d
@@ -2327,29 +2568,35 @@ impl Engine {
                     behavior == pcgen_core::combat::ConfusionBehavior::ActNormally
                 })
         {
-            return Err("Chastise Spirits requires Act Normally during confusion; it cannot replace a forced nearest-creature weapon attack".into());
+            return Err(EngineError::rule_failure("Chastise Spirits requires Act Normally during confusion; it cannot replace a forced nearest-creature weapon attack"));
         }
         let origin = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register the shaman")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the shaman"))?;
         if origin.dead
             || origin.unconscious
             || crate::bard::fascinated(d, "self")
             || crate::combat::condition(&d.class_play, "self", "paralyzed")
         {
-            return Err("A conscious capable shaman must perform the standard action".into());
+            return Err(EngineError::rule_failure(
+                "A conscious capable shaman must perform the standard action",
+            ));
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
-        let charisma =
-            (*snapshot.stats.get("CHA").ok_or("Charisma unavailable")? - 10).div_euclid(2);
+        let charisma = (*snapshot
+            .stats
+            .get("CHA")
+            .ok_or_else(|| EngineError::missing_evidence("Charisma unavailable"))?
+            - 10)
+            .div_euclid(2);
         let capacity = u32::try_from((3i64 + i64::from(charisma)).max(0))
-            .map_err(|_| "Chastise Spirits capacity overflow")?;
+            .map_err(|_| EngineError::overflow("Chastise Spirits capacity overflow"))?;
         let spent = d
             .class_play
             .scene
@@ -2359,7 +2606,9 @@ impl Engine {
             .copied()
             .unwrap_or(0);
         if spent >= capacity {
-            return Err("No Chastise Spirits daily uses remain".into());
+            return Err(EngineError::rule_failure(
+                "No Chastise Spirits daily uses remain",
+            ));
         }
         for (target, (kind, source)) in additional {
             self.spirit_shaman_target_eligibility(d, target, Some((*kind, source.as_str())))?;
@@ -2372,9 +2621,9 @@ impl Engine {
                 .keys()
                 .any(|target| !recipients.contains(target))
         {
-            return Err(
-                "Save dice must refer only to actual affected spirits in this pulse".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Save dice must refer only to actual affected spirits in this pulse",
+            ));
         }
         let mut state = d.class_play.clone();
         crate::reactive_actions::spend_standard_action(&mut state)?;
@@ -2386,12 +2635,10 @@ impl Engine {
         let mut facts=vec![format!("Chastise Spirits: use {}/{capacity}, standard action, {damage_count}d6 = {rolled}, Will DC {dc}; weakening {weaken_rounds} rounds; all {} registered eligible spirits within 30 feet and line of effect. No attack roll, incorporeal miss chance, SR check or physical weapon DR.",spent+1,recipients.len())];
         for outcome in outcomes {
             if weaken_rounds > 0 && !outcome.saved {
-                let expires = state
-                    .scene
-                    .encounter
-                    .seconds
-                    .checked_add(u64::from(weaken_rounds) * 6)
-                    .ok_or("Spirit weakening expiry overflow")?;
+                let expires = u64::from(weaken_rounds)
+                    .checked_mul(6)
+                    .and_then(|dur| state.scene.encounter.seconds.checked_add(dur))
+                    .ok_or_else(|| EngineError::overflow("Spirit weakening expiry overflow"))?;
                 state
                     .spirit
                     .weakened_spirits
@@ -2419,7 +2666,7 @@ impl Engine {
                 )?;
             }
         }
-        crate::feature_resolution::finish(state, true, facts).map_err(Into::into)
+        crate::feature_resolution::finish(state, true, facts)
     }
     fn collect_chastise_outcomes(
         &self,
@@ -2428,7 +2675,7 @@ impl Engine {
         req: ChastiseSpiritsRequest<'_>,
         dc: i64,
         rolled: i64,
-    ) -> Result<(std::collections::BTreeSet<String>, Vec<ChastiseOutcome>), String> {
+    ) -> EngineResult<(std::collections::BTreeSet<String>, Vec<ChastiseOutcome>)> {
         use pcgen_core::{
             class_play::{TargetBody, TargetPath},
             magic::SaveKind,
@@ -2460,9 +2707,9 @@ impl Engine {
                 .copied()
                 .filter(|die| (1..=20).contains(die))
                 .ok_or_else(|| {
-                    format!(
+                    EngineError::invalid_input(format!(
                         "Supply the actual Will d20 for every affected spirit, including {target}; allies cannot be selectively omitted"
-                    )
+                    ))
                 })?;
             let existing_resistance =
                 crate::augment_familiar::resistance_delta(d, target, SaveKind::Will)?;
@@ -2498,19 +2745,17 @@ impl Engine {
         d: &CharacterDraft,
         target: &str,
         additional: Option<(SpiritEvidenceKind, &str)>,
-    ) -> Result<bool, String> {
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get(target)
-            .ok_or("Register the potential spirit target")?;
+    ) -> EngineResult<bool> {
+        let actor =
+            d.class_play.scene.actors.get(target).ok_or_else(|| {
+                EngineError::missing_evidence("Register the potential spirit target")
+            })?;
         if actor.dead || actor.body == pcgen_core::class_play::TargetBody::Object {
-            return Err("A dead body or ordinary object is not an active spirit creature; register any surviving separate spirit as its own actor".into());
+            return Err(EngineError::rule_failure("A dead body or ordinary object is not an active spirit creature; register any surviving separate spirit as its own actor"));
         }
         if let Some((_, source)) = additional {
             if source.trim().is_empty() || source.len() > 1000 {
-                return Err("Additional spirit-category evidence requires a bounded source for this actual creature; physical presence on the Astral Plane is insufficient".into());
+                return Err(EngineError::invalid_input("Additional spirit-category evidence requires a bounded source for this actual creature; physical presence on the Astral Plane is insufficient"));
             }
         }
         let subtypes = d.class_play.scene.actor_subtypes.get(target);
@@ -2543,10 +2788,18 @@ impl Engine {
     }
 }
 
+struct SpiritRetrievalContext<'a> {
+    wisdom: i32,
+    snapshot: &'a CharacterSnapshot,
+    catalog: &'a [crate::magic::AccessibleSpell],
+    effects: &'a EffectState,
+    qualified: &'a CharacterDraft,
+}
+
 fn validate_recall_spirit_target(
     d: &CharacterDraft,
     req: RecallSpiritRequest<'_>,
-) -> Result<std::collections::BTreeMap<String, u32>, String> {
+) -> EngineResult<std::collections::BTreeMap<String, u32>> {
     let RecallSpiritRequest {
         target,
         soul_free_willing,
@@ -2560,27 +2813,32 @@ fn validate_recall_spirit_target(
     crate::native_charge::require_ordinary_action(d)?;
     crate::monk_actions::require_action_available(d)?;
     crate::combat::require_attention(d)?;
+    let source_invalid = source.trim().is_empty() || source.len() > 1000;
     if d.level_in_class("Spirit Shaman") < 11
         || suppressed
         || !soul_free_willing
         || !body_and_cause_eligible
-        || source.trim().is_empty()
-        || source.len() > 1000
+        || source_invalid
     {
-        return Err("Require unsuppressed Spirit Shaman 11, a free willing soul and sourced Raise Dead-eligible intact body/death cause; old age, death effects and former undead are excluded".into());
+        let msg = "Require unsuppressed Spirit Shaman 11, a free willing soul and sourced Raise Dead-eligible intact body/death cause; old age, death effects and former undead are excluded";
+        return Err(if source_invalid {
+            EngineError::invalid_input(msg)
+        } else {
+            EngineError::rule_failure(msg)
+        });
     }
     let caster = d
         .class_play
         .scene
         .actors
         .get("self")
-        .ok_or("Register the shaman")?;
+        .ok_or_else(|| EngineError::missing_evidence("Register the shaman"))?;
     let actor = d
         .class_play
         .scene
         .actors
         .get(target)
-        .ok_or("Register the deceased target")?;
+        .ok_or_else(|| EngineError::missing_evidence("Register the deceased target"))?;
     if caster.dead
         || caster.unconscious
         || ["paralyzed", "fascinated", "panicked", "cowering"]
@@ -2588,7 +2846,9 @@ fn validate_recall_spirit_target(
             .any(|name| crate::combat::condition(&d.class_play, "self", name))
         || d.class_play.scene.encounter.rage.is_some()
     {
-        return Err("The shaman cannot activate Recall Spirit in this state".into());
+        return Err(EngineError::rule_failure(
+            "The shaman cannot activate Recall Spirit in this state",
+        ));
     }
     if target == "self"
         || !actor.dead
@@ -2597,7 +2857,7 @@ fn validate_recall_spirit_target(
             .iter()
             .any(|kind| actor.creature_type.eq_ignore_ascii_case(kind))
     {
-        return Err("Use a dead eligible living-body creature; unsupported LivingConstruct recovery and excluded creature types need their own source rules".into());
+        return Err(EngineError::rule_failure("Use a dead eligible living-body creature; unsupported LivingConstruct recovery and excluded creature types need their own source rules"));
     }
     let death = d
         .class_play
@@ -2605,10 +2865,10 @@ fn validate_recall_spirit_target(
         .recorded_deaths
         .get(target)
         .filter(|event| event.revived.is_none())
-        .ok_or("Record the actual death time first")?;
+        .ok_or_else(|| EngineError::missing_evidence("Record the actual death time first"))?;
     let now = d.class_play.scene.encounter.seconds;
     if now < death.seconds || now - death.seconds > 6 {
-        return Err("Recall Spirit must be activated within one actual round of the recorded death; the deadline cannot be refreshed by observing the corpse".into());
+        return Err(EngineError::rule_failure("Recall Spirit must be activated within one actual round of the recorded death; the deadline cannot be refreshed by observing the corpse"));
     }
     if crate::targeting::distance(caster, actor) > caster.touch_reach_feet
         || !matches!(
@@ -2617,14 +2877,15 @@ fn validate_recall_spirit_target(
                 | pcgen_core::class_play::TargetPath::Obscured
         )
     {
-        return Err(
-            "Recall Spirit inherits Raise Dead's touch range; establish actual access to the body"
-                .into(),
-        );
+        return Err(EngineError::rule_failure(
+            "Recall Spirit inherits Raise Dead's touch range; establish actual access to the body",
+        ));
     }
     crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
     if !d.class_play.scene.health.contains_key(target) {
-        return Err("Record the deceased creature's actual HP profile".into());
+        return Err(EngineError::missing_evidence(
+            "Record the deceased creature's actual HP profile",
+        ));
     }
     if d.class_play.divine.necromancy.diseases.iter().any(|case| {
         case.target == target
@@ -2653,7 +2914,7 @@ fn validate_recall_spirit_target(
                     || exposure.origin_source.trim().is_empty())
         })
     {
-        return Err("Classify the actual ordinary/magical/supernatural origin of each current poison and disease before inherited Raise Dead recovery".into());
+        return Err(EngineError::missing_evidence("Classify the actual ordinary/magical/supernatural origin of each current poison and disease before inherited Raise Dead recovery"));
     }
     if d.class_play.divine.necromancy.diseases.iter().any(|case| {
         case.target == target
@@ -2668,7 +2929,7 @@ fn validate_recall_spirit_target(
                         .any(|name| name.eq_ignore_ascii_case(&case.rule.name))
                 })
     }) {
-        return Err("An ordinary-classified disease has a specific cure restriction; resolve its source exception before Recall Spirit".into());
+        return Err(EngineError::rule_failure("An ordinary-classified disease has a specific cure restriction; resolve its source exception before Recall Spirit"));
     }
     recall_ability_recovery(&d.class_play, target)
 }
@@ -2679,7 +2940,7 @@ fn apply_recall_spirit_recovery(
     ability_recovery: &std::collections::BTreeMap<String, u32>,
     source: &str,
     facts: &mut Vec<String>,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     let now = state.scene.encounter.seconds;
     let before_diseases = state.divine.necromancy.diseases.len();
     let cured_sources = state
@@ -2697,7 +2958,7 @@ fn apply_recall_spirit_recovery(
         .spirit
         .recall_spirit_uses
         .last_mut()
-        .ok_or("Recall use record disappeared")?
+        .ok_or_else(|| EngineError::rule_failure("Recall use record disappeared"))?
         .cured_disease_sources = cured_sources;
     state.divine.necromancy.diseases.retain(|case| {
         case.target != target || case.origin != pcgen_core::necromancy::AfflictionOrigin::Ordinary
@@ -2727,7 +2988,7 @@ fn apply_recall_spirit_recovery(
     crate::ability_damage::restore(state, target, ability_recovery, facts)?;
     if ability_recovery.contains_key("INT") {
         let intelligence = u32::try_from(crate::necromancy::score(state, target, "INT")?)
-            .map_err(|_| "Invalid restored Intelligence")?;
+            .map_err(|_| EngineError::rule_failure("Invalid restored Intelligence"))?;
         if let Some(combat) = state.scene.encounter.combat.get_mut(target) {
             combat.intelligence = intelligence;
         }
@@ -2736,21 +2997,21 @@ fn apply_recall_spirit_recovery(
         .scene
         .actors
         .get_mut(target)
-        .ok_or("Deceased target disappeared")?;
+        .ok_or_else(|| EngineError::rule_failure("Deceased target disappeared"))?;
     actor.dead = false;
     actor.unconscious = true;
     let hp = state
         .scene
         .health
         .get_mut(target)
-        .ok_or("Deceased HP disappeared")?;
+        .ok_or_else(|| EngineError::rule_failure("Deceased HP disappeared"))?;
     hp.current = -1;
     hp.stable = true;
     state
         .spirit
         .recorded_deaths
         .get_mut(target)
-        .ok_or("Death event disappeared")?
+        .ok_or_else(|| EngineError::rule_failure("Death event disappeared"))?
         .revived = Some(now);
     facts.push(format!("Recall Spirit restored {target} at second {now}: -1 HP, stable and unconscious. Standard action and one weekly use spent. No level/HD, Constitution or spell loss; existing levels, XP, spells, other resources and possessions are preserved. No material component is charged for this spell-like ability. Source: {}",source.trim()));
     Ok(())

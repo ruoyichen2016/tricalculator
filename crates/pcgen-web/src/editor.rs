@@ -508,15 +508,9 @@ fn render(
     pcc_hint: &str,
     flash: Option<&super::flash::FlashEntry>,
 ) -> String {
-    let (message, is_error, decision_status, raw_html, submitted) = match flash {
-        Some(fl) => (
-            fl.message.as_str(),
-            fl.is_error,
-            fl.decision_status,
-            fl.raw_html.as_str(),
-            fl.form_fields.as_ref(),
-        ),
-        None => ("", false, None, "", None),
+    let (raw_html, submitted) = match flash {
+        Some(fl) => (fl.raw_html.as_str(), fl.form_fields.as_ref()),
+        None => ("", None),
     };
     let mut out = super::ui::start(
         super::ui::Page::Secondary,
@@ -529,7 +523,9 @@ fn render(
             ("choices", "Levels & choices"),
         ],
     );
-    super::ui::notice_with_status(&mut out, message, is_error, decision_status);
+    if let Some(fl) = flash {
+        super::ui::notice_flash(&mut out, fl);
+    }
     if !raw_html.is_empty() {
         out.push_str(raw_html);
     }
@@ -541,11 +537,7 @@ fn render(
             Ok(e) => Some(e),
             Err(_) if submitted.is_some() => None,
             Err(e) => {
-                let _ = write!(
-                    out,
-                    "<section class=\"error\">{}</section>",
-                    escape(&e.to_string())
-                );
+                super::ui::notice_form_error(&mut out, &super::forms::FormError::from(e));
                 super::ui::finish(&mut out, "Open a character to continue");
                 return out;
             }
@@ -574,7 +566,7 @@ fn render(
             SectionSpec::new("choices", "Character choices").render(buf, |buf| {
                 buf.push_str("<p class=\"muted\">Edit your levels, feats and resources using ordinary forms. Rules are evaluated when you save.</p>");
                 if let Err(error) = &engine {
-                    let _ = write!(buf, "<p class=\"error\">{}</p>", escape(error));
+                    super::ui::notice_form_error(buf, error);
                 }
                 super::editor_fields::render(buf, &draft, engine.as_deref().ok());
                 render_group(
@@ -619,28 +611,32 @@ pub(super) async fn page(
 fn apply_identity_and_stats(
     fields: &BTreeMap<String, String>,
     draft: &mut CharacterDraft,
-) -> Result<(), String> {
-    let mut value = serde_json::to_value(&*draft).map_err(|e| e.to_string())?;
+) -> forms::FormResult<()> {
+    let mut value =
+        serde_json::to_value(&*draft).map_err(|e| forms::FormError::rule_data(e.to_string()))?;
     for key in ["id", "name", "race_id", "alignment"] {
         value[key] = serde_json::Value::String(
             fields
                 .get(key)
-                .ok_or_else(|| format!("Missing {key}"))?
+                .ok_or_else(|| forms::FormError::invalid_field(format!("Missing {key}")))?
                 .clone(),
         );
     }
     for key in ABILITIES {
         let n: i32 = fields
             .get(key)
-            .ok_or_else(|| format!("Missing {key}"))?
+            .ok_or_else(|| forms::FormError::invalid_field(format!("Missing {key}")))?
             .parse()
-            .map_err(|_| format!("{key} requires an integer"))?;
+            .map_err(|_| forms::FormError::invalid_field(format!("{key} requires an integer")))?;
         if n < 1 {
-            return Err(format!("{key} must be positive"));
+            return Err(forms::FormError::invalid_field(format!(
+                "{key} must be positive"
+            )));
         }
         value["stats"][key] = n.into();
     }
-    *draft = serde_json::from_value(value).map_err(|e| e.to_string())?;
+    *draft =
+        serde_json::from_value(value).map_err(|e| forms::FormError::rule_data(e.to_string()))?;
     Ok(())
 }
 
@@ -648,12 +644,16 @@ fn apply_next_class_level(
     fields: &BTreeMap<String, String>,
     draft: &mut CharacterDraft,
     engine: &Engine,
-) -> Result<(), String> {
+) -> forms::FormResult<()> {
     let Some(class) = fields.get("next_class").filter(|c| !c.is_empty()) else {
         return Ok(());
     };
     engine.require_class_advancement(draft, class)?;
-    let definition = engine.pack().classes.get(class).ok_or("Unknown class")?;
+    let definition = engine
+        .pack()
+        .classes
+        .get(class)
+        .ok_or_else(|| forms::FormError::invalid_field("Unknown class"))?;
     let level = draft
         .advancement
         .iter()
@@ -664,23 +664,25 @@ fn apply_next_class_level(
         .unwrap_or(0)
         + 1;
     if level > definition.max_level {
-        return Err(format!(
+        return Err(forms::FormError::rejected(format!(
             "{} has only {} class levels",
             class, definition.max_level
-        ));
+        )));
     }
     let hp: i32 = fields
         .get("next_hp")
-        .ok_or("Missing hit die roll")?
+        .ok_or_else(|| forms::FormError::invalid_field("Missing hit die roll"))?
         .parse()
-        .map_err(|_| "Invalid hit die roll")?;
+        .map_err(|_| forms::FormError::invalid_field("Invalid hit die roll"))?;
     let die: i32 = definition
         .hit_die
         .trim_start_matches('d')
         .parse()
-        .map_err(|_| "Hit die unavailable")?;
+        .map_err(|_| forms::FormError::rule_data("Hit die unavailable"))?;
     if hp < 1 || hp > die {
-        return Err(format!("Hit die roll must be 1 through {die}"));
+        return Err(forms::FormError::invalid_field(format!(
+            "Hit die roll must be 1 through {die}"
+        )));
     }
     let mut frame =
         pcgen_core::AdvancementFrame::single(draft.total_level() + 1, class, level, hp, 0);
@@ -688,7 +690,11 @@ fn apply_next_class_level(
         let track = fields
             .get("next_track")
             .filter(|s| !s.is_empty())
-            .ok_or("Select the casting class to advance for this prestige level")?;
+            .ok_or_else(|| {
+                forms::FormError::invalid_field(
+                    "Select the casting class to advance for this prestige level",
+                )
+            })?;
         frame.lanes[0].advances.push(track.clone());
     }
     draft.advancement.push(frame);
@@ -699,7 +705,7 @@ fn validate_editor_edits(
     engine: &Engine,
     previous: &CharacterDraft,
     draft: &mut CharacterDraft,
-) -> Result<(), String> {
+) -> forms::FormResult<()> {
     engine.require_dragon_totem_choice_edit(previous, draft)?;
     engine.require_beguiler_learning_choice_edit(previous, draft)?;
     engine.require_warmage_learning_choice_edit(previous, draft)?;
@@ -740,7 +746,7 @@ fn apply_wu_jen_and_language_choices(
     fields: &BTreeMap<String, String>,
     draft: &mut CharacterDraft,
     engine: &Engine,
-) -> Result<(), String> {
+) -> forms::FormResult<()> {
     let advancing = fields
         .get("next_class")
         .is_some_and(|class| !class.is_empty());
@@ -749,13 +755,15 @@ fn apply_wu_jen_and_language_choices(
         .filter(|language| !language.trim().is_empty())
     {
         if advancing {
-            return Err("Save starting bonus languages before advancing another level".into());
+            return Err(forms::FormError::rejected(
+                "Save starting bonus languages before advancing another level",
+            ));
         }
         let slot = fields
             .get("creation_language_slot")
-            .ok_or("Missing bonus-language slot")?
+            .ok_or_else(|| forms::FormError::invalid_field("Missing bonus-language slot"))?
             .parse()
-            .map_err(|_| "Invalid bonus-language slot")?;
+            .map_err(|_| forms::FormError::invalid_field("Invalid bonus-language slot"))?;
         let revision = draft.class_play.revision;
         *draft = engine.select_creation_bonus_language(
             draft,
@@ -774,7 +782,9 @@ fn apply_wu_jen_and_language_choices(
         .filter(|spells| !spells.trim().is_empty())
     {
         if advancing {
-            return Err("Save Wu Jen book acquisitions before advancing another level".into());
+            return Err(forms::FormError::rejected(
+                "Save Wu Jen book acquisitions before advancing another level",
+            ));
         }
         let selected: Vec<String> = spells
             .lines()
@@ -786,8 +796,9 @@ fn apply_wu_jen_and_language_choices(
         let book_level = fields
             .get("wu_jen_book_level")
             .map(|v| {
-                v.parse::<u32>()
-                    .map_err(|_| "Invalid Wu Jen book acquisition level")
+                v.parse::<u32>().map_err(|_| {
+                    forms::FormError::invalid_field("Invalid Wu Jen book acquisition level")
+                })
             })
             .transpose()?
             .unwrap_or(draft.level_in_class("Wu Jen"));
@@ -810,26 +821,28 @@ fn apply_wu_jen_secret_and_mastery_choices(
     draft: &mut CharacterDraft,
     engine: &Engine,
     advancing: bool,
-) -> Result<(), String> {
+) -> forms::FormResult<()> {
     if let Some(spell) = fields
         .get("wu_jen_extra_spell")
         .filter(|spell| !spell.trim().is_empty())
     {
         if advancing {
-            return Err("Save the extra spell secret before advancing another level".into());
+            return Err(forms::FormError::rejected(
+                "Save the extra spell secret before advancing another level",
+            ));
         }
         let slot = fields
             .get("wu_jen_extra_slot")
-            .ok_or("Missing extra secret slot")?
+            .ok_or_else(|| forms::FormError::invalid_field("Missing extra secret slot"))?
             .parse()
-            .map_err(|_| "Invalid extra secret slot")?;
+            .map_err(|_| forms::FormError::invalid_field("Invalid extra secret slot"))?;
         let modification = serde_json::from_value(serde_json::Value::String(
             fields
                 .get("wu_jen_extra_modification")
-                .ok_or("Choose extra secret modification")?
+                .ok_or_else(|| forms::FormError::invalid_field("Choose extra secret modification"))?
                 .clone(),
         ))
-        .map_err(|_| "Invalid extra secret modification")?;
+        .map_err(|_| forms::FormError::invalid_field("Invalid extra secret modification"))?;
         let revision = draft.class_play.revision;
         *draft = engine.select_extra_wu_jen_spell_secret(
             draft,
@@ -848,9 +861,9 @@ fn apply_wu_jen_secret_and_mastery_choices(
         .filter(|feat| !feat.trim().is_empty())
     {
         if advancing {
-            return Err(
-                "Save the Wu Jen bonus metamagic feat before advancing another level".into(),
-            );
+            return Err(forms::FormError::rejected(
+                "Save the Wu Jen bonus metamagic feat before advancing another level",
+            ));
         }
         let revision = draft.class_play.revision;
         *draft = engine.select_wu_jen_bonus_metamagic(draft, feat)?;
@@ -861,7 +874,7 @@ fn apply_wu_jen_secret_and_mastery_choices(
         .filter(|element| !element.trim().is_empty())
     {
         let element = serde_json::from_value(serde_json::Value::String(element.clone()))
-            .map_err(|_| "Invalid Wu Jen elemental mastery")?;
+            .map_err(|_| forms::FormError::invalid_field("Invalid Wu Jen elemental mastery"))?;
         let revision = draft.class_play.revision;
         *draft = engine.select_wu_jen_elemental_mastery(draft, element)?;
         draft.class_play.revision = revision;
@@ -871,7 +884,9 @@ fn apply_wu_jen_secret_and_mastery_choices(
         .filter(|taboo| !taboo.trim().is_empty())
     {
         if advancing {
-            return Err("Save the initial Wu Jen taboo before advancing another level".into());
+            return Err(forms::FormError::rejected(
+                "Save the initial Wu Jen taboo before advancing another level",
+            ));
         }
         let revision = draft.class_play.revision;
         *draft = engine.select_wu_jen_initial_taboo(draft, taboo)?;
@@ -882,22 +897,26 @@ fn apply_wu_jen_secret_and_mastery_choices(
         .filter(|spell| !spell.trim().is_empty())
     {
         if advancing {
-            return Err("Save the permanent Spell Secret before advancing another level".into());
+            return Err(forms::FormError::rejected(
+                "Save the permanent Spell Secret before advancing another level",
+            ));
         }
         let modification = serde_json::from_value(serde_json::Value::String(
             fields
                 .get("wu_jen_secret_modification")
-                .ok_or("Choose the Spell Secret modification")?
+                .ok_or_else(|| {
+                    forms::FormError::invalid_field("Choose the Spell Secret modification")
+                })?
                 .clone(),
         ))
-        .map_err(|_| "Invalid Spell Secret modification")?;
+        .map_err(|_| forms::FormError::invalid_field("Invalid Spell Secret modification"))?;
         let revision = draft.class_play.revision;
         let secret_level = fields
             .get("wu_jen_secret_level")
             .map(|value| {
-                value
-                    .parse::<u32>()
-                    .map_err(|_| "Invalid Spell Secret acquisition class level")
+                value.parse::<u32>().map_err(|_| {
+                    forms::FormError::invalid_field("Invalid Spell Secret acquisition class level")
+                })
             })
             .transpose()?
             .unwrap_or(draft.level_in_class("Wu Jen"));
@@ -921,22 +940,26 @@ fn run_editor_save(
     id: &str,
     fields: &BTreeMap<String, String>,
     preloaded: Option<&(PathBuf, Arc<Engine>)>,
-) -> Result<String, String> {
+) -> forms::FormResult<String> {
     if id.is_empty()
         || !id
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"-_".contains(&c))
     {
-        return Err("Use letters, digits, hyphens or underscores for the character ID".into());
+        return Err(forms::FormError::invalid_field(
+            "Use letters, digits, hyphens or underscores for the character ID",
+        ));
     }
     let mut draft = match state.repository.load(id) {
         Ok(e) => e.character,
         Err(BuilderError::NotFound(_)) => CharacterDraft::default(),
-        Err(error) => return Err(error.to_string()),
+        Err(error) => return Err(forms::FormError::from(error)),
     };
     let previous_character = draft.clone();
     apply_identity_and_stats(fields, &mut draft)?;
-    let pcc = fields.get("pcc").ok_or("Missing rule database")?;
+    let pcc = fields
+        .get("pcc")
+        .ok_or_else(|| forms::FormError::invalid_field("Missing rule database"))?;
     let resolved = super::resolve_rule_path(&state.config, pcc);
     let engine = match preloaded {
         Some((preloaded_path, preloaded_engine)) if *preloaded_path == resolved => {
@@ -946,19 +969,18 @@ fn run_editor_save(
     };
     let revision = fields
         .get("revision")
-        .ok_or("Missing form revision")?
+        .ok_or_else(|| forms::FormError::invalid_field("Missing form revision"))?
         .parse::<u64>()
-        .map_err(|_| "Invalid revision")?;
+        .map_err(|_| forms::FormError::invalid_field("Invalid revision"))?;
     if revision != draft.class_play.revision {
-        return Err(
-            "The character changed since this form was opened. Reload before saving.".into(),
-        );
+        return Err(forms::FormError::conflict(
+            "The character changed since this form was opened. Reload before saving.",
+        ));
     }
     if draft.build_history.is_some() {
-        return Err(
-            "This character uses acquisition history. Edit levels and choices on the Build page."
-                .into(),
-        );
+        return Err(forms::FormError::rejected(
+            "This character uses acquisition history. Edit levels and choices on the Build page.",
+        ));
     }
     super::editor_fields::apply(fields, &mut draft, &engine)?;
     apply_next_class_level(fields, &mut draft, &engine)?;
@@ -973,11 +995,9 @@ fn run_editor_save(
     }
     validate_editor_edits(&engine, &previous_character, &mut draft)?;
     apply_wu_jen_and_language_choices(fields, &mut draft, &engine)?;
-    draft.class_play.revision = draft
-        .class_play
-        .revision
-        .checked_add(1)
-        .ok_or("Revision overflow")?;
+    draft.class_play.revision = draft.class_play.revision.checked_add(1).ok_or_else(|| {
+        forms::FormError::Engine(pcgen_engine::EngineError::overflow("Revision overflow"))
+    })?;
     let snapshot = engine.evaluate(&draft);
     let envelope = NativeSaveEnvelope::new(
         draft,
@@ -1021,8 +1041,7 @@ async fn preview_editor_archetypes(
                 Some((preloaded_path, preloaded_engine)) if *preloaded_path == resolved => {
                     preloaded_engine.clone()
                 }
-                _ => cached_engine(&state_for_preview, &resolved)
-                    .map_err(crate::forms::FormError::Message)?,
+                _ => cached_engine(&state_for_preview, &resolved)?,
             };
             let mut draft = state_for_preview
                 .repository
@@ -1043,25 +1062,18 @@ async fn preview_editor_archetypes(
     .await;
 
     let entry = match joined {
-        Ok((Ok((message, raw_html)), fields)) => super::flash::FlashEntry {
-            message,
-            is_error: false,
-            raw_html,
-            form_fields: Some(fields),
-            ..Default::default()
-        },
-        Ok((Err(err), fields)) => super::flash::FlashEntry {
-            message: format!("Preview failed: {err}"),
-            is_error: true,
-            decision_status: err.decision_status(),
-            form_fields: Some(fields),
-            ..Default::default()
-        },
-        Err(err) => super::flash::FlashEntry {
-            message: format!("Preview failed: blocking task failed: {err}"),
-            is_error: true,
-            ..Default::default()
-        },
+        Ok((Ok((message, raw_html)), fields)) => {
+            let mut fl = super::flash::FlashEntry::ok(message);
+            fl.raw_html = raw_html;
+            fl.form_fields = Some(fields);
+            fl
+        }
+        Ok((Err(err), fields)) => {
+            let mut fl = super::flash::FlashEntry::from_form_error("Preview failed", &err);
+            fl.form_fields = Some(fields);
+            fl
+        }
+        Err(err) => super::flash::FlashEntry::blocking_failed("Preview failed", &err),
     };
     let tok_s = state.flash.put(entry).to_string();
     super::flash::see_other(super::flash::redirect_url(
@@ -1098,22 +1110,13 @@ pub(super) async fn save(
         .await
     };
     let entry = match joined {
-        Ok((Ok(message), _)) => super::flash::FlashEntry {
-            message,
-            is_error: false,
-            ..Default::default()
-        },
-        Ok((Err(error), fields)) => super::flash::FlashEntry {
-            message: format!("Not saved: {error}"),
-            is_error: true,
-            form_fields: Some(fields),
-            ..Default::default()
-        },
-        Err(error) => super::flash::FlashEntry {
-            message: format!("Not saved: blocking task failed: {error}"),
-            is_error: true,
-            ..Default::default()
-        },
+        Ok((Ok(message), _)) => super::flash::FlashEntry::ok(message),
+        Ok((Err(error), fields)) => {
+            let mut fl = super::flash::FlashEntry::from_form_error("Not saved", &error);
+            fl.form_fields = Some(fields);
+            fl
+        }
+        Err(error) => super::flash::FlashEntry::blocking_failed("Not saved", &error),
     };
     let tok_s = state.flash.put(entry).to_string();
     super::flash::see_other(super::flash::redirect_url(

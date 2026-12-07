@@ -3,7 +3,7 @@
 
 use crate::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{number, value},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::{
     spelltheft::{SpellLikeActivationInjury, SpellLikeEnvironmentCheck},
@@ -61,7 +61,7 @@ pub(crate) fn append_barrier_thickness_fields<B: FieldBuilder>(
 pub(crate) fn parse_barriers(
     f: &BTreeMap<String, String>,
     prefix: &str,
-) -> Result<ConeBarriers, String> {
+) -> FormResult<ConeBarriers> {
     Ok(ConeBarriers {
         stone_inches: number(f, &format!("{prefix}stone"))?,
         metal_inches: number(f, &format!("{prefix}metal"))?,
@@ -313,11 +313,11 @@ pub(crate) fn opt_u32(
     f: &BTreeMap<String, String>,
     key: &str,
     err: &str,
-) -> Result<Option<u32>, String> {
+) -> FormResult<Option<u32>> {
     f.get(key)
         .map(|v| v.trim())
         .filter(|v| !v.is_empty())
-        .map(|v| v.parse().map_err(|_| err.to_owned()))
+        .map(|v| v.parse().map_err(|_| FormError::invalid_field(err)))
         .transpose()
 }
 
@@ -325,11 +325,12 @@ fn parse_json_vec<T: serde::de::DeserializeOwned>(
     f: &BTreeMap<String, String>,
     key: &str,
     err_prefix: &str,
-) -> Result<Vec<T>, String> {
+) -> FormResult<Vec<T>> {
     let Some(raw) = f.get(key).map(|v| v.trim()).filter(|v| !v.is_empty()) else {
         return Ok(Vec::new());
     };
-    serde_json::from_str(raw).map_err(|error| format!("{err_prefix}: {error}"))
+    serde_json::from_str(raw)
+        .map_err(|error| FormError::invalid_field(format!("{err_prefix}: {error}")))
 }
 
 /// Parses a JSON array of [`SpellLikeEnvironmentCheck`] values (absent or blank -> empty `Vec`).
@@ -337,7 +338,7 @@ pub(crate) fn env_checks_json(
     f: &BTreeMap<String, String>,
     key: &str,
     err_prefix: &str,
-) -> Result<Vec<SpellLikeEnvironmentCheck>, String> {
+) -> FormResult<Vec<SpellLikeEnvironmentCheck>> {
     parse_json_vec(f, key, err_prefix)
 }
 
@@ -346,7 +347,7 @@ pub(crate) fn activation_injuries_json(
     f: &BTreeMap<String, String>,
     key: &str,
     err_prefix: &str,
-) -> Result<Vec<SpellLikeActivationInjury>, String> {
+) -> FormResult<Vec<SpellLikeActivationInjury>> {
     parse_json_vec(f, key, err_prefix)
 }
 
@@ -354,7 +355,7 @@ pub(crate) fn activation_injuries_json(
 pub(crate) fn activation_injuries_lines(
     f: &BTreeMap<String, String>,
     key: &str,
-) -> Result<Vec<DetectionInjuryCheck>, String> {
+) -> FormResult<Vec<DetectionInjuryCheck>> {
     f.get(key)
         .map(String::as_str)
         .unwrap_or("")
@@ -362,25 +363,23 @@ pub(crate) fn activation_injuries_lines(
         .map(str::trim)
         .filter(|line| !line.is_empty())
         .map(|line| {
-            let (id, die) = line
-                .rsplit_once('|')
-                .ok_or("Use one hit ID | Concentration d20 per line")?;
+            let (id, die) = line.rsplit_once('|').ok_or_else(|| {
+                FormError::invalid_field("Use one hit ID | Concentration d20 per line")
+            })?;
             Ok(DetectionInjuryCheck {
                 hit_id: id.trim().into(),
                 die: die
                     .trim()
                     .parse()
-                    .map_err(|_| "Invalid injury Concentration d20")?,
+                    .map_err(|_| FormError::invalid_field("Invalid injury Concentration d20"))?,
             })
         })
         .collect()
 }
 
 /// Parses a required `usize` index field from the form map.
-pub(crate) fn parse_index(
-    f: &BTreeMap<String, String>,
-    key: &str,
-    err: &str,
-) -> Result<usize, String> {
-    value(f, key)?.parse().map_err(|_| err.to_owned())
+pub(crate) fn parse_index(f: &BTreeMap<String, String>, key: &str, err: &str) -> FormResult<usize> {
+    value(f, key)?
+        .parse()
+        .map_err(|_| FormError::invalid_field(err))
 }

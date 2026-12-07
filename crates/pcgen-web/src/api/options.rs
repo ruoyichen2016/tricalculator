@@ -152,8 +152,8 @@ pub(crate) async fn pack_options(
 ) -> impl IntoResponse {
     let result = tokio::task::spawn_blocking(move || {
         let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
-        let engine =
-            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let engine = cached_engine(&state, &pcc_path)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
         let pack = engine.pack();
         let options = PackOptions {
             races: race_options(pack),
@@ -256,8 +256,8 @@ pub(crate) async fn spell_search_options(
 ) -> impl IntoResponse {
     let result = tokio::task::spawn_blocking(move || {
         let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
-        let engine =
-            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let engine = cached_engine(&state, &pcc_path)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
         let pack = engine.pack();
         let page = query.page.unwrap_or(1).max(1);
         let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
@@ -351,8 +351,8 @@ pub(crate) async fn equipment_search_options(
 ) -> impl IntoResponse {
     let result = tokio::task::spawn_blocking(move || {
         let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
-        let engine =
-            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let engine = cached_engine(&state, &pcc_path)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
         let pack = engine.pack();
         let page = query.page.unwrap_or(1).max(1);
         let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
@@ -470,8 +470,8 @@ pub(crate) async fn race_search_options(
 ) -> impl IntoResponse {
     let result = tokio::task::spawn_blocking(move || {
         let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
-        let engine =
-            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let engine = cached_engine(&state, &pcc_path)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
         let pack = engine.pack();
         let page = query.page.unwrap_or(1).max(1);
         let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
@@ -547,8 +547,8 @@ pub(crate) async fn template_search_options(
 ) -> impl IntoResponse {
     let result = tokio::task::spawn_blocking(move || {
         let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
-        let engine =
-            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let engine = cached_engine(&state, &pcc_path)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
         let pack = engine.pack();
         let page = query.page.unwrap_or(1).max(1);
         let page_size = query.page_size.unwrap_or(50).clamp(1, 200);
@@ -598,8 +598,8 @@ pub(crate) async fn ability_search_options(
 ) -> impl IntoResponse {
     let result = tokio::task::spawn_blocking(move || {
         let pcc_path = resolve_path(&state.config.data_root, &query.pcc);
-        let engine =
-            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let engine = cached_engine(&state, &pcc_path)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
         let pack = engine.pack();
         let page = query.page.unwrap_or(1).max(1);
         let page_size = query.page_size.unwrap_or(50).clamp(1, 200);

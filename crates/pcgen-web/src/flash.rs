@@ -23,10 +23,55 @@ pub(crate) struct FlashEntry {
     pub message: String,
     pub is_error: bool,
     pub decision_status: Option<pcgen_core::build::DecisionStatus>,
+    pub notice_badge: Option<crate::forms::NoticeBadge>,
     pub cast_plan: Option<pcgen_engine::execution::CastPlan>,
     pub raw_html: String,
     pub form_fields: Option<BTreeMap<String, String>>,
     pub restore_form: Option<(&'static str, serde_json::Value)>,
+}
+
+impl FlashEntry {
+    pub(crate) fn ok(message: impl Into<String>) -> Self {
+        let message = message.into();
+        let badge = crate::forms::NoticeBadge::from_notice(&message, false);
+        Self {
+            message,
+            is_error: false,
+            decision_status: Some(badge.decision_status()),
+            notice_badge: Some(badge),
+            ..Default::default()
+        }
+    }
+
+    pub(crate) fn from_form_error(prefix: &str, err: &crate::forms::FormError) -> Self {
+        let message = if prefix.is_empty() {
+            err.to_string()
+        } else {
+            format!("{prefix}: {err}")
+        };
+        Self {
+            message,
+            is_error: true,
+            decision_status: Some(err.decision_status()),
+            notice_badge: Some(err.notice_badge()),
+            ..Default::default()
+        }
+    }
+
+    pub(crate) fn blocking_failed(prefix: &str, err: &tokio::task::JoinError) -> Self {
+        let message = if prefix.is_empty() {
+            format!("blocking task failed: {err}")
+        } else {
+            format!("{prefix}: blocking task failed: {err}")
+        };
+        Self {
+            message,
+            is_error: true,
+            decision_status: Some(pcgen_core::build::DecisionStatus::Failed),
+            notice_badge: Some(crate::forms::NoticeBadge::Rejected),
+            ..Default::default()
+        }
+    }
 }
 
 pub(crate) struct FlashStore {

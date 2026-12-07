@@ -1,5 +1,5 @@
 //! Rogue Skill Mastery choices and the exception to stress-based take-10 bans.
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use std::collections::BTreeSet;
 
 const ABILITY: &str = "rogue_special_ability_~_skill_mastery";
@@ -11,11 +11,10 @@ impl Engine {
         level: u32,
         selection: u32,
         skills: &[String],
-    ) -> Result<CharacterDraft, String> {
-        let history = draft
-            .build_history
-            .as_ref()
-            .ok_or("Historical Skill Mastery requires acquisition history")?;
+    ) -> EngineResult<CharacterDraft> {
+        let history = draft.build_history.as_ref().ok_or_else(|| {
+            EngineError::missing_evidence("Historical Skill Mastery requires acquisition history")
+        })?;
         if history.recorded_through < level
             || !draft.advancement.iter().any(|frame| {
                 frame.character_level == level
@@ -25,10 +24,14 @@ impl Engine {
                     })
             })
         {
-            return Err("Identify a recorded actual Rogue special-ability acquisition frame at class level 10/13/16/19".into());
+            return Err(EngineError::missing_evidence(
+                "Identify a recorded actual Rogue special-ability acquisition frame at class level 10/13/16/19",
+            ));
         }
         if draft.skill_mastery.contains_key(&selection) {
-            return Err("This Skill Mastery selection is already recorded".into());
+            return Err(EngineError::rule_failure(
+                "This Skill Mastery selection is already recorded",
+            ));
         }
         if !draft.skill_mastery.is_empty()
             && !history.events.iter().any(|event| {
@@ -38,20 +41,26 @@ impl Engine {
                 )
             })
         {
-            return Err("Existing legacy Skill Mastery records need original-event reconciliation before mixing historical selections".into());
+            return Err(EngineError::missing_evidence(
+                "Existing legacy Skill Mastery records need original-event reconciliation before mixing historical selections",
+            ));
         }
-        let original = draft.build_at(level, usize::MAX)?;
+        let original = draft
+            .build_at(level, usize::MAX)
+            .map_err(EngineError::from_legacy)?;
         let selected = self.select_rogue_skill_mastery(&original, selection, skills)?;
         let record = selected
             .skill_mastery
             .get(&selection)
             .cloned()
-            .ok_or("Original Skill Mastery selection unavailable")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Original Skill Mastery selection unavailable")
+            })?;
         let mut updated = draft.clone();
         let history = updated
             .build_history
             .as_mut()
-            .ok_or("Acquisition history disappeared")?;
+            .ok_or_else(|| EngineError::missing_evidence("Acquisition history disappeared"))?;
         let index = history.events.partition_point(|event| event.level <= level);
         history.events.insert(
             index,
@@ -60,14 +69,16 @@ impl Engine {
                 action: pcgen_core::build::Acquisition::RogueSkillMastery { selection, record },
             },
         );
-        updated.refresh_build_projection()?;
+        updated
+            .refresh_build_projection()
+            .map_err(EngineError::from_legacy)?;
         Ok(updated)
     }
     pub fn require_skill_mastery_edit(
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let events = |draft: &CharacterDraft| {
             draft
                 .build_history
@@ -88,7 +99,9 @@ impl Engine {
                 .unwrap_or_default()
         };
         if before.skill_mastery != after.skill_mastery || events(before) != events(after) {
-            return Err("Use actual Skill Mastery acquisition; ordinary edits cannot replace original skills, capacity or acquisition events".into());
+            return Err(EngineError::rule_failure(
+                "Use actual Skill Mastery acquisition; ordinary edits cannot replace original skills, capacity or acquisition events",
+            ));
         }
         Ok(())
     }
@@ -99,30 +112,36 @@ impl Engine {
         draft: &CharacterDraft,
         selection: u32,
         skills: &[String],
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         if draft.build_history.is_some() {
-            return Err("Use the historical Skill Mastery operation with its original acquisition character level".into());
+            return Err(EngineError::rule_failure(
+                "Use the historical Skill Mastery operation with its original acquisition character level",
+            ));
         }
         if draft.skill_mastery.contains_key(&selection) {
-            return Err("This acquired Skill Mastery selection is already recorded; later Intelligence changes do not permit reselection".into());
+            return Err(EngineError::rule_failure(
+                "This acquired Skill Mastery selection is already recorded; later Intelligence changes do not permit reselection",
+            ));
         }
         let snapshot = self.evaluate(draft);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let count = mastery_count(&snapshot);
         if selection == 0 || selection > count {
-            return Err("Choose an acquired Skill Mastery selection (numbered from 1)".into());
+            return Err(EngineError::invalid_input(
+                "Choose an acquired Skill Mastery selection (numbered from 1)",
+            ));
         }
         let intelligence = snapshot
             .stats
             .get("INT")
-            .ok_or("Intelligence unavailable")?;
+            .ok_or_else(|| EngineError::missing_evidence("Intelligence unavailable"))?;
         let required = (3 + (intelligence - 10).div_euclid(2)).max(0) as usize;
         if skills.len() != required {
-            return Err(format!(
+            return Err(EngineError::invalid_input(format!(
                 "Skill Mastery requires {required} skills at selection time"
-            ));
+            )));
         }
         let mut names = BTreeSet::new();
         for skill in skills {
@@ -131,9 +150,11 @@ impl Engine {
                 .skills
                 .values()
                 .find(|s| s.name.eq_ignore_ascii_case(skill) || s.id.eq_ignore_ascii_case(skill))
-                .ok_or_else(|| format!("Unknown skill: {skill}"))?;
+                .ok_or_else(|| EngineError::invalid_input(format!("Unknown skill: {skill}")))?;
             if !names.insert(definition.name.clone()) {
-                return Err("Skill Mastery requires distinct skills in each selection".into());
+                return Err(EngineError::invalid_input(
+                    "Skill Mastery requires distinct skills in each selection",
+                ));
             }
         }
         let mut updated = draft.clone();
@@ -218,7 +239,7 @@ impl Engine {
         skill: &str,
         die: Option<u32>,
         distracted: bool,
-    ) -> Result<i64, String> {
+    ) -> EngineResult<i64> {
         self.skill_check_total_with_common_knowledge(d, skill, die, distracted, false)
     }
     pub(crate) fn skill_check_total_with_common_knowledge(
@@ -228,7 +249,7 @@ impl Engine {
         die: Option<u32>,
         distracted: bool,
         common_knowledge: bool,
-    ) -> Result<i64, String> {
+    ) -> EngineResult<i64> {
         self.skill_check_total_with_hand_context(d, skill, die, distracted, common_knowledge, false)
     }
     pub(crate) fn skill_check_total_with_hand_context(
@@ -239,7 +260,7 @@ impl Engine {
         distracted: bool,
         common_knowledge: bool,
         one_hand_climb: bool,
-    ) -> Result<i64, String> {
+    ) -> EngineResult<i64> {
         if skill.eq_ignore_ascii_case("Use Rope")
             || skill.eq_ignore_ascii_case("Climb") && !one_hand_climb
         {
@@ -250,18 +271,22 @@ impl Engine {
             .skills
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(skill) || s.id.eq_ignore_ascii_case(skill))
-            .ok_or("Unknown skill")?;
+            .ok_or_else(|| EngineError::invalid_input("Unknown skill"))?;
         if crate::combat::blinded(&d.class_play, "self")
             && definition.name.eq_ignore_ascii_case("Spot")
         {
-            return Err("Blindness automatically fails visual Spot checks".into());
+            return Err(EngineError::rule_failure(
+                "Blindness automatically fails visual Spot checks",
+            ));
         }
         if definition.name.eq_ignore_ascii_case("Listen")
             && ["deaf", "deafened"]
                 .iter()
                 .any(|name| crate::combat::condition(&d.class_play, "self", name))
         {
-            return Err("Deafness automatically fails auditory Listen checks; independent nonauditory senses need their own resolution".into());
+            return Err(EngineError::rule_failure(
+                "Deafness automatically fails auditory Listen checks; independent nonauditory senses need their own resolution",
+            ));
         }
         if definition.name.eq_ignore_ascii_case("Concentration") {
             crate::combat::require_attention(d)?;
@@ -276,7 +301,9 @@ impl Engine {
                     .any(|name| stat.eq_ignore_ascii_case(name))
             });
             if definition.name.eq_ignore_ascii_case("Concentration") || restricted && !exception {
-                return Err("Rage prevents this skill check; only Balance, Escape Artist, Intimidate and Ride are exceptions among Charisma-, Dexterity- and Intelligence-based skills".into());
+                return Err(EngineError::rule_failure(
+                    "Rage prevents this skill check; only Balance, Escape Artist, Intimidate and Ride are exceptions among Charisma-, Dexterity- and Intelligence-based skills",
+                ));
             }
         }
         let fascinated = crate::combat::condition(&d.class_play, "self", "fascinated");
@@ -284,10 +311,14 @@ impl Engine {
             .iter()
             .any(|s| definition.name.eq_ignore_ascii_case(s));
         if fascinated && !reaction {
-            return Err("A fascinated creature cannot take active skill actions".into());
+            return Err(EngineError::rule_failure(
+                "A fascinated creature cannot take active skill actions",
+            ));
         }
         if definition.name.eq_ignore_ascii_case("Forgery") && !self.ordinary_language_literacy(d)? {
-            return Err("Forgery requires literacy; a language-specific task must also establish the actual written language".into());
+            return Err(EngineError::rule_failure(
+                "Forgery requires literacy; a language-specific task must also establish the actual written language",
+            ));
         }
         let ranks = self.actual_skill_ranks(d, &definition.id)?;
         let knowledge = definition
@@ -302,7 +333,7 @@ impl Engine {
             && ranks < 1.0
             && !(knowledge && (common_knowledge || crate::divine_mind::knowledge_mantle_trained(d)))
         {
-            return Err("This skill requires training".into());
+            return Err(EngineError::rule_failure("This skill requires training"));
         }
         let mut input = d.clone();
         if !input.skills.keys().any(|k| {
@@ -312,7 +343,7 @@ impl Engine {
         }
         let snapshot = self.evaluate(&input);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let movement_take_ten =
             [("Climb", "climb"), ("Swim", "swim")]
@@ -323,12 +354,14 @@ impl Engine {
                 });
         let roll = match die {
             Some(n) if (1..=20).contains(&n) => n,
-            Some(_) => return Err("Supply a d20 roll from 1 to 20".into()),
+            Some(_) => return Err(EngineError::invalid_input("Supply a d20 roll from 1 to 20")),
             None => {
                 let deceive_item = definition.name.eq_ignore_ascii_case("Use Magic Device")
                     && d.level_in_class("Warlock") >= 4;
                 if definition.name.eq_ignore_ascii_case("Use Magic Device") && !deceive_item {
-                    return Err("Use Magic Device take 10 requires Warlock 4 Deceive Item".into());
+                    return Err(EngineError::rule_failure(
+                        "Use Magic Device take 10 requires Warlock 4 Deceive Item",
+                    ));
                 }
                 if distracted
                     && !deceive_item
@@ -336,7 +369,9 @@ impl Engine {
                     && !crate::swashbuckler::acrobatic_mastery(d, &definition.name)
                     && !self.rogue_skill_mastery_allows_stress(d, &definition.name)
                 {
-                    return Err("Taking 10 while threatened or distracted requires Deceive Item for Use Magic Device, Skill Mastery, Swashbuckler Acrobatic Skill Mastery for Jump/Tumble or the matching climb/swim speed".into());
+                    return Err(EngineError::rule_failure(
+                        "Taking 10 while threatened or distracted requires Deceive Item for Use Magic Device, Skill Mastery, Swashbuckler Acrobatic Skill Mastery for Jump/Tumble or the matching climb/swim speed",
+                    ));
                 }
                 10
             }
@@ -347,7 +382,7 @@ impl Engine {
             .find(|(k, _)| {
                 k.eq_ignore_ascii_case(&definition.name) || k.eq_ignore_ascii_case(&definition.id)
             })
-            .ok_or("Skill total unavailable")?
+            .ok_or_else(|| EngineError::missing_evidence("Skill total unavailable"))?
             .1;
         // PHB II p.35 substitutes ranks only for an actual check, never for
         // training, prerequisites, synergy or take 10. Preserve snapshot ranks.
@@ -361,11 +396,9 @@ impl Engine {
             0
         };
         let jump_speed = if definition.name.eq_ignore_ascii_case("Jump") {
-            let speed = snapshot
-                .movement
-                .get("walk")
-                .copied()
-                .ok_or("Record a derived land speed before resolving Jump")?;
+            let speed = snapshot.movement.get("walk").copied().ok_or_else(|| {
+                EngineError::missing_evidence("Record a derived land speed before resolving Jump")
+            })?;
             if speed < 30 {
                 -6 * i64::from((30 - speed) / 10)
             } else {
@@ -381,29 +414,30 @@ impl Engine {
 
 impl Engine {
     /// Acquired ranks only: no ability modifier, item bonus, or Knack substitution.
-    pub(crate) fn actual_skill_ranks(
-        &self,
-        d: &CharacterDraft,
-        skill: &str,
-    ) -> Result<f64, String> {
+    pub(crate) fn actual_skill_ranks(&self, d: &CharacterDraft, skill: &str) -> EngineResult<f64> {
         let definition = self
             .pack()
             .skills
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(skill) || s.id.eq_ignore_ascii_case(skill))
-            .ok_or("Unknown skill for actual-rank resolution")?;
+            .ok_or_else(|| {
+                EngineError::invalid_input("Unknown skill for actual-rank resolution")
+            })?;
         let mut entries = d.skills.iter().filter(|(key, _)| {
             key.eq_ignore_ascii_case(&definition.name) || key.eq_ignore_ascii_case(&definition.id)
         });
         let ranks = entries.next().map(|(_, ranks)| *ranks).unwrap_or(0.0);
         if entries.next().is_some() {
-            return Err(format!("Skill {} has duplicate name/ID rank entries; reconcile actual acquired ranks before using it",definition.name));
+            return Err(EngineError::invalid_input(format!(
+                "Skill {} has duplicate name/ID rank entries; reconcile actual acquired ranks before using it",
+                definition.name
+            )));
         }
         if !ranks.is_finite() || ranks < 0.0 {
-            return Err(format!(
+            return Err(EngineError::invalid_input(format!(
                 "Skill {} needs finite nonnegative actual ranks",
                 definition.name
-            ));
+            )));
         }
         Ok(ranks)
     }

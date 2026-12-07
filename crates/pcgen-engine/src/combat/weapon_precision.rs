@@ -10,7 +10,7 @@ use crate::mechanism_vm::{
     DamagePipelineReport, DamagePipelineRequest, DamageSplitRule, RawDamageComponent,
     SaveMitigationInput, TargetHpState,
 };
-use crate::{CharacterDraft, Engine, EngineResult};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::abstract_values::{D20Mult, DiceTerm};
 use pcgen_core::ambush::AmbushPrecisionPool;
 use pcgen_core::class_play::BodyImmunity;
@@ -106,7 +106,7 @@ fn resolve_base_precision_damage(
     ctx: &WeaponDeliveryContext<'_>,
     prepared: &PreparedWeaponAttack,
     commit: &mut AttackCommitOutcome,
-) -> Result<(i64, i64, i64), String> {
+) -> EngineResult<(i64, i64, i64)> {
     let target = &ctx.strike.target;
     let skirmish = if let Some(queued) = commit
         .queued
@@ -139,7 +139,9 @@ fn resolve_base_precision_damage(
             } else if !(1..=3).contains(&terms.sudden_strike_cost)
                 || terms.sudden_strike_cost as usize >= queued.dice.len()
             {
-                return Err("Invalid distinct Sudden Strike dice payment".into());
+                return Err(EngineError::invalid_input(
+                    "Invalid distinct Sudden Strike dice payment",
+                ));
             } else if total == 0 {
                 0
             } else {
@@ -236,7 +238,7 @@ impl Engine {
         prepared: &PreparedWeaponAttack,
         commit: &mut AttackCommitOutcome,
         sneak: SneakSubstitutionState,
-    ) -> Result<(usize, i64), String> {
+    ) -> EngineResult<(usize, i64)> {
         let SneakSubstitutionState {
             dice_forgone: sneak_dice_forgone,
             qualified_damage: qualified_sneak_attack,
@@ -257,7 +259,9 @@ impl Engine {
                 .spellthief_substitutions
                 .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::HamperMagic)
         {
-            return Err("Hamper Magic replacement is no longer available".into());
+            return Err(EngineError::rule_failure(
+                "Hamper Magic replacement is no longer available",
+            ));
         }
         if commit
             .state
@@ -266,26 +270,29 @@ impl Engine {
             .get(target)
             .is_some_and(|effect| effect.expires > commit.state.scene.encounter.seconds)
         {
-            return Err(
-                "Resolve overlapping Hamper Magic externally before applying another native effect"
-                    .into(),
-            );
+            return Err(EngineError::needs_ruling(
+                "Resolve overlapping Hamper Magic externally before applying another native effect",
+            ));
         }
         let end = sneak_dice_forgone
             .checked_add(hamper.dice_forgone as usize)
-            .ok_or("Forgone dice overflow")?;
+            .ok_or_else(|| EngineError::overflow("Forgone dice overflow"))?;
         let dice = commit
             .queued
             .sneak_attack
             .as_ref()
             .and_then(|sneak| sneak.dice.get(sneak_dice_forgone..end))
-            .ok_or("Hamper Magic needs distinct Sneak Attack dice after other substitutions")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure(
+                    "Hamper Magic needs distinct Sneak Attack dice after other substitutions",
+                )
+            })?;
         let forgone = dice.iter().map(|die| i64::from(*die)).sum::<i64>();
         let charisma = (*prepared
             .snap
             .stats
             .get("CHA")
-            .ok_or("Charisma unavailable")?
+            .ok_or_else(|| EngineError::missing_evidence("Charisma unavailable"))?
             - 10)
             .div_euclid(2);
         let dc = 10i64 + i64::from(charisma) + i64::from(level / 2);
@@ -306,7 +313,7 @@ impl Engine {
             .encounter
             .seconds
             .checked_add(u64::from(level) * 6)
-            .ok_or("Hamper Magic duration overflow")?;
+            .ok_or_else(|| EngineError::overflow("Hamper Magic duration overflow"))?;
         commit.state.martial_stealth.hampered_magic.insert(
             target.clone(),
             pcgen_core::spelltheft::HamperMagicEffect {
@@ -336,7 +343,7 @@ impl Engine {
         commit: &mut AttackCommitOutcome,
         qualified_sneak_attack: i64,
         mut sneak_attack: i64,
-    ) -> Result<(usize, i64), String> {
+    ) -> EngineResult<(usize, i64)> {
         let target = &ctx.strike.target;
         let suppressed = d
             .class_play
@@ -357,7 +364,9 @@ impl Engine {
                 .as_ref()
                 .and_then(|sneak| sneak.dice.first())
                 .copied()
-                .ok_or("Steal Spell requires a Sneak Attack die to forgo")?;
+                .ok_or_else(|| {
+                    EngineError::rule_failure("Steal Spell requires a Sneak Attack die to forgo")
+                })?;
             let mut working = d.clone();
             working.class_play = commit.state.clone();
             let transfer = self.steal_hostile_spell(&working, theft)?;
@@ -381,7 +390,11 @@ impl Engine {
                 .as_ref()
                 .and_then(|sneak| sneak.dice.get(sneak_dice_forgone))
                 .copied()
-                .ok_or("Each declared theft requires a separate Sneak Attack d6; not enough dice remain")?;
+                .ok_or_else(|| {
+                    EngineError::rule_failure(
+                        "Each declared theft requires a separate Sneak Attack d6; not enough dice remain",
+                    )
+                })?;
             let mut working = d.clone();
             working.class_play = commit.state.clone();
             let transfer = self.steal_hostile_energy_resistance(&working, theft)?;
@@ -405,7 +418,11 @@ impl Engine {
                 .sneak_attack
                 .as_ref()
                 .and_then(|sneak| sneak.dice.get(sneak_dice_forgone..sneak_dice_forgone + 3))
-                .ok_or("SR theft needs three separate Sneak Attack dice after other theft substitutions")?;
+                .ok_or_else(|| {
+                    EngineError::rule_failure(
+                        "SR theft needs three separate Sneak Attack dice after other theft substitutions",
+                    )
+                })?;
             let forgone = dice.iter().map(|die| i64::from(*die)).sum::<i64>();
             let mut working = d.clone();
             working.class_play = commit.state.clone();
@@ -430,7 +447,11 @@ impl Engine {
                 .as_ref()
                 .and_then(|sneak| sneak.dice.get(sneak_dice_forgone))
                 .copied()
-                .ok_or("SLA theft needs a separate Sneak Attack d6 after other substitutions")?;
+                .ok_or_else(|| {
+                    EngineError::rule_failure(
+                        "SLA theft needs a separate Sneak Attack d6 after other substitutions",
+                    )
+                })?;
             let mut working = d.clone();
             working.class_play = commit.state.clone();
             let transfer = self.steal_hostile_spell_like(&working, theft)?;
@@ -455,9 +476,11 @@ impl Engine {
                 .as_ref()
                 .and_then(|sneak| sneak.dice.get(sneak_dice_forgone))
                 .copied()
-                .ok_or(
-                    "Spell-effect theft needs a distinct Sneak Attack d6 after other substitutions",
-                )?;
+                .ok_or_else(|| {
+                    EngineError::rule_failure(
+                        "Spell-effect theft needs a distinct Sneak Attack d6 after other substitutions",
+                    )
+                })?;
             let mut working = d.clone();
             working.class_play = commit.state.clone();
             let transfer = self.steal_hostile_spell_effect(&working, theft)?;
@@ -491,7 +514,7 @@ impl Engine {
         prepared: &PreparedWeaponAttack,
         commit: &mut AttackCommitOutcome,
         pools: &mut PrecisionPools<'_>,
-    ) -> Result<AmbushSubstitutionsOutcome, String> {
+    ) -> EngineResult<AmbushSubstitutionsOutcome> {
         let target = &ctx.strike.target;
         if let Some(declaration) = commit.queued.eldritch_erosion.as_ref() {
             let (remaining, qualified) = pools.remaining_for_eldritch(declaration.precision);
@@ -637,7 +660,7 @@ impl Engine {
         ctx: &WeaponDeliveryContext<'_>,
         prepared: &PreparedWeaponAttack,
         commit: &mut AttackCommitOutcome,
-    ) -> Result<PrecisionOutcome, String> {
+    ) -> EngineResult<PrecisionOutcome> {
         let (skirmish, sudden_strike, sneak_attack) =
             resolve_base_precision_damage(d, ctx, prepared, commit)?;
         let qualified_sneak_attack = sneak_attack;

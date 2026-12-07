@@ -1,5 +1,5 @@
 //! Strongly-typed operation dispatch and shared form-parsing helpers for tracking forms.
-use crate::forms::value;
+use crate::forms::{value, FormError, FormResult};
 use pcgen_core::tracking::HideContext;
 use std::collections::BTreeMap;
 
@@ -19,13 +19,13 @@ pub(super) enum TrackingOp {
 
 impl TrackingOp {
     /// Parses a raw `op` string into its typed `TrackingOp` variant.
-    pub(super) fn parse(raw: &str) -> Result<Self, String> {
+    pub(super) fn parse(raw: &str) -> FormResult<Self> {
         serde_json::from_value(serde_json::Value::String(raw.to_owned()))
-            .map_err(|_| "Unknown operation".to_string())
+            .map_err(|_| FormError::invalid_field("Unknown operation"))
     }
 
     /// Extracts and parses the `op` form field from a submitted form map.
-    pub(super) fn from_form(f: &BTreeMap<String, String>) -> Result<Self, String> {
+    pub(super) fn from_form(f: &BTreeMap<String, String>) -> FormResult<Self> {
         Self::parse(value(f, "op")?)
     }
 }
@@ -34,9 +34,9 @@ impl TrackingOp {
 pub(super) fn choice<T: serde::de::DeserializeOwned>(
     f: &BTreeMap<String, String>,
     key: &str,
-) -> Result<T, String> {
+) -> FormResult<T> {
     serde_json::from_value(serde_json::Value::String(value(f, key)?.into()))
-        .map_err(|_| format!("Invalid {key}"))
+        .map_err(|_| FormError::invalid_field(format!("Invalid {key}")))
 }
 
 /// Returns a field's raw string slice if present and non-empty after trimming whitespace.
@@ -72,7 +72,8 @@ pub(super) fn parse_impairments(f: &BTreeMap<String, String>) -> Vec<String> {
 }
 
 /// Parses JSON grid coordinates for a Woodland Stride route.
-pub(super) fn parse_woodland_steps(f: &BTreeMap<String, String>) -> Result<Vec<[i32; 2]>, String> {
-    serde_json::from_str(value(f, "woodland_steps")?)
-        .map_err(|error| format!("Invalid Woodland Stride route: {error}"))
+pub(super) fn parse_woodland_steps(f: &BTreeMap<String, String>) -> FormResult<Vec<[i32; 2]>> {
+    serde_json::from_str(value(f, "woodland_steps")?).map_err(|error| {
+        FormError::invalid_field(format!("Invalid Woodland Stride route: {error}"))
+    })
 }

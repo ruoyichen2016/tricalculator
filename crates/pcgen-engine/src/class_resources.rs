@@ -87,7 +87,6 @@ impl Engine {
         facts: &mut Vec<String>,
     ) -> EngineResult<bool> {
         self.resolve_grappled_casting_check(d, state, i64::from(cast.effective_level), facts)
-            .map_err(EngineError::from_legacy)
     }
 
     fn committed_arcane_failure_check(
@@ -283,8 +282,8 @@ impl Engine {
                 );
             }
         }
-        for feature in crate::class_features::resolve_feature_values(self.pack(), d, &s.stats)
-            .map_err(EngineError::from_legacy)?
+        for feature in
+            crate::class_features::resolve_feature_values_checked(self.pack(), d, &s.stats)?
         {
             if let Some(allowance) = feature.daily_uses {
                 let key = format!("{}: {}", feature.class_id, feature.name);
@@ -342,9 +341,7 @@ impl Engine {
             }
             _ => {}
         }
-        let result = self
-            .class_action(d, &request)
-            .map_err(EngineError::from_legacy)?;
+        let result = self.class_action(d, &request)?;
         match &request {
             ClassActionRequest::SacredSpell { spell, spent } => {
                 let allowance = self
@@ -411,9 +408,7 @@ impl Engine {
             MetamagicMode::Effect => "Metamagic Effect",
         };
         request.spent = *d.class_play.scene.resources.daily.get(key).unwrap_or(&0);
-        let r = self
-            .metamagic_preview(d, &request)
-            .map_err(EngineError::from_legacy)?;
+        let r = self.metamagic_preview(d, &request)?;
         let mut state = d.class_play.clone();
         state.scene.resources.daily.insert(
             key.into(),
@@ -673,15 +668,12 @@ impl Engine {
             }
         }
         let mut failure_facts = vec![];
-        let defensive_passed = self
-            .committed_ordinary_defensive_casting(d, &mut state, &cast, &mut failure_facts)
-            .map_err(EngineError::from_legacy)?;
-        let injuries_passed = self
-            .committed_ordinary_casting_injuries(d, &mut state, &cast, &mut failure_facts)
-            .map_err(EngineError::from_legacy)?;
-        let environment_passed = self
-            .committed_ordinary_distractions(d, &mut state, &cast, &mut failure_facts)
-            .map_err(EngineError::from_legacy)?;
+        let defensive_passed =
+            self.committed_ordinary_defensive_casting(d, &mut state, &cast, &mut failure_facts)?;
+        let injuries_passed =
+            self.committed_ordinary_casting_injuries(d, &mut state, &cast, &mut failure_facts)?;
+        let environment_passed =
+            self.committed_ordinary_distractions(d, &mut state, &cast, &mut failure_facts)?;
         let deafness_passed =
             self.committed_deafness_check(d, &mut state, &cast, &mut failure_facts)?;
         let armor_passed =
@@ -775,16 +767,14 @@ impl Engine {
                     "The shared spell choice was fixed at storage",
                 ));
             }
-            let resolved = self
-                .tapestry_targets(
-                    d,
-                    &spell.spell,
-                    targets,
-                    spell.range,
-                    spell.range_feet,
-                    false,
-                )
-                .map_err(EngineError::from_legacy)?;
+            let resolved = self.tapestry_targets(
+                d,
+                &spell.spell,
+                targets,
+                spell.range,
+                spell.range_feet,
+                false,
+            )?;
             let count = resolved.eligible.len();
             facts.extend(
                 resolved
@@ -882,9 +872,7 @@ impl Engine {
             .trigger_items
             .get(id)
             .ok_or_else(|| EngineError::invalid_input("Unknown spell-trigger item"))?;
-        let r = self
-            .item_cast_preview(d, item, power, &metamagic)
-            .map_err(EngineError::from_legacy)?;
+        let r = self.item_cast_preview(d, item, power, &metamagic)?;
         let cost = r.charges_spent;
         let power_spell = &item
             .powers
@@ -903,20 +891,18 @@ impl Engine {
             .checked_sub(cost)
             .ok_or_else(|| EngineError::rule_failure("Not enough charges"))?;
         let mut facts = r.facts;
-        let effect = self
-            .record_spell_effect(
-                d,
-                &mut state,
-                crate::spell_defenses::recording::SpellEffectRecord {
-                    spell: power_spell,
-                    cl: r.caster_level,
-                    dc: r.save_dc,
-                    damage: r.damage.as_ref(),
-                    use_feats: item.kind == TriggerKind::Staff,
-                    metamagic: &metamagic,
-                },
-            )
-            .map_err(EngineError::from_legacy)?;
+        let effect = self.record_spell_effect(
+            d,
+            &mut state,
+            crate::spell_defenses::recording::SpellEffectRecord {
+                spell: power_spell,
+                cl: r.caster_level,
+                dc: r.save_dc,
+                damage: r.damage.as_ref(),
+                use_feats: item.kind == TriggerKind::Staff,
+                metamagic: &metamagic,
+            },
+        )?;
         facts.push(format!(
             "Recorded casting {effect}; resolve each target's defenses once"
         ));
@@ -966,24 +952,22 @@ fn record_cast_costs(
         xp,
         &xp_event,
         &format!("Native casting {}", cast.spell),
-    )
-    .map_err(EngineError::from_legacy)?;
+    )?;
     if !cast.immediate_action && cast.action_cost.is_none() {
         return Err(EngineError::not_implemented(
             "This spell's casting time requires a native start/completion workflow or verified action cost; immediate effect recording cannot bypass that time",
         ));
     }
     if cast.immediate_action {
-        crate::reactive_actions::spend_immediate(state).map_err(EngineError::rule_failure)?;
+        crate::reactive_actions::spend_immediate(state)?;
     } else if cast.action_cost == Some(pcgen_core::actions::ActionCost::Swift)
         && state.combat.tactics.reactive_actions.is_some()
     {
-        crate::reactive_actions::spend_swift(state).map_err(EngineError::rule_failure)?;
+        crate::reactive_actions::spend_swift(state)?;
     } else if cast.action_cost == Some(pcgen_core::actions::ActionCost::Standard) {
-        crate::reactive_actions::spend_standard_action(state).map_err(EngineError::rule_failure)?;
+        crate::reactive_actions::spend_standard_action(state)?;
     } else if cast.action_cost == Some(pcgen_core::actions::ActionCost::FullRound) {
-        crate::reactive_actions::spend_full_round_action(state)
-            .map_err(EngineError::rule_failure)?;
+        crate::reactive_actions::spend_full_round_action(state)?;
     }
     if !crate::spirit_detection::detection_is_guided(state, "detect_magic") {
         state.combat.tactics.spellthief_detect_magic = None;
@@ -1087,9 +1071,8 @@ impl Engine {
         d: &CharacterDraft,
         request: &CastRequest,
         payment: Option<&crate::spontaneous_domain::DomainConversionPayment>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.cast_and_record_action_payment(d, request, None, payment, None)
-            .map_err(Into::into)
     }
 
     pub(crate) fn cast_and_record_preparation_origin(
@@ -1098,9 +1081,8 @@ impl Engine {
         request: &CastRequest,
         domain: bool,
         source: &str,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.cast_and_record_action_payment(d, request, None, None, Some((domain, source)))
-            .map_err(Into::into)
     }
 
     fn record_prepared_cast_expenditure(
@@ -1224,15 +1206,10 @@ impl Engine {
                 payment.source
             ));
         }
-        let defensive_passed = self
-            .committed_ordinary_defensive_casting(d, state, cast, facts)
-            .map_err(EngineError::from_legacy)?;
-        let injuries_passed = self
-            .committed_ordinary_casting_injuries(d, state, cast, facts)
-            .map_err(EngineError::from_legacy)?;
+        let defensive_passed = self.committed_ordinary_defensive_casting(d, state, cast, facts)?;
+        let injuries_passed = self.committed_ordinary_casting_injuries(d, state, cast, facts)?;
         let environment_passed = if action_override.is_none() {
-            self.committed_ordinary_distractions(d, state, cast, facts)
-                .map_err(EngineError::from_legacy)?
+            self.committed_ordinary_distractions(d, state, cast, facts)?
         } else {
             true
         };
@@ -1321,22 +1298,19 @@ impl Engine {
         )? {
             return finish(state, false, facts);
         }
-        let effect = self
-            .record_spell_effect(
-                d,
-                &mut state,
-                crate::spell_defenses::recording::SpellEffectRecord {
-                    spell: &cast.spell,
-                    cl: cast.caster_level,
-                    dc: cast.save_dc,
-                    damage: cast.damage.as_ref(),
-                    use_feats: true,
-                    metamagic: &cast.applied_metamagic,
-                },
-            )
-            .map_err(EngineError::from_legacy)?;
-        self.arm_touch_charge(&mut state, &effect)
-            .map_err(EngineError::from_legacy)?;
+        let effect = self.record_spell_effect(
+            d,
+            &mut state,
+            crate::spell_defenses::recording::SpellEffectRecord {
+                spell: &cast.spell,
+                cl: cast.caster_level,
+                dc: cast.save_dc,
+                damage: cast.damage.as_ref(),
+                use_feats: true,
+                metamagic: &cast.applied_metamagic,
+            },
+        )?;
+        self.arm_touch_charge(&mut state, &effect)?;
         let recorded = state
             .scene
             .cast_effects

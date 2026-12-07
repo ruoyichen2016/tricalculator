@@ -291,7 +291,7 @@ fn render_selected_case(
     state: &AppState,
     q: &Selection,
     total_cases: usize,
-) -> Result<(), String> {
+) -> forms::FormResult<()> {
     let e = cached_engine(
         state,
         &state
@@ -420,7 +420,7 @@ fn render(state: &AppState, q: &Selection) -> String {
     let total_cases = STRESS_CASES.len() + minmax_entries.len();
     if !q.case.is_empty() {
         if let Err(e) = render_selected_case(&mut out, state, q, total_cases) {
-            ui::notice(&mut out, &e, true);
+            ui::notice_form_error(&mut out, &e);
         }
     }
     render_case_directory(&mut out, q, &minmax_entries);

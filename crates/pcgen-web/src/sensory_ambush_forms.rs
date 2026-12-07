@@ -1,7 +1,7 @@
 //! Source-specific Dragon #344 sensory ambush declarations and outcomes.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::{ambush::AmbushPrecisionPool, sensory_ambush::DazzlingIllumination};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -152,9 +152,9 @@ pub(super) fn execute(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
 ) -> FormResult<PlayResult> {
-    let pool = || -> Result<AmbushPrecisionPool, String> {
+    let pool = || -> FormResult<AmbushPrecisionPool> {
         serde_json::from_value(serde_json::Value::String(value(f, "precision")?.into()))
-            .map_err(|_| "Invalid ambush precision pool".into())
+            .map_err(|_| FormError::invalid_field("Invalid ambush precision pool"))
     };
     match value(f, "op")? {
         "dazzling_strike_queue" => Ok(engine.queue_dazzling_strike_attack(
@@ -187,6 +187,8 @@ pub(super) fn execute(
         )?),
         "dazzling_strike_clear" => Ok(engine.clear_dazzling_strike_attack(d)?),
         "ring_the_ear_clear" => Ok(engine.clear_ring_the_ear_attack(d)?),
-        _ => Err("Unknown Dragon 344 sensory ambush action".into()),
+        _ => Err(FormError::invalid_field(
+            "Unknown Dragon 344 sensory ambush action",
+        )),
     }
 }

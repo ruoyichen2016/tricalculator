@@ -1,7 +1,7 @@
 //! Complete Psionic Ardent: chronological, immutable acquisition choices.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, StatusList, ENERGY_OPTIONS},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::ardent::{power_acquisition_level, ArdentHistoricalLearning, MANTLE_LEVELS};
 use pcgen_engine::{CharacterDraft, Engine};
@@ -527,9 +527,9 @@ pub(super) fn execute(
             let historical = if f.contains_key("historical") {
                 Some(ArdentHistoricalLearning {
                     character_level: number(f, "historical_character_level")?,
-                    wisdom: value(f, "historical_wisdom")?
-                        .parse::<i32>()
-                        .map_err(|_| "Historical Wisdom must be an integer")?,
+                    wisdom: value(f, "historical_wisdom")?.parse::<i32>().map_err(|_| {
+                        FormError::invalid_field("Historical Wisdom must be an integer")
+                    })?,
                     source: value(f, "historical_source")?.into(),
                 })
             } else {
@@ -560,10 +560,9 @@ pub(super) fn execute(
                 "keep" => (None, None),
                 "swap" => (Some(value(f, "demote")?), Some(value(f, "promote")?)),
                 _ => {
-                    return Err(
-                        "Choose to keep the current priorities or swap one primary and secondary mantle"
-                            .into(),
-                    )
+                    return Err(FormError::invalid_field(
+                        "Choose to keep the current priorities or swap one primary and secondary mantle",
+                    ))
                 }
             };
             Ok(engine.decide_ardent_priority(
@@ -574,6 +573,8 @@ pub(super) fn execute(
                 value(f, "source")?,
             )?)
         }
-        _ => Err("Unknown Ardent acquisition operation".into()),
+        _ => Err(FormError::invalid_field(
+            "Unknown Ardent acquisition operation",
+        )),
     }
 }

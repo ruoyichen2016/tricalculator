@@ -2,6 +2,7 @@
 //! No rule calculations live here.
 
 use super::form_spec::{DetailsSpec, FieldBuilder, FormSpec, SelectOption, SubmitSpec};
+use super::forms::{FormError, NoticeBadge};
 use axum::{
     http::StatusCode,
     response::{Html, IntoResponse, Response},
@@ -124,43 +125,13 @@ pub(super) fn finish(out: &mut String, note: &str) {
     );
 }
 
-fn decision_status_badge(
-    status: pcgen_core::build::DecisionStatus,
-) -> Option<(&'static str, &'static str)> {
-    use pcgen_core::build::DecisionStatus;
-    match status {
-        DecisionStatus::Satisfied => None,
-        DecisionStatus::MissingEvidence => Some(("MissingEvidence", "Missing evidence")),
-        DecisionStatus::NeedsRuling => Some(("NeedsRuling", "Needs ruling")),
-        DecisionStatus::NotImplemented => Some(("NotImplemented", "Not implemented")),
-        DecisionStatus::Failed => Some(("Failed", "Failed")),
-    }
-}
-
-fn error_decision_badge(text: &str) -> Option<(&'static str, &'static str)> {
-    let lower = text.to_ascii_lowercase();
-    let stripped = lower
-        .strip_prefix("not saved:")
-        .or_else(|| lower.strip_prefix("not recorded:"))
-        .or_else(|| lower.strip_prefix("cannot execute:"))
-        .unwrap_or(&lower)
-        .trim();
-    if stripped.starts_with("missing evidence:") {
-        Some(("MissingEvidence", "Missing evidence"))
-    } else if stripped.starts_with("needs ruling:") {
-        Some(("NeedsRuling", "Needs ruling"))
-    } else if stripped.starts_with("not implemented:") {
-        Some(("NotImplemented", "Not implemented"))
-    } else if stripped.starts_with("rule failure:")
-        || stripped.starts_with("invalid input:")
-        || stripped.starts_with("formula error:")
-        || stripped.starts_with("rule data error:")
-        || stripped.starts_with("arithmetic overflow:")
-    {
-        Some(("Failed", "Failed"))
-    } else {
-        None
-    }
+/// Render a single unified `DecisionStatus` badge pill HTML snippet.
+pub(super) fn decision_badge_html(badge: NoticeBadge) -> String {
+    format!(
+        r#"<span class="decision {}">{}</span>"#,
+        badge.css_class(),
+        badge.label()
+    )
 }
 
 pub(super) fn notice(out: &mut String, text: &str, error: bool) {
@@ -176,31 +147,52 @@ pub(super) fn notice_with_status(
     if text.is_empty() {
         return;
     }
+    let badge = match status {
+        Some(status) => NoticeBadge::from_decision_status(status, text),
+        None => NoticeBadge::from_notice(text, error),
+    };
+    notice_with_badge(out, text, error, badge);
+}
+
+pub(super) fn notice_with_badge(out: &mut String, text: &str, error: bool, badge: NoticeBadge) {
+    if text.is_empty() {
+        return;
+    }
     let heading = if error {
         "Action needs attention"
-    } else if text.starts_with("Preview only") {
+    } else if badge == NoticeBadge::Preview || text.starts_with("Preview only") {
         "Preview ready"
     } else {
         "Update recorded"
     };
-    let badge = if error {
-        status
-            .and_then(decision_status_badge)
-            .or_else(|| error_decision_badge(text))
-            .map(|(class, label)| format!(r#" <span class="decision {class}">{label}</span>"#))
-            .unwrap_or_default()
-    } else {
-        String::new()
-    };
     let _ = write!(
         out,
-        r#"<section id="feedback" class="notice {}" role="{}" aria-live="polite"><strong>{}</strong>{}<p>{}</p></section>"#,
+        r#"<section id="feedback" class="notice {}" role="{}" aria-live="polite" data-status="{}" data-outcome="{}"><strong>{}</strong> {}<p>{}</p></section>"#,
         if error { "error" } else { "result" },
         if error { "alert" } else { "status" },
+        badge.css_class(),
+        badge.category(),
         heading,
-        badge,
+        decision_badge_html(badge),
         escape(text)
     );
+}
+
+pub(super) fn notice_form_error(out: &mut String, err: &FormError) {
+    notice_with_badge(out, &err.to_string(), true, err.notice_badge());
+}
+
+pub(super) fn notice_flash(out: &mut String, flash: &super::flash::FlashEntry) {
+    if flash.message.is_empty() {
+        return;
+    }
+    let badge = flash
+        .notice_badge
+        .unwrap_or_else(|| match flash.decision_status {
+            Some(status) => NoticeBadge::from_decision_status(status, &flash.message),
+            None => NoticeBadge::from_notice(&flash.message, flash.is_error),
+        });
+    notice_with_badge(out, &flash.message, flash.is_error, badge);
 }
 
 pub(super) fn metric(out: &mut String, label: &str, value: &str, href: &str) {

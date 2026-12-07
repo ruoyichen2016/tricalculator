@@ -1,6 +1,6 @@
 //! Independent companion feat acquisition; never evaluates the master's stats.
 use crate::{
-    animal_companion::subordinates::bond_lifecycle::{self as bond, LegacyResultExt, OptionErrExt},
+    animal_companion::subordinates::bond_lifecycle::{self as bond, OptionErrExt},
     CharacterDraft, Engine, EngineError, EngineResult,
 };
 use pcgen_core::{
@@ -39,8 +39,7 @@ impl Engine {
             "Record preceding ability and skill choices before selecting this feat",
         )?;
         let stats = self
-            .companion_statistics_at_hd(d, selection, Some(hit_dice))
-            .into_engine()?
+            .companion_statistics_at_hd(d, selection, Some(hit_dice))?
             .ok_evidence("Companion statistics unavailable")?;
         let entity = self
             .pack()

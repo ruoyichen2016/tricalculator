@@ -1329,6 +1329,12 @@ li::marker {
   border-color: color-mix(in srgb, var(--warn-ink) 25%, transparent);
 }
 
+.decision.NotImplemented {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
 .badge-npc {
   background: var(--err-bg);
   color: var(--err-ink);

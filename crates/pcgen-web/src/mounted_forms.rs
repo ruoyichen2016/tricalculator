@@ -1,7 +1,7 @@
 //! Riding relationships and reactive defense against recorded weapon hits.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -284,10 +284,10 @@ fn execute_incoming_weapon_damage(
                 die_sides: number(f, &format!("{prefix}_sides"))?,
                 dice_total: value(f, &format!("{prefix}_total"))?
                     .parse()
-                    .map_err(|_| "Invalid extra damage total")?,
+                    .map_err(|_| FormError::invalid_field("Invalid extra damage total"))?,
                 flat_bonus: value(f, &format!("{prefix}_flat"))?
                     .parse()
-                    .map_err(|_| "Invalid extra damage bonus")?,
+                    .map_err(|_| FormError::invalid_field("Invalid extra damage bonus"))?,
             });
         }
     }
@@ -310,14 +310,18 @@ fn execute_incoming_weapon_damage(
             die_sides: number(f, "die_sides")?,
             dice_total: value(f, "dice_total")?
                 .parse()
-                .map_err(|_| "Invalid damage dice total")?,
+                .map_err(|_| FormError::invalid_field("Invalid damage dice total"))?,
             flat_bonus: value(f, "flat_bonus")?
                 .parse()
-                .map_err(|_| "Invalid damage bonus")?,
+                .map_err(|_| FormError::invalid_field("Invalid damage bonus"))?,
             massive_roll: f
                 .get("massive")
                 .filter(|value| !value.is_empty())
-                .map(|value| value.parse().map_err(|_| "Invalid massive-damage die"))
+                .map(|value| {
+                    value
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid massive-damage die"))
+                })
                 .transpose()?,
             shield_ally_massive_roll: f
                 .get("shield_massive")
@@ -325,7 +329,7 @@ fn execute_incoming_weapon_damage(
                 .map(|value| {
                     value
                         .parse()
-                        .map_err(|_| "Invalid knight massive-damage die")
+                        .map_err(|_| FormError::invalid_field("Invalid knight massive-damage die"))
                 })
                 .transpose()?,
         },
@@ -344,7 +348,11 @@ pub(super) fn execute(
                 "before_recipient_dr" => {
                     pcgen_core::tactics::ShieldAllyMitigation::BeforeRecipientDr
                 }
-                _ => return Err("Choose the table's DR ordering ruling".into()),
+                _ => {
+                    return Err(FormError::invalid_field(
+                        "Choose the table's DR ordering ruling",
+                    ))
+                }
             };
             Ok(e.activate_shield_ally(
                 d,
@@ -358,7 +366,7 @@ pub(super) fn execute(
             let share = match value(f, "share")? {
                 "half" => pcgen_core::tactics::ShieldAllyShare::Half,
                 "all" => pcgen_core::tactics::ShieldAllyShare::All,
-                _ => return Err("Choose half or all absorption".into()),
+                _ => return Err(FormError::invalid_field("Choose half or all absorption")),
             };
             Ok(e.commit_shield_ally(d, value(f, "hit_id")?, share)?)
         }
@@ -373,9 +381,9 @@ pub(super) fn execute(
                 .and_then(|hit| hit.spirit_form_defense.as_ref())
                 .is_some_and(|defense| defense.resolved && (defense.immune || defense.ignored))
             {
-                return Err(
-                    "Resolve actual Spirit Form immunity/damage-ignore before zero closure".into(),
-                );
+                return Err(FormError::rejected(
+                    "Resolve actual Spirit Form immunity/damage-ignore before zero closure",
+                ));
             }
             Ok(e.resolve_incoming_weapon_damage(d, hit_id, &zero_incoming_weapon_damage())?)
         }
@@ -385,7 +393,7 @@ pub(super) fn execute(
                 .filter(|v| !v.trim().is_empty())
                 .map(|v| {
                     v.parse::<u32>()
-                        .map_err(|_| "Invalid incorporeal percentile")
+                        .map_err(|_| FormError::invalid_field("Invalid incorporeal percentile"))
                 })
                 .transpose()?;
             Ok(e.resolve_spirit_form_weapon_defense(
@@ -421,7 +429,7 @@ pub(super) fn execute(
                 if f.contains_key(key) {
                     traits.push(
                         serde_json::from_value(serde_json::Value::String(key.into()))
-                            .map_err(|_| "Invalid weapon trait")?,
+                            .map_err(|_| FormError::invalid_field("Invalid weapon trait"))?,
                     );
                 }
             }
@@ -433,7 +441,7 @@ pub(super) fn execute(
                     target: value(f, "target")?,
                     attack_total: value(f, "attack_total")?
                         .parse()
-                        .map_err(|_| "Invalid attack total")?,
+                        .map_err(|_| FormError::invalid_field("Invalid attack total"))?,
                     source: if f.contains_key("ranged") {
                         pcgen_core::tactics::PhysicalWeaponSource::Ranged
                     } else {
@@ -456,11 +464,11 @@ pub(super) fn execute(
                 .get(hit_id)
                 .is_some_and(|hit| hit.cancelled)
             {
-                return Err("This hit is not cancelled".into());
+                return Err(FormError::rejected("This hit is not cancelled"));
             }
             Ok(e.resolve_incoming_weapon_damage(d, hit_id, &zero_incoming_weapon_damage())?)
         }
         "incoming_weapon_damage" => execute_incoming_weapon_damage(e, d, f),
-        _ => Err("Unknown mounted combat operation".into()),
+        _ => Err(FormError::invalid_field("Unknown mounted combat operation")),
     }
 }

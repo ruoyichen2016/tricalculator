@@ -108,8 +108,7 @@ pub(crate) fn apply(
         .map(|(key, amount)| (key.clone(), *amount))
         .collect::<std::collections::BTreeMap<_, _>>();
     if !damage.is_empty() {
-        crate::ability_damage::restore(state, target, &damage, facts)
-            .map_err(EngineError::from_legacy)?;
+        crate::ability_damage::restore(state, target, &damage, facts)?;
     }
     // Cure actual current cases/exposures, not future poison or disease immunity.
     let diseases = state
@@ -161,8 +160,7 @@ pub(crate) fn apply(
         },
     );
     let healing = i64::from(caster_level.min(15)) * 10;
-    crate::encounter_health::apply_magical_healing(state, target, healing, false, facts)
-        .map_err(EngineError::from_legacy)?;
+    crate::encounter_health::apply_magical_healing(state, target, healing, false, facts)?;
     facts.push(format!(
         "Heal at CL {caster_level}: {healing} potential HP healing (cap 150), temporary ability damage restored, recognized conditions ended, current diseases {diseases:?} cured and {poisons} poison exposures closed. Poison indices/history retained; no future poison immunity, permanent ability/level drain recovery, negative-level removal, resurrection or lost spell recovery."
     ));
@@ -384,7 +382,7 @@ mod tests {
             Err(EngineError::InvalidInput(_))
         ));
 
-        apply(&mut state, "ally", 18, &mut facts).expect("living heal succeeds");
+        assert!(apply(&mut state, "ally", 18, &mut facts).is_ok());
         // CL 18 capped at 15 -> 150 HP healed (15 -> 165).
         assert_eq!(state.scene.health["ally"].current, 165);
     }

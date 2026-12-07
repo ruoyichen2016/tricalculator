@@ -462,9 +462,7 @@ pub(super) fn render(
     state: &AppState,
     id: &str,
     view: &str,
-    message: &str,
-    is_error: bool,
-    decision_status: Option<pcgen_core::build::DecisionStatus>,
+    flash: Option<&crate::flash::FlashEntry>,
 ) -> String {
     let vis = SectionVisibility::from_view(view);
     let loaded = if id.is_empty() {
@@ -492,7 +490,9 @@ pub(super) fn render(
         "Track the scene, spend resources, and resolve what happens next.",
         &anchors,
     );
-    crate::ui::notice_with_status(&mut out, message, is_error, decision_status);
+    if let Some(fl) = flash {
+        crate::ui::notice_flash(&mut out, fl);
+    }
     crate::ui::character_bar(
         &mut out,
         state,
@@ -509,7 +509,7 @@ pub(super) fn render(
     let (env, engine) = match loaded {
         Ok(v) => v,
         Err(error) => {
-            let _ = write!(out, "<section class=\"error\">{}</section>", escape(&error));
+            crate::ui::notice_form_error(&mut out, &error);
             crate::ui::finish(&mut out, "Encounter actions update the current character");
             return out;
         }
@@ -567,13 +567,7 @@ pub(crate) async fn page(
         crate::ui::Page::Encounter,
         id,
         "The encounter desk",
-        move || {
-            let (msg, is_err, status) = match &flash {
-                Some(fl) => (fl.message.as_str(), fl.is_error, fl.decision_status),
-                None => ("", false, None),
-            };
-            render(&state, &q.id, &q.view, msg, is_err, status)
-        },
+        move || render(&state, &q.id, &q.view, flash.as_ref()),
     )
     .await
 }

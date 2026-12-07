@@ -4,7 +4,7 @@ use super::super::form_spec::{
     FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption, StatusList,
 };
 use super::super::forms::{
-    activation_injuries, activation_injury_inputs, number, value, FormResult,
+    activation_injuries, activation_injury_inputs, number, value, FormError, FormResult,
 };
 use super::serde_form::{checkbox, deserialize_form, from_str, opt_from_str, parse_enum, scalar};
 use pcgen_core::magic::{ArmorContext, CastRequest, SaveKind};
@@ -909,7 +909,9 @@ fn execute_one_round(
                 },
             )?)
         }
-        _ => Err("Unknown one-round casting operation".into()),
+        _ => Err(FormError::invalid_field(
+            "Unknown one-round casting operation",
+        )),
     }
 }
 
@@ -1002,6 +1004,6 @@ fn execute_wu_jen(
                 req.initiative_immediate,
             )?)
         }
-        _ => Err("Unknown Wu Jen operation".into()),
+        _ => Err(FormError::invalid_field("Unknown Wu Jen operation")),
     }
 }

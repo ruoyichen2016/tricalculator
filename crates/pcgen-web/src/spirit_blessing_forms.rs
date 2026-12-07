@@ -1,6 +1,6 @@
 //! English lifecycle and typed-resistance controls for the self spirit blessing.
 use super::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec};
-use super::forms::{number, value};
+use super::forms::{number, value, FormError, FormResult};
 use pcgen_core::spirit_shaman::SpiritEvidenceKind;
 use pcgen_engine::{
     class_play::PlayResult, spirit_shaman::ExternalSpiritDispel, CharacterDraft, Engine,
@@ -275,9 +275,9 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "spirit_blessing_dispel" => engine.dispel_spirit_blessing(
+        "spirit_blessing_dispel" => Ok(engine.dispel_spirit_blessing(
             d,
             ExternalSpiritDispel {
                 event: value(f, "event")?,
@@ -288,46 +288,56 @@ pub(super) fn execute(
                 source: value(f, "source")?,
                 casting_resolved: f.contains_key("casting_resolved"),
             },
-        ),
+        )?),
         "spirit_blessing_begin" => {
             let die = f
                 .get("die")
                 .filter(|v| !v.trim().is_empty())
-                .map(|v| v.parse().map_err(|_| "Invalid defensive Concentration d20"))
+                .map(|v| {
+                    v.parse().map_err(|_| {
+                        FormError::invalid_field("Invalid defensive Concentration d20")
+                    })
+                })
                 .transpose()?;
-            engine.begin_spirit_blessing(
+            Ok(engine.begin_spirit_blessing(
                 d,
                 value(f, "source")?,
                 die,
                 f.contains_key("threats_resolved"),
                 f.contains_key("suppressed"),
-            )
+            )?)
         }
-        "spirit_blessing_complete" => {
-            engine.complete_spirit_blessing(d, f.contains_key("uninterrupted"), value(f, "source")?)
+        "spirit_blessing_complete" => Ok(engine.complete_spirit_blessing(
+            d,
+            f.contains_key("uninterrupted"),
+            value(f, "source")?,
+        )?),
+        "spirit_blessing_interrupt" => {
+            Ok(engine.interrupt_spirit_blessing(d, value(f, "source")?)?)
         }
-        "spirit_blessing_interrupt" => engine.interrupt_spirit_blessing(d, value(f, "source")?),
-        "spirit_blessing_injury" => engine.resolve_spirit_blessing_injury(
+        "spirit_blessing_injury" => Ok(engine.resolve_spirit_blessing_injury(
             d,
             value(f, "index")?
                 .parse()
-                .map_err(|_| "Invalid rite injury index")?,
+                .map_err(|_| FormError::invalid_field("Invalid rite injury index"))?,
             number(f, "die")?,
-        ),
-        "spirit_blessing_manage" => engine.manage_spirit_blessing(
+        )?),
+        "spirit_blessing_manage" => Ok(engine.manage_spirit_blessing(
             d,
             value(f, "operation")?,
             value(f, "source")?,
             f.contains_key("actual_event"),
-        ),
-        "spirit_blessing_ac_baseline" => {
-            engine.record_spirit_ward_ac_baseline(d, number(f, "included")?, value(f, "source")?)
-        }
-        "spirit_blessing_save_baseline" => engine.record_spirit_ward_save_baseline(
+        )?),
+        "spirit_blessing_ac_baseline" => Ok(engine.record_spirit_ward_ac_baseline(
+            d,
+            number(f, "included")?,
+            value(f, "source")?,
+        )?),
+        "spirit_blessing_save_baseline" => Ok(engine.record_spirit_ward_save_baseline(
             d,
             [number(f, "fort")?, number(f, "reflex")?, number(f, "will")?],
             value(f, "source")?,
-        ),
+        )?),
         "spirit_category_evidence" => {
             let kind = match value(f, "category")? {
                 "astral" => Some(SpiritEvidenceKind::AstralFormOrBody),
@@ -335,21 +345,26 @@ pub(super) fn execute(
                 "telthor" => Some(SpiritEvidenceKind::Telthor),
                 "spell" => Some(SpiritEvidenceKind::SpellCreatedSpirit),
                 "clear" => None,
-                _ => return Err("Unknown spirit category".into()),
+                _ => return Err(FormError::invalid_field("Unknown spirit category")),
             };
             let expires = f
                 .get("expires")
                 .filter(|v| !v.trim().is_empty())
-                .map(|v| v.parse::<u64>().map_err(|_| "Invalid category expiry"))
+                .map(|v| {
+                    v.parse::<u64>()
+                        .map_err(|_| FormError::invalid_field("Invalid category expiry"))
+                })
                 .transpose()?;
-            engine.record_spirit_category(
+            Ok(engine.record_spirit_category(
                 d,
                 value(f, "target")?,
                 kind,
                 expires,
                 value(f, "source")?,
-            )
+            )?)
         }
-        _ => Err("Unknown spirit blessing operation".into()),
+        _ => Err(FormError::invalid_field(
+            "Unknown spirit blessing operation",
+        )),
     }
 }

@@ -11,7 +11,7 @@
 //! without intermediate `serde_json::Value` allocations.
 
 use super::super::form_spec::{FieldBuilder, SelectOption};
-use super::super::forms::{number, value};
+use super::super::forms::{number, value, FormError, FormResult};
 use pcgen_core::magic::TapestryTargets;
 use pcgen_engine::CharacterDraft;
 use serde::de::{self, Deserialize, DeserializeOwned, IntoDeserializer};
@@ -21,20 +21,18 @@ use std::str::FromStr;
 
 /// Deserialize a strongly-typed request struct or serde-tagged enum directly from an HTML
 /// form field map, trimming outer whitespace on values to match `forms::value`.
-pub(super) fn deserialize_form<T: DeserializeOwned>(
-    f: &BTreeMap<String, String>,
-) -> Result<T, String> {
+pub(super) fn deserialize_form<T: DeserializeOwned>(f: &BTreeMap<String, String>) -> FormResult<T> {
     let de = de::value::MapDeserializer::<_, de::value::Error>::new(
         f.iter().map(|(k, v)| (k.as_str(), v.trim())),
     );
-    T::deserialize(de).map_err(|err| err.to_string())
+    T::deserialize(de).map_err(|err| FormError::invalid_field(err.to_string()))
 }
 
 /// Deserialize a serde-tagged unit op enum from a single trimmed `"op"` string without
 /// buffering the rest of the form payload.
-pub(super) fn deserialize_op_tag<T: DeserializeOwned>(op: &str) -> Result<T, String> {
+pub(super) fn deserialize_op_tag<T: DeserializeOwned>(op: &str) -> FormResult<T> {
     let de = de::value::MapDeserializer::<_, de::value::Error>::new(std::iter::once(("op", op)));
-    T::deserialize(de).map_err(|err| err.to_string())
+    T::deserialize(de).map_err(|err| FormError::invalid_field(err.to_string()))
 }
 
 /// Serde field deserializer for HTML checkboxes: any present key yields `true`
@@ -132,8 +130,10 @@ pub(super) fn non_empty_lines<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Str
 }
 
 /// Parse a required scalar form value via `FromStr`.
-pub(super) fn scalar<T: FromStr>(f: &BTreeMap<String, String>, key: &str) -> Result<T, String> {
-    value(f, key)?.parse().map_err(|_| format!("Invalid {key}"))
+pub(super) fn scalar<T: FromStr>(f: &BTreeMap<String, String>, key: &str) -> FormResult<T> {
+    value(f, key)?
+        .parse()
+        .map_err(|_| FormError::invalid_field(format!("Invalid {key}")))
 }
 
 /// Parse a required serde-string enum field without allocating a `serde_json::Value`.
@@ -141,8 +141,9 @@ pub(super) fn parse_enum<T: DeserializeOwned>(
     f: &BTreeMap<String, String>,
     key: &str,
     err: &str,
-) -> Result<T, String> {
-    T::deserialize(value(f, key)?.into_deserializer()).map_err(|_: de::value::Error| err.into())
+) -> FormResult<T> {
+    T::deserialize(value(f, key)?.into_deserializer())
+        .map_err(|_: de::value::Error| FormError::invalid_field(err))
 }
 
 /// Parse an optional serde-string enum field (absent or blank -> `Ok(None)`).
@@ -150,11 +151,14 @@ pub(super) fn opt_parse_enum<T: DeserializeOwned>(
     f: &BTreeMap<String, String>,
     key: &str,
     err: &str,
-) -> Result<Option<T>, String> {
+) -> FormResult<Option<T>> {
     f.get(key)
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
-        .map(|s| T::deserialize(s.into_deserializer()).map_err(|_: de::value::Error| err.into()))
+        .map(|s| {
+            T::deserialize(s.into_deserializer())
+                .map_err(|_: de::value::Error| FormError::invalid_field(err))
+        })
         .transpose()
 }
 
@@ -163,11 +167,11 @@ pub(super) fn opt_scalar<T: FromStr>(
     f: &BTreeMap<String, String>,
     key: &str,
     err: &str,
-) -> Result<Option<T>, String> {
+) -> FormResult<Option<T>> {
     f.get(key)
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
-        .map(|s| s.parse().map_err(|_| err.into()))
+        .map(|s| s.parse().map_err(|_| FormError::invalid_field(err)))
         .transpose()
 }
 
@@ -178,7 +182,7 @@ pub(super) fn opt_str<'a>(f: &'a BTreeMap<String, String>, key: &str) -> Option<
 
 pub(super) fn spelleater_consumption(
     f: &BTreeMap<String, String>,
-) -> Result<Option<pcgen_core::spelltheft::SpelleaterConsumption>, String> {
+) -> FormResult<Option<pcgen_core::spelltheft::SpelleaterConsumption>> {
     use pcgen_core::spelltheft::SpelleaterConsumption;
     Ok(
         match f.get("consume_mode").map(String::as_str).unwrap_or("store") {
@@ -190,14 +194,18 @@ pub(super) fn spelleater_consumption(
                 drained_ability: opt_str(f, "consume_drained_ability").map(str::to_owned),
                 other_components_resolved: f.contains_key("consume_other_components_resolved"),
             }),
-            _ => return Err("Invalid stolen-energy disposition".into()),
+            _ => {
+                return Err(FormError::invalid_field(
+                    "Invalid stolen-energy disposition",
+                ))
+            }
         },
     )
 }
 
 pub(super) fn magic_aura_facts(
     f: &BTreeMap<String, String>,
-) -> Result<Vec<pcgen_core::tactics::DetectMagicAura>, String> {
+) -> FormResult<Vec<pcgen_core::tactics::DetectMagicAura>> {
     let mut auras = vec![];
     for index in 0..8 {
         let key = |suffix: &str| format!("a{index}_{suffix}");
@@ -205,7 +213,7 @@ pub(super) fn magic_aura_facts(
         if id.is_empty() {
             continue;
         }
-        let optional = |suffix: &str| -> Result<Option<u32>, String> {
+        let optional = |suffix: &str| -> FormResult<Option<u32>> {
             opt_scalar(f, &key(suffix), &format!("Invalid aura {suffix}"))
         };
         auras.push(pcgen_core::tactics::DetectMagicAura {
@@ -277,7 +285,7 @@ pub(super) fn append_tapestry_targets<B: FieldBuilder>(
 pub(super) fn parse_targets(
     f: &BTreeMap<String, String>,
     prefix: &str,
-) -> Result<TapestryTargets, String> {
+) -> FormResult<TapestryTargets> {
     let mut recipients = vec![];
     for (k, v) in f {
         if k.starts_with(&format!("{prefix}target_")) && !v.trim().is_empty() {
@@ -291,7 +299,7 @@ pub(super) fn parse_targets(
     Ok(TapestryTargets { recipients, choice })
 }
 
-pub(super) fn roll(f: &BTreeMap<String, String>) -> Result<Option<u32>, String> {
+pub(super) fn roll(f: &BTreeMap<String, String>) -> FormResult<Option<u32>> {
     let s = value(f, "roll")?;
     if s.is_empty() {
         Ok(None)

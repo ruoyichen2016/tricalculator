@@ -436,7 +436,7 @@ pub(super) fn execute_delegated(
     if let Some(res) = try_execute_mounted_bard_and_core(op, engine, d, f) {
         return res;
     }
-    Err("Unknown delegated operation".into())
+    Err(FormError::invalid_field("Unknown delegated operation"))
 }
 
 fn try_execute_combat_and_mantles(
@@ -485,7 +485,7 @@ fn try_execute_combat_and_mantles(
         | D::OrdinaryInjuryClear
         | D::OrdinaryDistractionQueue
         | D::OrdinaryDistractionClear => {
-            super::super::ordinary_casting_forms::execute(engine, d, f).map_err(FormError::from)
+            super::super::ordinary_casting_forms::execute(engine, d, f)
         }
         D::ReposeDeclare | D::ReposeClear => super::super::repose_forms::execute(engine, d, f),
         D::ConsumptionWoundReaction => {
@@ -497,9 +497,7 @@ fn try_execute_combat_and_mantles(
         | D::LoyalDeathRedirect
         | D::LoyalDeathOrder
         | D::LoyalDeathClear
-        | D::LoyalDeathSettle => {
-            super::super::loyal_death_forms::execute(engine, d, f).map_err(FormError::from)
-        }
+        | D::LoyalDeathSettle => super::super::loyal_death_forms::execute(engine, d, f),
         D::FateMantleCheck
         | D::FateMantleMeleeQueue
         | D::FateMantleMeleeClear
@@ -528,7 +526,7 @@ fn try_execute_combat_and_mantles(
         | D::WritingInkSupply
         | D::WritingInscriptionBegin
         | D::WritingInscriptionAbandon => {
-            super::super::spellbook_learning_forms::execute(engine, d, f).map_err(FormError::from)
+            super::super::spellbook_learning_forms::execute(engine, d, f)
         }
         D::MonkLoad
         | D::DeflectArrows
@@ -542,24 +540,18 @@ fn try_execute_combat_and_mantles(
         | D::AbundantStep
         | D::PalmDeclare
         | D::PalmBlow
-        | D::PalmTrigger => {
-            super::super::monk_forms::execute(engine, d, f).map_err(FormError::from)
-        }
+        | D::PalmTrigger => super::super::monk_forms::execute(engine, d, f),
         D::CombatWeapon
         | D::CombatDr
         | D::CombatPowerAttack
         | D::CombatStenchSr
-        | D::CombatStench => {
-            super::super::combat_forms::execute(engine, d, f).map_err(FormError::from)
-        }
+        | D::CombatStench => super::super::combat_forms::execute(engine, d, f),
         D::TacticalFacts
         | D::TacticalAttackEvent
         | D::TacticalTouch
         | D::TacticalObjectContact
         | D::TacticalChannel => super::super::tactical_forms::execute(engine, d, f),
-        D::MeleeWeaponAttack => {
-            super::super::tactical_forms::melee(engine, d, f).map_err(FormError::from)
-        }
+        D::MeleeWeaponAttack => super::super::tactical_forms::melee(engine, d, f),
         D::NecroOrder
         | D::NecroSpell
         | D::NecroRebuild
@@ -575,15 +567,11 @@ fn try_execute_combat_and_mantles(
         | D::NecroDispelTurning
         | D::NecroTurn
         | D::NecroRebuke
-        | D::NecroRelease => {
-            super::super::necromancy_forms::execute(engine, d, f).map_err(FormError::from)
-        }
+        | D::NecroRelease => super::super::necromancy_forms::execute(engine, d, f),
         D::FavoredSpiritsBegin
         | D::FavoredSpiritsComplete
         | D::FavoredSpiritsInjury
-        | D::FavoredSpiritsManage => {
-            super::super::favored_spirits_forms::execute(engine, d, f).map_err(FormError::from)
-        }
+        | D::FavoredSpiritsManage => super::super::favored_spirits_forms::execute(engine, d, f),
         _ => return None,
     };
     Some(res)
@@ -598,7 +586,7 @@ fn try_execute_spirits_and_classes(
     use DelegatedOp as D;
     let res = match op {
         D::NativeXpInitialize | D::NativeXpChange | D::NativeXpRebind => {
-            super::super::experience_forms::execute(engine, d, f).map_err(FormError::from)
+            super::super::experience_forms::execute(engine, d, f)
         }
         D::PaladinDetectStart
         | D::PaladinDetectStudy
@@ -645,9 +633,7 @@ fn try_execute_spirits_and_classes(
         | D::SpiritWardingPath
         | D::SpiritWardingManage
         | D::SpiritCircleSaveBaseline
-        | D::SpiritCircleAcBaseline => {
-            super::super::spirit_warding_forms::execute(engine, d, f).map_err(FormError::from)
-        }
+        | D::SpiritCircleAcBaseline => super::super::spirit_warding_forms::execute(engine, d, f),
         D::SpiritBlessingDispel
         | D::SpiritBlessingBegin
         | D::SpiritBlessingComplete
@@ -656,9 +642,7 @@ fn try_execute_spirits_and_classes(
         | D::SpiritBlessingManage
         | D::SpiritBlessingAcBaseline
         | D::SpiritBlessingSaveBaseline
-        | D::SpiritCategoryEvidence => {
-            super::super::spirit_blessing_forms::execute(engine, d, f).map_err(FormError::from)
-        }
+        | D::SpiritCategoryEvidence => super::super::spirit_blessing_forms::execute(engine, d, f),
         D::SamuraiKiai
         | D::SamuraiBladeInitialize
         | D::SamuraiDraw
@@ -669,18 +653,12 @@ fn try_execute_spirits_and_classes(
         | D::SamuraiPrestigePermission
         | D::SamuraiStaredown
         | D::SamuraiBladeDraw
-        | D::SamuraiPresence => {
-            super::super::samurai_forms::execute(engine, d, f).map_err(FormError::from)
-        }
+        | D::SamuraiPresence => super::super::samurai_forms::execute(engine, d, f),
         D::HexbladeCurse | D::HexbladeCurseRemove | D::HexbladeUnluck => {
-            super::super::hexblade_forms::execute(engine, d, f).map_err(FormError::from)
+            super::super::hexblade_forms::execute(engine, d, f)
         }
-        D::FavoredEnemySkill => {
-            super::super::favored_enemy_forms::skill(engine, d, f).map_err(FormError::from)
-        }
-        D::ActorSubtypes => {
-            super::super::favored_enemy_forms::subtypes(d, f).map_err(FormError::from)
-        }
+        D::FavoredEnemySkill => super::super::favored_enemy_forms::skill(engine, d, f),
+        D::ActorSubtypes => super::super::favored_enemy_forms::subtypes(d, f),
         D::AsceticMageEmpower
         | D::WildShapeForcedReturn
         | D::CompanionSharedEnd
@@ -715,9 +693,7 @@ fn try_execute_spirits_and_classes(
         | D::KnightTerrain
         | D::KnightLandPath
         | D::KnightPathPlan
-        | D::KnightVigilant => {
-            super::super::knight_defense_forms::execute(engine, d, f).map_err(FormError::from)
-        }
+        | D::KnightVigilant => super::super::knight_defense_forms::execute(engine, d, f),
         _ => return None,
     };
     Some(res)
@@ -770,14 +746,10 @@ fn try_execute_mounted_bard_and_core(
         | D::FreedomStart
         | D::FreedomMaintain
         | D::FreedomStop => super::super::bard_forms::execute(engine, d, f),
-        D::SkillTotal => {
-            super::super::rogue_forms::skill_total(engine, d, f).map_err(FormError::from)
-        }
+        D::SkillTotal => super::super::rogue_forms::skill_total(engine, d, f),
         D::DefensiveRoll => super::super::rogue_forms::defensive(engine, d, f),
         D::PaladinSmite => super::super::paladin_forms::smite(engine, d, f),
-        D::WildEmpathy => {
-            super::super::social_forms::execute(engine, d, f).map_err(FormError::from)
-        }
+        D::WildEmpathy => super::super::social_forms::execute(engine, d, f),
         D::BardicKnowledge
         | D::DragonVitality
         | D::DragonCommuneBegin
@@ -791,7 +763,7 @@ fn try_execute_mounted_bard_and_core(
         | D::EndRage
         | D::AbilityTime
         | D::EndAbilityEncounter => super::super::feature_forms::execute(engine, d, f),
-        D::SceneActor => super::super::scene_forms::execute(engine, d, f).map_err(FormError::from),
+        D::SceneActor => super::super::scene_forms::execute(engine, d, f),
         D::RegisterTrigger | D::UseTrigger | D::RegisterPreset => {
             super::super::item_forms::execute(engine, d, f)
         }
@@ -804,9 +776,7 @@ fn try_execute_mounted_bard_and_core(
         | D::RestArmorFatigue
         | D::SleepArmor
         | D::HardGroundFall
-        | D::DamageConcentration => {
-            super::super::defense_forms::execute(engine, d, f).map_err(FormError::from)
-        }
+        | D::DamageConcentration => super::super::defense_forms::execute(engine, d, f),
         _ => return None,
     };
     Some(res)

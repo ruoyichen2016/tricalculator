@@ -1,10 +1,10 @@
 //! CD p.18: actual XP-paid rite and immediate pre-death Heal discharge.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{
     class_play::{ClassPlay, TargetBody},
     spirit_shaman::*,
 };
-fn capable(d: &CharacterDraft) -> Result<(), String> {
+fn capable(d: &CharacterDraft) -> EngineResult<()> {
     crate::monk_actions::require_action_available(d)?;
     crate::combat::require_attention(d)?;
     if d.level_in_class("Spirit Shaman") < 19
@@ -20,14 +20,13 @@ fn capable(d: &CharacterDraft) -> Result<(), String> {
             .iter()
             .any(|name| crate::combat::condition(&d.class_play, "self", name))
     {
-        return Err("Require capable Spirit Shaman 19 and a living body for the supported eight-hour rite; exceptional bodies need their own Heal rules".into());
+        return Err(EngineError::rule_failure("Require capable Spirit Shaman 19 and a living body for the supported eight-hour rite; exceptional bodies need their own Heal rules"));
     }
     for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
         if crate::necromancy::score(&d.class_play, "self", key)? <= 0 {
-            return Err(
-                "Register positive actual ability scores before beginning/completing this rite"
-                    .into(),
-            );
+            return Err(EngineError::missing_evidence(
+                "Register positive actual ability scores before beginning/completing this rite",
+            ));
         }
     }
     if d.class_play
@@ -36,9 +35,9 @@ fn capable(d: &CharacterDraft) -> Result<(), String> {
         .get("self")
         .is_none_or(|hp| hp.current <= 0)
     {
-        return Err(
-            "Register positive actual self HP before performing this supported long rite".into(),
-        );
+        return Err(EngineError::missing_evidence(
+            "Register positive actual self HP before performing this supported long rite",
+        ));
     }
     Ok(())
 }
@@ -48,7 +47,7 @@ pub(crate) fn try_trigger(
     target: &str,
     source: &str,
     facts: &mut Vec<String>,
-) -> Result<bool, String> {
+) -> EngineResult<bool> {
     if target != "self"
         || state
             .spirit
@@ -64,7 +63,7 @@ pub(crate) fn try_trigger(
         .scene
         .health
         .get(target)
-        .ok_or("Favored protection requires actual self HP")?
+        .ok_or_else(|| EngineError::missing_evidence("Favored protection requires actual self HP"))?
         .current;
     let mut zero = Vec::new();
     for key in ["STR", "DEX", "CON", "INT", "WIS", "CHA"] {
@@ -77,7 +76,7 @@ pub(crate) fn try_trigger(
     }
     let level = d.level_in_class("Spirit Shaman");
     if level == 0 {
-        return Err("Favored protection's current explicit Spirit Shaman Heal caster level is unavailable after class loss".into());
+        return Err(EngineError::rule_failure("Favored protection's current explicit Spirit Shaman Heal caster level is unavailable after class loss"));
     }
     let now = state.scene.encounter.seconds;
     // Consume before healing so no dependent restoration can trigger twice.
@@ -85,7 +84,7 @@ pub(crate) fn try_trigger(
         .spirit
         .favored_spirit_protections
         .last_mut()
-        .ok_or("Protection disappeared")?
+        .ok_or_else(|| EngineError::rule_failure("Protection disappeared"))?
         .trigger = Some(FavoredSpiritTrigger {
         seconds: now,
         caster_level: level,
@@ -99,14 +98,14 @@ pub(crate) fn try_trigger(
         .scene
         .health
         .get(target)
-        .ok_or("Healed HP disappeared")?
+        .ok_or_else(|| EngineError::rule_failure("Healed HP disappeared"))?
         .current;
     state
         .spirit
         .favored_spirit_protections
         .last_mut()
         .and_then(|protection| protection.trigger.as_mut())
-        .ok_or("Trigger disappeared")?
+        .ok_or_else(|| EngineError::rule_failure("Trigger disappeared"))?
         .hp_after = after;
     facts.push(format!("Favored of the Spirits discharged immediately before native death/zero-score consequences: HP {hp} -> {after}, zero scores {zero:?}, Heal CL {level}. No action, spell slot, new XP payment or resurrection; a new protection requires another eight-hour XP-paid rite."));
     Ok(true)
@@ -119,14 +118,14 @@ impl Engine {
         defensive_die: Option<u32>,
         threats_resolved: bool,
         suppressed: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
         capable(d)?;
         crate::native_charge::require_ordinary_action(d)?;
         crate::combat::require_confusion_spell_allowed(d)?;
+        let source_invalid = source.trim().is_empty() || source.len() > 1000;
         if suppressed
-            || source.trim().is_empty()
-            || source.len() > 1000
+            || source_invalid
             || d.class_play
                 .spirit
                 .favored_spirit_rites
@@ -140,13 +139,17 @@ impl Engine {
                     protection.ended.is_none() && protection.trigger.is_none()
                 })
         {
-            return Err("Require sourced unsuppressed activation with no ongoing Favored rite or undischarged protection".into());
+            let msg = "Require sourced unsuppressed activation with no ongoing Favored rite or undischarged protection";
+            return Err(if source_invalid {
+                EngineError::invalid_input(msg)
+            } else {
+                EngineError::rule_failure(msg)
+            });
         }
         if defensive_die.is_none() && !threats_resolved {
-            return Err(
-                "Resolve actual initial activation threats or supply defensive Concentration"
-                    .into(),
-            );
+            return Err(EngineError::missing_evidence(
+                "Resolve actual initial activation threats or supply defensive Concentration",
+            ));
         }
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
@@ -185,7 +188,9 @@ impl Engine {
             xp_event: event,
             rite: SpiritBlessingRite {
                 started: now,
-                ready_at: now.checked_add(28800).ok_or("Favored rite time overflow")?,
+                ready_at: now
+                    .checked_add(28800)
+                    .ok_or_else(|| EngineError::overflow("Favored rite time overflow"))?,
                 caster_level: d.level_in_class("Spirit Shaman"),
                 source: source.trim().into(),
                 ended: if passed {
@@ -198,14 +203,14 @@ impl Engine {
             },
         });
         facts.push(format!("Favored rite begun {passed}: 1,000 actual XP and initial full-round action spent, no level-floor violation. Eight uninterrupted hours and resolved injuries are required; no protective trigger exists before completion. Executed failure or later interruption does not refund the XP component."));
-        crate::feature_resolution::finish(state, passed, facts).map_err(Into::into)
+        crate::feature_resolution::finish(state, passed, facts)
     }
     pub fn complete_favored_spirits(
         &self,
         d: &CharacterDraft,
         source: &str,
         uninterrupted: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         capable(d)?;
         let record = d
             .class_play
@@ -213,10 +218,12 @@ impl Engine {
             .favored_spirit_rites
             .last()
             .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
-            .ok_or("Begin an actual XP-paid Favored rite first")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("Begin an actual XP-paid Favored rite first")
+            })?;
+        let source_invalid = source.trim().is_empty() || source.len() > 1000;
         if !uninterrupted
-            || source.trim().is_empty()
-            || source.len() > 1000
+            || source_invalid
             || d.class_play.scene.encounter.seconds < record.rite.ready_at
             || record
                 .rite
@@ -225,7 +232,12 @@ impl Engine {
                 .any(|injury| injury.passed != Some(true))
             || record.rite.caster_level != d.level_in_class("Spirit Shaman")
         {
-            return Err("Complete eight actual uninterrupted hours with unchanged class level and resolved injuries/source evidence".into());
+            let msg = "Complete eight actual uninterrupted hours with unchanged class level and resolved injuries/source evidence";
+            return Err(if source_invalid {
+                EngineError::invalid_input(msg)
+            } else {
+                EngineError::rule_failure(msg)
+            });
         }
         if !d
             .class_play
@@ -239,7 +251,7 @@ impl Engine {
                     .any(|entry| entry.event == record.xp_event && entry.change == -1000)
             })
         {
-            return Err("This rite's actual 1,000-XP payment event is missing; completion cannot invent a paid component".into());
+            return Err(EngineError::missing_evidence("This rite's actual 1,000-XP payment event is missing; completion cannot invent a paid component"));
         }
         let mut state = d.class_play.clone();
         let index = state.spirit.favored_spirit_rites.len() - 1;
@@ -255,29 +267,29 @@ impl Engine {
                 suppressed: false,
                 trigger: None,
             });
-        crate::feature_resolution::finish(state,true,vec!["Favored of the Spirits self protection established until dismissed/discharged. Native HP damage and ability damage/drain now trigger immediate Heal before their death consequences; the explicit Heal CL is current Spirit Shaman class level, not default SLA HD. No second XP cost, slot or daily use.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["Favored of the Spirits self protection established until dismissed/discharged. Native HP damage and ability damage/drain now trigger immediate Heal before their death consequences; the explicit Heal CL is current Spirit Shaman class level, not default SLA HD. No second XP cost, slot or daily use.".into()])
     }
     pub fn resolve_favored_spirits_injury(
         &self,
         d: &CharacterDraft,
         index: usize,
         die: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let record = d
             .class_play
             .spirit
             .favored_spirit_rites
             .last()
             .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
-            .ok_or("No ongoing Favored rite")?;
+            .ok_or_else(|| EngineError::rule_failure("No ongoing Favored rite"))?;
         let injury = record
             .rite
             .injuries
             .get(index)
             .filter(|injury| injury.passed.is_none())
-            .ok_or("Choose an unresolved actual rite injury")?;
+            .ok_or_else(|| EngineError::invalid_input("Choose an unresolved actual rite injury"))?;
         if injury.seconds != d.class_play.scene.encounter.seconds {
-            return Err("Resolve the injury at its actual time; historical Concentration requires ordered replay".into());
+            return Err(EngineError::rule_failure("Resolve the injury at its actual time; historical Concentration requires ordered replay"));
         }
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
@@ -298,15 +310,18 @@ impl Engine {
             injury.damage
         })
         .checked_add(16)
-        .ok_or("Favored injury DC overflow")?;
+        .ok_or_else(|| EngineError::overflow("Favored injury DC overflow"))?;
         let passed = total >= dc;
         let rite = &mut state
             .spirit
             .favored_spirit_rites
             .last_mut()
-            .ok_or("Rite disappeared")?
+            .ok_or_else(|| EngineError::rule_failure("Rite disappeared"))?
             .rite;
-        let injury = rite.injuries.get_mut(index).ok_or("Injury disappeared")?;
+        let injury = rite
+            .injuries
+            .get_mut(index)
+            .ok_or_else(|| EngineError::rule_failure("Injury disappeared"))?;
         injury.die = Some(die);
         injury.total = Some(total);
         injury.passed = Some(passed);
@@ -317,7 +332,7 @@ impl Engine {
             ));
         }
         facts.push(format!("Favored rite Concentration {total} vs DC {dc}, maintained {passed}; no Combat Casting injury bonus, XP refund or replayed damage."));
-        crate::feature_resolution::finish(state, passed, facts).map_err(Into::into)
+        crate::feature_resolution::finish(state, passed, facts)
     }
     pub fn manage_favored_spirits(
         &self,
@@ -325,15 +340,18 @@ impl Engine {
         operation: &str,
         source: &str,
         actual_event: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !actual_event
             || source.trim().is_empty()
             || source.len() > 1000
             || !["interrupt", "dismiss", "dispel", "suppress", "restore"].contains(&operation)
         {
-            return Err(
-                "Confirm an actual Favored rite/protection event with source evidence".into(),
-            );
+            let msg = "Confirm an actual Favored rite/protection event with source evidence";
+            return Err(if !actual_event {
+                EngineError::missing_evidence(msg)
+            } else {
+                EngineError::invalid_input(msg)
+            });
         }
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
@@ -343,7 +361,7 @@ impl Engine {
                 .favored_spirit_rites
                 .last_mut()
                 .filter(|record| record.rite.ended.is_none() && !record.rite.completed)
-                .ok_or("No ongoing Favored rite")?
+                .ok_or_else(|| EngineError::rule_failure("No ongoing Favored rite"))?
                 .rite;
             rite.ended = Some((now, source.trim().into()));
         } else {
@@ -352,18 +370,26 @@ impl Engine {
                 .favored_spirit_protections
                 .last()
                 .filter(|protection| protection.ended.is_none() && protection.trigger.is_none())
-                .ok_or("No undischarged Favored protection")?;
+                .ok_or_else(|| EngineError::rule_failure("No undischarged Favored protection"))?;
             if matches!(operation, "suppress" | "restore")
                 && protection.suppressed == (operation == "suppress")
             {
-                return Err("This suppression state already applies".into());
+                return Err(EngineError::rule_failure(
+                    "This suppression state already applies",
+                ));
             }
             if operation == "dismiss" {
                 crate::monk_actions::require_action_available(d)?;
                 crate::combat::require_attention(d)?;
-                let actor = state.scene.actors.get("self").ok_or("Register self")?;
+                let actor = state
+                    .scene
+                    .actors
+                    .get("self")
+                    .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
                 if actor.dead || actor.unconscious {
-                    return Err("A dead/unconscious caster cannot dismiss protection".into());
+                    return Err(EngineError::rule_failure(
+                        "A dead/unconscious caster cannot dismiss protection",
+                    ));
                 }
                 crate::reactive_actions::spend_standard_action(&mut state)?;
             }
@@ -371,7 +397,7 @@ impl Engine {
                 .spirit
                 .favored_spirit_protections
                 .last_mut()
-                .ok_or("Protection disappeared")?;
+                .ok_or_else(|| EngineError::rule_failure("Protection disappeared"))?;
             if matches!(operation, "dismiss" | "dispel") {
                 protection.ended = Some((now, format!("{operation}: {}", source.trim())));
             } else {
@@ -381,6 +407,6 @@ impl Engine {
                     .push_str(&format!("; second {now}, {operation}: {}", source.trim()));
             }
         }
-        crate::feature_resolution::finish(state,true,vec!["Actual Favored source event recorded. Interrupted/dismissed/dispelled/discharged protection is not recreated and XP is not refunded. Suppression restoration does not replay an old injury or resurrect an already dead actor.".into()]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec!["Actual Favored source event recorded. Interrupted/dismissed/dispelled/discharged protection is not recreated and XP is not refunded. Suppression restoration does not replay an old injury or resurrect an already dead actor.".into()])
     }
 }

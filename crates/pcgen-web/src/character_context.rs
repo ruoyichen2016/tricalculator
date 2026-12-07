@@ -1,4 +1,5 @@
 //! Resolve a saved character and its current rules through one shared load path.
+use super::forms::{FormError, FormResult};
 use super::*;
 #[derive(Default, Deserialize)]
 pub(super) struct CharacterQuery {
@@ -9,10 +10,7 @@ pub(super) struct CharacterQuery {
 ///
 /// Performs blocking repository and filesystem/rule-compilation I/O; callers must
 /// invoke this only from inside `tokio::task::spawn_blocking`.
-pub(super) fn load(
-    state: &AppState,
-    id: &str,
-) -> Result<(NativeSaveEnvelope, Arc<Engine>), String> {
+pub(super) fn load(state: &AppState, id: &str) -> FormResult<(NativeSaveEnvelope, Arc<Engine>)> {
     load_with_preloaded(state, id, None)
 }
 
@@ -21,21 +19,21 @@ pub(super) fn load(
 pub(super) async fn preload_engine(
     state: &AppState,
     id: &str,
-) -> Result<(PathBuf, Arc<Engine>), String> {
+) -> FormResult<(PathBuf, Arc<Engine>)> {
     let state = state.clone();
     let id = id.to_string();
     tokio::task::spawn_blocking(move || {
-        let envelope = state.repository.load(&id).map_err(|e| e.to_string())?;
+        let envelope = state.repository.load(&id)?;
         let pcc = envelope
             .pcc
             .as_deref()
-            .ok_or("The character has no rule database")?;
+            .ok_or_else(|| FormError::rule_data("The character has no rule database"))?;
         let resolved = super::resolve_rule_path(&state.config, pcc);
         let engine = cached_engine(&state, &resolved)?;
         Ok((resolved, engine))
     })
     .await
-    .map_err(|error| format!("blocking task failed: {error}"))?
+    .map_err(|error| FormError::rule_data(format!("blocking task failed: {error}")))?
 }
 
 /// Load a saved character inside `spawn_blocking`, reusing a preloaded engine
@@ -44,13 +42,13 @@ pub(super) fn load_with_preloaded(
     state: &AppState,
     id: &str,
     preloaded: Option<&(PathBuf, Arc<Engine>)>,
-) -> Result<(NativeSaveEnvelope, Arc<Engine>), String> {
-    let mut envelope = state.repository.load(id).map_err(|e| e.to_string())?;
+) -> FormResult<(NativeSaveEnvelope, Arc<Engine>)> {
+    let mut envelope = state.repository.load(id)?;
     envelope.character.refresh_build_projection()?;
     let pcc = envelope
         .pcc
         .as_deref()
-        .ok_or("The character has no rule database")?;
+        .ok_or_else(|| FormError::rule_data("The character has no rule database"))?;
     let resolved = super::resolve_rule_path(&state.config, pcc);
     let engine = match preloaded {
         Some((preloaded_path, preloaded_engine)) if *preloaded_path == resolved => {

@@ -1,7 +1,7 @@
 //! Fate mantle's granted check bonus, without psychic aura eligibility.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FieldGroup, FormCtx, FormSpec},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -318,7 +318,7 @@ pub(super) fn execute(
         }
         "fate_mantle_melee_clear" => return Ok(engine.clear_fate_mantle_melee(d)?),
         "fate_mantle_check" => {}
-        _ => return Err("Unknown Fate granted operation".into()),
+        _ => return Err(FormError::invalid_field("Unknown Fate granted operation")),
     }
     Ok(engine.resolve_physical_check_with_fate(
         d,

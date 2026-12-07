@@ -157,7 +157,7 @@ pub(crate) async fn characters(
             Some(pcc) if !pcc.trim().is_empty() => {
                 let pcc_path = resolve_path(&state.config.data_root, pcc);
                 let engine = cached_engine(&state, &pcc_path)
-                    .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+                    .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
                 let fingerprint = engine.pack().header.rules_fingerprint.clone();
                 list.into_iter()
                     .filter(|summary| summary.rules_fingerprint == fingerprint)
@@ -228,7 +228,7 @@ fn evaluate_envelope_blocking(state: &AppState, envelope: NativeSaveEnvelope) ->
                     let html = Some(render_html(&evaluated));
                     (snapshot, html, None)
                 }
-                Err(error) => (None, None, Some(error)),
+                Err(error) => (None, None, Some(error.to_string())),
             }
         }
         None => (
@@ -250,11 +250,13 @@ fn evaluate_envelope_blocking(state: &AppState, envelope: NativeSaveEnvelope) ->
 async fn evaluate_envelope(
     state: &AppState,
     envelope: NativeSaveEnvelope,
-) -> Result<CharacterDetail, String> {
+) -> crate::forms::FormResult<CharacterDetail> {
     let state = state.clone();
     tokio::task::spawn_blocking(move || evaluate_envelope_blocking(&state, envelope))
         .await
-        .map_err(|error| format!("blocking task failed: {error}"))
+        .map_err(|error| {
+            crate::forms::FormError::rule_data(format!("blocking task failed: {error}"))
+        })
 }
 
 pub(crate) async fn character(
@@ -353,7 +355,7 @@ pub(crate) async fn level_up_character(
 ) -> impl IntoResponse {
     let (pcc_path, engine) = match load_rule_engine(&state, body.pcc).await {
         Ok(loaded) => loaded,
-        Err(error) => return api_error(StatusCode::BAD_REQUEST, error),
+        Err(error) => return api_error(StatusCode::BAD_REQUEST, error.to_string()),
     };
     if body.preview {
         let result = tokio::task::spawn_blocking(move || {
@@ -447,7 +449,7 @@ pub(crate) async fn level_up_character(
     };
     match evaluate_envelope(&state, envelope).await {
         Ok(detail) => (StatusCode::OK, Json(detail)).into_response(),
-        Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error),
+        Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
     }
 }
 
@@ -466,7 +468,7 @@ pub(crate) async fn redo_character(
     match result {
         Ok(Ok(envelope)) => match evaluate_envelope(&state, envelope).await {
             Ok(detail) => (StatusCode::OK, Json(detail)).into_response(),
-            Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error),
+            Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
         },
         Ok(Err(BuilderError::NotFound(_))) => api_error(
             StatusCode::NOT_FOUND,
@@ -532,7 +534,7 @@ pub(crate) async fn restore_character_version(
     match result {
         Ok(Ok(envelope)) => match evaluate_envelope(&state, envelope).await {
             Ok(detail) => (StatusCode::OK, Json(detail)).into_response(),
-            Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error),
+            Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
         },
         Ok(Err(BuilderError::NotFound(_))) => api_error(
             StatusCode::NOT_FOUND,
@@ -561,7 +563,7 @@ pub(crate) async fn undo_character(
     match result {
         Ok(Ok(envelope)) => match evaluate_envelope(&state, envelope).await {
             Ok(detail) => (StatusCode::OK, Json(detail)).into_response(),
-            Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error),
+            Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, error.to_string()),
         },
         Ok(Err(BuilderError::NotFound(_))) => api_error(
             StatusCode::NOT_FOUND,
@@ -603,9 +605,9 @@ pub(crate) async fn create_character(
             &state_for_build.config,
             resolve_path(&state_for_build.config.data_root, &request.pcg),
         )
-        .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
         let engine = cached_engine(&state_for_build, &pcc_path)
-            .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
         let mut draft = parse_pcg_draft_file(&pcg_path)
             .map(draft_from_pcg)
             .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
@@ -662,8 +664,8 @@ pub(crate) async fn preview_character(
 ) -> impl IntoResponse {
     let result = tokio::task::spawn_blocking(move || {
         let pcc_path = resolve_path(&state.config.data_root, &body.pcc);
-        let engine =
-            cached_engine(&state, &pcc_path).map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+        let engine = cached_engine(&state, &pcc_path)
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
         let mut request = body.request;
         map_create_request_classes(engine.pack(), &mut request);
         let draft = create_draft_with_engine(&engine, &request)
@@ -705,7 +707,7 @@ pub(crate) async fn create_character_from_request(
     let prepared = tokio::task::spawn_blocking(move || {
         let pcc_path = resolve_rule_path(&state_for_build.config, &body.pcc);
         let engine = cached_engine(&state_for_build, &pcc_path)
-            .map_err(|error| (StatusCode::BAD_REQUEST, error))?;
+            .map_err(|error| (StatusCode::BAD_REQUEST, error.to_string()))?;
         let mut request = body.request;
         map_create_request_classes(engine.pack(), &mut request);
         let draft = create_draft_with_engine(&engine, &request)
@@ -777,8 +779,10 @@ pub(crate) async fn magic_preview(
                     "Character has no rule database".into(),
                 )
             })?;
-            let engine = cached_engine(&state, &resolve_rule_path(&state.config, pcc))
-                .map_err(|e| MagicPreviewError::Other(StatusCode::UNPROCESSABLE_ENTITY, e))?;
+            let engine =
+                cached_engine(&state, &resolve_rule_path(&state.config, pcc)).map_err(|e| {
+                    MagicPreviewError::Other(StatusCode::UNPROCESSABLE_ENTITY, e.to_string())
+                })?;
             if let Some(target) = request.entry_class {
                 let report = engine
                     .class_entry(&envelope.character, &target, Some(&request.cast))

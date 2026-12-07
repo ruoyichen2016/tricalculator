@@ -1,6 +1,6 @@
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::{class_play::*, magic::SpellRule};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -262,7 +262,7 @@ fn render_magic_domain_and_scrolls(ui: &mut FormCtx<'_>, d: &CharacterDraft, eng
                                 check.required_intelligence,
                                 check.caster_level_check_dc
                             ),
-                            Err(error) => error,
+                            Err(error) => error.to_string(),
                         };
                         format!(
                             "{scroll_id}: {} (CL {}). {status}. This is not activation.",
@@ -402,7 +402,7 @@ pub(super) fn execute(
             let mut item = pcgen_engine::item_casting::item_templates()?
                 .get(value(f, "preset")?)
                 .cloned()
-                .ok_or("Unknown item template")?;
+                .ok_or_else(|| FormError::invalid_field("Unknown item template"))?;
             item.casting_track = value(f, "item_track")?.into();
             Ok(e.register_trigger_item(d, value(f, "item")?, item)?)
         }
@@ -423,7 +423,9 @@ pub(super) fn execute(
                         heightened_level: if h.is_empty() {
                             None
                         } else {
-                            Some(h.parse().map_err(|_| "Invalid stored Heighten level")?)
+                            Some(h.parse().map_err(|_| {
+                                FormError::invalid_field("Invalid stored Heighten level")
+                            })?)
                         },
                     },
                 );
@@ -436,7 +438,7 @@ pub(super) fn execute(
                     kind: serde_json::from_value(serde_json::Value::String(
                         value(f, "kind")?.into(),
                     ))
-                    .map_err(|_| "Unknown item kind")?,
+                    .map_err(|_| FormError::invalid_field("Unknown item kind"))?,
                     caster_level: number(f, "item_cl")?,
                     casting_track: value(f, "item_track")?.into(),
                     charges: number(f, "charges")?,
@@ -449,11 +451,11 @@ pub(super) fn execute(
                 .filter_map(|k| k.strip_prefix("meta_"))
                 .map(|s| {
                     serde_json::from_value::<SpellRule>(serde_json::Value::String(s.into()))
-                        .map_err(|_| "Invalid metamagic".to_string())
+                        .map_err(|_| FormError::invalid_field("Invalid metamagic"))
                 })
-                .collect::<Result<Vec<_>, _>>()?;
+                .collect::<FormResult<Vec<_>>>()?;
             Ok(e.use_trigger_item(d, value(f, "item")?, value(f, "power")?, meta)?)
         }
-        _ => Err("Unknown item action".into()),
+        _ => Err(FormError::invalid_field("Unknown item action")),
     }
 }

@@ -562,18 +562,18 @@ pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engin
     render_fcb_and_archetypes(out, d, engine);
 }
 
-fn get<'a>(f: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str, String> {
+fn get<'a>(f: &'a BTreeMap<String, String>, key: &str) -> crate::forms::FormResult<&'a str> {
     f.get(key)
         .map(|s| s.trim())
-        .ok_or_else(|| format!("Missing form field {key}"))
+        .ok_or_else(|| crate::forms::FormError::invalid_field(format!("Missing form field {key}")))
 }
 
-fn count(f: &BTreeMap<String, String>, key: &str) -> Result<usize, String> {
+fn count(f: &BTreeMap<String, String>, key: &str) -> crate::forms::FormResult<usize> {
     let n = get(f, key)?
         .parse::<usize>()
-        .map_err(|_| format!("Invalid {key}"))?;
+        .map_err(|_| crate::forms::FormError::invalid_field(format!("Invalid {key}")))?;
     if n > 5000 {
-        Err("Too many form rows".into())
+        Err(crate::forms::FormError::invalid_field("Too many form rows"))
     } else {
         Ok(n)
     }
@@ -583,24 +583,26 @@ fn apply_levels_and_feats(
     f: &BTreeMap<String, String>,
     d: &mut CharacterDraft,
     e: &Engine,
-) -> Result<(), String> {
+) -> crate::forms::FormResult<()> {
     for (i, frame) in d.advancement.iter_mut().enumerate() {
         for (j, l) in frame.lanes.iter_mut().enumerate() {
             let hp = get(f, &format!("hp_{i}_{j}"))?;
-            let roll = hp
-                .parse::<i32>()
-                .map_err(|_| "Hit die roll must be an integer")?;
+            let roll = hp.parse::<i32>().map_err(|_| {
+                crate::forms::FormError::invalid_field("Hit die roll must be an integer")
+            })?;
             let max = e
                 .pack()
                 .classes
                 .get(&l.class_id)
-                .ok_or("Unknown class")?
+                .ok_or_else(|| crate::forms::FormError::invalid_field("Unknown class"))?
                 .hit_die
                 .trim_start_matches('d')
                 .parse::<i32>()
-                .map_err(|_| "Hit die unavailable")?;
+                .map_err(|_| crate::forms::FormError::rule_data("Hit die unavailable"))?;
             if !(1..=max).contains(&roll) {
-                return Err("Hit die roll is outside the class die range".into());
+                return Err(crate::forms::FormError::invalid_field(
+                    "Hit die roll is outside the class die range",
+                ));
             }
             l.hit_points_gained = Some(roll);
             l.advances = get(f, &format!("advance_{i}_{j}"))?
@@ -625,11 +627,13 @@ fn apply_levels_and_feats(
         d.abilities.push((pool.into(), name.into()));
         let at = get(f, &format!("acquired_{i}"))?;
         if !at.is_empty() {
-            let n = at
-                .parse::<u32>()
-                .map_err(|_| "Invalid feat acquisition level")?;
+            let n = at.parse::<u32>().map_err(|_| {
+                crate::forms::FormError::invalid_field("Invalid feat acquisition level")
+            })?;
             if n == 0 || n > d.total_level() {
-                return Err("Feat acquisition must be an existing character level".into());
+                return Err(crate::forms::FormError::invalid_field(
+                    "Feat acquisition must be an existing character level",
+                ));
             }
             d.feat_acquired_at.insert(name.into(), n);
         }
@@ -642,13 +646,15 @@ fn apply_levels_and_feats(
             .values()
             .any(|a| a.name.eq_ignore_ascii_case(new))
         {
-            return Err("Unknown feat".into());
+            return Err(crate::forms::FormError::invalid_field("Unknown feat"));
         }
-        let at = get(f, "new_acquired")?
-            .parse::<u32>()
-            .map_err(|_| "Enter the feat's acquisition level")?;
+        let at = get(f, "new_acquired")?.parse::<u32>().map_err(|_| {
+            crate::forms::FormError::invalid_field("Enter the feat's acquisition level")
+        })?;
         if at == 0 || at > d.total_level() {
-            return Err("Feat acquisition level is outside the current history".into());
+            return Err(crate::forms::FormError::invalid_field(
+                "Feat acquisition level is outside the current history",
+            ));
         }
         d.abilities.push((get(f, "new_pool")?.into(), new.into()));
         d.feat_acquired_at.insert(new.into(), at);
@@ -666,7 +672,7 @@ fn apply_levels_and_feats(
 fn apply_skills_and_choices(
     f: &BTreeMap<String, String>,
     d: &mut CharacterDraft,
-) -> Result<(), String> {
+) -> crate::forms::FormResult<()> {
     d.skills.clear();
     for i in 0..count(f, "skill_count")? {
         if f.contains_key(&format!("remove_skill_{i}")) {
@@ -674,9 +680,11 @@ fn apply_skills_and_choices(
         }
         let rank = get(f, &format!("rank_{i}"))?
             .parse::<f64>()
-            .map_err(|_| "Invalid skill rank")?;
+            .map_err(|_| crate::forms::FormError::invalid_field("Invalid skill rank"))?;
         if !rank.is_finite() || rank < 0.0 {
-            return Err("Skill ranks must be finite and nonnegative".into());
+            return Err(crate::forms::FormError::invalid_field(
+                "Skill ranks must be finite and nonnegative",
+            ));
         }
         d.skills.insert(get(f, &format!("skill_{i}"))?.into(), rank);
     }
@@ -684,9 +692,9 @@ fn apply_skills_and_choices(
     if !skill.is_empty() {
         let rank = get(f, "new_rank")?
             .parse::<f64>()
-            .map_err(|_| "Invalid new skill rank")?;
+            .map_err(|_| crate::forms::FormError::invalid_field("Invalid new skill rank"))?;
         if !rank.is_finite() || rank < 0.0 {
-            return Err("Invalid skill rank".into());
+            return Err(crate::forms::FormError::invalid_field("Invalid skill rank"));
         }
         d.skills.insert(skill.into(), rank);
     }
@@ -706,7 +714,9 @@ fn apply_skills_and_choices(
     }
     if let Some(foe) = f.get("chosen_foe") {
         if !["undead", "evil_outsider"].contains(&foe.as_str()) {
-            return Err("Select a Chosen Foe".into());
+            return Err(crate::forms::FormError::invalid_field(
+                "Select a Chosen Foe",
+            ));
         }
         d.choices
             .insert("Sacred Exorcist.ChosenFoe".into(), foe.clone());
@@ -718,10 +728,12 @@ fn apply_spells_equipment_and_rulings(
     f: &BTreeMap<String, String>,
     d: &mut CharacterDraft,
     e: &Engine,
-) -> Result<(), String> {
+) -> crate::forms::FormResult<()> {
     let n = count(f, "spell_count")?;
     if n != d.spells.len() {
-        return Err("Spell list changed; reload the editor".into());
+        return Err(crate::forms::FormError::conflict(
+            "Spell list changed; reload the editor",
+        ));
     }
     let mut spells = vec![];
     for (i, s) in d.spells.iter().enumerate() {
@@ -731,7 +743,7 @@ fn apply_spells_equipment_and_rulings(
         let mut s = s.clone();
         s.times_memorized = get(f, &format!("spell_copies_{i}"))?
             .parse()
-            .map_err(|_| "Invalid prepared copies")?;
+            .map_err(|_| crate::forms::FormError::invalid_field("Invalid prepared copies"))?;
         spells.push(s);
     }
     d.spells = spells;
@@ -742,7 +754,9 @@ fn apply_spells_equipment_and_rulings(
             .spell_catalog(d, track)?
             .into_iter()
             .find(|s| s.spell.eq_ignore_ascii_case(name))
-            .ok_or("Spell is not on the selected casting list")?;
+            .ok_or_else(|| {
+                crate::forms::FormError::invalid_field("Spell is not on the selected casting list")
+            })?;
         d.spells.push(pcgen_core::character::DraftSpell {
             name: access.spell,
             level: access.level,
@@ -775,10 +789,14 @@ fn apply_spells_equipment_and_rulings(
     if level.is_empty() {
         d.domain_level_rulings.remove("Air");
     } else {
-        let level = level.parse::<u32>().map_err(|_| "Invalid Air level")?;
+        let level = level
+            .parse::<u32>()
+            .map_err(|_| crate::forms::FormError::invalid_field("Invalid Air level"))?;
         let reason = get(f, "air_reason")?;
         if level > 10000 || reason.is_empty() {
-            return Err("Air ruling requires a reason and a level from 0 to 10000".into());
+            return Err(crate::forms::FormError::invalid_field(
+                "Air ruling requires a reason and a level from 0 to 10000",
+            ));
         }
         d.domain_level_rulings.insert(
             "Air".into(),
@@ -792,15 +810,14 @@ fn apply_spells_equipment_and_rulings(
         if level.trim().is_empty() {
             d.domain_level_rulings.remove("Magic");
         } else {
-            let level = level
-                .parse::<u32>()
-                .map_err(|_| "Invalid Magic-domain effective level")?;
+            let level = level.parse::<u32>().map_err(|_| {
+                crate::forms::FormError::invalid_field("Invalid Magic-domain effective level")
+            })?;
             let reason = get(f, "magic_reason")?;
             if level > 10000 || reason.trim().is_empty() || reason.len() > 1000 {
-                return Err(
-                    "Magic-domain ruling requires an actual bounded source and level from 0 to 10000"
-                        .into(),
-                );
+                return Err(crate::forms::FormError::invalid_field(
+                    "Magic-domain ruling requires an actual bounded source and level from 0 to 10000",
+                ));
             }
             d.domain_level_rulings.insert(
                 "Magic".into(),
@@ -818,14 +835,14 @@ fn apply_fcb_and_archetypes(
     f: &BTreeMap<String, String>,
     d: &mut CharacterDraft,
     e: &Engine,
-) -> Result<(), String> {
+) -> crate::forms::FormResult<()> {
     if let Some(raw_count) = f.get("fcb_count") {
         let n = raw_count
             .trim()
             .parse::<usize>()
-            .map_err(|_| "Invalid fcb_count".to_string())?;
+            .map_err(|_| crate::forms::FormError::invalid_field("Invalid fcb_count"))?;
         if n > 200 {
-            return Err("Too many FCB rows".into());
+            return Err(crate::forms::FormError::invalid_field("Too many FCB rows"));
         }
         let mut kept = Vec::new();
         for (i, choice) in d.fcb_choices.iter().enumerate() {
@@ -842,8 +859,7 @@ fn apply_fcb_and_archetypes(
     if has_new_fcb {
         let default_lvl = d.total_level().max(1);
         let choice =
-            crate::lens_build_forms::parse_fcb_choice_from_form(f, "new_fcb_", default_lvl)
-                .map_err(|err| err.to_string())?;
+            crate::lens_build_forms::parse_fcb_choice_from_form(f, "new_fcb_", default_lvl)?;
         let ctx = pcgen_builder::FcbValidationContext {
             pack: e.pack(),
             active_lens_id: d.active_lens_id.as_ref(),
@@ -856,16 +872,14 @@ fn apply_fcb_and_archetypes(
             &d.fcb_choices,
             &[choice],
             default_lvl,
-        )
-        .map_err(|err| err.to_string())?;
+        )?;
     }
     if f.contains_key("apply_archetypes_on_save") {
         let mut applied_fields = f.clone();
         applied_fields.insert("arch_mode".to_string(), "apply".to_string());
-        let _ = crate::lens_build_forms::run_archetype_stack_op(d, e, &applied_fields)
-            .map_err(|err| err.to_string())?;
+        let _ = crate::lens_build_forms::run_archetype_stack_op(d, e, &applied_fields)?;
     }
-    pcgen_builder::validate_draft_archetypes(e.pack(), d).map_err(|err| err.to_string())?;
+    pcgen_builder::validate_draft_archetypes(e.pack(), d)?;
     Ok(())
 }
 
@@ -873,7 +887,7 @@ pub(super) fn apply(
     f: &BTreeMap<String, String>,
     d: &mut CharacterDraft,
     e: &Engine,
-) -> Result<(), String> {
+) -> crate::forms::FormResult<()> {
     apply_levels_and_feats(f, d, e)?;
     apply_skills_and_choices(f, d)?;
     apply_spells_equipment_and_rulings(f, d, e)?;

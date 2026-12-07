@@ -64,9 +64,9 @@ pub(crate) fn guide_busy(state: &ClassPlay) -> bool {
 }
 
 pub(crate) fn require_guide_assignment(d: &CharacterDraft, suppressed: bool) -> EngineResult<()> {
-    crate::monk_actions::require_action_available(d).map_err(EngineError::rule_failure)?;
-    crate::combat::require_attention(d).map_err(EngineError::rule_failure)?;
-    crate::spellthief::require_supernatural_use(d, "self").map_err(EngineError::rule_failure)?;
+    crate::monk_actions::require_action_available(d)?;
+    crate::combat::require_attention(d)?;
+    crate::spellthief::require_supernatural_use(d, "self")?;
     if d.level_in_class("Spirit Shaman") < 10
         || suppressed
         || guide_magic_suppressed(&d.class_play)
@@ -142,8 +142,8 @@ fn name(tier: u32) -> &'static str {
 }
 
 fn capable(d: &CharacterDraft, suppressed: bool) -> EngineResult<()> {
-    crate::monk_actions::require_action_available(d).map_err(EngineError::rule_failure)?;
-    crate::combat::require_attention(d).map_err(EngineError::rule_failure)?;
+    crate::monk_actions::require_action_available(d)?;
+    crate::combat::require_attention(d)?;
     if d.level_in_class("Spirit Shaman") < 3 || suppressed || self_cannot_concentrate(d) {
         return Err(EngineError::rule_failure(
             "Detect Spirits requires capable Spirit Shaman 3, unsuppressed spell-like power and concentration",
@@ -207,10 +207,10 @@ impl Engine {
         grapple_die: Option<u32>,
         environment: &[pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
     ) -> EngineResult<PlayResult> {
-        crate::combat::require_confusion_nonattack_action(d).map_err(EngineError::rule_failure)?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::rule_failure)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::rule_failure)?;
-        crate::combat::require_attention(d).map_err(EngineError::rule_failure)?;
+        crate::combat::require_confusion_nonattack_action(d)?;
+        crate::native_charge::require_ordinary_action(d)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let source_invalid = source.trim().is_empty() || source.len() > 1000;
         if guide_magic_suppressed(&d.class_play) || source_invalid || self_cannot_concentrate(d) {
             let msg = "Require an actual uninterrupted guide concentration, capable shaman and current handover source; no retroactive rescue after suppression";
@@ -409,9 +409,7 @@ impl Engine {
             source,
             ..
         } = req;
-        let _ = self
-            .external_spirit_dispel_check(d, req)
-            .map_err(EngineError::from_legacy)?;
+        let _ = self.external_spirit_dispel_check(d, req)?;
         let now = d.class_play.scene.encounter.seconds;
         let session = d
             .class_play
@@ -520,8 +518,8 @@ impl Engine {
         grapple_die: Option<u32>,
         environment: &[pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
     ) -> EngineResult<PlayResult> {
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::rule_failure)?;
-        crate::combat::require_confusion_nonattack_action(d).map_err(EngineError::rule_failure)?;
+        crate::native_charge::require_ordinary_action(d)?;
+        crate::combat::require_confusion_nonattack_action(d)?;
         if guide_magic_suppressed(&d.class_play) {
             return Err(EngineError::rule_failure(
                 "The guide already lost concentration to suppression; an after-the-event handover cannot rescue the ended SLA. Resolve source order or activate a fresh detection",
@@ -683,14 +681,11 @@ impl Engine {
             {
                 continue;
             }
-            if !self
-                .spirit_shaman_target_eligibility(
-                    d,
-                    &obs.target,
-                    obs.additional.as_ref().map(|(k, s)| (*k, s.as_str())),
-                )
-                .map_err(EngineError::from_legacy)?
-            {
+            if !self.spirit_shaman_target_eligibility(
+                d,
+                &obs.target,
+                obs.additional.as_ref().map(|(k, s)| (*k, s.as_str())),
+            )? {
                 continue;
             }
             let hd = d
@@ -750,7 +745,7 @@ impl Engine {
         } = req;
         DetectionScanEngine::require_activation_guards(d, true, false)?;
         capable(d, suppressed)?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::rule_failure)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
         let area_invalid = area.trim().is_empty() || area.len() > 1000;
         if area_invalid || d.class_play.spirit.spirit_detection.is_some() {
             let msg =
@@ -767,8 +762,7 @@ impl Engine {
             ));
         }
         let observed = self.observed_spirits(d, observations)?;
-        let raw_cl =
-            crate::spirit_shaman::spirit_sla_caster_level(d).map_err(EngineError::from_legacy)?;
+        let raw_cl = crate::spirit_shaman::spirit_sla_caster_level(d)?;
         let caster_level = u32::try_from(raw_cl)
             .map_err(|_| EngineError::rule_failure("Invalid detection caster level"))?;
         let success_fact = format!(
@@ -894,8 +888,7 @@ impl Engine {
                 "Detect Spirits requires Spirit Shaman 3",
             ));
         }
-        let raw_cl =
-            crate::spirit_shaman::spirit_sla_caster_level(d).map_err(EngineError::from_legacy)?;
+        let raw_cl = crate::spirit_shaman::spirit_sla_caster_level(d)?;
         let caster_level = u32::try_from(raw_cl)
             .map_err(|_| EngineError::rule_failure("Invalid detection caster level"))?;
         Ok(DetectionScanEngine::build_mechanism_spec(

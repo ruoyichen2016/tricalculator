@@ -17,18 +17,6 @@ use pcgen_core::{
     spelltheft::{SpellLikeActivationInjury, SpellLikeEnvironmentCheck},
 };
 
-/// Classifies a legacy `String` error returned by unmigrated concentration /
-/// activation helpers into a structured [`EngineError`].
-pub fn map_legacy_check_error(message: String) -> EngineError {
-    if message.contains("overflow") {
-        EngineError::overflow(message)
-    } else if message.contains("d20 from 1 to 20") {
-        EngineError::invalid_input(message)
-    } else {
-        EngineError::from_legacy(message)
-    }
-}
-
 /// Validates that `target` is registered in `state.scene.actors`.
 pub fn validate_target_present<'a>(
     state: &'a ClassPlay,
@@ -265,14 +253,8 @@ pub(crate) fn check_sr_target(
     if target == "self" || resistance_lowered {
         return Ok(SrTargetStatus::NotApplicable);
     }
-    let defense = engine
-        .encounter_spell_defenses(d, target)
-        .map_err(EngineError::from_legacy)?;
-    if engine
-        .encounter_protections(d, target)
-        .map_err(EngineError::from_legacy)?
-        .spell_immunity
-    {
+    let defense = engine.encounter_spell_defenses(d, target)?;
+    if engine.encounter_protections(d, target)?.spell_immunity {
         return Ok(SrTargetStatus::BlockedBySpellImmunity);
     }
     if defense.spell_resistance == 0 {

@@ -22,7 +22,7 @@ pub(crate) fn ranged_concealment(
     visual: u32,
     nonvisual: u32,
     facts: &mut Vec<String>,
-) -> Result<u32, String> {
+) -> EngineResult<u32> {
     ranged_concealment_with_lurk(engine, d, target, visual, nonvisual, false, facts)
 }
 
@@ -34,7 +34,7 @@ pub(super) fn ranged_concealment_with_lurk(
     nonvisual: u32,
     ignore_visual: bool,
     facts: &mut Vec<String>,
-) -> Result<u32, String> {
+) -> EngineResult<u32> {
     validate_concealment_components(visual, nonvisual)?;
     let blindsight = engine.scout_attack_blindsight(d, target)?;
     let remaining_visual = if blindsight || ignore_visual {
@@ -61,7 +61,7 @@ pub(crate) fn blind_melee_missed(
     target: &str,
     hit: bool,
     facts: &mut Vec<String>,
-) -> Result<bool, String> {
+) -> EngineResult<bool> {
     let queued = state.combat.tactics.next_blind_melee.take();
     if !hit {
         return Ok(false);
@@ -83,13 +83,15 @@ pub(crate) fn blind_melee_missed(
     if chance == 0 {
         return Ok(false);
     }
-    let (expected, at, die, retry) = queued.ok_or(
-        "Queue current melee miss-chance percentiles for this target's blindness or Aura of Unluck",
-    )?;
+    let (expected, at, die, retry) = queued.ok_or_else(|| {
+        EngineError::missing_evidence(
+            "Queue current melee miss-chance percentiles for this target's blindness or Aura of Unluck",
+        )
+    })?;
     if expected != target || at != state.scene.encounter.seconds {
-        return Err(
-            "Blind melee percentiles must match the target and current encounter second".into(),
-        );
+        return Err(EngineError::rule_failure(
+            "Blind melee percentiles must match the target and current encounter second",
+        ));
     }
     let blind_fight = engine.pack().entities.iter().any(|entity| {
         entity.name.eq_ignore_ascii_case("Blind-Fight")
@@ -97,7 +99,11 @@ pub(crate) fn blind_melee_missed(
     });
     let mut missed = die <= chance;
     if missed && blind_fight && visual > 0 && chance == visual {
-        let retry = retry.ok_or("Blind-Fight concealment miss requires its second percentile")?;
+        let retry = retry.ok_or_else(|| {
+            EngineError::missing_evidence(
+                "Blind-Fight concealment miss requires its second percentile",
+            )
+        })?;
         missed = retry <= chance;
         facts.push(format!(
             "Blind-Fight concealment reroll {retry}: missed {missed}"
@@ -114,12 +120,16 @@ impl Engine {
         target: &str,
         die: u32,
         retry: Option<u32>,
-    ) -> Result<PlayResult, String> {
-        if !d.class_play.scene.actors.contains_key(target)
-            || !(1..=100).contains(&die)
-            || retry.is_some_and(|n| !(1..=100).contains(&n))
-        {
-            return Err("Supply a registered target and percentiles from 1 to 100".into());
+    ) -> EngineResult<PlayResult> {
+        if !(1..=100).contains(&die) || retry.is_some_and(|n| !(1..=100).contains(&n)) {
+            return Err(EngineError::invalid_input(
+                "Supply a registered target and percentiles from 1 to 100",
+            ));
+        }
+        if !d.class_play.scene.actors.contains_key(target) {
+            return Err(EngineError::missing_evidence(
+                "Supply a registered target and percentiles from 1 to 100",
+            ));
         }
         let mut state = d.class_play.clone();
         state.combat.tactics.next_blind_melee =
@@ -128,7 +138,7 @@ impl Engine {
             state,
             true,
             vec!["Queued current blindness/ward miss-chance rolls for the next native melee weapon or unwilling touch attack; Blind-Fight applies only to eligible visual concealment".into()],
-        ).map_err(Into::into)
+        )
     }
 }
 
@@ -139,8 +149,9 @@ mod concealment_tests {
     #[test]
     fn concealment_bounds_validate_with_invalid_input_error() {
         assert!(validate_concealment_components(0, 50).is_ok());
-        let err = validate_concealment_components(55, 0)
-            .expect_err("visual concealment above 50% must fail");
-        assert!(matches!(err, EngineError::InvalidInput(_)));
+        assert!(matches!(
+            validate_concealment_components(55, 0),
+            Err(EngineError::InvalidInput(_))
+        ));
     }
 }

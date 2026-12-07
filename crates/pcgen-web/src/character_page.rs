@@ -446,7 +446,7 @@ fn render_feats_and_skills_section(out: &mut String, d: &CharacterDraft, s: &Cha
     });
 }
 
-fn render(state: &AppState, q: &HomeQuery, message: &str, is_error: bool) -> String {
+fn render(state: &AppState, q: &HomeQuery, flash: Option<&flash::FlashEntry>) -> String {
     let id = &q.character.id;
     let loaded = if id.is_empty() {
         None
@@ -485,7 +485,9 @@ fn render(state: &AppState, q: &HomeQuery, message: &str, is_error: bool) -> Str
         "Current values, acquisition status and the next useful action.",
         &anchors,
     );
-    ui::notice(&mut out, message, is_error);
+    if let Some(fl) = flash {
+        ui::notice_flash(&mut out, fl);
+    }
     if id.is_empty() {
         render_empty_directory(&mut out, state);
     } else {
@@ -504,7 +506,7 @@ fn render(state: &AppState, q: &HomeQuery, message: &str, is_error: bool) -> Str
         ui::history_bar(&mut out, state, id, "/", &[]);
     }
     if let Some(load_result) = loaded {
-        let result = (|| -> Result<(), String> {
+        let result = (|| -> forms::FormResult<()> {
             let (env, e) = load_result?;
             let d = &env.character;
             let s = evaluated.unwrap_or_else(|| e.evaluate(d));
@@ -542,7 +544,7 @@ fn render(state: &AppState, q: &HomeQuery, message: &str, is_error: bool) -> Str
             Ok(())
         })();
         if let Err(e) = result {
-            ui::notice(&mut out, &e, true);
+            ui::notice_form_error(&mut out, &e);
         }
     }
     ui::finish(
@@ -654,11 +656,7 @@ pub(super) async fn page(
     let flash = state.flash.take(q.flash);
     let id = q.character.id.clone();
     ui::render_blocking(ui::Page::Workbench, id, "Character", move || {
-        let (msg, is_err) = match &flash {
-            Some(fl) => (fl.message.as_str(), fl.is_error),
-            None => ("", false),
-        };
-        render(&state, &q, msg, is_err)
+        render(&state, &q, flash.as_ref())
     })
     .await
 }
@@ -677,21 +675,13 @@ fn sanitize_return_path(raw: Option<&str>) -> &'static str {
 fn history_redirect(
     state: &AppState,
     fields: &BTreeMap<String, String>,
-    message: String,
-    is_error: bool,
+    entry: flash::FlashEntry,
 ) -> axum::response::Response {
     let id = fields.get("id").map(String::as_str).unwrap_or("");
     let return_to = sanitize_return_path(fields.get("return_to").map(String::as_str));
     let level = fields.get("level").map(String::as_str).unwrap_or("");
     let view = fields.get("view").map(String::as_str).unwrap_or("");
-    let tok_s = state
-        .flash
-        .put(flash::FlashEntry {
-            message,
-            is_error,
-            ..Default::default()
-        })
-        .to_string();
+    let tok_s = state.flash.put(entry).to_string();
     let mut params = vec![("id", id), ("flash", tok_s.as_str())];
     if return_to == "/build" && !level.is_empty() {
         params.push(("level", level));
@@ -714,22 +704,20 @@ pub(super) async fn undo_form(
         let id_clone = id.clone();
         tokio::task::spawn_blocking(move || repo.undo(&id_clone)).await
     };
-    let (message, is_error) = match res {
-        Ok(Ok(env)) => (
-            format!(
-                "Undid last change for {} (level {}).",
-                env.character.name,
-                env.character.total_level()
-            ),
-            false,
+    let entry = match res {
+        Ok(Ok(env)) => flash::FlashEntry::ok(format!(
+            "Undid last change for {} (level {}).",
+            env.character.name,
+            env.character.total_level()
+        )),
+        Ok(Err(BuilderError::NotFound(_))) => flash::FlashEntry::from_form_error(
+            "",
+            &forms::FormError::not_found("Nothing to undo for this character."),
         ),
-        Ok(Err(BuilderError::NotFound(_))) => {
-            ("Nothing to undo for this character.".to_string(), true)
-        }
-        Ok(Err(e)) => (format!("Undo failed: {e}"), true),
-        Err(e) => (format!("Undo failed: blocking task failed: {e}"), true),
+        Ok(Err(e)) => flash::FlashEntry::from_form_error("Undo failed", &forms::FormError::from(e)),
+        Err(e) => flash::FlashEntry::blocking_failed("Undo failed", &e),
     };
-    history_redirect(&state, &fields, message, is_error)
+    history_redirect(&state, &fields, entry)
 }
 
 pub(super) async fn redo_form(
@@ -744,22 +732,20 @@ pub(super) async fn redo_form(
         let id_clone = id.clone();
         tokio::task::spawn_blocking(move || repo.redo(&id_clone)).await
     };
-    let (message, is_error) = match res {
-        Ok(Ok(env)) => (
-            format!(
-                "Redid change for {} (level {}).",
-                env.character.name,
-                env.character.total_level()
-            ),
-            false,
+    let entry = match res {
+        Ok(Ok(env)) => flash::FlashEntry::ok(format!(
+            "Redid change for {} (level {}).",
+            env.character.name,
+            env.character.total_level()
+        )),
+        Ok(Err(BuilderError::NotFound(_))) => flash::FlashEntry::from_form_error(
+            "",
+            &forms::FormError::not_found("Nothing to redo for this character."),
         ),
-        Ok(Err(BuilderError::NotFound(_))) => {
-            ("Nothing to redo for this character.".to_string(), true)
-        }
-        Ok(Err(e)) => (format!("Redo failed: {e}"), true),
-        Err(e) => (format!("Redo failed: blocking task failed: {e}"), true),
+        Ok(Err(e)) => flash::FlashEntry::from_form_error("Redo failed", &forms::FormError::from(e)),
+        Err(e) => flash::FlashEntry::blocking_failed("Redo failed", &e),
     };
-    history_redirect(&state, &fields, message, is_error)
+    history_redirect(&state, &fields, entry)
 }
 
 pub(super) async fn restore_history_form(
@@ -772,7 +758,14 @@ pub(super) async fn restore_history_form(
         .and_then(|raw| raw.trim().parse::<usize>().ok())
         .unwrap_or(0);
     if index == 0 {
-        return history_redirect(&state, &fields, "Invalid revision index.".into(), true);
+        return history_redirect(
+            &state,
+            &fields,
+            flash::FlashEntry::from_form_error(
+                "",
+                &forms::FormError::invalid_field("Invalid revision index."),
+            ),
+        );
     }
     let res = {
         let lock = state.mutation_lock.clone();
@@ -781,18 +774,20 @@ pub(super) async fn restore_history_form(
         let id_clone = id.clone();
         tokio::task::spawn_blocking(move || repo.restore_version(&id_clone, index)).await
     };
-    let (message, is_error) = match res {
-        Ok(Ok(env)) => (
-            format!(
-                "Restored revision #{index} for {} (level {}).",
-                env.character.name,
-                env.character.total_level()
-            ),
-            false,
+    let entry = match res {
+        Ok(Ok(env)) => flash::FlashEntry::ok(format!(
+            "Restored revision #{index} for {} (level {}).",
+            env.character.name,
+            env.character.total_level()
+        )),
+        Ok(Err(BuilderError::NotFound(_))) => flash::FlashEntry::from_form_error(
+            "",
+            &forms::FormError::not_found(format!("Revision #{index} was not found.")),
         ),
-        Ok(Err(BuilderError::NotFound(_))) => (format!("Revision #{index} was not found."), true),
-        Ok(Err(e)) => (format!("Restore failed: {e}"), true),
-        Err(e) => (format!("Restore failed: blocking task failed: {e}"), true),
+        Ok(Err(e)) => {
+            flash::FlashEntry::from_form_error("Restore failed", &forms::FormError::from(e))
+        }
+        Err(e) => flash::FlashEntry::blocking_failed("Restore failed", &e),
     };
-    history_redirect(&state, &fields, message, is_error)
+    history_redirect(&state, &fields, entry)
 }

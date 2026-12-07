@@ -9,7 +9,7 @@
 use super::serde_form::{opt_scalar, parse_enum};
 use crate::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, StatusList},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -248,7 +248,9 @@ pub(crate) fn execute_consumption_aura(
                 other_manifestation_succeeded: f.contains_key("other_succeeded"),
             },
         )?),
-        _ => Err("Unknown power payment or Consumption action".into()),
+        _ => Err(FormError::invalid_field(
+            "Unknown power payment or Consumption action",
+        )),
     }
 }
 
@@ -332,7 +334,8 @@ pub(crate) fn execute_consumption_mantle(
 ) -> FormResult<PlayResult> {
     Ok(engine.consume_nearby_wound(
         d,
-        usize::try_from(number(f, "damage_event")?).map_err(|_| "Invalid damage event")?,
+        usize::try_from(number(f, "damage_event")?)
+            .map_err(|_| FormError::invalid_field("Invalid damage event"))?,
         value(f, "source")?,
         f.contains_key("actual_immediate_trigger"),
     )?)
@@ -466,7 +469,7 @@ pub(crate) fn execute_corruption_aura(
                 die: number(f, "die")?,
                 modifier: value(f, "modifier")?
                     .parse()
-                    .map_err(|_| "Invalid Concentration modifier")?,
+                    .map_err(|_| FormError::invalid_field("Invalid Concentration modifier"))?,
                 source: value(f, "source")?,
                 actual_context: f.contains_key("actual_context"),
             },
@@ -477,7 +480,9 @@ pub(crate) fn execute_corruption_aura(
             value(f, "attempt")?,
             f.contains_key("other_succeeded"),
         )?),
-        _ => Err("Unknown Corruption and Madness aura action".into()),
+        _ => Err(FormError::invalid_field(
+            "Unknown Corruption and Madness aura action",
+        )),
     }
 }
 
@@ -584,7 +589,7 @@ pub(crate) fn execute_fate_aura(
                 value(f, "source")?,
             )?)
         }
-        _ => Err("Unknown Fate aura action".into()),
+        _ => Err(FormError::invalid_field("Unknown Fate aura action")),
     }
 }
 

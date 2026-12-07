@@ -577,3 +577,470 @@ async fn structured_engine_error_and_stale_revision_http_mapping() {
 
     let _ = std::fs::remove_dir_all(characters_root);
 }
+
+fn collect_rust_files_recursive(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        panic!("failed to read directory {}", dir.display());
+    };
+    let mut paths: Vec<PathBuf> = entries
+        .filter_map(|entry| entry.ok().map(|e| e.path()))
+        .collect();
+    paths.sort();
+    for path in paths {
+        if path.is_dir() {
+            collect_rust_files_recursive(&path, out);
+        } else if path.extension().and_then(|ext| ext.to_str()) == Some("rs") {
+            out.push(path);
+        }
+    }
+}
+
+fn skip_string_literal(src: &str, i: &mut usize, out: &mut String, keep: bool) {
+    let bytes = src.as_bytes();
+    let n = bytes.len();
+    out.push(if keep { '"' } else { ' ' });
+    *i += 1;
+    while *i < n {
+        if bytes[*i] == b'\\' && *i + 1 < n {
+            out.push(if keep { '\\' } else { ' ' });
+            *i += 1;
+            let Some(next) = src[*i..].chars().next() else {
+                break;
+            };
+            out.push(if next == '\n' {
+                '\n'
+            } else if keep {
+                next
+            } else {
+                ' '
+            });
+            *i += next.len_utf8();
+            continue;
+        }
+        let Some(ch) = src[*i..].chars().next() else {
+            break;
+        };
+        out.push(if ch == '\n' {
+            '\n'
+        } else if keep {
+            ch
+        } else {
+            ' '
+        });
+        *i += ch.len_utf8();
+        if ch == '"' {
+            break;
+        }
+    }
+}
+
+fn try_skip_raw_string(src: &str, i: &mut usize, out: &mut String, keep: bool) -> bool {
+    let bytes = src.as_bytes();
+    let n = bytes.len();
+    let mut j = *i;
+    if matches!(bytes[j], b'b' | b'c') && j + 1 < n && bytes[j + 1] == b'r' {
+        j += 1;
+    }
+    if bytes[j] != b'r' {
+        return false;
+    }
+    if *i > 0 && (bytes[*i - 1].is_ascii_alphanumeric() || bytes[*i - 1] == b'_') {
+        return false;
+    }
+    let mut k = j + 1;
+    while k < n && bytes[k] == b'#' {
+        k += 1;
+    }
+    if k >= n || bytes[k] != b'"' {
+        return false;
+    }
+    let hashes = k - (j + 1);
+    let end_delim = format!("\"{}", "#".repeat(hashes));
+    for &b in &bytes[*i..=k] {
+        out.push(if keep { b as char } else { ' ' });
+    }
+    *i = k + 1;
+    while *i < n {
+        if src[*i..].starts_with(&end_delim) {
+            for b in end_delim.bytes() {
+                out.push(if keep { b as char } else { ' ' });
+            }
+            *i += end_delim.len();
+            break;
+        }
+        let Some(ch) = src[*i..].chars().next() else {
+            break;
+        };
+        out.push(if ch == '\n' {
+            '\n'
+        } else if keep {
+            ch
+        } else {
+            ' '
+        });
+        *i += ch.len_utf8();
+    }
+    true
+}
+
+fn strip_comments_and_cfg_test_items(src: &str) -> String {
+    let bytes = src.as_bytes();
+    let n = bytes.len();
+    let mut out = String::with_capacity(n);
+    let mut i = 0;
+    let mut block_comment = 0usize;
+    let mut skip_state = 0u8;
+    let mut skip_braces = 0usize;
+    let mut skip_brackets = 0usize;
+
+    while i < n {
+        let ch = bytes[i] as char;
+        let keep = skip_state == 0;
+        if block_comment > 0 {
+            if ch == '/' && i + 1 < n && bytes[i + 1] == b'*' {
+                block_comment += 1;
+                out.push_str("  ");
+                i += 2;
+            } else if ch == '*' && i + 1 < n && bytes[i + 1] == b'/' {
+                block_comment -= 1;
+                out.push_str("  ");
+                i += 2;
+            } else {
+                out.push(if ch == '\n' { '\n' } else { ' ' });
+                i += 1;
+            }
+            continue;
+        }
+        if ch == '/' && i + 1 < n && bytes[i + 1] == b'/' {
+            while i < n && bytes[i] != b'\n' {
+                out.push(' ');
+                i += 1;
+            }
+            continue;
+        }
+        if ch == '/' && i + 1 < n && bytes[i + 1] == b'*' {
+            block_comment = 1;
+            out.push_str("  ");
+            i += 2;
+            continue;
+        }
+        if matches!(ch, 'r' | 'b' | 'c') && try_skip_raw_string(src, &mut i, &mut out, keep) {
+            continue;
+        }
+        if ch == '"' {
+            skip_string_literal(src, &mut i, &mut out, keep);
+            continue;
+        }
+        if ch == '\'' {
+            if i + 1 < n && bytes[i + 1] == b'\\' {
+                out.push(if keep { '\'' } else { ' ' });
+                out.push(if keep { '\\' } else { ' ' });
+                i += 2;
+                while i < n && bytes[i] != b'\'' && bytes[i] != b'\n' {
+                    out.push(if keep { bytes[i] as char } else { ' ' });
+                    i += 1;
+                }
+                if i < n && bytes[i] == b'\'' {
+                    out.push(if keep { '\'' } else { ' ' });
+                    i += 1;
+                }
+                continue;
+            } else if i + 2 < n && bytes[i + 2] == b'\'' && bytes[i + 1] != b'\n' {
+                for &b in &bytes[i..i + 3] {
+                    out.push(if keep { b as char } else { ' ' });
+                }
+                i += 3;
+                continue;
+            }
+        }
+        if skip_state == 0 && src[i..].starts_with("#[cfg(test)]") {
+            skip_state = 1;
+            out.push_str("            ");
+            i += "#[cfg(test)]".len();
+            continue;
+        }
+        if skip_state == 1 {
+            if ch == '[' {
+                skip_brackets += 1;
+            } else if ch == ']' && skip_brackets > 0 {
+                skip_brackets -= 1;
+            } else if skip_brackets == 0 && ch == ';' {
+                skip_state = 0;
+            } else if skip_brackets == 0 && ch == '{' {
+                skip_state = 2;
+                skip_braces = 1;
+            }
+            out.push(if ch == '\n' { '\n' } else { ' ' });
+            i += 1;
+            continue;
+        }
+        if skip_state == 2 {
+            if ch == '{' {
+                skip_braces += 1;
+            } else if ch == '}' {
+                skip_braces = skip_braces.saturating_sub(1);
+                if skip_braces == 0 {
+                    skip_state = 0;
+                }
+            }
+            out.push(if ch == '\n' { '\n' } else { ' ' });
+            i += 1;
+            continue;
+        }
+        let Some(full_ch) = src[i..].chars().next() else {
+            break;
+        };
+        out.push(full_ch);
+        i += full_ch.len_utf8();
+    }
+    out
+}
+
+fn find_result_string_occurrences(src: &str) -> Vec<(usize, String)> {
+    let mut hits = Vec::new();
+    let bytes = src.as_bytes();
+    let mut pos = 0;
+    while let Some(rel) = src[pos..].find("Result<") {
+        let start = pos + rel;
+        let prev_ident =
+            start > 0 && (bytes[start - 1].is_ascii_alphanumeric() || bytes[start - 1] == b'_');
+        if prev_ident {
+            pos = start + "Result<".len();
+            continue;
+        }
+        let inner_start = start + "Result<".len();
+        let mut i = inner_start;
+        let mut depth = 1usize;
+        while i < bytes.len() && depth > 0 {
+            match bytes[i] {
+                b'<' => depth += 1,
+                b'>' => depth -= 1,
+                _ => {}
+            }
+            i += 1;
+        }
+        if depth == 0 {
+            let inner = &src[inner_start..i - 1];
+            let mut comma_split: Option<(&str, &str)> = None;
+            let mut nested = 0usize;
+            for (idx, ch) in inner.char_indices() {
+                match ch {
+                    '<' | '(' | '[' => nested += 1,
+                    '>' | ')' | ']' => nested = nested.saturating_sub(1),
+                    ',' if nested == 0 => {
+                        comma_split = Some((&inner[..idx], &inner[idx + 1..]));
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            if let Some((_, err_ty)) = comma_split {
+                if err_ty.trim() == "String" {
+                    let line = src[..start].bytes().filter(|&b| b == b'\n').count() + 1;
+                    let sig = src[start..i].replace('\n', " ");
+                    hits.push((line, sig));
+                }
+            }
+        }
+        pos = inner_start;
+    }
+    hits
+}
+
+#[test]
+fn web_src_has_zero_production_result_string_and_enforces_zero_js_and_form_spec() {
+    let src_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut files = Vec::new();
+    collect_rust_files_recursive(&src_root, &mut files);
+    assert!(
+        !files.is_empty(),
+        "expected Rust source files under pcgen-web/src"
+    );
+
+    let mut result_string_hits = Vec::new();
+    let mut raw_form_hits = Vec::new();
+    let mut script_hits = Vec::new();
+    let mut page_error_hits = Vec::new();
+
+    for file in files {
+        if file.file_name().and_then(|n| n.to_str()) == Some("tests.rs") {
+            continue;
+        }
+        let Ok(raw) = std::fs::read_to_string(&file) else {
+            panic!("failed to read {}", file.display());
+        };
+        let prod = strip_comments_and_cfg_test_items(&raw);
+        let rel = file
+            .strip_prefix(&src_root)
+            .map(|p| p.display().to_string())
+            .unwrap_or_else(|_| file.display().to_string());
+
+        for (line, sig) in find_result_string_occurrences(&prod) {
+            result_string_hits.push(format!("{rel}:{line}: {sig}"));
+        }
+        if rel != "form_spec.rs" && prod.contains("<form") {
+            raw_form_hits.push(rel.clone());
+        }
+        if prod.contains("<script") {
+            script_hits.push(rel.clone());
+        }
+        if prod.contains("fn page_error(") {
+            page_error_hits.push(rel);
+        }
+    }
+
+    assert!(
+        result_string_hits.is_empty(),
+        "production Result<_, String> must be strictly 0 across pcgen-web/src/**, found:\n{}",
+        result_string_hits.join("\n")
+    );
+    assert!(
+        raw_form_hits.is_empty(),
+        "raw <form tags outside form_spec.rs: {raw_form_hits:?}"
+    );
+    assert!(
+        script_hits.is_empty(),
+        "<script tags in production pcgen-web/src: {script_hits:?}"
+    );
+    assert!(
+        page_error_hits.is_empty(),
+        "unbadged page_error helper still present in: {page_error_hits:?}"
+    );
+}
+
+#[tokio::test]
+async fn unified_decision_status_badges_render_across_html_routes_and_error_categories() {
+    let characters_root = temp_characters_root("unified-badges");
+    let router = app(web_config(characters_root.clone()));
+
+    // 1. Applied badge on character creation (POST /build -> 303 -> GET /build).
+    let (_, created_html) = post_form_follow(
+        &router,
+        "/build",
+        "op=create&id=badge-mage&name=Badge+Mage&race_id=Human&alignment=NG&class=Warmage&hp=6&STR=10&DEX=12&CON=12&INT=16&WIS=10&CHA=14",
+    )
+    .await;
+    assert!(created_html.contains(r#"data-status="Satisfied""#));
+    assert!(created_html.contains(r#"data-outcome="applied""#));
+    assert!(created_html.contains(r#"<span class="decision Satisfied">Applied</span>"#));
+
+    let (_, _) = post_form_follow(
+        &router,
+        "/build",
+        "op=create&id=badge-fighter&name=Badge+Fighter&race_id=Human&alignment=NG&class=Fighter&hp=10&STR=16&DEX=12&CON=14&INT=10&WIS=10&CHA=10",
+    )
+    .await;
+
+    // 2. Preview badge on /workbench/cast preview resolution.
+    let (_, preview_html) = post_form_follow(
+        &router,
+        "/workbench/cast",
+        "id=badge-mage&class_id=Warmage&spell=Magic+Missile&turning_spent=0&stored=0&spent_level=1&slots_spent=0&heighten_to=&entry_class=",
+    )
+    .await;
+    assert!(preview_html.contains(r#"<span class="decision Satisfied">Preview</span>"#));
+
+    // 3. InvalidInput badge on malformed /workbench/cast field and missing /class-play op.
+    let (_, bad_num_html) = post_form_follow(
+        &router,
+        "/workbench/cast",
+        "id=badge-mage&class_id=Warmage&spell=Magic+Missile&turning_spent=bogus&stored=0&spent_level=1&slots_spent=0&heighten_to=&entry_class=",
+    )
+    .await;
+    assert!(bad_num_html.contains(r#"data-status="Failed""#));
+    assert!(bad_num_html.contains(r#"data-outcome="invalid_input""#));
+    assert!(bad_num_html.contains(r#"<span class="decision Failed">Invalid input</span>"#));
+
+    let (_, missing_op_html) =
+        post_form_follow(&router, "/class-play", "id=badge-mage&revision=1").await;
+    assert!(missing_op_html.contains(r#"data-outcome="invalid_input""#));
+    assert!(missing_op_html.contains(r#"<span class="decision Failed">Invalid input</span>"#));
+
+    // 4. NotFound badge on missing character across /, /workbench, and /editor.
+    for uri in [
+        "/?id=no-such-badge-hero",
+        "/workbench?id=no-such-badge-hero",
+        "/editor?id=no-such-badge-hero",
+    ] {
+        let (status, html) = get_text(&router, uri).await;
+        assert_eq!(status, StatusCode::OK, "GET {uri}");
+        assert!(
+            html.contains(r#"data-outcome="not_found""#),
+            "{uri}: {html}"
+        );
+        assert!(
+            html.contains(r#"<span class="decision Failed">Not found</span>"#),
+            "{uri}: {html}"
+        );
+        assert!(!html.contains("<script"));
+    }
+
+    // 5. Conflict badge on stale revision across /class-play and /build.
+    let (_, stale_cp_html) = post_form_follow(
+        &router,
+        "/class-play",
+        "id=badge-mage&revision=999&op=ordinary_defensive_clear",
+    )
+    .await;
+    assert!(stale_cp_html.contains(r#"data-outcome="conflict""#));
+    assert!(stale_cp_html.contains(r#"<span class="decision Failed">Conflict</span>"#));
+
+    let (_, stale_build_html) = post_form_follow(
+        &router,
+        "/build",
+        "id=badge-mage&level=1&revision=999&op=feat&name=Toughness",
+    )
+    .await;
+    assert!(stale_build_html.contains(r#"data-outcome="conflict""#));
+    assert!(stale_build_html.contains(r#"<span class="decision Failed">Conflict</span>"#));
+
+    // 6. Rejected / RuleFailure badge on /spellcasting (non-caster Fighter) and /joker.
+    let (_, rejected_html) = post_form_follow(
+        &router,
+        "/spellcasting",
+        "id=badge-fighter&track=Wizard&spell=Magic+Missile&revision=1&op=preview",
+    )
+    .await;
+    assert!(rejected_html.contains(r#"data-status="Failed""#));
+    assert!(rejected_html.contains(r#"data-outcome="rejected""#));
+    assert!(rejected_html.contains(r#"<span class="decision Failed">Rejected</span>"#));
+
+    // 7. NeedsRuling badge on /joker (equal temporary HP with different durations).
+    let (joker_status, joker_html) = get_text(
+        &router,
+        "/joker?submitted=1&class_level=4&spell_level=6&allies=4&chosen=1&spell_hp=18&spell_duration=10",
+    )
+    .await;
+    assert_eq!(joker_status, StatusCode::OK);
+    assert!(joker_html.contains(r#"data-status="NeedsRuling""#));
+    assert!(joker_html.contains(r#"data-outcome="needs_ruling""#));
+    assert!(joker_html.contains(r#"<span class="decision NeedsRuling">Needs ruling</span>"#));
+    assert!(!joker_html.contains("<script"));
+
+    // 8. MissingEvidence badge on /class-play (unregistered interrupting hit for ordinary casting).
+    let (_, missing_ev_html) = post_form_follow(
+        &router,
+        "/class-play",
+        "id=badge-mage&revision=1&op=ordinary_injury_queue&class_id=Warmage&spell=Magic+Missile&hit_id=missing-hit&die=10&source=combat&actual_during_casting=on",
+    )
+    .await;
+    assert!(missing_ev_html.contains(r#"data-status="MissingEvidence""#));
+    assert!(missing_ev_html.contains(r#"data-outcome="missing_evidence""#));
+    assert!(missing_ev_html
+        .contains(r#"<span class="decision MissingEvidence">Missing evidence</span>"#));
+
+    // 9. NotImplemented badge on /workbench/cast (entry class without native entry model).
+    let (_, not_impl_html) = post_form_follow(
+        &router,
+        "/workbench/cast",
+        "id=badge-mage&class_id=Warmage&spell=Magic+Missile&turning_spent=0&stored=0&spent_level=1&slots_spent=0&heighten_to=&entry_class=UnmodeledPrestige",
+    )
+    .await;
+    assert!(not_impl_html.contains(r#"data-status="NotImplemented""#));
+    assert!(not_impl_html.contains(r#"data-outcome="not_implemented""#));
+    assert!(
+        not_impl_html.contains(r#"<span class="decision NotImplemented">Not implemented</span>"#)
+    );
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}

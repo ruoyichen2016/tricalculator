@@ -1,7 +1,7 @@
 //! PHB II Knight defensive scene operations.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, StatusList, SAVE_OPTIONS},
-    forms::{number, value},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -423,41 +423,44 @@ fn execute_rally_and_loyalty(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
     op: &str,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match op {
-        "knight_loyalty_lucky" => e.queue_loyalty_lucky(
+        "knight_loyalty_lucky" => Ok(e.queue_loyalty_lucky(
             d,
             value(f, "effect_id")?,
             f.contains_key("native_spell"),
             number(f, "reroll")?,
-        ),
+        )?),
         "knight_rally_retry" => {
-            e.call_to_battle_ability(d, value(f, "effect_id")?, number(f, "roll")?)
+            Ok(e.call_to_battle_ability(d, value(f, "effect_id")?, number(f, "roll")?)?)
         }
         "knight_rally_presence" => {
-            e.record_rally_from_presence(d, value(f, "effect_id")?, value(f, "source_key")?)
+            Ok(e.record_rally_from_presence(d, value(f, "effect_id")?, value(f, "source_key")?)?)
         }
         "knight_rally_record" => {
             let save = match value(f, "save")? {
                 "will" => pcgen_core::magic::SaveKind::Will,
                 "fortitude" => pcgen_core::magic::SaveKind::Fortitude,
                 "reflex" => pcgen_core::magic::SaveKind::Reflex,
-                _ => return Err("Invalid original save".into()),
+                _ => return Err(FormError::invalid_field("Invalid original save")),
             };
-            e.record_rally_fear(
+            Ok(e.record_rally_fear(
                 d,
                 value(f, "effect_id")?,
                 pcgen_core::tactics::RallyFearEffect {
                     target: value(f, "target")?.into(),
                     source: value(f, "source")?.into(),
                     save,
-                    dc: value(f, "dc")?.parse().map_err(|_| "Invalid DC")?,
+                    dc: value(f, "dc")?
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid DC"))?,
                     expires: value(f, "expires")?
                         .parse()
-                        .map_err(|_| "Invalid expiration")?,
+                        .map_err(|_| FormError::invalid_field("Invalid expiration"))?,
                     ended: false,
-                    conditions: serde_json::from_str(value(f, "bindings")?)
-                        .map_err(|_| "Invalid native condition bindings")?,
+                    conditions: serde_json::from_str(value(f, "bindings")?).map_err(|_| {
+                        FormError::invalid_field("Invalid native condition bindings")
+                    })?,
                     encounter_sources: f
                         .get("encounter_source")
                         .map(|source| source.trim())
@@ -466,43 +469,45 @@ fn execute_rally_and_loyalty(
                         .unwrap_or_default(),
                 },
                 f.contains_key("negating_fear"),
-            )
+            )?)
         }
-        "knight_call_battle" => e.call_to_battle_spell(
+        "knight_call_battle" => Ok(e.call_to_battle_spell(
             d,
             value(f, "target")?,
             value(f, "effect_id")?,
             number(f, "roll")?,
-        ),
-        "knight_loyalty_native" | "knight_loyalty_external" => e.bond_of_loyalty(
+        )?),
+        "knight_loyalty_native" | "knight_loyalty_external" => Ok(e.bond_of_loyalty(
             d,
             value(f, "effect_id")?,
             op == "knight_loyalty_native",
             number(f, "roll")?,
-        ),
+        )?),
         "knight_loyalty_record" => {
             let save = match value(f, "save")? {
                 "fortitude" => pcgen_core::magic::SaveKind::Fortitude,
                 "reflex" => pcgen_core::magic::SaveKind::Reflex,
                 "will" => pcgen_core::magic::SaveKind::Will,
-                _ => return Err("Choose the original saving throw".into()),
+                _ => return Err(FormError::invalid_field("Choose the original saving throw")),
             };
-            e.record_loyalty_effect(
+            Ok(e.record_loyalty_effect(
                 d,
                 value(f, "effect_id")?,
                 pcgen_core::tactics::LoyaltyEffect {
                     source: value(f, "source")?.into(),
                     save,
-                    dc: value(f, "dc")?.parse().map_err(|_| "Invalid save DC")?,
+                    dc: value(f, "dc")?
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid save DC"))?,
                     expires: value(f, "expires")?
                         .parse()
-                        .map_err(|_| "Invalid expiration")?,
+                        .map_err(|_| FormError::invalid_field("Invalid expiration"))?,
                     ended: false,
                 },
                 f.contains_key("ongoing_mind_affecting"),
-            )
+            )?)
         }
-        _ => Err("Unknown Knight defense operation".into()),
+        _ => Err(FormError::invalid_field("Unknown Knight defense operation")),
     }
 }
 
@@ -511,7 +516,7 @@ fn execute_knight_movement_and_tumble(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
     op: &str,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let query = |success: bool, facts: Vec<String>| {
         Ok(PlayResult {
             state: d.class_play.clone(),
@@ -520,21 +525,25 @@ fn execute_knight_movement_and_tumble(
         })
     };
     match op {
-        "knight_land_movement_clear" => e.clear_land_movement(d),
+        "knight_land_movement_clear" => Ok(e.clear_land_movement(d)?),
         "knight_land_movement" => {
-            let optional = |key: &str| -> Result<Option<u32>, String> {
+            let optional = |key: &str| -> FormResult<Option<u32>> {
                 f.get(key)
                     .filter(|value| !value.trim().is_empty())
-                    .map(|value| value.parse().map_err(|_| "Invalid speed".to_string()))
+                    .map(|value| {
+                        value
+                            .parse()
+                            .map_err(|_| FormError::invalid_field("Invalid speed"))
+                    })
                     .transpose()
             };
-            e.record_land_movement(
+            Ok(e.record_land_movement(
                 d,
                 pcgen_core::movement::LandMovementContext {
                     load: serde_json::from_value(serde_json::Value::String(
                         value(f, "load")?.into(),
                     ))
-                    .map_err(|_| "Invalid load category")?,
+                    .map_err(|_| FormError::invalid_field("Invalid load category"))?,
                     standard_reduced_speed: optional("reduced_speed")?,
                     other_speed_cap: optional("other_speed_cap")?,
                     effective_armor_override: f
@@ -542,23 +551,23 @@ fn execute_knight_movement_and_tumble(
                         .filter(|value| !value.is_empty())
                         .map(|value| {
                             serde_json::from_value(serde_json::Value::String(value.clone()))
-                                .map_err(|_| "Invalid armor category")
+                                .map_err(|_| FormError::invalid_field("Invalid armor category"))
                         })
                         .transpose()?,
                     ignores_armor_slowing: f.contains_key("ignore_armor"),
                     ignores_load_slowing: f.contains_key("ignore_load"),
                 },
-            )
+            )?)
         }
         "knight_shield_block" => {
-            e.designate_shield_block(d, value(f, "opponent")?, f.contains_key("own_action"))
+            Ok(e.designate_shield_block(d, value(f, "opponent")?, f.contains_key("own_action"))?)
         }
-        "knight_foe_turn" => e.begin_knight_foe_turn(
+        "knight_foe_turn" => Ok(e.begin_knight_foe_turn(
             d,
             value(f, "opponent")?,
             value(f, "turn_id")?,
             f.contains_key("started_threatened"),
-        ),
+        )?),
         "knight_ac" => {
             let opponent = value(f, "opponent")?;
             let ac = e.knight_ac_against(d, opponent, f.contains_key("touch"))?;
@@ -590,13 +599,14 @@ fn execute_knight_movement_and_tumble(
             )
         }
         "knight_foe_turn_end" => {
-            e.end_knight_foe_turn(d, value(f, "opponent")?, value(f, "turn_id")?)
+            Ok(e.end_knight_foe_turn(d, value(f, "opponent")?, value(f, "turn_id")?)?)
         }
         "knight_path_plan" => {
             let steps: Vec<pcgen_core::knight_tumble::KnightPathStep> =
-                serde_json::from_str(value(f, "steps")?)
-                    .map_err(|error| format!("Invalid original path plan: {error}"))?;
-            e.plan_knight_mixed_path(
+                serde_json::from_str(value(f, "steps")?).map_err(|error| {
+                    FormError::invalid_field(format!("Invalid original path plan: {error}"))
+                })?;
+            Ok(e.plan_knight_mixed_path(
                 d,
                 pcgen_engine::knight_defense::KnightMixedPathPlanRequest {
                     event: value(f, "event")?,
@@ -609,13 +619,14 @@ fn execute_knight_movement_and_tumble(
                     source: value(f, "source")?,
                     before_roll: f.contains_key("before_roll"),
                 },
-            )
+            )?)
         }
         "knight_land_path" => {
             let steps: Vec<pcgen_core::knight_tumble::KnightPathStep> =
-                serde_json::from_str(value(f, "steps")?)
-                    .map_err(|error| format!("Invalid actual land route: {error}"))?;
-            e.move_knight_foe_path(
+                serde_json::from_str(value(f, "steps")?).map_err(|error| {
+                    FormError::invalid_field(format!("Invalid actual land route: {error}"))
+                })?;
+            Ok(e.move_knight_foe_path(
                 d,
                 pcgen_engine::knight_defense::KnightFoePathRequest {
                     opponent: value(f, "opponent")?,
@@ -627,66 +638,78 @@ fn execute_knight_movement_and_tumble(
                     ordinary_land: f.contains_key("ordinary_land"),
                     opportunities_resolved: f.contains_key("opportunities_resolved"),
                 },
-            )
+            )?)
         }
-        "knight_vigilant" => {
-            let roll: u32 = number(f, "roll")?;
-            let bonus: i32 = value(f, "bonus")?
-                .parse()
-                .map_err(|_| "Invalid Tumble modifier")?;
-            if !(1..=20).contains(&roll) || !(-1000..=1000).contains(&bonus) {
-                return Err("Supply a d20 and a bounded Tumble modifier".into());
-            }
-            let speed = match value(f, "tumble_speed")? {
-                "half" => pcgen_core::knight_tumble::KnightTumbleSpeed::Half,
-                "full" => pcgen_core::knight_tumble::KnightTumbleSpeed::Full,
-                _ => return Err("Choose the actual pre-roll Tumble speed".into()),
-            };
-            let task = match value(f, "tumble_task")? {
-                "avoid_opportunity" => {
-                    pcgen_core::knight_tumble::KnightTumbleTask::AvoidOpportunity
-                }
-                "through_knight_space" => {
-                    pcgen_core::knight_tumble::KnightTumbleTask::ThroughKnightSpace
-                }
-                _ => return Err("Choose the original pre-roll Tumble task".into()),
-            };
-            e.resolve_knight_tumble_for_task(
-                d,
-                pcgen_engine::knight_defense::KnightTumbleRequest {
-                    event: value(f, "event")?,
-                    opponent: value(f, "opponent")?,
-                    turn_id: value(f, "turn_id")?,
-                    base_dc: number(f, "base_dc")?,
-                    die: roll,
-                    modifier: bonus,
-                    ranks: value(f, "ranks")?
-                        .parse()
-                        .map_err(|_| "Invalid actual Tumble ranks")?,
-                    source: value(f, "source")?,
-                    actual_context: f.contains_key("actual_context"),
-                },
-                speed,
-                task,
-            )
-        }
-        _ => Err("Unknown Knight defense operation".into()),
+        "knight_vigilant" => execute_knight_vigilant(e, d, f),
+        _ => Err(FormError::invalid_field("Unknown Knight defense operation")),
     }
+}
+
+fn execute_knight_vigilant(
+    e: &Engine,
+    d: &CharacterDraft,
+    f: &BTreeMap<String, String>,
+) -> FormResult<PlayResult> {
+    let roll: u32 = number(f, "roll")?;
+    let bonus: i32 = value(f, "bonus")?
+        .parse()
+        .map_err(|_| FormError::invalid_field("Invalid Tumble modifier"))?;
+    if !(1..=20).contains(&roll) || !(-1000..=1000).contains(&bonus) {
+        return Err(FormError::invalid_field(
+            "Supply a d20 and a bounded Tumble modifier",
+        ));
+    }
+    let speed = match value(f, "tumble_speed")? {
+        "half" => pcgen_core::knight_tumble::KnightTumbleSpeed::Half,
+        "full" => pcgen_core::knight_tumble::KnightTumbleSpeed::Full,
+        _ => {
+            return Err(FormError::invalid_field(
+                "Choose the actual pre-roll Tumble speed",
+            ))
+        }
+    };
+    let task = match value(f, "tumble_task")? {
+        "avoid_opportunity" => pcgen_core::knight_tumble::KnightTumbleTask::AvoidOpportunity,
+        "through_knight_space" => pcgen_core::knight_tumble::KnightTumbleTask::ThroughKnightSpace,
+        _ => {
+            return Err(FormError::invalid_field(
+                "Choose the original pre-roll Tumble task",
+            ))
+        }
+    };
+    Ok(e.resolve_knight_tumble_for_task(
+        d,
+        pcgen_engine::knight_defense::KnightTumbleRequest {
+            event: value(f, "event")?,
+            opponent: value(f, "opponent")?,
+            turn_id: value(f, "turn_id")?,
+            base_dc: number(f, "base_dc")?,
+            die: roll,
+            modifier: bonus,
+            ranks: value(f, "ranks")?
+                .parse()
+                .map_err(|_| FormError::invalid_field("Invalid actual Tumble ranks"))?,
+            source: value(f, "source")?,
+            actual_context: f.contains_key("actual_context"),
+        },
+        speed,
+        task,
+    )?)
 }
 
 pub(super) fn execute(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let op = value(f, "op")?;
     match op {
-        "knight_code_violation" => e.record_knight_code_violation(
+        "knight_code_violation" => Ok(e.record_knight_code_violation(
             d,
             value(f, "event_id")?,
             serde_json::from_value(serde_json::Value::String(value(f, "reason")?.into()))
-                .map_err(|_| "Invalid code violation")?,
-        ),
+                .map_err(|_| FormError::invalid_field("Invalid code violation"))?,
+        )?),
         "knight_loyalty_lucky"
         | "knight_rally_retry"
         | "knight_rally_presence"
@@ -701,21 +724,21 @@ pub(super) fn execute(
 
 fn parse_tumble_speed(
     f: &BTreeMap<String, String>,
-) -> Result<pcgen_core::knight_tumble::KnightTumbleSpeed, String> {
+) -> FormResult<pcgen_core::knight_tumble::KnightTumbleSpeed> {
     match value(f, "tumble_speed")? {
         "half" => Ok(pcgen_core::knight_tumble::KnightTumbleSpeed::Half),
         "full" => Ok(pcgen_core::knight_tumble::KnightTumbleSpeed::Full),
-        _ => Err("Choose the original Tumble speed".into()),
+        _ => Err(FormError::invalid_field("Choose the original Tumble speed")),
     }
 }
 fn parse_tumble_task(
     f: &BTreeMap<String, String>,
-) -> Result<pcgen_core::knight_tumble::KnightTumbleTask, String> {
+) -> FormResult<pcgen_core::knight_tumble::KnightTumbleTask> {
     match value(f, "tumble_task")? {
         "avoid_opportunity" => Ok(pcgen_core::knight_tumble::KnightTumbleTask::AvoidOpportunity),
         "through_knight_space" => {
             Ok(pcgen_core::knight_tumble::KnightTumbleTask::ThroughKnightSpace)
         }
-        _ => Err("Choose the original Tumble task".into()),
+        _ => Err(FormError::invalid_field("Choose the original Tumble task")),
     }
 }

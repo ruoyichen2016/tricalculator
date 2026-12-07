@@ -1,6 +1,6 @@
 //! CW p.116: concentration and duration-tail state, separate from bonus types.
 use crate::{
-    animal_companion::subordinates::bond_lifecycle::{self as bond, LegacyResultExt, OptionErrExt},
+    animal_companion::subordinates::bond_lifecycle::{self as bond, OptionErrExt},
     class_play::PlayResult,
     CharacterDraft, Engine, EngineError, EngineResult,
 };
@@ -511,9 +511,7 @@ impl Engine {
         let dc = base
             .checked_add(i64::from(concentration_level(d, casting)?))
             .ok_overflow("Distraction DC overflow")?;
-        let total = self
-            .skill_check_total(d, "Concentration", Some(die), true)
-            .into_engine()?;
+        let total = self.skill_check_total(d, "Concentration", Some(die), true)?;
         let passed = total >= dc;
         let mut state = d.class_play.clone();
         state
@@ -666,9 +664,7 @@ impl Engine {
             .checked_add(damage)
             .and_then(|value| value.checked_add(i64::from(level)))
             .ok_overflow("Injury DC overflow")?;
-        let total = self
-            .skill_check_total(d, "Concentration", Some(die), true)
-            .into_engine()?;
+        let total = self.skill_check_total(d, "Concentration", Some(die), true)?;
         let passed = total >= dc;
         let mut state = d.class_play.clone();
         let record = state
@@ -711,8 +707,8 @@ impl Engine {
         casting: &str,
         grapple_die: Option<u32>,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).into_engine()?;
-        crate::combat::require_attention(d).into_engine()?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let session = d
             .class_play
             .companions
@@ -751,9 +747,7 @@ impl Engine {
         )?;
         let grapple = if let Some(die) = grapple_die {
             bond::require_d20(die, "Grappled concentration requires a d20 from 1 to 20")?;
-            let total = self
-                .skill_check_total(d, "Concentration", Some(die), true)
-                .into_engine()?;
+            let total = self.skill_check_total(d, "Concentration", Some(die), true)?;
             let dc = 20 + i64::from(concentration_level(d, casting)?);
             Some(pcgen_core::hexblade::AugmentFamiliarGrappleMaintenance {
                 turn,
@@ -771,7 +765,7 @@ impl Engine {
         let expires =
             bond::checked_time_add(until, session.tail_seconds, "Duration tail overflow")?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state).into_engine()?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         let session = state
             .companions
             .augment_familiar_sessions

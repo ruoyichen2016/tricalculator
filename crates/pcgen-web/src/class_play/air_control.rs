@@ -1,7 +1,7 @@
 //! Air domain turning/rebuking and Incantatrix spell-control operation handlers.
 
 use super::ops::parse_enum;
-use crate::forms::{number, value, FormResult};
+use crate::forms::{number, value, FormError, FormResult};
 use pcgen_core::class_play::{
     AirRequest, AirTarget, ControlEvent, ControlMode, ControlledSpell, SpellController,
 };
@@ -34,7 +34,7 @@ pub(super) enum ControlEventKind {
     Dispel,
 }
 
-pub(super) fn parse_air_request(f: &BTreeMap<String, String>) -> Result<AirRequest, String> {
+pub(super) fn parse_air_request(f: &BTreeMap<String, String>) -> FormResult<AirRequest> {
     let mode = parse_enum(f, "mode", "Unknown Air action")?;
     let mut targets = vec![];
     for i in 0..8 {
@@ -56,7 +56,10 @@ pub(super) fn parse_air_request(f: &BTreeMap<String, String>) -> Result<AirReque
     let original_turning_check = if raw.is_empty() {
         None
     } else {
-        Some(raw.parse().map_err(|_| "Invalid original turning check")?)
+        Some(
+            raw.parse()
+                .map_err(|_| FormError::invalid_field("Invalid original turning check"))?,
+        )
     };
     Ok(AirRequest {
         mode,
@@ -70,7 +73,7 @@ pub(super) fn parse_air_request(f: &BTreeMap<String, String>) -> Result<AirReque
 
 pub(super) fn parse_controlled_spell(
     f: &BTreeMap<String, String>,
-) -> Result<(String, ControlledSpell), String> {
+) -> FormResult<(String, ControlledSpell)> {
     let remaining = value(f, "remaining")?;
     let mut variables = BTreeMap::new();
     for i in 0..4 {
@@ -80,7 +83,7 @@ pub(super) fn parse_controlled_spell(
                 .insert(key.into(), value(f, &format!("value_{i}"))?.into())
                 .is_some()
         {
-            return Err("Duplicate casting variable".into());
+            return Err(FormError::invalid_field("Duplicate casting variable"));
         }
     }
     let effect_id = value(f, "effect")?.to_string();
@@ -99,7 +102,7 @@ pub(super) fn parse_controlled_spell(
             Some(
                 remaining
                     .parse()
-                    .map_err(|_| "Invalid remaining duration")?,
+                    .map_err(|_| FormError::invalid_field("Invalid remaining duration"))?,
             )
         },
         concentration_tail_rounds: number(f, "tail")?,
@@ -113,7 +116,7 @@ pub(super) fn parse_controlled_spell(
     Ok((effect_id, spell))
 }
 
-pub(super) fn parse_control_event(f: &BTreeMap<String, String>) -> Result<ControlEvent, String> {
+pub(super) fn parse_control_event(f: &BTreeMap<String, String>) -> FormResult<ControlEvent> {
     let kind: ControlEventKind = parse_enum(f, "event", "Unknown control event")?;
     Ok(match kind {
         ControlEventKind::Seize | ControlEventKind::Snatch => ControlEvent::Acquire {

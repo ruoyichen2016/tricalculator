@@ -87,7 +87,7 @@ fn consume_fate_mantle_melee(
     d: &CharacterDraft,
     strike: &MeleeStrike,
     ranged: Option<&RangedWeaponTerms>,
-) -> Result<(CharacterDraft, i32), String> {
+) -> EngineResult<(CharacterDraft, i32)> {
     let mut fate_context = d.clone();
     let granted_fate = if let Some(declaration) = d
         .class_play
@@ -97,10 +97,9 @@ fn consume_fate_mantle_melee(
         .filter(|declaration| ranged.is_none() && declaration.target == strike.target)
     {
         if declaration.seconds != d.class_play.scene.encounter.seconds {
-            return Err(
-                "Renew or clear the stale Fate granted melee declaration after scene time changes"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Renew or clear the stale Fate granted melee declaration after scene time changes",
+            ));
         }
         if d.class_play
             .combat
@@ -112,10 +111,12 @@ fn consume_fate_mantle_melee(
                     && queued.phase == pcgen_core::tactics::LuckyAttackPhase::Attack
             })
         {
-            return Err("Fate granted melee plus a selected-die reroll needs explicit die-selection ordering; resolve these choices independently".into());
+            return Err(EngineError::needs_ruling("Fate granted melee plus a selected-die reroll needs explicit die-selection ordering; resolve these choices independently"));
         }
         if !(1..=20).contains(&strike.roll) {
-            return Err("Fate granted melee requires an actual attack d20".into());
+            return Err(EngineError::invalid_input(
+                "Fate granted melee requires an actual attack d20",
+            ));
         }
         let event = format!("fate-melee:{}:{}", d.class_play.revision, strike.target);
         let bonus = crate::fate_granted::consume(
@@ -182,7 +183,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         ctx: &WeaponDeliveryContext<'_>,
-    ) -> Result<(CharacterDraft, PreparedWeaponAttack), String> {
+    ) -> EngineResult<(CharacterDraft, PreparedWeaponAttack)> {
         if let Some(terms) = ctx.ranged {
             validate_ranged_terms(terms)?;
         }
@@ -218,11 +219,13 @@ impl Engine {
                 .is_some_and(|pending| pending.target == ctx.strike.target)
             && !unarmed
         {
-            return Err("The declared Stunning Fist attack must be unarmed".into());
+            return Err(EngineError::rule_failure(
+                "The declared Stunning Fist attack must be unarmed",
+            ));
         }
         let snap = self.evaluate(d);
         if !snap.is_available() {
-            return Err(snap.diagnostics.join("; "));
+            return Err(EngineError::missing_evidence(snap.diagnostics.join("; ")));
         }
         let monk_dice = if unarmed {
             self.monk_unarmed_damage_dice(d, snap.size_rank)?
@@ -235,35 +238,37 @@ impl Engine {
                 ctx.eq
                     .damage
                     .as_deref()
-                    .ok_or("Weapon damage unavailable")?,
+                    .ok_or_else(|| EngineError::rule_data("Weapon damage unavailable"))?,
             )?,
         };
         if !(dice_count..=dice_count * dice_sides).contains(&ctx.strike.weapon_dice_roll)
             || !(1..=20).contains(&ctx.strike.roll)
         {
-            return Err(format!(
+            return Err(EngineError::invalid_input(format!(
                 "Supply weapon dice total {dice_count}–{} and d20 1–20",
                 dice_count * dice_sides
-            ));
+            )));
         }
         let origin = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         if condition(&d.class_play, "self", "fascinated")
             || condition(&d.class_play, "self", "paralyzed")
             || condition(&d.class_play, "self", "panicked")
         {
-            return Err("This condition prevents channeling a melee attack".into());
+            return Err(EngineError::rule_failure(
+                "This condition prevents channeling a melee attack",
+            ));
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get(&ctx.strike.target)
-            .ok_or("Unknown weapon target")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown weapon target"))?;
         crate::necromancy::require_actor(&d.class_play, &ctx.strike.target)?;
         let distance_feet = crate::targeting::distance(origin, actor);
         let out_of_reach = match ctx.ranged {
@@ -274,7 +279,9 @@ impl Engine {
             || out_of_reach
             || !matches!(actor.path, TargetPath::Clear | TargetPath::Obscured)
         {
-            return Err("Weapon target blocked, dead or beyond reach".into());
+            return Err(EngineError::rule_failure(
+                "Weapon target blocked, dead or beyond reach",
+            ));
         }
         if condition(&d.class_play, &ctx.strike.target, "paralyzed") {
             crate::necromancy::score(&d.class_play, &ctx.strike.target, "DEX")?;
@@ -282,7 +289,7 @@ impl Engine {
         if crate::spirit_form::active(&d.class_play)
             && !crate::spirit_form::incorporeal(&d.class_play, &ctx.strike.target)
         {
-            return Err("Spirit Form has no Strength against corporeal targets and cannot make this physical weapon attack; use its dedicated spirit touch when supported".into());
+            return Err(EngineError::rule_failure("Spirit Form has no Strength against corporeal targets and cannot make this physical weapon attack; use its dedicated spirit touch when supported"));
         }
         let prepared = PreparedWeaponAttack {
             granted_fate,
@@ -307,7 +314,7 @@ impl Engine {
         d: &CharacterDraft,
         strike: &MeleeStrike,
         iterative: i32,
-    ) -> Result<(ClassPlay, bool, Vec<String>), String> {
+    ) -> EngineResult<(ClassPlay, bool, Vec<String>)> {
         self.weapon_hit_in_routine(d, strike, iterative, false)
     }
 
@@ -317,24 +324,26 @@ impl Engine {
         strike: &MeleeStrike,
         iterative: i32,
         flurry_attack: bool,
-    ) -> Result<(ClassPlay, bool, Vec<String>), String> {
+    ) -> EngineResult<(ClassPlay, bool, Vec<String>)> {
         let setup = d
             .class_play
             .combat
             .combat_state
             .weapon
             .as_ref()
-            .ok_or("Save a weapon setup before channeling")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Save a weapon setup before channeling")
+            })?;
         if crate::druid_actions::equipment_is_melded(d, &setup.equipment) {
-            return Err(
-                "The selected weapon is melded into the Wild Shape and cannot be used".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "The selected weapon is melded into the Wild Shape and cannot be used",
+            ));
         }
         let eq = self
             .pack()
             .equipment
             .get(&setup.equipment)
-            .ok_or("Weapon definition unavailable")?;
+            .ok_or_else(|| EngineError::rule_data("Weapon definition unavailable"))?;
         self.weapon_hit_with_delivery(
             d,
             &WeaponDeliveryContext {
@@ -354,7 +363,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         ctx: &WeaponDeliveryContext<'_>,
-    ) -> Result<(ClassPlay, bool, Vec<String>), String> {
+    ) -> EngineResult<(ClassPlay, bool, Vec<String>)> {
         // Phase 1: Validate request, consume Fate mantle melee declaration, evaluate snapshot & geometry.
         let (fate_context, prepared) = self.prepare_weapon_attack(d, ctx)?;
         let d = &fate_context;
@@ -423,7 +432,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         strike: &MeleeStrike,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         crate::native_charge::require_attack_action(d)?;
         let mut working = d.clone();
         crate::reactive_actions::spend_standard_action(&mut working.class_play)?;
@@ -438,19 +447,21 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         strike: &MeleeStrike,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self first")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self first"))?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
-            return Err("A conscious, unfascinated attacker is required".into());
+            return Err(EngineError::rule_failure(
+                "A conscious, unfascinated attacker is required",
+            ));
         }
         let (state, hit, mut facts) = self.weapon_hit(d, strike, 0)?;
         facts.push("One melee attack resolved; no spell delivered.".into());
-        crate::feature_resolution::finish(state, hit, facts).map_err(Into::into)
+        crate::feature_resolution::finish(state, hit, facts)
     }
 }
 
@@ -460,7 +471,7 @@ mod weapon_attack_tests {
 
     #[test]
     fn weapon_dice_parser_returns_structured_engine_errors() {
-        assert_eq!(parse_weapon_dice("2d6").unwrap(), (2, 6));
+        assert_eq!(parse_weapon_dice("2d6"), Ok((2, 6)));
         assert!(matches!(
             parse_weapon_dice("invalid"),
             Err(EngineError::RuleData(_))

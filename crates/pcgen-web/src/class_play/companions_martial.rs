@@ -1,7 +1,7 @@
 //! Martial class choices (Scout, Knight, Monk, Rogue, Ranger) and Animal Companion commit handlers.
 
 use super::ops::{opt_str, parse_enum};
-use crate::forms::{number, value, FormResult};
+use crate::forms::{number, value, FormError, FormResult};
 use pcgen_core::druid::AnimalCompanionSelection;
 use pcgen_engine::{CharacterDraft, Engine};
 use serde::Deserialize;
@@ -26,18 +26,18 @@ pub(super) enum CompanionsMartialOp {
     FavoredEnemySelect,
 }
 
-pub(super) fn parse_skill_purchases(raw: &str) -> Result<BTreeMap<String, u32>, String> {
+pub(super) fn parse_skill_purchases(raw: &str) -> FormResult<BTreeMap<String, u32>> {
     let mut purchases = BTreeMap::new();
     for line in raw.lines().map(str::trim).filter(|line| !line.is_empty()) {
         let (name, points) = line
             .split_once('=')
-            .ok_or("Use Skill=points for each purchase")?;
+            .ok_or_else(|| FormError::invalid_field("Use Skill=points for each purchase"))?;
         let points = points
             .trim()
             .parse()
-            .map_err(|_| "Invalid skill point amount")?;
+            .map_err(|_| FormError::invalid_field("Invalid skill point amount"))?;
         if purchases.insert(name.trim().to_string(), points).is_some() {
-            return Err("Duplicate skill purchase".into());
+            return Err(FormError::invalid_field("Duplicate skill purchase"));
         }
     }
     Ok(purchases)
@@ -45,7 +45,7 @@ pub(super) fn parse_skill_purchases(raw: &str) -> Result<BTreeMap<String, u32>, 
 
 pub(super) fn parse_companion_selection(
     f: &BTreeMap<String, String>,
-) -> Result<AnimalCompanionSelection, String> {
+) -> FormResult<AnimalCompanionSelection> {
     Ok(AnimalCompanionSelection {
         base_profile: None,
         bonus_tricks: vec![],

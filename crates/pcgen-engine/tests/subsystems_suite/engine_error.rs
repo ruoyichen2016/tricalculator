@@ -2003,3 +2003,802 @@ fn encounter_ledger_is_authoritative_for_item_casting_and_spell_defenses() {
         Some(&16)
     );
 }
+
+#[test]
+fn all_pcgen_engine_production_sources_have_zero_string_results() {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    collect_rs_files(&manifest.join("src"), &mut files);
+    let mut total_files = 0usize;
+    let mut string_result_violations = Vec::new();
+    let mut legacy_boilerplate_violations = Vec::new();
+    for path in files {
+        if path.file_name().and_then(|s| s.to_str()) == Some("tests.rs") {
+            continue;
+        }
+        total_files += 1;
+        let text = require_ok(std::fs::read_to_string(&path), "read engine source file");
+        let prod = text.split("#[cfg(test)]").next().unwrap_or(&text);
+        if contains_string_result_signature(prod) {
+            string_result_violations.push(path.display().to_string());
+        }
+        if prod.contains("trait LegacyExt")
+            || prod.contains("trait LegacyResultExt")
+            || prod.contains("fn map_legacy_check_error")
+        {
+            legacy_boilerplate_violations.push(path.display().to_string());
+        }
+    }
+    assert!(
+        total_files >= 140,
+        "expected >= 140 production source files in pcgen-engine/src, scanned {total_files}"
+    );
+    assert!(
+        string_result_violations.is_empty(),
+        "production Result<_, String> remaining in pcgen-engine/src: {string_result_violations:?}"
+    );
+    assert!(
+        legacy_boilerplate_violations.is_empty(),
+        "unused legacy bridge boilerplate remaining in pcgen-engine/src: {legacy_boilerplate_violations:?}"
+    );
+}
+
+#[test]
+fn divine_and_spirit_errors_classify_decision_status_accurately() {
+    use pcgen_core::druid::DruidFallReason;
+
+    let engine = official_engine();
+    let draft = CharacterDraft {
+        stats: default_stats(14, 12, 16),
+        ..Default::default()
+    };
+
+    // Divine: blank Druid fall note / non-Druid -> InvalidInput/RuleFailure (Failed);
+    // unknown Turn Undead self actor / bad d20 -> InvalidInput/RuleFailure (Failed).
+    let druid_err = require_err(
+        engine.record_druid_fall(&draft, DruidFallReason::AbandonedNature, "   "),
+        "blank Druid fall note must fail",
+    );
+    assert!(matches!(
+        druid_err,
+        EngineError::InvalidInput(_) | EngineError::RuleFailure(_)
+    ));
+    assert_eq!(druid_err.decision_status(), DecisionStatus::Failed);
+
+    let turn_bad_die = require_err(
+        engine.turn_undead(&draft, 0, [3, 4]),
+        "0 d20 on Turn Undead must fail",
+    );
+    assert!(matches!(
+        turn_bad_die,
+        EngineError::InvalidInput(_) | EngineError::RuleFailure(_)
+    ));
+    assert_eq!(turn_bad_die.decision_status(), DecisionStatus::Failed);
+
+    // Spirit: Spirit Form without registered self -> MissingEvidence; with self but without Spirit Shaman 9 -> RuleFailure.
+    let no_spirit_self = require_err(
+        engine.activate_spirit_form(&draft, "test", false),
+        "Spirit Form without registered self must fail as MissingEvidence",
+    );
+    assert!(matches!(no_spirit_self, EngineError::MissingEvidence(_)));
+    assert_eq!(
+        no_spirit_self.decision_status(),
+        DecisionStatus::MissingEvidence
+    );
+    let mut spirit_actor_draft = draft.clone();
+    spirit_actor_draft
+        .class_play
+        .scene
+        .actors
+        .insert("self".into(), living_scene_actor(0, 0));
+    let no_spirit_form = require_err(
+        engine.activate_spirit_form(&spirit_actor_draft, "test", false),
+        "non-Spirit Shaman Spirit Form must fail as RuleFailure",
+    );
+    assert!(matches!(no_spirit_form, EngineError::RuleFailure(_)));
+    assert_eq!(no_spirit_form.decision_status(), DecisionStatus::Failed);
+
+    let bad_possession = require_err(
+        engine.record_spirit_possession_at(&draft, "host", "spirit", 0, "   ", true),
+        "blank Spirit possession source must fail as InvalidInput",
+    );
+    assert!(matches!(bad_possession, EngineError::InvalidInput(_)));
+    assert_eq!(bad_possession.decision_status(), DecisionStatus::Failed);
+}
+
+#[test]
+fn combat_martial_and_tactics_errors_classify_decision_status_accurately() {
+    use pcgen_core::{
+        combat::{AttackWardKind, WeaponMaterial, WeaponSetup},
+        tactics::NinjaGhostMode,
+    };
+    use pcgen_engine::attack_wards::ExternalAttackWardRequest;
+
+    let engine = official_engine();
+    let draft = CharacterDraft {
+        stats: default_stats(14, 12, 16),
+        ..Default::default()
+    };
+
+    // Combat: out-of-range blind melee percentile -> InvalidInput; unregistered target -> MissingEvidence;
+    // standing unregistered actor -> MissingEvidence; unknown weapon setup -> InvalidInput.
+    let bad_pct = require_err(
+        engine.queue_blind_melee(&draft, "foe", 0, None),
+        "0 percentile on blind melee must fail as InvalidInput",
+    );
+    assert!(matches!(bad_pct, EngineError::InvalidInput(_)));
+    assert_eq!(bad_pct.decision_status(), DecisionStatus::Failed);
+
+    let missing_target = require_err(
+        engine.queue_blind_melee(&draft, "unregistered_foe", 50, None),
+        "unregistered blind melee target must fail as MissingEvidence",
+    );
+    assert!(matches!(missing_target, EngineError::MissingEvidence(_)));
+    assert_eq!(
+        missing_target.decision_status(),
+        DecisionStatus::MissingEvidence
+    );
+
+    let missing_stand = require_err(
+        engine.stand_actor_from_prone(&draft, "ghost_actor", true, true),
+        "unregistered actor standing from prone must fail as MissingEvidence",
+    );
+    assert!(matches!(missing_stand, EngineError::MissingEvidence(_)));
+    assert_eq!(
+        missing_stand.decision_status(),
+        DecisionStatus::MissingEvidence
+    );
+
+    let unknown_weapon = require_err(
+        engine.save_weapon_setup(
+            &draft,
+            WeaponSetup {
+                equipment: "nonexistent_blade".into(),
+                enhancement: 0,
+                masterwork: false,
+                two_handed: false,
+                material: WeaponMaterial::Ordinary,
+                alignments: Vec::new(),
+            },
+        ),
+        "unknown RAW weapon must fail as InvalidInput",
+    );
+    assert!(matches!(unknown_weapon, EngineError::InvalidInput(_)));
+    assert_eq!(unknown_weapon.decision_status(), DecisionStatus::Failed);
+
+    let missing_stench = require_err(
+        engine.resolve_stench_exposure_optional(&draft, "missing_exposure", Some(12)),
+        "unknown stench exposure must fail as MissingEvidence",
+    );
+    assert!(matches!(missing_stench, EngineError::MissingEvidence(_)));
+    assert_eq!(
+        missing_stench.decision_status(),
+        DecisionStatus::MissingEvidence
+    );
+
+    // Martial / Stealth: invalid Stunning Fist d20 -> InvalidInput/RuleFailure; Ninja Ghost without levels -> RuleFailure.
+    let bad_stun = require_err(
+        engine.declare_stunning_fist(&draft, "foe", 0),
+        "invalid Stunning Fist roll must fail",
+    );
+    assert!(matches!(
+        bad_stun,
+        EngineError::InvalidInput(_) | EngineError::RuleFailure(_)
+    ));
+    assert_eq!(bad_stun.decision_status(), DecisionStatus::Failed);
+
+    let no_ninja = require_err(
+        engine.activate_ninja_ghost(&draft, NinjaGhostMode::InvisibleStep, true, true),
+        "non-Ninja Ghost Step must fail as RuleFailure",
+    );
+    assert!(matches!(no_ninja, EngineError::RuleFailure(_)));
+    assert_eq!(no_ninja.decision_status(), DecisionStatus::Failed);
+
+    // Tactics: unregistered external ward recipient -> MissingEvidence; registered recipient with blank ID/source -> InvalidInput; Knight Shield Block without levels -> RuleFailure.
+    let missing_ward_target = require_err(
+        engine.record_external_attack_ward(
+            &draft,
+            ExternalAttackWardRequest {
+                id: "ward_1",
+                target: "unregistered_ally",
+                kind: AttackWardKind::EntropicShield,
+                remaining_seconds: 60,
+                source: "Cleric",
+                actual_effect: true,
+            },
+        ),
+        "unregistered attack ward recipient must fail as MissingEvidence",
+    );
+    assert!(matches!(
+        missing_ward_target,
+        EngineError::MissingEvidence(_)
+    ));
+    assert_eq!(
+        missing_ward_target.decision_status(),
+        DecisionStatus::MissingEvidence
+    );
+
+    let mut ward_draft = draft.clone();
+    ward_draft
+        .class_play
+        .scene
+        .actors
+        .insert("ally".into(), living_scene_actor(1, 0));
+    let bad_ward = require_err(
+        engine.record_external_attack_ward(
+            &ward_draft,
+            ExternalAttackWardRequest {
+                id: "   ",
+                target: "ally",
+                kind: AttackWardKind::EntropicShield,
+                remaining_seconds: 60,
+                source: "   ",
+                actual_effect: true,
+            },
+        ),
+        "blank attack ward id/source must fail as InvalidInput",
+    );
+    assert!(matches!(bad_ward, EngineError::InvalidInput(_)));
+    assert_eq!(bad_ward.decision_status(), DecisionStatus::Failed);
+
+    let no_knight = require_err(
+        engine.designate_shield_block(&draft, "foe", true),
+        "non-Knight Shield Block must fail as RuleFailure",
+    );
+    assert!(matches!(no_knight, EngineError::RuleFailure(_)));
+    assert_eq!(no_knight.decision_status(), DecisionStatus::Failed);
+}
+
+#[test]
+fn encounter_ledger_is_authoritative_for_divine_trackers() {
+    use pcgen_core::{
+        advancement::AdvancementLane,
+        druid::{
+            ShapeAnatomy, ShapeKind, ShapeMovement, ShapeMovementMode, ShapePhysicalScores,
+            ShapeSize, WildShapeForm,
+        },
+        encounter_ledger::{EncounterLedger, PoolKey},
+        mechanisms::{ActorId, PoolId},
+    };
+    use pcgen_engine::{
+        necromancy::ledger::{
+            active_smite_evil_target, is_wild_shape_active_in_ledger, PALADIN_SMITE_EVIL_POOL_ID,
+            WILD_SHAPE_POOL_ID,
+        },
+        primitives::pool::ledger_pool_counter,
+    };
+
+    let engine = official_engine();
+    let self_actor = ActorId::new("self");
+
+    // 1. Divine: Druid Wild Shape Table 2 pool & Table 3 clock authority.
+    let mut druid = CharacterDraft {
+        race_id: "Human".into(),
+        alignment: "NG".into(),
+        stats: default_stats(12, 12, 16),
+        ..Default::default()
+    };
+    for lvl in 1..=5 {
+        druid.advancement.push(AdvancementFrame::new(
+            lvl,
+            vec![AdvancementLane::primary("Druid", lvl, 8, 0)],
+        ));
+    }
+    let mut self_druid = living_scene_actor(0, 0);
+    self_druid.allied = true;
+    self_druid.willing = true;
+    druid
+        .class_play
+        .scene
+        .actors
+        .insert("self".into(), self_druid);
+    druid.class_play.scene.health.insert(
+        "self".into(),
+        pcgen_core::class_play::HitPoints {
+            maximum: 40,
+            current: 30,
+            temporary: 0,
+            stable: true,
+        },
+    );
+    let wolf = WildShapeForm {
+        natural_attacks: Vec::new(),
+        movement: Some(ShapeMovement {
+            speeds: BTreeMap::from([(ShapeMovementMode::Walk, 50)]),
+            flight_maneuverability: None,
+        }),
+        anatomy: Some(ShapeAnatomy {
+            aquatic: false,
+            intelligible_speech: false,
+            humanlike_hands: false,
+            can_use_trigger_items: false,
+            natural_armor: 2,
+            reach_feet: 5,
+        }),
+        physical: Some(ShapePhysicalScores {
+            strength: 13,
+            dexterity: 15,
+            constitution: 15,
+        }),
+        name: "Wolf".into(),
+        source: "SRD".into(),
+        kind: ShapeKind::Animal,
+        size: ShapeSize::Medium,
+        hit_dice: 2,
+        familiar: true,
+        templated: false,
+    };
+    let shaped = require_ok(
+        engine.start_wild_shape_with_ledger(&druid, &EncounterLedger::new(), wolf.clone()),
+        "start Wild Shape with ledger",
+    );
+    assert!(is_wild_shape_active_in_ledger(&shaped.ledger, &self_actor));
+    assert_eq!(
+        ledger_pool_counter(
+            &shaped.ledger,
+            &self_actor,
+            &PoolId::new(WILD_SHAPE_POOL_ID),
+            1,
+        )
+        .remaining(),
+        0
+    );
+    // Clearing ClassPlay daily mirror cannot bypass exhausted EncounterLedger Wild Shape pool.
+    let mut druid_after = druid.clone();
+    druid_after.class_play = shaped.play.state;
+    let reverted = require_ok(
+        engine.end_wild_shape_with_ledger(&druid_after, &shaped.ledger),
+        "end Wild Shape with ledger",
+    );
+    assert!(!is_wild_shape_active_in_ledger(
+        &reverted.ledger,
+        &self_actor
+    ));
+    let mut tampered_druid = druid.clone();
+    tampered_druid.class_play = reverted.play.state;
+    tampered_druid.class_play.scene.resources.daily.clear();
+    let second_shape = require_err(
+        engine.start_wild_shape_with_ledger(&tampered_druid, &reverted.ledger, wolf),
+        "EncounterLedger must reject second Wild Shape after 1/day pool exhausted",
+    );
+    assert!(matches!(second_shape, EngineError::RuleFailure(_)));
+
+    // 2. Divine: Paladin Smite Evil Table 2 pool & Table 4 relational mark authority.
+    let mut paladin = CharacterDraft {
+        race_id: "Human".into(),
+        alignment: "LG".into(),
+        stats: default_stats(16, 10, 12),
+        ..Default::default()
+    };
+    for lvl in 1..=5 {
+        paladin.advancement.push(AdvancementFrame::new(
+            lvl,
+            vec![AdvancementLane::primary("Paladin", lvl, 10, 0)],
+        ));
+    }
+    let mut self_pal = living_scene_actor(0, 0);
+    self_pal.allied = true;
+    self_pal.willing = true;
+    paladin
+        .class_play
+        .scene
+        .actors
+        .insert("self".into(), self_pal);
+    paladin
+        .class_play
+        .scene
+        .actors
+        .insert("fiend".into(), living_scene_actor(1, 0));
+    paladin
+        .class_play
+        .scene
+        .actor_evil
+        .insert("fiend".into(), true);
+    let smite = require_ok(
+        engine.declare_smite_evil_with_ledger(&paladin, &EncounterLedger::new(), "fiend"),
+        "declare Smite Evil with ledger",
+    );
+    assert_eq!(
+        active_smite_evil_target(&smite.ledger, &self_actor),
+        Some(ActorId::new("fiend"))
+    );
+    assert!(smite.ledger.pools.contains_key(&PoolKey::new(
+        self_actor.clone(),
+        PoolId::new(PALADIN_SMITE_EVIL_POOL_ID),
+    )));
+    let dup_smite = require_err(
+        engine.declare_smite_evil_with_ledger(&paladin, &smite.ledger, "fiend"),
+        "active Table 4 Smite mark must block re-declaring even if ClassPlay mirror cleared",
+    );
+    assert!(matches!(dup_smite, EngineError::RuleFailure(_)));
+}
+
+#[test]
+fn encounter_ledger_is_authoritative_for_spirit_trackers() {
+    use pcgen_core::{
+        advancement::AdvancementLane,
+        encounter_ledger::{EncounterLedger, RelationalMarkKey},
+        mechanisms::{ActorId, PoolId},
+    };
+    use pcgen_engine::{
+        primitives::pool::ledger_pool_counter,
+        spirit_shaman::ledger::{
+            is_spirit_blessing_active, is_spirit_blessing_suppressed, is_spirit_form_active,
+            SPIRIT_BLESSING_WARD_MARK_KIND, SPIRIT_FORM_POOL_ID,
+        },
+    };
+
+    let engine = official_engine();
+    let self_actor = ActorId::new("self");
+
+    // Spirit: Spirit Form Table 2 pool + Table 3 clock + Blessing Table 4 ward & Table 8 suppression.
+    let mut shaman = CharacterDraft {
+        race_id: "Human".into(),
+        alignment: "NG".into(),
+        stats: default_stats(16, 10, 16),
+        ..Default::default()
+    };
+    for lvl in 1..=9 {
+        shaman.advancement.push(AdvancementFrame::new(
+            lvl,
+            vec![AdvancementLane::primary("Spirit Shaman", lvl, 8, 0)],
+        ));
+    }
+    let mut self_shaman = living_scene_actor(0, 0);
+    self_shaman.allied = true;
+    self_shaman.willing = true;
+    shaman
+        .class_play
+        .scene
+        .actors
+        .insert("self".into(), self_shaman);
+    shaman.class_play.scene.encounter.combat.insert(
+        "self".into(),
+        pcgen_core::class_play::CombatFacts {
+            fear_immune: false,
+            touch_ac: 11,
+            hit_dice: 9,
+            intelligence: 10,
+            sense_motive: 0,
+            base_attack_bonus: 6,
+        },
+    );
+    let form = require_ok(
+        engine.activate_spirit_form_with_ledger(
+            &shaman,
+            &EncounterLedger::new(),
+            "Spirit Form",
+            false,
+        ),
+        "activate Spirit Form with ledger",
+    );
+    assert!(is_spirit_form_active(&form.ledger, &self_actor));
+    assert_eq!(
+        ledger_pool_counter(
+            &form.ledger,
+            &self_actor,
+            &PoolId::new(SPIRIT_FORM_POOL_ID),
+            1,
+        )
+        .remaining(),
+        0
+    );
+    let dup_form = require_err(
+        engine.activate_spirit_form_with_ledger(&shaman, &form.ledger, "Spirit Form", false),
+        "EncounterLedger must reject duplicate Spirit Form even if ClassPlay mirror cleared",
+    );
+    assert!(matches!(dup_form, EngineError::RuleFailure(_)));
+
+    let mut blessing_draft = shaman.clone();
+    blessing_draft.class_play = require_ok(
+        engine.begin_spirit_blessing(
+            &blessing_draft,
+            "Blessing of the Spirits",
+            None,
+            true,
+            false,
+        ),
+        "begin spirit blessing",
+    )
+    .state;
+    blessing_draft.class_play.scene.encounter.seconds += 600;
+    let blessed = require_ok(
+        engine.complete_spirit_blessing_with_ledger(
+            &blessing_draft,
+            &EncounterLedger::new(),
+            true,
+            "Blessing of the Spirits",
+        ),
+        "complete Spirit Blessing with ledger",
+    );
+    assert!(is_spirit_blessing_active(&blessed.ledger, &self_actor));
+    assert!(blessed
+        .ledger
+        .relational_marks
+        .contains_key(&RelationalMarkKey::new(
+            self_actor.clone(),
+            SPIRIT_BLESSING_WARD_MARK_KIND,
+            self_actor.clone(),
+        )));
+    blessing_draft.class_play = blessed.play.state;
+    let suppressed = require_ok(
+        engine.manage_spirit_blessing_with_ledger(
+            &blessing_draft,
+            &blessed.ledger,
+            "suppress",
+            "Antimagic Field",
+            true,
+        ),
+        "suppress Spirit Blessing with ledger",
+    );
+    assert!(is_spirit_blessing_suppressed(
+        &suppressed.ledger,
+        &self_actor
+    ));
+}
+
+#[test]
+fn encounter_ledger_is_authoritative_for_combat_and_martial_trackers() {
+    use pcgen_core::{
+        advancement::AdvancementLane,
+        encounter_ledger::EncounterLedger,
+        mechanisms::{ActorId, ConditionId},
+        tactics::NinjaGhostMode,
+    };
+    use pcgen_engine::{
+        attack_wards::combat_ledger::{
+            is_confusion_active_in_ledger, CombatConditionRequest, ConditionSuppressionPreset,
+            COMBAT_CONDITION_CLOCK_PREFIX,
+        },
+        monk_actions::ledger::{
+            martial_pool_counter, NINJA_GHOST_CLOCK_ID, NINJA_KI_POOL_ID, STUNNING_FIST_POOL_ID,
+        },
+        primitives::timed::is_sustained_clock_active,
+    };
+
+    let engine = official_engine();
+    let self_actor = ActorId::new("self");
+
+    // 1. Combat: Table 8 condition + Table 3 clock + non-destructive Unbreakable Heart suppression.
+    let mut combat_draft = CharacterDraft {
+        stats: default_stats(12, 12, 12),
+        ..Default::default()
+    };
+    let mut self_c = living_scene_actor(0, 0);
+    self_c.allied = true;
+    self_c.willing = true;
+    combat_draft
+        .class_play
+        .scene
+        .actors
+        .insert("self".into(), self_c.clone());
+    let applied = require_ok(
+        engine.apply_combat_condition_with_ledger(
+            &combat_draft,
+            &EncounterLedger::new(),
+            CombatConditionRequest {
+                target: "self",
+                instance_key: "conf_spell",
+                condition_name: "confused",
+                source: "Confusion",
+                duration_rounds: Some(5),
+            },
+        ),
+        "apply confused condition with ledger",
+    );
+    assert!(is_confusion_active_in_ledger(&applied.ledger, &self_actor));
+    assert!(is_sustained_clock_active(
+        &applied.ledger,
+        &self_actor,
+        &format!("{COMBAT_CONDITION_CLOCK_PREFIX}conf_spell"),
+    ));
+    let mut masked = require_ok(
+        engine.apply_condition_suppression_with_ledger(
+            &combat_draft,
+            &applied.ledger,
+            "self",
+            ConditionSuppressionPreset::UnbreakableHeart,
+            Some(2),
+        ),
+        "apply Unbreakable Heart suppression mask",
+    );
+    assert!(!is_confusion_active_in_ledger(&masked, &self_actor));
+    require_ok(masked.advance_rounds(2), "advance suppression expiry");
+    assert!(is_confusion_active_in_ledger(&masked, &self_actor));
+
+    // 2. Martial / Stealth: Monk Stunning Fist pool & Ninja Ghost Step pool/clock authority.
+    let mut monk = CharacterDraft {
+        race_id: "Human".into(),
+        alignment: "LG".into(),
+        stats: default_stats(10, 10, 14),
+        ..Default::default()
+    };
+    monk.advancement.push(AdvancementFrame::new(
+        1,
+        vec![AdvancementLane::primary("Monk", 1, 8, 0)],
+    ));
+    monk.abilities.push(("FEAT".into(), "Stunning Fist".into()));
+    monk.class_play
+        .scene
+        .actors
+        .insert("self".into(), self_c.clone());
+    monk.class_play
+        .scene
+        .actors
+        .insert("bandit".into(), living_scene_actor(1, 0));
+    let stun = require_ok(
+        engine.declare_stunning_fist_with_ledger(&monk, &EncounterLedger::new(), "bandit", 10),
+        "declare Stunning Fist with ledger",
+    );
+    assert_eq!(
+        martial_pool_counter(&stun.ledger, STUNNING_FIST_POOL_ID, 1).remaining(),
+        0
+    );
+    // Even with ClassPlay daily counter untouched/cleared, EncounterLedger blocks 2nd 1/day Stunning Fist.
+    let second_stun = require_err(
+        engine.declare_stunning_fist_with_ledger(&monk, &stun.ledger, "bandit", 10),
+        "EncounterLedger must reject second 1/day Stunning Fist",
+    );
+    assert!(matches!(second_stun, EngineError::RuleFailure(_)));
+
+    let mut ninja = CharacterDraft {
+        race_id: "Human".into(),
+        alignment: "N".into(),
+        stats: default_stats(10, 12, 16),
+        ..Default::default()
+    };
+    for lvl in 1..=2 {
+        ninja.advancement.push(AdvancementFrame::new(
+            lvl,
+            vec![AdvancementLane::primary("Ninja", lvl, 6, 0)],
+        ));
+    }
+    ninja
+        .class_play
+        .scene
+        .actors
+        .insert("self".into(), self_c.clone());
+    let ghost = require_ok(
+        engine.activate_ninja_ghost_with_ledger(
+            &ninja,
+            &EncounterLedger::new(),
+            NinjaGhostMode::InvisibleStep,
+            true,
+            true,
+        ),
+        "activate Ninja Ghost Step with ledger",
+    );
+    assert_eq!(
+        martial_pool_counter(&ghost.ledger, NINJA_KI_POOL_ID, 0).spent,
+        1
+    );
+    assert!(is_sustained_clock_active(
+        &ghost.ledger,
+        &self_actor,
+        NINJA_GHOST_CLOCK_ID,
+    ));
+    assert!(ghost
+        .ledger
+        .has_effective_condition(&self_actor, &ConditionId::new("invisible")));
+}
+
+#[test]
+fn encounter_ledger_is_authoritative_for_tactics_trackers() {
+    use pcgen_core::{
+        actions::ReactiveActions,
+        advancement::AdvancementLane,
+        combat::AttackWardKind,
+        encounter_ledger::{EncounterLedger, RelationalMarkKey},
+        mechanisms::ActorId,
+        tactics::ShieldAllyMitigation,
+    };
+    use pcgen_engine::{
+        attack_wards::ExternalAttackWardRequest,
+        knight_defense::ledger::{
+            is_external_attack_ward_active, is_shield_ally_active, SHIELD_ALLY_MARK_KIND,
+            SHIELD_BLOCK_MARK_KIND,
+        },
+    };
+
+    let engine = official_engine();
+    let self_actor = ActorId::new("self");
+    let mut self_c = living_scene_actor(0, 0);
+    self_c.allied = true;
+    self_c.willing = true;
+    self_c.space = 1;
+
+    // Tactics: Knight Shield Block / Shield Ally marks & clocks + External Attack Ward authority.
+    let mut knight = CharacterDraft {
+        race_id: "Human".into(),
+        alignment: "LG".into(),
+        stats: default_stats(14, 10, 12),
+        ..Default::default()
+    };
+    for lvl in 1..=6 {
+        knight.advancement.push(AdvancementFrame::new(
+            lvl,
+            vec![AdvancementLane::primary("Knight", lvl, 12, 0)],
+        ));
+    }
+    knight.class_play.scene.actors.insert("self".into(), self_c);
+    let mut ally = living_scene_actor(1, 0);
+    ally.allied = true;
+    ally.willing = true;
+    ally.space = 1;
+    knight.class_play.scene.actors.insert("ally".into(), ally);
+    let mut ogre = living_scene_actor(2, 0);
+    ogre.space = 1;
+    knight.class_play.scene.actors.insert("ogre".into(), ogre);
+    knight.class_play.combat.tactics.reactive_actions = Some(ReactiveActions {
+        turn: 1,
+        own_turn_open: true,
+        swift_used: false,
+        blocked_through_turn: None,
+        turn_ids: std::collections::BTreeSet::new(),
+    });
+    let sb = require_ok(
+        engine.designate_shield_block_with_ledger(&knight, &EncounterLedger::new(), "ogre", true),
+        "designate Shield Block with ledger",
+    );
+    assert!(sb
+        .ledger
+        .relational_marks
+        .contains_key(&RelationalMarkKey::new(
+            self_actor.clone(),
+            SHIELD_BLOCK_MARK_KIND,
+            ActorId::new("ogre"),
+        )));
+    knight.class_play = sb.play.state;
+    let sa = require_ok(
+        engine.activate_shield_ally_with_ledger(
+            &knight,
+            &sb.ledger,
+            "ally",
+            ShieldAllyMitigation::AfterAllyDr,
+            true,
+        ),
+        "activate Shield Ally with ledger",
+    );
+    assert!(is_shield_ally_active(&sa.ledger, &self_actor));
+    assert!(sa
+        .ledger
+        .relational_marks
+        .contains_key(&RelationalMarkKey::new(
+            self_actor.clone(),
+            SHIELD_ALLY_MARK_KIND,
+            ActorId::new("ally"),
+        )));
+    // Clearing ClassPlay Shield Ally mirror cannot bypass active Table 3 clock.
+    let dup_sa = require_err(
+        engine.activate_shield_ally_with_ledger(
+            &knight,
+            &sa.ledger,
+            "ally",
+            ShieldAllyMitigation::AfterAllyDr,
+            true,
+        ),
+        "active Shield Ally clock must reject reactivation",
+    );
+    assert!(matches!(dup_sa, EngineError::RuleFailure(_)));
+
+    let ward = require_ok(
+        engine.record_external_attack_ward_with_ledger(
+            &knight,
+            &sa.ledger,
+            ExternalAttackWardRequest {
+                id: "ward_entropic",
+                target: "ally",
+                kind: AttackWardKind::EntropicShield,
+                remaining_seconds: 60,
+                source: "Cleric ally",
+                actual_effect: true,
+            },
+        ),
+        "record external attack ward with ledger",
+    );
+    assert!(is_external_attack_ward_active(
+        &ward.ledger,
+        &ActorId::new("ally"),
+        "ward_entropic",
+    ));
+}

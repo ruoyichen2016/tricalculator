@@ -827,7 +827,7 @@ fn render(state: &AppState, q: &LibraryQuery) -> String {
                 "Read class progression and sources.",
                 &[],
             );
-            super::ui::notice(&mut out, &e, true);
+            super::ui::notice_form_error(&mut out, &e);
             super::ui::finish(&mut out, "Rules unavailable");
             return out;
         }

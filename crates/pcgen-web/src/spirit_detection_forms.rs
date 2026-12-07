@@ -8,7 +8,7 @@ use super::{
         StartContextLayout, StudyRoundSpec, SPIRIT_BARRIER_LABELS,
     },
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::spirit_shaman::{SpiritDetection, SpiritEvidenceKind, SpiritObservation};
 use pcgen_engine::{
@@ -102,7 +102,7 @@ fn add_observation_fields(form: FormSpec, d: &CharacterDraft) -> FormSpec {
 fn observations(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<Vec<SpiritObservation>, String> {
+) -> FormResult<Vec<SpiritObservation>> {
     let mut result = Vec::new();
     for (index, (target, actor)) in d.class_play.scene.actors.iter().enumerate() {
         if target == "self"
@@ -122,7 +122,11 @@ fn observations(
             "folk" => Some(SpiritEvidenceKind::SpiritFolk),
             "telthor" => Some(SpiritEvidenceKind::Telthor),
             "spell" => Some(SpiritEvidenceKind::SpellCreatedSpirit),
-            _ => return Err("Unknown additional spirit category".into()),
+            _ => {
+                return Err(FormError::invalid_field(
+                    "Unknown additional spirit category",
+                ))
+            }
         };
         let additional = kind
             .map(|kind| value(f, &key("extra_source")).map(|source| (kind, source.into())))
@@ -491,11 +495,15 @@ pub(super) fn execute(
                 original_power: number(f, "power")?,
                 ended_at: value(f, "ended_at")?
                     .parse()
-                    .map_err(|_| "Invalid spirit destruction time")?,
-                x: value(f, "x")?.parse().map_err(|_| "Invalid residual x")?,
-                y: value(f, "y")?.parse().map_err(|_| "Invalid residual y")?,
+                    .map_err(|_| FormError::invalid_field("Invalid spirit destruction time"))?,
+                x: value(f, "x")?
+                    .parse()
+                    .map_err(|_| FormError::invalid_field("Invalid residual x"))?,
+                y: value(f, "y")?
+                    .parse()
+                    .map_err(|_| FormError::invalid_field("Invalid residual y"))?,
                 plane: serde_json::from_value(serde_json::Value::String(value(f, "plane")?.into()))
-                    .map_err(|_| "Invalid residual plane")?,
+                    .map_err(|_| FormError::invalid_field("Invalid residual plane"))?,
                 die: number(f, "die")?,
                 destroyed_spirit_confirmed: f.contains_key("destroyed"),
                 source: value(f, "source")?,
@@ -544,6 +552,6 @@ pub(super) fn execute(
             number(f, "die")?,
         )?),
         "spirit_detect_end" => Ok(engine.end_detect_spirits(d)?),
-        _ => Err("Unknown Detect Spirits operation".into()),
+        _ => Err(FormError::invalid_field("Unknown Detect Spirits operation")),
     }
 }

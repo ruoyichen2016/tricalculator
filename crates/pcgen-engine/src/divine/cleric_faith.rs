@@ -80,14 +80,16 @@ impl Engine {
         restored: bool,
         source: &str,
         actual: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
-        if !actual
-            || d.level_in_class("Cleric") == 0
-            || source.trim().is_empty()
-            || source.len() > 1000
-            || active(d) == restored
-        {
-            Err("Record one actual gross Cleric-code violation or completed atonement, changing the current faith state")?;
+    ) -> EngineResult<crate::class_play::PlayResult> {
+        if !actual || source.trim().is_empty() || source.len() > 1000 {
+            return Err(EngineError::invalid_input(
+                "Record one actual gross Cleric-code violation or completed atonement, changing the current faith state",
+            ));
+        }
+        if d.level_in_class("Cleric") == 0 || active(d) == restored {
+            return Err(EngineError::rule_failure(
+                "Record one actual gross Cleric-code violation or completed atonement, changing the current faith state",
+            ));
         }
         if restored
             && d.class_play
@@ -99,7 +101,9 @@ impl Engine {
                         != d.deity.as_deref().map(str::to_ascii_lowercase)
                 })
         {
-            Err("Cross-deity restoration needs a separate faith-change lifecycle; this operation restores the recorded faith")?;
+            return Err(EngineError::rule_failure(
+                "Cross-deity restoration needs a separate faith-change lifecycle; this operation restores the recorded faith",
+            ));
         }
         let mut state = d.class_play.clone();
         state
@@ -112,7 +116,19 @@ impl Engine {
                 alignment: d.alignment.clone(),
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Cleric faith state {} from actual external {}. Preparations, expenditure, choices and existing spell effects retained; no spell resources refunded. Source: {source}",if restored {"restored"} else {"lost"},if restored {"completed atonement"} else {"gross code violation"})]).map_err(Into::into)
+        crate::feature_resolution::finish(
+            state,
+            true,
+            vec![format!(
+                "Cleric faith state {} from actual external {}. Preparations, expenditure, choices and existing spell effects retained; no spell resources refunded. Source: {source}",
+                if restored { "restored" } else { "lost" },
+                if restored {
+                    "completed atonement"
+                } else {
+                    "gross code violation"
+                }
+            )],
+        )
     }
 }
 
@@ -121,14 +137,18 @@ impl Engine {
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if before.class_play.divine.cleric_faith_events
             != after.class_play.divine.cleric_faith_events
         {
-            Err("Use the sourced Cleric faith-loss/atonement operation; ordinary editing cannot change its event history")?;
+            return Err(EngineError::rule_failure(
+                "Use the sourced Cleric faith-loss/atonement operation; ordinary editing cannot change its event history",
+            ));
         }
         if !active(before) && after.level_in_class("Cleric") > before.level_in_class("Cleric") {
-            Err("An ex-Cleric cannot gain further Cleric levels of the fallen faith before actual atonement; another-faith entry requires its own lifecycle")?;
+            return Err(EngineError::rule_failure(
+                "An ex-Cleric cannot gain further Cleric levels of the fallen faith before actual atonement; another-faith entry requires its own lifecycle",
+            ));
         }
         Ok(())
     }

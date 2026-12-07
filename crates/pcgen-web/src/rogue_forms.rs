@@ -347,14 +347,16 @@ pub(super) fn defensive(
     d: &CharacterDraft,
     f: &std::collections::BTreeMap<String, String>,
 ) -> super::forms::FormResult<pcgen_engine::class_play::PlayResult> {
-    use super::forms::{number, value};
+    use super::forms::{number, value, FormError};
     let source =
         serde_json::from_value(serde_json::Value::String(value(f, "damage_source")?.into()))
-            .map_err(|_| "Invalid damage source")?;
+            .map_err(|_| FormError::invalid_field("Invalid damage source"))?;
     Ok(e.defensive_roll(
         d,
         &pcgen_core::rogue::DefensiveRollRequest {
-            damage: value(f, "damage")?.parse().map_err(|_| "Invalid damage")?,
+            damage: value(f, "damage")?
+                .parse()
+                .map_err(|_| FormError::invalid_field("Invalid damage"))?,
             source,
             aware: f.contains_key("aware"),
             denied_dexterity: f.contains_key("denied_dexterity"),
@@ -362,7 +364,10 @@ pub(super) fn defensive(
             massive_damage_roll: f
                 .get("massive")
                 .filter(|s| !s.is_empty())
-                .map(|s| s.parse().map_err(|_| "Invalid massive damage roll"))
+                .map(|s| {
+                    s.parse()
+                        .map_err(|_| FormError::invalid_field("Invalid massive damage roll"))
+                })
                 .transpose()?,
         },
     )?)
@@ -372,7 +377,7 @@ pub(super) fn mastery(
     e: &pcgen_engine::Engine,
     d: &CharacterDraft,
     f: &std::collections::BTreeMap<String, String>,
-) -> Result<CharacterDraft, String> {
+) -> super::forms::FormResult<CharacterDraft> {
     let skills = super::forms::value(f, "skills")?
         .lines()
         .map(str::trim)
@@ -394,7 +399,7 @@ pub(super) fn mastery(
         .class_play
         .revision
         .checked_add(1)
-        .ok_or("Revision overflow")?;
+        .ok_or_else(|| super::forms::FormError::rule_data("Revision overflow"))?;
     Ok(updated)
 }
 
@@ -402,11 +407,14 @@ pub(super) fn skill_total(
     e: &pcgen_engine::Engine,
     d: &CharacterDraft,
     f: &std::collections::BTreeMap<String, String>,
-) -> Result<pcgen_engine::class_play::PlayResult, String> {
+) -> super::forms::FormResult<pcgen_engine::class_play::PlayResult> {
     let die = f
         .get("die")
         .filter(|s| !s.is_empty())
-        .map(|s| s.parse().map_err(|_| "Invalid d20"))
+        .map(|s| {
+            s.parse()
+                .map_err(|_| super::forms::FormError::invalid_field("Invalid d20"))
+        })
         .transpose()?;
     let total = e.skill_check_total(
         d,
@@ -415,7 +423,10 @@ pub(super) fn skill_total(
         f.contains_key("distracted"),
     )?;
     let mut state = d.class_play.clone();
-    state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
+    state.revision = state
+        .revision
+        .checked_add(1)
+        .ok_or_else(|| super::forms::FormError::rule_data("Revision overflow"))?;
     Ok(pcgen_engine::class_play::PlayResult {
         state,
         success: true,

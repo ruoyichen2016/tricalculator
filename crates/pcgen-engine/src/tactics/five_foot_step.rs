@@ -1,7 +1,7 @@
 //! SRD Actions in Combat: one actual unhampered five-foot land step.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::movement::{FiveFootStep, FiveFootStepRequest};
-pub(crate) fn require_no_step(state: &pcgen_core::class_play::ClassPlay) -> Result<(), String> {
+pub(crate) fn require_no_step(state: &pcgen_core::class_play::ClassPlay) -> EngineResult<()> {
     if state
         .combat
         .tactics
@@ -15,10 +15,9 @@ pub(crate) fn require_no_step(state: &pcgen_core::class_play::ClassPlay) -> Resu
                 .any(|step| step.turn == ledger.turn)
         })
     {
-        return Err(
-            "An actual five-foot step already used this turn prohibits other ordinary movement"
-                .into(),
-        );
+        return Err(EngineError::rule_failure(
+            "An actual five-foot step already used this turn prohibits other ordinary movement",
+        ));
     }
     Ok(())
 }
@@ -38,7 +37,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         request: &FiveFootStepRequest,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         crate::combat::require_confusion_nonattack_action(d)?;
@@ -49,14 +48,14 @@ impl Engine {
             .reactive_actions
             .as_ref()
             .filter(|ledger| ledger.own_turn_open)
-            .ok_or("A five-foot step requires the actual open own turn")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("A five-foot step requires the actual open own turn")
+            })?;
         require_no_step(&d.class_play)?;
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register the actual moving character")?;
+        let actor =
+            d.class_play.scene.actors.get("self").ok_or_else(|| {
+                EngineError::missing_evidence("Register the actual moving character")
+            })?;
         if actor.dead
             || actor.unconscious
             || d.class_play.combat.tactics.riding_mount.is_some()
@@ -98,11 +97,11 @@ impl Engine {
                 .values()
                 .any(|movement| movement.own_turn == ledger.turn)
         {
-            return Err("Require one adjacent unhampered clear land step by a capable unmounted character, no other movement this turn and unique actual source evidence".into());
+            return Err(EngineError::rule_failure("Require one adjacent unhampered clear land step by a capable unmounted character, no other movement this turn and unique actual source evidence"));
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() || snapshot.movement.get("walk").copied().unwrap_or(0) <= 5 {
-            return Err("An actual land speed above five feet is required; slow full-round movement is not a five-foot step".into());
+            return Err(EngineError::rule_failure("An actual land speed above five feet is required; slow full-round movement is not a five-foot step"));
         }
         let mut state = d.class_play.clone();
         let mut destination = actor.clone();
@@ -116,6 +115,6 @@ impl Engine {
             seconds: state.scene.encounter.seconds,
             from: [actor.x, actor.y],
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Five-foot step {}: ({},{}) to ({},{}), actual own turn {}. No move/standard action or ordinary movement opportunity attack; no ten-foot Scout movement grant. Source: {}",request.event,actor.x,actor.y,request.x,request.y,ledger.turn,request.source)]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("Five-foot step {}: ({},{}) to ({},{}), actual own turn {}. No move/standard action or ordinary movement opportunity attack; no ten-foot Scout movement grant. Source: {}",request.event,actor.x,actor.y,request.x,request.y,ledger.turn,request.source)])
     }
 }

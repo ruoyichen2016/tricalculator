@@ -33,23 +33,6 @@ use pcgen_core::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Ergonomic bridge from unmigrated `Result<T, String>` helpers into [`EngineResult`].
-pub(crate) trait LegacyResultExt<T> {
-    fn into_engine(self) -> EngineResult<T>;
-}
-
-impl<T> LegacyResultExt<T> for Result<T, String> {
-    fn into_engine(self) -> EngineResult<T> {
-        self.map_err(EngineError::from_legacy)
-    }
-}
-
-impl<T> LegacyResultExt<T> for EngineResult<T> {
-    fn into_engine(self) -> EngineResult<T> {
-        self
-    }
-}
-
 /// Concise typed-error conversions for `Option<T>` inside the `bard` domain.
 pub(crate) trait OptionErrExt<T> {
     fn ok_rule(self, msg: &'static str) -> EngineResult<T>;
@@ -971,7 +954,7 @@ pub(crate) fn finish_checked(
     success: bool,
     facts: Vec<String>,
 ) -> EngineResult<PlayResult> {
-    crate::feature_resolution::finish(state, success, facts).into_engine()
+    crate::feature_resolution::finish(state, success, facts)
 }
 
 pub(crate) fn checked_time_add(base: u64, delta: u64, context: &'static str) -> EngineResult<u64> {
@@ -983,7 +966,7 @@ pub(crate) fn require_same_plane_checked(
     actor_a: &str,
     actor_b: &str,
 ) -> EngineResult<()> {
-    crate::monk_actions::require_same_plane(state, actor_a, actor_b).into_engine()
+    crate::monk_actions::require_same_plane(state, actor_a, actor_b)
 }
 
 pub(crate) fn require_actor<'a>(
@@ -1000,11 +983,11 @@ pub(crate) fn require_action_gates_checked(
     requires_attention_upfront: bool,
 ) -> EngineResult<()> {
     if requires_patient_attention {
-        crate::combat::require_patient_attention(d).into_engine()?;
+        crate::combat::require_patient_attention(d)?;
     }
-    crate::monk_actions::require_action_available(d).into_engine()?;
+    crate::monk_actions::require_action_available(d)?;
     if requires_attention_upfront {
-        crate::combat::require_attention(d).into_engine()?;
+        crate::combat::require_attention(d)?;
     }
     Ok(())
 }
@@ -1108,10 +1091,10 @@ pub(crate) fn spend_music_start_checked(
     state: &mut ClassPlay,
 ) -> EngineResult<()> {
     require_injuries_resolved_checked(&d.class_play)?;
-    crate::monk_actions::require_action_available(d).into_engine()?;
-    crate::combat::require_attention(d).into_engine()?;
-    crate::native_charge::require_ordinary_action(d).into_engine()?;
-    crate::reactive_actions::spend_music_standard_action(state).into_engine()
+    crate::monk_actions::require_action_available(d)?;
+    crate::combat::require_attention(d)?;
+    crate::native_charge::require_ordinary_action(d)?;
+    crate::reactive_actions::spend_music_standard_action(state)
 }
 
 pub(crate) fn consume_daily_music_use(state: &mut ClassPlay, spent: u32) {
@@ -1427,8 +1410,7 @@ pub(crate) fn bard_class_caster_level_checked(
     let baseline = base_level
         .saturating_sub(crate::necromancy::negative_levels(&d.class_play, "self").max(0) as u32);
     let signed = i32::try_from(baseline).map_err(|_| EngineError::overflow(overflow_err))?;
-    let hampered =
-        crate::spellthief::hampered_caster_level(&d.class_play, "self", signed).into_engine()?;
+    let hampered = crate::spellthief::hampered_caster_level(&d.class_play, "self", signed)?;
     let effective = u32::try_from(hampered).map_err(|_| EngineError::rule_failure(negative_err))?;
     Ok((baseline, effective))
 }

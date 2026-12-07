@@ -1,7 +1,7 @@
 //! CPsi p.71: next damaging melee attack, using native incoming weapon damage.
 use crate::divine_mind::aura_engine::{
-    reject_rule, reject_ruling, reject_unimpl, ActionCost, LegacyExt, MantleAuraEngine, MantleGate,
-    OptionExt, QueuedTriggerLedger,
+    reject_rule, reject_ruling, reject_unimpl, ActionCost, MantleAuraEngine, MantleGate, OptionExt,
+    QueuedTriggerLedger,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineResult};
 use pcgen_core::{
@@ -80,8 +80,7 @@ pub(crate) fn reflect(
                 fort,
             },
             facts,
-        )
-        .engine()?;
+        )?;
     }
     for event in state
         .combat

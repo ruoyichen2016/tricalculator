@@ -43,8 +43,14 @@ fn checked_add_energy_damage(base: i64, extra: i64) -> EngineResult<i64> {
 fn compute_str_damage(
     ctx: &WeaponDeliveryContext<'_>,
     prepared: &PreparedWeaponAttack,
-) -> Result<i32, String> {
-    let strength = (*prepared.snap.stats.get("STR").ok_or("STR unavailable")? - 10).div_euclid(2);
+) -> EngineResult<i32> {
+    let strength = (*prepared
+        .snap
+        .stats
+        .get("STR")
+        .ok_or_else(|| EngineError::missing_evidence("STR unavailable"))?
+        - 10)
+        .div_euclid(2);
     let str_damage = if let Some((primary, sole_weapon)) = ctx.natural {
         if strength <= 0 {
             strength
@@ -75,21 +81,23 @@ fn resolve_lurk_planar_damage(
     state: &ClassPlay,
     target: &str,
     facts: &mut Vec<String>,
-) -> Result<i64, String> {
+) -> EngineResult<i64> {
     let Some(augment) = lurk_planar else {
         return Ok(0);
     };
-    let roll = augment.roll.as_ref().ok_or(
-        "Record Planar Attack target alignment and actual dice before resolving a qualifying hit",
-    )?;
+    let roll = augment.roll.as_ref().ok_or_else(|| {
+        EngineError::missing_evidence(
+            "Record Planar Attack target alignment and actual dice before resolving a qualifying hit",
+        )
+    })?;
     if roll.target != target
         || roll.seconds != state.scene.encounter.seconds
         || roll.source.trim().is_empty()
         || !matches!(roll.alignment.as_str(), "good" | "evil" | "neutral")
     {
-        return Err(
-            "Planar Attack target/alignment evidence is stale or belongs to another target".into(),
-        );
+        return Err(EngineError::rule_failure(
+            "Planar Attack target/alignment evidence is stale or belongs to another target",
+        ));
     }
     if state
         .scene
@@ -97,7 +105,9 @@ fn resolve_lurk_planar_damage(
         .get(target)
         .is_some_and(|evil| *evil != (roll.alignment == "evil"))
     {
-        return Err("Reconcile changed Planar Attack target alignment".into());
+        return Err(EngineError::rule_failure(
+            "Reconcile changed Planar Attack target alignment",
+        ));
     }
     let count = if augment.alignment == roll.alignment {
         2 + augment.power_points
@@ -105,7 +115,9 @@ fn resolve_lurk_planar_damage(
         0
     };
     if roll.dice.len() != count as usize || roll.dice.iter().any(|die| !(1..=6).contains(die)) {
-        return Err("Planar Attack requires its actual source-allocated d6 results".into());
+        return Err(EngineError::invalid_input(
+            "Planar Attack requires its actual source-allocated d6 results",
+        ));
     }
     let amount = roll.dice.iter().map(|die| i64::from(*die)).sum::<i64>();
     facts.push(format!(
@@ -124,13 +136,13 @@ impl Engine {
         modifiers: &AttackModifiers,
         hit: &HitResolution,
         commit: &mut AttackCommitOutcome,
-    ) -> Result<CriticalOutcome, String> {
+    ) -> EngineResult<CriticalOutcome> {
         let target = &ctx.strike.target;
         let threat = 21
             - ctx
                 .eq
                 .crit_range
-                .ok_or("Weapon critical range unavailable")?;
+                .ok_or_else(|| EngineError::rule_data("Weapon critical range unavailable"))?;
         let mult = parse_crit_multiplier(ctx.eq)?;
         let critical = if commit.attack_roll as i32 >= threat
             && !immune(&commit.state, target, BodyImmunity::CriticalHits)
@@ -140,7 +152,9 @@ impl Engine {
                 .strike
                 .confirmation_roll
                 .filter(|n| (1..=20).contains(n))
-                .ok_or("Weapon threat requires confirmation d20")?;
+                .ok_or_else(|| {
+                    EngineError::missing_evidence("Weapon threat requires confirmation d20")
+                })?;
             let fate_confirmation = if ctx.ranged.is_none() {
                 self.consume_divine_mind_fate(
                     d,
@@ -186,7 +200,11 @@ impl Engine {
             ctx.strike
                 .critical_dice_roll
                 .filter(|r| (n * mult..=n * sides * mult).contains(r))
-                .ok_or("Confirmed critical requires the full multiplied weapon dice total")?
+                .ok_or_else(|| {
+                    EngineError::invalid_input(
+                        "Confirmed critical requires the full multiplied weapon dice total",
+                    )
+                })?
         } else {
             ctx.strike.weapon_dice_roll
         };
@@ -204,13 +222,17 @@ impl Engine {
         ctx: &WeaponDeliveryContext<'_>,
         prepared: &PreparedWeaponAttack,
         commit: &mut AttackCommitOutcome,
-    ) -> Result<WeaponTraitsOutcome, String> {
+    ) -> EngineResult<WeaponTraitsOutcome> {
         let mut traits = BTreeSet::new();
         if let Some(augment) = commit.lurk.aligned.take() {
             let alignment = match augment.alignment.as_str() {
                 "good" => WeaponTrait::Good,
                 "evil" => WeaponTrait::Evil,
-                _ => return Err("Invalid imported Lurk Aligned Attack choice".into()),
+                _ => {
+                    return Err(EngineError::invalid_input(
+                        "Invalid imported Lurk Aligned Attack choice",
+                    ))
+                }
             };
             traits.insert(alignment);
             commit.facts.push(format!(
@@ -228,7 +250,9 @@ impl Engine {
             }
         }
         if traits.is_empty() {
-            return Err("RAW physical weapon damage types unavailable".into());
+            return Err(EngineError::rule_data(
+                "RAW physical weapon damage types unavailable",
+            ));
         }
         let aura_traits = crate::divine_mind::weapon_aura_traits(d, "self");
         if !aura_traits.is_empty() {
@@ -308,7 +332,7 @@ impl Engine {
         prepared: &PreparedWeaponAttack,
         mut amount: i64,
         facts: &mut Vec<String>,
-    ) -> Result<i64, String> {
+    ) -> EngineResult<i64> {
         let mut energy_packets = BTreeMap::new();
         if ctx.natural.is_none() && !prepared.unarmed {
             if let Some((energy, extra)) = crate::divine_mind::weapon_energy(d, "self")? {
@@ -324,7 +348,7 @@ impl Engine {
         }
         for (energy, extra) in energy_packets {
             if prepared.nonlethal_weapon {
-                return Err("Lethal mantle energy on a nonlethal weapon strike still requires mixed-damage event integration".into());
+                return Err(EngineError::not_implemented("Lethal mantle energy on a nonlethal weapon strike still requires mixed-damage event integration"));
             }
             let protections = self.encounter_protections(d, &ctx.strike.target)?;
             let extra = crate::encounter_health::energy_after_resistance(
@@ -347,7 +371,7 @@ impl Engine {
         ctx: &WeaponDeliveryContext<'_>,
         hit: &WeaponHitResolution<'_>,
         commit: &mut AttackCommitOutcome,
-    ) -> Result<i64, String> {
+    ) -> EngineResult<i64> {
         let prepared = hit.prepared;
         let modifiers = hit.modifiers;
         let crit = hit.crit;
@@ -476,7 +500,8 @@ impl Engine {
                 crate::encounter_health::apply_nonlethal_damage(
                     &mut commit.state,
                     target,
-                    u32::try_from(amount).map_err(|_| "Nonlethal weapon damage overflow")?,
+                    u32::try_from(amount)
+                        .map_err(|_| EngineError::overflow("Nonlethal weapon damage overflow"))?,
                     &ctx.setup.equipment,
                     &mut commit.facts,
                 )?;

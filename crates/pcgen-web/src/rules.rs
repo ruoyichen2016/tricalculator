@@ -1,6 +1,7 @@
 //! Immutable runtime packs backed by in-memory `RwLock` + persistent binary `.gladpack` snapshots,
 //! invalidated by compiler build fingerprint and transitive source file stamps.
 
+use crate::forms::{FormError, FormResult};
 use pcgen_engine::Engine;
 use pcgen_import::{
     default_cache_dir, dependencies_current, load_or_compile_rule_source, DepStamp,
@@ -76,14 +77,14 @@ impl RuleStore {
         None
     }
 
-    pub fn load(&self, path: &Path) -> Result<Arc<Engine>, String> {
+    pub fn load(&self, path: &Path) -> FormResult<Arc<Engine>> {
         let label = path
             .file_name()
             .and_then(|n| n.to_str())
             .unwrap_or("rule source");
         let canonical = path
             .canonicalize()
-            .map_err(|error| format!("{label}: {error}"))?;
+            .map_err(|error| FormError::not_found(format!("{label}: {error}")))?;
         let now = monotonic_ms();
 
         if let Some(engine) = self.try_cached(&canonical, now) {
@@ -100,7 +101,8 @@ impl RuleStore {
             return Ok(engine);
         }
 
-        let loaded = load_or_compile_rule_source(&canonical, self.cache_dir.as_deref())?;
+        let loaded = load_or_compile_rule_source(&canonical, self.cache_dir.as_deref())
+            .map_err(FormError::rule_data)?;
         let engine = Arc::new(Engine::new(loaded.pack));
         engine.warm_index();
 

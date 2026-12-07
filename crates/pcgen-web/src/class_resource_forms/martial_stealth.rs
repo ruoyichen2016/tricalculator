@@ -1,7 +1,7 @@
 //! Martial, stealth, skirmish, rogue traps, ninja ki/ghost/poison, swashbuckler,
 //! monk suppression, and general tactical/combat utility forms.
 
-use super::super::forms::{number, value, FormResult};
+use super::super::forms::{number, value, FormError, FormResult};
 use super::serde_form::{
     checkbox, deserialize_form, from_str, opt_nonempty, opt_scalar, parse_enum, scalar,
 };
@@ -266,7 +266,10 @@ fn execute_scout(
         Op::ScoutSkirmishQueue => {
             let dice = value(f, "dice")?
                 .split_whitespace()
-                .map(|die| die.parse().map_err(|_| "Invalid Skirmish d6"))
+                .map(|die| {
+                    die.parse()
+                        .map_err(|_| FormError::invalid_field("Invalid Skirmish d6"))
+                })
                 .collect::<Result<Vec<u32>, _>>()?;
             Ok(engine.queue_scout_skirmish(
                 d,
@@ -278,7 +281,7 @@ fn execute_scout(
                 },
             )?)
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -349,7 +352,11 @@ fn execute_ninja_ghost_and_stealth(
                 .map(String::as_str)
                 .unwrap_or("")
                 .split_whitespace()
-                .map(|value| value.parse().map_err(|_| "Invalid shunting d6"))
+                .map(|value| {
+                    value
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid shunting d6"))
+                })
                 .collect::<Result<Vec<u32>, _>>()?;
             let massive = opt_scalar(f, "massive", "Invalid massive damage save")?;
             Ok(engine.end_ninja_ghost(
@@ -367,7 +374,7 @@ fn execute_ninja_ghost_and_stealth(
         }
         Op::NinjaTurnBegin => Ok(engine.begin_ninja_turn(d, value(f, "turn_id")?)?),
         Op::NinjaTurnEnd => Ok(engine.end_ninja_turn(d)?),
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -403,7 +410,10 @@ fn execute_ninja_combat_and_ki(
         Op::NinjaSuddenStrikeQueue => {
             let dice = value(f, "dice")?
                 .split_whitespace()
-                .map(|die| die.parse().map_err(|_| "Invalid Sudden Strike d6"))
+                .map(|die| {
+                    die.parse()
+                        .map_err(|_| FormError::invalid_field("Invalid Sudden Strike d6"))
+                })
                 .collect::<Result<Vec<u32>, _>>()?;
             Ok(engine.queue_ninja_sudden_strike(
                 d,
@@ -421,7 +431,10 @@ fn execute_ninja_combat_and_ki(
         Op::NinjaSpeedClimb => {
             let dice = value(f, "fall_dice")?
                 .split_whitespace()
-                .map(|die| die.parse().map_err(|_| "Invalid falling d6"))
+                .map(|die| {
+                    die.parse()
+                        .map_err(|_| FormError::invalid_field("Invalid falling d6"))
+                })
                 .collect::<Result<Vec<u32>, _>>()?;
             let massive = opt_scalar(f, "fall_massive", "Invalid massive-damage d20")?;
             Ok(engine.ninja_speed_climb(
@@ -466,7 +479,7 @@ fn execute_ninja_combat_and_ki(
                 },
             )?)
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -505,7 +518,10 @@ fn execute_rogue_combat(
         Op::RogueSneakQueue => {
             let dice = value(f, "dice")?
                 .split_whitespace()
-                .map(|die| die.parse().map_err(|_| "Invalid Rogue Sneak Attack d6"))
+                .map(|die| {
+                    die.parse()
+                        .map_err(|_| FormError::invalid_field("Invalid Rogue Sneak Attack d6"))
+                })
                 .collect::<Result<Vec<u32>, _>>()?;
             Ok(engine.queue_rogue_sneak_attack_for_delivery(
                 d,
@@ -526,7 +542,7 @@ fn execute_rogue_combat(
             Ok(engine.retry_slippery_mind(d, value(f, "retry")?, number(f, "roll")?)?)
         }
         Op::SlipperyMindForgo => Ok(engine.forgo_slippery_mind(d, value(f, "retry")?)?),
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -551,8 +567,9 @@ fn execute_traps(
         }
         Op::TrapWeaponAttack => {
             let traits: Vec<pcgen_core::combat::WeaponTrait> =
-                serde_json::from_str(value(f, "trap_weapon_traits")?)
-                    .map_err(|error| format!("Invalid trap weapon traits: {error}"))?;
+                serde_json::from_str(value(f, "trap_weapon_traits")?).map_err(|error| {
+                    FormError::invalid_field(format!("Invalid trap weapon traits: {error}"))
+                })?;
             Ok(engine.resolve_mechanical_trap_weapon_attack(
                 d,
                 &pcgen_core::rogue::TrapWeaponAttackRequest {
@@ -578,11 +595,17 @@ fn execute_traps(
             let dc = f.get("dc").filter(|value| !value.trim().is_empty());
             let reflex = match (roll, dc) {
                 (Some(roll), Some(dc)) => Some((
-                    roll.parse().map_err(|_| "Invalid Reflex d20")?,
-                    dc.parse().map_err(|_| "Invalid trap DC")?,
+                    roll.parse()
+                        .map_err(|_| FormError::invalid_field("Invalid Reflex d20"))?,
+                    dc.parse()
+                        .map_err(|_| FormError::invalid_field("Invalid trap DC"))?,
                 )),
                 (None, None) => None,
-                _ => return Err("Supply both the Reflex die and DC, or leave both blank".into()),
+                _ => {
+                    return Err(FormError::invalid_field(
+                        "Supply both the Reflex die and DC, or leave both blank",
+                    ))
+                }
             };
             Ok(engine.trap_sense_defense(
                 d,
@@ -604,7 +627,10 @@ fn execute_traps(
                         .map(String::as_str)
                         .unwrap_or("")
                         .split_whitespace()
-                        .map(|die| die.parse().map_err(|_| "Invalid duration d4"))
+                        .map(|die| {
+                            die.parse()
+                                .map_err(|_| FormError::invalid_field("Invalid duration d4"))
+                        })
                         .collect::<Result<Vec<u32>, _>>()?,
                     leave_no_trace: f.contains_key("no_trace"),
                     uninterrupted: f.contains_key("uninterrupted"),
@@ -627,7 +653,7 @@ fn execute_traps(
                 )?)
             }
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -716,7 +742,7 @@ fn execute_swashbuckler(
                 req.denied_dexterity,
             )?)
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -760,7 +786,11 @@ fn execute_monk_and_poison(
                 .map(String::as_str)
                 .unwrap_or("")
                 .split_whitespace()
-                .map(|value| value.parse().map_err(|_| "Invalid poison damage die"))
+                .map(|value| {
+                    value
+                        .parse()
+                        .map_err(|_| FormError::invalid_field("Invalid poison damage die"))
+                })
                 .collect::<Result<Vec<u32>, _>>()?;
             Ok(engine.resolve_poison_ability_stage(
                 d,
@@ -771,7 +801,7 @@ fn execute_monk_and_poison(
                 scalar(f, "other_bonus")?,
             )?)
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }
 
@@ -855,7 +885,9 @@ fn execute_general_combat_and_utility(
                 .map(|mode| match mode.trim().to_ascii_lowercase().as_str() {
                     "dex" => Ok(true),
                     "str" => Ok(false),
-                    _ => Err("Use comma-separated DEX or STR for each actual attack"),
+                    _ => Err(FormError::invalid_field(
+                        "Use comma-separated DEX or STR for each actual attack",
+                    )),
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             Ok(engine.queue_weapon_finesse_sequence(
@@ -880,7 +912,7 @@ fn execute_general_combat_and_utility(
             match value(f, "damage_mode")? {
                 "nonlethal" => true,
                 "lethal" => false,
-                _ => return Err("Invalid melee damage mode".into()),
+                _ => return Err(FormError::invalid_field("Invalid melee damage mode")),
             },
         )?),
         Op::NonlethalWounds => {
@@ -907,6 +939,6 @@ fn execute_general_combat_and_utility(
         Op::BardicKnackSelect => {
             Ok(engine.select_bardic_knack(d, value(f, "source")?, f.contains_key("historical"))?)
         }
-        _ => Err("Unknown operation".into()),
+        _ => Err(FormError::invalid_field("Unknown operation")),
     }
 }

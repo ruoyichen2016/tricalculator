@@ -19,6 +19,7 @@ use super::ops::{
 use super::psionics_writing::PsionicsWritingOp;
 use super::render::{control_events_for_spell, render_air_section, render_control_section};
 use crate::character_page::render_non_vancian_summary;
+use crate::forms::{FormError, NoticeBadge};
 use crate::non_vancian_forms::{self, NonVancianOp};
 use pcgen_core::class_play::{
     AirMode, BoundVestige, ControlEvent, ControlMode, ControlledSpell, PactQuality, SpellController,
@@ -397,8 +398,14 @@ fn deserializes_all_72_class_play_op_variants_with_trimming_and_uniqueness() {
 
 #[test]
 fn rejects_missing_op_and_routes_delegated_or_unknown_ops_consistently() {
-    assert_eq!(parse_op(&BTreeMap::new()), Err("Missing op".to_string()));
-    assert_eq!(route_op(&BTreeMap::new()), Err("Missing op".to_string()));
+    assert_eq!(
+        parse_op(&BTreeMap::new()),
+        Err(FormError::invalid_field("Missing op"))
+    );
+    assert_eq!(
+        route_op(&BTreeMap::new()),
+        Err(FormError::invalid_field("Missing op"))
+    );
 
     for delegated_or_unknown in [
         "",
@@ -414,7 +421,7 @@ fn rejects_missing_op_and_routes_delegated_or_unknown_ops_consistently() {
     ] {
         assert_eq!(
             parse_op(&form_with_op(delegated_or_unknown)),
-            Err("Unknown operation".to_string()),
+            Err(FormError::invalid_field("Unknown operation")),
             "expected Unknown operation for `{delegated_or_unknown}`"
         );
         assert_eq!(
@@ -429,19 +436,19 @@ fn rejects_missing_op_and_routes_delegated_or_unknown_ops_consistently() {
 fn validates_revision_with_exact_error_messages() {
     assert_eq!(
         validate_revision(&BTreeMap::new(), 0),
-        Err("Missing revision".to_string())
+        Err(FormError::invalid_field("Missing revision"))
     );
     for invalid in ["", "abc", "-1", "1.5"] {
         assert_eq!(
             validate_revision(&form(&[("revision", invalid)]), 0),
-            Err("Invalid revision".to_string())
+            Err(FormError::invalid_field("Invalid revision"))
         );
     }
     assert_eq!(
         validate_revision(&form(&[("revision", "4")]), 5),
-        Err(
-            "Stale or already submitted form. Reload before performing another action.".to_string()
-        )
+        Err(FormError::conflict(
+            "Stale or already submitted form. Reload before performing another action."
+        ))
     );
     assert_eq!(validate_revision(&form(&[("revision", " 5 ")]), 5), Ok(()));
 }
@@ -469,11 +476,11 @@ fn parses_shared_form_helpers_and_typed_enums() {
     );
     assert_eq!(
         parse_enum::<AirMode>(&f, "bad_mode", "Unknown Air action"),
-        Err("Unknown Air action".to_string())
+        Err(FormError::invalid_field("Unknown Air action"))
     );
     assert_eq!(
         parse_enum::<AirMode>(&f, "missing", "Unknown Air action"),
-        Err("Missing missing".to_string())
+        Err(FormError::invalid_field("Missing missing"))
     );
 
     assert_eq!(
@@ -486,7 +493,7 @@ fn parses_shared_form_helpers_and_typed_enums() {
     );
     assert_eq!(
         parse_enum::<FamiliarLossKind>(&f, "loss_bad", "Choose death or dismissal"),
-        Err("Choose death or dismissal".to_string())
+        Err(FormError::invalid_field("Choose death or dismissal"))
     );
 
     assert_eq!(
@@ -497,11 +504,11 @@ fn parses_shared_form_helpers_and_typed_enums() {
     assert_eq!(parse_required_scalar::<u32>(&f, "num", "Bad num"), Ok(42));
     assert_eq!(
         parse_required_scalar::<u32>(&f, "bad_num", "Bad num"),
-        Err("Bad num".to_string())
+        Err(FormError::invalid_field("Bad num"))
     );
     assert_eq!(
         parse_required_scalar::<u32>(&f, "missing", "Bad num"),
-        Err("Missing missing".to_string())
+        Err(FormError::invalid_field("Missing missing"))
     );
 
     assert_eq!(opt_scalar::<i32>(&f, "neg", "Bad mod"), Ok(Some(-3)));
@@ -509,7 +516,7 @@ fn parses_shared_form_helpers_and_typed_enums() {
     assert_eq!(opt_scalar::<i32>(&f, "missing", "Bad mod"), Ok(None));
     assert_eq!(
         opt_scalar::<i32>(&f, "bad_num", "Bad mod"),
-        Err("Bad mod".to_string())
+        Err(FormError::invalid_field("Bad mod"))
     );
 
     assert_eq!(opt_str(&f, "padded"), Some("Abjuration"));
@@ -525,7 +532,7 @@ fn parses_shared_form_helpers_and_typed_enums() {
     );
     assert_eq!(
         semicolon_list(&f, "missing"),
-        Err("Missing missing".to_string())
+        Err(FormError::invalid_field("Missing missing"))
     );
 }
 
@@ -1649,7 +1656,7 @@ fn apply_commit_op_preserves_typed_engine_error_and_decision_status_banner() {
         air_err.engine_error(),
         Some(EngineError::RuleFailure(_))
     ));
-    assert_eq!(air_err.decision_status(), Some(DecisionStatus::Failed));
+    assert_eq!(air_err.decision_status(), DecisionStatus::Failed);
 
     let ctrl_err = apply_commit_op(
         &engine,
@@ -1665,7 +1672,7 @@ fn apply_commit_op_preserves_typed_engine_error_and_decision_status_banner() {
         ctrl_err.engine_error(),
         Some(EngineError::InvalidInput(_))
     ));
-    assert_eq!(ctrl_err.decision_status(), Some(DecisionStatus::Failed));
+    assert_eq!(ctrl_err.decision_status(), DecisionStatus::Failed);
 
     // Delegated consolidated detection cone route preserves EngineError::RuleFailure.
     let detect_err = apply_commit_op(
@@ -1682,7 +1689,7 @@ fn apply_commit_op_preserves_typed_engine_error_and_decision_status_banner() {
         detect_err.engine_error(),
         Some(EngineError::RuleFailure(_))
     ));
-    assert_eq!(detect_err.decision_status(), Some(DecisionStatus::Failed));
+    assert_eq!(detect_err.decision_status(), DecisionStatus::Failed);
 
     // Delegated consolidated psionic aura/mantle route preserves typed EngineError.
     let psionic_err = apply_commit_op(
@@ -1697,12 +1704,14 @@ fn apply_commit_op_preserves_typed_engine_error_and_decision_status_banner() {
     )
     .unwrap_err();
     assert!(psionic_err.engine_error().is_some());
-    assert_eq!(psionic_err.decision_status(), Some(DecisionStatus::Failed));
+    assert_eq!(psionic_err.decision_status(), DecisionStatus::Failed);
 
-    // Form-level input validation retains Message variant with decision_status = None.
+    // Form-level input validation preserves InvalidField with unified Failed / InvalidInput badge.
     let form_err = apply_commit_op(&engine, &mut draft, &BTreeMap::new()).unwrap_err();
     assert!(form_err.engine_error().is_none());
-    assert_eq!(form_err.decision_status(), None);
+    assert_eq!(form_err, FormError::InvalidField("Missing op".into()));
+    assert_eq!(form_err.decision_status(), DecisionStatus::Failed);
+    assert_eq!(form_err.notice_badge(), NoticeBadge::InvalidInput);
     assert_eq!(form_err, "Missing op");
 
     // UI notice renders structured DecisionStatus badge directly when provided.
@@ -1714,4 +1723,11 @@ fn apply_commit_op_preserves_typed_engine_error_and_decision_status_banner() {
         Some(DecisionStatus::NeedsRuling),
     );
     assert!(banner.contains(r#"<span class="decision NeedsRuling">Needs ruling</span>"#));
+    let mut flash_banner = String::new();
+    let flash_entry = crate::flash::FlashEntry::from_form_error("Not recorded", &form_err);
+    crate::ui::notice_flash(&mut flash_banner, &flash_entry);
+    assert!(flash_banner.contains(r#"<span class="decision Failed">Invalid input</span>"#));
+    let mut err_banner = String::new();
+    crate::ui::notice_form_error(&mut err_banner, &FormError::conflict("Stale form"));
+    assert!(err_banner.contains(r#"<span class="decision Failed">Conflict</span>"#));
 }

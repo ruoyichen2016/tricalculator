@@ -1,6 +1,6 @@
 //! PHB/SRD light spells and CPsi p.12: intentional opposing-effect dispelling.
 use crate::divine_mind::aura_engine::{
-    reject_input, reject_rule, reject_unimpl, ActionCost, AuraContext, LegacyExt, MantleAuraEngine,
+    reject_input, reject_rule, reject_unimpl, ActionCost, AuraContext, MantleAuraEngine,
     MantleGate, OptionExt,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineResult};
@@ -361,7 +361,7 @@ impl Engine {
         gate.require_own_turn("Open the actual own turn before dismissing illumination")?;
         gate.require_action_available()?;
         gate.require_attention()?;
-        crate::combat::require_confusion_spell_allowed(d).engine()?;
+        crate::combat::require_confusion_spell_allowed(d)?;
         let silent = cast.prepared_metamagic.contains(&SpellRule::Silent);
         let dismissal = pcgen_core::magic::SpellProfile {
             verbal: Some(!silent),
@@ -369,7 +369,7 @@ impl Engine {
             material_or_focus: Some(false),
             ..Default::default()
         };
-        crate::spell_components::require_physical_components(d, &dismissal, &[]).engine()?;
+        crate::spell_components::require_physical_components(d, &dismissal, &[])?;
         // Dismissal must be within the original spell's range, here touch.
         let caster = ctx.actor("self", "Register self")?;
         let object = ctx.actor(&effect.anchor, "Register the illuminated object")?;

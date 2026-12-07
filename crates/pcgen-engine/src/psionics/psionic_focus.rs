@@ -1,6 +1,6 @@
 //! SRD psionic Concentration: an actual reserve and one native focus.
 use crate::divine_mind::aura_engine::{
-    reject_input, reject_rule, ActionCost, AuraContext, LegacyExt, MantleAuraEngine, MantleGate,
+    reject_input, reject_rule, ActionCost, AuraContext, MantleAuraEngine, MantleGate,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineResult};
 pub(crate) use pcgen_engine_core::play_queries::psionic_focus::focused;
@@ -256,9 +256,7 @@ impl Engine {
             },
             &mut facts,
         )?;
-        let total = self
-            .skill_check_total(&context, "Concentration", Some(die), true)
-            .engine()?
+        let total = self.skill_check_total(&context, "Concentration", Some(die), true)?
             + i64::from(fate)
             + i64::from(repose)
             + i64::from(granted_fate);

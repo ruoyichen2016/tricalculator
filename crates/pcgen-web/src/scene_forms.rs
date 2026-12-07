@@ -1,7 +1,7 @@
 //! Scene facts entered through static forms; legality is computed by the engine.
 use super::{
     form_spec::{FieldBuilder, FormCtx, FormSpec, SelectOption, TableSpec},
-    forms::{number, value},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::class_play::*;
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -157,26 +157,28 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
-    engine
-        .save_scene_actor(
-            d,
-            value(f, "actor")?,
-            SceneActor {
-                body: serde_json::from_value(serde_json::Value::String(value(f, "body")?.into()))
-                    .map_err(|_| "Unknown body")?,
-                creature_type: value(f, "creature_type")?.into(),
-                path: serde_json::from_value(serde_json::Value::String(value(f, "path")?.into()))
-                    .map_err(|_| "Unknown path")?,
-                x: value(f, "x")?.parse().map_err(|_| "Invalid X coordinate")?,
-                y: value(f, "y")?.parse().map_err(|_| "Invalid Y coordinate")?,
-                space: number(f, "space")?,
-                touch_reach_feet: number(f, "reach")?,
-                dead: f.contains_key("dead"),
-                allied: f.contains_key("allied"),
-                willing: f.contains_key("willing"),
-                unconscious: f.contains_key("unconscious"),
-            },
-        )
-        .map_err(Into::into)
+) -> FormResult<PlayResult> {
+    Ok(engine.save_scene_actor(
+        d,
+        value(f, "actor")?,
+        SceneActor {
+            body: serde_json::from_value(serde_json::Value::String(value(f, "body")?.into()))
+                .map_err(|_| FormError::invalid_field("Unknown body"))?,
+            creature_type: value(f, "creature_type")?.into(),
+            path: serde_json::from_value(serde_json::Value::String(value(f, "path")?.into()))
+                .map_err(|_| FormError::invalid_field("Unknown path"))?,
+            x: value(f, "x")?
+                .parse()
+                .map_err(|_| FormError::invalid_field("Invalid X coordinate"))?,
+            y: value(f, "y")?
+                .parse()
+                .map_err(|_| FormError::invalid_field("Invalid Y coordinate"))?,
+            space: number(f, "space")?,
+            touch_reach_feet: number(f, "reach")?,
+            dead: f.contains_key("dead"),
+            allied: f.contains_key("allied"),
+            willing: f.contains_key("willing"),
+            unconscious: f.contains_key("unconscious"),
+        },
+    )?)
 }

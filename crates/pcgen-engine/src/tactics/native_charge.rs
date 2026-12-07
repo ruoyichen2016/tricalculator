@@ -1,17 +1,17 @@
 //! SRD Charge and Complete Warrior p.12 Acrobatic Charge.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::tactics::NativeChargeRequest;
 pub(crate) use pcgen_engine_core::play_queries::native_charge::active;
 
 /// Ordinary attack actions cannot follow a charge on the same actual own turn.
 /// Keep this separate from general capability checks: swift/immediate actions
 /// and independently provoked opportunity attacks remain possible.
-pub(crate) fn require_attack_action(d: &CharacterDraft) -> Result<(), String> {
+pub(crate) fn require_attack_action(d: &CharacterDraft) -> EngineResult<()> {
     require_ordinary_action(d)
 }
 /// An available-action checkbox cannot restore the ordinary actions consumed
 /// by a native charge. Call at activation, not delayed effect resolution.
-pub(crate) fn require_ordinary_action(d: &CharacterDraft) -> Result<(), String> {
+pub(crate) fn require_ordinary_action(d: &CharacterDraft) -> EngineResult<()> {
     if d.class_play
         .combat
         .tactics
@@ -22,7 +22,9 @@ pub(crate) fn require_ordinary_action(d: &CharacterDraft) -> Result<(), String> 
                 && d.class_play.combat.tactics.own_standard_action_turn == Some(turn.turn)
         })
     {
-        return Err("This turn's recorded standard action is already spent".into());
+        return Err(EngineError::rule_failure(
+            "This turn's recorded standard action is already spent",
+        ));
     }
     if active(&d.class_play)
         && d.class_play
@@ -32,7 +34,7 @@ pub(crate) fn require_ordinary_action(d: &CharacterDraft) -> Result<(), String> 
             .as_ref()
             .is_some_and(|turn| turn.own_turn_open)
     {
-        return Err("This turn's full-round charge is already spent; no additional standard, move or full-round action".into());
+        return Err(EngineError::rule_failure("This turn's full-round charge is already spent; no additional standard, move or full-round action"));
     }
     Ok(())
 }
@@ -63,7 +65,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         r: &NativeChargeRequest,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         crate::five_foot_step::require_no_step(&d.class_play)?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
@@ -75,7 +77,7 @@ impl Engine {
             .reactive_actions
             .as_ref()
             .filter(|ledger| ledger.own_turn_open)
-            .ok_or("Open the actual own turn before charging")?;
+            .ok_or_else(|| EngineError::rule_failure("Open the actual own turn before charging"))?;
         if !r.full_round_available
             || !r.initial_line_of_sight
             || !r.straight_route
@@ -85,7 +87,7 @@ impl Engine {
             || !r.traversal_checks_resolved
             || !r.opportunities_resolved
         {
-            return Err("Charge requires a full round with no five-foot step, initial sight, a direct route to the nearest clear attack space and resolved traversal/opportunity facts".into());
+            return Err(EngineError::invalid_input("Charge requires a full round with no five-foot step, initial sight, a direct route to the nearest clear attack space and resolved traversal/opportunity facts"));
         }
         if active(&d.class_play)
             || d.class_play
@@ -101,10 +103,12 @@ impl Engine {
                 .running_defense
                 .is_some_and(|(id, _)| id == turn.turn)
         {
-            return Err("A recorded move, full-round run, charge or SR-lowering standard action prevents this full-round charge".into());
+            return Err(EngineError::rule_failure("A recorded move, full-round run, charge or SR-lowering standard action prevents this full-round charge"));
         }
         if d.class_play.combat.tactics.riding_mount.is_some() {
-            return Err("Mounted charges require their separate mount/lance action path".into());
+            return Err(EngineError::rule_failure(
+                "Mounted charges require their separate mount/lance action path",
+            ));
         }
         if d.class_play
             .combat
@@ -112,26 +116,27 @@ impl Engine {
             .as_ref()
             .is_some_and(|context| context.load == pcgen_core::movement::LoadCategory::Overloaded)
         {
-            return Err(
-                "An overloaded creature's full-round five-foot movement cannot become a charge"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "An overloaded creature's full-round five-foot movement cannot become a charge",
+            ));
         }
         if (r.difficult_terrain || r.allies_blocking) && d.level_in_class("Swashbuckler") < 7 {
-            return Err("This obstructed charge requires Swashbuckler 7 Acrobatic Charge".into());
+            return Err(EngineError::rule_failure(
+                "This obstructed charge requires Swashbuckler 7 Acrobatic Charge",
+            ));
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         let target = d
             .class_play
             .scene
             .actors
             .get(&r.strike.target)
-            .ok_or("Register the charge target")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the charge target"))?;
         if actor.dead
             || actor.unconscious
             || actor.space != 1
@@ -153,35 +158,34 @@ impl Engine {
             .iter()
             .any(|name| crate::combat::condition(&d.class_play, "self", name))
         {
-            return Err(
-                "Require a capable five-foot-space charger with positive reach and another target"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Require a capable five-foot-space charger with positive reach and another target",
+            ));
         }
         if crate::combat::blinded(&d.class_play, "self")
             && !self.scout_attack_blindsight(d, &r.strike.target)?
         {
-            return Err(
-                "This charge requires initial sight or functioning native blindsight".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "This charge requires initial sight or functioning native blindsight",
+            ));
         }
         crate::monk_actions::require_same_plane(&d.class_play, "self", &r.strike.target)?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let speed = snapshot
             .movement
             .get("walk")
             .copied()
-            .ok_or("Derived land speed unavailable")?;
+            .ok_or_else(|| EngineError::missing_evidence("Derived land speed unavailable"))?;
         let distance = crate::monk_actions::step_distance(actor.x, actor.y, r.x, r.y);
         if r.x.unsigned_abs() > 10000
             || r.y.unsigned_abs() > 10000
             || distance < 10
             || distance > u64::from(speed) * 2
         {
-            return Err("Land charge displacement must be at least ten feet and no greater than twice current speed".into());
+            return Err(EngineError::invalid_input("Land charge displacement must be at least ten feet and no greater than twice current speed"));
         }
         let mut destination = actor.clone();
         destination.x = r.x;
@@ -194,7 +198,7 @@ impl Engine {
                 && i64::from(r.y) >= i64::from(target.y)
                 && i64::from(r.y) < i64::from(target.y) + i64::from(target.space)
         {
-            return Err("Charge must end closer, outside the target's occupied space and within attack reach".into());
+            return Err(EngineError::rule_failure("Charge must end closer, outside the target's occupied space and within attack reach"));
         }
         let mut working = d.clone();
         crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
@@ -209,7 +213,7 @@ impl Engine {
             .scene
             .actors
             .get_mut("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         actor.x = r.x;
         actor.y = r.y;
         working.class_play.combat.tactics.native_charge_turn = Some(turn.turn);
@@ -220,6 +224,6 @@ impl Engine {
         crate::feature_resolution::refresh_aura_conditions(&mut working.class_play);
         let (state, hit, mut facts) = self.weapon_hit(&working, &r.strike, 0)?;
         facts.insert(0,format!("Land charge moved {distance} feet before one melee attack: +2 attack/confirmation, -2 AC until the next actual own turn. Full-round action; no five-foot step, extra attack or opportunity immunity. Acrobatic exceptions: difficult terrain {}, blocking allies {}.",r.difficult_terrain,r.allies_blocking));
-        crate::feature_resolution::finish(state, hit, facts).map_err(Into::into)
+        crate::feature_resolution::finish(state, hit, facts)
     }
 }

@@ -1,5 +1,9 @@
 //! PHB II pp.27-28: Shield Block, Bulwark of Defense and Vigilant Defender.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+
+#[path = "ledger.rs"]
+pub mod ledger;
+
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::movement::LandMovementContext;
 pub(crate) use pcgen_engine_core::play_queries::knight_defense::{land_movement, lawful};
 pub(crate) fn bulwark_active(d: &CharacterDraft) -> bool {
@@ -82,14 +86,18 @@ impl Engine {
         d: &CharacterDraft,
         event: &str,
         reason: pcgen_core::tactics::KnightCodeViolation,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !lawful(d) {
-            return Err(
-                "Nonlawful ex-knights no longer take Knight's Code penalties (PHB II p.30)".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Nonlawful ex-knights no longer take Knight's Code penalties (PHB II p.30)",
+            ));
         }
-        if d.level_in_class("Knight") == 0
-            || event.trim().is_empty()
+        if d.level_in_class("Knight") == 0 {
+            return Err(EngineError::rule_failure(
+                "Record a unique code-violation event for a character with Knight levels",
+            ));
+        }
+        if event.trim().is_empty()
             || event.len() > 200
             || d.class_play
                 .combat
@@ -97,9 +105,9 @@ impl Engine {
                 .knight_code_events
                 .contains(event)
         {
-            return Err(
-                "Record a unique code-violation event for a character with Knight levels".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Record a unique code-violation event for a character with Knight levels",
+            ));
         }
         let cap = self
             .class_feature_values(d)?
@@ -108,7 +116,7 @@ impl Engine {
             .and_then(|feature| feature.daily_uses)
             .unwrap_or(0)
             .checked_add(d.class_play.combat.tactics.extra_challenge)
-            .ok_or("Challenge budget overflow")?;
+            .ok_or_else(|| EngineError::overflow("Challenge budget overflow"))?;
         let mut state = d.class_play.clone();
         let spent = state
             .scene
@@ -120,7 +128,9 @@ impl Engine {
         let consequence = if spent < cap {
             state.scene.resources.daily.insert(
                 "Knight: Knight's Challenge".into(),
-                spent.checked_add(1).ok_or("Challenge use overflow")?,
+                spent
+                    .checked_add(1)
+                    .ok_or_else(|| EngineError::overflow("Challenge use overflow"))?,
             );
             "one Knight's Challenge use lost"
         } else {
@@ -139,7 +149,6 @@ impl Engine {
                 "Knight's Code {reason:?}, event {event}: {consequence}."
             )],
         )
-        .map_err(Into::into)
     }
 
     /// PHB II p.28: three class slots; all ordinary prerequisites still apply.
@@ -149,16 +158,18 @@ impl Engine {
         d: &CharacterDraft,
         slot: u32,
         feat: pcgen_core::tactics::KnightBonusFeat,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         let slot_levels = crate::bonus_feats::knight_bonus_feat_levels(self.pack());
         if !slot_levels.contains(&slot) || d.level_in_class("Knight") < slot {
-            return Err(format!(
+            return Err(EngineError::rule_failure(format!(
                 "Choose an acquired Knight level {} bonus slot",
                 crate::bonus_feats::format_level_list(slot_levels, "or")
-            ));
+            )));
         }
         if d.knight_bonus_feats.contains_key(&slot) {
-            return Err("This acquired Knight bonus feat is already recorded".into());
+            return Err(EngineError::rule_failure(
+                "This acquired Knight bonus feat is already recorded",
+            ));
         }
         let entity = self
             .pack()
@@ -168,13 +179,13 @@ impl Engine {
                 entity.category == pcgen_core::EntityCategory::Feat
                     && entity.name.eq_ignore_ascii_case(feat.name())
             })
-            .ok_or("Bonus feat is absent from the active rules")?;
+            .ok_or_else(|| EngineError::rule_data("Bonus feat is absent from the active rules"))?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         if snapshot.active_abilities.contains(&entity.id.key) {
-            return Err("The character already has this feat; multiple Weapon Focus targets need a separate implementation".into());
+            return Err(EngineError::rule_failure("The character already has this feat; multiple Weapon Focus targets need a separate implementation"));
         }
         let state = self.apply_effects(d);
         let mut qualification = d.clone();
@@ -182,12 +193,17 @@ impl Engine {
         for requirement in &entity.requirements {
             match crate::effects::predicate_result(Some(requirement), &qualification, &state) {
                 Some(true) => {}
-                Some(false) => return Err(format!("Prerequisite not met for {}", feat.name())),
+                Some(false) => {
+                    return Err(EngineError::rule_failure(format!(
+                        "Prerequisite not met for {}",
+                        feat.name()
+                    )))
+                }
                 None => {
-                    return Err(format!(
+                    return Err(EngineError::missing_evidence(format!(
                         "Prerequisite data is unresolved for {}",
                         feat.name()
-                    ))
+                    )))
                 }
             }
         }
@@ -198,9 +214,9 @@ impl Engine {
                 .values()
                 .any(|weapon| weapon.name.eq_ignore_ascii_case("Lance"))
         {
-            return Err(
-                "Lance weapon data is required for the fixed Weapon Focus selection".into(),
-            );
+            return Err(EngineError::rule_data(
+                "Lance weapon data is required for the fixed Weapon Focus selection",
+            ));
         }
         let mut result = d.clone();
         result.knight_bonus_feats.insert(
@@ -218,7 +234,7 @@ impl Engine {
             .class_play
             .revision
             .checked_add(1)
-            .ok_or("Revision overflow")?;
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(result)
     }
 
@@ -237,7 +253,7 @@ impl Engine {
         }
     }
 
-    pub fn clear_land_movement(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
+    pub fn clear_land_movement(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         state.combat.land_movement = None;
         crate::feature_resolution::finish(
@@ -248,26 +264,25 @@ impl Engine {
                     .into(),
             ],
         )
-        .map_err(Into::into)
     }
     pub fn record_land_movement(
         &self,
         d: &CharacterDraft,
         context: LandMovementContext,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         // Derive with the new load already present: Monk/Barbarian class
         // movement eligibility depends on that load before armor/load slowing.
         let mut working = d.clone();
         working.class_play.combat.land_movement = Some(context.clone());
         let snapshot = self.evaluate(&working);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let speed = snapshot.movement.get("walk").copied().unwrap_or(0);
         let load = context.load;
         let mut state = d.class_play.clone();
         state.combat.land_movement = Some(context);
-        crate::feature_resolution::finish(state,true,vec![format!("Recorded {load:?} load; derived land speed {speed} feet after current class eligibility and armor/load constraints. Other speed restrictions and armor classifications remain as recorded.")]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("Recorded {load:?} load; derived land speed {speed} feet after current class eligibility and armor/load constraints. Other speed restrictions and armor classifications remain as recorded.")])
     }
 
     pub fn designate_shield_block(
@@ -275,28 +290,42 @@ impl Engine {
         d: &CharacterDraft,
         opponent: &str,
         during_own_action: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         crate::monk_actions::require_action_available(d)?;
         if d.level_in_class("Knight") < 2 || !during_own_action {
-            return Err("Designate a Shield Block opponent during the knight's own action at Knight level 2 or higher".into());
+            return Err(EngineError::rule_failure("Designate a Shield Block opponent during the knight's own action at Knight level 2 or higher"));
         }
-        let turn=d.class_play.combat.tactics.reactive_actions.as_ref().filter(|ledger|ledger.own_turn_open).ok_or("Open the actual own turn before choosing a Shield Block opponent; the action-context checkbox does not create an own turn")?.turn;
+        let turn = d
+            .class_play
+            .combat
+            .tactics
+            .reactive_actions
+            .as_ref()
+            .filter(|ledger| ledger.own_turn_open)
+            .ok_or_else(|| {
+                EngineError::rule_failure("Open the actual own turn before choosing a Shield Block opponent; the action-context checkbox does not create an own turn")
+            })?
+            .turn;
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         if actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
-            return Err("A conscious, unfascinated knight is required".into());
+            return Err(EngineError::rule_failure(
+                "A conscious, unfascinated knight is required",
+            ));
         }
         if opponent == "self" || !d.class_play.scene.actors.contains_key(opponent) {
-            return Err("Choose a separate registered opponent".into());
+            return Err(EngineError::invalid_input(
+                "Choose a separate registered opponent",
+            ));
         }
         let mut state = d.class_play.clone();
         state.combat.tactics.shield_block_target = Some(opponent.into());
         state.combat.tactics.shield_block_designated_turn = Some(turn);
-        crate::feature_resolution::finish(state,true,vec![format!("Shield Block opponent designated: {opponent}, during actual own turn {turn}. A usable shield is required for the AC benefit. Designation spends no additional action and persists until changed; it does not grant a free attack or shield.")]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("Shield Block opponent designated: {opponent}, during actual own turn {turn}. A usable shield is required for the AC benefit. Designation spends no additional action and persists until changed; it does not grant a free attack or shield.")])
     }
 
     pub fn knight_shield_block_bonus(
@@ -304,7 +333,7 @@ impl Engine {
         d: &CharacterDraft,
         attacker: &str,
         touch_attack: bool,
-    ) -> Result<i32, String> {
+    ) -> EngineResult<i32> {
         if crate::spirit_form::active(&d.class_play) {
             return Ok(0);
         }
@@ -317,7 +346,7 @@ impl Engine {
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let shield = snapshot.equipment.iter().any(|item| {
             item.type_tags
@@ -346,13 +375,13 @@ impl Engine {
         d: &CharacterDraft,
         attacker: &str,
         touch_attack: bool,
-    ) -> Result<i32, String> {
+    ) -> EngineResult<i32> {
         if !d.class_play.scene.actors.contains_key(attacker) {
-            return Err("Unknown attacker".into());
+            return Err(EngineError::invalid_input("Unknown attacker"));
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let mut ac = if touch_attack {
             snapshot.touch_ac
@@ -376,7 +405,12 @@ impl Engine {
         ac += self.inspire_heroics_ac_bonus(d, "self", false);
         let helpless = crate::combat::helpless(&d.class_play, "self");
         let stunned = crate::combat::condition(&d.class_play, "self", "stunned");
-        let dex = (*snapshot.stats.get("DEX").ok_or("Dexterity unavailable")? - 10).div_euclid(2);
+        let dex = (*snapshot
+            .stats
+            .get("DEX")
+            .ok_or_else(|| EngineError::missing_evidence("Dexterity unavailable"))?
+            - 10)
+            .div_euclid(2);
         if helpless {
             ac += -5 - dex;
         }
@@ -397,14 +431,20 @@ impl Engine {
         opponent: &str,
         turn_id: &str,
         started_threatened: bool,
-    ) -> Result<PlayResult, String> {
-        if d.level_in_class("Knight") < 3
-            || opponent == "self"
+    ) -> EngineResult<PlayResult> {
+        if d.level_in_class("Knight") < 3 {
+            return Err(EngineError::rule_failure(
+                "Record a distinct opponent turn for a Knight of level 3 or higher",
+            ));
+        }
+        if opponent == "self"
             || !d.class_play.scene.actors.contains_key(opponent)
             || turn_id.trim().is_empty()
             || turn_id.len() > 200
         {
-            return Err("Record a distinct opponent turn for a Knight of level 3 or higher".into());
+            return Err(EngineError::invalid_input(
+                "Record a distinct opponent turn for a Knight of level 3 or higher",
+            ));
         }
         if d.class_play
             .combat
@@ -417,7 +457,7 @@ impl Engine {
                 .get(opponent)
                 .is_some_and(|turn| !turn.ended || turn.turn_id == turn_id)
         {
-            return Err("End this opponent's current turn before recording another, and never reuse an earlier actual turn identity".into());
+            return Err(EngineError::rule_failure("End this opponent's current turn before recording another, and never reuse an earlier actual turn identity"));
         }
         let mut state = d.class_play.clone();
         let combat = &mut *state.combat;
@@ -438,7 +478,7 @@ impl Engine {
                 started_threatened,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("{opponent} turn {turn_id}: started in knight's threatened area: {started_threatened}.")]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("{opponent} turn {turn_id}: started in knight's threatened area: {started_threatened}.")])
     }
 
     pub fn knight_terrain_cost(
@@ -449,9 +489,11 @@ impl Engine {
         base_feet: u32,
         square_threatened: bool,
         already_difficult: bool,
-    ) -> Result<pcgen_core::tactics::KnightTerrainCost, String> {
+    ) -> EngineResult<pcgen_core::tactics::KnightTerrainCost> {
         if base_feet == 0 || base_feet > 10000 {
-            return Err("Supply a positive movement cost up to 10,000 feet".into());
+            return Err(EngineError::invalid_input(
+                "Supply a positive movement cost up to 10,000 feet",
+            ));
         }
         let turn = d
             .class_play
@@ -460,13 +502,15 @@ impl Engine {
             .knight_foe_turns
             .get(opponent)
             .filter(|turn| turn.turn_id == turn_id && !turn.ended)
-            .ok_or("Record this opponent's current open turn start")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("Record this opponent's current open turn start")
+            })?;
         let _knight = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         let active = bulwark_active(d);
         let difficult = already_difficult || active && turn.started_threatened && square_threatened;
         Ok(pcgen_core::tactics::KnightTerrainCost {
@@ -482,7 +526,7 @@ impl Engine {
         d: &CharacterDraft,
         base_dc: u32,
         avoids_knight_opportunity: bool,
-    ) -> Result<u32, String> {
+    ) -> EngineResult<u32> {
         let level = d.level_in_class("Knight");
         base_dc
             .checked_add(if level >= 5 && avoids_knight_opportunity {
@@ -490,14 +534,14 @@ impl Engine {
             } else {
                 0
             })
-            .ok_or("Tumble DC overflow".into())
+            .ok_or_else(|| EngineError::overflow("Tumble DC overflow"))
     }
     pub fn end_knight_foe_turn(
         &self,
         d: &CharacterDraft,
         opponent: &str,
         turn_id: &str,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         let turn = state
             .combat
@@ -505,15 +549,15 @@ impl Engine {
             .knight_foe_turns
             .get_mut(opponent)
             .filter(|turn| turn.turn_id == turn_id && !turn.ended)
-            .ok_or("Select this opponent's current open turn")?;
+            .ok_or_else(|| EngineError::rule_failure("Select this opponent's current open turn"))?;
         turn.ended = true;
-        crate::feature_resolution::finish(state,true,vec![format!("Opponent {opponent} turn {turn_id} ended. Its earlier Tumble and terrain evidence cannot transfer to a later turn.")]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("Opponent {opponent} turn {turn_id} ended. Its earlier Tumble and terrain evidence cannot transfer to a later turn.")])
     }
     pub fn resolve_knight_tumble(
         &self,
         d: &CharacterDraft,
         req: KnightTumbleRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.resolve_knight_tumble_inner(d, req, None, None)
     }
     pub fn resolve_knight_tumble_with_speed(
@@ -521,7 +565,7 @@ impl Engine {
         d: &CharacterDraft,
         req: KnightTumbleRequest<'_>,
         speed: pcgen_core::knight_tumble::KnightTumbleSpeed,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.resolve_knight_tumble_inner(d, req, Some(speed), None)
     }
     pub fn resolve_knight_tumble_for_task(
@@ -530,7 +574,7 @@ impl Engine {
         req: KnightTumbleRequest<'_>,
         speed: pcgen_core::knight_tumble::KnightTumbleSpeed,
         task: pcgen_core::knight_tumble::KnightTumbleTask,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.resolve_knight_tumble_inner(d, req, Some(speed), Some(task))
     }
     fn resolve_knight_tumble_inner(
@@ -539,7 +583,7 @@ impl Engine {
         req: KnightTumbleRequest<'_>,
         speed: Option<pcgen_core::knight_tumble::KnightTumbleSpeed>,
         task: Option<pcgen_core::knight_tumble::KnightTumbleTask>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let KnightTumbleRequest {
             event,
             opponent,
@@ -554,7 +598,7 @@ impl Engine {
         if task == Some(pcgen_core::knight_tumble::KnightTumbleTask::ThroughKnightSpace)
             && base_dc < 25
         {
-            return Err("Tumbling through this enemy-occupied space requires the original base DC of at least 25 before Knight level; resolve exceptional DC reductions separately".into());
+            return Err(EngineError::rule_failure("Tumbling through this enemy-occupied space requires the original base DC of at least 25 before Knight level; resolve exceptional DC reductions separately"));
         }
         if !actual_context
             || event.trim().is_empty()
@@ -568,13 +612,12 @@ impl Engine {
             || !(15..=10000).contains(&base_dc)
             || d.class_play.combat.knight_tumble_checks.contains_key(event)
         {
-            return Err("Identify one new actual trained Tumble movement event, valid native DC/die, complete modifier and rank/action/threat source evidence".into());
+            return Err(EngineError::invalid_input("Identify one new actual trained Tumble movement event, valid native DC/die, complete modifier and rank/action/threat source evidence"));
         }
         if d.level_in_class("Knight") < 5 || opponent == "self" {
-            return Err(
-                "This check avoids an acquired Knight 5 Vigilant Defender's opportunity attack"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "This check avoids an acquired Knight 5 Vigilant Defender's opportunity attack",
+            ));
         }
         let turn = d
             .class_play
@@ -583,22 +626,22 @@ impl Engine {
             .knight_foe_turns
             .get(opponent)
             .filter(|turn| turn.turn_id == turn_id && !turn.ended)
-            .ok_or("Record the opponent's actual current turn first")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("Record the opponent's actual current turn first")
+            })?;
         if turn.started_seconds.is_none() {
-            return Err("Legacy turn lacks actual start evidence; record a subsequent actual turn instead of inventing one".into());
+            return Err(EngineError::missing_evidence("Legacy turn lacks actual start evidence; record a subsequent actual turn instead of inventing one"));
         }
         let knight = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
-        let mover = d
-            .class_play
-            .scene
-            .actors
-            .get(opponent)
-            .ok_or("Register the actual moving opponent")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
+        let mover =
+            d.class_play.scene.actors.get(opponent).ok_or_else(|| {
+                EngineError::missing_evidence("Register the actual moving opponent")
+            })?;
         if knight.dead
             || knight.unconscious
             || mover.dead
@@ -610,9 +653,9 @@ impl Engine {
                         || crate::combat::condition(&d.class_play, opponent, name)
                 })
         {
-            return Err(
-                "Require a capable threatening knight and capable actual Tumble participant".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Require a capable threatening knight and capable actual Tumble participant",
+            ));
         }
         crate::monk_actions::require_same_plane(&d.class_play, "self", opponent)?;
         let speed_penalty = if speed == Some(pcgen_core::knight_tumble::KnightTumbleSpeed::Full) {
@@ -629,7 +672,7 @@ impl Engine {
                 .filter(|record| record.opponent == opponent && record.turn_id == turn_id)
                 .try_fold(0u32, |sum, record| {
                     sum.checked_add(record.diagonal_steps)
-                        .ok_or("Diagonal count overflow")
+                        .ok_or_else(|| EngineError::overflow("Diagonal count overflow"))
                 })?;
             if plan.opponent != opponent
                 || plan.turn_id != turn_id
@@ -641,7 +684,7 @@ impl Engine {
                 || Some(plan.task) != task
                 || plan.diagonal_before != diagonal
             {
-                return Err("The actual Tumble must retain its original pre-roll path plan, participant, turn, positions, time, plane, diagonal context, speed and task".into());
+                return Err(EngineError::rule_failure("The actual Tumble must retain its original pre-roll path plan, participant, turn, positions, time, plane, diagonal context, speed and task"));
             }
         }
         let dc = self.vigilant_defender_dc(d, base_dc, true)?;
@@ -672,18 +715,18 @@ impl Engine {
             .combat
             .knight_tumble_checks
             .insert(event.into(), record);
-        crate::feature_resolution::finish(state,passed,vec![format!("Actual Tumble event {event}: {die} + {modifier} - speed penalty {speed_penalty} = {total} vs base DC {base_dc} + Knight {} = {dc}, passed {passed}, selected speed {speed:?}. Entered modifier excludes this separately applied accelerated penalty. Result binds this opponent/turn/movement opportunity; no movement, free action or attack is executed.",d.level_in_class("Knight"))]).map_err(Into::into)
+        crate::feature_resolution::finish(state,passed,vec![format!("Actual Tumble event {event}: {die} + {modifier} - speed penalty {speed_penalty} = {total} vs base DC {base_dc} + Knight {} = {dc}, passed {passed}, selected speed {speed:?}. Entered modifier excludes this separately applied accelerated penalty. Result binds this opponent/turn/movement opportunity; no movement, free action or attack is executed.",d.level_in_class("Knight"))])
     }
     pub(crate) fn knight_tumble_protects(
         &self,
         d: &CharacterDraft,
         event: &pcgen_core::tactics::OpportunityEvent,
-    ) -> Result<bool, String> {
+    ) -> EngineResult<bool> {
         let Some(record) = d.class_play.combat.knight_tumble_checks.get(&event.id) else {
             return Ok(false);
         };
         if !event.movement || record.opponent != event.opponent {
-            return Err("This Tumble identity belongs to another opponent or a movement event, not this provocation".into());
+            return Err(EngineError::rule_failure("This Tumble identity belongs to another opponent or a movement event, not this provocation"));
         }
         if !record.passed {
             return Ok(false);
@@ -693,13 +736,13 @@ impl Engine {
             .scene
             .actors
             .get("self")
-            .ok_or("Original knight missing")?;
+            .ok_or_else(|| EngineError::missing_evidence("Original knight missing"))?;
         let mover = d
             .class_play
             .scene
             .actors
             .get(&event.opponent)
-            .ok_or("Original Tumble participant missing")?;
+            .ok_or_else(|| EngineError::missing_evidence("Original Tumble participant missing"))?;
         if record.seconds != d.class_play.scene.encounter.seconds
             || record.knight_position != [knight.x, knight.y]
             || record.opponent_position != [mover.x, mover.y]
@@ -713,7 +756,7 @@ impl Engine {
                 .get(&event.opponent)
                 .is_some_and(|turn| !turn.ended && turn.turn_id == record.turn_id)
         {
-            return Err("The successful Tumble belongs to its original current movement/turn/positions; later movement needs its own event".into());
+            return Err(EngineError::rule_failure("The successful Tumble belongs to its original current movement/turn/positions; later movement needs its own event"));
         }
         Ok(true)
     }
@@ -721,7 +764,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         input: KnightPathEvalInput<'_>,
-    ) -> Result<KnightPathEvalOutcome, String> {
+    ) -> EngineResult<KnightPathEvalOutcome> {
         let KnightPathEvalInput {
             opponent,
             turn_id,
@@ -743,7 +786,7 @@ impl Engine {
         for (index, step) in steps.iter().enumerate() {
             let tumbling = step.tumble.unwrap_or(tumble_speed.is_some());
             if plan.is_some() && !tumbling && previous_threatened {
-                return Err("A walking segment leaving this knight's threatened square needs a separately ordered unprotected opportunity before this mixed route can execute".into());
+                return Err(EngineError::rule_failure("A walking segment leaving this knight's threatened square needs a separately ordered unprotected opportunity before this mixed route can execute"));
             }
             let dx = (i64::from(step.x) - i64::from(previous[0])).abs();
             let dy = (i64::from(step.y) - i64::from(previous[1])).abs();
@@ -753,7 +796,7 @@ impl Engine {
                 || dy > 1
                 || dx + dy == 0
             {
-                return Err("Each route entry must be one adjacent unblocked grid square within supported coordinate bounds".into());
+                return Err(EngineError::invalid_input("Each route entry must be one adjacent unblocked grid square within supported coordinate bounds"));
             }
             let occupants = d
                 .class_play
@@ -767,10 +810,10 @@ impl Engine {
                 .collect::<Vec<_>>();
             if !occupants.is_empty() {
                 if !tumbling {
-                    return Err("A walking segment cannot borrow another segment's occupied-space Tumble success".into());
+                    return Err(EngineError::rule_failure("A walking segment cannot borrow another segment's occupied-space Tumble success"));
                 }
                 if occupants.len() != 1 || occupants[0] != "self" {
-                    return Err("Other occupied actors require their separate Tumble/space eligibility and checks".into());
+                    return Err(EngineError::rule_failure("Other occupied actors require their separate Tumble/space eligibility and checks"));
                 }
                 let check = d
                     .class_play
@@ -781,22 +824,26 @@ impl Engine {
                         check.task
                             == Some(pcgen_core::knight_tumble::KnightTumbleTask::ThroughKnightSpace)
                     })
-                    .ok_or("An ordinary avoidance or legacy Tumble result cannot authorize passage through the knight's occupied space")?;
+                    .ok_or_else(|| {
+                        EngineError::rule_failure("An ordinary avoidance or legacy Tumble result cannot authorize passage through the knight's occupied space")
+                    })?;
                 if !check.passed {
                     stopped_before_occupied = Some([step.x, step.y]);
                     break;
                 }
                 if index + 1 == steps.len() {
-                    return Err("Tumble permits passage through this enemy square, not ending movement in it".into());
+                    return Err(EngineError::rule_failure("Tumble permits passage through this enemy square, not ending movement in it"));
                 }
             }
             let diagonal = dx == 1 && dy == 1;
             if diagonal {
-                diagonals = diagonals.checked_add(1).ok_or("Diagonal count overflow")?;
+                diagonals = diagonals
+                    .checked_add(1)
+                    .ok_or_else(|| EngineError::overflow("Diagonal count overflow"))?;
             }
             let diagonal_ordinal = diagonal_before
                 .checked_add(diagonals)
-                .ok_or("Diagonal count overflow")?;
+                .ok_or_else(|| EngineError::overflow("Diagonal count overflow"))?;
             let base = if diagonal && diagonal_ordinal % 2 == 0 {
                 10
             } else {
@@ -819,20 +866,24 @@ impl Engine {
                 && tumble_speed == Some(pcgen_core::knight_tumble::KnightTumbleSpeed::Half)
             {
                 cost.checked_mul(2)
-                    .ok_or("Half-speed segment cost overflow")?
+                    .ok_or_else(|| EngineError::overflow("Half-speed segment cost overflow"))?
             } else {
                 cost
             };
-            base_cost = base_cost.checked_add(base).ok_or("Path cost overflow")?;
-            terrain_cost = terrain_cost.checked_add(cost).ok_or("Path cost overflow")?;
+            base_cost = base_cost
+                .checked_add(base)
+                .ok_or_else(|| EngineError::overflow("Path cost overflow"))?;
+            terrain_cost = terrain_cost
+                .checked_add(cost)
+                .ok_or_else(|| EngineError::overflow("Path cost overflow"))?;
             movement_cost = movement_cost
                 .checked_add(paid)
-                .ok_or("Path cost overflow")?;
+                .ok_or_else(|| EngineError::overflow("Path cost overflow"))?;
             previous = [step.x, step.y];
             previous_threatened = step.threatened;
             executed_steps = executed_steps
                 .checked_add(1)
-                .ok_or("Path step count overflow")?;
+                .ok_or_else(|| EngineError::overflow("Path step count overflow"))?;
         }
         Ok(KnightPathEvalOutcome {
             diagonals,
@@ -849,14 +900,11 @@ impl Engine {
         req: KnightFoePathRequest<'_>,
         from: [i32; 2],
         knight_position: [i32; 2],
-    ) -> Result<
-        (
-            Option<pcgen_core::knight_tumble::KnightTumbleSpeed>,
-            Option<&'a pcgen_core::knight_tumble::KnightPathPlan>,
-            u32,
-        ),
-        String,
-    > {
+    ) -> EngineResult<(
+        Option<pcgen_core::knight_tumble::KnightTumbleSpeed>,
+        Option<&'a pcgen_core::knight_tumble::KnightPathPlan>,
+        u32,
+    )> {
         let KnightFoePathRequest {
             opponent,
             turn_id,
@@ -873,9 +921,11 @@ impl Engine {
                 || check.knight_position != knight_position
                 || check.plane != crate::monk_actions::actor_plane(&d.class_play, opponent)
             {
-                return Err("Resolve movement from the Tumble check's original participant, turn, time, positions and plane".into());
+                return Err(EngineError::rule_failure("Resolve movement from the Tumble check's original participant, turn, time, positions and plane"));
             }
-            Some(check.speed.ok_or("Legacy Tumble result has no pre-roll speed choice; do not infer it after seeing the die")?)
+            Some(check.speed.ok_or_else(|| {
+                EngineError::missing_evidence("Legacy Tumble result has no pre-roll speed choice; do not infer it after seeing the die")
+            })?)
         } else {
             None
         };
@@ -896,10 +946,10 @@ impl Engine {
                     .get(event)
                     .is_some_and(|check| check.task == Some(plan.task))
             {
-                return Err("Execute the original pre-roll mixed route and its actual matching Tumble result; changing segments after seeing the die is not supported".into());
+                return Err(EngineError::rule_failure("Execute the original pre-roll mixed route and its actual matching Tumble result; changing segments after seeing the die is not supported"));
             }
         } else if steps.iter().any(|step| step.tumble.is_some()) {
-            return Err("Explicit walking/Tumble segments require a recorded pre-roll path plan before the actual check".into());
+            return Err(EngineError::rule_failure("Explicit walking/Tumble segments require a recorded pre-roll path plan before the actual check"));
         }
         if d.class_play
             .combat
@@ -910,7 +960,7 @@ impl Engine {
             })
             && !steps.iter().any(|step| [step.x, step.y] == knight_position)
         {
-            return Err("Supply the original intended occupied-space route including its attempted knight-square entry; a failed task cannot become a different movement after the roll".into());
+            return Err(EngineError::rule_failure("Supply the original intended occupied-space route including its attempted knight-square entry; a failed task cannot become a different movement after the roll"));
         }
         let diagonal_before = d
             .class_play
@@ -920,10 +970,10 @@ impl Engine {
             .filter(|record| record.opponent == opponent && record.turn_id == turn_id)
             .try_fold(0u32, |sum, record| {
                 sum.checked_add(record.diagonal_steps)
-                    .ok_or("Diagonal count overflow")
+                    .ok_or_else(|| EngineError::overflow("Diagonal count overflow"))
             })?;
         if plan.is_some_and(|plan| plan.diagonal_before != diagonal_before) {
-            return Err("Actual movement changed the original planned diagonal context; this roll cannot transfer to another route".into());
+            return Err(EngineError::rule_failure("Actual movement changed the original planned diagonal context; this roll cannot transfer to another route"));
         }
         Ok((tumble_speed, plan, diagonal_before))
     }
@@ -931,7 +981,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         req: KnightFoePathRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let KnightFoePathRequest {
             opponent,
             turn_id,
@@ -942,19 +992,22 @@ impl Engine {
             ordinary_land,
             opportunities_resolved,
         } = req;
-        if d.level_in_class("Knight") < 3
-            || opponent == "self"
+        if d.level_in_class("Knight") < 3 {
+            return Err(EngineError::rule_failure(
+                "Supply one new actual Knight-opponent land route of 1-200 adjacent grid steps",
+            ));
+        }
+        if opponent == "self"
             || steps.is_empty()
             || steps.len() > 200
             || d.class_play.combat.knight_land_moves.contains_key(event)
         {
-            return Err(
-                "Supply one new actual Knight-opponent land route of 1-200 adjacent grid steps"
-                    .into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Supply one new actual Knight-opponent land route of 1-200 adjacent grid steps",
+            ));
         }
         if crate::spirit_form::incorporeal(&d.class_play, opponent) {
-            return Err("Incorporeal movement is not impeded by ordinary difficult terrain and needs its own path rules".into());
+            return Err(EngineError::rule_failure("Incorporeal movement is not impeded by ordinary difficult terrain and needs its own path rules"));
         }
         let _turn = d
             .class_play
@@ -963,20 +1016,24 @@ impl Engine {
             .knight_foe_turns
             .get(opponent)
             .filter(|turn| !turn.ended && turn.turn_id == turn_id && turn.started_seconds.is_some())
-            .ok_or("Record this opponent's current actual open turn before moving")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure(
+                    "Record this opponent's current actual open turn before moving",
+                )
+            })?;
         crate::monk_actions::require_same_plane(&d.class_play, "self", opponent)?;
         let mover = d
             .class_play
             .scene
             .actors
             .get(opponent)
-            .ok_or("Register the moving opponent")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the moving opponent"))?;
         let knight = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register the knight")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the knight"))?;
         let from = [mover.x, mover.y];
         let knight_position = [knight.x, knight.y];
         let (tumble_speed, plan, diagonal_before) =
@@ -1049,11 +1106,96 @@ impl Engine {
         result.facts.push(format!("Bulwark path {event}: base cost {}, terrain cost {}, selected Tumble speed {tumble_speed:?}, final budget cost {}; diagonal count before {diagonal_before}, added {}. Ordinary diagonal alternation and 15-foot difficult diagonal costs applied. No five-foot step, charge, run or free action granted.", eval.base_cost, eval.terrain_cost, eval.movement_cost, eval.diagonals));
         Ok(result)
     }
+    fn evaluate_mixed_path_plan_cost(
+        &self,
+        d: &CharacterDraft,
+        req: KnightMixedPathPlanRequest<'_>,
+        from: [i32; 2],
+        diagonal_before: u32,
+    ) -> EngineResult<u32> {
+        use pcgen_core::knight_tumble::{KnightTumbleSpeed, KnightTumbleTask};
+        let mut previous = from;
+        let mut previous_threatened = req.start_threatened;
+        let mut diagonal = diagonal_before;
+        let mut cost = 0u32;
+        let mut occupied = false;
+        for (index, step) in req.steps.iter().enumerate() {
+            let dx = (i64::from(step.x) - i64::from(previous[0])).abs();
+            let dy = (i64::from(step.y) - i64::from(previous[1])).abs();
+            let tumbling = step.tumble == Some(true);
+            if step.x.unsigned_abs() > 10000
+                || step.y.unsigned_abs() > 10000
+                || dx > 1
+                || dy > 1
+                || dx + dy == 0
+            {
+                return Err(EngineError::invalid_input(
+                    "Plan adjacent supported grid squares only",
+                ));
+            }
+            if !tumbling && previous_threatened {
+                return Err(EngineError::rule_failure("A walking segment leaving this knight's threat needs separately ordered unprotected opportunity handling; do not borrow another segment's Tumble protection"));
+            }
+            for (id, actor) in &d.class_play.scene.actors {
+                if id != req.opponent && actor.x == step.x && actor.y == step.y {
+                    if id != "self"
+                        || req.task != KnightTumbleTask::ThroughKnightSpace
+                        || !tumbling
+                        || index + 1 == req.steps.len()
+                    {
+                        return Err(EngineError::rule_failure("Only explicitly planned Tumble passage through this knight's square is supported; do not end there or pass another occupied actor"));
+                    }
+                    occupied = true;
+                }
+            }
+            if dx == 1 && dy == 1 {
+                diagonal = diagonal
+                    .checked_add(1)
+                    .ok_or_else(|| EngineError::overflow("Diagonal count overflow"))?;
+            }
+            let base = if dx == 1 && dy == 1 && diagonal.is_multiple_of(2) {
+                10
+            } else {
+                5
+            };
+            let terrain = self.knight_terrain_cost(
+                d,
+                req.opponent,
+                req.turn_id,
+                base,
+                step.threatened,
+                step.difficult,
+            )?;
+            let square = if dx == 1 && dy == 1 && terrain.difficult_terrain {
+                15
+            } else {
+                terrain.movement_feet
+            };
+            let paid = if tumbling && req.speed == KnightTumbleSpeed::Half {
+                square
+                    .checked_mul(2)
+                    .ok_or_else(|| EngineError::overflow("Segment cost overflow"))?
+            } else {
+                square
+            };
+            cost = cost
+                .checked_add(paid)
+                .ok_or_else(|| EngineError::overflow("Plan cost overflow"))?;
+            previous = [step.x, step.y];
+            previous_threatened = step.threatened;
+        }
+        if req.task == KnightTumbleTask::ThroughKnightSpace && !occupied {
+            return Err(EngineError::rule_failure(
+                "The original occupied-space task must plan that actual entry",
+            ));
+        }
+        Ok(cost)
+    }
     pub fn plan_knight_mixed_path(
         &self,
         d: &CharacterDraft,
         req: KnightMixedPathPlanRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let KnightMixedPathPlanRequest {
             event,
             opponent,
@@ -1065,7 +1207,7 @@ impl Engine {
             source,
             before_roll,
         } = req;
-        use pcgen_core::knight_tumble::{KnightPathPlan, KnightTumbleSpeed, KnightTumbleTask};
+        use pcgen_core::knight_tumble::KnightPathPlan;
         if !before_roll
             || d.level_in_class("Knight") < 5
             || opponent == "self"
@@ -1084,7 +1226,7 @@ impl Engine {
                 .hinder_moves
                 .contains_key(event)
         {
-            return Err("Record one new actual mixed route before rolling, with explicit per-step walking/Tumble choices, original speed/task and source".into());
+            return Err(EngineError::invalid_input("Record one new actual mixed route before rolling, with explicit per-step walking/Tumble choices, original speed/task and source"));
         }
         if !d
             .class_play
@@ -1096,7 +1238,9 @@ impl Engine {
                 !turn.ended && turn.turn_id == turn_id && turn.started_seconds.is_some()
             })
         {
-            return Err("Record the actual current opponent turn first".into());
+            return Err(EngineError::rule_failure(
+                "Record the actual current opponent turn first",
+            ));
         }
         crate::monk_actions::require_same_plane(&d.class_play, "self", opponent)?;
         let mover = d
@@ -1104,13 +1248,13 @@ impl Engine {
             .scene
             .actors
             .get(opponent)
-            .ok_or("Register mover")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register mover"))?;
         let knight = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register knight")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register knight"))?;
         if mover.dead
             || mover.unconscious
             || mover.body == pcgen_core::class_play::TargetBody::Object
@@ -1118,12 +1262,12 @@ impl Engine {
             || knight.unconscious
             || crate::spirit_form::incorporeal(&d.class_play, opponent)
         {
-            return Err("Use the supported conscious corporeal land-movement context".into());
+            return Err(EngineError::rule_failure(
+                "Use the supported conscious corporeal land-movement context",
+            ));
         }
         let from = [mover.x, mover.y];
         let knight_position = [knight.x, knight.y];
-        let mut previous = from;
-        let mut previous_threatened = start_threatened;
         let diagonal_before = d
             .class_play
             .combat
@@ -1132,74 +1276,12 @@ impl Engine {
             .filter(|record| record.opponent == opponent && record.turn_id == turn_id)
             .try_fold(0u32, |sum, record| {
                 sum.checked_add(record.diagonal_steps)
-                    .ok_or("Diagonal count overflow")
+                    .ok_or_else(|| EngineError::overflow("Diagonal count overflow"))
             })?;
-        let mut diagonal = diagonal_before;
-        let mut cost = 0u32;
-        let mut occupied = false;
-        for (index, step) in steps.iter().enumerate() {
-            let dx = (i64::from(step.x) - i64::from(previous[0])).abs();
-            let dy = (i64::from(step.y) - i64::from(previous[1])).abs();
-            let tumbling = step.tumble == Some(true);
-            if step.x.unsigned_abs() > 10000
-                || step.y.unsigned_abs() > 10000
-                || dx > 1
-                || dy > 1
-                || dx + dy == 0
-            {
-                return Err("Plan adjacent supported grid squares only".into());
-            }
-            if !tumbling && previous_threatened {
-                return Err("A walking segment leaving this knight's threat needs separately ordered unprotected opportunity handling; do not borrow another segment's Tumble protection".into());
-            }
-            for (id, actor) in &d.class_play.scene.actors {
-                if id != opponent && actor.x == step.x && actor.y == step.y {
-                    if id != "self"
-                        || task != KnightTumbleTask::ThroughKnightSpace
-                        || !tumbling
-                        || index + 1 == steps.len()
-                    {
-                        return Err("Only explicitly planned Tumble passage through this knight's square is supported; do not end there or pass another occupied actor".into());
-                    }
-                    occupied = true;
-                }
-            }
-            if dx == 1 && dy == 1 {
-                diagonal = diagonal.checked_add(1).ok_or("Diagonal count overflow")?;
-            }
-            let base = if dx == 1 && dy == 1 && diagonal % 2 == 0 {
-                10
-            } else {
-                5
-            };
-            let terrain = self.knight_terrain_cost(
-                d,
-                opponent,
-                turn_id,
-                base,
-                step.threatened,
-                step.difficult,
-            )?;
-            let square = if dx == 1 && dy == 1 && terrain.difficult_terrain {
-                15
-            } else {
-                terrain.movement_feet
-            };
-            let paid = if tumbling && speed == KnightTumbleSpeed::Half {
-                square.checked_mul(2).ok_or("Segment cost overflow")?
-            } else {
-                square
-            };
-            cost = cost.checked_add(paid).ok_or("Plan cost overflow")?;
-            previous = [step.x, step.y];
-            previous_threatened = step.threatened;
-        }
-        if task == KnightTumbleTask::ThroughKnightSpace && !occupied {
-            return Err("The original occupied-space task must plan that actual entry".into());
-        }
+        let cost = self.evaluate_mixed_path_plan_cost(d, req, from, diagonal_before)?;
         let current_speed = crate::ambush_hinder::current_land_speed(&d.class_play, opponent)?;
         if cost > current_speed {
-            return Err("The intended successful mixed route exceeds current Hinder-adjusted move speed; choose an available route before rolling".into());
+            return Err(EngineError::rule_failure("The intended successful mixed route exceeds current Hinder-adjusted move speed; choose an available route before rolling"));
         }
         let plan = KnightPathPlan {
             opponent: opponent.into(),
@@ -1219,6 +1301,6 @@ impl Engine {
         };
         let mut state = d.class_play.clone();
         state.combat.knight_path_plans.insert(event.into(), plan);
-        crate::feature_resolution::finish(state,true,vec![format!("Pre-roll mixed route {event} fixed at planned budget {cost}/{current_speed}. No die, movement or action spent by planning. Actual check and route must retain original step choices, speed, task and context.")]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("Pre-roll mixed route {event} fixed at planned budget {cost}/{current_speed}. No die, movement or action spent by planning. Actual check and route must retain original step choices, speed, task and context.")])
     }
 }

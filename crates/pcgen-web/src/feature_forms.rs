@@ -1,7 +1,7 @@
 //! Ordinary forms for executable class abilities; the engine owns all arithmetic.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, StatusList, ABILITIES},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::{class_play::*, magic::*};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -315,7 +315,7 @@ fn render_combat_facts_and_features(ui: &mut FormCtx, d: &CharacterDraft, engine
         };
         match build_feature_form(d, &feat.class_id, &feat.name, rule) {
             Ok(form) => ui.details_form(format!("{} · {}", feat.class_id, feat.name), &intro, form),
-            Err(error) => ui.err(error),
+            Err(error) => ui.err(error.to_string()),
         }
     }
 }
@@ -325,7 +325,7 @@ fn build_feature_form(
     class_id: &str,
     feature_name: &str,
     rule: FeatureResolution,
-) -> Result<FormSpec, String> {
+) -> FormResult<FormSpec> {
     let actors = d.class_play.scene.actors.keys();
     let base = FormSpec::new("resolve_feature", "Resolve & apply ability")
         .hiddens(&[("class", class_id), ("feature", feature_name)]);
@@ -358,7 +358,9 @@ fn build_feature_form(
                     .number(format!("{t}: massive-damage Fortitude d20 (if needed)"), format!("massive_{i}"), "")
             }),
         FeatureResolution::QuickCast => {
-            return Err("QuickCast features are resolved through spellcasting forms".into());
+            return Err(FormError::rejected(
+                "QuickCast features are resolved through spellcasting forms",
+            ));
         }
         FeatureResolution::Vitality { touch, radius_feet, dice_sides, points, self_only, .. } => base
             .when(radius_feet.is_none() && self_only, |f| f.hidden("target", "self"))
@@ -396,10 +398,13 @@ fn build_feature_form(
 fn optional<T: std::str::FromStr>(
     f: &BTreeMap<String, String>,
     key: &str,
-) -> Result<Option<T>, String> {
+) -> FormResult<Option<T>> {
     f.get(key)
         .filter(|v| !v.trim().is_empty())
-        .map(|v| v.parse().map_err(|_| format!("Invalid {key}")))
+        .map(|v| {
+            v.parse()
+                .map_err(|_| FormError::invalid_field(format!("Invalid {key}")))
+        })
         .transpose()
 }
 
@@ -439,13 +444,13 @@ fn execute_dragon_vitality(
     } else {
         0
     };
-    let indices = |prefix: &str| -> Result<Vec<usize>, String> {
+    let indices = |prefix: &str| -> FormResult<Vec<usize>> {
         f.keys()
             .filter_map(|key| key.strip_prefix(prefix))
             .map(|index| {
                 index
                     .parse()
-                    .map_err(|_| "Invalid negative-level record index".into())
+                    .map_err(|_| FormError::invalid_field("Invalid negative-level record index"))
             })
             .collect()
     };
@@ -462,7 +467,7 @@ fn execute_dragon_vitality(
         )?)
     } else {
         let count = u32::try_from(drain.len() + timed.len())
-            .map_err(|_| "Too many selected negative levels")?;
+            .map_err(|_| FormError::invalid_field("Too many selected negative levels"))?;
         Ok(e.touch_dragon_vitality_selected(
             d,
             pcgen_engine::dragon_vitality::TouchDragonVitalityRequest {
@@ -534,7 +539,11 @@ pub(super) fn execute(
                 other_insight: f
                     .get("insight")
                     .filter(|value| !value.is_empty())
-                    .map(|value| value.parse::<i32>().map_err(|_| "Invalid insight bonus"))
+                    .map(|value| {
+                        value
+                            .parse::<i32>()
+                            .map_err(|_| FormError::invalid_field("Invalid insight bonus"))
+                    })
                     .transpose()?
                     .unwrap_or(0),
                 source: value(f, "source")?,
@@ -552,15 +561,15 @@ pub(super) fn execute(
                 fear_immune: f.contains_key("fear_immune"),
                 touch_ac: value(f, "touch_ac")?
                     .parse()
-                    .map_err(|_| "Invalid touch AC")?,
+                    .map_err(|_| FormError::invalid_field("Invalid touch AC"))?,
                 hit_dice: number(f, "hit_dice")?,
                 intelligence: number(f, "intelligence")?,
                 sense_motive: value(f, "sense_motive")?
                     .parse()
-                    .map_err(|_| "Invalid Sense Motive")?,
+                    .map_err(|_| FormError::invalid_field("Invalid Sense Motive"))?,
                 base_attack_bonus: value(f, "base_attack_bonus")?
                     .parse()
-                    .map_err(|_| "Invalid BAB")?,
+                    .map_err(|_| FormError::invalid_field("Invalid BAB"))?,
             },
         )?),
         "dragon_commune_begin" => Ok(e.begin_dragon_commune(d)?),
@@ -576,7 +585,7 @@ pub(super) fn execute(
                 "spell" => Kind::DistractingSpell {
                     save_dc: number(f, "distraction_dc")?,
                 },
-                _ => return Err("Unknown commune distraction kind".into()),
+                _ => return Err(FormError::invalid_field("Unknown commune distraction kind")),
             };
             Ok(e.check_dragon_commune_distraction(
                 d,
@@ -588,7 +597,8 @@ pub(super) fn execute(
         "dragon_commune_maintain" => Ok(e.maintain_dragon_commune_casting(d)?),
         "dragon_commune_injury" => Ok(e.resolve_dragon_commune_injury(
             d,
-            usize::try_from(number(f, "injury_index")?).map_err(|_| "Invalid injury index")?,
+            usize::try_from(number(f, "injury_index")?)
+                .map_err(|_| FormError::invalid_field("Invalid injury index"))?,
             number(f, "injury_die")?,
         )?),
         "dragon_commune_end" => Ok(e.end_dragon_commune(d, value(f, "end_reason")?)?),
@@ -604,6 +614,6 @@ pub(super) fn execute(
         "end_rage" => Ok(e.end_rage(d)?),
         "ability_time" => Ok(e.advance_ability_time(d, number(f, "seconds")?)?),
         "end_ability_encounter" => Ok(e.end_ability_encounter(d)?),
-        _ => Err("Unknown class ability operation".into()),
+        _ => Err(FormError::invalid_field("Unknown class ability operation")),
     }
 }

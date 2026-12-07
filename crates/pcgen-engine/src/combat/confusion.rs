@@ -115,14 +115,14 @@ fn confusion_devoted_to(d: &CharacterDraft, target: &str) -> bool {
                 .contains(target)
 }
 
-pub(crate) fn require_confused_opportunity(d: &CharacterDraft, target: &str) -> Result<(), String> {
+pub(crate) fn require_confused_opportunity(d: &CharacterDraft, target: &str) -> EngineResult<()> {
     if !crate::mantle_confusion::confused(d, "self") {
         return crate::monk_actions::require_action_available(d);
     }
     if !confusion_devoted_to(d, target) {
-        return Err(
-            "Confusion permits opportunity attacks only against an already devoted target".into(),
-        );
+        return Err(EngineError::rule_failure(
+            "Confusion permits opportunity attacks only against an already devoted target",
+        ));
     }
     // Only this attack eligibility context omits confusion; all other action
     // restrictions remain and the authoritative character keeps the condition.
@@ -144,7 +144,7 @@ pub(crate) fn require_confused_opportunity(d: &CharacterDraft, target: &str) -> 
     crate::monk_actions::require_action_available(&context)
 }
 
-pub(crate) fn require_confusion_spell_allowed(d: &CharacterDraft) -> Result<(), String> {
+pub(crate) fn require_confusion_spell_allowed(d: &CharacterDraft) -> EngineResult<()> {
     if !crate::mantle_confusion::confused(d, "self") {
         return Ok(());
     }
@@ -154,7 +154,7 @@ pub(crate) fn require_confusion_spell_allowed(d: &CharacterDraft) -> Result<(), 
         .confusion_turn
         .is_some_and(|(_, behavior)| behavior == ConfusionBehavior::AttackCaster)
     {
-        return Err("Confusion's Attack Caster result requires melee/ranged weapons or closing with the caster, not spellcasting or spell-like activation".into());
+        return Err(EngineError::rule_failure("Confusion's Attack Caster result requires melee/ranged weapons or closing with the caster, not spellcasting or spell-like activation"));
     }
     if d.class_play
         .combat
@@ -162,13 +162,13 @@ pub(crate) fn require_confusion_spell_allowed(d: &CharacterDraft) -> Result<(), 
         .confusion_turn
         .is_some_and(|(_, behavior)| behavior == ConfusionBehavior::FleeCaster)
     {
-        return Err("Confusion's Flee Caster result requires escape at top possible speed rather than spellcasting or spell-like activation".into());
+        return Err(EngineError::rule_failure("Confusion's Flee Caster result requires escape at top possible speed rather than spellcasting or spell-like activation"));
     }
     Ok(())
 }
 
 /// A discretionary nonattack task cannot replace a confused attack or flight.
-pub(crate) fn require_confusion_nonattack_action(d: &CharacterDraft) -> Result<(), String> {
+pub(crate) fn require_confusion_nonattack_action(d: &CharacterDraft) -> EngineResult<()> {
     if !crate::mantle_confusion::confused(d, "self") {
         return Ok(());
     }
@@ -181,26 +181,24 @@ pub(crate) fn require_confusion_nonattack_action(d: &CharacterDraft) -> Result<(
     {
         Ok(())
     } else {
-        Err(
-            "The current confusion behavior does not permit a discretionary nonattack action"
-                .into(),
-        )
+        Err(EngineError::rule_failure(
+            "The current confusion behavior does not permit a discretionary nonattack action",
+        ))
     }
 }
 
 /// A spell attack still obeys nearest-creature/retaliation targeting. The
 /// Attack Caster result specifically requires weapons, so reject it first.
-pub(crate) fn require_confused_spell_target(
-    d: &CharacterDraft,
-    target: &str,
-) -> Result<(), String> {
+pub(crate) fn require_confused_spell_target(d: &CharacterDraft, target: &str) -> EngineResult<()> {
     require_confusion_spell_allowed(d)?;
     require_confused_weapon_target(d, target)
 }
 
-pub(crate) fn confusion_caster(d: &CharacterDraft) -> Result<String, String> {
+pub(crate) fn confusion_caster(d: &CharacterDraft) -> EngineResult<String> {
     if !crate::mantle_confusion::confused(d, "self") {
-        return Err("No effective confusion source is controlling this actor".into());
+        return Err(EngineError::rule_failure(
+            "No effective confusion source is controlling this actor",
+        ));
     }
     let sources = d
         .class_play
@@ -220,17 +218,19 @@ pub(crate) fn confusion_caster(d: &CharacterDraft) -> Result<String, String> {
                 .get(&effect.casting)
                 .map(|event| event.caster_actor.clone().unwrap_or_else(|| "self".into()))
                 .ok_or_else(|| {
-                    "An active confusion effect has no attributable casting event".to_string()
+                    EngineError::missing_evidence(
+                        "An active confusion effect has no attributable casting event",
+                    )
                 })
         })
-        .collect::<Result<BTreeSet<_>, String>>()?;
+        .collect::<EngineResult<BTreeSet<_>>>()?;
     if sources.len() != 1 {
-        return Err("Confusion requires one identified caster; missing or ambiguous sources need explicit resolution".into());
+        return Err(EngineError::needs_ruling("Confusion requires one identified caster; missing or ambiguous sources need explicit resolution"));
     }
     sources
         .into_iter()
         .next()
-        .ok_or_else(|| "Confusion caster unavailable".into())
+        .ok_or_else(|| EngineError::missing_evidence("Confusion caster unavailable"))
 }
 
 fn require_nearest_confusion_target(d: &CharacterDraft, target: &str) -> EngineResult<()> {
@@ -295,15 +295,14 @@ fn require_nearest_confusion_target(d: &CharacterDraft, target: &str) -> EngineR
     Ok(())
 }
 
-pub(crate) fn require_confused_weapon_target(
-    d: &CharacterDraft,
-    target: &str,
-) -> Result<(), String> {
+pub(crate) fn require_confused_weapon_target(d: &CharacterDraft, target: &str) -> EngineResult<()> {
     if !crate::mantle_confusion::confused(d, "self") {
         return Ok(());
     }
     if !confusion_behavior_current(d) {
-        return Err("Record behavior for the current confusion source before attacking".into());
+        return Err(EngineError::missing_evidence(
+            "Record behavior for the current confusion source before attacking",
+        ));
     }
     let turn = d
         .class_play
@@ -312,7 +311,7 @@ pub(crate) fn require_confused_weapon_target(
         .reactive_actions
         .as_ref()
         .filter(|turn| turn.own_turn_open)
-        .ok_or("Open the actual confused own turn")?;
+        .ok_or_else(|| EngineError::rule_failure("Open the actual confused own turn"))?;
     let behavior = d
         .class_play
         .combat
@@ -320,14 +319,14 @@ pub(crate) fn require_confused_weapon_target(
         .confusion_turn
         .filter(|(id, _)| *id == turn.turn)
         .map(|(_, behavior)| behavior)
-        .ok_or("Record current confusion behavior")?;
+        .ok_or_else(|| EngineError::missing_evidence("Record current confusion behavior"))?;
     match behavior {
         ConfusionBehavior::ActNormally => Ok(()),
         ConfusionBehavior::AttackCaster => {
             if confusion_caster(d)? != target {
-                return Err(
-                    "Confusion requires a weapon attack against its identified caster".into(),
-                );
+                return Err(EngineError::rule_failure(
+                    "Confusion requires a weapon attack against its identified caster",
+                ));
             }
             Ok(())
         }
@@ -339,14 +338,14 @@ pub(crate) fn require_confused_weapon_target(
                 .confusion_retaliation_targets
                 .contains(target)
             {
-                return Err("Confusion retaliation requires attacking an attacker from the preceding turn interval".into());
+                return Err(EngineError::rule_failure("Confusion retaliation requires attacking an attacker from the preceding turn interval"));
             }
             Ok(())
         }
-        ConfusionBehavior::AttackNearest => Ok(require_nearest_confusion_target(d, target)?),
-        ConfusionBehavior::Babble | ConfusionBehavior::FleeCaster => {
-            Err("This confusion behavior does not permit a weapon attack".into())
-        }
+        ConfusionBehavior::AttackNearest => require_nearest_confusion_target(d, target),
+        ConfusionBehavior::Babble | ConfusionBehavior::FleeCaster => Err(
+            EngineError::rule_failure("This confusion behavior does not permit a weapon attack"),
+        ),
     }
 }
 
@@ -357,21 +356,20 @@ impl Engine {
         master: &str,
         familiar: &str,
         source: &str,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if master == familiar || source.trim().is_empty() || source.len() > 500 {
-            return Err(
-                "Supply separate master/familiar actors and the relationship source".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Supply separate master/familiar actors and the relationship source",
+            ));
         }
         for id in [master, familiar] {
-            let actor = d
-                .class_play
-                .scene
-                .actors
-                .get(id)
-                .ok_or("Register both familiar relationship actors")?;
+            let actor = d.class_play.scene.actors.get(id).ok_or_else(|| {
+                EngineError::missing_evidence("Register both familiar relationship actors")
+            })?;
             if actor.body == TargetBody::Object {
-                return Err("A familiar relationship requires creatures".into());
+                return Err(EngineError::rule_failure(
+                    "A familiar relationship requires creatures",
+                ));
             }
         }
         if d.class_play
@@ -381,7 +379,9 @@ impl Engine {
             .get(master)
             .is_some_and(|(owner, _)| owner == familiar)
         {
-            return Err("A familiar relationship cannot form a cycle".into());
+            return Err(EngineError::rule_failure(
+                "A familiar relationship cannot form a cycle",
+            ));
         }
         if d.class_play
             .combat
@@ -390,7 +390,9 @@ impl Engine {
             .get(familiar)
             .is_some_and(|(owner, _)| owner != master)
         {
-            return Err("This actor is already bound as another master's familiar".into());
+            return Err(EngineError::rule_failure(
+                "This actor is already bound as another master's familiar",
+            ));
         }
         let mut state = d.class_play.clone();
         state
@@ -404,6 +406,6 @@ impl Engine {
             vec![format!(
                 "Encounter familiar {familiar} belongs to {master}; source {source}. This relationship informs confusion grouping and does not grant familiar abilities."
             )],
-        ).map_err(Into::into)
+        )
     }
 }

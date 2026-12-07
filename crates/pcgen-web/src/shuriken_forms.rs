@@ -1,6 +1,6 @@
 //! Sourced ammunition quantities; external throw records are not native attacks.
 use super::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec};
-use super::forms::{value, FormResult};
+use super::forms::{value, FormError, FormResult};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
 
@@ -216,8 +216,12 @@ pub(super) fn execute(
             d,
             &pcgen_core::movement::FiveFootStepRequest {
                 event: value(f, "event")?.into(),
-                x: value(f, "x")?.parse().map_err(|_| "Invalid grid x")?,
-                y: value(f, "y")?.parse().map_err(|_| "Invalid grid y")?,
+                x: value(f, "x")?
+                    .parse()
+                    .map_err(|_| FormError::invalid_field("Invalid grid x"))?,
+                y: value(f, "y")?
+                    .parse()
+                    .map_err(|_| FormError::invalid_field("Invalid grid y"))?,
                 no_other_movement: f.contains_key("no_other"),
                 unhampered_land: f.contains_key("unhampered"),
                 destination_clear: f.contains_key("clear"),
@@ -230,10 +234,10 @@ pub(super) fn execute(
                 id: value(f, "ward")?,
                 target: value(f, "target")?,
                 kind: serde_json::from_value(serde_json::Value::String(value(f, "kind")?.into()))
-                    .map_err(|_| "Invalid attack ward kind")?,
+                    .map_err(|_| FormError::invalid_field("Invalid attack ward kind"))?,
                 remaining_seconds: value(f, "seconds")?
                     .parse()
-                    .map_err(|_| "Invalid remaining duration")?,
+                    .map_err(|_| FormError::invalid_field("Invalid remaining duration"))?,
                 source: value(f, "source")?,
                 actual_effect: f.contains_key("actual"),
             },
@@ -244,16 +248,23 @@ pub(super) fn execute(
         "flurry_of_throws" => Ok(engine.flurry_of_throws(
             d,
             &serde_json::from_str::<pcgen_core::ambush::FlurryThrowsRequest>(value(f, "request")?)
-                .map_err(|error| format!("Invalid Flurry of Throws request: {error}"))?,
+                .map_err(|error| {
+                    FormError::invalid_field(format!("Invalid Flurry of Throws request: {error}"))
+                })?,
         )?),
         "shuriken_attack" => {
-            let number = |key: &str| -> Result<u32, String> {
-                value(f, key)?.parse().map_err(|_| format!("Invalid {key}"))
+            let number = |key: &str| -> FormResult<u32> {
+                value(f, key)?
+                    .parse()
+                    .map_err(|_| FormError::invalid_field(format!("Invalid {key}")))
             };
-            let optional = |key: &str| -> Result<Option<u32>, String> {
+            let optional = |key: &str| -> FormResult<Option<u32>> {
                 f.get(key)
                     .filter(|text| !text.trim().is_empty())
-                    .map(|text| text.parse().map_err(|_| format!("Invalid {key}")))
+                    .map(|text| {
+                        text.parse()
+                            .map_err(|_| FormError::invalid_field(format!("Invalid {key}")))
+                    })
                     .transpose()
             };
             let target = value(f, "target")?.to_string();
@@ -268,7 +279,7 @@ pub(super) fn execute(
                         material: serde_json::from_value(serde_json::Value::String(
                             value(f, "material")?.into(),
                         ))
-                        .map_err(|_| "Invalid projectile material")?,
+                        .map_err(|_| FormError::invalid_field("Invalid projectile material"))?,
                         masterwork: f.contains_key("masterwork"),
                         two_handed: false,
                         alignments: Vec::new(),
@@ -278,12 +289,16 @@ pub(super) fn execute(
                         roll: number("die")?,
                         weapon_dice_roll: value(f, "damage")?
                             .parse()
-                            .map_err(|_| "Invalid weapon dice total")?,
+                            .map_err(|_| FormError::invalid_field("Invalid weapon dice total"))?,
                         confirmation_roll: optional("confirmation")?,
                         critical_dice_roll: f
                             .get("critical_damage")
                             .filter(|text| !text.trim().is_empty())
-                            .map(|text| text.parse().map_err(|_| "Invalid critical dice total"))
+                            .map(|text| {
+                                text.parse().map_err(|_| {
+                                    FormError::invalid_field("Invalid critical dice total")
+                                })
+                            })
                             .transpose()?,
                         spell: pcgen_core::class_play::DefenseRequest {
                             target,
@@ -314,7 +329,7 @@ pub(super) fn execute(
             value(f, "equipment")?,
             value(f, "quantity")?
                 .parse()
-                .map_err(|_| "Invalid projectile quantity")?,
+                .map_err(|_| FormError::invalid_field("Invalid projectile quantity"))?,
             value(f, "source")?,
         )?),
         "shuriken_external_throw" => {
@@ -322,7 +337,10 @@ pub(super) fn execute(
             let loss_die = f
                 .get("loss_die")
                 .filter(|text| !text.trim().is_empty())
-                .map(|text| text.parse::<u32>().map_err(|_| "Invalid miss loss d100"))
+                .map(|text| {
+                    text.parse::<u32>()
+                        .map_err(|_| FormError::invalid_field("Invalid miss loss d100"))
+                })
                 .transpose()?;
             Ok(engine.record_external_shuriken_throw(
                 d,
@@ -348,6 +366,8 @@ pub(super) fn execute(
             f.contains_key("opportunities"),
             value(f, "source")?,
         )?),
-        _ => Err("Unknown shuriken ammunition operation".into()),
+        _ => Err(FormError::invalid_field(
+            "Unknown shuriken ammunition operation",
+        )),
     }
 }

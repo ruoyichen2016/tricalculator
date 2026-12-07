@@ -4,7 +4,7 @@
 use super::super::form_spec::{
     FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption, StatusList, TableSpec,
 };
-use super::super::forms::{number, value, FormResult};
+use super::super::forms::{number, value, FormError, FormResult};
 use super::serde_form::{
     append_tapestry_targets, checkbox, deserialize_form, from_str, opt_from_str, parse_enum,
     parse_targets, roll,
@@ -796,7 +796,7 @@ pub(super) fn render_tapestry(out: &mut String, id: &str, d: &CharacterDraft) {
     });
 }
 
-fn parse_cast_request(f: &BTreeMap<String, String>) -> Result<CastRequest, String> {
+fn parse_cast_request(f: &BTreeMap<String, String>) -> FormResult<CastRequest> {
     let mut cloaked_target_sources = BTreeMap::new();
     for entry in f
         .get("cloaked_target_sources")
@@ -806,14 +806,18 @@ fn parse_cast_request(f: &BTreeMap<String, String>) -> Result<CastRequest, Strin
         .map(str::trim)
         .filter(|entry| !entry.is_empty())
     {
-        let (target, source) = entry.split_once('=').ok_or(
-            "Cloaked target evidence must use actor=source entries separated by semicolons",
-        )?;
+        let (target, source) = entry.split_once('=').ok_or_else(|| {
+            FormError::invalid_field(
+                "Cloaked target evidence must use actor=source entries separated by semicolons",
+            )
+        })?;
         if cloaked_target_sources
             .insert(target.trim().to_owned(), source.trim().to_owned())
             .is_some()
         {
-            return Err("Duplicate Cloaked Casting actor evidence".into());
+            return Err(FormError::invalid_field(
+                "Duplicate Cloaked Casting actor evidence",
+            ));
         }
     }
     let mut request = CastRequest {
@@ -828,7 +832,7 @@ fn parse_cast_request(f: &BTreeMap<String, String>) -> Result<CastRequest, Strin
     for name in CAST_METAMAGIC_RULES {
         if f.contains_key(&format!("apply_{name}")) || f.contains_key(&format!("sudden_{name}")) {
             let rule = SpellRule::deserialize(name.into_deserializer())
-                .map_err(|_: de::value::Error| "Unknown metamagic")?;
+                .map_err(|_: de::value::Error| FormError::invalid_field("Unknown metamagic"))?;
             request.metamagic.push(rule);
             if f.contains_key(&format!("sudden_{name}")) {
                 request.sudden.push(rule);
@@ -838,7 +842,7 @@ fn parse_cast_request(f: &BTreeMap<String, String>) -> Result<CastRequest, Strin
     let instant = value(f, "instant")?;
     if !instant.is_empty() {
         let rule = SpellRule::deserialize(instant.into_deserializer())
-            .map_err(|_: de::value::Error| "Unknown metamagic")?;
+            .map_err(|_: de::value::Error| FormError::invalid_field("Unknown metamagic"))?;
         request.instant_metamagic = Some(rule);
         if !request.metamagic.contains(&rule) {
             request.metamagic.push(rule);
@@ -852,7 +856,7 @@ fn has_nonempty_key(f: &BTreeMap<String, String>, keys: &[&str]) -> bool {
         .any(|key| f.get(*key).is_some_and(|value| !value.trim().is_empty()))
 }
 
-fn validate_cast_delivery_exclusivity(f: &BTreeMap<String, String>) -> Result<(), String> {
+fn validate_cast_delivery_exclusivity(f: &BTreeMap<String, String>) -> FormResult<()> {
     if f.get("domain_sacrifice")
         .is_some_and(|name| !name.trim().is_empty())
         && (has_nonempty_key(
@@ -866,7 +870,7 @@ fn validate_cast_delivery_exclusivity(f: &BTreeMap<String, String>) -> Result<()
             ],
         ) || f.contains_key("familiar_touch_contact"))
     {
-        return Err("Domain conversion cannot be combined with another delivery path; its preparation payment must not be silently ignored".into());
+        return Err(FormError::invalid_field("Domain conversion cannot be combined with another delivery path; its preparation payment must not be silently ignored"));
     }
     if f.get("cleric_prepared_origin")
         .is_some_and(|value| !value.is_empty())
@@ -883,7 +887,7 @@ fn validate_cast_delivery_exclusivity(f: &BTreeMap<String, String>) -> Result<()
         ) || f.contains_key("familiar_touch_contact")
             || f.contains_key("invisibility_attack"))
     {
-        return Err("Prepared-origin casting requires its own delivery path; do not combine it with conversion, sharing or alternate delivery".into());
+        return Err(FormError::invalid_field("Prepared-origin casting requires its own delivery path; do not combine it with conversion, sharing or alternate delivery"));
     }
     Ok(())
 }
@@ -907,7 +911,7 @@ fn execute_cast_record(
         ) || f.contains_key("familiar_touch_contact")
             || f.contains_key("invisibility_attack")
         {
-            return Err("Choose one delivery: direct illumination object touch or familiar/companion/mount delivery; the direct object operation is not a completed foe attack".into());
+            return Err(FormError::invalid_field("Choose one delivery: direct illumination object touch or familiar/companion/mount delivery; the direct object operation is not a completed foe attack"));
         }
         return match mode.as_str() {
             "establish" => Ok(engine.cast_native_illumination(
@@ -922,7 +926,7 @@ fn execute_cast_record(
                 value(f, "opposing_illumination")?,
                 value(f, "illumination_source")?,
             )?),
-            _ => Err("Invalid illumination use".into()),
+            _ => Err(FormError::invalid_field("Invalid illumination use")),
         };
     }
     if let Some(familiar) = f
@@ -934,7 +938,7 @@ fn execute_cast_record(
             .any(|key| f.get(*key).is_some_and(|value| !value.is_empty()))
             || f.contains_key("invisibility_attack")
         {
-            return Err("Familiar touch designation uses its own casting path; simultaneous sharing and completed foe-attack classification are not implemented for this path".into());
+            return Err(FormError::invalid_field("Familiar touch designation uses its own casting path; simultaneous sharing and completed foe-attack classification are not implemented for this path"));
         }
         return Ok(engine.cast_familiar_touch_spell(
             d,
@@ -954,7 +958,7 @@ fn execute_cast_shared_or_ordinary(
 ) -> FormResult<PlayResult> {
     if let Some(mode) = f.get("familiar_spell").filter(|value| !value.is_empty()) {
         if f.contains_key("invisibility_attack") {
-            return Err("Familiar sharing is a self/companion delivery path; do not classify it as a completed foe-targeting spell".into());
+            return Err(FormError::invalid_field("Familiar sharing is a self/companion delivery path; do not classify it as a completed foe-targeting spell"));
         }
         let animal = f.get("companion_spell").filter(|value| !value.is_empty());
         let mount = f.get("mount_spell").filter(|value| !value.is_empty());
@@ -963,19 +967,19 @@ fn execute_cast_shared_or_ordinary(
                 || animal.is_some_and(|value| value != "share_self")
                 || mount.is_some_and(|value| value != "share_self"))
         {
-            return Err(
-                "Simultaneous sharing requires Share Self for every selected recipient".into(),
-            );
+            return Err(FormError::invalid_field(
+                "Simultaneous sharing requires Share Self for every selected recipient",
+            ));
         }
         let mode = parse_enum(f, "familiar_spell", "Invalid familiar spell mode")?;
         Ok(engine.cast_familiar_spell(d, request, mode, animal.is_some(), mount.is_some())?)
     } else if let Some(mode) = f.get("mount_spell").filter(|value| !value.is_empty()) {
         if f.contains_key("invisibility_attack") {
-            return Err("Mount sharing is a separate delivery path; do not classify its casting as a completed foe-targeting spell".into());
+            return Err(FormError::invalid_field("Mount sharing is a separate delivery path; do not classify its casting as a completed foe-targeting spell"));
         }
         if let Some(companion_mode) = f.get("companion_spell").filter(|value| !value.is_empty()) {
             if mode != "share_self" || companion_mode != "share_self" {
-                return Err("Simultaneous native sharing requires Share Self for both recipients; Personal Instead selects one recipient".into());
+                return Err(FormError::invalid_field("Simultaneous native sharing requires Share Self for both recipients; Personal Instead selects one recipient"));
             }
             return Ok(engine.cast_companion_and_mount_spell(d, request)?);
         }
@@ -986,7 +990,7 @@ fn execute_cast_shared_or_ordinary(
         .is_some_and(|value| !value.is_empty())
     {
         if f.contains_key("invisibility_attack") {
-            return Err("Companion sharing is a separate delivery path; do not classify its casting as a completed foe-targeting spell".into());
+            return Err(FormError::invalid_field("Companion sharing is a separate delivery path; do not classify its casting as a completed foe-targeting spell"));
         }
         let mode = parse_enum(f, "companion_spell", "Invalid companion spell mode")?;
         Ok(engine.cast_companion_spell(d, request, mode)?)
@@ -997,7 +1001,11 @@ fn execute_cast_shared_or_ordinary(
         let domain = match origin.as_str() {
             "ordinary" => false,
             "domain" => true,
-            _ => return Err("Choose ordinary or domain prepared origin".into()),
+            _ => {
+                return Err(FormError::invalid_field(
+                    "Choose ordinary or domain prepared origin",
+                ))
+            }
         };
         Ok(engine.cast_cleric_prepared_origin(
             d,
@@ -1010,7 +1018,7 @@ fn execute_cast_shared_or_ordinary(
         .filter(|name| !name.trim().is_empty())
     {
         if f.contains_key("invisibility_attack") {
-            return Err("Domain conversion requires its own invisibility ordering integration; do not classify it through this ordinary-cast shortcut".into());
+            return Err(FormError::invalid_field("Domain conversion requires its own invisibility ordering integration; do not classify it through this ordinary-cast shortcut"));
         }
         let timing = match f
             .get("domain_sudden_timing")
@@ -1020,7 +1028,11 @@ fn execute_cast_shared_or_ordinary(
             "" => None,
             "no_delay" => Some((true, value(f, "domain_sudden_source")?)),
             "delay" => Some((false, value(f, "domain_sudden_source")?)),
-            _ => return Err("Invalid Sudden conversion timing ruling".into()),
+            _ => {
+                return Err(FormError::invalid_field(
+                    "Invalid Sudden conversion timing ruling",
+                ))
+            }
         };
         if d.class_play.divine.spontaneous_domain_casting.is_some() {
             Ok(engine.cast_spontaneous_domain_with_sudden_timing(
@@ -1127,7 +1139,7 @@ fn execute_metamagic_use(
 ) -> FormResult<PlayResult> {
     let rule = |s: &str| {
         SpellRule::deserialize(s.into_deserializer())
-            .map_err(|_: de::value::Error| "Unknown metamagic".to_string())
+            .map_err(|_: de::value::Error| FormError::invalid_field("Unknown metamagic"))
     };
     let existing = f
         .keys()
@@ -1189,7 +1201,7 @@ pub(super) fn execute(
                     .resources
                     .tapestry
                     .as_ref()
-                    .ok_or("No tapestry")?
+                    .ok_or_else(|| FormError::rejected("No tapestry"))?
                     .casting_track
                     .clone(),
                 spell: value(f, "spell")?.into(),
@@ -1204,7 +1216,7 @@ pub(super) fn execute(
                 .resources
                 .tapestry
                 .as_ref()
-                .ok_or("No tapestry")?
+                .ok_or_else(|| FormError::rejected("No tapestry"))?
                 .stored
                 .len();
             let targets = (0..n)
@@ -1253,7 +1265,7 @@ pub(super) fn execute(
                 included_scroll_synergy: f.contains_key("included_scroll_synergy"),
                 requested_school_modifier: value(f, "school_modifier")?
                     .parse::<i32>()
-                    .map_err(|_| "Invalid specialist modifier".to_string())?,
+                    .map_err(|_| FormError::invalid_field("Invalid specialist modifier"))?,
                 included_school_modifier: f.contains_key("included_school_modifier"),
                 source: value(f, "source")?,
                 actual: f.contains_key("actual_reading"),

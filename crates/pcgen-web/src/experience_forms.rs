@@ -1,7 +1,7 @@
 //! English source-bound actual experience accounting controls.
 use super::{
     form_spec::{FieldDef as F, FormCtx},
-    forms::{number, value},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -73,37 +73,31 @@ pub(super) fn execute(
     engine: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     match value(f, "op")? {
-        "native_xp_initialize" => engine
-            .initialize_native_experience(
-                d,
-                value(f, "balance")?
-                    .parse()
-                    .map_err(|_| "Invalid actual XP balance")?,
-                number(f, "effective_level")?,
-                value(f, "source")?,
-                f.contains_key("actual_event"),
-            )
-            .map_err(Into::into),
-        "native_xp_change" => engine
-            .change_native_experience(
-                d,
-                value(f, "event")?,
-                number(f, "amount")?,
-                f.contains_key("gain"),
-                value(f, "source")?,
-                f.contains_key("actual_event"),
-            )
-            .map_err(Into::into),
-        "native_xp_rebind" => engine
-            .rebind_native_experience_level(
-                d,
-                number(f, "effective_level")?,
-                value(f, "source")?,
-                f.contains_key("actual_event"),
-            )
-            .map_err(Into::into),
-        _ => Err("Unknown actual XP operation".into()),
+        "native_xp_initialize" => Ok(engine.initialize_native_experience(
+            d,
+            value(f, "balance")?
+                .parse()
+                .map_err(|_| FormError::invalid_field("Invalid actual XP balance"))?,
+            number(f, "effective_level")?,
+            value(f, "source")?,
+            f.contains_key("actual_event"),
+        )?),
+        "native_xp_change" => Ok(engine.change_native_experience(
+            d,
+            value(f, "event")?,
+            number(f, "amount")?,
+            f.contains_key("gain"),
+            value(f, "source")?,
+            f.contains_key("actual_event"),
+        )?),
+        "native_xp_rebind" => Ok(engine.rebind_native_experience_level(
+            d,
+            number(f, "effective_level")?,
+            value(f, "source")?,
+            f.contains_key("actual_event"),
+        )?),
+        _ => Err(FormError::invalid_field("Unknown actual XP operation")),
     }
 }

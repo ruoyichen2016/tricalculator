@@ -1,7 +1,7 @@
 //! Complete Psionic p.12 Corruption and Madness psychic aura.
 use crate::divine_mind::aura_engine::{
-    reject_input, reject_missing, reject_rule, reject_unimpl, AuraContext, LegacyExt,
-    MantleAuraEngine, MantleGate, OptionExt, QueuedTriggerLedger,
+    reject_input, reject_missing, reject_rule, reject_unimpl, AuraContext, MantleAuraEngine,
+    MantleGate, OptionExt, QueuedTriggerLedger,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineResult};
 use pcgen_core::{
@@ -276,23 +276,20 @@ impl Engine {
             .damage
             .as_ref()
             .map(|p| crate::class_actions::damage_range(p, original.caster_level, 0, &[]))
-            .transpose()
-            .engine()?;
+            .transpose()?;
         let mut state = d.class_play.clone();
-        let casting = self
-            .record_spell_effect(
-                d,
-                &mut state,
-                crate::spell_defenses::recording::SpellEffectRecord {
-                    spell: &original.spell,
-                    cl: original.caster_level,
-                    dc: original.save_dc,
-                    damage: damage.as_ref(),
-                    use_feats: false,
-                    metamagic: &[],
-                },
-            )
-            .engine()?;
+        let casting = self.record_spell_effect(
+            d,
+            &mut state,
+            crate::spell_defenses::recording::SpellEffectRecord {
+                spell: &original.spell,
+                cl: original.caster_level,
+                dc: original.save_dc,
+                damage: damage.as_ref(),
+                use_feats: false,
+                metamagic: &[],
+            },
+        )?;
         let event = state
             .scene
             .cast_effects

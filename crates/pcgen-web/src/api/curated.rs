@@ -286,13 +286,15 @@ fn load_export_draft_and_engine(
             })?
         };
         let pcc_path = resolve_rule_path(&state.config, pcc_raw);
-        let engine = cached_engine(state, &pcc_path).map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+        let engine = cached_engine(state, &pcc_path)
+            .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
         return Ok((envelope.character, engine));
     }
     let pcc_path = resolve_rule_path(&state.config, pcc);
     let pcg_path = ensure_confined_path(&state.config, resolve_path(&state.config.data_root, pcg))
-        .map_err(|e| (StatusCode::BAD_REQUEST, e))?;
-    let engine = cached_engine(state, &pcc_path).map_err(|e| (StatusCode::BAD_REQUEST, e))?;
+        .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+    let engine =
+        cached_engine(state, &pcc_path).map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
     let draft = parse_pcg_draft_file(&pcg_path)
         .map(draft_from_pcg)
         .map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;

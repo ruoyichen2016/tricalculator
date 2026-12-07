@@ -179,23 +179,6 @@ impl<T> OptionExt<T> for Option<T> {
     }
 }
 
-/// Bridge for calling unmigrated `Result<T, String>` helpers inside `EngineResult` cores.
-pub(crate) trait LegacyExt<T> {
-    fn engine(self) -> EngineResult<T>;
-}
-
-impl<T> LegacyExt<T> for Result<T, String> {
-    fn engine(self) -> EngineResult<T> {
-        self.map_err(EngineError::from_legacy)
-    }
-}
-
-impl<T> LegacyExt<T> for EngineResult<T> {
-    fn engine(self) -> EngineResult<T> {
-        self
-    }
-}
-
 pub(crate) fn reject_rule(bad: bool, msg: &str) -> EngineResult<()> {
     if bad {
         return Err(EngineError::rule_failure(msg));
@@ -300,7 +283,7 @@ impl MantleAuraEngine {
         success: bool,
         facts: Vec<String>,
     ) -> EngineResult<PlayResult> {
-        crate::feature_resolution::finish(state, success, facts).engine()
+        crate::feature_resolution::finish(state, success, facts)
     }
 
     pub(crate) fn draft_with_state(d: &CharacterDraft, state: &ClassPlay) -> CharacterDraft {
@@ -400,7 +383,6 @@ impl<'a> MantleGate<'a> {
             ActionCost::Swift => crate::reactive_actions::spend_swift(state),
             ActionCost::Immediate => crate::reactive_actions::spend_immediate(state),
         }
-        .engine()
     }
 
     /// Derive checked total shared psionic power-point capacity across supported classes.
@@ -434,15 +416,15 @@ impl<'a> MantleGate<'a> {
     }
 
     pub(crate) fn require_supernatural_self(&self) -> EngineResult<()> {
-        crate::spellthief::require_supernatural_use(self.draft, "self").engine()
+        crate::spellthief::require_supernatural_use(self.draft, "self")
     }
 
     pub(crate) fn require_action_available(&self) -> EngineResult<()> {
-        crate::monk_actions::require_action_available(self.draft).engine()
+        crate::monk_actions::require_action_available(self.draft)
     }
 
     pub(crate) fn require_attention(&self) -> EngineResult<()> {
-        crate::combat::require_attention(self.draft).engine()
+        crate::combat::require_attention(self.draft)
     }
 
     pub(crate) fn require_own_turn(&self, msg: &str) -> EngineResult<u64> {

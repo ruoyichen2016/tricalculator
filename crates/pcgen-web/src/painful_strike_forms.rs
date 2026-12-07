@@ -1,7 +1,7 @@
 //! Original Dragon #344 Painful Strike: physiology, declaration and timed effect.
 use super::{
     form_spec::{FieldDef as F, FormCtx},
-    forms::{value, FormResult},
+    forms::{value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -296,11 +296,11 @@ pub(super) fn execute(
                 class_id: value(f, "class_id")?,
                 class_level: value(f, "level")?
                     .parse()
-                    .map_err(|_| "Invalid source class level")?,
+                    .map_err(|_| FormError::invalid_field("Invalid source class level"))?,
                 benefit: serde_json::from_value(serde_json::Value::String(
                     value(f, "benefit")?.into(),
                 ))
-                .map_err(|_| "Invalid class-linked benefit")?,
+                .map_err(|_| FormError::invalid_field("Invalid class-linked benefit"))?,
                 evidence: value(f, "source")?,
                 actual_class_grant: f.contains_key("actual"),
             },
@@ -316,9 +316,9 @@ pub(super) fn execute(
                 .get("massive_roll")
                 .filter(|value| !value.trim().is_empty())
                 .map(|value| {
-                    value
-                        .parse::<u32>()
-                        .map_err(|_| "Invalid linked-recipient massive-damage d20")
+                    value.parse::<u32>().map_err(|_| {
+                        FormError::invalid_field("Invalid linked-recipient massive-damage d20")
+                    })
                 })
                 .transpose()?;
             Ok(engine.queue_burning_link(
@@ -329,7 +329,7 @@ pub(super) fn execute(
                     precision: serde_json::from_value(serde_json::Value::String(
                         value(f, "precision")?.into(),
                     ))
-                    .map_err(|_| "Invalid Burning Link precision pool")?,
+                    .map_err(|_| FormError::invalid_field("Invalid Burning Link precision pool"))?,
                     massive_roll,
                     declared: d.class_play.scene.encounter.seconds,
                     source: value(f, "source")?.into(),
@@ -340,8 +340,9 @@ pub(super) fn execute(
         "lacerate_hands" => Ok(engine.record_lacerate_hands(
             d,
             value(f, "target")?,
-            serde_json::from_str(value(f, "hands")?)
-                .map_err(|error| format!("Invalid hand profile: {error}"))?,
+            serde_json::from_str(value(f, "hands")?).map_err(|error| {
+                FormError::invalid_field(format!("Invalid hand profile: {error}"))
+            })?,
             value(f, "source")?,
             f.contains_key("actual"),
         )?),
@@ -353,10 +354,10 @@ pub(super) fn execute(
                 precision: serde_json::from_value(serde_json::Value::String(
                     value(f, "precision")?.into(),
                 ))
-                .map_err(|_| "Invalid Lacerate precision pool")?,
+                .map_err(|_| FormError::invalid_field("Invalid Lacerate precision pool"))?,
                 fortitude_die: value(f, "die")?
                     .parse()
-                    .map_err(|_| "Invalid Fortitude d20")?,
+                    .map_err(|_| FormError::invalid_field("Invalid Fortitude d20"))?,
                 dc_source: value(f, "dc_source")?.into(),
                 declared: d.class_play.scene.encounter.seconds,
                 source: value(f, "source")?.into(),
@@ -382,11 +383,11 @@ pub(super) fn execute(
             d,
             value(f, "target")?,
             serde_json::from_value(serde_json::Value::String(value(f, "precision")?.into()))
-                .map_err(|_| "Invalid Painful Strike precision pool")?,
+                .map_err(|_| FormError::invalid_field("Invalid Painful Strike precision pool"))?,
             value(f, "source")?,
             f.contains_key("declared_before_attack_roll"),
         )?),
         "painful_strike_clear" => Ok(engine.clear_painful_strike_attack(d)?),
-        _ => Err("Unknown Painful Strike action".into()),
+        _ => Err(FormError::invalid_field("Unknown Painful Strike action")),
     }
 }

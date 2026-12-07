@@ -9,7 +9,7 @@ fn require_actual_held_object(
     state: &pcgen_core::class_play::ClassPlay,
     id: &str,
     object: &SunderObject,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     if !matches!(
         object.kind,
         SunderObjectKind::HeldWeapon | SunderObjectKind::HeldShield
@@ -17,13 +17,14 @@ fn require_actual_held_object(
         return Ok(());
     }
     if let Some(profile) = state.martial_stealth.lacerate_hands.get(&object.holder) {
-        let actor = state
-            .scene
-            .actors
-            .get(&object.holder)
-            .ok_or("Register the actual object's holder")?;
+        let actor =
+            state.scene.actors.get(&object.holder).ok_or_else(|| {
+                EngineError::missing_evidence("Register the actual object's holder")
+            })?;
         if profile.body != actor.body || profile.creature_type != actor.creature_type {
-            return Err("Resolve changed hand anatomy before a held-object opposed defense".into());
+            return Err(EngineError::rule_failure(
+                "Resolve changed hand anatomy before a held-object opposed defense",
+            ));
         }
         if !profile.hands.iter().any(|(hand, item)| {
             !crate::painful_strike::hand_disabled(state, &object.holder, hand)
@@ -33,7 +34,7 @@ fn require_actual_held_object(
                         || object.equipment.as_ref() == Some(item)
                 })
         }) {
-            return Err("This object is no longer in a usable recorded hand; dropped/unattended objects cannot use the original holder's opposed weapon defense".into());
+            return Err(EngineError::rule_failure("This object is no longer in a usable recorded hand; dropped/unattended objects cannot use the original holder's opposed weapon defense"));
         }
     }
     Ok(())
@@ -321,7 +322,7 @@ fn prepare_sunder_focus_contexts(
         {
             return Err(EngineError::rule_failure("Destruction focus expenditure requires the acquired active mantle, actual native focus, and a sourced pre-roll declaration of timing that also spends focus on a miss"));
         }
-        crate::spellthief::require_supernatural_use(d, "self").map_err(EngineError::from_legacy)?;
+        crate::spellthief::require_supernatural_use(d, "self")?;
         d.class_play.psionics.psionic_focus.clone()
     } else {
         None
@@ -365,9 +366,9 @@ fn validate_sunder_scene_and_target<'a>(
     {
         return Err(EngineError::invalid_input("Identify one actual sunder attack, d20, resolved opportunity/reaction facts, effective physical weapon and bounded source evidence"));
     }
-    crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-    crate::native_charge::require_attack_action(d).map_err(EngineError::from_legacy)?;
-    crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+    crate::monk_actions::require_action_available(d)?;
+    crate::native_charge::require_attack_action(d)?;
+    crate::combat::require_attention(d)?;
     if !d
         .class_play
         .combat
@@ -390,8 +391,7 @@ fn validate_sunder_scene_and_target<'a>(
                 "Register the actual object and its holder before sundering",
             )
         })?;
-    require_actual_held_object(&d.class_play, &r.object, object)
-        .map_err(EngineError::from_legacy)?;
+    require_actual_held_object(&d.class_play, &r.object, object)?;
     if object.current_hp == 0
         || object.kind == SunderObjectKind::WornArmor
         || object.holder == "self"
@@ -490,7 +490,7 @@ fn commit_sunder_outcome(input: SunderCommitInput<'_>) -> EngineResult<PlayResul
     let weapon = validated.weapon();
     let mut state = damage_d.class_play.clone();
     note_attack_roll(&mut state);
-    crate::reactive_actions::spend_standard_action(&mut state).map_err(EngineError::from_legacy)?;
+    crate::reactive_actions::spend_standard_action(&mut state)?;
     crate::divine_mind::consume_force_attack(&mut state, "self");
     if let Some(sequence) = state
         .combat
@@ -587,7 +587,7 @@ fn commit_sunder_outcome(input: SunderCommitInput<'_>) -> EngineResult<PlayResul
             r.source
         ),
     ];
-    crate::feature_resolution::finish(state, attack.hit, facts).map_err(EngineError::from_legacy)
+    crate::feature_resolution::finish(state, attack.hit, facts)
 }
 
 impl Engine {
@@ -597,7 +597,7 @@ impl Engine {
         penalty: u32,
         evidence: &str,
         before_attacks: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         crate::monk_actions::require_action_available(d)?;
         let turn = d
             .class_play
@@ -606,10 +606,12 @@ impl Engine {
             .reactive_actions
             .as_ref()
             .filter(|turn| turn.own_turn_open)
-            .ok_or("Open the actual own turn before choosing Power Attack")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("Open the actual own turn before choosing Power Attack")
+            })?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let feat = self.pack().entities.iter().any(|entity| {
             entity.name.eq_ignore_ascii_case("Power Attack")
@@ -627,7 +629,7 @@ impl Engine {
                 .as_ref()
                 .is_some_and(|choice| choice.own_turn == turn.turn)
         {
-            return Err("Acquire Power Attack and record one sourced choice before this turn's first attack, bounded by actual BAB; the choice cannot be revised this round".into());
+            return Err(EngineError::rule_failure("Acquire Power Attack and record one sourced choice before this turn's first attack, bounded by actual BAB; the choice cannot be revised this round"));
         }
         let mut state = d.class_play.clone();
         state.combat.power_attack_round = Some(pcgen_core::class_play::PowerAttackRound {
@@ -635,22 +637,21 @@ impl Engine {
             penalty,
             source: evidence.trim().into(),
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Power Attack chosen before attacks: melee attack penalty {penalty}, until the next actual own turn. Unarmed/natural attacks retain the light-weapon exception; no action spent. Source: {evidence}")]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("Power Attack chosen before attacks: melee attack penalty {penalty}, until the next actual own turn. Unarmed/natural attacks retain the light-weapon exception; no action spent. Source: {evidence}")])
     }
-    fn validate_sunder_defending_weapon(
-        &self,
-        weapon: &SunderDefendingWeapon,
-    ) -> Result<(), String> {
+    fn validate_sunder_defending_weapon(&self, weapon: &SunderDefendingWeapon) -> EngineResult<()> {
         let definition = self
             .pack()
             .equipment
             .get(&weapon.equipment)
-            .ok_or("Select the defender's actual native weapon identity")?;
+            .ok_or_else(|| {
+                EngineError::invalid_input("Select the defender's actual native weapon identity")
+            })?;
         if definition.damage.is_none()
             || !(-1000..=1000).contains(&weapon.attack_modifier)
             || !source(&weapon.source)
         {
-            return Err("Record the defender's complete current ordinary weapon attack modifier and source, excluding sunder grip and relative-size modifiers".into());
+            return Err(EngineError::invalid_input("Record the defender's complete current ordinary weapon attack modifier and source, excluding sunder grip and relative-size modifiers"));
         }
         if definition
             .wield
@@ -658,7 +659,9 @@ impl Engine {
             .is_some_and(|wield| wield.eq_ignore_ascii_case("Light"))
             && weapon.grip != SunderGrip::Light
         {
-            return Err("A light defending weapon retains the light-weapon sunder category".into());
+            return Err(EngineError::rule_failure(
+                "A light defending weapon retains the light-weapon sunder category",
+            ));
         }
         Ok(())
     }
@@ -667,7 +670,7 @@ impl Engine {
         d: &CharacterDraft,
         id: &str,
         object: SunderObject,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if id.trim().is_empty()
             || id.len() > 200
             || d.class_play.combat.sunder_objects.contains_key(id)
@@ -680,77 +683,81 @@ impl Engine {
             || object.current_hp > object.maximum_hp
             || !d.class_play.scene.actors.contains_key(&object.holder)
         {
-            return Err("Register one new physical object identity, its actual holder, bounded normal hardness/current and maximum HP, and source evidence".into());
+            return Err(EngineError::invalid_input("Register one new physical object identity, its actual holder, bounded normal hardness/current and maximum HP, and source evidence"));
         }
         if let Some(equipment) = &object.equipment {
             if !self.pack().equipment.contains_key(equipment) {
-                return Err("Object equipment identity is absent from the native catalog".into());
+                return Err(EngineError::invalid_input(
+                    "Object equipment identity is absent from the native catalog",
+                ));
             }
         }
         match object.kind {
             SunderObjectKind::HeldWeapon | SunderObjectKind::HeldShield => {
-                let weapon = object.defending_weapon.as_ref().ok_or(
-                    "A held weapon or shield needs the holder's actual defending weapon profile",
-                )?;
+                let weapon = object.defending_weapon.as_ref().ok_or_else(|| {
+                    EngineError::missing_evidence(
+                        "A held weapon or shield needs the holder's actual defending weapon profile",
+                    )
+                })?;
                 self.validate_sunder_defending_weapon(weapon)?;
                 if object.kind == SunderObjectKind::HeldWeapon
                     && object.equipment.as_deref() != Some(weapon.equipment.as_str())
                 {
-                    return Err(
-                        "The opposed defense of a held weapon uses that same recorded weapon"
-                            .into(),
-                    );
+                    return Err(EngineError::invalid_input(
+                        "The opposed defense of a held weapon uses that same recorded weapon",
+                    ));
                 }
             }
             _ => {
                 if object.defending_weapon.is_some() {
-                    return Err(
-                        "A carried/worn object uses object AC, not a defending weapon profile"
-                            .into(),
-                    );
+                    return Err(EngineError::invalid_input(
+                        "A carried/worn object uses object AC, not a defending weapon profile",
+                    ));
                 }
             }
         }
         let mut state = d.class_play.clone();
         state.combat.sunder_objects.insert(id.into(), object);
-        crate::feature_resolution::finish(state,true,vec![format!("Registered object {id}. Its sourced normal hardness and HP include actual material, size and enhancement effects. Registration grants no attack and cannot replace an existing object's damage ledger.")]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("Registered object {id}. Its sourced normal hardness and HP include actual material, size and enhancement effects. Registration grants no attack and cannot replace an existing object's damage ledger.")])
     }
     pub fn update_sunder_defending_weapon(
         &self,
         d: &CharacterDraft,
         id: &str,
         weapon: SunderDefendingWeapon,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.validate_sunder_defending_weapon(&weapon)?;
         let object = d
             .class_play
             .combat
             .sunder_objects
             .get(id)
-            .ok_or("Register the sunder object first")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the sunder object first"))?;
         require_actual_held_object(&d.class_play, id, object)?;
         if !matches!(
             object.kind,
             SunderObjectKind::HeldWeapon | SunderObjectKind::HeldShield
         ) || object.current_hp == 0
         {
-            return Err(
-                "Only an intact held weapon or shield has an opposed weapon defense".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Only an intact held weapon or shield has an opposed weapon defense",
+            ));
         }
         if object.kind == SunderObjectKind::HeldWeapon
             && object.equipment.as_deref() != Some(weapon.equipment.as_str())
         {
-            return Err("Defend the held weapon with that same weapon identity".into());
+            return Err(EngineError::invalid_input(
+                "Defend the held weapon with that same weapon identity",
+            ));
         }
         let mut state = d.class_play.clone();
         state
             .combat
             .sunder_objects
             .get_mut(id)
-            .ok_or("Object unavailable")?
+            .ok_or_else(|| EngineError::missing_evidence("Object unavailable"))?
             .defending_weapon = Some(weapon);
-        crate::feature_resolution::finish(state,true,vec![format!("Updated {id}'s actual current defending weapon attack profile. Object HP and hardness were not reset.")]).map_err(Into::into)
+        crate::feature_resolution::finish(state,true,vec![format!("Updated {id}'s actual current defending weapon attack profile. Object HP and hardness were not reset.")])
     }
     fn validate_sunder_weapon_and_declarations(
         &self,
@@ -766,9 +773,7 @@ impl Engine {
             .ok_or_else(|| {
                 EngineError::missing_evidence("Save the actual wielded melee weapon setup first")
             })?;
-        let setup = self
-            .validated_melee_weapon_setup(d, weapon_setup)
-            .map_err(EngineError::from_legacy)?;
+        let setup = self.validated_melee_weapon_setup(d, weapon_setup)?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
             return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
@@ -895,8 +900,7 @@ impl Engine {
         } else {
             SunderGrip::OneHanded
         };
-        let finesse = crate::weapon_finesse::attack_delta(d, snapshot, weapon, false)
-            .map_err(EngineError::from_legacy)?;
+        let finesse = crate::weapon_finesse::attack_delta(d, snapshot, weapon, false)?;
         let (power_penalty, _) =
             power_attack_modifiers(self, d, snapshot, weapon, setup.two_handed, false);
         let kiai = crate::samurai::kiai_bonus(d);
@@ -962,9 +966,7 @@ impl Engine {
         holder_id: &str,
         won: bool,
     ) -> EngineResult<bool> {
-        let blindsight = self
-            .scout_attack_blindsight(d, holder_id)
-            .map_err(EngineError::from_legacy)?;
+        let blindsight = self.scout_attack_blindsight(d, holder_id)?;
         let concealment = r.concealment.max(
             if !blindsight
                 && (crate::combat::blinded(&d.class_play, "self")
@@ -1027,8 +1029,7 @@ impl Engine {
                 let defender = object.defending_weapon.as_ref().ok_or_else(|| {
                     EngineError::missing_evidence("Record the actual defending weapon profile")
                 })?;
-                self.validate_sunder_defending_weapon(defender)
-                    .map_err(EngineError::from_legacy)?;
+                self.validate_sunder_defending_weapon(defender)?;
                 let mut other_die = r
                     .opposed_die
                     .filter(|die| (1..=20).contains(die))
@@ -1082,8 +1083,7 @@ impl Engine {
                 if r.opposed_die.is_some() || !r.tie_rerolls.is_empty() {
                     return Err(EngineError::invalid_input("A carried/worn item is attacked against object AC, without an opposed weapon roll"));
                 }
-                let dexterity = (crate::necromancy::score_for_character(d, &object.holder, "DEX")
-                    .map_err(EngineError::from_legacy)?
+                let dexterity = (crate::necromancy::score_for_character(d, &object.holder, "DEX")?
                     - 10)
                     .div_euclid(2);
                 let ac = 10 + size_ac(object.size) + dexterity;
@@ -1205,8 +1205,7 @@ impl Engine {
         );
         let (number, sides) = if monk_unarmed {
             let (number, sides) = self
-                .monk_unarmed_damage_dice(damage_d, damage_snapshot.size_rank)
-                .map_err(EngineError::from_legacy)?
+                .monk_unarmed_damage_dice(damage_d, damage_snapshot.size_rank)?
                 .ok_or_else(|| EngineError::rule_data("Monk unarmed damage unavailable"))?;
             (
                 usize::try_from(number)

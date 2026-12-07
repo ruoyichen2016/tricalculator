@@ -1,7 +1,7 @@
 //! Bard performance controls; hearing is an explicit scene fact.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec},
-    forms::{value, FormResult},
+    forms::{value, FormError, FormResult},
 };
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
 use std::collections::BTreeMap;
@@ -461,10 +461,10 @@ fn render_courage(ui: &mut FormCtx, d: &CharacterDraft) {
     );
 }
 
-fn optional_u32(f: &BTreeMap<String, String>, key: &str, err: &str) -> Result<Option<u32>, String> {
+fn optional_u32(f: &BTreeMap<String, String>, key: &str, err: &str) -> FormResult<Option<u32>> {
     f.get(key)
         .filter(|s| !s.trim().is_empty())
-        .map(|s| s.parse().map_err(|_| err.to_string()))
+        .map(|s| s.parse().map_err(|_| FormError::invalid_field(err)))
         .transpose()
 }
 
@@ -472,7 +472,7 @@ fn prefixed_u32_map(
     f: &BTreeMap<String, String>,
     prefix: &str,
     err: &str,
-) -> Result<BTreeMap<String, u32>, String> {
+) -> FormResult<BTreeMap<String, u32>> {
     f.iter()
         .filter_map(|(k, v)| {
             k.strip_prefix(prefix)
@@ -482,7 +482,8 @@ fn prefixed_u32_map(
         .map(|(id, v)| {
             Ok((
                 id.to_owned(),
-                v.parse::<u32>().map_err(|_| err.to_string())?,
+                v.parse::<u32>()
+                    .map_err(|_| FormError::invalid_field(err))?,
             ))
         })
         .collect()
@@ -508,13 +509,13 @@ fn execute_greatness_start(
             target.clone(),
             [
                 first
-                    .ok_or("Supply both bonus Hit Dice")?
+                    .ok_or_else(|| FormError::invalid_field("Supply both bonus Hit Dice"))?
                     .parse::<u32>()
-                    .map_err(|_| "Invalid first d10")?,
+                    .map_err(|_| FormError::invalid_field("Invalid first d10"))?,
                 second
-                    .ok_or("Supply both bonus Hit Dice")?
+                    .ok_or_else(|| FormError::invalid_field("Supply both bonus Hit Dice"))?
                     .parse::<u32>()
-                    .map_err(|_| "Invalid second d10")?,
+                    .map_err(|_| FormError::invalid_field("Invalid second d10"))?,
             ],
         );
     }
@@ -535,7 +536,7 @@ fn execute_freedom_release(
         .bard
         .song_of_freedom
         .as_ref()
-        .ok_or("No Song of Freedom performance")?;
+        .ok_or_else(|| FormError::not_found("No Song of Freedom performance"))?;
     let mut requests = BTreeMap::new();
     for effect in d
         .class_play
@@ -564,7 +565,9 @@ fn execute_freedom_release(
                 spell_level: 0, // Native adapter replaces this with original captured level.
                 dispellable: f.contains_key(&format!("freedom_dispellable_{key}")),
                 cursed_item: f.contains_key(&format!("freedom_item_{key}")),
-                roll: roll.parse().map_err(|_| "Invalid caster-level check die")?,
+                roll: roll
+                    .parse()
+                    .map_err(|_| FormError::invalid_field("Invalid caster-level check die"))?,
             },
         );
     }
@@ -578,15 +581,17 @@ fn execute_save_morale_included(
 ) -> FormResult<PlayResult> {
     let target = value(f, "target")?;
     if !d.class_play.scene.actors.contains_key(target) {
-        return Err("Unknown target".into());
+        return Err(FormError::not_found("Unknown target"));
     }
     let mut amounts = BTreeMap::new();
     for kind in ["Fortitude", "Reflex", "Will"] {
         let amount = value(f, kind)?
             .parse::<i32>()
-            .map_err(|_| "Invalid morale bonus")?;
+            .map_err(|_| FormError::invalid_field("Invalid morale bonus"))?;
         if !(0..=100).contains(&amount) {
-            return Err("Morale component must be between 0 and 100".into());
+            return Err(FormError::invalid_field(
+                "Morale component must be between 0 and 100",
+            ));
         }
         amounts.insert(kind.into(), amount);
     }
@@ -595,7 +600,10 @@ fn execute_save_morale_included(
         .bard
         .save_morale_included
         .insert(target.into(), amounts);
-    state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
+    state.revision = state
+        .revision
+        .checked_add(1)
+        .ok_or_else(|| FormError::rule_data("Revision overflow"))?;
     Ok(PlayResult {
         state,
         success: true,
@@ -626,7 +634,9 @@ fn execute_bard_suggestion(
         targets.insert(
             target.into(),
             pcgen_core::bard::SuggestionTarget {
-                will_roll: roll.parse().map_err(|_| "Invalid Will roll")?,
+                will_roll: roll
+                    .parse()
+                    .map_err(|_| FormError::invalid_field("Invalid Will roll"))?,
                 penetration_roll,
                 understands_language: f.contains_key(&format!("suggest_language_{target}")),
                 reasonable_save_penalty: super::forms::number(
@@ -747,7 +757,7 @@ fn execute_fascinate_and_songs(
                 .bard
                 .competence
                 .as_ref()
-                .ok_or("No competence performance")?;
+                .ok_or_else(|| FormError::not_found("No competence performance"))?;
             let total = e.inspired_ally_skill_total(
                 d,
                 &p.target,
@@ -755,11 +765,14 @@ fn execute_fascinate_and_songs(
                 super::forms::number(f, "roll")?,
                 value(f, "base_bonus")?
                     .parse()
-                    .map_err(|_| "Invalid skill bonus")?,
+                    .map_err(|_| FormError::invalid_field("Invalid skill bonus"))?,
                 super::forms::number(f, "included")?,
             )?;
             let mut state = d.class_play.clone();
-            state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
+            state.revision = state
+                .revision
+                .checked_add(1)
+                .ok_or_else(|| FormError::rule_data("Revision overflow"))?;
             Ok(PlayResult {
                 state,
                 success: true,
@@ -781,7 +794,7 @@ fn execute_fascinate_and_songs(
         "courage_listener" => {
             Ok(e.update_courage_listener(d, value(f, "target")?, f.contains_key("hearing"))?)
         }
-        _ => Err("Unknown performance action".into()),
+        _ => Err(FormError::invalid_field("Unknown performance action")),
     }
 }
 
@@ -800,19 +813,19 @@ pub(super) fn execute(
             value(f, "target")?,
             value(f, "attack")?
                 .parse()
-                .map_err(|_| "Invalid attack component")?,
+                .map_err(|_| FormError::invalid_field("Invalid attack component"))?,
             value(f, "fortitude")?
                 .parse()
-                .map_err(|_| "Invalid Fortitude component")?,
+                .map_err(|_| FormError::invalid_field("Invalid Fortitude component"))?,
         )?),
         "bard_concentration" => Ok(e.bard_concentration_check(
             d,
             value(f, "roll")?
                 .parse()
-                .map_err(|_| "Invalid Concentration die")?,
+                .map_err(|_| FormError::invalid_field("Invalid Concentration die"))?,
             value(f, "difficulty")?
                 .parse()
-                .map_err(|_| "Invalid Concentration DC")?,
+                .map_err(|_| FormError::invalid_field("Invalid Concentration DC"))?,
             value(f, "distraction")?,
         )?),
         "freedom_start" => Ok(e.start_song_of_freedom(

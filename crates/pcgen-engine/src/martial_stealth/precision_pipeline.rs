@@ -62,30 +62,13 @@ impl<T> OptionExt<T> for Option<T> {
     }
 }
 
-/// Bridge for calling unmigrated `Result<T, String>` helpers inside `EngineResult` cores.
-pub(crate) trait LegacyExt<T> {
-    fn engine(self) -> EngineResult<T>;
-}
-
-impl<T> LegacyExt<T> for Result<T, String> {
-    fn engine(self) -> EngineResult<T> {
-        self.map_err(EngineError::from_legacy)
-    }
-}
-
-impl<T> LegacyExt<T> for EngineResult<T> {
-    fn engine(self) -> EngineResult<T> {
-        self
-    }
-}
-
 /// Finalize a [`ClassPlay`] mutation directly into [`EngineResult<PlayResult>`].
 pub(crate) fn finish_play(
     state: ClassPlay,
     success: bool,
     facts: Vec<String>,
 ) -> EngineResult<PlayResult> {
-    crate::feature_resolution::finish(state, success, facts).engine()
+    crate::feature_resolution::finish(state, success, facts)
 }
 
 /// Evaluate `draft` and fail with [`EngineError::RuleFailure`] if diagnostics block availability.
@@ -914,13 +897,9 @@ pub(crate) fn target_denied_dex_from_play(
     let actor = registered_actor(&d.class_play, target, "Register the precision target")?;
     let invisible = if crate::ninja_ghost::invisible(&d.class_play) {
         if ranged {
-            crate::ninja_ghost::invisible_ranged_terms(d, target)
-                .engine()?
-                .2
+            crate::ninja_ghost::invisible_ranged_terms(d, target)?.2
         } else {
-            crate::ninja_ghost::invisible_melee_terms(d, target)
-                .engine()?
-                .2
+            crate::ninja_ghost::invisible_melee_terms(d, target)?.2
         }
     } else {
         false

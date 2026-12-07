@@ -2,7 +2,7 @@
 use crate::rogue_strike::precision_pipeline::{
     ambush_hit_eligible, checked_expiry, finish_play, has_dragon344_feat, has_pack_feat,
     registered_actor, validate_ambush_queue_budget, validate_d20, validate_source_text,
-    AmbushDiceCost, LegacyExt, OptionExt,
+    AmbushDiceCost, OptionExt,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{ambush::AmbushPrecisionPool, class_play::ClassPlay, painful_strike::*};
@@ -174,7 +174,7 @@ impl Engine {
         evidence: &str,
         reachable: bool,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).engine()?;
+        crate::monk_actions::require_action_available(d)?;
         if !reachable
             || !source(evidence)
             || hand_disabled(&d.class_play, "self", hand)
@@ -216,7 +216,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state).engine()?;
+        crate::reactive_actions::spend_move_action(&mut state)?;
         state
             .martial_stealth
             .lacerate_hands

@@ -2,7 +2,7 @@
 //! multi-modal delivery-scoped DEX-to-damage evaluation.
 use crate::rogue_strike::precision_pipeline::{
     evaluate_available_checked, finish_play, registered_actor, validate_d20, validate_source_text,
-    LegacyExt, OptionExt,
+    OptionExt,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::weapon_modes::{AttackDelivery, WeaponSpec};
@@ -266,8 +266,7 @@ impl Engine {
                     source: r.delivery,
                     traits: r.traits.clone(),
                 },
-            )
-            .engine()?
+            )?
         } else {
             finish_play(d.class_play.clone(), false, Vec::new())?
         };
@@ -550,7 +549,7 @@ impl Engine {
                     "Follow the Guide requires unsuppressed Spirit Shaman 5",
                 ));
             }
-            crate::spellthief::require_supernatural_use(d, "self").engine()?;
+            crate::spellthief::require_supernatural_use(d, "self")?;
         } else if !crate::swashbuckler::slippery_mind(d, &snapshot.active_abilities) {
             return Err(EngineError::rule_failure("Slippery Mind is not active"));
         }
@@ -615,9 +614,7 @@ impl Engine {
                 ],
             );
         }
-        let adj = self
-            .spell_save_adjustments(d, "self", cast, retry.save)
-            .engine()?;
+        let adj = self.spell_save_adjustments(d, "self", cast, retry.save)?;
         let source = crate::spell_saves::spell_source_actor(cast);
         let crate::spell_saves::SpellSaveAdjustments {
             familiar_resistance,
@@ -661,8 +658,7 @@ impl Engine {
                     original: roll,
                 },
                 &mut facts,
-            )
-            .engine()?
+            )?
         };
         let roll = if guide {
             roll
@@ -765,7 +761,7 @@ impl Engine {
         work: &pcgen_core::rogue::TrapWork,
     ) -> EngineResult<PlayResult> {
         use pcgen_core::rogue::{DeviceComplexity, TrapAction};
-        crate::monk_actions::require_action_available(d).engine()?;
+        crate::monk_actions::require_action_available(d)?;
         if !work.uninterrupted {
             return Err(EngineError::rule_failure(
                 "Confirm uninterrupted work; resolve intervening hazards and actions separately",
@@ -792,8 +788,8 @@ impl Engine {
             work.time_dice.iter().sum::<u32>()
         };
         let mut working = d.clone();
-        crate::reactive_actions::spend_full_round_action(&mut working.class_play).engine()?;
-        let elapsed = self.advance_ability_time(&working, rounds * 6).engine()?;
+        crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
+        let elapsed = self.advance_ability_time(&working, rounds * 6)?;
         working.class_play = elapsed.state;
         let mut result =
             self.trap_skill_context(&working, id, action, roll, distracted, Some(work))?;
@@ -814,7 +810,7 @@ impl Engine {
         work: Option<&pcgen_core::rogue::TrapWork>,
     ) -> EngineResult<PlayResult> {
         use pcgen_core::rogue::TrapAction;
-        crate::monk_actions::require_action_available(d).engine()?;
+        crate::monk_actions::require_action_available(d)?;
         let effective = self.scout_freedom_context(d);
         let effective_state = effective
             .as_ref()
@@ -922,10 +918,7 @@ impl Engine {
         } else {
             0
         };
-        let total = self
-            .skill_check_total(d, skill, roll, distracted)
-            .engine()?
-            + i64::from(tool_delta);
+        let total = self.skill_check_total(d, skill, roll, distracted)? + i64::from(tool_delta);
         let success = total >= i64::from(dc);
         let mut state = d.class_play.clone();
         let changed = state
@@ -1031,8 +1024,7 @@ impl Engine {
                 fort,
             },
             &mut facts,
-        )
-        .engine()?;
+        )?;
         finish_play(state, saved, facts)
     }
 

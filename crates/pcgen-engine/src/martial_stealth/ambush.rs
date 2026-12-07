@@ -1,8 +1,7 @@
 //! Dragon #344 pp.102-103: source-specific Eldritch Erosion [Ambush].
 use crate::rogue_strike::precision_pipeline::{
     ambush_hit_eligible, checked_expiry, finish_play, has_dragon344_feat, has_pack_feat,
-    registered_actor, validate_ambush_queue_budget, validate_d20, validate_source_text, LegacyExt,
-    OptionExt,
+    registered_actor, validate_ambush_queue_budget, validate_d20, validate_source_text, OptionExt,
 };
 pub use crate::rogue_strike::precision_pipeline::{
     evaluate_precision_trigger, resolve_precision_attack_roll, resolve_precision_damage_pipeline,
@@ -213,8 +212,8 @@ impl Engine {
         request: &pcgen_core::ambush::FlurryThrowsRequest,
     ) -> EngineResult<PlayResult> {
         use pcgen_core::ambush::{ThrowsAttackKind, ThrowsSequenceAttack};
-        crate::native_charge::require_attack_action(d).engine()?;
-        crate::monk_actions::require_action_available(d).engine()?;
+        crate::native_charge::require_attack_action(d)?;
+        crate::monk_actions::require_action_available(d)?;
         let (bab, count) = self.native_throws_progression(d)?;
         let ledger = d
             .class_play
@@ -230,7 +229,7 @@ impl Engine {
             request.sacrificed,
             request.penalty_reading,
         )
-        .engine()?;
+        .map_err(EngineError::from_legacy)?;
         if validate_source_text(&request.sequence, 200, "invalid sequence").is_err()
             || validate_source_text(&request.source, 4000, "invalid source").is_err()
             || request.attacks.len() != slots.len()
@@ -263,7 +262,7 @@ impl Engine {
         validate_flurry_of_throws_slots(&slots, request)?;
 
         let mut working = d.clone();
-        crate::reactive_actions::spend_full_round_action(&mut working.class_play).engine()?;
+        crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
         working
             .class_play
             .martial_stealth
@@ -293,7 +292,7 @@ impl Engine {
         let mut any_hit = false;
         for (index, (slot, attack)) in slots.iter().zip(&request.attacks).enumerate() {
             if let Some(step) = request.steps.get(&index) {
-                let result = self.five_foot_step(&working, step).engine()?;
+                let result = self.five_foot_step(&working, step)?;
                 working.class_play = result.state;
                 facts.extend(result.facts);
             }
@@ -335,29 +334,25 @@ impl Engine {
                     facts.extend(result.facts);
                 }
                 ThrowsSequenceAttack::Melee { setup, strike } => {
-                    let setup = self
-                        .validated_melee_weapon_setup(&working, setup.clone())
-                        .engine()?;
+                    let setup = self.validated_melee_weapon_setup(&working, setup.clone())?;
                     let item = self
                         .pack()
                         .equipment
                         .get(&setup.equipment)
                         .or_input("Unknown ordinary iterative weapon")?;
-                    let (state, hit, events) = self
-                        .weapon_hit_with_delivery(
-                            &working,
-                            &crate::combat::WeaponDeliveryContext {
-                                strike,
-                                iterative,
-                                flurry_attack: false,
-                                setup: &setup,
-                                eq: item,
-                                manufactured_off_hand: false,
-                                natural: None,
-                                ranged: None,
-                            },
-                        )
-                        .engine()?;
+                    let (state, hit, events) = self.weapon_hit_with_delivery(
+                        &working,
+                        &crate::combat::WeaponDeliveryContext {
+                            strike,
+                            iterative,
+                            flurry_attack: false,
+                            setup: &setup,
+                            eq: item,
+                            manufactured_off_hand: false,
+                            natural: None,
+                            ranged: None,
+                        },
+                    )?;
                     working.class_play = state;
                     any_hit |= hit;
                     facts.extend(events);
@@ -365,7 +360,7 @@ impl Engine {
             }
         }
         if let Some(step) = request.steps.get(&slots.len()) {
-            let result = self.five_foot_step(&working, step).engine()?;
+            let result = self.five_foot_step(&working, step)?;
             working.class_play = result.state;
             facts.extend(result.facts);
         }
@@ -382,9 +377,9 @@ impl Engine {
                 "A single ordinary throw cannot invent a Flurry of Throws dice payment",
             ));
         }
-        crate::native_charge::require_attack_action(d).engine()?;
+        crate::native_charge::require_attack_action(d)?;
         let mut working = d.clone();
-        crate::reactive_actions::spend_standard_action(&mut working.class_play).engine()?;
+        crate::reactive_actions::spend_standard_action(&mut working.class_play)?;
         self.throw_shuriken_in_routine_checked(&working, attack, 0)
     }
 
@@ -394,8 +389,8 @@ impl Engine {
         attack: &pcgen_core::ambush::ShurikenAttack,
         iterative: i32,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).engine()?;
-        crate::combat::require_attention(d).engine()?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         crate::painful_strike::require_lacerate_free_hand(&d.class_play)?;
         crate::monk_actions::require_same_plane(&d.class_play, "self", &attack.strike.target)?;
         let stock = d
@@ -478,21 +473,19 @@ impl Engine {
                 "This ranged weapon path supports ordinary and native Sudden Strike delivery; queued melee riders, other precision pools, poison and finesse need their own ranged integration before this attack",
             ));
         }
-        let (mut state, hit, mut facts) = self
-            .weapon_hit_with_delivery(
-                d,
-                &crate::combat::WeaponDeliveryContext {
-                    strike: &attack.strike,
-                    iterative,
-                    flurry_attack: false,
-                    setup: &attack.setup,
-                    eq: item,
-                    manufactured_off_hand: false,
-                    natural: None,
-                    ranged: Some(&attack.terms),
-                },
-            )
-            .engine()?;
+        let (mut state, hit, mut facts) = self.weapon_hit_with_delivery(
+            d,
+            &crate::combat::WeaponDeliveryContext {
+                strike: &attack.strike,
+                iterative,
+                flurry_attack: false,
+                setup: &attack.setup,
+                eq: item,
+                manufactured_off_hand: false,
+                natural: None,
+                ranged: Some(&attack.terms),
+            },
+        )?;
         let event = pcgen_core::ambush::ShurikenUse {
             event: attack.event.clone(),
             target: attack.strike.target.clone(),
@@ -509,7 +502,7 @@ impl Engine {
             .get_mut(&attack.stock)
             .or_missing("Shuriken stock unavailable")?
             .record_throw(event)
-            .engine()?;
+            .map_err(EngineError::from_legacy)?;
         crate::combat::note_confusion_attack(d, &mut state, "self", &attack.strike.target);
         facts.push(format!(
             "Native shuriken attack {} consumed exactly one projectile from {}; weapon damage and qualified Sudden Strike share physical DR. No spell is delivered.",
@@ -659,7 +652,7 @@ impl Engine {
             .get_mut(stock)
             .or_missing("Shuriken stock unavailable")?
             .record_throw(event)
-            .engine()?;
+            .map_err(EngineError::from_legacy)?;
         crate::object_sunder::note_attack_roll(&mut state);
         crate::combat::note_confusion_attack(d, &mut state, "self", &target);
         let mut facts = vec![format!(
@@ -678,9 +671,9 @@ impl Engine {
         opportunities_resolved: bool,
         source: &str,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).engine()?;
-        crate::combat::require_attention(d).engine()?;
-        crate::native_charge::require_ordinary_action(d).engine()?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::native_charge::require_ordinary_action(d)?;
         crate::painful_strike::require_lacerate_free_hand(&d.class_play)?;
         if !reachable || !opportunities_resolved {
             return Err(EngineError::rule_failure(
@@ -700,8 +693,8 @@ impl Engine {
             .get_mut(stock)
             .or_missing("No such shuriken stock")?
             .recover_miss(event, source)
-            .engine()?;
-        crate::reactive_actions::spend_move_action(&mut state).engine()?;
+            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_move_action(&mut state)?;
         finish_play(
             state,
             true,
@@ -761,7 +754,7 @@ impl Engine {
             ));
         }
         let slots = pcgen_core::ambush::flurry_of_throws_schedule(bab, count, sacrificed, reading)
-            .engine()?;
+            .map_err(EngineError::from_legacy)?;
         let origin = registered_actor(&d.class_play, "self", "Register the actual thrower")?;
         if origin.dead || origin.unconscious {
             return Err(EngineError::rule_failure(
@@ -780,7 +773,7 @@ impl Engine {
             }
             precision_packets.push(
                 pcgen_core::ambush::throws_precision_packet(&facts.target, &facts.dice, sacrificed)
-                    .engine()?,
+                    .map_err(EngineError::from_legacy)?,
             );
         }
         Ok(pcgen_core::ambush::ThrowsAttackPlan {
@@ -808,7 +801,7 @@ impl Engine {
             plan.sacrificed,
             plan.penalty_reading,
         )
-        .engine()?;
+        .map_err(EngineError::from_legacy)?;
         let distinct = plan
             .extra_targets
             .iter()
@@ -833,7 +826,7 @@ impl Engine {
             ));
         }
         pcgen_core::ambush::throws_precision_packet(&target.target, &target.dice, plan.sacrificed)
-            .engine()
+            .map_err(EngineError::from_legacy)
     }
 
     pub fn burning_link_available(&self, d: &CharacterDraft) -> bool {
@@ -945,7 +938,7 @@ impl Engine {
             traits,
             nonlethal,
         } = packet;
-        let rules = self.encounter_physical_reductions(d, recipient).engine()?;
+        let rules = self.encounter_physical_reductions(d, recipient)?;
         let mut amount = crate::combat::physical_after_dr(&rules, traits, precision, facts);
         if nonlethal
             && crate::combat::immune(
@@ -966,8 +959,7 @@ impl Engine {
                     nonlethal_amt,
                     "Burning Link",
                     facts,
-                )
-                .engine()?;
+                )?;
             } else {
                 let mut context = d.clone();
                 context.class_play = state.clone();
@@ -987,8 +979,7 @@ impl Engine {
                         fort,
                     },
                     facts,
-                )
-                .engine()?;
+                )?;
             }
         }
         state
@@ -1405,7 +1396,7 @@ impl Engine {
                 "Eldritch Erosion cannot share this attack with queued SR theft until their source-specific floor ordering is implemented",
             ));
         }
-        self.encounter_spell_defenses(d, target).engine()?;
+        self.encounter_spell_defenses(d, target)?;
         let mut state = d.class_play.clone();
         state.martial_stealth.eldritch_erosion_attack = Some(EldritchErosionAttack {
             target: target.into(),
@@ -1471,8 +1462,7 @@ impl Engine {
         let mut context = d.clone();
         context.class_play = state.clone();
         let current = self
-            .encounter_spell_defenses(&context, target)
-            .engine()?
+            .encounter_spell_defenses(&context, target)?
             .spell_resistance;
         if current == 0 {
             facts.push(format!(

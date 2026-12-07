@@ -1,7 +1,7 @@
 //! Warlock, Dragon Shaman / Draconic, and Spellthief progression commit handlers.
 
 use super::ops::{opt_raw_nonempty, opt_scalar, opt_str, parse_enum, parse_required_scalar};
-use crate::forms::{value, FormResult};
+use crate::forms::{value, FormError, FormResult};
 use pcgen_core::magic::Energy;
 use pcgen_core::warlock::{ImbueSpellRequest, InvocationReplacement};
 use pcgen_engine::{CharacterDraft, Engine};
@@ -31,20 +31,22 @@ pub(super) enum ArcaneDraconicOp {
 
 pub(super) fn parse_invocation_replacement(
     f: &BTreeMap<String, String>,
-) -> Result<Option<InvocationReplacement>, String> {
+) -> FormResult<Option<InvocationReplacement>> {
     match (opt_str(f, "replace_old"), opt_str(f, "replace_new")) {
         (None, None) => Ok(None),
         (Some(old), Some(new)) => Ok(Some(InvocationReplacement {
             old: old.into(),
             new: new.into(),
         })),
-        _ => Err("Supply both old and new invocations for an optional replacement".into()),
+        _ => Err(FormError::invalid_field(
+            "Supply both old and new invocations for an optional replacement",
+        )),
     }
 }
 
 pub(super) fn parse_imbue_spell_request(
     f: &BTreeMap<String, String>,
-) -> Result<ImbueSpellRequest, String> {
+) -> FormResult<ImbueSpellRequest> {
     let die = opt_scalar(f, "imbue_die", "Invalid Imbue Item d20")?;
     Ok(ImbueSpellRequest {
         project: value(f, "project")?.into(),
@@ -80,7 +82,7 @@ pub(super) fn execute(
                 .warlock_imbue_item
                 .attempts
                 .last()
-                .ok_or("Imbue Item attempt unavailable")?;
+                .ok_or_else(|| FormError::rule_data("Imbue Item attempt unavailable"))?;
             Ok(vec![format!(
                 "Imbue Item {} vs DC {}; success {}. Only the spell prerequisite is adjudicated; no item, gp or XP transaction is created.",
                 attempt.total, attempt.dc, attempt.succeeded

@@ -95,22 +95,15 @@ pub(super) struct PageQuery {
     flash: Option<u64>,
 }
 
-fn page_error(error: String) -> String {
-    format!(
-        "<section class=\"error\" role=\"alert\" aria-live=\"polite\"><h2>Unavailable</h2><p>{}</p></section>",
-        escape(&error)
-    )
+fn number(value: &str, name: &str) -> forms::FormResult<u32> {
+    value.parse().map_err(|_| {
+        forms::FormError::invalid_field(format!("{name} must be a nonnegative integer"))
+    })
 }
 
-fn number(value: &str, name: &str) -> Result<u32, String> {
-    value
-        .parse()
-        .map_err(|_| format!("{name} must be a nonnegative integer"))
-}
-
-fn rule(value: &str) -> Result<SpellRule, String> {
+fn rule(value: &str) -> forms::FormResult<SpellRule> {
     serde_json::from_value(serde_json::Value::String(value.into()))
-        .map_err(|_| format!("Unknown metamagic feat: {value}"))
+        .map_err(|_| forms::FormError::invalid_field(format!("Unknown metamagic feat: {value}")))
 }
 
 fn nonneg_num(label: &str, name: &str, value: &str) -> InputSpec {
@@ -226,7 +219,7 @@ fn render_character_snapshot_summary(
     } else if s.any_domain_available() {
         ui::partial_domain_summary(out, s);
     } else {
-        out.push_str(&page_error(s.diagnostics.join("; ")));
+        ui::notice_form_error(out, &forms::FormError::rule_data(s.diagnostics.join("; ")));
     }
     if !s.rule_gaps.is_empty() {
         DetailsSpec::new("Other rules not yet implemented").render(out, |out| {
@@ -250,8 +243,8 @@ fn render_character_section(
     out: &mut String,
     state: &AppState,
     query: &PageQuery,
-) -> Result<WorkbenchContext, String> {
-    let list = state.repository.list().map_err(|e| e.to_string())?;
+) -> forms::FormResult<WorkbenchContext> {
+    let list = state.repository.list()?;
     let mut char_options = vec![SelectOption::new("", "Choose a character")];
     for c in list {
         char_options.push(
@@ -287,7 +280,7 @@ fn render_character_section(
                 resolved_engine = Some(engine.clone());
                 pcc = envelope.pcc.clone().unwrap_or_default();
             }
-            Some(Err(error)) => out.push_str(&page_error(error.clone())),
+            Some(Err(error)) => ui::notice_form_error(out, error),
             None => {
                 let chosen = if query.pcc.is_empty() {
                     state
@@ -306,7 +299,7 @@ fn render_character_section(
                         pcc = chosen;
                     }
                     Err(e) => {
-                        out.push_str(&page_error(e));
+                        ui::notice_form_error(out, &e);
                         pcc = chosen;
                     }
                 }
@@ -623,7 +616,7 @@ fn render_rules_section(out: &mut String, state: &AppState, engine: &Engine, pcc
                         }
                     });
                 }
-                Err(e) => out.push_str(&page_error(e)),
+                Err(e) => ui::notice_form_error(out, &forms::FormError::rule_data(e)),
             }
         } else {
             out.push_str("<p>This character uses an imported PCC rule pack.</p>");
@@ -631,7 +624,7 @@ fn render_rules_section(out: &mut String, state: &AppState, engine: &Engine, pcc
     });
 }
 
-fn render(state: &AppState, query: &PageQuery, result: &str) -> String {
+fn render(state: &AppState, query: &PageQuery, flash: Option<&super::flash::FlashEntry>) -> String {
     let mut out = super::ui::start(
         super::ui::Page::Secondary,
         &query.id,
@@ -647,11 +640,16 @@ fn render(state: &AppState, query: &PageQuery, result: &str) -> String {
             ("rules", "Sources"),
         ],
     );
-    out.push_str(result);
+    if let Some(fl) = flash {
+        ui::notice_flash(&mut out, fl);
+        if !fl.raw_html.is_empty() {
+            out.push_str(&fl.raw_html);
+        }
+    }
     let ctx = match render_character_section(&mut out, state, query) {
         Ok(loaded) => loaded,
         Err(e) => {
-            out.push_str(&page_error(e));
+            ui::notice_form_error(&mut out, &e);
             super::ui::finish(&mut out, "Preview mode · Resources are unchanged");
             return out;
         }
@@ -680,8 +678,7 @@ pub(super) async fn page(
         id,
         "Advanced operation tools",
         move || {
-            let raw = flash.as_ref().map(|fl| fl.raw_html.as_str()).unwrap_or("");
-            let rendered = render(&state, &query, raw);
+            let rendered = render(&state, &query, flash.as_ref());
             if let Some((action, values)) = flash.and_then(|fl| fl.restore_form) {
                 restore_form(rendered, action, &values)
             } else {
@@ -746,15 +743,15 @@ pub(super) struct CastForm {
     shield_failure: String,
 }
 
-fn build_cast_request(f: &CastForm) -> Result<CastRequest, String> {
+fn build_cast_request(f: &CastForm) -> forms::FormResult<CastRequest> {
     Ok(CastRequest {
         spellguard_touch: f.spellguard_touch.is_some(),
         armor: if f.armor_check.is_some() {
             Some(ArmorContext {
                 armor: serde_json::from_value(serde_json::Value::String(f.armor.clone()))
-                    .map_err(|_| "Unknown armor weight")?,
+                    .map_err(|_| forms::FormError::invalid_field("Unknown armor weight"))?,
                 shield: serde_json::from_value(serde_json::Value::String(f.shield.clone()))
-                    .map_err(|_| "Unknown shield weight")?,
+                    .map_err(|_| forms::FormError::invalid_field("Unknown shield weight"))?,
                 armor_failure: number(&f.armor_failure, "Armor failure")?,
                 shield_failure: number(&f.shield_failure, "Shield failure")?,
             })
@@ -766,7 +763,7 @@ fn build_cast_request(f: &CastForm) -> Result<CastRequest, String> {
                 &f.allies,
                 f.include_self.is_some(),
                 &f.spell_choice,
-            )?)
+            ))
         } else {
             None
         },
@@ -834,10 +831,13 @@ fn build_cast_request(f: &CastForm) -> Result<CastRequest, String> {
     })
 }
 
-fn resolve_cast(state: &AppState, f: &CastForm) -> Result<String, String> {
+fn resolve_cast(state: &AppState, f: &CastForm) -> forms::FormResult<String> {
     let (e, engine) = super::character_context::load(state, &f.id)?;
     let cast = build_cast_request(f)?;
-    let mut out = String::from("<section id=\"result\" class=\"result\"><h2>Resolution</h2>");
+    let mut out = format!(
+        "<section id=\"result\" class=\"result\"><h2>Resolution {}</h2>",
+        ui::decision_badge_html(forms::NoticeBadge::Preview)
+    );
     let result = if f.entry_class.trim().is_empty() {
         engine.cast_preview(&e.character, &cast)?
     } else {
@@ -872,7 +872,9 @@ fn resolve_cast(state: &AppState, f: &CastForm) -> Result<String, String> {
             );
         }
         out.push_str("</ul>");
-        entry.casting_proof.ok_or("No casting proof")?
+        entry
+            .casting_proof
+            .ok_or_else(|| forms::FormError::rejected("No casting proof"))?
     };
     let _ = write!(
         out,
@@ -962,27 +964,32 @@ pub(super) async fn cast(
 ) -> axum::response::Response {
     let state_for_flash = state.clone();
     let id_for_fallback = form.id.clone();
-    let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
-        let result = resolve_cast(&state, &form).unwrap_or_else(page_error);
+    let joined = tokio::task::spawn_blocking(move || {
+        let result = resolve_cast(&state, &form);
         let values = serde_json::to_value(&form).unwrap_or(serde_json::Value::Null);
         (form.id, result, values)
     })
-    .await
-    .unwrap_or_else(|e| {
-        (
+    .await;
+    let (id, entry) = match joined {
+        Ok((id, Ok(raw_html), values)) => (
+            id,
+            super::flash::FlashEntry {
+                raw_html,
+                restore_form: Some(("/workbench/cast", values)),
+                ..Default::default()
+            },
+        ),
+        Ok((id, Err(err), values)) => {
+            let mut fl = super::flash::FlashEntry::from_form_error("", &err);
+            fl.restore_form = Some(("/workbench/cast", values));
+            (id, fl)
+        }
+        Err(e) => (
             id_for_fallback,
-            page_error(e.to_string()),
-            serde_json::Value::Null,
-        )
-    });
-    let tok_s = state_for_flash
-        .flash
-        .put(super::flash::FlashEntry {
-            raw_html,
-            restore_form: Some(("/workbench/cast", values)),
-            ..Default::default()
-        })
-        .to_string();
+            super::flash::FlashEntry::blocking_failed("", &e),
+        ),
+    };
+    let tok_s = state_for_flash.flash.put(entry).to_string();
     super::flash::see_other(super::flash::redirect_url(
         "/workbench",
         [("id", id.as_str()), ("flash", tok_s.as_str())],
@@ -1017,13 +1024,13 @@ pub(super) struct MetaForm {
     inside: Option<String>,
 }
 
-fn resolve_meta(state: &AppState, f: &MetaForm) -> Result<String, String> {
+fn resolve_meta(state: &AppState, f: &MetaForm) -> forms::FormResult<String> {
     let (e, engine) = super::character_context::load(state, &f.id)?;
     let request = MetamagicRequest {
         mode: match f.mode.as_str() {
             "effect" => MetamagicMode::Effect,
             "cooperative" => MetamagicMode::Cooperative,
-            _ => return Err("Unknown feature".into()),
+            _ => return Err(forms::FormError::invalid_field("Unknown feature")),
         },
         spell: f.spell.clone(),
         spell_list: f.spell_list.clone(),
@@ -1059,10 +1066,16 @@ fn resolve_meta(state: &AppState, f: &MetaForm) -> Result<String, String> {
         distracted: f.distracted.is_some(),
     };
     let r = engine.metamagic_preview(&e.character, &request)?;
+    let badge = if r.success {
+        forms::NoticeBadge::Preview
+    } else {
+        forms::NoticeBadge::Rejected
+    };
     Ok(format!(
-        "<section id=\"result\" class=\"result\"><h2>{:?}: {}</h2><p>{}: modified spell level {}, Spellcraft DC {}.</p><p>{} {} + modifier {} = {}. A natural 20 is not an automatic skill success.</p><p>Uses: {} per day, {} spent by this attempt, {} remaining. Additional spell slots: {}.</p><p>Action: {}; provokes an attack of opportunity.</p><p>Duration: {}. Applied metamagic: {}.</p><p class=\"muted\">{}</p></section>",
+        "<section id=\"result\" class=\"result\"><h2>{:?}: {} {}</h2><p>{}: modified spell level {}, Spellcraft DC {}.</p><p>{} {} + modifier {} = {}. A natural 20 is not an automatic skill success.</p><p>Uses: {} per day, {} spent by this attempt, {} remaining. Additional spell slots: {}.</p><p>Action: {}; provokes an attack of opportunity.</p><p>Duration: {}. Applied metamagic: {}.</p><p class=\"muted\">{}</p></section>",
         r.mode,
         if r.success { "Success" } else { "Check failed" },
+        ui::decision_badge_html(badge),
         escape(&r.spell),
         r.modified_spell_level,
         r.spellcraft_dc,
@@ -1093,27 +1106,32 @@ pub(super) async fn metamagic(
 ) -> axum::response::Response {
     let state_for_flash = state.clone();
     let id_for_fallback = form.id.clone();
-    let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
-        let result = resolve_meta(&state, &form).unwrap_or_else(page_error);
+    let joined = tokio::task::spawn_blocking(move || {
+        let result = resolve_meta(&state, &form);
         let values = serde_json::to_value(&form).unwrap_or(serde_json::Value::Null);
         (form.id, result, values)
     })
-    .await
-    .unwrap_or_else(|e| {
-        (
+    .await;
+    let (id, entry) = match joined {
+        Ok((id, Ok(raw_html), values)) => (
+            id,
+            super::flash::FlashEntry {
+                raw_html,
+                restore_form: Some(("/workbench/metamagic", values)),
+                ..Default::default()
+            },
+        ),
+        Ok((id, Err(err), values)) => {
+            let mut fl = super::flash::FlashEntry::from_form_error("", &err);
+            fl.restore_form = Some(("/workbench/metamagic", values));
+            (id, fl)
+        }
+        Err(e) => (
             id_for_fallback,
-            page_error(e.to_string()),
-            serde_json::Value::Null,
-        )
-    });
-    let tok_s = state_for_flash
-        .flash
-        .put(super::flash::FlashEntry {
-            raw_html,
-            restore_form: Some(("/workbench/metamagic", values)),
-            ..Default::default()
-        })
-        .to_string();
+            super::flash::FlashEntry::blocking_failed("", &e),
+        ),
+    };
+    let tok_s = state_for_flash.flash.put(entry).to_string();
     super::flash::see_other(super::flash::redirect_url(
         "/workbench",
         [("id", id.as_str()), ("flash", tok_s.as_str())],
@@ -1139,27 +1157,33 @@ pub(super) async fn school(
     let lock = state.mutation_lock.clone();
     let _guard = lock.lock().await;
     let state_for_flash = state.clone();
-    let (id, raw_html) = tokio::task::spawn_blocking(move || {
-        let result = (|| -> Result<String, String> {
+    let joined = tokio::task::spawn_blocking(move || {
+        let result = (|| -> forms::FormResult<String> {
             let (mut envelope, engine) = super::character_context::load_with_preloaded(
                 &state,
                 &form.id,
                 preloaded.as_ref(),
             )?;
             if envelope.character.build_history.is_some() {
-                return Err(
-                    "Record this class choice on the Build page at its acquisition level".into(),
-                );
+                return Err(forms::FormError::rejected(
+                    "Record this class choice on the Build page at its acquisition level",
+                ));
             }
             if envelope.character.class_play.revision != form.revision {
-                return Err("Character changed; reload before saving".into());
+                return Err(forms::FormError::conflict(
+                    "Character changed; reload before saving",
+                ));
             }
             envelope.character.class_play.revision = envelope
                 .character
                 .class_play
                 .revision
                 .checked_add(1)
-                .ok_or("Revision overflow")?;
+                .ok_or_else(|| {
+                    forms::FormError::Engine(pcgen_engine::EngineError::overflow(
+                        "Revision overflow",
+                    ))
+                })?;
             let choice = envelope
                 .character
                 .class_levels()
@@ -1174,12 +1198,16 @@ pub(super) async fn school(
                         .and_then(|m| m.school_choice.as_ref())
                         .filter(|c| level.level >= c.at_level && c.choice_key == form.choice_key)
                 })
-                .ok_or("This school choice is not available")?;
+                .ok_or_else(|| {
+                    forms::FormError::invalid_field("This school choice is not available")
+                })?;
             let school = choice
                 .allowed
                 .iter()
                 .find(|s| s.eq_ignore_ascii_case(&form.school))
-                .ok_or("Choose one of the permitted schools")?
+                .ok_or_else(|| {
+                    forms::FormError::invalid_field("Choose one of the permitted schools")
+                })?
                 .clone();
             envelope
                 .character
@@ -1187,27 +1215,27 @@ pub(super) async fn school(
                 .insert(choice.choice_key.clone(), school.clone());
             let snapshot = engine.evaluate(&envelope.character);
             if !snapshot.is_available() {
-                return Err(snapshot.diagnostics.join("; "));
+                return Err(forms::FormError::rule_data(snapshot.diagnostics.join("; ")));
             }
             envelope.rules_fingerprint = engine.pack().header.rules_fingerprint.clone();
             crate::save_with_history(&state.repository, &envelope)?;
-            Ok(format!(
-                "<section class=\"result\"><h2>School saved</h2><p>{} is now prohibited.</p></section>",
-                escape(&school)
-            ))
-        })()
-        .unwrap_or_else(page_error);
+            Ok(format!("School saved. {school} is now prohibited."))
+        })();
         (form.id, result)
     })
-    .await
-    .unwrap_or_else(|e| (id_for_fallback, page_error(e.to_string())));
-    let tok_s = state_for_flash
-        .flash
-        .put(super::flash::FlashEntry {
-            raw_html,
-            ..Default::default()
-        })
-        .to_string();
+    .await;
+    let (id, entry) = match joined {
+        Ok((id, Ok(message))) => (id, super::flash::FlashEntry::ok(message)),
+        Ok((id, Err(err))) => (
+            id,
+            super::flash::FlashEntry::from_form_error("Not saved", &err),
+        ),
+        Err(e) => (
+            id_for_fallback,
+            super::flash::FlashEntry::blocking_failed("Not saved", &e),
+        ),
+    };
+    let tok_s = state_for_flash.flash.put(entry).to_string();
     super::flash::see_other(super::flash::redirect_url(
         "/workbench",
         [("id", id.as_str()), ("flash", tok_s.as_str())],
@@ -1274,7 +1302,7 @@ pub(super) fn restore_form(mut html: String, action: &str, values: &serde_json::
     html
 }
 
-fn targets(ids: &str, include_self: bool, choice: &str) -> Result<TapestryTargets, String> {
+fn targets(ids: &str, include_self: bool, choice: &str) -> TapestryTargets {
     let mut recipients: Vec<_> = ids
         .split(',')
         .map(str::trim)
@@ -1284,10 +1312,10 @@ fn targets(ids: &str, include_self: bool, choice: &str) -> Result<TapestryTarget
     if include_self {
         recipients.push("self".into());
     }
-    Ok(TapestryTargets {
+    TapestryTargets {
         recipients,
         choice: (!choice.trim().is_empty()).then(|| choice.trim().into()),
-    })
+    }
 }
 
 fn action_forms(out: &mut String, id: &str, track: &str) {
@@ -1393,7 +1421,7 @@ pub(super) struct ActionForm {
     distracted: Option<String>,
 }
 
-fn resolve_action(state: &AppState, f: &ActionForm) -> Result<String, String> {
+fn resolve_action(state: &AppState, f: &ActionForm) -> forms::FormResult<String> {
     let (e, engine) = super::character_context::load(state, &f.id)?;
     let request = match f.ability.as_str() {
         "wings" => ClassActionRequest::GrowWings {
@@ -1408,7 +1436,7 @@ fn resolve_action(state: &AppState, f: &ActionForm) -> Result<String, String> {
             possessor_charisma: f
                 .charisma
                 .parse()
-                .map_err(|_| "Charisma must be an integer")?,
+                .map_err(|_| forms::FormError::invalid_field("Charisma must be an integer"))?,
         },
         "sacred_spell" => ClassActionRequest::SacredSpell {
             spell: f.spell.clone(),
@@ -1426,11 +1454,16 @@ fn resolve_action(state: &AppState, f: &ActionForm) -> Result<String, String> {
             },
             threatened: f.threatened.is_some(),
             distracted: f.distracted.is_some(),
-            members: targets(&f.allies, false, "")?.recipients,
+            members: targets(&f.allies, false, "").recipients,
         },
-        _ => return Err("Unknown class ability".into()),
+        _ => return Err(forms::FormError::invalid_field("Unknown class ability")),
     };
     let r = engine.class_action(&e.character, &request)?;
+    let badge = if r.success {
+        forms::NoticeBadge::Preview
+    } else {
+        forms::NoticeBadge::Rejected
+    };
     let mut out = String::new();
     SectionSpec::new(
         "result",
@@ -1443,6 +1476,7 @@ fn resolve_action(state: &AppState, f: &ActionForm) -> Result<String, String> {
     .class("result")
     .intro(&r.action)
     .render(&mut out, |out| {
+        let _ = write!(out, "<p>{}</p>", ui::decision_badge_html(badge));
         StatusList::from_items(r.facts).render_list(out);
     });
     Ok(out)
@@ -1454,27 +1488,32 @@ pub(super) async fn action(
 ) -> axum::response::Response {
     let state_for_flash = state.clone();
     let id_for_fallback = form.id.clone();
-    let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
-        let result = resolve_action(&state, &form).unwrap_or_else(page_error);
+    let joined = tokio::task::spawn_blocking(move || {
+        let result = resolve_action(&state, &form);
         let values = serde_json::to_value(&form).unwrap_or(serde_json::Value::Null);
         (form.id, result, values)
     })
-    .await
-    .unwrap_or_else(|e| {
-        (
+    .await;
+    let (id, entry) = match joined {
+        Ok((id, Ok(raw_html), values)) => (
+            id,
+            super::flash::FlashEntry {
+                raw_html,
+                restore_form: Some(("/workbench/action", values)),
+                ..Default::default()
+            },
+        ),
+        Ok((id, Err(err), values)) => {
+            let mut fl = super::flash::FlashEntry::from_form_error("", &err);
+            fl.restore_form = Some(("/workbench/action", values));
+            (id, fl)
+        }
+        Err(e) => (
             id_for_fallback,
-            page_error(e.to_string()),
-            serde_json::Value::Null,
-        )
-    });
-    let tok_s = state_for_flash
-        .flash
-        .put(super::flash::FlashEntry {
-            raw_html,
-            restore_form: Some(("/workbench/action", values)),
-            ..Default::default()
-        })
-        .to_string();
+            super::flash::FlashEntry::blocking_failed("", &e),
+        ),
+    };
+    let tok_s = state_for_flash.flash.put(entry).to_string();
     super::flash::see_other(super::flash::redirect_url(
         "/workbench",
         [("id", id.as_str()), ("flash", tok_s.as_str())],
@@ -1493,9 +1532,9 @@ pub(super) struct QuiescentForm {
     sanctum: Option<String>,
 }
 
-fn resolve_quiescent(state: &AppState, f: &QuiescentForm) -> Result<String, String> {
+fn resolve_quiescent(state: &AppState, f: &QuiescentForm) -> forms::FormResult<String> {
     let (e, engine) = super::character_context::load(state, &f.id)?;
-    let target = targets(&f.allies, f.include_self.is_some(), &f.choice)?;
+    let target = targets(&f.allies, f.include_self.is_some(), &f.choice);
     let requests: Vec<_> = f
         .spells
         .lines()
@@ -1517,7 +1556,8 @@ fn resolve_quiescent(state: &AppState, f: &QuiescentForm) -> Result<String, Stri
         .collect();
     let r = engine.quiescent_preview(&e.character, &requests)?;
     let mut out = format!(
-        "<section id=\"result\" class=\"result\"><h2>Quiescent release</h2><p>{}</p><ol>",
+        "<section id=\"result\" class=\"result\"><h2>Quiescent release {}</h2><p>{}</p><ol>",
+        ui::decision_badge_html(forms::NoticeBadge::Preview),
         escape(&r.release_action)
     );
     for spell in r.release_order {
@@ -1530,8 +1570,12 @@ fn resolve_quiescent(state: &AppState, f: &QuiescentForm) -> Result<String, Stri
             escape(spell.duration.as_deref().unwrap_or("Unavailable")),
             spell.paid_slots,
             spell.paid_slot_level,
-            spell.material_cost_gp.ok_or("Material cost unavailable")?,
-            spell.xp_cost.ok_or("XP cost unavailable")?
+            spell
+                .material_cost_gp
+                .ok_or_else(|| forms::FormError::rule_data("Material cost unavailable"))?,
+            spell
+                .xp_cost
+                .ok_or_else(|| forms::FormError::rule_data("XP cost unavailable"))?
         );
     }
     out.push_str("</ol></section>");
@@ -1544,27 +1588,32 @@ pub(super) async fn quiescent(
 ) -> axum::response::Response {
     let state_for_flash = state.clone();
     let id_for_fallback = form.id.clone();
-    let (id, raw_html, values) = tokio::task::spawn_blocking(move || {
-        let result = resolve_quiescent(&state, &form).unwrap_or_else(page_error);
+    let joined = tokio::task::spawn_blocking(move || {
+        let result = resolve_quiescent(&state, &form);
         let values = serde_json::to_value(&form).unwrap_or(serde_json::Value::Null);
         (form.id, result, values)
     })
-    .await
-    .unwrap_or_else(|e| {
-        (
+    .await;
+    let (id, entry) = match joined {
+        Ok((id, Ok(raw_html), values)) => (
+            id,
+            super::flash::FlashEntry {
+                raw_html,
+                restore_form: Some(("/workbench/quiescent", values)),
+                ..Default::default()
+            },
+        ),
+        Ok((id, Err(err), values)) => {
+            let mut fl = super::flash::FlashEntry::from_form_error("", &err);
+            fl.restore_form = Some(("/workbench/quiescent", values));
+            (id, fl)
+        }
+        Err(e) => (
             id_for_fallback,
-            page_error(e.to_string()),
-            serde_json::Value::Null,
-        )
-    });
-    let tok_s = state_for_flash
-        .flash
-        .put(super::flash::FlashEntry {
-            raw_html,
-            restore_form: Some(("/workbench/quiescent", values)),
-            ..Default::default()
-        })
-        .to_string();
+            super::flash::FlashEntry::blocking_failed("", &e),
+        ),
+    };
+    let tok_s = state_for_flash.flash.put(entry).to_string();
     super::flash::see_other(super::flash::redirect_url(
         "/workbench",
         [("id", id.as_str()), ("flash", tok_s.as_str())],

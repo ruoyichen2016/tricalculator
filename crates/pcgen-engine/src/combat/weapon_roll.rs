@@ -9,7 +9,7 @@ use super::conditions::{
 };
 use super::relational_marks::draft_active_smite_against;
 use super::weapon_attack::{PreparedWeaponAttack, WeaponDeliveryContext};
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{class_play::*, combat::*, tactics::*};
 
 pub(super) struct SmiteTerms {
@@ -268,7 +268,7 @@ impl Engine {
         invisible_denied: bool,
         deceptive_ac: i32,
         deceptive_denied: bool,
-    ) -> Result<i32, String> {
+    ) -> EngineResult<i32> {
         let target = &ctx.strike.target;
         let is_ranged = ctx.ranged.is_some();
         let ac = d
@@ -277,7 +277,7 @@ impl Engine {
             .tactics
             .actors
             .get(target)
-            .ok_or("Record target normal AC")?
+            .ok_or_else(|| EngineError::missing_evidence("Record target normal AC"))?
             .armor_class
             - crate::dark_companion::penalty(d, target)
             + invisible_ac
@@ -317,7 +317,7 @@ impl Engine {
         d: &CharacterDraft,
         ctx: &WeaponDeliveryContext<'_>,
         prepared: &PreparedWeaponAttack,
-    ) -> Result<SmiteTerms, String> {
+    ) -> EngineResult<SmiteTerms> {
         let smiting = ctx.ranged.is_none()
             && d.class_play.divine.pending_smite_target.as_deref()
                 == Some(ctx.strike.target.as_str());
@@ -325,7 +325,9 @@ impl Engine {
         let effective = if smiting {
             crate::spellthief::require_supernatural_use(d, "self")?;
             if paladin_level == 0 || !crate::paladin::active(d) {
-                return Err("Smite Evil is no longer available".into());
+                return Err(EngineError::rule_failure(
+                    "Smite Evil is no longer available",
+                ));
             }
             if d.class_play
                 .scene
@@ -336,13 +338,13 @@ impl Engine {
                 .unwrap_or(0)
                 >= (1 + paladin_level / 5).min(5)
             {
-                return Err("No Smite Evil uses remain".into());
+                return Err(EngineError::rule_failure("No Smite Evil uses remain"));
             }
             *d.class_play
                 .scene
                 .actor_evil
                 .get(&ctx.strike.target)
-                .ok_or("Target evil alignment is unknown")?
+                .ok_or_else(|| EngineError::missing_evidence("Target evil alignment is unknown"))?
         } else {
             false
         };
@@ -351,7 +353,7 @@ impl Engine {
                 .snap
                 .stats
                 .get("CHA")
-                .ok_or("Charisma unavailable")?
+                .ok_or_else(|| EngineError::missing_evidence("Charisma unavailable"))?
                 - 10)
                 .div_euclid(2))
             .max(0)
@@ -513,7 +515,7 @@ impl Engine {
         d: &CharacterDraft,
         ctx: &WeaponDeliveryContext<'_>,
         prepared: &PreparedWeaponAttack,
-    ) -> Result<AttackModifiers, String> {
+    ) -> EngineResult<AttackModifiers> {
         let target = &ctx.strike.target;
         let is_ranged = ctx.ranged.is_some();
         let (invisible_attack, invisible_ac, invisible_denied) = if is_ranged {
@@ -527,7 +529,7 @@ impl Engine {
             && crate::rogue_strike::extra_sneak_dice(&d.class_play) > 0
             && d.class_play.combat.tactics.rogue_sneak_attack.is_some()
         {
-            return Err("A pending Additional Sneak Attack declaration cannot be reassigned to ranged delivery without its feat/range eligibility. Clear the precision declaration or explicitly end and redeclare the augment before this attack; no attack committed".into());
+            return Err(EngineError::rule_failure("A pending Additional Sneak Attack declaration cannot be reassigned to ranged delivery without its feat/range eligibility. Clear the precision declaration or explicitly end and redeclare the augment before this attack; no attack committed"));
         }
         let deceptive_denied =
             lurk_delivery && crate::rogue_strike::lurk_deceptive_denies(d, target)?;
@@ -691,7 +693,7 @@ impl Engine {
         attack_roll: u32,
         poison_reflex: Option<u32>,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if attack_roll != 1
             || ctx.natural.is_some()
             || !state
@@ -702,9 +704,13 @@ impl Engine {
         {
             return Ok(());
         }
-        let roll = poison_reflex.filter(|roll| (1..=20).contains(roll)).ok_or(
-            "Queue the poisoned natural-1 attack's Reflex d20 before resolving this attack",
-        )?;
+        let roll = poison_reflex
+            .filter(|roll| (1..=20).contains(roll))
+            .ok_or_else(|| {
+                EngineError::missing_evidence(
+                    "Queue the poisoned natural-1 attack's Reflex d20 before resolving this attack",
+                )
+            })?;
         let bonus = self.effective_save_bonus(d, "self", pcgen_core::magic::SaveKind::Reflex)?;
         let avoided = crate::feature_resolution::saving_throw_succeeds(d, "self", roll, bonus, 15);
         facts.push(format!(
@@ -716,7 +722,7 @@ impl Engine {
                 .tactics
                 .weapon_poisons
                 .remove(&ctx.setup.equipment)
-                .ok_or("Weapon poison unavailable")?;
+                .ok_or_else(|| EngineError::missing_evidence("Weapon poison unavailable"))?;
             crate::poison_use::expose(
                 state,
                 poison,
@@ -733,7 +739,7 @@ impl Engine {
         ctx: &WeaponDeliveryContext<'_>,
         prepared: &PreparedWeaponAttack,
         modifiers: &AttackModifiers,
-    ) -> Result<AttackCommitOutcome, String> {
+    ) -> EngineResult<AttackCommitOutcome> {
         let target = &ctx.strike.target;
         let is_ranged = ctx.ranged.is_some();
         let mut facts = vec![format!(
@@ -908,7 +914,7 @@ impl Engine {
         ctx: &WeaponDeliveryContext<'_>,
         modifiers: &AttackModifiers,
         commit: &mut AttackCommitOutcome,
-    ) -> Result<HitResolution, String> {
+    ) -> EngineResult<HitResolution> {
         let target = &ctx.strike.target;
         let is_ranged = ctx.ranged.is_some();
         let attack_hit = commit.attack_roll != 1
@@ -929,10 +935,11 @@ impl Engine {
             )?;
             attack_hit
                 && chance > 0
-                && terms
-                    .concealment_die
-                    .ok_or("Supply an independent ranged concealment percentile")?
-                    <= chance
+                && terms.concealment_die.ok_or_else(|| {
+                    EngineError::missing_evidence(
+                        "Supply an independent ranged concealment percentile",
+                    )
+                })? <= chance
         } else {
             blind_melee_missed(
                 self,
@@ -967,9 +974,11 @@ impl Engine {
                 false
             } else {
                 let die = if let Some(terms) = ctx.ranged {
-                    terms
-                        .incorporeal_die
-                        .ok_or("Supply a separate ranged incorporeal percentile")?
+                    terms.incorporeal_die.ok_or_else(|| {
+                        EngineError::missing_evidence(
+                            "Supply a separate ranged incorporeal percentile",
+                        )
+                    })?
                 } else {
                     commit
                         .incorporeal_percentile
@@ -977,9 +986,11 @@ impl Engine {
                         .filter(|(t, seconds, _)| {
                             t == target && *seconds == d.class_play.scene.encounter.seconds
                         })
-                        .ok_or(
-                            "Queue a separate current melee incorporeal damage-ignore percentile",
-                        )?
+                        .ok_or_else(|| {
+                            EngineError::missing_evidence(
+                                "Queue a separate current melee incorporeal damage-ignore percentile",
+                            )
+                        })?
                         .2
                 };
                 let ignored = die <= 50;

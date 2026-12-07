@@ -1,7 +1,7 @@
 //! Ordinary forms for tactical facts and channeling; no browser-side rule arithmetic.
 use super::{
     form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption, VISIBILITY_OPTIONS},
-    forms::{number, value, FormResult},
+    forms::{number, value, FormError, FormResult},
 };
 use pcgen_core::{
     class_play::{DefenseRequest, TargetPath},
@@ -47,10 +47,7 @@ const OPPORTUNITY_DEFENSES: &[F<'static>] = &[
     ),
 ];
 
-fn opportunity_event(
-    f: &BTreeMap<String, String>,
-    opponent: &str,
-) -> Result<OpportunityEvent, String> {
+fn opportunity_event(f: &BTreeMap<String, String>, opponent: &str) -> FormResult<OpportunityEvent> {
     Ok(OpportunityEvent {
         id: value(f, "opportunity_id")?.trim().into(),
         opponent: opponent.into(),
@@ -60,7 +57,7 @@ fn opportunity_event(
         movement_protection: serde_json::from_value(serde_json::Value::String(
             value(f, "movement_protection")?.into(),
         ))
-        .map_err(|_| "Invalid movement protection")?,
+        .map_err(|_| FormError::invalid_field("Invalid movement protection"))?,
     })
 }
 
@@ -272,13 +269,13 @@ fn render_arcane_channel(ui: &mut FormCtx, d: &CharacterDraft, e: &Engine) {
     );
 }
 
-fn optional<T: std::str::FromStr>(
-    f: &BTreeMap<String, String>,
-    k: &str,
-) -> Result<Option<T>, String> {
+fn optional<T: std::str::FromStr>(f: &BTreeMap<String, String>, k: &str) -> FormResult<Option<T>> {
     f.get(k)
         .filter(|s| !s.is_empty())
-        .map(|s| s.parse().map_err(|_| format!("Invalid {k}")))
+        .map(|s| {
+            s.parse()
+                .map_err(|_| FormError::invalid_field(format!("Invalid {k}")))
+        })
         .transpose()
 }
 
@@ -304,7 +301,11 @@ fn execute_tactical_touch(
             destination: match (optional(f, "touch_x")?, optional(f, "touch_y")?) {
                 (Some(x), Some(y)) => Some((x, y)),
                 (None, None) => None,
-                _ => return Err("Both destination coordinates are required".into()),
+                _ => {
+                    return Err(FormError::invalid_field(
+                        "Both destination coordinates are required",
+                    ))
+                }
             },
             destination_path: match f.get("touch_path").map(String::as_str) {
                 Some("clear") => Some(TargetPath::Clear),
@@ -321,16 +322,16 @@ fn execute_tactical_touch(
                 .map(|(id, v)| {
                     v.parse()
                         .map(|n| (id, n))
-                        .map_err(|_| "Invalid dispel roll")
+                        .map_err(|_| FormError::invalid_field("Invalid dispel roll"))
                 })
-                .collect::<Result<_, _>>()?,
+                .collect::<FormResult<_>>()?,
         },
     };
     if d.class_play.companions.familiar_touch_designation.is_some() {
         let path = serde_json::from_value(serde_json::Value::String(
             value(f, "familiar_delivery_path")?.into(),
         ))
-        .map_err(|_| "Invalid familiar delivery path")?;
+        .map_err(|_| FormError::invalid_field("Invalid familiar delivery path"))?;
         if d.class_play
             .scene
             .actors
@@ -339,18 +340,18 @@ fn execute_tactical_touch(
         {
             let attack = pcgen_core::hexblade::FamiliarTouchAttack {
                 incorporeal_die: optional(f, "familiar_incorporeal_percentile")?,
-                die: request
-                    .roll
-                    .ok_or("Familiar unwilling touch requires its attack d20")?,
+                die: request.roll.ok_or_else(|| {
+                    FormError::invalid_field("Familiar unwilling touch requires its attack d20")
+                })?,
                 confirmation: request.confirmation,
                 use_finesse: f.contains_key("familiar_use_finesse"),
                 shield_check_penalty: number(f, "familiar_shield_penalty")?,
                 other_attack_bonus: value(f, "familiar_other_attack")?
                     .parse()
-                    .map_err(|_| "Invalid familiar other attack bonus")?,
+                    .map_err(|_| FormError::invalid_field("Invalid familiar other attack bonus"))?,
                 other_touch_ac: value(f, "familiar_other_ac")?
                     .parse()
-                    .map_err(|_| "Invalid familiar other touch AC")?,
+                    .map_err(|_| FormError::invalid_field("Invalid familiar other touch AC"))?,
                 miss_chance: number(f, "familiar_miss_chance")?,
                 percentile: optional(f, "familiar_miss_percentile")?,
                 ordinary_context: f.contains_key("familiar_ordinary_context"),
@@ -395,7 +396,9 @@ fn execute_tactical_channel(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
 ) -> FormResult<PlayResult> {
-    let action = f.get("channel_action").ok_or("Choose a channel action")?;
+    let action = f
+        .get("channel_action")
+        .ok_or_else(|| FormError::invalid_field("Choose a channel action"))?;
     let mut r = ChannelRequest {
         opportunity_event: if action == "opportunity" {
             Some(opportunity_event(f, value(f, "target_0")?)?)
@@ -422,7 +425,7 @@ fn execute_tactical_channel(
             roll: number(f, &format!("roll_{i}"))?,
             weapon_dice_roll: value(f, &format!("weapon_damage_{i}"))?
                 .parse()
-                .map_err(|_| "Invalid weapon dice")?,
+                .map_err(|_| FormError::invalid_field("Invalid weapon dice"))?,
             confirmation_roll: optional(f, &format!("confirmation_{i}"))?,
             critical_dice_roll: optional(f, &format!("critical_damage_{i}"))?,
             spell: DefenseRequest {
@@ -445,16 +448,20 @@ fn execute_tactical_channel(
                     .map(|(id, v)| {
                         v.parse()
                             .map(|n| (id, n))
-                            .map_err(|_| "Invalid dispel roll")
+                            .map_err(|_| FormError::invalid_field("Invalid dispel roll"))
                     })
-                    .collect::<Result<_, _>>()?,
+                    .collect::<FormResult<_>>()?,
                 destination: match (
                     optional(f, &format!("destination_x_{i}"))?,
                     optional(f, &format!("destination_y_{i}"))?,
                 ) {
                     (Some(x), Some(y)) => Some((x, y)),
                     (None, None) => None,
-                    _ => return Err("Both destination coordinates are required".into()),
+                    _ => {
+                        return Err(FormError::invalid_field(
+                            "Both destination coordinates are required",
+                        ))
+                    }
                 },
                 target: target.clone(),
                 massive_roll: optional(f, &format!("massive_{i}"))?,
@@ -479,8 +486,12 @@ pub(super) fn execute(
             d,
             value(f, "target")?,
             TacticalFacts {
-                armor_class: value(f, "ac")?.parse().map_err(|_| "Invalid AC")?,
-                challenge_rating: value(f, "cr")?.parse().map_err(|_| "Invalid CR")?,
+                armor_class: value(f, "ac")?
+                    .parse()
+                    .map_err(|_| FormError::invalid_field("Invalid AC"))?,
+                challenge_rating: value(f, "cr")?
+                    .parse()
+                    .map_err(|_| FormError::invalid_field("Invalid CR"))?,
                 language: f.contains_key("language"),
                 hears: f.contains_key("hears"),
                 fled: f.contains_key("fled"),
@@ -492,7 +503,7 @@ pub(super) fn execute(
         "tactical_touch" => execute_tactical_touch(e, d, f),
         "tactical_object_contact" => Ok(e.record_charge_object_contact(d)?),
         "tactical_channel" => execute_tactical_channel(e, d, f),
-        _ => Err("Unknown tactical action".into()),
+        _ => Err(FormError::invalid_field("Unknown tactical action")),
     }
 }
 
@@ -585,22 +596,13 @@ pub(super) fn melee(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
-    fn optional<T: std::str::FromStr>(
-        f: &BTreeMap<String, String>,
-        key: &str,
-    ) -> Result<Option<T>, String> {
-        f.get(key)
-            .filter(|s| !s.is_empty())
-            .map(|s| s.parse().map_err(|_| format!("Invalid {key}")))
-            .transpose()
-    }
+) -> FormResult<PlayResult> {
     let strike = MeleeStrike {
         target: value(f, "target")?.into(),
         roll: number(f, "attack_roll")?,
         weapon_dice_roll: value(f, "weapon_roll")?
             .parse()
-            .map_err(|_| "Invalid weapon dice")?,
+            .map_err(|_| FormError::invalid_field("Invalid weapon dice"))?,
         confirmation_roll: optional(f, "confirm_roll")?,
         critical_dice_roll: optional(f, "critical_roll")?,
         spell: DefenseRequest {
@@ -610,17 +612,19 @@ pub(super) fn melee(
     };
     if f.contains_key("charge") {
         if f.contains_key("opportunity") {
-            return Err("A full-round charge is not an opportunity attack".into());
+            return Err(FormError::invalid_field(
+                "A full-round charge is not an opportunity attack",
+            ));
         }
-        e.native_charge_attack(
+        Ok(e.native_charge_attack(
             d,
             &NativeChargeRequest {
                 x: value(f, "charge_x")?
                     .parse()
-                    .map_err(|_| "Invalid charge X")?,
+                    .map_err(|_| FormError::invalid_field("Invalid charge X"))?,
                 y: value(f, "charge_y")?
                     .parse()
-                    .map_err(|_| "Invalid charge Y")?,
+                    .map_err(|_| FormError::invalid_field("Invalid charge Y"))?,
                 full_round_available: f.contains_key("charge_full_round"),
                 initial_line_of_sight: f.contains_key("charge_initial_sight"),
                 straight_route: f.contains_key("charge_straight"),
@@ -633,10 +637,10 @@ pub(super) fn melee(
                 opportunities_resolved: f.contains_key("charge_opportunities_resolved"),
                 strike,
             },
-        )
+        )?)
     } else if f.contains_key("opportunity") {
-        e.melee_opportunity_attack(d, &strike, &opportunity_event(f, &strike.target)?)
+        Ok(e.melee_opportunity_attack(d, &strike, &opportunity_event(f, &strike.target)?)?)
     } else {
-        e.melee_weapon_attack(d, &strike)
+        Ok(e.melee_weapon_attack(d, &strike)?)
     }
 }

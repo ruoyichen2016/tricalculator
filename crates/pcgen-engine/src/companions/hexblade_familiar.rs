@@ -1,7 +1,7 @@
 //! CW p.7: timed acquisition, with an explicitly external material payment.
 use crate::{
     animal_companion::subordinates::bond_lifecycle::{
-        self as bond, LegacyResultExt, OptionErrExt, ReachabilitySpec,
+        self as bond, OptionErrExt, ReachabilitySpec,
     },
     class_play::PlayResult,
     CharacterDraft, Engine, EngineError, EngineResult,
@@ -130,7 +130,7 @@ pub(crate) fn refresh_touch_designation(state: &mut pcgen_core::class_play::Clas
 }
 
 fn capable(d: &CharacterDraft) -> EngineResult<()> {
-    crate::monk_actions::require_action_available(d).into_engine()?;
+    crate::monk_actions::require_action_available(d)?;
     bond::require_active_hexblade(d, 4, "Familiar acquisition requires active Hexblade 4")?;
     bond::require_capable_actor(
         d,
@@ -235,8 +235,7 @@ impl Engine {
             adjustment,
             "Familiar natural armor overflow",
         )?;
-        let current_before =
-            crate::necromancy::score(&d.class_play, target, "INT").into_engine()?;
+        let current_before = crate::necromancy::score(&d.class_play, target, "INT")?;
         bond::reject_rule(
             d.class_play
                 .scene
@@ -262,7 +261,7 @@ impl Engine {
             .get_mut(target)
             .ok_rule("Familiar AC disappeared")?
             .armor_class = new_ac;
-        let current_after = crate::necromancy::score(&state, target, "INT").into_engine()?;
+        let current_after = crate::necromancy::score(&state, target, "INT")?;
         if let Some(facts) = state.scene.encounter.combat.get_mut(target) {
             facts.intelligence = u32::try_from(current_after)
                 .map_err(|_| EngineError::rule_failure("Negative current familiar Intelligence"))?;
@@ -399,7 +398,7 @@ impl Engine {
                 || self.familiar_effective_level(d, &designation.familiar)? < 3,
             "The designated familiar's delivery qualification is unavailable",
         )?;
-        crate::spellthief::require_supernatural_use(d, &designation.familiar).into_engine()?;
+        crate::spellthief::require_supernatural_use(d, &designation.familiar)?;
         let actor = bond::scene_actor(
             &d.class_play,
             &designation.familiar,
@@ -540,7 +539,7 @@ impl Engine {
                 || self.familiar_effective_level(d, &designation.familiar)? < 3,
             "The designated familiar no longer has its delivery qualification",
         )?;
-        crate::spellthief::require_supernatural_use(d, &designation.familiar).into_engine()?;
+        crate::spellthief::require_supernatural_use(d, &designation.familiar)?;
         let origin = bond::scene_actor(
             &d.class_play,
             &designation.familiar,
@@ -681,9 +680,8 @@ impl Engine {
                 &mut facts,
             )?;
         }
-        let mut result = self
-            .resolve_delivered_spell(&current, &designation.casting, request, critical)
-            .into_engine()?;
+        let mut result =
+            self.resolve_delivered_spell(&current, &designation.casting, request, critical)?;
         result.facts.extend(facts);
         let cast = result
             .state
@@ -773,17 +771,19 @@ impl Engine {
                 .touch_ac,
         ) - i64::from(crate::dark_companion::penalty(d, target_id))
             + i64::from(attack.other_touch_ac)
-            + i64::from(crate::combat::stunned_ac_delta(&d.class_play, target_id).into_engine()?)
-            + i64::from(crate::combat::helpless_ac_delta(&d.class_play, target_id).into_engine()?)
-            + i64::from(crate::combat::blinded_ac_delta(&d.class_play, target_id).into_engine()?)
+            + i64::from(crate::combat::stunned_ac_delta(&d.class_play, target_id)?)
+            + i64::from(crate::combat::helpless_ac_delta(&d.class_play, target_id)?)
+            + i64::from(crate::combat::blinded_ac_delta(&d.class_play, target_id)?)
             + i64::from(crate::combat::prone_ac_delta(
                 &d.class_play,
                 target_id,
                 true,
             ))
-            + i64::from(
-                crate::necromancy::ability_delta(&d.class_play, target_id, "DEX").into_engine()?,
-            )
+            + i64::from(crate::necromancy::ability_delta(
+                &d.class_play,
+                target_id,
+                "DEX",
+            )?)
             + i64::from(self.inspire_heroics_ac_bonus(d, target_id, false));
         let mut hit =
             attack.die == 20 || attack.die != 1 && i64::from(attack.die) + bonus >= touch_ac;
@@ -1136,7 +1136,7 @@ impl Engine {
                 || self.familiar_effective_level(d, target)? < 3,
             "Designate a current self-owned familiar at effective familiar level 3 or higher, actually in contact at casting time",
         )?;
-        crate::spellthief::require_supernatural_use(d, target).into_engine()?;
+        crate::spellthief::require_supernatural_use(d, target)?;
         let master = bond::scene_actor(&d.class_play, "self", "Register the master")?;
         bond::require_reachable(
             &d.class_play,
@@ -1161,7 +1161,7 @@ impl Engine {
             spell.profile.range != pcgen_core::magic::SpellRange::Touch,
             "Deliver Touch Spells requires an actual touch-range spell, not a personal spell or ranged touch attack",
         )?;
-        let mut result = self.cast_and_record(d, request).into_engine()?;
+        let mut result = self.cast_and_record(d, request)?;
         if !result.success {
             return Ok(result);
         }
@@ -1362,7 +1362,7 @@ impl Engine {
         let familiar_base = [2, 2, 0];
         let mut own_ability_modifiers = [0; 3];
         for (index, key) in ["CON", "DEX", "WIS"].iter().enumerate() {
-            let score = crate::necromancy::score_for_character(d, target, key).into_engine()?;
+            let score = crate::necromancy::score_for_character(d, target, key)?;
             own_ability_modifiers[index] = bond::ability_modifier(score);
         }
         let (selected_base, base_plus_ability) =
@@ -1443,12 +1443,10 @@ impl Engine {
             master_base_attack < 0,
             "The master's recorded base attack bonus cannot be negative",
         )?;
-        let strength_modifier = bond::ability_modifier(
-            crate::necromancy::score_for_character(d, target, "STR").into_engine()?,
-        );
-        let dexterity_modifier = bond::ability_modifier(
-            crate::necromancy::score_for_character(d, target, "DEX").into_engine()?,
-        );
+        let strength_modifier =
+            bond::ability_modifier(crate::necromancy::score_for_character(d, target, "STR")?);
+        let dexterity_modifier =
+            bond::ability_modifier(crate::necromancy::score_for_character(d, target, "DEX")?);
         let rank = *d
             .class_play
             .combat
@@ -1559,9 +1557,7 @@ impl Engine {
                 .any(|(id, (master, _))| master == "self" && id != actor),
             "Another self-owned encounter familiar is already recorded",
         )?;
-        let mut result = self
-            .record_encounter_familiar(d, "self", actor, source)
-            .into_engine()?;
+        let mut result = self.record_encounter_familiar(d, "self", actor, source)?;
         result.state.companions.hexblade_familiar_binding =
             Some(pcgen_core::hexblade::HexbladeFamiliarBinding {
                 ritual_index: index,
@@ -1638,9 +1634,7 @@ impl Engine {
             .get(target)
             .cloned()
             .ok_evidence("Record the familiar's actual protections")?;
-        let mut result = self
-            .save_encounter_health(d, target, hp, protections)
-            .into_engine()?;
+        let mut result = self.save_encounter_health(d, target, hp, protections)?;
         result.state.companions.ordinary_familiar_health.insert(
             target.into(),
             pcgen_core::hexblade::OrdinaryFamiliarHealth {
@@ -1897,16 +1891,14 @@ impl Engine {
         let wait = bond::year_and_day_lockout_seconds(days_per_year)?;
         let mut facts = Vec::new();
         // This is not a spell/SLA attack: no Arcane Resistance or Mettle.
-        let saved = self
-            .effective_save(
-                d,
-                "self",
-                pcgen_core::magic::SaveKind::Fortitude,
-                15,
-                Some(fortitude_die),
-                &mut facts,
-            )
-            .into_engine()?;
+        let saved = self.effective_save(
+            d,
+            "self",
+            pcgen_core::magic::SaveKind::Fortitude,
+            15,
+            Some(fortitude_die),
+            &mut facts,
+        )?;
         let nominal = d
             .level_in_class("Hexblade")
             .checked_mul(if saved { 100 } else { 200 })

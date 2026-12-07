@@ -9,7 +9,7 @@ use super::arcane_draconic::ArcaneDraconicOp;
 use super::companions_martial::CompanionsMartialOp;
 use super::hexblade_spellbook::HexbladeSpellbookOp;
 use super::psionics_writing::PsionicsWritingOp;
-use crate::forms::value;
+use crate::forms::{value, FormError, FormResult};
 use crate::non_vancian_forms::NonVancianOp;
 use serde::de::{self, DeserializeOwned, IntoDeserializer};
 use serde::Deserialize;
@@ -40,24 +40,24 @@ pub(super) enum ClassPlayRoute {
 
 /// Deserialize a serde-tagged unit op enum from a single trimmed `"op"` string without
 /// allocating an intermediate `serde_json::Value`.
-pub(super) fn deserialize_op_tag<T: DeserializeOwned>(op: &str) -> Result<T, String> {
+pub(super) fn deserialize_op_tag<T: DeserializeOwned>(op: &str) -> FormResult<T> {
     let de = de::value::MapDeserializer::<_, de::value::Error>::new(std::iter::once(("op", op)));
-    T::deserialize(de).map_err(|err| err.to_string())
+    T::deserialize(de).map_err(|err| FormError::invalid_field(err.to_string()))
 }
 
 /// Parse the `"op"` form field into a strongly-typed `ClassPlayOp`.
 ///
-/// - absent `"op"` key -> `Err("Missing op")`
-/// - unknown, empty, or delegated `"op"` value -> `Err("Unknown operation")`
+/// - absent `"op"` key -> `Err(FormError::InvalidField("Missing op"))`
+/// - unknown, empty, or delegated `"op"` value -> `Err(FormError::InvalidField("Unknown operation"))`
 #[cfg(test)]
-pub(super) fn parse_op(f: &BTreeMap<String, String>) -> Result<ClassPlayOp, String> {
+pub(super) fn parse_op(f: &BTreeMap<String, String>) -> FormResult<ClassPlayOp> {
     let op = value(f, "op")?;
-    deserialize_op_tag::<ClassPlayOp>(op).map_err(|_| "Unknown operation".to_string())
+    deserialize_op_tag::<ClassPlayOp>(op).map_err(|_| FormError::invalid_field("Unknown operation"))
 }
 
 /// Resolve the `"op"` form field into either a direct `ClassPlayOp` or delegation to
-/// `class_resource_forms::execute`, preserving `Err("Missing op")` when `"op"` is absent.
-pub(super) fn route_op(f: &BTreeMap<String, String>) -> Result<ClassPlayRoute, String> {
+/// `class_resource_forms::execute`, preserving `FormError::InvalidField("Missing op")` when `"op"` is absent.
+pub(super) fn route_op(f: &BTreeMap<String, String>) -> FormResult<ClassPlayRoute> {
     let op = value(f, "op")?;
     match deserialize_op_tag::<ClassPlayOp>(op) {
         Ok(parsed) => Ok(ClassPlayRoute::Direct(parsed)),
@@ -70,8 +70,9 @@ pub(super) fn parse_enum<T: DeserializeOwned>(
     f: &BTreeMap<String, String>,
     key: &str,
     err: &str,
-) -> Result<T, String> {
-    T::deserialize(value(f, key)?.into_deserializer()).map_err(|_: de::value::Error| err.into())
+) -> FormResult<T> {
+    T::deserialize(value(f, key)?.into_deserializer())
+        .map_err(|_: de::value::Error| FormError::invalid_field(err))
 }
 
 /// Parse a required scalar form value with a domain-specific error message.
@@ -79,8 +80,10 @@ pub(super) fn parse_required_scalar<T: FromStr>(
     f: &BTreeMap<String, String>,
     key: &str,
     err: &str,
-) -> Result<T, String> {
-    value(f, key)?.parse().map_err(|_| err.into())
+) -> FormResult<T> {
+    value(f, key)?
+        .parse()
+        .map_err(|_| FormError::invalid_field(err))
 }
 
 /// Parse an optional scalar field (absent or whitespace-only -> `Ok(None)`).
@@ -88,11 +91,11 @@ pub(super) fn opt_scalar<T: FromStr>(
     f: &BTreeMap<String, String>,
     key: &str,
     err: &str,
-) -> Result<Option<T>, String> {
+) -> FormResult<Option<T>> {
     f.get(key)
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
-        .map(|s| s.parse().map_err(|_| err.into()))
+        .map(|s| s.parse().map_err(|_| FormError::invalid_field(err)))
         .transpose()
 }
 
@@ -109,10 +112,7 @@ pub(super) fn opt_raw_nonempty<'a>(f: &'a BTreeMap<String, String>, key: &str) -
 }
 
 /// Parse a required semicolon-delimited list into trimmed non-empty strings.
-pub(super) fn semicolon_list(
-    f: &BTreeMap<String, String>,
-    key: &str,
-) -> Result<Vec<String>, String> {
+pub(super) fn semicolon_list(f: &BTreeMap<String, String>, key: &str) -> FormResult<Vec<String>> {
     Ok(value(f, key)?
         .split(';')
         .map(str::trim)

@@ -3,7 +3,7 @@
 #[path = "subordinates.rs"]
 pub mod subordinates;
 
-use self::subordinates::bond_lifecycle::{self as bond, LegacyResultExt, OptionErrExt};
+use self::subordinates::bond_lifecycle::{self as bond, OptionErrExt};
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::druid::{AnimalCompanionGrowth, AnimalCompanionSelection};
 pub use pcgen_engine_core::play_queries::animal_companion::CORE_ANIMAL_COMPANIONS;
@@ -239,7 +239,7 @@ impl Engine {
         let range_limited = bond::validate_share_spell_request(self, d, request, mode, target)?;
         let mut own = request.clone();
         own.target = Some("self".into());
-        let mut result = self.cast_and_record(d, &own).into_engine()?;
+        let mut result = self.cast_and_record(d, &own)?;
         if !result.success {
             return Ok(result);
         }
@@ -346,8 +346,7 @@ impl Engine {
         )?;
         let extra = self.companion_devotion_save_bonus(d, target, true)?;
         let bonus =
-            crate::feature_resolution::save_bonus(d, target, pcgen_core::magic::SaveKind::Will)
-                .into_engine()?
+            crate::feature_resolution::save_bonus(d, target, pcgen_core::magic::SaveKind::Will)?
                 + extra;
         let saved =
             crate::feature_resolution::saving_throw_succeeds(d, target, roll, bonus, i64::from(dc));
@@ -411,7 +410,7 @@ impl Engine {
             physically_capable,
             injured,
         } = request;
-        crate::monk_actions::require_action_available(d).into_engine()?;
+        crate::monk_actions::require_action_available(d)?;
         let selected = bond::require_active_animal_companion(d, "No active companion")?;
         self.animal_companion_growth_checked(d, selected)?;
         let actor_id = selected
@@ -441,10 +440,7 @@ impl Engine {
             !push && !known,
             "An unknown trick requires pushing the companion",
         )?;
-        let total = self
-            .skill_check_total(d, "Handle Animal", Some(roll), false)
-            .into_engine()?
-            + 4;
+        let total = self.skill_check_total(d, "Handle Animal", Some(roll), false)? + 4;
         let bonus = total - i64::from(roll);
         let hurt = injured
             || d.class_play
@@ -471,7 +467,7 @@ impl Engine {
         d: &CharacterDraft,
         selection: AnimalCompanionSelection,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).into_engine()?;
+        crate::monk_actions::require_action_available(d)?;
         self.animal_companion_growth_checked(d, &selection)?;
         bond::require_capable_actor(
             d,
@@ -527,7 +523,7 @@ impl Engine {
         d: &CharacterDraft,
         uninterrupted: bool,
     ) -> EngineResult<CharacterDraft> {
-        crate::monk_actions::require_action_available(d).into_engine()?;
+        crate::monk_actions::require_action_available(d)?;
         let ceremony = d
             .class_play
             .companions

@@ -13,7 +13,7 @@ pub(crate) use pcgen_engine_core::play_queries::rogue_strike::{
 use precision_pipeline::{
     checked_expiry, evaluate_available_checked, evaluate_class_play_sneak, finish_play,
     lurk_augment_window_active, registered_actor, validate_d20, validate_d6_slice,
-    validate_source_text, LegacyExt, OptionExt,
+    validate_source_text, OptionExt,
 };
 
 pub(crate) fn require_supported_lurk_delivery(d: &CharacterDraft) -> EngineResult<()> {
@@ -168,7 +168,7 @@ pub(crate) fn lurk_deceptive_ac_delta(
         .lurk_deceptive_defenses
         .get(target)
         .or_missing("Deceptive Strike defense evidence missing")?;
-    let dex = (crate::necromancy::score(&d.class_play, target, "DEX").engine()? - 10)
+    let dex = (crate::necromancy::score(&d.class_play, target, "DEX")? - 10)
         .div_euclid(2)
         .max(0);
     Ok(-dex - defense.included_dodge)
@@ -1480,8 +1480,8 @@ impl Engine {
                 "Require effective augment access, actual class-level combination slots, source and a legal single-augment PP expenditure",
             ));
         }
-        crate::monk_actions::require_action_available(d).engine()?;
-        crate::combat::require_attention(d).engine()?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let state = &d.class_play;
         if crate::lurk_drain::stygian_active(state)
             || crate::lurk_drain::active(state)
@@ -1546,7 +1546,7 @@ impl Engine {
             ));
         }
         let mut next = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut next).engine()?;
+        crate::reactive_actions::spend_swift(&mut next)?;
         if points > 0 {
             let capacity = snapshot
                 .power_points
@@ -1689,13 +1689,11 @@ impl Engine {
             total_concealment,
         };
         let mut working = d.clone();
-        working.class_play = self.spend_opportunity(d, &event).engine()?;
+        working.class_play = self.spend_opportunity(d, &event)?;
         working.class_play.combat.tactics.rogue_opportunist_round = Some(round);
         working.class_play.combat.tactics.rogue_opportunist_turn = tracked_turn;
         working.class_play.combat.tactics.last_other_melee_damage = None;
-        let mut result = self
-            .resolve_melee_attack_without_action(&working, strike)
-            .engine()?;
+        let mut result = self.resolve_melee_attack_without_action(&working, strike)?;
         result.facts.push(
             "Opportunist consumed once this round and one shared opportunity attack; full melee bonus used. Combat Reflexes does not grant a second Opportunist use."
                 .into(),
@@ -1780,7 +1778,7 @@ impl Engine {
             .iter()
             .any(|id| id == "rogue_special_ability_~_crippling_strike")
         {
-            crate::ability_damage::apply(d, state, target, "STR", 2, facts).engine()?;
+            crate::ability_damage::apply(d, state, target, "STR", 2, facts)?;
             facts.push(
                 "Acquired Crippling Strike: a damaging Rogue Sneak Attack inflicts 2 Strength damage; no separate saving throw."
                     .into(),

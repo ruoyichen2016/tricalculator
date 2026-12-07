@@ -2,7 +2,7 @@
 use crate::rogue_strike::precision_pipeline::{
     ambush_hit_eligible, checked_expiry, evaluate_available_checked, finish_play,
     has_dragon344_feat, registered_actor, validate_ambush_queue_budget, validate_d20,
-    validate_source_text, AmbushDiceCost, LegacyExt, OptionExt,
+    validate_source_text, AmbushDiceCost, OptionExt,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{
@@ -354,7 +354,7 @@ impl Engine {
             ));
         }
         if target == "self" {
-            crate::monk_actions::require_action_available(d).engine()?;
+            crate::monk_actions::require_action_available(d)?;
         }
         let mut state = d.class_play.clone();
         let fate = if let Some(class) = fate_class {
@@ -392,8 +392,7 @@ impl Engine {
         let mut context = d.clone();
         context.class_play = state.clone();
         let total = if skill.is_some() {
-            self.skill_check_total(&context, &name, Some(die), true)
-                .engine()?
+            self.skill_check_total(&context, &name, Some(die), true)?
         } else {
             let score = if target == "self" {
                 let snapshot = evaluate_available_checked(self, &context)?;
@@ -402,7 +401,7 @@ impl Engine {
                     .get(&key)
                     .or_missing("Ability score unavailable")?
             } else {
-                crate::necromancy::score_for_character(&context, target, &key).engine()?
+                crate::necromancy::score_for_character(&context, target, &key)?
             };
             if score <= 0 {
                 return Err(EngineError::rule_failure(

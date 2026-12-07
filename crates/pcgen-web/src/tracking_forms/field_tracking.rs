@@ -1,7 +1,7 @@
 //! Age transition, physical tracking, and trail presence forms and execution.
 use super::ops::{choice, non_empty_field};
 use crate::form_spec::{FieldBuilder, FieldDef as F, FormCtx, FormSpec, SelectOption};
-use crate::forms::{number, value};
+use crate::forms::{number, value, FormError, FormResult};
 use pcgen_core::class_play::ClassPlay;
 use pcgen_core::tracking::{TrackingRequest, TrailConditions};
 use pcgen_engine::{class_play::PlayResult, CharacterDraft, Engine};
@@ -151,11 +151,10 @@ pub(super) fn execute_age_transition(
     e: &Engine,
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let stage = serde_json::from_value(serde_json::Value::String(value(f, "age_stage")?.into()))
-        .map_err(|_| "Invalid age stage")?;
-    e.advance_age_stage(d, stage, f.contains_key("magical_aging"))
-        .map_err(Into::into)
+        .map_err(|_| FormError::invalid_field("Invalid age stage"))?;
+    Ok(e.advance_age_stage(d, stage, f.contains_key("magical_aging"))?)
 }
 
 pub(super) fn execute_trail_presence(
@@ -163,7 +162,7 @@ pub(super) fn execute_trail_presence(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
     state: ClassPlay,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let presence = e.character_trail_presence(
         d,
         f.contains_key("natural"),
@@ -182,7 +181,7 @@ pub(super) fn execute_tracking(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
     state: ClassPlay,
-) -> Result<PlayResult, String> {
+) -> FormResult<PlayResult> {
     let request = TrackingRequest {
         tracked_enemy: f
             .get("tracked_target")
@@ -214,20 +213,18 @@ pub(super) fn execute_tracking(
         } else {
             value(f, "tracking_trail")?.to_owned()
         };
-        return e
-            .perform_tracking_attempt(
-                d,
-                pcgen_engine::tracking::TrackingAttemptRequest {
-                    trail_id: &trail,
-                    event,
-                    request: &request,
-                    recorded_event: recorded,
-                    completed_context: f.contains_key("tracking_context"),
-                    do_retry_search: f.contains_key("tracking_retry_search"),
-                    source: value(f, "tracking_source")?,
-                },
-            )
-            .map_err(Into::into);
+        return Ok(e.perform_tracking_attempt(
+            d,
+            pcgen_engine::tracking::TrackingAttemptRequest {
+                trail_id: &trail,
+                event,
+                request: &request,
+                recorded_event: recorded,
+                completed_context: f.contains_key("tracking_context"),
+                do_retry_search: f.contains_key("tracking_retry_search"),
+                source: value(f, "tracking_source")?,
+            },
+        )?);
     }
     let r = if let Some(event) = recorded {
         e.resolve_recorded_woodland_tracking(d, event, &request)?

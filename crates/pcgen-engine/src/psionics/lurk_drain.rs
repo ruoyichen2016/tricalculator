@@ -1,6 +1,6 @@
 //! Complete Psionic pp.15–16: delayed, expiring attack-drained PP.
 use crate::divine_mind::aura_engine::{
-    reject_input, reject_rule, AuraContext, LegacyExt, MantleAuraEngine, MantleGate, OptionExt,
+    reject_input, reject_rule, AuraContext, MantleAuraEngine, MantleGate, OptionExt,
     QueuedTriggerLedger,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
@@ -257,8 +257,7 @@ pub(crate) fn resolve_stygian(
             seconds,
             "Stygian duration overflow",
         )?;
-        crate::combat::apply_temporary(state, target, "Lurk Stygian Weapon", 5, expires, facts)
-            .engine()?;
+        crate::combat::apply_temporary(state, target, "Lurk Stygian Weapon", 5, expires, facts)?;
     } else if crate::combat::immune(
         state,
         target,
@@ -323,8 +322,7 @@ pub(crate) fn resolve_stygian(
                     seconds,
                 },
                 facts,
-            )
-            .engine()?;
+            )?;
         }
     }
     Ok(())

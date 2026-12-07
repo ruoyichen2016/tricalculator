@@ -434,8 +434,7 @@ pub(crate) fn divine_grace_save_delta(d: &CharacterDraft, target: &str) -> Engin
                     "Record valid Divine Grace save provenance",
                 ));
             }
-            let current = crate::necromancy::score(&d.class_play, target, "CHA")
-                .map_err(EngineError::from_legacy)?;
+            let current = crate::necromancy::score(&d.class_play, target, "CHA")?;
             return Ok(divine_grace_bonus(d, current) - included);
         }
         if d.class_play.psionics.divine_mind_fall.is_some() {
@@ -462,8 +461,7 @@ pub(crate) fn divine_grace_save_delta(d: &CharacterDraft, target: &str) -> Engin
                 "Record base Charisma before applying native Divine Grace save changes",
             )
         })?;
-    let current =
-        crate::necromancy::score(&d.class_play, target, "CHA").map_err(EngineError::from_legacy)?;
+    let current = crate::necromancy::score(&d.class_play, target, "CHA")?;
     Ok(divine_grace_bonus(d, current) - divine_grace_bonus(d, base))
 }
 
@@ -993,9 +991,9 @@ impl Engine {
     ) -> EngineResult<PlayResult> {
         crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
         require_mount_recall_eligibility_checked(d)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::native_charge::require_ordinary_action(d)?;
         let level = d.level_in_class("Paladin");
         if !active(d)
             || level < 5
@@ -1039,8 +1037,7 @@ impl Engine {
         DailyCounter::from_map(&d.class_play.scene.resources.daily, call_key, 1)
             .require_available(1, "The special mount has already been called today")?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_full_round_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_full_round_action(&mut state)?;
         let hp = state
             .scene
             .health
@@ -1086,7 +1083,7 @@ impl Engine {
     }
 
     pub fn dismiss_paladin_mount(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
         let actor = validate_target_present(&d.class_play, "self", "Register self")?;
         if !active(d) || actor.dead || actor.unconscious || crate::bard::fascinated(d, "self") {
             return Err(EngineError::rule_failure(
@@ -1318,10 +1315,10 @@ impl Engine {
     ) -> EngineResult<ValidatedRemoveDisease> {
         let target = request.target;
         crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
+        crate::native_charge::require_ordinary_action(d)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
         let level = d.level_in_class("Paladin");
         let snapshot = self.evaluate(d);
@@ -1358,8 +1355,7 @@ impl Engine {
                 "Remove Disease requires a willing recipient within touch reach and line of effect",
             )?;
         }
-        let caster_level =
-            crate::concentration::default_sla_caster_level(d).map_err(EngineError::from_legacy)?;
+        let caster_level = crate::concentration::default_sla_caster_level(d)?;
         let allowance = level / 3 - 1;
         DailyCounter::from_map(
             &d.class_play.scene.resources.weekly,
@@ -1436,8 +1432,7 @@ impl Engine {
                 &mut facts,
             )?;
         }
-        crate::reactive_actions::spend_standard_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         let weekly = spend_daily_use(
             &mut state.scene.resources.weekly,
             key,
@@ -1556,20 +1551,15 @@ impl Engine {
             }
             facts.push("Recipient explicitly forgoes the harmless Fortitude save; willingness to be touched alone did not waive it.".into());
         } else {
-            let charisma = crate::necromancy::score(&d.class_play, "self", "CHA")
-                .map_err(EngineError::from_legacy)?;
+            let charisma = crate::necromancy::score(&d.class_play, "self", "CHA")?;
             let dc = 13i64 + i64::from((charisma - 10).div_euclid(2));
-            let spirit = self
-                .spirit_shaman_target_eligibility(d, "self", None)
-                .map_err(EngineError::from_legacy)?;
-            let spirit_delta = self
-                .spirit_blessing_save_delta(
-                    d,
-                    request.target,
-                    pcgen_core::magic::SaveKind::Fortitude,
-                    Some(spirit),
-                )
-                .map_err(EngineError::from_legacy)?;
+            let spirit = self.spirit_shaman_target_eligibility(d, "self", None)?;
+            let spirit_delta = self.spirit_blessing_save_delta(
+                d,
+                request.target,
+                pcgen_core::magic::SaveKind::Fortitude,
+                Some(spirit),
+            )?;
             let outcome = resolve_save_vs_dc(
                 self,
                 d,
@@ -1912,10 +1902,10 @@ impl Engine {
         d: &CharacterDraft,
         request: PaladinLayOnHandsRequest<'_>,
     ) -> EngineResult<PlayResult> {
-        crate::spellthief::require_supernatural_use(d, "self").map_err(EngineError::from_legacy)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::spellthief::require_supernatural_use(d, "self")?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::native_charge::require_ordinary_action(d)?;
         let pool = self.paladin_lay_on_hands_pool_checked(d)?;
         let caster = validate_target_present(&d.class_play, "self", "Register self in the scene")?;
         if caster.dead || caster.unconscious {
@@ -1968,8 +1958,7 @@ impl Engine {
             },
         )?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         let mut facts = vec![
             "Lay on Hands spends one standard action on the tracked actual own turn, including an unsuccessful undead touch; healing points are spent only after a successful touch.".into(),
         ];
@@ -1994,8 +1983,7 @@ impl Engine {
                     effective_hp,
                     false,
                     &mut facts,
-                )
-                .map_err(EngineError::from_legacy)?;
+                )?;
             }
             TouchHealingEffect::DamagedUndead { damage, .. } => {
                 let fort = self.effective_save_bonus(
@@ -2014,8 +2002,7 @@ impl Engine {
                         fort,
                     },
                     &mut facts,
-                )
-                .map_err(EngineError::from_legacy)?;
+                )?;
             }
             TouchHealingEffect::HealedUndead { .. }
             | TouchHealingEffect::CuresOnly
@@ -2062,12 +2049,9 @@ impl Engine {
             + crate::bard_greatness::attack_delta(&d.class_play, "self")
             - crate::necromancy::negative_levels(&d.class_play, "self");
         let ac = defense.touch_ac - crate::dark_companion::penalty(d, request.target)
-            + crate::necromancy::ability_delta(&d.class_play, request.target, "DEX")
-                .map_err(EngineError::from_legacy)?
-            + crate::combat::stunned_ac_delta(&d.class_play, request.target)
-                .map_err(EngineError::from_legacy)?
-            + crate::combat::helpless_ac_delta(&d.class_play, request.target)
-                .map_err(EngineError::from_legacy)?;
+            + crate::necromancy::ability_delta(&d.class_play, request.target, "DEX")?
+            + crate::combat::stunned_ac_delta(&d.class_play, request.target)?
+            + crate::combat::helpless_ac_delta(&d.class_play, request.target)?;
         let outcome = resolve_single_d20_pipeline(
             RollPipelineConfig {
                 label: "Paladin Lay on Hands Touch".to_string(),
@@ -2090,9 +2074,9 @@ impl Engine {
     }
 
     pub fn declare_smite_evil(&self, d: &CharacterDraft, target: &str) -> EngineResult<PlayResult> {
-        crate::spellthief::require_supernatural_use(d, "self").map_err(EngineError::from_legacy)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::spellthief::require_supernatural_use(d, "self")?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let level = d.level_in_class("Paladin");
         if level == 0 || !active(d) {
             return Err(EngineError::rule_failure(
@@ -2389,57 +2373,61 @@ mod tests {
         let mut d = paladin_draft();
 
         // Paladin 4 with CHA 16 (+3) has a 12-point daily Lay on Hands pool.
-        let pool = engine
-            .paladin_lay_on_hands_pool_checked(&d)
-            .expect("pool available");
+        let pool = match engine.paladin_lay_on_hands_pool_checked(&d) {
+            Ok(p) => p,
+            Err(err) => panic!("pool available: {err}"),
+        };
         assert_eq!(pool.capacity, 12);
         assert_eq!(pool.remaining(), 12);
 
         // Heal self for 5 points -> HP 20 -> 25, 7 points remain.
-        let healed = engine
-            .paladin_lay_on_hands(
-                &d,
-                PaladinLayOnHandsRequest {
-                    target: "self",
-                    points: 5,
-                    ..Default::default()
-                },
-            )
-            .expect("living Lay on Hands succeeds");
+        let healed = match engine.paladin_lay_on_hands(
+            &d,
+            PaladinLayOnHandsRequest {
+                target: "self",
+                points: 5,
+                ..Default::default()
+            },
+        ) {
+            Ok(res) => res,
+            Err(err) => panic!("living Lay on Hands succeeds: {err}"),
+        };
         assert!(healed.success);
         assert_eq!(healed.state.scene.health["self"].current, 25);
         assert_eq!(healed.state.scene.resources.daily[LAY_ON_HANDS_POOL_KEY], 5);
         d.class_play = healed.state;
 
         // Missed undead touch spends 0 pool points.
-        let missed = engine
-            .paladin_lay_on_hands(
-                &d,
-                PaladinLayOnHandsRequest {
-                    target: "undead",
-                    points: 7,
-                    touch_roll: Some(1),
-                    ..Default::default()
-                },
-            )
-            .expect("missed undead touch returns success=false");
+        let missed = match engine.paladin_lay_on_hands(
+            &d,
+            PaladinLayOnHandsRequest {
+                target: "undead",
+                points: 7,
+                touch_roll: Some(1),
+                ..Default::default()
+            },
+        ) {
+            Ok(res) => res,
+            Err(err) => panic!("missed undead touch returns success=false: {err}"),
+        };
         assert!(!missed.success);
         assert_eq!(missed.state.scene.health["undead"].current, 30);
         assert_eq!(missed.state.scene.resources.daily[LAY_ON_HANDS_POOL_KEY], 5);
 
         // Clamped undead touch hit (requesting 10 with 7 remaining) deals 7 damage and empties pool.
-        let hit = engine
-            .paladin_lay_on_hands(
-                &d,
-                PaladinLayOnHandsRequest {
-                    target: "undead",
-                    points: 10,
-                    touch_roll: Some(20),
-                    clamp_to_remaining: true,
-                    ..Default::default()
-                },
-            )
-            .expect("clamped undead touch hit succeeds");
+        let hit = match engine.paladin_lay_on_hands(
+            &d,
+            PaladinLayOnHandsRequest {
+                target: "undead",
+                points: 10,
+                touch_roll: Some(20),
+                clamp_to_remaining: true,
+                ..Default::default()
+            },
+        ) {
+            Ok(res) => res,
+            Err(err) => panic!("clamped undead touch hit succeeds: {err}"),
+        };
         assert!(hit.success);
         assert_eq!(hit.state.scene.health["undead"].current, 23);
         assert_eq!(hit.state.scene.resources.daily[LAY_ON_HANDS_POOL_KEY], 12);

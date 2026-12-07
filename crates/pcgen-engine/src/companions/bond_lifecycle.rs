@@ -57,23 +57,6 @@ pub const DARK_COMPANION_DISPEL_LOCKOUT_KIND: &str = "dark_companion_dispel_refo
 /// `EncounterLedger::cooldown_lockouts` kind for year-and-day familiar death/dismissal lockouts.
 pub const FAMILIAR_REPLACEMENT_LOCKOUT_KIND: &str = "familiar_replacement_wait";
 
-/// Ergonomic bridge from unmigrated `Result<T, String>` helpers into [`EngineResult`].
-pub(crate) trait LegacyResultExt<T> {
-    fn into_engine(self) -> EngineResult<T>;
-}
-
-impl<T> LegacyResultExt<T> for Result<T, String> {
-    fn into_engine(self) -> EngineResult<T> {
-        self.map_err(EngineError::from_legacy)
-    }
-}
-
-impl<T> LegacyResultExt<T> for EngineResult<T> {
-    fn into_engine(self) -> EngineResult<T> {
-        self
-    }
-}
-
 /// Concise typed-error conversions for `Option<T>` inside the `companions` domain.
 pub(crate) trait OptionErrExt<T> {
     fn ok_rule(self, msg: &str) -> EngineResult<T>;
@@ -250,7 +233,7 @@ pub(crate) fn scene_actor<'a>(
 
 /// Verify two actors occupy the same encounter plane.
 pub(crate) fn require_same_plane(state: &ClassPlay, a: &str, b: &str) -> EngineResult<()> {
-    crate::monk_actions::require_same_plane(state, a, b).into_engine()
+    crate::monk_actions::require_same_plane(state, a, b)
 }
 
 /// Verify an actor is registered, alive, conscious, and optionally not fascinated.
