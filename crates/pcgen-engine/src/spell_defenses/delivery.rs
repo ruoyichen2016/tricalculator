@@ -1,7 +1,7 @@
 //! Delivered spell defense entry points, delivery preparation, and phase
 //! orchestration across resistance, saving throws, and damage commitment.
 
-use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::class_play::*;
 
 pub(super) struct PreparedDelivery<'a> {
@@ -19,7 +19,7 @@ impl Engine {
         d: &CharacterDraft,
         casting: &str,
         r: &DefenseRequest,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if d.class_play.scene.encounter.combat.contains_key(&r.target)
             && d.class_play
                 .scene
@@ -33,8 +33,7 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "This native ray requires its attack delivery before target defenses; direct defense resolution cannot bypass the attack roll",
-            )
-            .into());
+            ));
         }
         if d.class_play
             .scene
@@ -44,8 +43,7 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "Touch delivery requires the held-charge attack form; it cannot bypass contact or discharge",
-            )
-            .into());
+            ));
         }
         self.resolve_delivered_spell(d, casting, r, false)
     }
@@ -56,11 +54,11 @@ impl Engine {
         casting: &str,
         r: &DefenseRequest,
         critical: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !crate::animal_companion::shared_delivery_active(&d.class_play, casting) {
             let mut state = d.class_play.clone();
             crate::animal_companion::refresh_shared_spells(&mut state);
-            return crate::feature_resolution::finish(
+            return crate::primitives::sla::finish_checked(
                 state,
                 false,
                 vec![
@@ -149,7 +147,7 @@ impl Engine {
         casting: &'a str,
         r: &DefenseRequest,
         critical: bool,
-    ) -> Result<PreparedDelivery<'a>, String> {
+    ) -> EngineResult<PreparedDelivery<'a>> {
         let mut cast = d
             .class_play
             .scene
@@ -182,8 +180,7 @@ impl Engine {
             {
                 return Err(EngineError::rule_failure(
                     "This target was not in the instantaneous Hail of Stone recipient set",
-                )
-                .into());
+                ));
             }
         }
         let source = cast
@@ -212,8 +209,7 @@ impl Engine {
             {
                 return Err(EngineError::rule_failure(
                     "Designated familiar delivery origin is no longer an active ordinary familiar",
-                )
-                .into());
+                ));
             }
         }
         let source_plane = if let Some(origin) = touch_origin {
@@ -232,12 +228,13 @@ impl Engine {
         let already_attached =
             cast.round > 0 && cast.bound_target.as_deref() == Some(r.target.as_str());
         if !already_attached
-            && !self.spell_reaches_between_planes(source_plane, target_plane, &cast.spell)?
+            && !self
+                .spell_reaches_between_planes(source_plane, target_plane, &cast.spell)
+                .map_err(EngineError::from_legacy)?
         {
             return Err(EngineError::rule_failure(
                 "This spell cannot affect the target across the Material/Ethereal boundary",
-            )
-            .into());
+            ));
         }
         if critical {
             if let Some(pcgen_core::combat::TouchImpact::Enervation {
@@ -254,13 +251,12 @@ impl Engine {
             }
         }
         if cast.ended || cast.round >= cast.rounds {
-            return Err(EngineError::rule_failure("This casting has ended").into());
+            return Err(EngineError::rule_failure("This casting has ended"));
         }
         if cast.bound_target.as_ref().is_some_and(|t| t != &r.target) {
             return Err(EngineError::rule_failure(
                 "Recurring damage remains attached to the original hit target",
-            )
-            .into());
+            ));
         }
         let event_key = if cast.requires_touch {
             format!("touch-{}:{}", cast.contact_sequence, r.target)
@@ -283,14 +279,12 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "Resolve the incoming ranged spell's frozen Entropic Warding check before target defenses",
-            )
-            .into());
+            ));
         }
         if cast.resolved.contains_key(&event_key) {
             return Err(EngineError::rule_failure(
                 "This target already resolved this round; advance the effect before its next damage tick",
-            )
-            .into());
+            ));
         }
         let actor = d
             .class_play
@@ -315,7 +309,7 @@ fn resolve_shielded_magic_missile(
     cast: &CastEffect,
     event_key: &str,
     r: &DefenseRequest,
-) -> Result<PlayResult, String> {
+) -> EngineResult<PlayResult> {
     let mut state = d.class_play.clone();
     let mut facts = vec![format!(
         "{casting}: the recorded Shield effect blocks every Magic Missile assigned to {}; no SR check or damage is required",
@@ -352,5 +346,5 @@ fn resolve_shielded_magic_missile(
         .entry(casting.into())
         .or_default()
         .insert(format!("{}:{}", cast.round, r.target), seconds);
-    crate::feature_resolution::finish(state, true, facts)
+    crate::primitives::sla::finish_checked(state, true, facts)
 }

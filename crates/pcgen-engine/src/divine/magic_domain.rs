@@ -242,7 +242,7 @@ impl Engine {
                 consumed: false,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Arcane scroll {id} registered against exact physical writing; no deciphering, activation, use or spell effect granted. Source: {source}")])
+        crate::feature_resolution::finish(state,true,vec![format!("Arcane scroll {id} registered against exact physical writing; no deciphering, activation, use or spell effect granted. Source: {source}")]).map_err(Into::into)
     }
     pub fn magic_domain_scroll_eligibility(
         &self,
@@ -453,7 +453,7 @@ impl Engine {
         if success {
             share_scroll_deciphering(&mut state, &scroll.document, "spellcraft", source);
         }
-        crate::feature_resolution::finish(state,success,vec![format!("Scroll {id} Spellcraft: die basis {recorded_die}, take 10 {take_ten}, scroll synergy previously included {included_scroll_synergy}, threatened or distracted {distracted}, total {total}, DC {dc}, success {success}; full-round action spent. Physical-document aliases share the result and daily retry restriction. No activation or spell learning. Source: {source}")])
+        crate::feature_resolution::finish(state,success,vec![format!("Scroll {id} Spellcraft: die basis {recorded_die}, take 10 {take_ten}, scroll synergy previously included {included_scroll_synergy}, threatened or distracted {distracted}, total {total}, DC {dc}, success {success}; full-round action spent. Physical-document aliases share the result and daily retry restriction. No activation or spell learning. Source: {source}")]).map_err(Into::into)
     }
 }
 
@@ -511,7 +511,7 @@ impl Engine {
                 seconds: state.scene.encounter.seconds,
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Physical scroll {id} deciphered automatically with its actual creator {creator} on hand; full-round reading spent, no skill check or training required. Existing failed-check history retained; aliases share readable state. No spell activation, learning or consumption. Source: {source}")])
+        crate::feature_resolution::finish(state,true,vec![format!("Physical scroll {id} deciphered automatically with its actual creator {creator} on hand; full-round reading spent, no skill check or training required. Existing failed-check history retained; aliases share readable state. No spell activation, learning or consumption. Source: {source}")]).map_err(Into::into)
     }
 }
 

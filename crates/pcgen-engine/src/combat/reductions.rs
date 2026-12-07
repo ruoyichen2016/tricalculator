@@ -406,6 +406,7 @@ impl Engine {
                     .into(),
             ],
         )
+        .map_err(Into::into)
     }
 
     pub(crate) fn validated_melee_weapon_setup(
@@ -470,7 +471,7 @@ impl Engine {
             vec![format!(
                 "{target}: physical DR facts saved; alternatives and combined requirements are distinct"
             )],
-        )
+        ).map_err(Into::into)
     }
 
     pub fn select_melee_nonlethal_mode(
@@ -502,7 +503,7 @@ impl Engine {
                 if nonlethal { "nonlethal" } else { "lethal" },
                 weapon.equipment
             )],
-        )
+        ).map_err(Into::into)
     }
 
     /// Resolve a physical/mixed damage packet through the canonical 6-stage damage pipeline

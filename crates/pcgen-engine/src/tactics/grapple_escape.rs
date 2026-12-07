@@ -255,6 +255,6 @@ impl Engine {
             },
         );
         facts.push(format!("Escape Artist grapple escape {}: native total {total}; escaped all holding opponents {passed}. One standard action spent on success or failure. Successful escape releases only self's roster-bound holds and moves to ({}, {}), without spending a separate move action. Complete opposing modifiers, voluntary nonholding decisions and terrain/reaction resolution remain sourced scene facts. Source: {}",r.event,r.x,r.y,r.source));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::feature_resolution::finish(state, passed, facts).map_err(Into::into)
     }
 }

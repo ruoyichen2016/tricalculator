@@ -506,10 +506,18 @@ fn render(
     state: &AppState,
     id: &str,
     pcc_hint: &str,
-    message: &str,
-    is_error: bool,
-    submitted: Option<&BTreeMap<String, String>>,
+    flash: Option<&super::flash::FlashEntry>,
 ) -> String {
+    let (message, is_error, decision_status, raw_html, submitted) = match flash {
+        Some(fl) => (
+            fl.message.as_str(),
+            fl.is_error,
+            fl.decision_status,
+            fl.raw_html.as_str(),
+            fl.form_fields.as_ref(),
+        ),
+        None => ("", false, None, "", None),
+    };
     let mut out = super::ui::start(
         super::ui::Page::Secondary,
         id,
@@ -521,7 +529,10 @@ fn render(
             ("choices", "Levels & choices"),
         ],
     );
-    super::ui::notice(&mut out, message, is_error);
+    super::ui::notice_with_status(&mut out, message, is_error, decision_status);
+    if !raw_html.is_empty() {
+        out.push_str(raw_html);
+    }
     render_saved_character_nav(&mut out, state);
     let env = if id.is_empty() {
         None
@@ -600,13 +611,7 @@ pub(super) async fn page(
         super::ui::Page::Secondary,
         id,
         "Character setup",
-        move || {
-            let (msg, is_err, submitted) = match &flash {
-                Some(fl) => (fl.message.as_str(), fl.is_error, fl.form_fields.as_ref()),
-                None => ("", false, None),
-            };
-            render(&state, &q.id, &q.pcc, msg, is_err, submitted)
-        },
+        move || render(&state, &q.id, &q.pcc, flash.as_ref()),
     )
     .await
 }
@@ -996,6 +1001,75 @@ fn run_editor_save(
     })
 }
 
+async fn preview_editor_archetypes(
+    state: AppState,
+    id: String,
+    fields: BTreeMap<String, String>,
+    preloaded: Option<(PathBuf, Arc<Engine>)>,
+) -> axum::response::Response {
+    let state_for_preview = state.clone();
+    let id_for_preview = id.clone();
+    let joined = tokio::task::spawn_blocking(move || {
+        let res = (|| -> crate::forms::FormResult<(String, String)> {
+            let pcc = fields
+                .get("pcc")
+                .map(String::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(super::DEFAULT_RULE_PROFILE_REL);
+            let resolved = super::resolve_rule_path(&state_for_preview.config, pcc);
+            let engine = match preloaded.as_ref() {
+                Some((preloaded_path, preloaded_engine)) if *preloaded_path == resolved => {
+                    preloaded_engine.clone()
+                }
+                _ => cached_engine(&state_for_preview, &resolved)
+                    .map_err(crate::forms::FormError::Message)?,
+            };
+            let mut draft = state_for_preview
+                .repository
+                .load(&id_for_preview)
+                .map(|e| e.character)
+                .unwrap_or_default();
+            let mut preview_fields = fields.clone();
+            preview_fields.insert("arch_mode".to_string(), "preview".to_string());
+            let (msg, card_html, _) = crate::lens_build_forms::run_archetype_stack_op(
+                &mut draft,
+                &engine,
+                &preview_fields,
+            )?;
+            Ok((msg, card_html))
+        })();
+        (res, fields)
+    })
+    .await;
+
+    let entry = match joined {
+        Ok((Ok((message, raw_html)), fields)) => super::flash::FlashEntry {
+            message,
+            is_error: false,
+            raw_html,
+            form_fields: Some(fields),
+            ..Default::default()
+        },
+        Ok((Err(err), fields)) => super::flash::FlashEntry {
+            message: format!("Preview failed: {err}"),
+            is_error: true,
+            decision_status: err.decision_status(),
+            form_fields: Some(fields),
+            ..Default::default()
+        },
+        Err(err) => super::flash::FlashEntry {
+            message: format!("Preview failed: blocking task failed: {err}"),
+            is_error: true,
+            ..Default::default()
+        },
+    };
+    let tok_s = state.flash.put(entry).to_string();
+    super::flash::see_other(super::flash::redirect_url(
+        "/editor",
+        [("id", id.as_str()), ("flash", tok_s.as_str())],
+    ))
+}
+
 pub(super) async fn save(
     State(state): State<AppState>,
     Form(fields): Form<BTreeMap<String, String>>,
@@ -1005,6 +1079,12 @@ pub(super) async fn save(
         Some(pcc) => super::load_rule_engine(&state, pcc).await.ok(),
         None => None,
     };
+    if fields
+        .get("preview_archetypes")
+        .is_some_and(|v| v.trim() == "1")
+    {
+        return preview_editor_archetypes(state, id, fields, preloaded).await;
+    }
     let joined = {
         let lock = state.mutation_lock.clone();
         let _guard = lock.lock().await;

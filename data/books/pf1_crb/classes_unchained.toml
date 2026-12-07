@@ -63,6 +63,15 @@ features = [
   { level = 3, anchor = "still_mind", name = "Still Mind & Fast Movement", summary = "+2 saves vs. enchantment; +10 ft. enhancement bonus to speed scaling every 3 levels." },
   { level = 4, anchor = "ki_pool_wisdom", name = "Ki Pool (Wisdom) & Ki Power", summary = "Ki pool (1/2 level + Wis mod) fueling extra full-BAB flurry strike and Ki Powers." },
   { level = 5, anchor = "style_strike", name = "Style Strike (Flying Kick)", summary = "Attaches special martial maneuvers such as Flying Kick to unarmed strikes during a Flurry of Blows." },
+  { level = 6, anchor = "ki_power_6", name = "Ki Power (6th)", summary = "Selects an additional Unchained Monk Ki Power." },
+  { level = 8, anchor = "ki_power_8", name = "Ki Power (8th)", summary = "Selects an additional Unchained Monk Ki Power." },
+  { level = 10, anchor = "ki_power_10", name = "Ki Power (10th)", summary = "Selects an additional Unchained Monk Ki Power (unlocking high-tier ki powers)." },
+  { level = 11, anchor = "flurry_extra_2", name = "Flurry of Blows (Two Extra Attacks)", summary = "Grants a second extra full-BAB strike during Flurry of Blows." },
+  { level = 12, anchor = "ki_power_12", name = "Ki Power (12th)", summary = "Selects an additional Unchained Monk Ki Power (preserved under Scaled Fist Alter of ki_pool container)." },
+  { level = 14, anchor = "ki_power_14", name = "Ki Power (14th)", summary = "Selects an additional Unchained Monk Ki Power." },
+  { level = 16, anchor = "ki_power_16", name = "Ki Power (16th)", summary = "Selects an additional Unchained Monk Ki Power." },
+  { level = 18, anchor = "ki_power_18", name = "Ki Power (18th)", summary = "Selects an additional Unchained Monk Ki Power." },
+  { level = 20, anchor = "perfect_self", name = "Perfect Self & Ki Power (20th)", summary = "Becomes a magical Outsider (native) with DR 10/chaotic and gains final Ki Power." },
 ]
 [classes.magic]
 proficiencies = [

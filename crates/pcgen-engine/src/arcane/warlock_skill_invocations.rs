@@ -247,27 +247,29 @@ impl Engine {
         d: &CharacterDraft,
         source: &str,
         direct_attack_or_foe_spell: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if source.trim().is_empty() || source.len() > 2000 || !direct_attack_or_foe_spell {
-            return Err("Record an actual direct creature attack or spell targeting/including a perceived foe; indirect harm and unattended objects do not end invisibility".into());
+            return Err(EngineError::invalid_input(
+                "Record an actual direct creature attack or spell targeting/including a perceived foe; indirect harm and unattended objects do not end invisibility",
+            ));
         }
         let mut state = d.class_play.clone();
         let mut facts = vec![format!("External invisibility-breaking action: {source}")];
         break_walk_unseen(&mut state, &mut facts);
-        crate::feature_resolution::finish(state, true, facts)
+        crate::primitives::sla::finish_checked(state, true, facts)
     }
     pub fn warlock_spiderwalk_profile(
         &self,
         d: &CharacterDraft,
         hands_free: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let active = active(d, "Spiderwalk");
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         let capable = !actor.dead
             && !actor.unconscious
             && !crate::combat::condition(&d.class_play, "self", "unconscious")
@@ -276,42 +278,44 @@ impl Engine {
                 .iter()
                 .any(|condition| crate::combat::condition(&d.class_play, "self", condition));
         let traverse = active && hands_free && capable;
-        crate::feature_resolution::finish(d.class_play.clone(),active,vec![format!("Spiderwalk active {active}: source climb speed {} feet, can traverse vertical/ceiling surfaces now {traverse}, hands free {hands_free}. While the source is active, mundane and magical webs do not affect the subject. Spider Climb traversal needs no Climb check on those surfaces, retains Dexterity to AC and grants opponents no special climbing attack bonus; running while climbing is prohibited. Other climbing checks use the derived +8 racial contribution and climb-speed take-10 exception. This query does not move the actor or clear unrelated entanglement.",if active {20} else {0})])
+        crate::primitives::sla::finish_checked(d.class_play.clone(),active,vec![format!("Spiderwalk active {active}: source climb speed {} feet, can traverse vertical/ceiling surfaces now {traverse}, hands free {hands_free}. While the source is active, mundane and magical webs do not affect the subject. Spider Climb traversal needs no Climb check on those surfaces, retains Dexterity to AC and grants opponents no special climbing attack bonus; running while climbing is prohibited. Other climbing checks use the derived +8 racial contribution and climb-speed take-10 exception. This query does not move the actor or clear unrelated entanglement.",if active {20} else {0})])
     }
-    pub fn warlock_fell_flight_profile(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
+    pub fn warlock_fell_flight_profile(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let active = active(d, "Fell Flight");
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let land = snapshot
             .movement
             .get("walk")
             .copied()
-            .ok_or("Current land speed unavailable")?;
+            .ok_or_else(|| EngineError::rule_data("Current land speed unavailable"))?;
         let source_speed = if active { land } else { 0 };
-        crate::feature_resolution::finish(d.class_play.clone(),active,vec![format!("Fell Flight active {active}: source fly speed {source_speed} feet, good maneuverability. The source follows current land speed {land}; another flight source can independently provide a different speed/maneuverability. Altitude, flight maneuvers, load restrictions and falling must be resolved by the flight movement consumer.")])
+        crate::primitives::sla::finish_checked(d.class_play.clone(),active,vec![format!("Fell Flight active {active}: source fly speed {source_speed} feet, good maneuverability. The source follows current land speed {land}; another flight source can independently provide a different speed/maneuverability. Altitude, flight maneuvers, load restrictions and falling must be resolved by the flight movement consumer.")])
     }
     pub fn warlock_voidsense_location(
         &self,
         d: &CharacterDraft,
         target: &str,
         nonvisual_conditions_allow: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let observer = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         let actor = d
             .class_play
             .scene
             .actors
             .get(target)
-            .ok_or("Register the observed target")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the observed target"))?;
         if target == "self" {
-            return Err("Choose another target for blindsense location".into());
+            return Err(EngineError::invalid_input(
+                "Choose another target for blindsense location",
+            ));
         }
         let distance = crate::targeting::distance(observer, actor);
         let located = active(d, "Voidsense")
@@ -332,28 +336,28 @@ impl Engine {
         } else {
             "not located".into()
         };
-        crate::feature_resolution::finish(d.class_play.clone(),located,vec![format!("Voidsense of {target}: distance {distance} feet, location {location}. Blindsense locates a qualifying creature without a Spot/Listen check; it does not grant visual sight, remove concealment miss chance or remove denied Dexterity against unseen attacks. Nonvisual sensory conditions remain an explicit scene fact.")])
+        crate::primitives::sla::finish_checked(d.class_play.clone(),located,vec![format!("Voidsense of {target}: distance {distance} feet, location {location}. Blindsense locates a qualifying creature without a Spot/Listen check; it does not grant visual sight, remove concealment miss chance or remove denied Dexterity against unseen attacks. Nonvisual sensory conditions remain an explicit scene fact.")])
     }
     pub fn warlock_invocation_vision(
         &self,
         d: &CharacterDraft,
         r: &InvocationVisionRequest,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         use pcgen_core::class_play::{EncounterPlane, TargetPath};
         let observer = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         let target = d
             .class_play
             .scene
             .actors
             .get(&r.target)
-            .ok_or("Register the observed target")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the observed target"))?;
         if r.target == "self" {
-            return Err("Choose another observed target".into());
+            return Err(EngineError::invalid_input("Choose another observed target"));
         }
         let distance = crate::targeting::distance(observer, target);
         let devil = active(d, "Devil's Sight");
@@ -398,17 +402,21 @@ impl Engine {
             && ethereal_range
             && lighting
             && invisibility;
-        crate::feature_resolution::finish(d.class_play.clone(),visible,vec![format!("Invocation vision of {} at {distance} feet: Devil's Sight {devil}, See the Unseen {unseen}, native darkvision for ordinary darkness {darkvision} feet; lighting satisfied {lighting}, invisibility satisfied {invisibility}, plane visible {plane_visible}, final visibility {visible}. Geometry, hiding and non-darkness visual obstructions remain supplied facts. Perception alone grants no cross-plane attack permission.",r.target)])
+        crate::primitives::sla::finish_checked(d.class_play.clone(),visible,vec![format!("Invocation vision of {} at {distance} feet: Devil's Sight {devil}, See the Unseen {unseen}, native darkvision for ordinary darkness {darkvision} feet; lighting satisfied {lighting}, invisibility satisfied {invisibility}, plane visible {plane_visible}, final visibility {visible}. Geometry, hiding and non-darkness visual obstructions remain supplied facts. Perception alone grants no cross-plane attack permission.",r.target)])
     }
     fn adjusted_warlock_luck_saves(
         &self,
         d: &CharacterDraft,
         initial_values_exclude_invocation: bool,
-    ) -> Result<pcgen_core::class_play::ClassPlay, String> {
-        let included=match d.class_play.combat.tactics.warlock_luck_saves_included {
-            Some(included)=>included,
-            None if initial_values_exclude_invocation=>[0;3],
-            None=>return Err("For the first synchronization, confirm registered self saves exclude Dark One's Own Luck and other Luck sources are represented in the character".into()),
+    ) -> EngineResult<pcgen_core::class_play::ClassPlay> {
+        let included = match d.class_play.combat.tactics.warlock_luck_saves_included {
+            Some(included) => included,
+            None if initial_values_exclude_invocation => [0; 3],
+            None => {
+                return Err(EngineError::missing_evidence(
+                    "For the first synchronization, confirm registered self saves exclude Dark One's Own Luck and other Luck sources are represented in the character",
+                ));
+            }
         };
         let current = self.evaluate(d);
         let mut without = d.clone();
@@ -420,30 +428,28 @@ impl Engine {
             .remove("Dark One's Own Luck");
         let baseline = self.evaluate(&without);
         if !current.is_available() || !baseline.is_available() {
-            return Err("Character save contributions unavailable; resolve character diagnostics before synchronization".into());
+            return Err(EngineError::rule_failure(
+                "Character save contributions unavailable; resolve character diagnostics before synchronization",
+            ));
         }
         let mut applied = [0; 3];
         for (index, key) in ["Fortitude", "Reflex", "Will"].iter().enumerate() {
-            applied[index] = current
-                .saves
-                .get(*key)
-                .copied()
-                .ok_or("Derived saving throw unavailable")?
-                .checked_sub(
-                    baseline
-                        .saves
-                        .get(*key)
-                        .copied()
-                        .ok_or("Baseline saving throw unavailable")?,
-                )
-                .ok_or("Luck contribution overflow")?;
+            applied[index] =
+                current
+                    .saves
+                    .get(*key)
+                    .copied()
+                    .ok_or_else(|| EngineError::rule_data("Derived saving throw unavailable"))?
+                    .checked_sub(baseline.saves.get(*key).copied().ok_or_else(|| {
+                        EngineError::rule_data("Baseline saving throw unavailable")
+                    })?)
+                    .ok_or_else(|| EngineError::overflow("Luck contribution overflow"))?;
         }
         let mut state = d.class_play.clone();
-        let saves = state
-            .scene
-            .defenses
-            .get_mut("self")
-            .ok_or("Register self saving throws first")?;
+        let saves =
+            state.scene.defenses.get_mut("self").ok_or_else(|| {
+                EngineError::missing_evidence("Register self saving throws first")
+            })?;
         for (index, value) in [&mut saves.fortitude, &mut saves.reflex, &mut saves.will]
             .into_iter()
             .enumerate()
@@ -451,9 +457,11 @@ impl Engine {
             *value = value
                 .checked_sub(included[index])
                 .and_then(|base| base.checked_add(applied[index]))
-                .ok_or("Encounter save synchronization overflow")?;
+                .ok_or_else(|| EngineError::overflow("Encounter save synchronization overflow"))?;
             if value.unsigned_abs() > 10000 {
-                return Err("Synchronized encounter saves exceed supported range".into());
+                return Err(EngineError::invalid_input(
+                    "Synchronized encounter saves exceed supported range",
+                ));
             }
         }
         state.combat.tactics.warlock_luck_saves_included = Some(applied);
@@ -463,16 +471,16 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         initial_values_exclude_invocation: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let state = self.adjusted_warlock_luck_saves(d, initial_values_exclude_invocation)?;
         let applied = state.combat.tactics.warlock_luck_saves_included;
-        crate::feature_resolution::finish(state,true,vec![format!("Dark One's Own Luck synchronized into registered self saves: current increments {applied:?} in Fortitude/Reflex/Will order. Only this invocation's stacked contribution changed; no repeated addition. Supported live save consumers now refresh this contribution without modifying stored totals. Re-entered manual saves reset the required initial provenance.")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Dark One's Own Luck synchronized into registered self saves: current increments {applied:?} in Fortitude/Reflex/Will order. Only this invocation's stacked contribution changed; no repeated addition. Supported live save consumers now refresh this contribution without modifying stored totals. Re-entered manual saves reset the required initial provenance.")])
     }
     pub(crate) fn warlock_luck_save_context(
         &self,
         d: &CharacterDraft,
         target: &str,
-    ) -> Result<Option<CharacterDraft>, String> {
+    ) -> EngineResult<Option<CharacterDraft>> {
         if target != "self" {
             return Ok(None);
         }
@@ -489,7 +497,9 @@ impl Engine {
                 .get("Dark One's Own Luck")
                 .is_some_and(|effect| effect.expires > d.class_play.scene.encounter.seconds)
             {
-                return Err("Initialize Dark One's Own Luck encounter-save provenance before resolving self saves".into());
+                return Err(EngineError::missing_evidence(
+                    "Initialize Dark One's Own Luck encounter-save provenance before resolving self saves",
+                ));
             }
             return Ok(None);
         }
@@ -508,10 +518,10 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         suppressed: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         state.combat.tactics.warlock_invocations_suppressed = suppressed;
-        crate::feature_resolution::finish(state,true,vec![format!("Warlock invocation suppression: {suppressed}; durations continue. This spell-like suppression is independent of supernatural-only feature suppression.")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Warlock invocation suppression: {suppressed}; durations continue. This spell-like suppression is independent of supernatural-only feature suppression.")])
     }
     pub fn activate_warlock_skill_invocation(
         &self,
@@ -531,8 +541,7 @@ impl Engine {
         if checks.passed {
             if plan.name == "Eldritch Blast" {
                 self.record_eldritch_blast_activation(d, r, &plan, &mut state, &mut facts)?;
-                return crate::feature_resolution::finish(state, true, facts)
-                    .map_err(EngineError::from_legacy);
+                return crate::primitives::sla::finish_checked(state, true, facts);
             }
             let effective_level = effective_invocation_level(d);
             let duration = if plan.name == "Entropic Warding" {
@@ -556,8 +565,24 @@ impl Engine {
             );
         }
         facts.push(format!("{}: standard invocation attempt, armor failure {}%, armor passed {}, defensive Concentration passed {}, overall success {}. Success grants its native skill, selected luck-save or vision effect for 24 hours, replacing any previous activation of this invocation; failure leaves the prior choice and expiration unchanged. No spell slot, verbal component, material cost or daily use is charged. Ordinary provocation and the association of supplied injuries with activation remain scene facts.", plan.name, checks.failure, checks.armor_passed, checks.defensive_passed, checks.passed));
-        crate::feature_resolution::finish(state, checks.passed, facts)
-            .map_err(EngineError::from_legacy)
+        crate::primitives::sla::finish_checked(state, checks.passed, facts)
+    }
+
+    /// Activate a Warlock invocation and synchronize its Table 3 sustained clock onto
+    /// `EncounterLedger` alongside `ClassPlay`.
+    pub fn activate_warlock_skill_invocation_with_ledger(
+        &self,
+        d: &CharacterDraft,
+        ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+        r: &SkillInvocationActivation,
+    ) -> EngineResult<crate::warlock_blast::WarlockBlastLedgerOutcome> {
+        let play = self.activate_warlock_skill_invocation(d, r)?;
+        let mut next_ledger = ledger.clone();
+        crate::warlock_blast::sync_warlock_blast_to_ledger(&play.state, &mut next_ledger)?;
+        Ok(crate::warlock_blast::WarlockBlastLedgerOutcome {
+            play,
+            ledger: next_ledger,
+        })
     }
 
     fn resolve_invocation_plan(
@@ -574,8 +599,7 @@ impl Engine {
             if r.name.eq_ignore_ascii_case("Eldritch Blast") && d.level_in_class("Warlock") >= 1 {
                 "Eldritch Blast".into()
             } else {
-                self.warlock_known_invocations(d)
-                    .map_err(EngineError::from_legacy)?
+                self.warlock_known_invocations(d)?
                     .into_iter()
                     .find(|name| name.eq_ignore_ascii_case(&r.name))
                     .ok_or_else(|| EngineError::rule_failure("Learn this invocation first"))?
@@ -596,8 +620,7 @@ impl Engine {
             }
             let (required_name, essence_level) = blast_essence_spec(essence);
             if !self
-                .warlock_known_invocations(d)
-                .map_err(EngineError::from_legacy)?
+                .warlock_known_invocations(d)?
                 .iter()
                 .any(|known| known == required_name)
             {
@@ -616,8 +639,7 @@ impl Engine {
             match shape {
                 BlastShape::EldritchSpear => {
                     if !self
-                        .warlock_known_invocations(d)
-                        .map_err(EngineError::from_legacy)?
+                        .warlock_known_invocations(d)?
                         .iter()
                         .any(|known| known == "Eldritch Spear")
                     {
@@ -695,9 +717,7 @@ impl Engine {
                     combat_casting: true,
                 },
                 facts,
-            )
-            .map_err(EngineError::from_legacy)?
-                >= 15 + i64::from(plan.spell_level)
+            )? >= 15 + i64::from(plan.spell_level)
         } else {
             true
         };
@@ -744,25 +764,20 @@ impl Engine {
             let dc = damage
                 .checked_add(10 + i64::from(plan.spell_level))
                 .ok_or_else(|| EngineError::overflow("Invocation Concentration DC overflow"))?;
-            let total = self
-                .actual_concentration_total(
-                    d,
-                    state,
-                    crate::concentration::ConcentrationRoll {
-                        die: injury.die,
-                        event: &format!(
-                            "invocation-injury:{}:{}",
-                            d.class_play.revision, injury.hit_id
-                        ),
-                        source: &format!(
-                            "Actual {} invocation injury {}",
-                            plan.name, injury.hit_id
-                        ),
-                        combat_casting: false,
-                    },
-                    facts,
-                )
-                .map_err(EngineError::from_legacy)?;
+            let total = self.actual_concentration_total(
+                d,
+                state,
+                crate::concentration::ConcentrationRoll {
+                    die: injury.die,
+                    event: &format!(
+                        "invocation-injury:{}:{}",
+                        d.class_play.revision, injury.hit_id
+                    ),
+                    source: &format!("Actual {} invocation injury {}", plan.name, injury.hit_id),
+                    combat_casting: false,
+                },
+                facts,
+            )?;
             let injury_passed = total >= dc;
             passed &= injury_passed;
             facts.push(format!("Invocation injury {}: Concentration {total} vs DC {dc}; passed {injury_passed}. Existing injury damage is not applied again.", injury.hit_id));
@@ -807,8 +822,7 @@ impl Engine {
             packets: "1".into(),
             area: false,
         };
-        let damage = crate::class_actions::damage_range(&profile, level as i32, 0, &[])
-            .map_err(EngineError::from_legacy)?;
+        let damage = crate::class_actions::damage_range(&profile, level as i32, 0, &[])?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
             return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
@@ -819,16 +833,14 @@ impl Engine {
             .ok_or_else(|| EngineError::rule_data("Charisma unavailable"))?
             - 10)
             .div_euclid(2);
-        let key = self
-            .record_spell_like_effect(
-                d,
-                state,
-                "self",
-                "Eldritch Blast",
-                level as i32,
-                10 + plan.spell_level as i32 + charisma,
-            )
-            .map_err(EngineError::from_legacy)?;
+        let key = self.record_spell_like_effect(
+            d,
+            state,
+            "self",
+            "Eldritch Blast",
+            level as i32,
+            10 + plan.spell_level as i32 + charisma,
+        )?;
         let event = state
             .scene
             .cast_effects
@@ -910,25 +922,25 @@ impl Engine {
         d: &CharacterDraft,
         name: &str,
         standard_available: bool,
-    ) -> Result<PlayResult, String> {
-        crate::native_charge::require_ordinary_action(d)?;
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        crate::combat::require_confusion_spell_allowed(d)?;
+    ) -> EngineResult<PlayResult> {
+        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         if !standard_available
             || actor.dead
             || actor.unconscious
             || crate::bard::fascinated(d, "self")
         {
-            return Err(
-                "Require an available standard action while able to dismiss the invocation".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Require an available standard action while able to dismiss the invocation",
+            ));
         }
         let key = d
             .class_play
@@ -938,16 +950,44 @@ impl Engine {
             .keys()
             .find(|key| key.eq_ignore_ascii_case(name))
             .cloned()
-            .ok_or("No matching invocation effect")?;
+            .ok_or_else(|| EngineError::rule_failure("No matching invocation effect"))?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state)
+            .map_err(EngineError::from_legacy)?;
         state.combat.tactics.warlock_skill_invocations.remove(&key);
-        crate::feature_resolution::finish(
+        crate::primitives::sla::finish_checked(
             state,
             true,
             vec![format!(
                 "{key} dismissed as a standard action; its native skill contribution ends."
             )],
         )
+    }
+
+    /// Dismiss an active Warlock invocation and cease its Table 3 sustained clock in
+    /// `EncounterLedger` alongside `ClassPlay`.
+    pub fn dismiss_warlock_skill_invocation_with_ledger(
+        &self,
+        d: &CharacterDraft,
+        ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+        name: &str,
+        standard_available: bool,
+    ) -> EngineResult<crate::warlock_blast::WarlockBlastLedgerOutcome> {
+        let play = self.dismiss_warlock_skill_invocation(d, name, standard_available)?;
+        let mut next_ledger = ledger.clone();
+        crate::primitives::timed::sync_ledger_clock_from_seconds(
+            &mut next_ledger,
+            play.state.scene.encounter.seconds,
+        )?;
+        let slug = crate::warlock_blast::invocation_slug(name);
+        crate::warlock_blast::cease_warlock_invocation_in_ledger(
+            &mut next_ledger,
+            &pcgen_core::mechanisms::ActorId::new("self"),
+            &slug,
+        )?;
+        Ok(crate::warlock_blast::WarlockBlastLedgerOutcome {
+            play,
+            ledger: next_ledger,
+        })
     }
 }

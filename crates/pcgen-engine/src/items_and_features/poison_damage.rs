@@ -1,5 +1,5 @@
 //! SRD Poison table: initial/secondary ability loss and sourced temporary effects.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{
     class_play::{BodyImmunity, TargetBody},
     magic::SaveKind,
@@ -140,6 +140,129 @@ pub(crate) fn lucky_source(
     )
 }
 
+struct PoisonFailureContext<'a> {
+    d: &'a CharacterDraft,
+    index: usize,
+    exposure: &'a pcgen_core::tactics::PoisonExposure,
+    profile: &'a Profile,
+    secondary: bool,
+    dice: &'a [u32],
+}
+
+struct PoisonSaveContext<'a> {
+    index: usize,
+    exposure: &'a pcgen_core::tactics::PoisonExposure,
+    secondary: bool,
+    die: u32,
+    dc: i32,
+    other_bonus: i32,
+}
+
+fn apply_poison_stage_failure(
+    ctx: PoisonFailureContext<'_>,
+    state: &mut pcgen_core::class_play::ClassPlay,
+    facts: &mut Vec<String>,
+) -> EngineResult<()> {
+    let target = &ctx.exposure.target;
+    let effects = if ctx.secondary {
+        &ctx.profile.secondary
+    } else {
+        &ctx.profile.initial
+    };
+    let temporary = if ctx.secondary {
+        ctx.profile.secondary_condition.as_ref()
+    } else {
+        ctx.profile.initial_condition.as_ref()
+    };
+    let count = effects
+        .iter()
+        .map(|effect| effect.count as usize)
+        .sum::<usize>()
+        + temporary.map_or(0, |effect| effect.count as usize);
+    if ctx.dice.len() != count {
+        return Err(EngineError::invalid_input(format!(
+            "Supply exactly {count} damage/duration dice in printed effect order for this stage"
+        )));
+    }
+    let mut offset = 0;
+    let mut amounts = Vec::new();
+    for effect in effects {
+        let end = offset + effect.count as usize;
+        let component = &ctx.dice[offset..end];
+        if component.iter().any(|die| *die == 0 || *die > effect.sides) {
+            return Err(EngineError::invalid_input(format!(
+                "Supply {}d{} for the {} component in printed effect order",
+                effect.count, effect.sides, effect.ability
+            )));
+        }
+        amounts.push((
+            effect.ability,
+            component.iter().copied().sum::<u32>() + effect.flat,
+            effect.drain,
+        ));
+        offset = end;
+    }
+    for (ability, amount, drain) in amounts {
+        if drain {
+            crate::ability_damage::apply_drain(ctx.d, state, target, ability, amount, facts)?;
+        } else {
+            crate::ability_damage::apply(ctx.d, state, target, ability, amount, facts)?;
+        }
+    }
+    if let Some(effect) = temporary {
+        let duration_dice = &ctx.dice[offset..];
+        if duration_dice
+            .iter()
+            .any(|die| *die == 0 || *die > effect.sides)
+        {
+            return Err(EngineError::invalid_input(format!(
+                "Supply {}d{} for the temporary poison duration",
+                effect.count, effect.sides
+            )));
+        }
+        let seconds = duration_dice
+            .iter()
+            .copied()
+            .sum::<u32>()
+            .checked_mul(effect.seconds_per_point)
+            .and_then(|duration| duration.checked_add(effect.fixed_seconds))
+            .ok_or_else(|| EngineError::overflow("Poison duration overflow"))?;
+        let onset = ctx
+            .exposure
+            .seconds
+            .checked_add(if ctx.secondary { 60 } else { 0 })
+            .ok_or_else(|| EngineError::overflow("Poison onset overflow"))?;
+        let elapsed = state.scene.encounter.seconds.saturating_sub(onset);
+        let remaining = u64::from(seconds).saturating_sub(elapsed) as u32;
+        let source = format!(
+            "{}{}:{}",
+            crate::poison_use::temporary_effect_source(ctx.index),
+            ctx.exposure.poison.dose_id,
+            if ctx.secondary {
+                "secondary"
+            } else {
+                "initial"
+            }
+        );
+        if remaining > 0 {
+            state
+                .scene
+                .encounter
+                .conditions
+                .push(pcgen_core::class_play::EncounterCondition {
+                    target: target.clone(),
+                    name: effect.name.into(),
+                    source,
+                    remaining_seconds: Some(remaining),
+                    aura_radius_feet: None,
+                });
+        }
+        crate::spirit_shaman::refresh_blessing_rite(state);
+        facts.push(format!("{target}: poison-induced {} for {seconds} seconds from onset {onset}; {remaining} seconds remain after {elapsed} elapsed. Duration dice {:?}. Late recording does not restart duration or reconstruct historical actions/interruptions. Source-bound temporary effect, not an irreversible actor unconsciousness flag.",effect.name,duration_dice));
+    }
+    Ok(())
+}
+
 impl Engine {
     pub fn queue_guardian_spirit_poison_save(
         &self,
@@ -148,14 +271,14 @@ impl Engine {
         secondary: bool,
         reroll: u32,
         immediate_confirmed: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let exposure = d
             .class_play
             .combat
             .tactics
             .poison_exposures
             .get(index)
-            .ok_or("Unknown poison exposure")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown poison exposure"))?;
         let progress = d
             .class_play
             .combat
@@ -164,9 +287,10 @@ impl Engine {
             .get(&index)
             .cloned()
             .unwrap_or_default();
+        if !immediate_confirmed || !(1..=20).contains(&reroll) {
+            return Err(EngineError::invalid_input("Guardian Spirit requires a due unresolved native poison save on self, its feat, immediate-use confirmation and one remaining daily save reroll"));
+        }
         if !self.has_guardian_spirit(d)
-            || !immediate_confirmed
-            || !(1..=20).contains(&reroll)
             || exposure.target != "self"
             || profile(&exposure.poison.name).is_none()
             || d.class_play.arcane.guardian_spirit_save.is_some()
@@ -182,16 +306,18 @@ impl Engine {
             || !secondary && progress.initial_resolved
             || secondary && (!progress.initial_resolved || progress.secondary_resolved)
         {
-            return Err("Guardian Spirit requires a due unresolved native poison save on self, its feat, immediate-use confirmation and one remaining daily save reroll".into());
+            return Err(EngineError::rule_failure("Guardian Spirit requires a due unresolved native poison save on self, its feat, immediate-use confirmation and one remaining daily save reroll"));
         }
         if secondary
             && d.class_play.scene.encounter.seconds
                 < exposure
                     .seconds
                     .checked_add(60)
-                    .ok_or("Poison stage time overflow")?
+                    .ok_or_else(|| EngineError::overflow("Poison stage time overflow"))?
         {
-            return Err("The secondary poison save is not due".into());
+            return Err(EngineError::rule_failure(
+                "The secondary poison save is not due",
+            ));
         }
         let mut state = d.class_play.clone();
         state.arcane.guardian_spirit_save = Some(pcgen_core::magic::GuardianSpiritSave {
@@ -201,92 +327,16 @@ impl Engine {
             seconds: state.scene.encounter.seconds,
             reroll,
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Guardian Spirit poison save replacement {reroll} queued for exposure {index}, secondary {secondary}; shared daily save use is charged only when an actual stage save occurs")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Guardian Spirit poison save replacement {reroll} queued for exposure {index}, secondary {secondary}; shared daily save use is charged only when an actual stage save occurs")])
     }
-    pub fn resolve_poison_ability_stage(
+    fn resolve_poison_stage_save(
         &self,
         d: &CharacterDraft,
-        index: usize,
-        secondary: bool,
-        roll: Option<u32>,
-        dice: &[u32],
-        other_bonus: i32,
-    ) -> Result<PlayResult, String> {
-        if !(-100..=100).contains(&other_bonus) {
-            return Err("Supply a bounded additional poison-only save modifier".into());
-        }
-        let exposure = d
-            .class_play
-            .combat
-            .tactics
-            .poison_exposures
-            .get(index)
-            .ok_or("Unknown poison exposure index")?;
-        let p = profile(&exposure.poison.name)
-            .ok_or("This toxin is not in the native ability-damage profile set")?;
-        if p.kind != exposure.poison.kind {
-            return Err("Exposure delivery does not match the sourced poison profile".into());
-        }
-        let progress = d
-            .class_play
-            .combat
-            .tactics
-            .poison_progress
-            .get(&index)
-            .cloned()
-            .unwrap_or_default();
-        if secondary && (!progress.initial_resolved || progress.secondary_resolved)
-            || !secondary && progress.initial_resolved
-        {
-            return Err("Resolve each stage once, initial before secondary".into());
-        }
-        if secondary
-            && d.class_play.scene.encounter.seconds
-                < exposure.seconds.checked_add(60).ok_or("Time overflow")?
-        {
-            return Err("Secondary poison save is not due until one minute after exposure".into());
-        }
-        let target = &exposure.target;
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get(target)
-            .ok_or("Exposure target unavailable")?;
-        let immune = actor.dead
-            || crate::combat::immune(&d.class_play, target, BodyImmunity::Poison)
-            || crate::poison_use::neutralized_at(&d.class_play, target, exposure.seconds)
-            || ["undead", "ooze", "plant", "elemental"]
-                .iter()
-                .any(|kind| actor.creature_type.eq_ignore_ascii_case(kind))
-            || self.class_affliction_immunity(
-                d,
-                target,
-                BodyImmunity::Poison,
-                DiseaseOrigin::Ordinary,
-            )?;
-        let mut state = d.class_play.clone();
-        let mut facts = vec![];
-        if immune {
-            let progress = state
-                .combat
-                .tactics
-                .poison_progress
-                .entry(index)
-                .or_default();
-            progress.initial_resolved = true;
-            progress.secondary_resolved = true;
-            return crate::feature_resolution::finish(state,true,vec![format!("{target}: no active poison effect from this exposure (dead or poison immune); both stages closed.")]);
-        }
-        if actor.body != TargetBody::Living {
-            return Err(
-                "This toxin damage path requires structured living-body HP and ability rules"
-                    .into(),
-            );
-        }
-        let die = roll
-            .filter(|die| (1..=20).contains(die))
-            .ok_or("Supply a Fortitude d20")?;
+        state: &mut pcgen_core::class_play::ClassPlay,
+        ctx: &PoisonSaveContext<'_>,
+        facts: &mut Vec<String>,
+    ) -> EngineResult<bool> {
+        let target = &ctx.exposure.target;
         let mental = if target == "self" {
             self.class_feature_values(d)?
                 .into_iter()
@@ -306,141 +356,180 @@ impl Engine {
         let bonus = self
             .effective_save_bonus(d, target, SaveKind::Fortitude)?
             .checked_add(mental)
-            .and_then(|value| value.checked_add(other_bonus))
-            .ok_or("Save bonus overflow")?;
+            .and_then(|value| value.checked_add(ctx.other_bonus))
+            .ok_or_else(|| EngineError::overflow("Save bonus overflow"))?;
         let original_saved = crate::feature_resolution::saving_throw_succeeds(
             d,
             target,
-            die,
+            ctx.die,
             bonus,
-            i64::from(p.dc),
+            i64::from(ctx.dc),
         );
         let die = if target == "self" {
-            let source = lucky_source(index, exposure, secondary);
+            let source = lucky_source(ctx.index, ctx.exposure, ctx.secondary);
             let die = self.guardian_spirit_save_roll(
                 d,
-                &mut state,
+                state,
                 crate::class_features::GuardianSpiritSaveRoll {
                     kind: pcgen_core::magic::GuardianSpiritSaveKind::Poison,
                     casting: &source,
                     round: 0,
-                    original: die,
+                    original: ctx.die,
                 },
-                &mut facts,
+                facts,
             )?;
             crate::swashbuckler::lucky_save_roll(
                 d,
-                &mut state,
+                state,
                 &source,
                 SaveKind::Fortitude,
                 die,
                 original_saved,
-                &mut facts,
+                facts,
             )?
         } else {
-            die
+            ctx.die
         };
         let saved = crate::feature_resolution::saving_throw_succeeds(
             d,
             target,
             die,
             bonus,
-            i64::from(p.dc),
+            i64::from(ctx.dc),
         );
         facts.push(format!(
             "{} {} Fortitude {die} + {bonus} vs DC {}; saved {saved}",
-            exposure.poison.name,
-            if secondary { "secondary" } else { "initial" },
-            p.dc
-        ));
-        if !saved {
-            let effects = if secondary { &p.secondary } else { &p.initial };
-            let temporary = if secondary {
-                p.secondary_condition.as_ref()
+            ctx.exposure.poison.name,
+            if ctx.secondary {
+                "secondary"
             } else {
-                p.initial_condition.as_ref()
-            };
-            let count = effects
-                .iter()
-                .map(|effect| effect.count as usize)
-                .sum::<usize>()
-                + temporary.map_or(0, |effect| effect.count as usize);
-            if dice.len() != count {
-                return Err(format!("Supply exactly {count} damage/duration dice in printed effect order for this stage"));
-            }
-            let mut offset = 0;
-            let mut amounts = Vec::new();
-            for effect in effects {
-                let end = offset + effect.count as usize;
-                let component = &dice[offset..end];
-                if component.iter().any(|die| *die == 0 || *die > effect.sides) {
-                    return Err(format!(
-                        "Supply {}d{} for the {} component in printed effect order",
-                        effect.count, effect.sides, effect.ability
-                    ));
-                }
-                amounts.push((
-                    effect.ability,
-                    component.iter().copied().sum::<u32>() + effect.flat,
-                    effect.drain,
-                ));
-                offset = end;
-            }
-            for (ability, amount, drain) in amounts {
-                if drain {
-                    crate::ability_damage::apply_drain(
-                        d, &mut state, target, ability, amount, &mut facts,
-                    )?;
-                } else {
-                    crate::ability_damage::apply(
-                        d, &mut state, target, ability, amount, &mut facts,
-                    )?;
-                }
-            }
-            if let Some(effect) = temporary {
-                let duration_dice = &dice[offset..];
-                if duration_dice
-                    .iter()
-                    .any(|die| *die == 0 || *die > effect.sides)
-                {
-                    return Err(format!(
-                        "Supply {}d{} for the temporary poison duration",
-                        effect.count, effect.sides
-                    ));
-                }
-                let seconds = duration_dice
-                    .iter()
-                    .copied()
-                    .sum::<u32>()
-                    .checked_mul(effect.seconds_per_point)
-                    .and_then(|duration| duration.checked_add(effect.fixed_seconds))
-                    .ok_or("Poison duration overflow")?;
-                let onset = exposure
+                "initial"
+            },
+            ctx.dc
+        ));
+        Ok(saved)
+    }
+
+    pub fn resolve_poison_ability_stage(
+        &self,
+        d: &CharacterDraft,
+        index: usize,
+        secondary: bool,
+        roll: Option<u32>,
+        dice: &[u32],
+        other_bonus: i32,
+    ) -> EngineResult<PlayResult> {
+        if !(-100..=100).contains(&other_bonus) {
+            return Err(EngineError::invalid_input(
+                "Supply a bounded additional poison-only save modifier",
+            ));
+        }
+        let exposure = d
+            .class_play
+            .combat
+            .tactics
+            .poison_exposures
+            .get(index)
+            .ok_or_else(|| EngineError::missing_evidence("Unknown poison exposure index"))?;
+        let p = profile(&exposure.poison.name).ok_or_else(|| {
+            EngineError::not_implemented(
+                "This toxin is not in the native ability-damage profile set",
+            )
+        })?;
+        if p.kind != exposure.poison.kind {
+            return Err(EngineError::rule_failure(
+                "Exposure delivery does not match the sourced poison profile",
+            ));
+        }
+        let progress = d
+            .class_play
+            .combat
+            .tactics
+            .poison_progress
+            .get(&index)
+            .cloned()
+            .unwrap_or_default();
+        if secondary && (!progress.initial_resolved || progress.secondary_resolved)
+            || !secondary && progress.initial_resolved
+        {
+            return Err(EngineError::rule_failure(
+                "Resolve each stage once, initial before secondary",
+            ));
+        }
+        if secondary
+            && d.class_play.scene.encounter.seconds
+                < exposure
                     .seconds
-                    .checked_add(if secondary { 60 } else { 0 })
-                    .ok_or("Poison onset overflow")?;
-                let elapsed = state.scene.encounter.seconds.saturating_sub(onset);
-                let remaining = u64::from(seconds).saturating_sub(elapsed) as u32;
-                let source = format!(
-                    "{}{}:{}",
-                    crate::poison_use::temporary_effect_source(index),
-                    exposure.poison.dose_id,
-                    if secondary { "secondary" } else { "initial" }
-                );
-                if remaining > 0 {
-                    state.scene.encounter.conditions.push(
-                        pcgen_core::class_play::EncounterCondition {
-                            target: target.clone(),
-                            name: effect.name.into(),
-                            source,
-                            remaining_seconds: Some(remaining),
-                            aura_radius_feet: None,
-                        },
-                    );
-                }
-                crate::spirit_shaman::refresh_blessing_rite(&mut state);
-                facts.push(format!("{target}: poison-induced {} for {seconds} seconds from onset {onset}; {remaining} seconds remain after {elapsed} elapsed. Duration dice {:?}. Late recording does not restart duration or reconstruct historical actions/interruptions. Source-bound temporary effect, not an irreversible actor unconsciousness flag.",effect.name,duration_dice));
-            }
+                    .checked_add(60)
+                    .ok_or_else(|| EngineError::overflow("Time overflow"))?
+        {
+            return Err(EngineError::rule_failure(
+                "Secondary poison save is not due until one minute after exposure",
+            ));
+        }
+        let target = &exposure.target;
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get(target)
+            .ok_or_else(|| EngineError::missing_evidence("Exposure target unavailable"))?;
+        let immune = actor.dead
+            || crate::combat::immune(&d.class_play, target, BodyImmunity::Poison)
+            || crate::poison_use::neutralized_at(&d.class_play, target, exposure.seconds)
+            || ["undead", "ooze", "plant", "elemental"]
+                .iter()
+                .any(|kind| actor.creature_type.eq_ignore_ascii_case(kind))
+            || self
+                .class_affliction_immunity(d, target, BodyImmunity::Poison, DiseaseOrigin::Ordinary)
+                .map_err(EngineError::from_legacy)?;
+        let mut state = d.class_play.clone();
+        let mut facts = vec![];
+        if immune {
+            let progress = state
+                .combat
+                .tactics
+                .poison_progress
+                .entry(index)
+                .or_default();
+            progress.initial_resolved = true;
+            progress.secondary_resolved = true;
+            return crate::primitives::sla::finish_checked(state,true,vec![format!("{target}: no active poison effect from this exposure (dead or poison immune); both stages closed.")]);
+        }
+        if actor.body != TargetBody::Living {
+            return Err(EngineError::not_implemented(
+                "This toxin damage path requires structured living-body HP and ability rules",
+            ));
+        }
+        let die = roll
+            .filter(|die| (1..=20).contains(die))
+            .ok_or_else(|| EngineError::invalid_input("Supply a Fortitude d20"))?;
+        let saved = self.resolve_poison_stage_save(
+            d,
+            &mut state,
+            &PoisonSaveContext {
+                index,
+                exposure,
+                secondary,
+                die,
+                dc: p.dc,
+                other_bonus,
+            },
+            &mut facts,
+        )?;
+        if !saved {
+            apply_poison_stage_failure(
+                PoisonFailureContext {
+                    d,
+                    index,
+                    exposure,
+                    profile: &p,
+                    secondary,
+                    dice,
+                },
+                &mut state,
+                &mut facts,
+            )?;
         }
         let progress = state
             .combat
@@ -453,6 +542,6 @@ impl Engine {
         } else {
             progress.initial_resolved = true;
         }
-        crate::feature_resolution::finish(state, saved, facts)
+        crate::primitives::sla::finish_checked(state, saved, facts)
     }
 }

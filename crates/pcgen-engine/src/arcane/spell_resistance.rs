@@ -1,5 +1,5 @@
 //! SRD Spell Resistance: voluntary lowering costs a standard action, not a reaction.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 
 /// Work only on a recipient-specific copy; the original casting retains its
 /// captured qualification for later recipients and restoration checks.
@@ -18,7 +18,7 @@ pub(crate) fn penetration_power(
     d: &CharacterDraft,
     cast: &pcgen_core::class_play::CastEffect,
     target: &str,
-) -> Result<i32, String> {
+) -> EngineResult<i32> {
     let source = cast.caster_actor.as_deref().unwrap_or(match &cast.origin {
         pcgen_core::class_play::EffectOrigin::Spell => "self",
         pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
@@ -43,17 +43,13 @@ pub(crate) fn penetration_power(
                 .values
                 .get("penetration_bonus")
                 .copied()
-                .ok_or("Spell Power bonus unavailable".into())
+                .ok_or_else(|| EngineError::rule_data("Spell Power bonus unavailable"))
         })
         .transpose()
         .map(|bonus| bonus.unwrap_or(0))
 }
 
-pub(crate) fn lowered(
-    d: &CharacterDraft,
-    target: &str,
-    external_fact: bool,
-) -> Result<bool, String> {
+pub(crate) fn lowered(d: &CharacterDraft, target: &str, external_fact: bool) -> EngineResult<bool> {
     if target != "self" {
         return Ok(external_fact);
     }
@@ -71,10 +67,9 @@ pub(crate) fn lowered(
                 .is_some_and(|ledger| ledger.turn == turn)
         });
     if external_fact && !active {
-        return Err(
-            "Self must lower spell resistance through its actual standard-action operation first"
-                .into(),
-        );
+        return Err(EngineError::rule_failure(
+            "Self must lower spell resistance through its actual standard-action operation first",
+        ));
     }
     Ok(active)
 }
@@ -126,7 +121,7 @@ impl Engine {
         d: &CharacterDraft,
         state: &mut pcgen_core::class_play::ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         prune_restored_queue(state);
         if !state
             .combat
@@ -208,7 +203,7 @@ impl Engine {
         target: &str,
         roll: Option<u32>,
         external_resistance_up: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let key = (casting.to_string(), target.to_string());
         if !d
             .class_play
@@ -217,24 +212,27 @@ impl Engine {
             .lowered_sr_exposures
             .contains(&key)
         {
-            return Err("No native first exposure while resistance was lowered is recorded for this casting and target".into());
+            return Err(EngineError::rule_failure(
+                "No native first exposure while resistance was lowered is recorded for this casting and target",
+            ));
         }
         if target == "self" {
             if lowered(d, target, false)? {
-                return Err("Spell resistance has not returned yet".into());
+                return Err(EngineError::rule_failure(
+                    "Spell resistance has not returned yet",
+                ));
             }
         } else if !external_resistance_up {
-            return Err(
-                "Confirm the external actor's resistance has returned on its actual next turn"
-                    .into(),
-            );
+            return Err(EngineError::missing_evidence(
+                "Confirm the external actor's resistance has returned on its actual next turn",
+            ));
         }
         let mut cast = d
             .class_play
             .scene
             .cast_effects
             .get(casting)
-            .ok_or("Unknown ongoing casting")?
+            .ok_or_else(|| EngineError::invalid_input("Unknown ongoing casting"))?
             .clone();
         scope_cloaked_casting(&mut cast, target);
         if cast.sr_results.contains_key(target)
@@ -244,23 +242,29 @@ impl Engine {
                 .as_ref()
                 .is_some_and(|rule| rule.spell_resistance)
         {
-            return Err("This casting already has its one SR result or ignores SR".into());
+            return Err(EngineError::rule_failure(
+                "This casting already has its one SR result or ignores SR",
+            ));
         }
         let source = cast.caster_actor.as_deref().unwrap_or(match &cast.origin {
             pcgen_core::class_play::EffectOrigin::Spell => "self",
             pcgen_core::class_play::EffectOrigin::SpellLike { actor_id, .. } => actor_id.as_str(),
         });
         if source == target {
-            return Err("A creature's own spell or ability does not check against its SR".into());
+            return Err(EngineError::rule_failure(
+                "A creature's own spell or ability does not check against its SR",
+            ));
         }
         let definition = self
             .pack()
             .spells
             .values()
             .find(|spell| spell.name.eq_ignore_ascii_case(&cast.spell))
-            .ok_or("Native spell profile unavailable")?;
+            .ok_or_else(|| EngineError::rule_data("Native spell profile unavailable"))?;
         if definition.profile.instantaneous != Some(false) {
-            return Err("Late SR checks require an explicitly noninstantaneous spell; lasting results of instantaneous spells are excluded".into());
+            return Err(EngineError::rule_failure(
+                "Late SR checks require an explicitly noninstantaneous spell; lasting results of instantaneous spells are excluded",
+            ));
         }
         if !d
             .class_play
@@ -274,9 +278,9 @@ impl Engine {
                     && effect.expires > d.class_play.scene.encounter.seconds
             })
         {
-            return Err(
-                "This target has no remaining native ongoing condition from that casting".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "This target has no remaining native ongoing condition from that casting",
+            ));
         }
         if target == "self"
             && d.class_play
@@ -286,21 +290,27 @@ impl Engine {
                 .values()
                 .any(|effect| effect.casting == casting && effect.gained)
         {
-            return Err("Borrowed spell effects need their own SR attribution before using this restoration check".into());
+            return Err(EngineError::not_implemented(
+                "Borrowed spell effects need their own SR attribution before using this restoration check",
+            ));
         }
         let defense = self.encounter_spell_defenses(d, target)?;
         let immune = self.encounter_protections(d, target)?.spell_immunity;
         if defense.spell_resistance == 0 && !immune {
-            return Err("No current spell resistance has returned".into());
+            return Err(EngineError::rule_failure(
+                "No current spell resistance has returned",
+            ));
         }
-        let mut facts=vec![format!("Restored SR: {casting} on {target}; one passive later chance after a recorded lowered first exposure")];
+        let mut facts = vec![format!(
+            "Restored SR: {casting} on {target}; one passive later chance after a recorded lowered first exposure"
+        )];
         let resisted = if immune {
             facts.push("Restored SR-style immunity cannot be overcome".into());
             true
         } else {
-            let die = roll
-                .filter(|die| (1..=20).contains(die))
-                .ok_or("Supply the original caster's SR-check d20")?;
+            let die = roll.filter(|die| (1..=20).contains(die)).ok_or_else(|| {
+                EngineError::invalid_input("Supply the original caster's SR-check d20")
+            })?;
             let power = penetration_power(self, d, &cast, target)?;
             let planar = crate::divine_mind::planar_spell_penetration(self, d, source, target)?;
             let total = i64::from(die)
@@ -308,7 +318,10 @@ impl Engine {
                 + i64::from(cast.penetration_bonus)
                 + i64::from(power)
                 + i64::from(planar);
-            facts.push(format!("SR check {die} + frozen CL {} + penetration {} + Spell Power {power} + current Planes aura {planar} = {total} vs {}; natural 1/20 have no automatic result",cast.caster_level,cast.penetration_bonus,defense.spell_resistance));
+            facts.push(format!(
+                "SR check {die} + frozen CL {} + penetration {} + Spell Power {power} + current Planes aura {planar} = {total} vs {}; natural 1/20 have no automatic result",
+                cast.caster_level, cast.penetration_bonus, defense.spell_resistance
+            ));
             total < i64::from(defense.spell_resistance)
         };
         let mut state = d.class_play.clone();
@@ -325,7 +338,7 @@ impl Engine {
             .scene
             .cast_effects
             .get_mut(casting)
-            .ok_or("Casting disappeared")?;
+            .ok_or_else(|| EngineError::rule_failure("Casting disappeared"))?;
         event.sr_results.insert(target.into(), resisted);
         event.resolved.insert(
             format!("late-sr:{target}"),
@@ -343,25 +356,31 @@ impl Engine {
         );
         state.combat.tactics.lowered_sr_exposures.remove(&key);
         state.combat.tactics.pending_restored_sr.remove(&key);
-        crate::feature_resolution::finish(state, resisted, facts)
+        crate::primitives::sla::finish_checked(state, resisted, facts)
     }
+
     pub fn lower_own_spell_resistance(
         &self,
         d: &CharacterDraft,
         standard_available: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let state = self.lower_own_spell_resistance_state(d, standard_available)?;
-        crate::feature_resolution::finish(state,true,vec!["Spell resistance voluntarily lowered using a standard action, without provoking an opportunity attack. It stays down through this turn and intervening turns, returning automatically at the beginning of the next tracked own turn. Keeping it down then requires another standard action. Energy and creature-type immunities are unchanged.".into()])
+        crate::primitives::sla::finish_checked(
+            state,
+            true,
+            vec!["Spell resistance voluntarily lowered using a standard action, without provoking an opportunity attack. It stays down through this turn and intervening turns, returning automatically at the beginning of the next tracked own turn. Keeping it down then requires another standard action. Energy and creature-type immunities are unchanged.".into()],
+        )
     }
+
     pub(crate) fn lower_own_spell_resistance_state(
         &self,
         d: &CharacterDraft,
         standard_available: bool,
-    ) -> Result<pcgen_core::class_play::ClassPlay, String> {
-        crate::native_charge::require_ordinary_action(d)?;
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        crate::combat::require_confusion_spell_allowed(d)?;
+    ) -> EngineResult<pcgen_core::class_play::ClassPlay> {
+        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
         let turn = d
             .class_play
             .combat
@@ -369,13 +388,17 @@ impl Engine {
             .reactive_actions
             .as_ref()
             .filter(|turn| turn.own_turn_open)
-            .ok_or("Open the actual own turn before lowering spell resistance")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure(
+                    "Open the actual own turn before lowering spell resistance",
+                )
+            })?;
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         if !standard_available
             || actor.dead
             || actor.unconscious
@@ -389,7 +412,9 @@ impl Engine {
                 .is_some_and(|(id, _)| id == turn.turn)
             || crate::native_charge::active(&d.class_play)
         {
-            return Err("Lowering spell resistance requires a capable actor and an available standard action".into());
+            return Err(EngineError::rule_failure(
+                "Lowering spell resistance requires a capable actor and an available standard action",
+            ));
         }
         if d.class_play
             .combat
@@ -397,23 +422,25 @@ impl Engine {
             .own_move_actions
             .is_some_and(|(id, count)| id == turn.turn && count >= 2)
         {
-            return Err(
-                "Two recorded move actions already used the standard-action replacement this turn"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Two recorded move actions already used the standard-action replacement this turn",
+            ));
         }
         if lowered(d, "self", false)? {
-            return Err("Spell resistance is already lowered through this own turn; it cannot be raised early".into());
+            return Err(EngineError::rule_failure(
+                "Spell resistance is already lowered through this own turn; it cannot be raised early",
+            ));
         }
         let defenses = self.encounter_spell_defenses(d, "self")?;
         if defenses.spell_resistance == 0 && !self.encounter_protections(d, "self")?.spell_immunity
         {
-            return Err(
-                "No current numeric or SR-style spell resistance is available to lower".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "No current numeric or SR-style spell resistance is available to lower",
+            ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state)
+            .map_err(EngineError::from_legacy)?;
         state.combat.tactics.lowered_spell_resistance_turn = Some(turn.turn);
         Ok(state)
     }

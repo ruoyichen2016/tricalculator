@@ -1,6 +1,6 @@
 format = "gladius.module"
 
-# Pathfinder 1e Core Rulebook Chapter 3: All 11 Core Classes + Key Archetype/Tactics Base Classes
+# Pathfinder 1e Core Rulebook Chapter 3: All 11 Core Classes
 
 [[classes]]
 id = "Barbarian"
@@ -330,12 +330,20 @@ power = "divine"
 slots = [
   { level = 4, slots = [0, 0] },
   { level = 5, slots = [0, 1] },
+  { level = 6, slots = [0, 1] },
   { level = 7, slots = [0, 1, 0] },
   { level = 8, slots = [0, 1, 1] },
+  { level = 9, slots = [0, 2, 1] },
   { level = 10, slots = [0, 2, 1, 0] },
   { level = 11, slots = [0, 2, 1, 1] },
+  { level = 12, slots = [0, 2, 2, 1] },
   { level = 13, slots = [0, 3, 2, 1, 0] },
   { level = 14, slots = [0, 3, 2, 1, 1] },
+  { level = 15, slots = [0, 3, 2, 2, 1] },
+  { level = 16, slots = [0, 3, 3, 2, 1] },
+  { level = 17, slots = [0, 4, 3, 2, 1] },
+  { level = 18, slots = [0, 4, 3, 2, 2] },
+  { level = 19, slots = [0, 4, 3, 3, 2] },
   { level = 20, slots = [0, 4, 4, 4, 3] },
 ]
 [classes.magic]
@@ -372,12 +380,20 @@ power = "divine"
 slots = [
   { level = 4, slots = [0, 0] },
   { level = 5, slots = [0, 1] },
+  { level = 6, slots = [0, 1] },
   { level = 7, slots = [0, 1, 0] },
   { level = 8, slots = [0, 1, 1] },
+  { level = 9, slots = [0, 2, 1] },
   { level = 10, slots = [0, 2, 1, 0] },
   { level = 11, slots = [0, 2, 1, 1] },
+  { level = 12, slots = [0, 2, 2, 1] },
   { level = 13, slots = [0, 3, 2, 1, 0] },
   { level = 14, slots = [0, 3, 2, 1, 1] },
+  { level = 15, slots = [0, 3, 2, 2, 1] },
+  { level = 16, slots = [0, 3, 3, 2, 1] },
+  { level = 17, slots = [0, 4, 3, 2, 1] },
+  { level = 18, slots = [0, 4, 3, 2, 2] },
+  { level = 19, slots = [0, 4, 3, 3, 2] },
   { level = 20, slots = [0, 4, 4, 4, 3] },
 ]
 [classes.magic]
@@ -447,10 +463,15 @@ slots = [
   { level = 8, slots = [8, 6, 6, 5, 3] },
   { level = 9, slots = [8, 6, 6, 6, 4] },
   { level = 10, slots = [9, 6, 6, 6, 5, 3] },
+  { level = 11, slots = [9, 6, 6, 6, 6, 4] },
   { level = 12, slots = [9, 6, 6, 6, 6, 5, 3] },
+  { level = 13, slots = [9, 6, 6, 6, 6, 6, 4] },
   { level = 14, slots = [9, 6, 6, 6, 6, 6, 5, 3] },
+  { level = 15, slots = [9, 6, 6, 6, 6, 6, 6, 4] },
   { level = 16, slots = [9, 6, 6, 6, 6, 6, 6, 5, 3] },
+  { level = 17, slots = [9, 6, 6, 6, 6, 6, 6, 6, 4] },
   { level = 18, slots = [9, 6, 6, 6, 6, 6, 6, 6, 5, 3] },
+  { level = 19, slots = [9, 6, 6, 6, 6, 6, 6, 6, 6, 4] },
   { level = 20, slots = [9, 6, 6, 6, 6, 6, 6, 6, 6, 6] },
 ]
 known = [
@@ -464,10 +485,15 @@ known = [
   { level = 8, slots = [8, 5, 3, 2, 1] },
   { level = 9, slots = [8, 5, 4, 3, 2] },
   { level = 10, slots = [9, 5, 4, 3, 2, 1] },
+  { level = 11, slots = [9, 5, 5, 4, 3, 2] },
   { level = 12, slots = [9, 5, 5, 4, 3, 2, 1] },
+  { level = 13, slots = [9, 5, 5, 4, 4, 3, 2] },
   { level = 14, slots = [9, 5, 5, 4, 4, 3, 2, 1] },
+  { level = 15, slots = [9, 5, 5, 4, 4, 4, 3, 2] },
   { level = 16, slots = [9, 5, 5, 4, 4, 4, 3, 2, 1] },
+  { level = 17, slots = [9, 5, 5, 4, 4, 4, 3, 3, 2] },
   { level = 18, slots = [9, 5, 5, 4, 4, 4, 3, 3, 2, 1] },
+  { level = 19, slots = [9, 5, 5, 4, 4, 4, 3, 3, 3, 2] },
   { level = 20, slots = [9, 5, 5, 4, 4, 4, 3, 3, 3, 3] },
 ]
 [classes.magic]
@@ -528,238 +554,4 @@ slots = [
 [classes.magic]
 proficiencies = [
   { level = 1, weapon_groups = [], weapons = ["Club", "Dagger", "Quarterstaff"], armor = [], shields = [] },
-]
-
-# --- Key PF1 Base Classes Supporting Core Archetypes, Companions, Flex & Teamwork ---
-
-[[classes]]
-id = "Inquisitor"
-name = "Inquisitor"
-zh_name = "审判者"
-description = "PF1 spontaneous 6-level divine investigator wielding Judgments, Domain, unilateral Solo Tactics teamwork feats, and Bane."
-kind = "base"
-class_family = "inquisitor"
-hit_die = 8
-max_level = 20
-attack = "three_quarter"
-fortitude = "good"
-reflex = "poor"
-will = "good"
-skill_points = 6
-class_skills = ["Bluff", "Climb", "Craft (Alchemy)", "Diplomacy", "Disguise", "Heal", "Intimidate", "Knowledge (Arcana)", "Knowledge (Dungeoneering)", "Knowledge (Nature)", "Knowledge (Planes)", "Knowledge (Religion)", "Perception", "Profession", "Ride", "Sense Motive", "Spellcraft", "Stealth", "Survival", "Swim"]
-page = 38
-features = [
-  { level = 1, anchor = "domain", name = "Domain", summary = "Selects one deity domain or inquisition." },
-  { level = 1, anchor = "judgment", name = "Judgment", summary = "Swift-action combat judgment (Destruction, Justice, Protection, Purity, etc.)." },
-  { level = 3, anchor = "solo_tactics", name = "Solo Tactics & Bonus Teamwork Feat", summary = "Treats allies as possessing all of the Inquisitor's teamwork feats unilaterally." },
-  { level = 5, anchor = "bane", name = "Bane", summary = "Swift action grants weapon the Bane property for rounds/day equal to Inquisitor level." },
-  { level = 8, anchor = "second_judgment", name = "Second Judgment", summary = "Activates two concurrent Judgments simultaneously." },
-  { level = 16, anchor = "third_judgment", name = "Third Judgment", summary = "Activates three concurrent Judgments simultaneously." },
-]
-[classes.casting]
-ability = "WIS"
-mode = "spontaneous"
-power = "divine"
-slots = [
-  { level = 1, slots = [4, 1] },
-  { level = 4, slots = [6, 3, 1] },
-  { level = 7, slots = [6, 4, 3, 1] },
-  { level = 10, slots = [6, 5, 4, 3, 1] },
-  { level = 13, slots = [6, 5, 5, 4, 3, 1] },
-  { level = 16, slots = [6, 5, 5, 5, 4, 3, 1] },
-  { level = 20, slots = [6, 5, 5, 5, 5, 5, 5] },
-]
-known = [
-  { level = 1, slots = [4, 2] },
-  { level = 4, slots = [6, 4, 2] },
-  { level = 7, slots = [6, 5, 4, 2] },
-  { level = 10, slots = [6, 5, 5, 4, 2] },
-  { level = 13, slots = [6, 6, 5, 5, 4, 2] },
-  { level = 16, slots = [6, 6, 6, 5, 5, 4, 2] },
-  { level = 20, slots = [6, 6, 6, 6, 6, 5, 5] },
-]
-[classes.magic]
-proficiencies = [
-  { level = 1, weapon_groups = ["Simple"], weapons = ["Longbow", "Shortbow"], armor = ["light", "medium"], shields = ["buckler", "light", "heavy"] },
-]
-
-[[classes]]
-id = "Magus"
-name = "Magus"
-zh_name = "魔战士"
-description = "PF1 arcane gish blending Spell Combat, Spellstrike, Arcane Pool enhancement, Magus Arcana, and 6-level prepared arcane casting."
-kind = "base"
-class_family = "magus"
-hit_die = 8
-max_level = 20
-requires_spellbook = true
-attack = "three_quarter"
-fortitude = "good"
-reflex = "poor"
-will = "good"
-skill_points = 2
-class_skills = ["Climb", "Craft (Weaponsmithing)", "Fly", "Intimidate", "Knowledge (Arcana)", "Knowledge (Dungeoneering)", "Knowledge (Planes)", "Profession", "Ride", "Spellcraft", "Swim", "Use Magic Device"]
-page = 9
-features = [
-  { level = 1, anchor = "arcane_pool", name = "Arcane Pool & Spell Combat", summary = "Arcane Pool (1/2 level + Int mod) enhances held weapon; Spell Combat casts and full-attacks together at -2." },
-  { level = 2, anchor = "spellstrike", name = "Spellstrike", summary = "Delivers touch spells through a melee weapon attack using the weapon's threat range." },
-  { level = 3, anchor = "magus_arcana", name = "Magus Arcana", summary = "Selects a Magus Arcana every 3 levels." },
-  { level = 4, anchor = "spell_recall", name = "Spell Recall", summary = "Swift action spends Arcane Pool points equal to spell level to recall a cast prepared spell." },
-  { level = 11, anchor = "improved_spell_recall", name = "Improved Spell Recall", summary = "Recalls spells at half Arcane Pool cost or prepares unmemorized spellbook entries." },
-]
-[classes.casting]
-ability = "INT"
-mode = "prepared"
-power = "arcane"
-slots = [
-  { level = 1, slots = [3, 1] },
-  { level = 4, slots = [4, 3, 1] },
-  { level = 7, slots = [5, 4, 3, 1] },
-  { level = 10, slots = [5, 5, 4, 3, 1] },
-  { level = 13, slots = [5, 5, 5, 4, 3, 1] },
-  { level = 16, slots = [5, 5, 5, 5, 4, 3, 1] },
-  { level = 20, slots = [5, 5, 5, 5, 5, 5, 5] },
-]
-[classes.magic]
-armored_casting = { light_from_level = 1, medium_from_level = 7, light_shield = false }
-proficiencies = [
-  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light"], shields = [] },
-]
-
-[[classes]]
-id = "Brawler"
-name = "Brawler"
-zh_name = "斗士"
-description = "PF1 adaptable unarmed martial artist wielding dynamic LeaseId Martial Flexibility, Brawler's Flurry, and Maneuver Training."
-kind = "base"
-class_family = "brawler"
-hit_die = 10
-max_level = 20
-attack = "full"
-fortitude = "good"
-reflex = "good"
-will = "poor"
-skill_points = 4
-class_skills = ["Acrobatics", "Climb", "Craft (Weaponsmithing)", "Escape Artist", "Handle Animal", "Intimidate", "Knowledge (Dungeoneering)", "Knowledge (Local)", "Perception", "Profession", "Ride", "Sense Motive", "Swim"]
-page = 23
-features = [
-  { level = 1, anchor = "martial_flexibility", name = "Martial Flexibility", summary = "Move action (Swift at L6+, Free at L12+) leases 1-3 sequential combat feats for 1 minute (3 + 1/2 level uses/day)." },
-  { level = 2, anchor = "brawlers_flurry", name = "Brawler's Flurry", summary = "Two-weapon style flurry with unarmed strikes and close weapons." },
-  { level = 3, anchor = "maneuver_training", name = "Maneuver Training", summary = "+1 CMB and CMD with chosen combat maneuvers scaling every 4 levels." },
-]
-[classes.magic]
-proficiencies = [
-  { level = 1, weapon_groups = ["Simple"], weapons = ["Unarmed Strike", "Gauntlet"], armor = ["light"], shields = ["buckler", "light", "heavy"] },
-]
-
-[[classes]]
-id = "Cavalier"
-name = "Cavalier"
-zh_name = "骑兵"
-description = "PF1 mounted commander combining Mount, Challenge, Order abilities, and ally-projected Tactician teamwork feats."
-kind = "base"
-class_family = "cavalier"
-hit_die = 10
-max_level = 20
-attack = "full"
-fortitude = "good"
-reflex = "poor"
-will = "poor"
-skill_points = 4
-class_skills = ["Bluff", "Climb", "Craft (Weaponsmithing)", "Diplomacy", "Handle Animal", "Intimidate", "Profession", "Ride", "Sense Motive", "Swim"]
-page = 32
-features = [
-  { level = 1, anchor = "challenge", name = "Challenge, Mount & Order", summary = "Swift-action Challenge (+level damage), full-scaling Mount, and Cavalier Order." },
-  { level = 1, anchor = "tactician", name = "Tactician", summary = "Projects a teamwork feat to all allies within 30 ft. who can see and hear the Cavalier for 3 + 1/2 level rounds." },
-  { level = 9, anchor = "greater_tactician", name = "Greater Tactician", summary = "Activates Tactician as a swift action." },
-]
-[classes.magic]
-proficiencies = [
-  { level = 1, weapon_groups = ["Simple", "Martial"], weapons = [], armor = ["light", "medium", "heavy"], shields = ["buckler", "light", "heavy"] },
-]
-
-[[classes]]
-id = "Shaman"
-name = "Shaman"
-zh_name = "萨满"
-description = "PF1 prepared 9-level divine spirit-channeler with Spirit Animal, Hexes, and DailyRest Wandering Spirit / Wandering Hex."
-kind = "base"
-class_family = "shaman"
-hit_die = 8
-max_level = 20
-attack = "three_quarter"
-fortitude = "poor"
-reflex = "poor"
-will = "good"
-skill_points = 4
-class_skills = ["Craft (Alchemy)", "Diplomacy", "Fly", "Handle Animal", "Heal", "Knowledge (Nature)", "Knowledge (Planes)", "Knowledge (Religion)", "Profession", "Ride", "Spellcraft", "Survival"]
-page = 35
-features = [
-  { level = 1, anchor = "spirit", name = "Spirit & Spirit Animal", summary = "Binds a permanent Primary Spirit and a Spirit Animal familiar." },
-  { level = 4, anchor = "wandering_spirit", name = "Wandering Spirit", summary = "Binds a secondary spirit distinct from Primary Spirit on DailyRest preparation." },
-  { level = 6, anchor = "wandering_hex", name = "Wandering Hex", summary = "Selects one hex from the active Wandering Spirit on DailyRest preparation." },
-]
-[classes.casting]
-ability = "WIS"
-mode = "prepared"
-power = "divine"
-slots = [
-  { level = 1, slots = [3, 1] },
-  { level = 5, slots = [4, 3, 2, 1] },
-  { level = 9, slots = [4, 4, 4, 3, 2, 1] },
-  { level = 13, slots = [4, 4, 4, 4, 4, 3, 2, 1] },
-  { level = 17, slots = [4, 4, 4, 4, 4, 4, 4, 3, 2, 1] },
-  { level = 20, slots = [4, 4, 4, 4, 4, 4, 4, 4, 4, 4] },
-]
-[classes.magic]
-proficiencies = [
-  { level = 1, weapon_groups = ["Simple"], weapons = [], armor = ["light", "medium"], shields = [] },
-]
-
-[[classes]]
-id = "Summoner"
-name = "Summoner"
-zh_name = "召唤师"
-description = "PF1 spontaneous 6-level arcane caller bonded to a customizable Outsider RacialHd Eidolon."
-kind = "base"
-class_family = "summoner"
-hit_die = 8
-max_level = 20
-attack = "three_quarter"
-fortitude = "poor"
-reflex = "poor"
-will = "good"
-skill_points = 2
-class_skills = ["Craft (Alchemy)", "Fly", "Handle Animal", "Knowledge (Arcana)", "Knowledge (Dungeoneering)", "Knowledge (Engineering)", "Knowledge (Geography)", "Knowledge (History)", "Knowledge (Local)", "Knowledge (Nature)", "Knowledge (Nobility)", "Knowledge (Planes)", "Knowledge (Religion)", "Linguistics", "Profession", "Ride", "Spellcraft", "Use Magic Device"]
-page = 54
-features = [
-  { level = 1, anchor = "eidolon", name = "Eidolon & Life Link", summary = "Calls a customizable Outsider Eidolon scaling on RacialHd with an Evolution Pool." },
-  { level = 1, anchor = "summon_monster", name = "Summon Monster SLA", summary = "3 + Cha mod/day standard-action Summon Monster (1 min/level) when Eidolon is not summoned." },
-]
-[classes.casting]
-ability = "CHA"
-mode = "spontaneous"
-power = "arcane"
-slots = [
-  { level = 1, slots = [4, 1] },
-  { level = 4, slots = [6, 3, 1] },
-  { level = 7, slots = [6, 4, 3, 1] },
-  { level = 10, slots = [6, 5, 4, 3, 1] },
-  { level = 13, slots = [6, 5, 5, 4, 3, 1] },
-  { level = 16, slots = [6, 5, 5, 5, 4, 3, 1] },
-  { level = 20, slots = [6, 5, 5, 5, 5, 5, 5] },
-]
-known = [
-  { level = 1, slots = [4, 2] },
-  { level = 4, slots = [6, 4, 2] },
-  { level = 7, slots = [6, 5, 4, 2] },
-  { level = 10, slots = [6, 5, 5, 4, 2] },
-  { level = 13, slots = [6, 6, 5, 5, 4, 2] },
-  { level = 16, slots = [6, 6, 6, 5, 5, 4, 2] },
-  { level = 20, slots = [6, 6, 6, 6, 6, 5, 5] },
-]
-[classes.magic]
-armored_casting = { light_from_level = 1, medium_from_level = 99, light_shield = false }
-proficiencies = [
-  { level = 1, weapon_groups = ["Simple"], weapons = [], armor = ["light"], shields = [] },
 ]

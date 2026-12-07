@@ -7,9 +7,7 @@
 //! 4. `PostRollInterrupt` — once-only reroll ("never reroll a reroll"), *Opportune Parry*, *Deflect Arrows*.
 
 use crate::{
-    primitives::sla::{
-        check_sr_target, compute_save_bonuses, map_legacy_check_error, SrTargetStatus,
-    },
+    primitives::sla::{check_sr_target, compute_save_bonuses, SrTargetStatus},
     CharacterDraft, Engine, EngineError, EngineResult,
 };
 use pcgen_core::abstract_values::CritProfile;
@@ -989,19 +987,17 @@ pub fn resolve_concentration_with_roll_hooks(
     let primary_die = pre_outcome.selected_natural.ok_or_else(|| {
         EngineError::rule_failure("Concentration pre-roll pool produced no natural die")
     })?;
-    let actual_total = engine
-        .actual_concentration_total(
-            d,
-            state,
-            crate::concentration::ConcentrationRoll {
-                die: primary_die,
-                event: request.event,
-                source: request.source,
-                combat_casting: request.combat_casting,
-            },
-            facts,
-        )
-        .map_err(map_legacy_check_error)?;
+    let actual_total = engine.actual_concentration_total(
+        d,
+        state,
+        crate::concentration::ConcentrationRoll {
+            die: primary_die,
+            event: request.event,
+            source: request.source,
+            combat_casting: request.combat_casting,
+        },
+        facts,
+    )?;
     let modifier_i64 = actual_total
         .checked_sub(i64::from(primary_die))
         .ok_or_else(|| EngineError::overflow("Concentration modifier overflow"))?;

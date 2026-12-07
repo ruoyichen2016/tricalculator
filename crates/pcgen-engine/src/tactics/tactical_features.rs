@@ -269,7 +269,7 @@ impl Engine {
             rule.energy,
             if rule.cone { "cone" } else { "line" }
         ));
-        crate::feature_resolution::finish(s, true, facts)
+        crate::feature_resolution::finish(s, true, facts).map_err(Into::into)
     }
 }
 use pcgen_core::tactics::*;
@@ -290,6 +290,7 @@ impl Engine {
         let mut s = d.class_play.clone();
         s.combat.tactics.actors.insert(target.into(), f);
         crate::feature_resolution::finish(s, true, vec![format!("{target}: tactical facts saved")])
+            .map_err(Into::into)
     }
     pub(crate) fn resolve_knight_challenge(
         &self,
@@ -513,7 +514,7 @@ impl Engine {
                 }
             }
         }
-        crate::feature_resolution::finish(s, true, facts)
+        crate::feature_resolution::finish(s, true, facts).map_err(Into::into)
     }
     /// Record who attacked whom, including attacks that miss; Test of Mettle ends on attack, not damage.
     pub fn record_challenge_attack(
@@ -532,7 +533,7 @@ impl Engine {
             facts.push("Test of Mettle ended for the attacked target".into());
         }
         facts.push("This attack marker does not settle HP defeat expenditures/rewards. Connected native damage consumers use original attacker, actual HP reduction and a unique damage event instead of inferring a new defeat from already-low HP.".into());
-        crate::feature_resolution::finish(s, true, facts)
+        crate::feature_resolution::finish(s, true, facts).map_err(Into::into)
     }
     pub fn arcane_channel(
         &self,
@@ -815,6 +816,6 @@ impl Engine {
         } else if channel.expires.is_some() || channel.targets.is_empty() {
             current.class_play.combat.tactics.channel = Some(channel);
         }
-        crate::feature_resolution::finish(current.class_play, true, facts)
+        crate::feature_resolution::finish(current.class_play, true, facts).map_err(Into::into)
     }
 }

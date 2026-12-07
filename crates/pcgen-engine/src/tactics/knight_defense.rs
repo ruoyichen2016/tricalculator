@@ -139,6 +139,7 @@ impl Engine {
                 "Knight's Code {reason:?}, event {event}: {consequence}."
             )],
         )
+        .map_err(Into::into)
     }
 
     /// PHB II p.28: three class slots; all ordinary prerequisites still apply.
@@ -247,6 +248,7 @@ impl Engine {
                     .into(),
             ],
         )
+        .map_err(Into::into)
     }
     pub fn record_land_movement(
         &self,
@@ -265,7 +267,7 @@ impl Engine {
         let load = context.load;
         let mut state = d.class_play.clone();
         state.combat.land_movement = Some(context);
-        crate::feature_resolution::finish(state,true,vec![format!("Recorded {load:?} load; derived land speed {speed} feet after current class eligibility and armor/load constraints. Other speed restrictions and armor classifications remain as recorded.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Recorded {load:?} load; derived land speed {speed} feet after current class eligibility and armor/load constraints. Other speed restrictions and armor classifications remain as recorded.")]).map_err(Into::into)
     }
 
     pub fn designate_shield_block(
@@ -294,7 +296,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         state.combat.tactics.shield_block_target = Some(opponent.into());
         state.combat.tactics.shield_block_designated_turn = Some(turn);
-        crate::feature_resolution::finish(state,true,vec![format!("Shield Block opponent designated: {opponent}, during actual own turn {turn}. A usable shield is required for the AC benefit. Designation spends no additional action and persists until changed; it does not grant a free attack or shield.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Shield Block opponent designated: {opponent}, during actual own turn {turn}. A usable shield is required for the AC benefit. Designation spends no additional action and persists until changed; it does not grant a free attack or shield.")]).map_err(Into::into)
     }
 
     pub fn knight_shield_block_bonus(
@@ -436,7 +438,7 @@ impl Engine {
                 started_threatened,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("{opponent} turn {turn_id}: started in knight's threatened area: {started_threatened}.")])
+        crate::feature_resolution::finish(state,true,vec![format!("{opponent} turn {turn_id}: started in knight's threatened area: {started_threatened}.")]).map_err(Into::into)
     }
 
     pub fn knight_terrain_cost(
@@ -505,7 +507,7 @@ impl Engine {
             .filter(|turn| turn.turn_id == turn_id && !turn.ended)
             .ok_or("Select this opponent's current open turn")?;
         turn.ended = true;
-        crate::feature_resolution::finish(state,true,vec![format!("Opponent {opponent} turn {turn_id} ended. Its earlier Tumble and terrain evidence cannot transfer to a later turn.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Opponent {opponent} turn {turn_id} ended. Its earlier Tumble and terrain evidence cannot transfer to a later turn.")]).map_err(Into::into)
     }
     pub fn resolve_knight_tumble(
         &self,
@@ -670,7 +672,7 @@ impl Engine {
             .combat
             .knight_tumble_checks
             .insert(event.into(), record);
-        crate::feature_resolution::finish(state,passed,vec![format!("Actual Tumble event {event}: {die} + {modifier} - speed penalty {speed_penalty} = {total} vs base DC {base_dc} + Knight {} = {dc}, passed {passed}, selected speed {speed:?}. Entered modifier excludes this separately applied accelerated penalty. Result binds this opponent/turn/movement opportunity; no movement, free action or attack is executed.",d.level_in_class("Knight"))])
+        crate::feature_resolution::finish(state,passed,vec![format!("Actual Tumble event {event}: {die} + {modifier} - speed penalty {speed_penalty} = {total} vs base DC {base_dc} + Knight {} = {dc}, passed {passed}, selected speed {speed:?}. Entered modifier excludes this separately applied accelerated penalty. Result binds this opponent/turn/movement opportunity; no movement, free action or attack is executed.",d.level_in_class("Knight"))]).map_err(Into::into)
     }
     pub(crate) fn knight_tumble_protects(
         &self,
@@ -1217,6 +1219,6 @@ impl Engine {
         };
         let mut state = d.class_play.clone();
         state.combat.knight_path_plans.insert(event.into(), plan);
-        crate::feature_resolution::finish(state,true,vec![format!("Pre-roll mixed route {event} fixed at planned budget {cost}/{current_speed}. No die, movement or action spent by planning. Actual check and route must retain original step choices, speed, task and context.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Pre-roll mixed route {event} fixed at planned budget {cost}/{current_speed}. No die, movement or action spent by planning. Actual check and route must retain original step choices, speed, task and context.")]).map_err(Into::into)
     }
 }

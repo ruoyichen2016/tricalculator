@@ -1,6 +1,9 @@
 //! Minimal FreeMarker-style (`.ftl`) template renderer for `CharacterSnapshot`.
 
-use crate::helpers::is_globally_unavailable;
+use crate::helpers::{
+    active_lens_badge, active_lens_id, extract_display_skills, fcb_summary,
+    is_globally_unavailable, maneuver_summary, ManeuverSummary,
+};
 use crate::html::render_html;
 use pcgen_engine_core::{CharacterSnapshot, SnapshotDomain};
 use serde_json::{json, Value};
@@ -16,10 +19,15 @@ pub fn snapshot_context(snapshot: &CharacterSnapshot) -> Value {
             "name": snapshot.name,
             "race": snapshot.race_id,
             "level": snapshot.total_level,
+            "rule_lens": active_lens_id(snapshot),
+            "rule_lens_badge": active_lens_badge(snapshot),
             "validity": snapshot.validity(),
             "domain_validity": snapshot.domain_validity_map(),
             "hp": null,
             "bab": null,
+            "cmb": null,
+            "cmd": null,
+            "flat_footed_cmd": null,
             "initiative": null,
             "ac": null,
             "touch_ac": null,
@@ -29,6 +37,7 @@ pub fn snapshot_context(snapshot: &CharacterSnapshot) -> Value {
             "skills": null,
             "spells": null,
             "power_points": null,
+            "fcb_summary": null,
         });
     }
 
@@ -45,12 +54,27 @@ pub fn snapshot_context(snapshot: &CharacterSnapshot) -> Value {
             .collect::<Vec<_>>()
     });
     let skills = skills_ok.then(|| {
-        snapshot
-            .skills
-            .iter()
-            .map(|(name, value)| json!({"name": name, "value": value}))
+        let (_cut_name, rows) = extract_display_skills(snapshot);
+        rows.into_iter()
+            .map(|row| json!({"name": row.display_label, "value": row.total}))
             .collect::<Vec<_>>()
     });
+    let (cmb, cmd, flat_footed_cmd) = if combat_ok {
+        match maneuver_summary(snapshot) {
+            ManeuverSummary::Pf1CmbCmd {
+                cmb,
+                cmd,
+                flat_footed_cmd,
+            } => (Some(cmb), Some(cmd), Some(flat_footed_cmd)),
+            ManeuverSummary::Dnd35Grapple { .. } => (None, None, None),
+        }
+    } else {
+        (None, None, None)
+    };
+    let fcb = snapshot
+        .is_domain_available(SnapshotDomain::General)
+        .then(|| fcb_summary(snapshot))
+        .flatten();
     let spells = casting_ok.then(|| {
         snapshot
             .spell_dcs
@@ -70,10 +94,15 @@ pub fn snapshot_context(snapshot: &CharacterSnapshot) -> Value {
         "name": snapshot.name,
         "race": snapshot.race_id,
         "level": snapshot.total_level,
+        "rule_lens": active_lens_id(snapshot),
+        "rule_lens_badge": active_lens_badge(snapshot),
         "validity": snapshot.validity(),
         "domain_validity": snapshot.domain_validity_map(),
         "hp": combat_ok.then_some(snapshot.hit_points),
         "bab": combat_ok.then_some(snapshot.base_attack_bonus),
+        "cmb": cmb,
+        "cmd": cmd,
+        "flat_footed_cmd": flat_footed_cmd,
         "initiative": combat_ok.then_some(snapshot.initiative),
         "ac": combat_ok.then_some(snapshot.armor_class),
         "touch_ac": combat_ok.then_some(snapshot.touch_ac),
@@ -83,6 +112,7 @@ pub fn snapshot_context(snapshot: &CharacterSnapshot) -> Value {
         "skills": skills,
         "spells": spells,
         "power_points": power_points,
+        "fcb_summary": fcb,
     })
 }
 

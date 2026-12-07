@@ -1262,3 +1262,205 @@ fn cli_level_up_lens_recomputes_pins_and_demo_rejects_unknown_lens() {
         "expected unknown rule lens error under --demo, got: {bogus_stderr}"
     );
 }
+
+#[test]
+fn cli_create_and_level_up_fractional_fcb_persists_schema_3() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("cli-pf1-fcb");
+    let rogue_save = tmp.path().join("merisiel.json");
+    let rogue_arg = rogue_save.to_string_lossy().into_owned();
+
+    // 1. Create a PF1 Core level-3 Elf Rogue with 3x (+1/6 Rogue Talent) FCBs.
+    let _ = run_pcgen_ok(
+        &root,
+        &[
+            "create",
+            "--rule-profile",
+            "pf1_core",
+            "--name",
+            "Merisiel",
+            "--race",
+            "Elf",
+            "--class",
+            "Rogue",
+            "--level",
+            "3",
+            "--fcb",
+            "rogue:talent=1/6",
+            "--fcb",
+            "rogue:talent=1/6",
+            "--fcb",
+            "rogue:talent=1/6",
+            "--out",
+            &rogue_arg,
+        ],
+    );
+    let saved_lvl3 = read_json_file(&rogue_save);
+    assert_eq!(saved_lvl3["schema"], 3);
+    let fcb_arr = match saved_lvl3["character"]["fcb_choices"].as_array() {
+        Some(a) => a,
+        None => panic!("expected fcb_choices array in SAVE_SCHEMA=3 envelope"),
+    };
+    assert_eq!(fcb_arr.len(), 3);
+    assert_eq!(fcb_arr[0]["slope"]["numerator"], 1);
+    assert_eq!(fcb_arr[0]["slope"]["denominator"], 6);
+
+    // 2. Level up through levels 4, 5, 6 with --fcb rogue:talent=1/6; preview at level 6 reports 6/6 = +1 Bonus Slot.
+    for _ in 4..=5u32 {
+        let _ = run_pcgen_ok(
+            &root,
+            &[
+                "level-up",
+                &rogue_arg,
+                "--rule-profile",
+                "pf1_core",
+                "--class",
+                "Rogue",
+                "--fcb",
+                "rogue:talent=1/6",
+                "--out",
+                &rogue_arg,
+            ],
+        );
+    }
+    let preview_lvl6 = match pcgen()
+        .current_dir(&root)
+        .args([
+            "level-up",
+            &rogue_arg,
+            "--rule-profile",
+            "pf1_core",
+            "--class",
+            "Rogue",
+            "--fcb",
+            "rogue:talent=1/6",
+            "--preview",
+        ])
+        .output()
+    {
+        Ok(o) => o,
+        Err(err) => panic!("spawn level-up --preview failed: {err}"),
+    };
+    assert!(
+        preview_lvl6.status.success(),
+        "level-up --preview failed: {}",
+        String::from_utf8_lossy(&preview_lvl6.stderr)
+    );
+    let preview_stderr = String::from_utf8_lossy(&preview_lvl6.stderr);
+    assert!(
+        preview_stderr.contains("6/6 = +1 Bonus Slot"),
+        "expected 6/6 = +1 Bonus Slot in preview stderr, got: {preview_stderr}"
+    );
+    let _snap: Value = match serde_json::from_slice(&preview_lvl6.stdout) {
+        Ok(v) => v,
+        Err(err) => panic!("preview stdout must remain valid JSON: {err}"),
+    };
+
+    // 3. D&D 3.5e profile rejects PF1 --fcb selections cleanly.
+    let bad_dnd35 = match pcgen()
+        .current_dir(&root)
+        .args([
+            "create",
+            "--rule-profile",
+            "wotc_official",
+            "--name",
+            "Bad35",
+            "--race",
+            "Human",
+            "--class",
+            "Fighter",
+            "--level",
+            "1",
+            "--fcb",
+            "fighter:hp",
+        ])
+        .output()
+    {
+        Ok(o) => o,
+        Err(err) => panic!("spawn dnd35 fcb check failed: {err}"),
+    };
+    assert!(!bad_dnd35.status.success());
+}
+
+#[test]
+fn cli_level_up_preview_archetype_slot_tree_conflict_and_fcb_shorthands() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("cli-pf1-arch");
+    let fighter_save = tmp.path().join("valeros_pf1.json");
+    let fighter_arg = fighter_save.to_string_lossy().into_owned();
+
+    let _ = run_pcgen_ok(
+        &root,
+        &[
+            "create",
+            "--rule-profile",
+            "pf1_core",
+            "--name",
+            "Valeros",
+            "--race",
+            "Human",
+            "--class",
+            "Fighter",
+            "--level",
+            "2",
+            "--archetype",
+            "Two-Handed Fighter",
+            "--fcb",
+            "fighter:hp",
+            "--fcb",
+            "fighter:skill",
+            "--out",
+            &fighter_arg,
+        ],
+    );
+    let saved_fighter = read_json_file(&fighter_save);
+    assert_eq!(
+        saved_fighter["character"]["fcb_choices"][0]["option_id"],
+        "hp"
+    );
+    assert_eq!(
+        saved_fighter["character"]["fcb_choices"][1]["option_id"],
+        "skill_point"
+    );
+
+    // SlotTree ⊗ archetype conflict preview rejects Two-Handed Fighter ⊗ Tower Shield Specialist
+    // WITHOUT mutating the saved character on disk.
+    let before_bytes = match std::fs::read(&fighter_save) {
+        Ok(b) => b,
+        Err(err) => panic!("read fighter save before preview failed: {err}"),
+    };
+    let conflict_preview = match pcgen()
+        .current_dir(&root)
+        .args([
+            "level-up",
+            &fighter_arg,
+            "--rule-profile",
+            "pf1_core",
+            "--class",
+            "Fighter",
+            "--archetype",
+            "Tower Shield Specialist",
+            "--preview",
+        ])
+        .output()
+    {
+        Ok(o) => o,
+        Err(err) => panic!("spawn archetype conflict preview failed: {err}"),
+    };
+    assert!(!conflict_preview.status.success());
+    let conflict_stderr = String::from_utf8_lossy(&conflict_preview.stderr);
+    assert!(
+        conflict_stderr.contains("bravery")
+            && conflict_stderr.contains("Two-Handed Fighter")
+            && conflict_stderr.contains("Tower Shield Specialist"),
+        "expected Bravery collision path & both archetype names, got: {conflict_stderr}"
+    );
+    let after_bytes = match std::fs::read(&fighter_save) {
+        Ok(b) => b,
+        Err(err) => panic!("read fighter save after preview failed: {err}"),
+    };
+    assert_eq!(
+        before_bytes, after_bytes,
+        "conflicting --preview must never mutate save file"
+    );
+}

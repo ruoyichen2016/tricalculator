@@ -207,27 +207,35 @@ pub(super) fn execute(
     f: &BTreeMap<String, String>,
 ) -> Result<PlayResult, String> {
     match value(f, "op")? {
-        "ordinary_defensive_queue" => engine.queue_ordinary_defensive_casting(
-            d,
-            value(f, "class_id")?,
-            value(f, "spell")?,
-            number(f, "die")?,
-            value(f, "source")?,
-            f.contains_key("before_attempt"),
-        ),
-        "ordinary_defensive_clear" => engine.clear_ordinary_defensive_casting(d),
-        "ordinary_injury_queue" => engine.queue_ordinary_casting_injury(
-            d,
-            pcgen_engine::ordinary_casting::OrdinaryCastingInjuryInput {
-                class_id: value(f, "class_id")?,
-                spell: value(f, "spell")?,
-                hit_id: value(f, "hit_id")?,
-                die: number(f, "die")?,
-                source: value(f, "source")?,
-                actual_during_casting: f.contains_key("actual_during_casting"),
-            },
-        ),
-        "ordinary_injury_clear" => engine.clear_ordinary_casting_injuries(d),
+        "ordinary_defensive_queue" => engine
+            .queue_ordinary_defensive_casting(
+                d,
+                value(f, "class_id")?,
+                value(f, "spell")?,
+                number(f, "die")?,
+                value(f, "source")?,
+                f.contains_key("before_attempt"),
+            )
+            .map_err(Into::into),
+        "ordinary_defensive_clear" => engine
+            .clear_ordinary_defensive_casting(d)
+            .map_err(Into::into),
+        "ordinary_injury_queue" => engine
+            .queue_ordinary_casting_injury(
+                d,
+                pcgen_engine::ordinary_casting::OrdinaryCastingInjuryInput {
+                    class_id: value(f, "class_id")?,
+                    spell: value(f, "spell")?,
+                    hit_id: value(f, "hit_id")?,
+                    die: number(f, "die")?,
+                    source: value(f, "source")?,
+                    actual_during_casting: f.contains_key("actual_during_casting"),
+                },
+            )
+            .map_err(Into::into),
+        "ordinary_injury_clear" => engine
+            .clear_ordinary_casting_injuries(d)
+            .map_err(Into::into),
         "ordinary_distraction_queue" => {
             let source_spell = f
                 .get("source_casting")
@@ -235,25 +243,27 @@ pub(super) fn execute(
                 .filter(|value| !value.is_empty())
                 .map(|casting| number(f, "source_round").map(|round| (casting.into(), round)))
                 .transpose()?;
-            engine.queue_ordinary_distraction(
-                d,
-                &pcgen_core::ordinary_casting::OrdinaryDistraction {
-                    class_id: value(f, "class_id")?.into(),
-                    spell: value(f, "spell")?.into(),
-                    event: value(f, "event")?.into(),
-                    kind: serde_json::from_value(serde_json::Value::String(
-                        value(f, "kind")?.into(),
-                    ))
-                    .map_err(|_| "Invalid ordinary casting distraction")?,
-                    die: number(f, "die")?,
-                    seconds: d.class_play.scene.encounter.seconds,
-                    source: value(f, "source")?.into(),
-                    source_spell,
-                },
-                f.contains_key("actual_during_casting"),
-            )
+            engine
+                .queue_ordinary_distraction(
+                    d,
+                    &pcgen_core::ordinary_casting::OrdinaryDistraction {
+                        class_id: value(f, "class_id")?.into(),
+                        spell: value(f, "spell")?.into(),
+                        event: value(f, "event")?.into(),
+                        kind: serde_json::from_value(serde_json::Value::String(
+                            value(f, "kind")?.into(),
+                        ))
+                        .map_err(|_| "Invalid ordinary casting distraction")?,
+                        die: number(f, "die")?,
+                        seconds: d.class_play.scene.encounter.seconds,
+                        source: value(f, "source")?.into(),
+                        source_spell,
+                    },
+                    f.contains_key("actual_during_casting"),
+                )
+                .map_err(Into::into)
         }
-        "ordinary_distraction_clear" => engine.clear_ordinary_distractions(d),
+        "ordinary_distraction_clear" => engine.clear_ordinary_distractions(d).map_err(Into::into),
         _ => Err("Unknown ordinary defensive-casting operation".into()),
     }
 }

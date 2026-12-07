@@ -1,4 +1,8 @@
 //! Spell-trigger activation is not ordinary spellcasting and cannot enter a tapestry.
+
+#[path = "ledger.rs"]
+pub mod ledger;
+
 use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::encounter_ledger::{
     CooldownLockout, EncounterLedger, LockoutKey, SECONDS_PER_HOUR,
@@ -396,30 +400,37 @@ impl Engine {
         item: &'a TriggerItem,
         power_id: &str,
         metamagic: &[SpellRule],
-    ) -> Result<
-        (
-            &'a TriggerPower,
-            &'a pcgen_core::SpellDefinition,
-            u32,
-            Option<u32>,
-            bool,
-        ),
-        String,
-    > {
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        crate::combat::require_confusion_spell_allowed(d)?;
-        self.require_shape_trigger_item(d)?;
+    ) -> EngineResult<(
+        &'a TriggerPower,
+        &'a pcgen_core::SpellDefinition,
+        u32,
+        Option<u32>,
+        bool,
+    )> {
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
+        self.require_shape_trigger_item(d)
+            .map_err(EngineError::from_legacy)?;
         if crate::combat::condition(&d.class_play, "self", "fascinated") {
-            return Err("Cannot take this action while fascinated".into());
+            return Err(EngineError::rule_failure(
+                "Cannot take this action while fascinated",
+            ));
         }
         if crate::bard::music_performing(d) {
-            return Err("Cannot cast or activate this item while performing bardic music".into());
+            return Err(EngineError::rule_failure(
+                "Cannot cast or activate this item while performing bardic music",
+            ));
         }
         if d.class_play.scene.encounter.rage.is_some() {
-            return Err("Cannot activate spell-trigger items while raging".into());
+            return Err(EngineError::rule_failure(
+                "Cannot activate spell-trigger items while raging",
+            ));
         }
-        let power = item.powers.get(power_id).ok_or("Unknown item power")?;
+        let power = item
+            .powers
+            .get(power_id)
+            .ok_or_else(|| EngineError::invalid_input("Unknown item power"))?;
         let spell = self
             .pack()
             .spells
@@ -427,13 +438,15 @@ impl Engine {
             .find(|s| {
                 s.name.eq_ignore_ascii_case(&power.spell) || s.id.eq_ignore_ascii_case(&power.spell)
             })
-            .ok_or("Unknown item spell")?;
+            .ok_or_else(|| EngineError::invalid_input("Unknown item spell"))?;
         let level = *spell
             .class_levels
             .iter()
             .find(|(k, _)| k.eq_ignore_ascii_case(&power.spell_list))
             .map(|(_, v)| v)
-            .ok_or("Item spell level is not defined on the creation spell list")?;
+            .ok_or_else(|| {
+                EngineError::rule_data("Item spell level is not defined on the creation spell list")
+            })?;
         self.validate_trigger_item_for_draft(d, item)?;
         let effective_level = power.heightened_level.unwrap_or(level);
         let magic_domain_level = if item.casting_track.eq_ignore_ascii_case("Wizard") {
@@ -457,11 +470,20 @@ impl Engine {
                     .iter()
                     .any(|school| school.eq_ignore_ascii_case(&spell.school));
             if blocked_by_native || blocked_by_wizard {
-                Err("A native prohibited school blocks this Magic-domain device activation")?;
+                return Err(EngineError::rule_failure(
+                    "A native prohibited school blocks this Magic-domain device activation",
+                ));
             }
         } else {
-            let catalog = self.spell_catalog(d, &item.casting_track)?;
-            let access=catalog.iter().find(|access|access.spell.eq_ignore_ascii_case(&spell.name)).ok_or("Spell is not on the selected user's class list (Use Magic Device is not assumed)")?;
+            let catalog = self.spell_catalog_checked(d, &item.casting_track)?;
+            let access = catalog
+                .iter()
+                .find(|access| access.spell.eq_ignore_ascii_case(&spell.name))
+                .ok_or_else(|| {
+                    EngineError::rule_failure(
+                        "Spell is not on the selected user's class list (Use Magic Device is not assumed)",
+                    )
+                })?;
             if access.prohibited {
                 let pf1_opposition_allowed = self.is_pf1_casting_rules(d)
                     && item.casting_track.eq_ignore_ascii_case("Wizard")
@@ -469,7 +491,9 @@ impl Engine {
                         .iter()
                         .any(|school| school.eq_ignore_ascii_case(&spell.school));
                 if !pf1_opposition_allowed {
-                    return Err("Focused Studies / prohibited school blocks activation".into());
+                    return Err(EngineError::rule_failure(
+                        "Focused Studies / prohibited school blocks activation",
+                    ));
                 }
             }
         }
@@ -482,71 +506,86 @@ impl Engine {
         ))
     }
 
+    fn resolve_staff_cast_overrides(
+        &self,
+        d: &CharacterDraft,
+        snap: &crate::CharacterSnapshot,
+        class: &pcgen_core::ClassDefinition,
+        spell: &pcgen_core::SpellDefinition,
+        effective_level: u32,
+    ) -> EngineResult<(i32, Option<i32>)> {
+        let ability = class
+            .spellcasting_ability
+            .as_ref()
+            .ok_or_else(|| EngineError::rule_data("Staff user's casting ability unavailable"))?;
+        let mut dc =
+            10 + effective_level as i32
+                + (snap.stats.get(ability).ok_or_else(|| {
+                    EngineError::rule_data("Staff user's ability score unavailable")
+                })? - 10)
+                    .div_euclid(2);
+        let state = self.apply_effects(d);
+        if !state.diagnostics.is_empty() {
+            return Err(EngineError::rule_failure(state.diagnostics.join("; ")));
+        }
+        dc += crate::item_casting::dc_bonus(&state, &spell.school, &spell.name, &class.id);
+        let mut edge = Some(0);
+        if let Some(ability) = self
+            .class_magic(&class.id)
+            .and_then(|m| m.edge_ability.as_ref())
+        {
+            edge = match spell.profile.hit_point_damage {
+                Some(true) => Some(crate::warmage::edge(self, d, snap, &class.id, ability)?),
+                Some(false) => Some(0),
+                None => None,
+            };
+        }
+        Ok((dc, edge))
+    }
+
     pub fn item_cast_preview(
         &self,
         d: &CharacterDraft,
         item: &TriggerItem,
         power_id: &str,
         metamagic: &[SpellRule],
-    ) -> Result<ItemCastResolution, String> {
+    ) -> EngineResult<ItemCastResolution> {
         let (power, spell, effective_level, magic_domain_level, magic_domain_trigger) =
             self.validate_item_cast_prerequisites_and_access(d, item, power_id, metamagic)?;
         // Known spell, current slots and minimum casting ability are not spell-trigger prerequisites.
         let snap = self.evaluate(d);
         if !snap.is_available() {
-            return Err(snap.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snap.diagnostics.join("; ")));
         }
         let class = self
             .pack()
             .classes
             .values()
             .find(|c| c.id.eq_ignore_ascii_case(&item.casting_track))
-            .ok_or("Unknown casting track")?;
+            .ok_or_else(|| EngineError::invalid_input("Unknown casting track"))?;
         let real_cl = snap.caster_levels.get(&class.id).copied();
         let own_cl = if magic_domain_trigger {
-            let virtual_cl = (magic_domain_level.ok_or("Magic-domain device level unavailable")?
+            let virtual_cl = (magic_domain_level
+                .ok_or_else(|| EngineError::rule_data("Magic-domain device level unavailable"))?
                 as i32
                 - crate::necromancy::negative_levels(&d.class_play, "self"))
             .max(0);
             virtual_cl.max(real_cl.unwrap_or(0))
         } else {
-            real_cl.ok_or("Caster level unavailable")?
+            real_cl.ok_or_else(|| EngineError::rule_data("Caster level unavailable"))?
         };
         let mut cl = item.caster_level as i32;
         let mut dc = 10 + effective_level as i32 + (effective_level as i32 / 2);
         let mut edge = Some(0);
         if item.kind == TriggerKind::Staff {
             cl = cl.max(own_cl);
-            let ability = class
-                .spellcasting_ability
-                .as_ref()
-                .ok_or("Staff user's casting ability unavailable")?;
-            dc = 10
-                + effective_level as i32
-                + (snap
-                    .stats
-                    .get(ability)
-                    .ok_or("Staff user's ability score unavailable")?
-                    - 10)
-                    .div_euclid(2);
-            let state = self.apply_effects(d);
-            if !state.diagnostics.is_empty() {
-                return Err(state.diagnostics.join("; "));
-            }
-            dc += crate::item_casting::dc_bonus(&state, &spell.school, &spell.name, &class.id);
-            if let Some(ability) = self
-                .class_magic(&class.id)
-                .and_then(|m| m.edge_ability.as_ref())
-            {
-                edge = match spell.profile.hit_point_damage {
-                    Some(true) => Some(crate::warmage::edge(self, d, &snap, &class.id, ability)?),
-                    Some(false) => Some(0),
-                    None => None,
-                };
-            }
+            (dc, edge) =
+                self.resolve_staff_cast_overrides(d, &snap, class, spell, effective_level)?;
         }
         if metamagic.contains(&SpellRule::Sanctum) {
-            return Err("Sanctum Spell needs explicit location context; not supported by this activation form".into());
+            return Err(EngineError::not_implemented(
+                "Sanctum Spell needs explicit location context; not supported by this activation form",
+            ));
         }
         let mut duration = spell.profile.duration.clone();
         let mut range_multiplier = 1;
@@ -576,18 +615,23 @@ impl Engine {
             let effect = result
                 .trigger_effect
                 .as_ref()
-                .ok_or("Metamagic result unavailable")?;
+                .ok_or_else(|| EngineError::rule_data("Metamagic result unavailable"))?;
             duration = effect.duration.clone();
             range_multiplier = effect.range_multiplier;
             action = result.action.clone();
-            (result.charges_spent.ok_or("Charge cost unavailable")?, {
-                let mut facts = result.facts;
-                facts.push(result.action);
-                facts
-            })
+            (
+                result
+                    .charges_spent
+                    .ok_or_else(|| EngineError::rule_data("Charge cost unavailable"))?,
+                {
+                    let mut facts = result.facts;
+                    facts.push(result.action);
+                    facts
+                },
+            )
         };
         if charges > item.charges {
-            return Err("Insufficient item charges".into());
+            return Err(EngineError::rule_failure("Insufficient item charges"));
         }
         let damage = spell
             .profile
@@ -597,7 +641,9 @@ impl Engine {
                 crate::class_actions::damage_range(
                     p,
                     cl,
-                    edge.ok_or("Warmage Edge applicability unavailable")?,
+                    edge.ok_or_else(|| {
+                        EngineError::rule_data("Warmage Edge applicability unavailable")
+                    })?,
                     metamagic,
                 )
             })

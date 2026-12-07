@@ -1,8 +1,17 @@
+use pcgen_core::abstract_values::{CritProfile, D20Mult, DiceTerm};
 use pcgen_core::class_play::PactQuality;
+use pcgen_core::coords::CutId;
 use pcgen_core::domain::EquipmentDefinition;
+use pcgen_core::facet_mask::{CutSkillEntry, CutSpec, FacetMask};
+use pcgen_core::rational::Rational;
+use pcgen_core::rule_lens::{RuleLens, SkillRankModel};
 use pcgen_core::shadow_magic::MysteryGrade;
 use pcgen_core::truenaming::UtteranceLexicon;
+use pcgen_core::weapon_modes::{
+    CreatureSize, DoubleWeaponEnd, DrawAction, PostThrowState, WeaponSpec, WeaponUsageMode,
+};
 use pcgen_core::{BuildProvenance, DomainSpell};
+use pcgen_engine_core::lens_eval::{project_cut, LeafSkillState, SkillEvalContext, SkillModifier};
 use pcgen_engine_core::{
     BoundVestigeSnapshot, CharacterSnapshot, CompanionSnapshot, IncarnumSnapshot,
     MartialAdeptSnapshot, MartialTrackSnapshot, PactBindingSnapshot, ShadowMagicSnapshot,
@@ -760,4 +769,566 @@ fn isolated_combat_psionics_and_general_failures_gate_only_affected_domains() {
     );
     assert!(tmpl.contains("Spot"));
     assert!(tmpl.contains("Fireball"));
+}
+
+fn pf1_core_cut_fixture() -> CutSpec {
+    CutSpec {
+        id: CutId::new("pf1_core"),
+        name: "PF1 Core (35 Skills)".to_string(),
+        skills: vec![
+            CutSkillEntry {
+                id: "acrobatics".to_string(),
+                name: "Acrobatics".to_string(),
+                mask: FacetMask::ACROBATICS,
+                key_ability: "DEX".to_string(),
+                armor_check_penalty: true,
+                trained_only: false,
+                sub_track: None,
+            },
+            CutSkillEntry {
+                id: "perception".to_string(),
+                name: "Perception".to_string(),
+                mask: FacetMask::PERCEPTION,
+                key_ability: "WIS".to_string(),
+                armor_check_penalty: false,
+                trained_only: false,
+                sub_track: None,
+            },
+            CutSkillEntry {
+                id: "stealth".to_string(),
+                name: "Stealth".to_string(),
+                mask: FacetMask::STEALTH,
+                key_ability: "DEX".to_string(),
+                armor_check_penalty: true,
+                trained_only: false,
+                sub_track: None,
+            },
+            CutSkillEntry {
+                id: "spellcraft".to_string(),
+                name: "Spellcraft".to_string(),
+                mask: FacetMask::SPELLCRAFT,
+                key_ability: "INT".to_string(),
+                armor_check_penalty: false,
+                trained_only: true,
+                sub_track: None,
+            },
+            CutSkillEntry {
+                id: "knowledge_arcana".to_string(),
+                name: "Knowledge (Arcana)".to_string(),
+                mask: FacetMask::KNOWLEDGE_ARCANA,
+                key_ability: "INT".to_string(),
+                armor_check_penalty: false,
+                trained_only: true,
+                sub_track: None,
+            },
+        ],
+    }
+}
+
+fn pf1_unchained_cut_fixture() -> CutSpec {
+    CutSpec {
+        id: CutId::new("pf1_unchained"),
+        name: "PF1 Unchained Consolidated".to_string(),
+        skills: vec![
+            CutSkillEntry {
+                id: "athletics".to_string(),
+                name: "Athletics".to_string(),
+                mask: FacetMask::ACROBATICS | FacetMask::CLIMB | FacetMask::SWIM,
+                key_ability: "STR".to_string(),
+                armor_check_penalty: true,
+                trained_only: false,
+                sub_track: None,
+            },
+            CutSkillEntry {
+                id: "perception".to_string(),
+                name: "Perception".to_string(),
+                mask: FacetMask::PERCEPTION,
+                key_ability: "WIS".to_string(),
+                armor_check_penalty: false,
+                trained_only: false,
+                sub_track: None,
+            },
+            CutSkillEntry {
+                id: "stealth".to_string(),
+                name: "Stealth".to_string(),
+                mask: FacetMask::STEALTH,
+                key_ability: "DEX".to_string(),
+                armor_check_penalty: true,
+                trained_only: false,
+                sub_track: None,
+            },
+        ],
+    }
+}
+
+fn sample_multi_modal_weapons() -> Vec<WeaponSpec> {
+    let shortspear = WeaponSpec {
+        id: "wpn_shortspear".to_string(),
+        name: "Shortspear".to_string(),
+        base_damage: DiceTerm::new(1, 6, 0),
+        base_size: CreatureSize::Medium,
+        crit_profile: CritProfile::new(1, 0, 0),
+        crit_multiplier: D20Mult::DOUBLE,
+        is_light: false,
+        is_finesseable: false,
+        damage_types: vec!["Piercing".to_string()],
+        modes: vec![
+            WeaponUsageMode::MeleeOneHanded,
+            WeaponUsageMode::MeleeTwoHanded {
+                two_hand_power_eligible: true,
+            },
+            WeaponUsageMode::Thrown {
+                range_increment: 20,
+                draw_action: DrawAction::MoveUnlessQuickDraw,
+                post_throw_state: PostThrowState::ReturnNextTurnStart,
+            },
+        ],
+    };
+    let quarterstaff = WeaponSpec {
+        id: "wpn_quarterstaff".to_string(),
+        name: "Quarterstaff".to_string(),
+        base_damage: DiceTerm::new(1, 6, 0),
+        base_size: CreatureSize::Medium,
+        crit_profile: CritProfile::new(1, 0, 0),
+        crit_multiplier: D20Mult::DOUBLE,
+        is_light: false,
+        is_finesseable: false,
+        damage_types: vec!["Bludgeoning".to_string()],
+        modes: vec![WeaponUsageMode::MeleeDouble {
+            end_a: DoubleWeaponEnd {
+                label: "Main End".to_string(),
+                base_damage: DiceTerm::new(1, 6, 0),
+                crit_profile: CritProfile::new(1, 0, 0),
+                crit_multiplier: D20Mult::DOUBLE,
+                damage_types: vec!["Bludgeoning".to_string()],
+                counts_as_light: false,
+            },
+            end_b: DoubleWeaponEnd {
+                label: "Off End".to_string(),
+                base_damage: DiceTerm::new(1, 6, 0),
+                crit_profile: CritProfile::new(1, 0, 0),
+                crit_multiplier: D20Mult::DOUBLE,
+                damage_types: vec!["Bludgeoning".to_string()],
+                counts_as_light: true,
+            },
+        }],
+    };
+    vec![shortspear, quarterstaff]
+}
+
+fn pf1_rich_snapshot(lens: RuleLens, cut: &CutSpec) -> CharacterSnapshot {
+    let mut snapshot = rich_character_snapshot();
+    snapshot.name = "Valeros of Andoran".to_string();
+    snapshot.active_rule_lens = lens;
+    snapshot.size_rank = 4; // Medium
+    snapshot.base_attack_bonus = 6;
+    snapshot.melee_attack = 10;
+    snapshot.ranged_attack = 8;
+    snapshot.stats.insert("STR".to_string(), 18); // +4
+    snapshot.stats.insert("DEX".to_string(), 14); // +2
+    snapshot.stats.insert("WIS".to_string(), 12); // +1
+    snapshot.stats.insert("INT".to_string(), 14); // +2
+    snapshot
+        .choices
+        .insert("fcb_fighter".to_string(), "+6 HP".to_string());
+
+    let mut leaf_state = LeafSkillState::new();
+    leaf_state.grant_class_skills(FacetMask::ACROBATICS | FacetMask::PERCEPTION);
+    leaf_state.set_lifted_rank(
+        FacetMask::ACROBATICS,
+        Rational::from_integer(4),
+        SkillRankModel::Pf1ClassBonus,
+    );
+    leaf_state.set_lifted_rank(
+        FacetMask::PERCEPTION,
+        Rational::from_integer(5),
+        SkillRankModel::Pf1ClassBonus,
+    );
+    leaf_state.set_lifted_rank(
+        FacetMask::STEALTH,
+        Rational::from_integer(2),
+        SkillRankModel::Pf1ClassBonus,
+    );
+
+    let modifiers = vec![SkillModifier::new(
+        "Ring of Jumping",
+        FacetMask::JUMP,
+        Some("competence".to_string()),
+        5,
+    )];
+    let eval_ctx = SkillEvalContext {
+        rank_model: SkillRankModel::Pf1ClassBonus,
+        ability_mods: BTreeMap::from([
+            ("STR".to_string(), 4),
+            ("DEX".to_string(), 2),
+            ("WIS".to_string(), 1),
+            ("INT".to_string(), 2),
+        ]),
+        armor_check_penalty: -1,
+    };
+    snapshot.projected_skills = Some(project_cut(cut, &leaf_state, &modifiers, &eval_ctx));
+    snapshot.multi_modal_weapons = sample_multi_modal_weapons();
+
+    // Include Shortspear in equipment too so Foundry VTT deduplication is verified.
+    let mut spear_eq = EquipmentDefinition::new("Shortspear", "Shortspear");
+    spear_eq.type_tags = vec!["Weapon".to_string(), "Melee".to_string()];
+    spear_eq.location = Some("Equipped".to_string());
+    snapshot.equipment.push(spear_eq);
+    snapshot
+}
+
+#[test]
+fn pf1_core_lens_renders_badge_fcb_projected_skills_cmb_cmd_and_multimodal_weapons_across_all_seven_formats(
+) {
+    let cut = pf1_core_cut_fixture();
+    let snapshot = pf1_rich_snapshot(RuleLens::pf1_core(), &cut);
+    // Medium size: BAB +6, STR +4, DEX +2 => CMB +10, CMD 22, flat-footed CMD 20.
+
+    for &format in OutputFormat::ALL {
+        let rendered = match render(&snapshot, format) {
+            Ok(text) => text,
+            Err(err) => panic!("{format:?} render failed: {err}"),
+        };
+        assert!(
+            rendered.contains("pf1_core"),
+            "{format:?} missing active PF1 rule lens badge:\n{rendered}"
+        );
+        assert!(
+            rendered.contains("PF1 Favored Class Bonus"),
+            "{format:?} missing FCB summary:\n{rendered}"
+        );
+        assert!(
+            rendered.contains("Shortspear"),
+            "{format:?} missing multi-modal weapon Shortspear:\n{rendered}"
+        );
+        assert!(
+            rendered.contains("Quarterstaff"),
+            "{format:?} missing multi-modal double weapon Quarterstaff:\n{rendered}"
+        );
+    }
+
+    // Text
+    let text = render_text(&snapshot);
+    for needle in [
+        "Rule Lens:  pf1_core",
+        "FCB:        PF1 Favored Class Bonus (1 favored class; fcb_fighter=+6 HP)",
+        "CMB:        +10",
+        "CMD:        22 (flat-footed 20)",
+        "Melee (1H): +10 (1d6+4, 20/x2; Piercing)",
+        "Melee (2H): +10 (1d6+6, 20/x2; Piercing, 1.5x STR)",
+        "Thrown (20 ft): +8 (1d6+4, 20/x2; Piercing, Returning)",
+        "Double (Main End):",
+        "Double (Off End):",
+        "Skills (PF1 Core (35 Skills))",
+        "Acrobatics [Jump +5]",
+    ] {
+        assert!(text.contains(needle), "text missing `{needle}`:\n{text}");
+    }
+    assert!(!text.contains("Grapple:"));
+
+    // Markdown
+    let md = render_markdown(&snapshot);
+    for needle in [
+        "**Rule Lens:** pf1_core",
+        "**Favored Class Bonus:** PF1 Favored Class Bonus",
+        "**CMB:** +10 / **CMD:** 22 (flat-footed 20)",
+        "## Attacks",
+        "Melee (1H): +10",
+        "Melee (2H): +10",
+        "Thrown (20 ft): +8",
+        "Double (Main End):",
+        "## Skills (PF1 Core (35 Skills))",
+        "- Acrobatics [Jump +5]: +8",
+    ] {
+        assert!(md.contains(needle), "markdown missing `{needle}`:\n{md}");
+    }
+    assert!(!md.contains("**Grapple:**"));
+
+    // CSV
+    let csv = render_csv(&snapshot);
+    for needle in [
+        "identity,rule_lens,pf1_core",
+        "identity,skill_cut,pf1_core",
+        "identity,fcb,PF1 Favored Class Bonus (1 favored class; fcb_fighter=+6 HP)",
+        "combat,cmb,10",
+        "combat,cmd,22",
+        "combat,flat_footed_cmd,20",
+        "attack,Shortspear: Melee (1H),",
+        "attack,Shortspear: Thrown (20 ft),",
+        "skill,Acrobatics [Jump +5],8",
+    ] {
+        assert!(csv.contains(needle), "csv missing `{needle}`:\n{csv}");
+    }
+    assert!(!csv.contains("combat,grapple,"));
+
+    // JSON
+    let json_raw = match render_json(&snapshot) {
+        Ok(s) => s,
+        Err(err) => panic!("render_json failed: {err}"),
+    };
+    let json: serde_json::Value = match serde_json::from_str(&json_raw) {
+        Ok(v) => v,
+        Err(err) => panic!("invalid JSON: {err}"),
+    };
+    assert_eq!(json["active_lens_id"], "pf1_core");
+    assert_eq!(json["cmb"], 10);
+    assert_eq!(json["cmd"], 22);
+    assert_eq!(json["flat_footed_cmd"], 20);
+    assert!(json["fcb_summary"]
+        .as_str()
+        .is_some_and(|s| s.contains("PF1 Favored Class Bonus")));
+    assert_eq!(json["projected_skills"]["cut_id"], "pf1_core");
+    assert_eq!(json["weapon_attacks"][0]["name"], "Shortspear");
+    assert_eq!(json["weapon_attacks"][0]["modes"][0]["mode"], "Melee (1H)");
+    assert_eq!(json["weapon_attacks"][0]["modes"][1]["mode"], "Melee (2H)");
+    assert_eq!(
+        json["weapon_attacks"][0]["modes"][2]["mode"],
+        "Thrown (20 ft)"
+    );
+
+    // HTML
+    let html = render_html(&snapshot);
+    for needle in [
+        "lens-badge",
+        "Rule Lens: pf1_core",
+        "Favored Class Bonus:",
+        "<tr><th>CMB</th><td>+10</td>",
+        "<tr><th>CMD</th><td>22</td><th>Flat-footed CMD</th><td>20</td></tr>",
+        "<h2>Attacks</h2>",
+        "<td>Shortspear</td><td>Melee (1H)</td>",
+        "<td>Shortspear</td><td>Melee (2H)</td>",
+        "<td>Shortspear</td><td>Thrown (20 ft)</td>",
+        "<td>Quarterstaff</td><td>Double (Main End)</td>",
+        "<td>Acrobatics [Jump +5]</td><td>+8</td>",
+    ] {
+        assert!(html.contains(needle), "html missing `{needle}`:\n{html}");
+    }
+    assert!(!html.contains("<th>Grapple</th>"));
+
+    // Statblock
+    let sb = render_statblock(&snapshot);
+    for needle in [
+        "Rule Lens: pf1_core",
+        "Favored Class Bonus: PF1 Favored Class Bonus",
+        "BAB +6; Melee +10; Ranged +8; CMB +10; CMD 22 (flat-footed 20)",
+        "Attack Shortspear: Melee (1H): +10 (1d6+4, 20/x2; Piercing) | Melee (2H): +10 (1d6+6, 20/x2; Piercing, 1.5x STR) | Thrown (20 ft): +8 (1d6+4, 20/x2; Piercing, Returning)",
+        "Attack Quarterstaff: Double (Main End):",
+        "Acrobatics [Jump +5] +8",
+    ] {
+        assert!(sb.contains(needle), "statblock missing `{needle}`:\n{sb}");
+    }
+    assert!(!sb.contains("Grp +"));
+}
+
+#[test]
+fn pf1_core_unchained_and_external_cut_emit_foundry_vtt_pf1_schema_and_preserve_d35e() {
+    // 1. PF1 Core Foundry VTT schema
+    let pf1_snap = pf1_rich_snapshot(RuleLens::pf1_core(), &pf1_core_cut_fixture());
+    let first_json = match render_foundry_vtt(&pf1_snap) {
+        Ok(s) => s,
+        Err(err) => panic!("render_foundry_vtt PF1 failed: {err}"),
+    };
+    let second_json = match render_foundry_vtt(&pf1_snap) {
+        Ok(s) => s,
+        Err(err) => panic!("render_foundry_vtt PF1 second failed: {err}"),
+    };
+    assert_eq!(
+        first_json, second_json,
+        "PF1 Foundry JSON must be deterministic"
+    );
+
+    let actor = build_foundry_vtt_actor(&pf1_snap);
+    assert_eq!(
+        actor["flags"]["gladius"]["exporter"],
+        "pcgen-output/foundry-vtt-pf1"
+    );
+    assert_eq!(actor["flags"]["gladius"]["system"], "pf1");
+    assert_eq!(actor["flags"]["gladius"]["ruleLens"], "pf1_core");
+    assert_eq!(actor["flags"]["gladius"]["skillCut"], "pf1_core");
+    assert_eq!(actor["system"]["attributes"]["cmb"]["total"], 10);
+    assert_eq!(actor["system"]["attributes"]["cmd"]["total"], 22);
+    assert_eq!(actor["system"]["attributes"]["cmd"]["flatFootedTotal"], 20);
+    assert_eq!(
+        actor["system"]["attributes"]["savingThrows"]["fort"]["total"],
+        6
+    );
+    assert_eq!(actor["system"]["attributes"]["speed"]["land"]["total"], 30);
+    assert_eq!(actor["system"]["traits"]["size"], "med");
+
+    // PF1 3-letter skill keys with situational sub-facet tags
+    assert_eq!(
+        actor["system"]["skills"]["acr"]["label"],
+        "Acrobatics [Jump +5]"
+    );
+    assert_eq!(actor["system"]["skills"]["acr"]["ability"], "dex");
+    assert_eq!(actor["system"]["skills"]["acr"]["cs"], true);
+    assert_eq!(actor["system"]["skills"]["acr"]["total"], 8);
+    assert_eq!(
+        actor["system"]["skills"]["acr"]["situational"][0],
+        "Jump +5"
+    );
+    assert_eq!(actor["system"]["skills"]["per"]["total"], 9);
+    assert_eq!(actor["system"]["skills"]["ste"]["ability"], "dex");
+    assert_eq!(actor["system"]["skills"]["spl"]["ability"], "int");
+    assert_eq!(actor["system"]["skills"]["kar"]["ability"], "int");
+
+    // Multi-modal weapon items with PF1 actions & zero duplicate equipment rows
+    let items = match actor["items"].as_array() {
+        Some(arr) => arr,
+        None => panic!("PF1 actor items must be array"),
+    };
+    let shortspear = match items
+        .iter()
+        .find(|i| i["type"] == "weapon" && i["name"] == "Shortspear")
+    {
+        Some(item) => item,
+        None => panic!("expected Shortspear weapon item in PF1 actor"),
+    };
+    let actions = match shortspear["system"]["actions"].as_array() {
+        Some(arr) => arr,
+        None => panic!("weapon item must carry system.actions"),
+    };
+    assert_eq!(actions.len(), 3);
+    assert_eq!(actions[0]["name"], "Melee (1H)");
+    assert_eq!(actions[0]["actionType"], "mwak");
+    assert_eq!(actions[0]["attackBonus"], 10);
+    assert_eq!(actions[1]["name"], "Melee (2H)");
+    assert_eq!(actions[1]["actionType"], "mwak");
+    assert_eq!(actions[2]["name"], "Thrown (20 ft)");
+    assert_eq!(actions[2]["actionType"], "rwak");
+    assert_eq!(actions[2]["attackBonus"], 8);
+
+    // Ensure Shortspear was NOT duplicated as generic equipment
+    assert!(
+        !items
+            .iter()
+            .any(|i| i["type"] == "equipment" && i["name"] == "Shortspear"),
+        "multi-modal weapon must not be duplicated as equipment"
+    );
+    assert!(
+        items
+            .iter()
+            .any(|i| i["type"] == "equipment" && i["name"] == "Chain Shirt"),
+        "armor equipment item must remain exported"
+    );
+
+    // 2. PF1 Unchained consolidated cut
+    let unchained_snap = pf1_rich_snapshot(RuleLens::pf1_unchained(), &pf1_unchained_cut_fixture());
+    let unchained_actor = build_foundry_vtt_actor(&unchained_snap);
+    assert_eq!(
+        unchained_actor["flags"]["gladius"]["exporter"],
+        "pcgen-output/foundry-vtt-pf1"
+    );
+    assert_eq!(
+        unchained_actor["flags"]["gladius"]["ruleLens"],
+        "pf1_unchained"
+    );
+    assert_eq!(
+        unchained_actor["flags"]["gladius"]["skillCut"],
+        "pf1_unchained"
+    );
+    assert_eq!(
+        unchained_actor["system"]["skills"]["athletics"]["label"],
+        "Athletics [Jump +5]"
+    );
+    let unchained_text = render_text(&unchained_snap);
+    assert!(unchained_text.contains("Rule Lens:  pf1_unchained"));
+    assert!(unchained_text.contains("Athletics [Jump +5]"));
+
+    // 3. External custom cut on PF1 lens
+    let external_cut = CutSpec {
+        id: CutId::new("custom_house_cut"),
+        name: "House Consolidated Cut".to_string(),
+        skills: vec![CutSkillEntry {
+            id: "fieldcraft".to_string(),
+            name: "Fieldcraft".to_string(),
+            mask: FacetMask::JUMP | FacetMask::PERCEPTION,
+            key_ability: "WIS".to_string(),
+            armor_check_penalty: false,
+            trained_only: false,
+            sub_track: None,
+        }],
+    };
+    let mut external_lens = RuleLens::pf1_core();
+    external_lens.horizon.skill_cut.cut_id = CutId::new("custom_house_cut");
+    let external_snap = pf1_rich_snapshot(external_lens, &external_cut);
+    let ext_sb = render_statblock(&external_snap);
+    assert!(ext_sb.contains("cut: custom_house_cut"));
+    assert!(ext_sb.contains("Fieldcraft [Jump +5]"));
+
+    // 4. 3.5e lens continues emitting D35E Foundry schema without PF1 CMB/CMD fields
+    let d35_snap = rich_character_snapshot();
+    let d35_actor = build_foundry_vtt_actor(&d35_snap);
+    assert_eq!(
+        d35_actor["flags"]["gladius"]["exporter"],
+        "pcgen-output/foundry-vtt-d35e"
+    );
+    assert_eq!(d35_actor["flags"]["gladius"]["ruleLens"], "dnd35");
+    assert_eq!(d35_actor["system"]["attributes"]["attack"]["grapple"], 9);
+    assert!(d35_actor["system"]["attributes"]["cmb"].is_null());
+}
+
+#[test]
+fn pf1_domain_suppression_gates_cmb_cmd_projected_skills_weapons_and_fcb_without_leaks() {
+    let cut = pf1_core_cut_fixture();
+    let mut snapshot = pf1_rich_snapshot(RuleLens::pf1_core(), &cut);
+    snapshot.base_attack_bonus = 99999;
+    snapshot
+        .choices
+        .insert("fcb_secret".to_string(), "SECRET_FCB_99999".to_string());
+    snapshot.record_diagnostic(SnapshotDomain::Combat, "pf1 weapon topology error");
+    snapshot.record_diagnostic(SnapshotDomain::Skills, "pf1 cut rank mismatch");
+    snapshot.record_diagnostic(SnapshotDomain::General, "pf1 favored class conflict");
+
+    for &format in OutputFormat::ALL {
+        let rendered = match render(&snapshot, format) {
+            Ok(s) => s,
+            Err(err) => panic!("{format:?} render failed: {err}"),
+        };
+        assert!(
+            !rendered.contains("99999"),
+            "{format:?} leaked suppressed PF1 value:\n{rendered}"
+        );
+        assert!(
+            !rendered.contains("SECRET_FCB_99999"),
+            "{format:?} leaked suppressed General FCB detail:\n{rendered}"
+        );
+        assert!(
+            !rendered.contains("Shortspear"),
+            "{format:?} leaked suppressed Combat weapon:\n{rendered}"
+        );
+        assert!(
+            !rendered.contains("Acrobatics [Jump +5]"),
+            "{format:?} leaked suppressed Skills projection:\n{rendered}"
+        );
+    }
+
+    let json_raw = match render_json(&snapshot) {
+        Ok(s) => s,
+        Err(err) => panic!("render_json failed: {err}"),
+    };
+    let json: serde_json::Value = match serde_json::from_str(&json_raw) {
+        Ok(v) => v,
+        Err(err) => panic!("invalid JSON: {err}"),
+    };
+    assert!(json["cmb"].is_null());
+    assert!(json["cmd"].is_null());
+    assert!(json["flat_footed_cmd"].is_null());
+    assert!(json.get("fcb_summary").is_none());
+    assert!(json.get("weapon_attacks").is_none());
+
+    let actor = build_foundry_vtt_actor(&snapshot);
+    assert_eq!(
+        actor["flags"]["gladius"]["exporter"],
+        "pcgen-output/foundry-vtt-pf1"
+    );
+    assert!(actor["system"]["attributes"].is_null());
+    assert!(actor["system"]["skills"].is_null());
+    assert!(actor["flags"]["gladius"]["skillCut"].is_null());
+    assert!(actor["flags"]["gladius"]["fcbSummary"].is_null());
+    let items = match actor["items"].as_array() {
+        Some(arr) => arr,
+        None => panic!("items must be array"),
+    };
+    assert!(!items.iter().any(|i| i["type"] == "weapon"));
 }

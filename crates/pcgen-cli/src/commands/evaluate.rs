@@ -11,7 +11,7 @@ use pcgen_engine_core::{CharacterDraft, CharacterSnapshot, Engine};
 use pcgen_import::{draft_from_pcg, parse_pcg_draft_file};
 use pcgen_output::{render, render_json, render_text};
 use pcgen_tex::{
-    compile_sheet_pdf_with_extras, render_sheet_with_extras, CompileConfig, SheetExtras,
+    build_sheet_extras, compile_sheet_pdf_with_extras, render_sheet_with_extras, CompileConfig,
     TexExportConfig,
 };
 use std::io::Write;
@@ -45,12 +45,7 @@ pub(crate) fn emit_sheet_output(
     theme: CliSheetTheme,
     out: Option<&Path>,
 ) -> Result<()> {
-    let tex_extras = || SheetExtras {
-        weapons: snapshot.multi_modal_weapons.clone(),
-        skill_cut: engine.effective_cut_spec(draft).cloned(),
-        build_history: draft.build_history.clone(),
-        ..SheetExtras::default()
-    };
+    let tex_extras = || build_sheet_extras(engine, draft, snapshot);
     let tex_cfg = TexExportConfig {
         theme: theme.into(),
         include_chronicle: true,

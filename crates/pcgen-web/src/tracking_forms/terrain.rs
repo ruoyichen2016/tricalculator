@@ -166,6 +166,7 @@ pub(super) fn execute_hide_opposed(
                 .map_err(|_| "Invalid Hide movement penalty")?,
         },
     )
+    .map_err(Into::into)
 }
 
 pub(super) fn execute_hide_eligibility(
@@ -220,6 +221,7 @@ pub(super) fn execute_woodland_stride_move(
             trail: Some(&trail),
         },
     )
+    .map_err(Into::into)
 }
 
 pub(super) fn execute_undergrowth(

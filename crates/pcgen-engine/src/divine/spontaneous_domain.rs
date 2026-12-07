@@ -180,7 +180,7 @@ impl Engine {
                 aggregate,
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Cleric {} cumulative spending classified: {ordinary} ordinary, {domain} domain, actual aggregate {aggregate}. No resource refunded or newly spent. Source: {source}",definition.name)])
+        crate::feature_resolution::finish(state,true,vec![format!("Cleric {} cumulative spending classified: {ordinary} ordinary, {domain} domain, actual aggregate {aggregate}. No resource refunded or newly spent. Source: {source}",definition.name)]).map_err(Into::into)
     }
 }
 
@@ -322,7 +322,7 @@ impl Engine {
             choice.original_cure = Some(cure);
             choice.polarity_source = Some(source.trim().into());
         }
-        crate::feature_resolution::finish(state,true,vec![format!("Original Cleric conversion polarity recorded as {}; this enables eligibility checks only, without granting preparations or restoring surrendered spontaneous conversion. Source: {source}",if cure {"cure"} else {"inflict"})])
+        crate::feature_resolution::finish(state,true,vec![format!("Original Cleric conversion polarity recorded as {}; this enables eligibility checks only, without granting preparations or restoring surrendered spontaneous conversion. Source: {source}",if cure {"cure"} else {"inflict"})]).map_err(Into::into)
     }
     pub(crate) fn alternative_domain_preparation_allowed(
         &self,
@@ -798,7 +798,7 @@ impl Engine {
             deity: d.deity.clone(),
         });
         state.divine.spontaneous_domain_casting = Some(choice);
-        crate::feature_resolution::finish(state,true,vec![format!("Spontaneous Domain Casting replaced inaccessible {} with {} after {reason}. Previous choice retained; no preparations, resources, polarity or active spells reset. Source: {source}",previous.domain,replacement)])
+        crate::feature_resolution::finish(state,true,vec![format!("Spontaneous Domain Casting replaced inaccessible {} with {} after {reason}. Previous choice retained; no preparations, resources, polarity or active spells reset. Source: {source}",previous.domain,replacement)]).map_err(Into::into)
     }
 }
 

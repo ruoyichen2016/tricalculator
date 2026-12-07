@@ -128,6 +128,12 @@ pub fn case_summary(engine: &Engine, id: &str) -> EngineResult<CaseSummary> {
             let r = engine.audit_minmax_case(other)?;
             (r.title, r.acquisition, r.claims, r.assumptions, "/build")
         }
+        other
+            if crate::pf1_golden_builds::Pf1GoldenBuildCase::all_cached()?.contains_key(other) =>
+        {
+            let r = engine.audit_pf1_golden_build(other)?;
+            (r.title, r.acquisition, r.claims, Vec::new(), "/build")
+        }
         _ => return Err(EngineError::invalid_input(format!("Unknown case `{id}`"))),
     };
     Ok(CaseSummary {

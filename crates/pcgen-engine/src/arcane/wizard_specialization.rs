@@ -15,8 +15,8 @@ impl Engine {
         prohibited: &[String],
         source: &str,
         actual: bool,
-    ) -> Result<CharacterDraft, String> {
-        let mut d = input.materialized()?;
+    ) -> EngineResult<CharacterDraft> {
+        let mut d = input.materialized().map_err(EngineError::from_legacy)?;
         d.build_history = input.build_history.clone();
         if !actual
             || d.level_in_class("Wizard") != 1
@@ -31,7 +31,9 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            return Err("Choose generalist or specialist once at actual Wizard 1 before book spells; later specialization/retraining is not granted".into());
+            return Err(EngineError::rule_failure(
+                "Choose generalist or specialist once at actual Wizard 1 before book spells; later specialization/retraining is not granted",
+            ));
         }
         if !d.advancement.iter().any(|frame| {
             frame.character_level == d.total_level()
@@ -39,14 +41,16 @@ impl Engine {
                     lane.class_id.eq_ignore_ascii_case("Wizard") && lane.class_level == 1
                 })
         }) {
-            return Err("Wizard school choice belongs to the actual Wizard-1 frame".into());
+            return Err(EngineError::rule_failure(
+                "Wizard school choice belongs to the actual Wizard-1 frame",
+            ));
         }
         let record = pcgen_core::class_play::WizardSpecialization {
             school: school.map(canonical).transpose()?,
             prohibited: prohibited
                 .iter()
                 .map(|name| canonical(name))
-                .collect::<Result<Vec<_>, _>>()?,
+                .collect::<EngineResult<Vec<_>>>()?,
             source: source.trim().into(),
             seconds: d.class_play.scene.encounter.seconds,
         };
@@ -55,7 +59,9 @@ impl Engine {
         let level = d.total_level();
         if let Some(history) = d.build_history.as_mut() {
             if history.recorded_through < level {
-                return Err("Record history through Wizard 1 before selecting its schools".into());
+                return Err(EngineError::missing_evidence(
+                    "Record history through Wizard 1 before selecting its schools",
+                ));
             }
             let at = history.events.partition_point(|event| event.level <= level);
             history.events.insert(
@@ -65,13 +71,14 @@ impl Engine {
                     action: pcgen_core::build::Acquisition::WizardSpecialization { record },
                 },
             );
-            d.refresh_build_projection()?;
+            d.refresh_build_projection()
+                .map_err(EngineError::from_legacy)?;
         }
         d.class_play.revision = d
             .class_play
             .revision
             .checked_add(1)
-            .ok_or("Revision overflow")?;
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(d)
     }
 
@@ -249,8 +256,9 @@ impl Engine {
         spell: &str,
         legacy: i32,
         included: bool,
-    ) -> Result<i32, String> {
-        crate::magic_domain::require_specialist_check_modifier(d, legacy)?;
+    ) -> EngineResult<i32> {
+        crate::magic_domain::require_specialist_check_modifier(d, legacy)
+            .map_err(EngineError::from_legacy)?;
         let modifier = if d.level_in_class("Wizard") > 0
             && (d.class_play.arcane.wizard_specialization.is_some()
                 || (self.is_pf1_casting_rules(d)
@@ -264,11 +272,17 @@ impl Engine {
                     definition.name.eq_ignore_ascii_case(spell)
                         || definition.id.eq_ignore_ascii_case(spell)
                 })
-                .ok_or("Native spell school unavailable for specialist Spellcraft")?;
+                .ok_or_else(|| {
+                    EngineError::rule_data(
+                        "Native spell school unavailable for specialist Spellcraft",
+                    )
+                })?;
             let access = self.evaluate_wizard_school_access(d, &definition.school)?;
             let native = access.spellcraft_modifier;
             if legacy != 0 && legacy != native {
-                return Err("The supplied specialist modifier contradicts the permanent native Wizard school choice".into());
+                return Err(EngineError::rule_failure(
+                    "The supplied specialist modifier contradicts the permanent native Wizard school choice",
+                ));
             }
             native
         } else {

@@ -137,19 +137,17 @@ pub fn resolve_concentration_check(
         request.die,
         "An actual Concentration attempt needs a d20 from 1 to 20",
     )?;
-    let total = engine
-        .actual_concentration_total(
-            d,
-            state,
-            crate::concentration::ConcentrationRoll {
-                die,
-                event: request.event,
-                source: request.source,
-                combat_casting: request.combat_casting,
-            },
-            facts,
-        )
-        .map_err(map_legacy_check_error)?;
+    let total = engine.actual_concentration_total(
+        d,
+        state,
+        crate::concentration::ConcentrationRoll {
+            die,
+            event: request.event,
+            source: request.source,
+            combat_casting: request.combat_casting,
+        },
+        facts,
+    )?;
     Ok(ConcentrationOutcome {
         die,
         total,
@@ -168,9 +166,7 @@ pub fn resolve_sla_activation_injuries_checked(
     injuries: &[SpellLikeActivationInjury],
     facts: &mut Vec<String>,
 ) -> EngineResult<bool> {
-    engine
-        .resolve_sla_activation_injuries(d, state, spell_level, injuries, facts)
-        .map_err(map_legacy_check_error)
+    engine.resolve_sla_activation_injuries(d, state, spell_level, injuries, facts)
 }
 
 /// Resolves environmental Concentration checks during SLA activation at `spell_level`.
@@ -182,9 +178,7 @@ pub fn resolve_sla_environment_checks_checked(
     checks: &[SpellLikeEnvironmentCheck],
     facts: &mut Vec<String>,
 ) -> EngineResult<bool> {
-    engine
-        .resolve_sla_environment_checks(d, state, spell_level, checks, facts)
-        .map_err(map_legacy_check_error)
+    engine.resolve_sla_environment_checks(d, state, spell_level, checks, facts)
 }
 
 /// Resolves ongoing environmental Concentration checks while maintaining a spell/SLA.
@@ -196,9 +190,7 @@ pub fn resolve_ongoing_environment_checks_checked(
     checks: &[SpellLikeEnvironmentCheck],
     facts: &mut Vec<String>,
 ) -> EngineResult<bool> {
-    engine
-        .resolve_ongoing_environment_checks(d, state, spell_level, checks, facts)
-        .map_err(map_legacy_check_error)
+    engine.resolve_ongoing_environment_checks(d, state, spell_level, checks, facts)
 }
 
 /// Resolves a queued grappled-casting Concentration check for an SLA at `spell_level`.
@@ -209,9 +201,7 @@ pub fn resolve_grappled_casting_check_checked(
     spell_level: i64,
     facts: &mut Vec<String>,
 ) -> EngineResult<bool> {
-    engine
-        .resolve_grappled_casting_check(d, state, spell_level, facts)
-        .map_err(map_legacy_check_error)
+    engine.resolve_grappled_casting_check(d, state, spell_level, facts)
 }
 
 /// Computes the Spell Penetration / Greater Spell Penetration feat bonus for `d`.
@@ -411,7 +401,7 @@ pub fn finish_checked(
     success: bool,
     facts: Vec<String>,
 ) -> EngineResult<PlayResult> {
-    crate::feature_resolution::finish(state, success, facts).map_err(map_legacy_check_error)
+    crate::feature_resolution::finish(state, success, facts)
 }
 
 #[cfg(test)]

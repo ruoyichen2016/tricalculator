@@ -1,0 +1,974 @@
+{
+  "warblade-eldritch-scion": {
+    "id": "warblade-eldritch-scion",
+    "name": "Warblade 5 / Eldritch Scion Magus 5",
+    "profile": "pf35_hybrid",
+    "active_lens_id": "pf1_core",
+    "race_id": "Human",
+    "alignment": "CG",
+    "stats": {
+      "STR": 16,
+      "DEX": 14,
+      "CON": 14,
+      "INT": 12,
+      "WIS": 10,
+      "CHA": 16
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Warblade", "class_level": 1, "hp_roll": 12, "frame_lens": "dnd35" },
+      { "character_level": 2, "class_id": "Warblade", "class_level": 2, "hp_roll": 8, "frame_lens": "dnd35" },
+      { "character_level": 3, "class_id": "Warblade", "class_level": 3, "hp_roll": 8, "frame_lens": "dnd35" },
+      { "character_level": 4, "class_id": "Warblade", "class_level": 4, "hp_roll": 8, "frame_lens": "dnd35" },
+      { "character_level": 5, "class_id": "Warblade", "class_level": 5, "hp_roll": 8, "frame_lens": "dnd35" },
+      { "character_level": 6, "class_id": "Magus", "class_level": 1, "hp_roll": 5, "archetype": "pf1_crb:archetype:eldritch_scion", "frame_lens": "pf1_core" },
+      { "character_level": 7, "class_id": "Magus", "class_level": 2, "hp_roll": 5, "archetype": "pf1_crb:archetype:eldritch_scion", "frame_lens": "pf1_core" },
+      { "character_level": 8, "class_id": "Magus", "class_level": 3, "hp_roll": 5, "archetype": "pf1_crb:archetype:eldritch_scion", "frame_lens": "pf1_core" },
+      { "character_level": 9, "class_id": "Magus", "class_level": 4, "hp_roll": 5, "archetype": "pf1_crb:archetype:eldritch_scion", "frame_lens": "pf1_core" },
+      { "character_level": 10, "class_id": "Magus", "class_level": 5, "hp_roll": 5, "archetype": "pf1_crb:archetype:eldritch_scion", "frame_lens": "pf1_core" }
+    ],
+    "feats": [
+      [1, "Power Attack"],
+      [1, "Weapon Finesse"],
+      [3, "Blind-Fight"],
+      [5, "Quick Draw"],
+      [7, "Arcane Strike"],
+      [9, "Improved Critical"]
+    ],
+    "skills": {
+      "Intimidate": 10.0,
+      "Climb": 10.0,
+      "Jump": 5.0,
+      "Balance": 5.0
+    },
+    "equipment": [
+      "Longsword",
+      "Mithral Chain Shirt",
+      "Ring of Protection +2",
+      "Cloak of Resistance +2"
+    ],
+    "spells": [
+      { "name": "Shocking Grasp", "level": 1, "class_id": "Magus" },
+      { "name": "Shield", "level": 1, "class_id": "Magus" },
+      { "name": "Bladed Dash", "level": 2, "class_id": "Magus" }
+    ],
+    "languages": ["Common", "Draconic"],
+    "expected": {
+      "total_level": 10,
+      "base_attack_bonus": 8,
+      "saves": {
+        "Fortitude": 12,
+        "Reflex": 6,
+        "Will": 7
+      },
+      "hit_points": 89,
+      "armor_class": 16,
+      "touch_ac": 12,
+      "flat_footed_ac": 14,
+      "cmb": 11,
+      "cmd": 23,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Intimidate": 16,
+        "Climb": 16
+      },
+      "spell_slots": {
+        "Magus|1": 4,
+        "Magus|2": 2
+      },
+      "caster_levels": {
+        "Magus": 5
+      },
+      "multi_modal_weapons": [
+        { "weapon_id": "Longsword", "expected_modes": ["melee_one_handed", "melee_two_handed"] }
+      ],
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "hybrid_eldritch_scion",
+          "expected_warblade_initiator_level": 7
+        }
+      ]
+    }
+  },
+  "flying-blade-warpriest": {
+    "id": "flying-blade-warpriest",
+    "name": "Flying Blade Swashbuckler 6 / Warpriest 4",
+    "profile": "pf1_core",
+    "active_lens_id": "pf1_core",
+    "race_id": "Human",
+    "alignment": "CG",
+    "stats": {
+      "STR": 12,
+      "DEX": 18,
+      "CON": 14,
+      "INT": 10,
+      "WIS": 16,
+      "CHA": 14
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Swashbuckler", "class_level": 1, "hp_roll": 10, "archetype": "pf1_advanced:archetype:flying_blade" },
+      { "character_level": 2, "class_id": "Swashbuckler", "class_level": 2, "hp_roll": 6, "archetype": "pf1_advanced:archetype:flying_blade" },
+      { "character_level": 3, "class_id": "Swashbuckler", "class_level": 3, "hp_roll": 6, "archetype": "pf1_advanced:archetype:flying_blade" },
+      { "character_level": 4, "class_id": "Swashbuckler", "class_level": 4, "hp_roll": 6, "archetype": "pf1_advanced:archetype:flying_blade" },
+      { "character_level": 5, "class_id": "Swashbuckler", "class_level": 5, "hp_roll": 6, "archetype": "pf1_advanced:archetype:flying_blade" },
+      { "character_level": 6, "class_id": "Swashbuckler", "class_level": 6, "hp_roll": 6, "archetype": "pf1_advanced:archetype:flying_blade" },
+      { "character_level": 7, "class_id": "Warpriest", "class_level": 1, "hp_roll": 5 },
+      { "character_level": 8, "class_id": "Warpriest", "class_level": 2, "hp_roll": 5 },
+      { "character_level": 9, "class_id": "Warpriest", "class_level": 3, "hp_roll": 5 },
+      { "character_level": 10, "class_id": "Warpriest", "class_level": 4, "hp_roll": 5 }
+    ],
+    "feats": [
+      [1, "Weapon Finesse"],
+      [1, "Weapon Focus"],
+      [3, "Point-Blank Shot"],
+      [5, "Precise Shot"],
+      [7, "Quick Draw"],
+      [9, "Slashing Grace"]
+    ],
+    "skills": {
+      "Acrobatics": 10.0,
+      "Perception": 10.0,
+      "Sleight of Hand": 6.0,
+      "Bluff": 6.0
+    },
+    "equipment": [
+      "Starknife",
+      "Blinkback Belt",
+      "Mithral Chain Shirt",
+      "Buckler",
+      "Ring of Protection +2"
+    ],
+    "spells": [
+      { "name": "Divine Favor", "level": 1, "class_id": "Warpriest" },
+      { "name": "Shield of Faith", "level": 1, "class_id": "Warpriest" },
+      { "name": "Bull's Strength", "level": 2, "class_id": "Warpriest" }
+    ],
+    "languages": ["Common", "Celestial"],
+    "expected": {
+      "total_level": 10,
+      "base_attack_bonus": 9,
+      "saves": {
+        "Fortitude": 8,
+        "Reflex": 10,
+        "Will": 9
+      },
+      "hit_points": 80,
+      "armor_class": 20,
+      "touch_ac": 15,
+      "flat_footed_ac": 15,
+      "cmb": 10,
+      "cmd": 25,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Acrobatics": 16,
+        "Perception": 16
+      },
+      "spell_slots": {
+        "Warpriest|1": 3,
+        "Warpriest|2": 1
+      },
+      "caster_levels": {
+        "Warpriest": 4
+      },
+      "multi_modal_weapons": [
+        { "weapon_id": "Starknife", "expected_modes": ["melee_one_handed", "thrown"] }
+      ],
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "flying_blade_parry_and_sacred_weapon",
+          "swashbuckler_level": 6,
+          "expected_precise_strike_bonus": 6,
+          "expected_sacred_die_sides": 8
+        }
+      ]
+    }
+  },
+  "arcanist-quick-study-metamixing": {
+    "id": "arcanist-quick-study-metamixing",
+    "name": "Arcanist 7 (Quick Study + Metamixing)",
+    "profile": "pf1_core",
+    "active_lens_id": "pf1_core",
+    "race_id": "Elf",
+    "alignment": "NG",
+    "stats": {
+      "STR": 8,
+      "DEX": 14,
+      "CON": 14,
+      "INT": 18,
+      "WIS": 12,
+      "CHA": 14
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Arcanist", "class_level": 1, "hp_roll": 6 },
+      { "character_level": 2, "class_id": "Arcanist", "class_level": 2, "hp_roll": 4 },
+      { "character_level": 3, "class_id": "Arcanist", "class_level": 3, "hp_roll": 4 },
+      { "character_level": 4, "class_id": "Arcanist", "class_level": 4, "hp_roll": 4 },
+      { "character_level": 5, "class_id": "Arcanist", "class_level": 5, "hp_roll": 4 },
+      { "character_level": 6, "class_id": "Arcanist", "class_level": 6, "hp_roll": 4 },
+      { "character_level": 7, "class_id": "Arcanist", "class_level": 7, "hp_roll": 4 }
+    ],
+    "feats": [
+      [1, "Quick Study"],
+      [3, "Silent Spell"],
+      [5, "Empower Spell"],
+      [7, "Metamixing"]
+    ],
+    "skills": {
+      "Spellcraft": 7.0,
+      "Knowledge (Arcana)": 7.0,
+      "Perception": 7.0,
+      "Fly": 7.0
+    },
+    "equipment": [
+      "Dagger",
+      "Ring of Protection +2",
+      "Cloak of Resistance +2"
+    ],
+    "spells": [
+      { "name": "Magic Missile", "level": 1, "class_id": "Arcanist" },
+      { "name": "Shield", "level": 1, "class_id": "Arcanist" },
+      { "name": "Mirror Image", "level": 2, "class_id": "Arcanist" },
+      { "name": "Fireball", "level": 3, "class_id": "Arcanist" },
+      { "name": "Haste", "level": 3, "class_id": "Arcanist" }
+    ],
+    "languages": ["Common", "Elven", "Draconic"],
+    "expected": {
+      "total_level": 7,
+      "base_attack_bonus": 3,
+      "saves": {
+        "Fortitude": 5,
+        "Reflex": 7,
+        "Will": 8
+      },
+      "hit_points": 37,
+      "armor_class": 13,
+      "touch_ac": 13,
+      "flat_footed_ac": 10,
+      "cmb": 2,
+      "cmd": 15,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Spellcraft": 15,
+        "Knowledge (Arcana)": 15
+      },
+      "spell_slots": {
+        "Arcanist|1": 4,
+        "Arcanist|2": 4,
+        "Arcanist|3": 3
+      },
+      "caster_levels": {
+        "Arcanist": 7
+      },
+      "multi_modal_weapons": [
+        { "weapon_id": "Dagger", "expected_modes": ["melee_one_handed", "thrown"] }
+      ],
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "arcanist_quick_study_metamixing",
+          "expected_reservoir_after_quick_study": 5,
+          "expected_reservoir_after_metamixing": 4,
+          "expected_combined_slot_level": 3
+        }
+      ]
+    }
+  },
+  "mystic-theurge-dual": {
+    "id": "mystic-theurge-dual",
+    "name": "Wizard 3 / Cleric 3 / Mystic Theurge 4",
+    "profile": "pf1_core",
+    "active_lens_id": "pf1_core",
+    "race_id": "Human",
+    "alignment": "NG",
+    "stats": {
+      "STR": 10,
+      "DEX": 12,
+      "CON": 14,
+      "INT": 16,
+      "WIS": 16,
+      "CHA": 14
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Wizard", "class_level": 1, "hp_roll": 6 },
+      { "character_level": 2, "class_id": "Wizard", "class_level": 2, "hp_roll": 4 },
+      { "character_level": 3, "class_id": "Wizard", "class_level": 3, "hp_roll": 4 },
+      { "character_level": 4, "class_id": "Cleric", "class_level": 1, "hp_roll": 5 },
+      { "character_level": 5, "class_id": "Cleric", "class_level": 2, "hp_roll": 5 },
+      { "character_level": 6, "class_id": "Cleric", "class_level": 3, "hp_roll": 5 },
+      { "character_level": 7, "class_id": "Mystic Theurge", "class_level": 1, "hp_roll": 4, "advances": ["Wizard", "Cleric"] },
+      { "character_level": 8, "class_id": "Mystic Theurge", "class_level": 2, "hp_roll": 4, "advances": ["Wizard", "Cleric"] },
+      { "character_level": 9, "class_id": "Mystic Theurge", "class_level": 3, "hp_roll": 4, "advances": ["Wizard", "Cleric"] },
+      { "character_level": 10, "class_id": "Mystic Theurge", "class_level": 4, "hp_roll": 4, "advances": ["Wizard", "Cleric"] }
+    ],
+    "feats": [
+      [1, "Spell Penetration"],
+      [1, "Magical Knack"],
+      [3, "Spell Focus"],
+      [5, "Selective Channeling"],
+      [7, "Empower Spell"],
+      [9, "Quicken Spell"]
+    ],
+    "skills": {
+      "Knowledge (Arcana)": 10.0,
+      "Knowledge (Religion)": 10.0,
+      "Spellcraft": 10.0,
+      "Perception": 5.0
+    },
+    "equipment": [
+      "Quarterstaff",
+      "Ring of Protection +2",
+      "Cloak of Resistance +2"
+    ],
+    "spells": [
+      { "name": "Magic Missile", "level": 1, "class_id": "Wizard" },
+      { "name": "Fireball", "level": 3, "class_id": "Wizard" },
+      { "name": "Dimension Door", "level": 4, "class_id": "Wizard" },
+      { "name": "Bless", "level": 1, "class_id": "Cleric" },
+      { "name": "Dispel Magic", "level": 3, "class_id": "Cleric" },
+      { "name": "Freedom of Movement", "level": 4, "class_id": "Cleric" }
+    ],
+    "languages": ["Common", "Celestial", "Draconic"],
+    "expected": {
+      "total_level": 10,
+      "base_attack_bonus": 5,
+      "saves": {
+        "Fortitude": 9,
+        "Reflex": 6,
+        "Will": 15
+      },
+      "hit_points": 65,
+      "armor_class": 11,
+      "touch_ac": 11,
+      "flat_footed_ac": 10,
+      "cmb": 5,
+      "cmd": 16,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Knowledge (Arcana)": 16,
+        "Knowledge (Religion)": 16
+      },
+      "spell_slots": {
+        "Wizard|1": 4,
+        "Wizard|4": 1,
+        "Cleric|1": 4,
+        "Cleric|4": 1
+      },
+      "caster_levels": {
+        "Wizard": 7,
+        "Cleric": 7
+      },
+      "multi_modal_weapons": [
+        { "weapon_id": "Quarterstaff", "expected_modes": ["melee_two_handed"] }
+      ],
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "mystic_theurge_dual_track",
+          "expected_wizard_table_level": 7,
+          "expected_cleric_table_level": 7,
+          "expected_wizard_free_scribes": 4
+        }
+      ]
+    }
+  },
+  "sorcerer-dragon-disciple": {
+    "id": "sorcerer-dragon-disciple",
+    "name": "Sorcerer 5 / Dragon Disciple 4",
+    "profile": "pf1_core",
+    "active_lens_id": "pf1_core",
+    "race_id": "Human",
+    "alignment": "CG",
+    "stats": {
+      "STR": 14,
+      "DEX": 12,
+      "CON": 14,
+      "INT": 12,
+      "WIS": 10,
+      "CHA": 18
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Sorcerer", "class_level": 1, "hp_roll": 6 },
+      { "character_level": 2, "class_id": "Sorcerer", "class_level": 2, "hp_roll": 4 },
+      { "character_level": 3, "class_id": "Sorcerer", "class_level": 3, "hp_roll": 4 },
+      { "character_level": 4, "class_id": "Sorcerer", "class_level": 4, "hp_roll": 4 },
+      { "character_level": 5, "class_id": "Sorcerer", "class_level": 5, "hp_roll": 4 },
+      { "character_level": 6, "class_id": "Dragon Disciple", "class_level": 1, "hp_roll": 8 },
+      { "character_level": 7, "class_id": "Dragon Disciple", "class_level": 2, "hp_roll": 8, "advances": ["Sorcerer"] },
+      { "character_level": 8, "class_id": "Dragon Disciple", "class_level": 3, "hp_roll": 8, "advances": ["Sorcerer"] },
+      { "character_level": 9, "class_id": "Dragon Disciple", "class_level": 4, "hp_roll": 8, "advances": ["Sorcerer"] }
+    ],
+    "feats": [
+      [1, "Eschew Materials"],
+      [1, "Toughness"],
+      [3, "Power Attack"],
+      [5, "Arcane Strike"],
+      [7, "Empower Spell"],
+      [9, "Blind-Fight"]
+    ],
+    "skills": {
+      "Knowledge (Arcana)": 9.0,
+      "Spellcraft": 9.0,
+      "Perception": 9.0,
+      "Intimidate": 9.0
+    },
+    "equipment": [
+      "Spear",
+      "Mithral Chain Shirt",
+      "Amulet of Natural Armor +2"
+    ],
+    "spells": [
+      { "name": "Shield", "level": 1, "class_id": "Sorcerer" },
+      { "name": "Mirror Image", "level": 2, "class_id": "Sorcerer" },
+      { "name": "Haste", "level": 3, "class_id": "Sorcerer" },
+      { "name": "Dimension Door", "level": 4, "class_id": "Sorcerer" }
+    ],
+    "languages": ["Common", "Draconic"],
+    "expected": {
+      "total_level": 9,
+      "base_attack_bonus": 5,
+      "saves": {
+        "Fortitude": 7,
+        "Reflex": 3,
+        "Will": 8
+      },
+      "hit_points": 72,
+      "armor_class": 17,
+      "touch_ac": 11,
+      "flat_footed_ac": 16,
+      "cmb": 7,
+      "cmd": 18,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Knowledge (Arcana)": 13,
+        "Spellcraft": 13
+      },
+      "spell_slots": {
+        "Sorcerer|1": 6,
+        "Sorcerer|4": 3
+      },
+      "caster_levels": {
+        "Sorcerer": 8
+      },
+      "multi_modal_weapons": [
+        { "weapon_id": "Spear", "expected_modes": ["melee_two_handed", "thrown"] }
+      ],
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "dragon_disciple_split_tracks",
+          "expected_draconic_bloodline_level": 9,
+          "expected_sorcerer_table_level": 8,
+          "expected_effective_str": 14
+        }
+      ]
+    }
+  },
+  "cleric-evangelist-aligned": {
+    "id": "cleric-evangelist-aligned",
+    "name": "Cleric 5 / Evangelist 5 (Aligned Class)",
+    "profile": "pf1_core",
+    "active_lens_id": "pf1_core",
+    "race_id": "Dwarf",
+    "alignment": "LG",
+    "stats": {
+      "STR": 14,
+      "DEX": 12,
+      "CON": 14,
+      "INT": 12,
+      "WIS": 16,
+      "CHA": 12
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Cleric", "class_level": 1, "hp_roll": 8 },
+      { "character_level": 2, "class_id": "Cleric", "class_level": 2, "hp_roll": 5 },
+      { "character_level": 3, "class_id": "Cleric", "class_level": 3, "hp_roll": 5 },
+      { "character_level": 4, "class_id": "Cleric", "class_level": 4, "hp_roll": 5 },
+      { "character_level": 5, "class_id": "Cleric", "class_level": 5, "hp_roll": 5 },
+      { "character_level": 6, "class_id": "Evangelist", "class_level": 1, "hp_roll": 5 },
+      { "character_level": 7, "class_id": "Evangelist", "class_level": 2, "hp_roll": 5, "advances": ["Cleric"] },
+      { "character_level": 8, "class_id": "Evangelist", "class_level": 3, "hp_roll": 5, "advances": ["Cleric"] },
+      { "character_level": 9, "class_id": "Evangelist", "class_level": 4, "hp_roll": 5, "advances": ["Cleric"] },
+      { "character_level": 10, "class_id": "Evangelist", "class_level": 5, "hp_roll": 5, "advances": ["Cleric"] }
+    ],
+    "feats": [
+      [1, "Spell Penetration"],
+      [3, "Power Attack"],
+      [5, "Deific Obedience"],
+      [7, "Improved Shield Bash"],
+      [9, "Empower Spell"]
+    ],
+    "skills": {
+      "Knowledge (Religion)": 10.0,
+      "Perception": 10.0,
+      "Sense Motive": 10.0
+    },
+    "equipment": [
+      "Longsword",
+      "Heavy Spiked Shield",
+      "Breastplate",
+      "Cloak of Resistance +2",
+      "Ring of Protection +2"
+    ],
+    "spells": [
+      { "name": "Bless", "level": 1, "class_id": "Cleric" },
+      { "name": "Aid", "level": 2, "class_id": "Cleric" },
+      { "name": "Prayer", "level": 3, "class_id": "Cleric" },
+      { "name": "Blessing of Fervor", "level": 4, "class_id": "Cleric" },
+      { "name": "Flame Strike", "level": 5, "class_id": "Cleric" }
+    ],
+    "languages": ["Common", "Dwarven"],
+    "expected": {
+      "total_level": 10,
+      "base_attack_bonus": 6,
+      "saves": {
+        "Fortitude": 10,
+        "Reflex": 8,
+        "Will": 11
+      },
+      "hit_points": 83,
+      "armor_class": 20,
+      "touch_ac": 12,
+      "flat_footed_ac": 18,
+      "cmb": 8,
+      "cmd": 20,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Knowledge (Religion)": 14,
+        "Sense Motive": 17
+      },
+      "spell_slots": {
+        "Cleric|1": 4,
+        "Cleric|5": 1
+      },
+      "caster_levels": {
+        "Cleric": 9
+      },
+      "multi_modal_weapons": [
+        { "weapon_id": "Longsword", "expected_modes": ["melee_one_handed", "melee_two_handed"] },
+        { "weapon_id": "Heavy Spiked Shield", "expected_modes": ["melee_one_handed", "melee_two_handed"] }
+      ],
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "evangelist_aligned_class",
+          "prestige_levels": 5,
+          "base_class_levels": 5,
+          "expected_effective_feature_level": 9
+        }
+      ]
+    }
+  },
+  "inquisitor-dual-pet-cap": {
+    "id": "inquisitor-dual-pet-cap",
+    "name": "Inquisitor 6 (Sacred Huntsmaster + Ravener Hunter)",
+    "profile": "pf1_core",
+    "active_lens_id": "pf1_core",
+    "race_id": "Half-Orc",
+    "alignment": "NG",
+    "stats": {
+      "STR": 16,
+      "DEX": 14,
+      "CON": 14,
+      "INT": 10,
+      "WIS": 16,
+      "CHA": 10
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Inquisitor", "class_level": 1, "hp_roll": 8 },
+      { "character_level": 2, "class_id": "Inquisitor", "class_level": 2, "hp_roll": 5 },
+      { "character_level": 3, "class_id": "Inquisitor", "class_level": 3, "hp_roll": 5 },
+      { "character_level": 4, "class_id": "Inquisitor", "class_level": 4, "hp_roll": 5 },
+      { "character_level": 5, "class_id": "Inquisitor", "class_level": 5, "hp_roll": 5 },
+      { "character_level": 6, "class_id": "Inquisitor", "class_level": 6, "hp_roll": 5 }
+    ],
+    "decisions": [
+      { "slot_path": "archetype.primary", "at_level": 1, "value": "pf1_crb:archetype:sacred_huntsmaster", "owner_class": "Inquisitor" },
+      { "slot_path": "archetype.secondary", "at_level": 1, "value": "pf1_crb:archetype:ravener_hunter", "owner_class": "Inquisitor" }
+    ],
+    "feats": [
+      [1, "Toughness"],
+      [3, "Power Attack"],
+      [5, "Furious Focus"]
+    ],
+    "skills": {
+      "Perception": 6.0,
+      "Survival": 6.0,
+      "Intimidate": 6.0,
+      "Sense Motive": 6.0
+    },
+    "equipment": [
+      "Spear",
+      "Breastplate",
+      "Cloak of Resistance +1"
+    ],
+    "spells": [
+      { "name": "Divine Favor", "level": 1, "class_id": "Inquisitor" },
+      { "name": "See Invisibility", "level": 2, "class_id": "Inquisitor" }
+    ],
+    "languages": ["Common", "Orc"],
+    "expected": {
+      "total_level": 6,
+      "base_attack_bonus": 4,
+      "saves": {
+        "Fortitude": 8,
+        "Reflex": 5,
+        "Will": 9
+      },
+      "hit_points": 45,
+      "armor_class": 18,
+      "touch_ac": 12,
+      "flat_footed_ac": 16,
+      "cmb": 7,
+      "cmd": 19,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Perception": 12,
+        "Survival": 12
+      },
+      "spell_slots": {
+        "Inquisitor|1": 4,
+        "Inquisitor|2": 3
+      },
+      "caster_levels": {
+        "Inquisitor": 6
+      },
+      "multi_modal_weapons": [
+        { "weapon_id": "Spear", "expected_modes": ["melee_two_handed", "thrown"] }
+      ],
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "inquisitor_dual_pet_cap",
+          "expected_effective_pet_level": 6
+        }
+      ]
+    }
+  },
+  "brawler-martial-flexibility": {
+    "id": "brawler-martial-flexibility",
+    "name": "Brawler 6 (Martial Flexibility)",
+    "profile": "pf1_core",
+    "active_lens_id": "pf1_core",
+    "race_id": "Human",
+    "alignment": "LN",
+    "stats": {
+      "STR": 18,
+      "DEX": 14,
+      "CON": 14,
+      "INT": 13,
+      "WIS": 12,
+      "CHA": 10
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Brawler", "class_level": 1, "hp_roll": 10 },
+      { "character_level": 2, "class_id": "Brawler", "class_level": 2, "hp_roll": 6 },
+      { "character_level": 3, "class_id": "Brawler", "class_level": 3, "hp_roll": 6 },
+      { "character_level": 4, "class_id": "Brawler", "class_level": 4, "hp_roll": 6 },
+      { "character_level": 5, "class_id": "Brawler", "class_level": 5, "hp_roll": 6 },
+      { "character_level": 6, "class_id": "Brawler", "class_level": 6, "hp_roll": 6 }
+    ],
+    "feats": [
+      [1, "Power Attack"],
+      [1, "Toughness"],
+      [3, "Weapon Focus"],
+      [5, "Cleave"]
+    ],
+    "skills": {
+      "Acrobatics": 6.0,
+      "Perception": 6.0,
+      "Climb": 6.0,
+      "Intimidate": 6.0
+    },
+    "equipment": [
+      "Dagger",
+      "Mithral Chain Shirt",
+      "Ring of Protection +2"
+    ],
+    "languages": ["Common"],
+    "expected": {
+      "total_level": 6,
+      "base_attack_bonus": 6,
+      "saves": {
+        "Fortitude": 7,
+        "Reflex": 7,
+        "Will": 3
+      },
+      "hit_points": 52,
+      "armor_class": 17,
+      "touch_ac": 13,
+      "flat_footed_ac": 14,
+      "cmb": 10,
+      "cmd": 23,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Acrobatics": 11,
+        "Perception": 10
+      },
+      "multi_modal_weapons": [
+        { "weapon_id": "Dagger", "expected_modes": ["melee_one_handed", "thrown"] }
+      ],
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "brawler_martial_flexibility",
+          "brawler_level": 6,
+          "expected_active_flex_count": 2
+        }
+      ]
+    }
+  },
+  "skald-inspired-rage": {
+    "id": "skald-inspired-rage",
+    "name": "Skald 6 (Inspired Rage)",
+    "profile": "pf1_core",
+    "active_lens_id": "pf1_core",
+    "race_id": "Human",
+    "alignment": "CN",
+    "stats": {
+      "STR": 16,
+      "DEX": 12,
+      "CON": 16,
+      "INT": 12,
+      "WIS": 10,
+      "CHA": 16
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Skald", "class_level": 1, "hp_roll": 8 },
+      { "character_level": 2, "class_id": "Skald", "class_level": 2, "hp_roll": 5 },
+      { "character_level": 3, "class_id": "Skald", "class_level": 3, "hp_roll": 5 },
+      { "character_level": 4, "class_id": "Skald", "class_level": 4, "hp_roll": 5 },
+      { "character_level": 5, "class_id": "Skald", "class_level": 5, "hp_roll": 5 },
+      { "character_level": 6, "class_id": "Skald", "class_level": 6, "hp_roll": 5 }
+    ],
+    "feats": [
+      [1, "Lingering Performance"],
+      [1, "Arcane Strike"],
+      [3, "Power Attack"],
+      [5, "Raging Vitality"]
+    ],
+    "skills": {
+      "Perform (Oratory)": 6.0,
+      "Perception": 6.0,
+      "Spellcraft": 6.0,
+      "Intimidate": 6.0
+    },
+    "equipment": [
+      "Greataxe",
+      "Breastplate",
+      "Cloak of Resistance +1"
+    ],
+    "spells": [
+      { "name": "Grease", "level": 1, "class_id": "Skald" },
+      { "name": "Heroism", "level": 2, "class_id": "Skald" }
+    ],
+    "languages": ["Common", "Skald"],
+    "expected": {
+      "total_level": 6,
+      "base_attack_bonus": 4,
+      "saves": {
+        "Fortitude": 9,
+        "Reflex": 4,
+        "Will": 6
+      },
+      "hit_points": 51,
+      "armor_class": 17,
+      "touch_ac": 11,
+      "flat_footed_ac": 16,
+      "cmb": 7,
+      "cmd": 18,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Perception": 9,
+        "Spellcraft": 10
+      },
+      "spell_slots": {
+        "Skald|1": 4,
+        "Skald|2": 3
+      },
+      "caster_levels": {
+        "Skald": 6
+      },
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "skald_inspired_rage",
+          "skald_level": 6,
+          "expected_affected_allies": 2
+        }
+      ]
+    }
+  },
+  "scaled-fist-unchained-monk": {
+    "id": "scaled-fist-unchained-monk",
+    "name": "Scaled Fist Unchained Monk 12 (L12 Ki Power Retention)",
+    "profile": "pf1_unchained",
+    "active_lens_id": "pf1_unchained",
+    "race_id": "Human",
+    "alignment": "LG",
+    "stats": {
+      "STR": 16,
+      "DEX": 14,
+      "CON": 14,
+      "INT": 10,
+      "WIS": 10,
+      "CHA": 18
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Monk (Unchained)", "class_level": 1, "hp_roll": 10, "archetype": "pf1_crb:archetype:scaled_fist" },
+      { "character_level": 2, "class_id": "Monk (Unchained)", "class_level": 2, "hp_roll": 6, "archetype": "pf1_crb:archetype:scaled_fist" },
+      { "character_level": 3, "class_id": "Monk (Unchained)", "class_level": 3, "hp_roll": 6, "archetype": "pf1_crb:archetype:scaled_fist" },
+      { "character_level": 4, "class_id": "Monk (Unchained)", "class_level": 4, "hp_roll": 6, "archetype": "pf1_crb:archetype:scaled_fist" },
+      { "character_level": 5, "class_id": "Monk (Unchained)", "class_level": 5, "hp_roll": 6, "archetype": "pf1_crb:archetype:scaled_fist" },
+      { "character_level": 6, "class_id": "Monk (Unchained)", "class_level": 6, "hp_roll": 6, "archetype": "pf1_crb:archetype:scaled_fist" },
+      { "character_level": 7, "class_id": "Monk (Unchained)", "class_level": 7, "hp_roll": 6, "archetype": "pf1_crb:archetype:scaled_fist" },
+      { "character_level": 8, "class_id": "Monk (Unchained)", "class_level": 8, "hp_roll": 6, "archetype": "pf1_crb:archetype:scaled_fist" },
+      { "character_level": 9, "class_id": "Monk (Unchained)", "class_level": 9, "hp_roll": 6, "archetype": "pf1_crb:archetype:scaled_fist" },
+      { "character_level": 10, "class_id": "Monk (Unchained)", "class_level": 10, "hp_roll": 6, "archetype": "pf1_crb:archetype:scaled_fist" },
+      { "character_level": 11, "class_id": "Monk (Unchained)", "class_level": 11, "hp_roll": 6, "archetype": "pf1_crb:archetype:scaled_fist" },
+      { "character_level": 12, "class_id": "Monk (Unchained)", "class_level": 12, "hp_roll": 6, "archetype": "pf1_crb:archetype:scaled_fist" }
+    ],
+    "feats": [
+      [1, "Power Attack"],
+      [1, "Weapon Focus"],
+      [3, "Blind-Fight"],
+      [5, "Cleave"],
+      [7, "Toughness"],
+      [9, "Improved Critical"],
+      [11, "Reactionary"]
+    ],
+    "skills": {
+      "Acrobatics": 12.0,
+      "Perception": 12.0,
+      "Stealth": 12.0,
+      "Climb": 12.0
+    },
+    "equipment": [
+      "Quarterstaff",
+      "Ring of Protection +2",
+      "Amulet of Natural Armor +2",
+      "Cloak of Resistance +2"
+    ],
+    "languages": ["Common", "Draconic"],
+    "expected": {
+      "total_level": 12,
+      "base_attack_bonus": 12,
+      "saves": {
+        "Fortitude": 12,
+        "Reflex": 12,
+        "Will": 6
+      },
+      "hit_points": 100,
+      "armor_class": 12,
+      "touch_ac": 12,
+      "flat_footed_ac": 10,
+      "cmb": 15,
+      "cmd": 27,
+      "projected_skill_count_min": 12,
+      "projected_skills": {
+        "Perception": 15
+      },
+      "multi_modal_weapons": [
+        { "weapon_id": "Quarterstaff", "expected_modes": ["melee_two_handed"] }
+      ],
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "scaled_fist_ki_power_retention",
+          "expected_retained_slot": "features.ki_pool.ki_power_12"
+        }
+      ]
+    }
+  },
+  "witch-hexes-cackle": {
+    "id": "witch-hexes-cackle",
+    "name": "Witch 6 (Hexes + Cackle)",
+    "profile": "pf1_core",
+    "active_lens_id": "pf1_core",
+    "race_id": "Half-Elf",
+    "alignment": "N",
+    "stats": {
+      "STR": 8,
+      "DEX": 14,
+      "CON": 14,
+      "INT": 18,
+      "WIS": 12,
+      "CHA": 12
+    },
+    "frames": [
+      { "character_level": 1, "class_id": "Witch", "class_level": 1, "hp_roll": 6 },
+      { "character_level": 2, "class_id": "Witch", "class_level": 2, "hp_roll": 4 },
+      { "character_level": 3, "class_id": "Witch", "class_level": 3, "hp_roll": 4 },
+      { "character_level": 4, "class_id": "Witch", "class_level": 4, "hp_roll": 4 },
+      { "character_level": 5, "class_id": "Witch", "class_level": 5, "hp_roll": 4 },
+      { "character_level": 6, "class_id": "Witch", "class_level": 6, "hp_roll": 4 }
+    ],
+    "decisions": [
+      { "slot_path": "features.witch.hex.1", "at_level": 1, "value": "Slumber", "owner_class": "Witch" },
+      { "slot_path": "features.witch.hex.2", "at_level": 2, "value": "Misfortune", "owner_class": "Witch" },
+      { "slot_path": "features.witch.hex.4", "at_level": 4, "value": "Cackle", "owner_class": "Witch" }
+    ],
+    "feats": [
+      [1, "Evil Eye"],
+      [3, "Cackle"],
+      [5, "Extra Hex"]
+    ],
+    "skills": {
+      "Spellcraft": 6.0,
+      "Knowledge (Arcana)": 6.0,
+      "Perception": 6.0,
+      "Fly": 6.0
+    },
+    "equipment": [
+      "Dagger",
+      "Ring of Protection +2",
+      "Cloak of Resistance +1"
+    ],
+    "spells": [
+      { "name": "Ill Omen", "level": 1, "class_id": "Witch" },
+      { "name": "Glitterdust", "level": 2, "class_id": "Witch" },
+      { "name": "Dispel Magic", "level": 3, "class_id": "Witch" }
+    ],
+    "languages": ["Common", "Elven", "Sylvan"],
+    "expected": {
+      "total_level": 6,
+      "base_attack_bonus": 3,
+      "saves": {
+        "Fortitude": 5,
+        "Reflex": 5,
+        "Will": 7
+      },
+      "hit_points": 38,
+      "armor_class": 12,
+      "touch_ac": 12,
+      "flat_footed_ac": 10,
+      "cmb": 2,
+      "cmd": 14,
+      "projected_skill_count_min": 30,
+      "projected_skills": {
+        "Spellcraft": 13,
+        "Knowledge (Arcana)": 13
+      },
+      "spell_slots": {
+        "Witch|1": 3,
+        "Witch|2": 3,
+        "Witch|3": 2
+      },
+      "caster_levels": {
+        "Witch": 6
+      },
+      "multi_modal_weapons": [
+        { "weapon_id": "Dagger", "expected_modes": ["melee_one_handed", "thrown"] }
+      ],
+      "build_audit_clean": true,
+      "subsystem_probes": [
+        {
+          "kind": "witch_hexes_and_cackle",
+          "witch_level": 6,
+          "expected_extended_count": 2,
+          "expected_skipped_count": 1
+        }
+      ]
+    }
+  }
+}

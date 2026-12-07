@@ -1,9 +1,10 @@
 //! CAr Wu Jen inherits SRD prepared-memory reconstruction and own-book copying.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::magic::{
     SpellbookInkEvent, SpellbookReconstructionCompletion, SpellbookReconstructionMode as Mode,
     WuJenBookReconstruction as Work,
 };
+
 pub(crate) fn work_active(d: &CharacterDraft) -> bool {
     d.class_play.arcane.wu_jen_writings.values().any(|writing| {
         writing
@@ -21,15 +22,21 @@ pub(crate) fn work_active(d: &CharacterDraft) -> bool {
         .values()
         .any(|copy| copy.completed.is_none() && copy.abandoned.is_none())
 }
-fn evidence(source: &str) -> Result<(), String> {
+
+fn evidence(source: &str) -> EngineResult<()> {
     if source.trim().is_empty() || source.len() > 4000 {
-        return Err("Record bounded actual source evidence".into());
+        return Err(EngineError::invalid_input(
+            "Record bounded actual source evidence",
+        ));
     }
     Ok(())
 }
-fn terms(mode: &Mode, level: u32) -> Result<(u32, u64, u64), String> {
+
+fn terms(mode: &Mode, level: u32) -> EngineResult<(u32, u64, u64)> {
     if level > 9 {
-        return Err("Unsupported spell level for ordinary book reconstruction".into());
+        return Err(EngineError::invalid_input(
+            "Unsupported spell level for ordinary book reconstruction",
+        ));
     }
     let pages = level.max(1);
     let (cost, time) = match mode {
@@ -38,13 +45,15 @@ fn terms(mode: &Mode, level: u32) -> Result<(u32, u64, u64), String> {
     };
     Ok((pages, u64::from(pages) * cost, time))
 }
+
 fn source_book(mode: &Mode) -> Option<&str> {
     match mode {
         Mode::PreparedMemory => None,
         Mode::DuplicateBook { source_book } => Some(source_book),
     }
 }
-fn check_source(d: &CharacterDraft, work: &Work) -> Result<(), String> {
+
+fn check_source(d: &CharacterDraft, work: &Work) -> EngineResult<()> {
     let known = d.spells.iter().any(|spell| {
         spell.name.eq_ignore_ascii_case(&work.spell.name)
             && spell.level == work.spell.level
@@ -60,7 +69,9 @@ fn check_source(d: &CharacterDraft, work: &Work) -> Result<(), String> {
             })
     });
     if !known {
-        return Err("The actual source spell/book entry is no longer recorded".into());
+        return Err(EngineError::missing_evidence(
+            "The actual source spell/book entry is no longer recorded",
+        ));
     }
     if let Some(source) = source_book(&work.mode) {
         if d.class_play
@@ -69,16 +80,19 @@ fn check_source(d: &CharacterDraft, work: &Work) -> Result<(), String> {
             .get(&source.to_ascii_lowercase())
             .is_some_and(|book| !book.available)
         {
-            return Err(
-                "The original book must actually be accessible for reduced-cost duplication".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "The original book must actually be accessible for reduced-cost duplication",
+            ));
         }
     }
     Ok(())
 }
-fn prepared(d: &CharacterDraft, spell: &str) -> Result<(String, u32, u32), String> {
+
+fn prepared(d: &CharacterDraft, spell: &str) -> EngineResult<(String, u32, u32)> {
     let key = format!("wu jen|{}", spell.to_ascii_lowercase());
-    let copies = d.prepared_copies("Wu Jen", spell)?;
+    let copies = d
+        .prepared_copies("Wu Jen", spell)
+        .map_err(EngineError::from_legacy)?;
     let spent = d
         .class_play
         .scene
@@ -88,10 +102,13 @@ fn prepared(d: &CharacterDraft, spell: &str) -> Result<(String, u32, u32), Strin
         .copied()
         .unwrap_or(0);
     if spent >= copies {
-        return Err("Record an actual unspent ordinary prepared Wu Jen copy; spellbook knowledge alone is not prepared memory".into());
+        return Err(EngineError::rule_failure(
+            "Record an actual unspent ordinary prepared Wu Jen copy; spellbook knowledge alone is not prepared memory",
+        ));
     }
     Ok((key, copies, spent))
 }
+
 #[derive(Debug, Clone, Copy)]
 pub struct WuJenBookReconstructionRequest<'a> {
     pub id: &'a str,
@@ -107,7 +124,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         req: WuJenBookReconstructionRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let WuJenBookReconstructionRequest {
             id,
             spell,
@@ -130,15 +147,21 @@ impl Engine {
                 .contains_key(id)
             || work_active(d)
         {
-            return Err("Use a unique reconstruction ID with actual source/receiving access and no ongoing book study or writing".into());
+            return Err(EngineError::invalid_input(
+                "Use a unique reconstruction ID with actual source/receiving access and no ongoing book study or writing",
+            ));
         }
         let entry = self
-            .spell_catalog(d, "Wu Jen")?
+            .spell_catalog_checked(d, "Wu Jen")?
             .into_iter()
             .find(|entry| {
                 entry.spell.eq_ignore_ascii_case(spell.trim()) && entry.known && !entry.prohibited
             })
-            .ok_or("Select a currently known Wu Jen spell for prepared-memory writing")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure(
+                    "Select a currently known Wu Jen spell for prepared-memory writing",
+                )
+            })?;
         let original_book = original_book.map(str::trim).filter(|book| !book.is_empty());
         let mode = if let Some(original) = original_book {
             Mode::DuplicateBook {
@@ -162,7 +185,9 @@ impl Engine {
                         .is_some_and(|old| old.trim().eq_ignore_ascii_case(book))
             })
         {
-            return Err("Use a distinct physical receiving book without this written spell".into());
+            return Err(EngineError::rule_failure(
+                "Use a distinct physical receiving book without this written spell",
+            ));
         }
         if d.class_play
             .arcane
@@ -170,21 +195,23 @@ impl Engine {
             .get(&book.to_ascii_lowercase())
             .is_some_and(|record| !record.available)
         {
-            return Err("Establish actual receiving-book access first".into());
+            return Err(EngineError::rule_failure(
+                "Establish actual receiving-book access first",
+            ));
         }
         let (pages, material_cp, duration) = terms(&mode, entry.level)?;
         if used.checked_add(pages).is_none_or(|total| total > capacity)
             || d.class_play.arcane.spellbook_ink.available_value_cp() < material_cp
         {
-            return Err(
-                "Insufficient unreserved book pages or actual standard writing materials".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Insufficient unreserved book pages or actual standard writing materials",
+            ));
         }
         let (prepared_key, _, _) = prepared(d, &entry.spell)?;
         let started = d.class_play.scene.encounter.seconds;
         let ready = started
             .checked_add(duration)
-            .ok_or("Reconstruction time overflow")?;
+            .ok_or_else(|| EngineError::overflow("Reconstruction time overflow"))?;
         let work = Work {
             mode,
             spell: pcgen_core::DraftSpell {
@@ -218,7 +245,8 @@ impl Engine {
                 consumed_pages: 0,
                 source: source.trim().into(),
                 available_change_cp: Some(
-                    -i64::try_from(material_cp).map_err(|_| "Material value overflow")?,
+                    -i64::try_from(material_cp)
+                        .map_err(|_| EngineError::overflow("Material value overflow"))?,
                 ),
                 consumed_cp: Some(0),
             },
@@ -227,15 +255,23 @@ impl Engine {
             .arcane
             .wu_jen_book_reconstructions
             .insert(id.into(), work);
-        crate::feature_resolution::finish(state,true,vec![format!("Book work {id}: {pages} pages reserved, materials worth {} gp reserved, ready at {ready}. Prepared memory is checked now and consumed once at successful completion; no spell is cast or newly prepared. Source: {source}",material_cp/100)])
+        crate::primitives::sla::finish_checked(
+            state,
+            true,
+            vec![format!(
+                "Book work {id}: {pages} pages reserved, materials worth {} gp reserved, ready at {ready}. Prepared memory is checked now and consumed once at successful completion; no spell is cast or newly prepared. Source: {source}",
+                material_cp / 100
+            )],
+        )
     }
-    pub fn complete_wu_jen_book_reconstruction(
+
+    fn validate_wu_jen_reconstruction_completion<'a>(
         &self,
-        d: &CharacterDraft,
+        d: &'a CharacterDraft,
         id: &str,
         source: &str,
         actual_work_and_access: bool,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<(&'a Work, &'a str, u64, String, u32, u32)> {
         crate::spellbook_learning::capable(d)?;
         evidence(source)?;
         let work = d
@@ -244,7 +280,7 @@ impl Engine {
             .wu_jen_book_reconstructions
             .get(id)
             .filter(|work| work.completed.is_none() && work.abandoned.is_none())
-            .ok_or("No ongoing book reconstruction")?;
+            .ok_or_else(|| EngineError::rule_failure("No ongoing book reconstruction"))?;
         let now = d.class_play.scene.encounter.seconds;
         let (pages, cost, duration) = terms(&work.mode, work.spell.level)?;
         if !actual_work_and_access
@@ -253,14 +289,20 @@ impl Engine {
                 != work
                     .started
                     .checked_add(duration)
-                    .ok_or("Reconstruction time overflow")?
+                    .ok_or_else(|| EngineError::overflow("Reconstruction time overflow"))?
             || work.pages != pages
             || work.material_cp != cost
         {
-            return Err("Complete the actual mode-specific writing time with matching source/page/material records".into());
+            return Err(EngineError::rule_failure(
+                "Complete the actual mode-specific writing time with matching source/page/material records",
+            ));
         }
         check_source(d, work)?;
-        let book = work.spell.book.as_deref().ok_or("Receiving book missing")?;
+        let book = work
+            .spell
+            .book
+            .as_deref()
+            .ok_or_else(|| EngineError::missing_evidence("Receiving book missing"))?;
         let (used, capacity) = self.wu_jen_book_space(d, book)?;
         if used > capacity
             || d.class_play
@@ -280,13 +322,15 @@ impl Engine {
                         .is_some_and(|old| old.trim().eq_ignore_ascii_case(book))
             })
         {
-            return Err(
-                "Receiving book is unavailable, over capacity or already contains the spell".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Receiving book is unavailable, over capacity or already contains the spell",
+            ));
         }
         let (key, copies, before) = prepared(d, &work.spell.name)?;
         if key != work.prepared_key {
-            return Err("Prepared memory identity changed".into());
+            return Err(EngineError::rule_failure(
+                "Prepared memory identity changed",
+            ));
         }
         let reservation = d
             .class_play
@@ -294,10 +338,13 @@ impl Engine {
             .spellbook_ink
             .events
             .get(&format!("reconstruct-reserve:{id}"))
-            .ok_or("Actual materials reservation missing")?;
+            .ok_or_else(|| EngineError::missing_evidence("Actual materials reservation missing"))?;
         if reservation.seconds != work.started
             || reservation.delta_value_cp()
-                != Some(-i64::try_from(cost).map_err(|_| "Material value overflow")?)
+                != Some(
+                    -i64::try_from(cost)
+                        .map_err(|_| EngineError::overflow("Material value overflow"))?,
+                )
             || reservation.consumed_value_cp() != 0
             || d.class_play
                 .arcane
@@ -305,11 +352,26 @@ impl Engine {
                 .events
                 .contains_key(&format!("reconstruct-consume:{id}"))
         {
-            return Err("Materials reservation is mismatched or already consumed".into());
+            return Err(EngineError::rule_failure(
+                "Materials reservation is mismatched or already consumed",
+            ));
         }
+        Ok((work, book, cost, key, copies, before))
+    }
+
+    pub fn complete_wu_jen_book_reconstruction(
+        &self,
+        d: &CharacterDraft,
+        id: &str,
+        source: &str,
+        actual_work_and_access: bool,
+    ) -> EngineResult<CharacterDraft> {
+        let (work, book, cost, key, copies, before) =
+            self.validate_wu_jen_reconstruction_completion(d, id, source, actual_work_and_access)?;
+        let now = d.class_play.scene.encounter.seconds;
         let after = before
             .checked_add(1)
-            .ok_or("Prepared expenditure overflow")?;
+            .ok_or_else(|| EngineError::overflow("Prepared expenditure overflow"))?;
         let slot_before = d
             .class_play
             .scene
@@ -321,7 +383,7 @@ impl Engine {
             .unwrap_or(0);
         let slot_after = slot_before
             .checked_add(1)
-            .ok_or("Slot expenditure overflow")?;
+            .ok_or_else(|| EngineError::overflow("Slot expenditure overflow"))?;
         let mut updated = d.clone();
         updated
             .class_play
@@ -353,7 +415,7 @@ impl Engine {
             .arcane
             .wu_jen_book_reconstructions
             .get_mut(id)
-            .ok_or("Reconstruction disappeared")?
+            .ok_or_else(|| EngineError::rule_failure("Reconstruction disappeared"))?
             .completed = Some(SpellbookReconstructionCompletion {
             seconds: now,
             character_level: d.total_level(),
@@ -377,7 +439,9 @@ impl Engine {
             });
         if let Some(history) = updated.build_history.as_mut() {
             if history.recorded_through < d.total_level() {
-                return Err("Record history through the current character level first".into());
+                return Err(EngineError::missing_evidence(
+                    "Record history through the current character level first",
+                ));
             }
             let index = history
                 .events
@@ -393,15 +457,18 @@ impl Engine {
                     },
                 },
             );
-            updated.refresh_build_projection()?;
+            updated
+                .refresh_build_projection()
+                .map_err(EngineError::from_legacy)?;
             self.require_wu_jen_native_acquisitions(&updated)?;
         } else {
             updated.spells.push(work.spell.clone());
         }
         updated.class_play =
-            crate::feature_resolution::finish(updated.class_play, true, Vec::new())?.state;
+            crate::primitives::sla::finish_checked(updated.class_play, true, Vec::new())?.state;
         Ok(updated)
     }
+
     pub fn abandon_wu_jen_book_reconstruction(
         &self,
         d: &CharacterDraft,
@@ -410,7 +477,7 @@ impl Engine {
         spoiled_pages: u32,
         source: &str,
         actual_loss: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         evidence(source)?;
         let work = d
             .class_play
@@ -418,11 +485,11 @@ impl Engine {
             .wu_jen_book_reconstructions
             .get(id)
             .filter(|work| work.completed.is_none() && work.abandoned.is_none())
-            .ok_or("No ongoing book reconstruction")?;
+            .ok_or_else(|| EngineError::rule_failure("No ongoing book reconstruction"))?;
         if !actual_loss || consumed_cp > work.material_cp || spoiled_pages > work.pages {
-            return Err(
-                "Record bounded actual materials consumed and physical pages spoiled".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Record bounded actual materials consumed and physical pages spoiled",
+            ));
         }
         let reserve = d
             .class_play
@@ -430,11 +497,14 @@ impl Engine {
             .spellbook_ink
             .events
             .get(&format!("reconstruct-reserve:{id}"))
-            .ok_or("Material reservation missing")?;
+            .ok_or_else(|| EngineError::missing_evidence("Material reservation missing"))?;
         if reserve.delta_value_cp()
-            != Some(-i64::try_from(work.material_cp).map_err(|_| "Material value overflow")?)
+            != Some(
+                -i64::try_from(work.material_cp)
+                    .map_err(|_| EngineError::overflow("Material value overflow"))?,
+            )
         {
-            return Err("Material reservation mismatch".into());
+            return Err(EngineError::rule_failure("Material reservation mismatch"));
         }
         let unused = work.material_cp - consumed_cp;
         let mut state = d.class_play.clone();
@@ -444,7 +514,7 @@ impl Engine {
             .spellbook_ink
             .available_value_cp()
             .checked_add(unused)
-            .ok_or("Material return overflow")?;
+            .ok_or_else(|| EngineError::overflow("Material return overflow"))?;
         state.arcane.spellbook_ink.set_available_value_cp(balance);
         state.arcane.spellbook_ink.events.insert(
             format!("reconstruct-abandon:{id}"),
@@ -454,7 +524,8 @@ impl Engine {
                 consumed_pages: 0,
                 source: source.trim().into(),
                 available_change_cp: Some(
-                    i64::try_from(unused).map_err(|_| "Material value overflow")?,
+                    i64::try_from(unused)
+                        .map_err(|_| EngineError::overflow("Material value overflow"))?,
                 ),
                 consumed_cp: Some(consumed_cp),
             },
@@ -463,10 +534,17 @@ impl Engine {
             .arcane
             .wu_jen_book_reconstructions
             .get_mut(id)
-            .ok_or("Reconstruction disappeared")?
+            .ok_or_else(|| EngineError::rule_failure("Reconstruction disappeared"))?
             .abandoned = Some((now, source.trim().into(), consumed_cp, spoiled_pages));
-        crate::feature_resolution::finish(state,true,vec![format!("Book work {id} abandoned; actual materials consumed {consumed_cp} cp, unused materials {unused} cp returned, spoiled book pages {spoiled_pages} retained. No prepared copy was consumed by this abandonment and no spell was added. Source: {source}")])
+        crate::primitives::sla::finish_checked(
+            state,
+            true,
+            vec![format!(
+                "Book work {id} abandoned; actual materials consumed {consumed_cp} cp, unused materials {unused} cp returned, spoiled book pages {spoiled_pages} retained. No prepared copy was consumed by this abandonment and no spell was added. Source: {source}"
+            )],
+        )
     }
+
     pub(crate) fn require_wu_jen_reconstruction_event(
         &self,
         d: &CharacterDraft,
@@ -474,17 +552,19 @@ impl Engine {
         spell: &pcgen_core::DraftSpell,
         original: Option<&str>,
         level: u32,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let work = d
             .class_play
             .arcane
             .wu_jen_book_reconstructions
             .get(id)
-            .ok_or("Reconstruction event lacks its native operation")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Reconstruction event lacks its native operation")
+            })?;
         let completed = work
             .completed
             .as_ref()
-            .ok_or("Reconstruction event precedes completion")?;
+            .ok_or_else(|| EngineError::rule_failure("Reconstruction event precedes completion"))?;
         let (pages, cost, duration) = terms(&work.mode, spell.level)?;
         if work.prepared_key != format!("wu jen|{}", spell.name.to_ascii_lowercase())
             || work.source.trim().is_empty()
@@ -497,7 +577,7 @@ impl Engine {
                 != work
                     .started
                     .checked_add(duration)
-                    .ok_or("Reconstruction duration overflow")?
+                    .ok_or_else(|| EngineError::overflow("Reconstruction duration overflow"))?
             || work.pages != pages
             || work.material_cp != cost
             || completed.prepared_before >= completed.prepared_copies
@@ -505,15 +585,17 @@ impl Engine {
                 != completed
                     .prepared_before
                     .checked_add(1)
-                    .ok_or("Prepared count overflow")?
+                    .ok_or_else(|| EngineError::overflow("Prepared count overflow"))?
             || completed.slot_after
                 != completed
                     .slot_before
                     .checked_add(1)
-                    .ok_or("Slot count overflow")?
+                    .ok_or_else(|| EngineError::overflow("Slot count overflow"))?
             || completed.source.trim().is_empty()
         {
-            return Err("Historical reconstruction does not match actual writing, material cost and prepared-copy consumption".into());
+            return Err(EngineError::rule_failure(
+                "Historical reconstruction does not match actual writing, material cost and prepared-copy consumption",
+            ));
         }
         let reserve = d
             .class_play
@@ -521,24 +603,31 @@ impl Engine {
             .spellbook_ink
             .events
             .get(&format!("reconstruct-reserve:{id}"))
-            .ok_or("Reconstruction reserve missing")?;
+            .ok_or_else(|| EngineError::missing_evidence("Reconstruction reserve missing"))?;
         let consume = d
             .class_play
             .arcane
             .spellbook_ink
             .events
             .get(&format!("reconstruct-consume:{id}"))
-            .ok_or("Reconstruction material consumption missing")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Reconstruction material consumption missing")
+            })?;
         if reserve.seconds != work.started
             || reserve.delta_value_cp()
-                != Some(-i64::try_from(cost).map_err(|_| "Material value overflow")?)
+                != Some(
+                    -i64::try_from(cost)
+                        .map_err(|_| EngineError::overflow("Material value overflow"))?,
+                )
             || reserve.consumed_value_cp() != 0
             || consume.seconds != completed.seconds
             || consume.delta_value_cp() != Some(0)
             || consume.consumed_value_cp() != cost
             || consume.source != completed.source
         {
-            return Err("Reconstruction material events do not match completion".into());
+            return Err(EngineError::rule_failure(
+                "Reconstruction material events do not match completion",
+            ));
         }
         Ok(())
     }

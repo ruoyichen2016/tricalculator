@@ -1,6 +1,7 @@
 //! CAd pp.16-17: resistance theft is a timed nonstacking overlay, never immunity theft.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{class_play::Protections, magic::Energy, spelltheft::EnergyResistanceTheft};
+
 pub(crate) fn energy_protection(
     d: &CharacterDraft,
     target: &str,
@@ -51,6 +52,7 @@ pub(crate) fn energy_protection(
     }
     result
 }
+
 #[derive(Debug, Clone, Copy)]
 pub struct StealWillingEnergyResistance<'a> {
     pub target: &'a str,
@@ -66,18 +68,20 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         req: StealWillingEnergyResistance<'_>,
-    ) -> Result<PlayResult, String> {
-        crate::native_charge::require_ordinary_action(d)?;
+    ) -> EngineResult<PlayResult> {
+        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
         let mut result = self.transfer_energy_resistance(d, req, false)?;
-        crate::reactive_actions::spend_standard_action(&mut result.state)?;
+        crate::reactive_actions::spend_standard_action(&mut result.state)
+            .map_err(EngineError::from_legacy)?;
         result.facts.push("Willing energy-resistance theft spends one standard action even when the executed attempt finds no protection; actual own-turn tracking records the expenditure.".into());
         Ok(result)
     }
+
     pub(crate) fn steal_hostile_energy_resistance(
         &self,
         d: &CharacterDraft,
         request: &pcgen_core::spelltheft::StealEnergyAttack,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.transfer_energy_resistance(
             d,
             StealWillingEnergyResistance {
@@ -91,16 +95,19 @@ impl Engine {
             true,
         )
     }
+
     pub fn queue_steal_energy_attack(
         &self,
         d: &CharacterDraft,
         request: pcgen_core::spelltheft::StealEnergyAttack,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         crate::spellthief::require_supernatural_use(d, "self")?;
         if d.spellthief_substitutions
             .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::HamperMagic)
         {
-            return Err("Hamper Magic replaces Steal Energy Resistance".into());
+            return Err(EngineError::rule_failure(
+                "Hamper Magic replaces Steal Energy Resistance",
+            ));
         }
         if d.level_in_class("Spellthief") < 3
             || d.class_play
@@ -109,9 +116,9 @@ impl Engine {
                 .spellthief_supernatural_suppressed
             || d.class_play.combat.tactics.steal_energy_attack.is_some()
         {
-            return Err(
-                "Acquire unsuppressed energy theft and resolve the previous declaration".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Acquire unsuppressed energy theft and resolve the previous declaration",
+            ));
         }
         let sneak = d
             .class_play
@@ -120,32 +127,42 @@ impl Engine {
             .rogue_sneak_attack
             .as_ref()
             .filter(|sneak| sneak.target == request.target)
-            .ok_or("Queue Sneak Attack against this target first")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("Queue Sneak Attack against this target first")
+            })?;
         if crate::rogue_strike::sneak_damage(d, sneak)? <= 0
             || !d.class_play.scene.protections.contains_key(&request.target)
             || request.source.trim().is_empty()
         {
-            return Err("Require qualified Sneak Attack, recorded protections and the actual resistance source".into());
+            return Err(EngineError::rule_failure(
+                "Require qualified Sneak Attack, recorded protections and the actual resistance source",
+            ));
         }
         let mut state = d.class_play.clone();
         state.combat.tactics.steal_energy_attack = Some(request);
-        crate::feature_resolution::finish(state,true,vec!["Energy theft declared for the next native melee Sneak Attack; forgo one distinct d6, consume the declaration on hit or miss. Multiple substitutions require enough distinct Sneak Attack dice.".into()])
+        crate::primitives::sla::finish_checked(
+            state,
+            true,
+            vec!["Energy theft declared for the next native melee Sneak Attack; forgo one distinct d6, consume the declaration on hit or miss. Multiple substitutions require enough distinct Sneak Attack dice.".into()],
+        )
     }
-    pub fn clear_steal_energy_attack(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
+
+    pub fn clear_steal_energy_attack(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         state.combat.tactics.steal_energy_attack = None;
-        crate::feature_resolution::finish(
+        crate::primitives::sla::finish_checked(
             state,
             true,
             vec!["Pending energy-theft attack cleared.".into()],
         )
     }
+
     fn transfer_energy_resistance(
         &self,
         d: &CharacterDraft,
         req: StealWillingEnergyResistance<'_>,
         hostile: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let StealWillingEnergyResistance {
             target,
             requested,
@@ -158,9 +175,11 @@ impl Engine {
         if d.spellthief_substitutions
             .contains(&pcgen_core::spelltheft::SpellthiefSubstitution::HamperMagic)
         {
-            return Err("Hamper Magic replaces Steal Energy Resistance".into());
+            return Err(EngineError::rule_failure(
+                "Hamper Magic replaces Steal Energy Resistance",
+            ));
         }
-        crate::monk_actions::require_action_available(d)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
         let level = d.level_in_class("Spellthief");
         let now = d.class_play.scene.encounter.seconds;
         if level < 3
@@ -172,20 +191,22 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 4000
         {
-            return Err("Energy theft requires Spellthief 3, the appropriate action, unsuppressed power and a resistance source".into());
+            return Err(EngineError::rule_failure(
+                "Energy theft requires Spellthief 3, the appropriate action, unsuppressed power and a resistance source",
+            ));
         }
         let thief = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         let actor = d
             .class_play
             .scene
             .actors
             .get(target)
-            .ok_or("Register target")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register target"))?;
         if target == "self"
             || actor.dead
             || !hostile && !actor.willing()
@@ -200,20 +221,17 @@ impl Engine {
                     | pcgen_core::class_play::TargetPath::Obscured
             )
         {
-            return Err(
-                "Require an accessible valid target while able to act; willing use requires touch"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Require an accessible valid target while able to act; willing use requires touch",
+            ));
         }
         if !hostile {
             crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
         }
-        let base = d
-            .class_play
-            .scene
-            .protections
-            .get(target)
-            .ok_or("Register target energy protections")?;
+        let base =
+            d.class_play.scene.protections.get(target).ok_or_else(|| {
+                EngineError::missing_evidence("Register target energy protections")
+            })?;
         let current = energy_protection(d, target, base);
         let eligible: Vec<_> = [
             Energy::Acid,
@@ -229,7 +247,11 @@ impl Engine {
         })
         .collect();
         if eligible.is_empty() {
-            return crate::feature_resolution::finish(d.class_play.clone(),false,vec!["Energy-theft attempt committed; target currently has no remaining registered resistance or immunity. Existing thefts are not renewed and a qualifying Sneak Attack substitution remains spent.".into()]);
+            return crate::primitives::sla::finish_checked(
+                d.class_play.clone(),
+                false,
+                vec!["Energy-theft attempt committed; target currently has no remaining registered resistance or immunity. Existing thefts are not renewed and a qualifying Sneak Attack substitution remains spent.".into()],
+            );
         }
         let energy = requested
             .filter(|energy| eligible.contains(energy))
@@ -239,14 +261,11 @@ impl Engine {
                     .and_then(|index| eligible.get(index as usize).copied())
             })
             .ok_or_else(|| {
-                format!(
+                EngineError::invalid_input(format!(
                     "Supply an eligible energy or uniform GM random roll 1-{}",
                     eligible.len()
-                )
+                ))
             })?;
-        // Repeated use is allowed when resistance (or immunity) remains. Keep
-        // separate expirations; energy_protection takes the maximum gain/loss,
-        // so overlapping records never add a second reduction or benefit.
         let amount = match level {
             3..=10 => 10,
             11..=18 => 20,
@@ -254,10 +273,12 @@ impl Engine {
         };
         let expires = now
             .checked_add(60)
-            .ok_or("Time overflow")?
+            .ok_or_else(|| EngineError::overflow("Time overflow"))?
             .min(source_expires.unwrap_or(u64::MAX));
         if expires <= now {
-            return Err("Temporary resistance source already expired".into());
+            return Err(EngineError::rule_failure(
+                "Temporary resistance source already expired",
+            ));
         }
         let mut state = d.class_play.clone();
         state
@@ -276,6 +297,17 @@ impl Engine {
                 expires,
                 source: source.into(),
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Steal Energy Resistance via {}: {energy:?} resistance {amount} gained until {expires}; target resistance reduction is the highest active theft amount, minimum zero. Energy immunity remains intact; repeated same-energy gains and reductions never add together, and each theft retains its own expiration. Temporary-source expiration caps duration.",if hostile {"Sneak Attack substitution"} else {"standard-action willing touch"})])
+        crate::primitives::sla::finish_checked(
+            state,
+            true,
+            vec![format!(
+                "Steal Energy Resistance via {}: {energy:?} resistance {amount} gained until {expires}; target resistance reduction is the highest active theft amount, minimum zero. Energy immunity remains intact; repeated same-energy gains and reductions never add together, and each theft retains its own expiration. Temporary-source expiration caps duration.",
+                if hostile {
+                    "Sneak Attack substitution"
+                } else {
+                    "standard-action willing touch"
+                }
+            )],
+        )
     }
 }

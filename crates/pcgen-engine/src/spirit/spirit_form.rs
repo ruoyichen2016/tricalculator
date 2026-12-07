@@ -104,7 +104,7 @@ impl Engine {
         // transition. Keep them as history, while allowing a new actual check.
         let sequence = state.spirit.spirit_forms.len() as u64;
         archive_pending_checks(&mut state, sequence);
-        crate::feature_resolution::finish(state,true,vec![format!("Spirit Form suppressed {suppressed} at actual second {now}. Derived corporeality, form AC, touch, movement, grapple and falling consumers follow this state. Original expiry and daily use remain unchanged; restoration gives no new duration/action/use. Independent incorporeal sources are preserved, and captured earlier-impact weapon defenses are not rewritten. Other spells/powers in the suppressing area require their own source handling.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Spirit Form suppressed {suppressed} at actual second {now}. Derived corporeality, form AC, touch, movement, grapple and falling consumers follow this state. Original expiry and daily use remain unchanged; restoration gives no new duration/action/use. Independent incorporeal sources are preserved, and captured earlier-impact weapon defenses are not rewritten. Other spells/powers in the suppressing area require their own source handling.")]).map_err(Into::into)
     }
     pub fn move_spirit_form(
         &self,
@@ -192,7 +192,7 @@ impl Engine {
                 movement: r.clone(),
             });
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(state,true,vec![format!("Spirit Form horizontal move {} feet to ({},{}), inside solid {}. One move action spent; plane, duration and daily uses unchanged. Force barriers cannot be crossed and exterior adjacency is source-confirmed throughout. Interior cover/perception and eventual materialization remain separate.",r.path_feet,r.x,r.y,r.destination_inside)])
+        crate::feature_resolution::finish(state,true,vec![format!("Spirit Form horizontal move {} feet to ({},{}), inside solid {}. One move action spent; plane, duration and daily uses unchanged. Force barriers cannot be crossed and exterior adjacency is source-confirmed throughout. Interior cover/perception and eventual materialization remain separate.",r.path_feet,r.x,r.y,r.destination_inside)]).map_err(Into::into)
     }
     pub fn resolve_spirit_form_materialization(
         &self,
@@ -228,7 +228,7 @@ impl Engine {
         form.source
             .push_str(&format!("; materialization: {}", source.trim()));
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(state,true,vec!["Actual source-resolved materialization recorded in open space. No teleport distance, ejection rule, HP change, action refresh or daily-use refund is invented.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Actual source-resolved materialization recorded in open space. No teleport distance, ejection rule, HP change, action refresh or daily-use refund is invented.".into()]).map_err(Into::into)
     }
     fn spirit_form_spell_needs_check(
         &self,
@@ -316,7 +316,7 @@ impl Engine {
                 ignored: die <= 50,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Spirit Form source-damage percentile {die} frozen for this native casting/contact/round. No save, SR, attack, HP change or action is resolved. A later negated/zero-damage outcome needs no ignore roll; a frozen roll cannot be replaced.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Spirit Form source-damage percentile {die} frozen for this native casting/contact/round. No save, SR, attack, HP change or action is resolved. A later negated/zero-damage outcome needs no ignore roll; a frozen roll cannot be replaced.")]).map_err(Into::into)
     }
     pub(crate) fn spirit_form_spell_damage(
         &self,
@@ -401,7 +401,7 @@ impl Engine {
         defense.ghost_touch = Some(ghost_touch);
         defense.die = die;
         defense.source = source.trim().into();
-        crate::feature_resolution::finish(state,!immune && !ignored,vec![format!("Spirit Form weapon defense for {hit_id}: source magical {magic}, ghost touch {ghost_touch}, immunity {immune}, separate 50% damage-ignore {ignored}. Frozen source corporeality and weakening apply; no defender action/use, Blind-Fight reroll, damage or attack replay. Force/energy/spell effects require their actual delivery paths, not a physical-weapon flag.")])
+        crate::feature_resolution::finish(state,!immune && !ignored,vec![format!("Spirit Form weapon defense for {hit_id}: source magical {magic}, ghost touch {ghost_touch}, immunity {immune}, separate 50% damage-ignore {ignored}. Frozen source corporeality and weakening apply; no defender action/use, Blind-Fight reroll, damage or attack replay. Force/energy/spell effects require their actual delivery paths, not a physical-weapon flag.")]).map_err(Into::into)
     }
     pub fn spirit_form_touch(
         &self,
@@ -714,7 +714,7 @@ impl Engine {
                 damage: amount,
             });
         facts.push(format!("Spirit Form melee touch: d20 {die} + {bonus} vs touch AC {ac}; hit {hit}, concealment miss {concealed}, critical {critical}, damage after DR {amount}. Dexterity replaces Strength; no Strength damage, save, SR, spell slot, held spell delivery or additional daily activation. Magic bypass applies only to DR; optional weapon/precision riders need separate integration."));
-        crate::feature_resolution::finish(state, hit, facts)
+        crate::feature_resolution::finish(state, hit, facts).map_err(Into::into)
     }
     pub fn activate_spirit_form(
         &self,
@@ -799,7 +799,7 @@ impl Engine {
                 ended: None,
                 suppressed: false,
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Spirit Form activated: standard action and daily use {}/{capacity}; incorporeal until second {expires}. Base body/type/subtype evidence, other powers and spell slots remain unchanged. Native precision/critical immunity and supported ray corporeality use the temporary form. Derived normal/touch/flat-footed AC removes ordinary material armor/shields and positive natural-armor bonuses, retains native force Shield, and uses the highest typed deflection bonus including current Charisma (minimum +1). The dedicated Dexterity-based 1d6 melee touch is available. Incoming physical weapon hits freeze and resolve nonmagical immunity / independent damage-ignore; optional attack riders, other damage paths and solid-object movement still require dedicated integration.",spent+1)])
+        crate::feature_resolution::finish(state,true,vec![format!("Spirit Form activated: standard action and daily use {}/{capacity}; incorporeal until second {expires}. Base body/type/subtype evidence, other powers and spell slots remain unchanged. Native precision/critical immunity and supported ray corporeality use the temporary form. Derived normal/touch/flat-footed AC removes ordinary material armor/shields and positive natural-armor bonuses, retains native force Shield, and uses the highest typed deflection bonus including current Charisma (minimum +1). The dedicated Dexterity-based 1d6 melee touch is available. Incoming physical weapon hits freeze and resolve nonmagical immunity / independent damage-ignore; optional attack riders, other damage paths and solid-object movement still require dedicated integration.",spent+1)]).map_err(Into::into)
     }
     pub fn end_spirit_form(
         &self,
@@ -821,6 +821,6 @@ impl Engine {
         form.ended = Some((now, source.trim().into()));
         let sequence = state.spirit.spirit_forms.len() as u64;
         archive_pending_checks(&mut state, sequence);
-        crate::feature_resolution::finish(state,true,vec!["Spirit Form ended; base subtype evidence is retained and no daily use is refunded. This does not move the creature out of solid terrain or settle materialization damage.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Spirit Form ended; base subtype evidence is retained and no daily use is refunded. This does not move the creature out of solid terrain or settle materialization damage.".into()]).map_err(Into::into)
     }
 }

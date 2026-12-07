@@ -1203,6 +1203,7 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
             false
         )
         .unwrap_err()
+        .to_string()
         .contains("separation"));
     d.class_play.scene.actors.get_mut("ally2").unwrap().x = 2;
     assert!(engine
@@ -1333,6 +1334,7 @@ fn named_tapestry_geometry_and_spell_trigger_rules() {
     assert!(engine
         .item_cast_preview(&d, &unavailable, "fire", &[])
         .unwrap_err()
+        .to_string()
         .contains("class list"));
     d.class_play = engine
         .register_trigger_item(&d, "wand", wand)

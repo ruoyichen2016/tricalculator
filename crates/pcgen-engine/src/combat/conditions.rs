@@ -434,7 +434,7 @@ impl Engine {
             vec![format!(
                 "{target} stood up using its own move action after provoking opportunity reactions were resolved while prone; position unchanged. External actor action availability is a scene fact."
             )],
-        )
+        ).map_err(Into::into)
     }
 
     /// Apply a non-destructive suppression mask (*Unbreakable Heart*, *Remove Fear*, *Death Ward*)

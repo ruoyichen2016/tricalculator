@@ -2888,7 +2888,7 @@ impl Engine {
         if restore_negative_levels(&mut state, target, &mut facts)? == 0 {
             return Err("No negative levels on this target".into());
         }
-        crate::feature_resolution::finish(state, true, facts)
+        crate::feature_resolution::finish(state, true, facts).map_err(Into::into)
     }
 }
 
@@ -2913,7 +2913,7 @@ impl Engine {
                 .tactics
                 .drain_prepared_choices
                 .insert(target.into(), choices);
-            return crate::feature_resolution::finish(state,true,vec!["Self energy-drain choices queued: prepared class|spell or spontaneous class|level; highest availability is checked on resolution. Repeated identities may represent separate available copies.".into()]);
+            return crate::feature_resolution::finish(state,true,vec!["Self energy-drain choices queued: prepared class|spell or spontaneous class|level; highest availability is checked on resolution. Repeated identities may represent separate available copies.".into()]).map_err(Into::into);
         }
         let ledger = d
             .class_play
@@ -2944,7 +2944,7 @@ impl Engine {
             .tactics
             .drain_prepared_choices
             .insert(target.into(), choices);
-        crate::feature_resolution::finish(state,true,vec!["Victim's prepared-copy loss choices recorded in order for its next timed energy-drain event; highest available level is checked when each loss resolves".into()])
+        crate::feature_resolution::finish(state,true,vec!["Victim's prepared-copy loss choices recorded in order for its next timed energy-drain event; highest available level is checked when each loss resolves".into()]).map_err(Into::into)
     }
 }
 

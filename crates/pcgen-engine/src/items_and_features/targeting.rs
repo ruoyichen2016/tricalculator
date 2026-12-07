@@ -40,9 +40,9 @@ impl Engine {
         spell: &str,
         caster: &str,
         target: &str,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if !self.familiar_spell_target_eligible(d, spell, caster, target) {
-            return Err("Augment Familiar requires the actual caster's own sourced encounter familiar; willingness, alliance, animal type or another master's familiar does not establish ownership".into());
+            return Err(EngineError::rule_failure("Augment Familiar requires the actual caster's own sourced encounter familiar; willingness, alliance, animal type or another master's familiar does not establish ownership"));
         }
         Ok(())
     }
@@ -119,9 +119,9 @@ pub fn range_feet(
     })
     .transpose()
 }
-fn unique(ids: &[String]) -> Result<(), String> {
+fn unique(ids: &[String]) -> EngineResult<()> {
     if ids.iter().collect::<BTreeSet<_>>().len() != ids.len() {
-        return Err("Duplicate recipient ID".into());
+        return Err(EngineError::invalid_input("Duplicate recipient ID"));
     }
     Ok(())
 }
@@ -131,18 +131,27 @@ impl Engine {
         d: &CharacterDraft,
         target: &str,
         rule: Option<&TargetingRule>,
-    ) -> Result<bool, String> {
+    ) -> EngineResult<bool> {
         let Some(maximum) = rule.and_then(|rule| rule.maximum_size) else {
             return Ok(false);
         };
         let rank = if target == "self" {
             let snapshot = self.evaluate(d);
             if !snapshot.is_available() {
-                return Err(snapshot.diagnostics.join("; "));
+                return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
             }
             snapshot.size_rank
         } else {
-            *d.class_play.combat.tactics.actor_size_categories.get(target).ok_or("Record the recipient's actual size category before resolving this size-limited spell")? as usize
+            *d.class_play
+                .combat
+                .tactics
+                .actor_size_categories
+                .get(target)
+                .ok_or_else(|| {
+                    EngineError::missing_evidence(
+                        "Record the recipient's actual size category before resolving this size-limited spell",
+                    )
+                })? as usize
         };
         Ok(rank > maximum as usize)
     }
@@ -151,7 +160,7 @@ impl Engine {
         d: &CharacterDraft,
         id: &str,
         actor: SceneActor,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if id.trim().is_empty()
             || id.len() > 100
             || actor.space == 0
@@ -160,7 +169,7 @@ impl Engine {
             || actor.y.unsigned_abs() > 10000
             || actor.touch_reach_feet > 100
         {
-            return Err("Actor needs an ID, coordinates within 10000 squares, footprint 1–6, and reach 0–100 feet".into());
+            return Err(EngineError::invalid_input("Actor needs an ID, coordinates within 10000 squares, footprint 1–6, and reach 0–100 feet"));
         }
         let types = [
             "aberration",
@@ -190,7 +199,9 @@ impl Engine {
             || actor.body == TargetBody::Undead && actor.creature_type != "undead"
             || actor.body == TargetBody::Object && actor.creature_type != "object"
         {
-            return Err("Body and creature type disagree".into());
+            return Err(EngineError::invalid_input(
+                "Body and creature type disagree",
+            ));
         }
         let mut state = d.class_play.clone();
         // An undead approaching its turner does not end the effect.
@@ -207,7 +218,10 @@ impl Engine {
         }
         state.scene.actors.insert(id.into(), actor);
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
+        state.revision = state
+            .revision
+            .checked_add(1)
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(crate::class_play::PlayResult {
             state,
             success: true,
@@ -216,29 +230,30 @@ impl Engine {
             )],
         })
     }
-    pub fn weave_members(&self, d: &CharacterDraft, ids: &[String]) -> Result<(), String> {
+    pub fn weave_members(&self, d: &CharacterDraft, ids: &[String]) -> EngineResult<()> {
         unique(ids)?;
         if !d.class_play.scene.actors.contains_key("self") {
-            return Err("Register caster scene actor with ID self".into());
+            return Err(EngineError::missing_evidence(
+                "Register caster scene actor with ID self",
+            ));
         }
         for id in ids {
             if id == "self" {
-                return Err("The caster is connected automatically and is not an ally slot".into());
+                return Err(EngineError::invalid_input(
+                    "The caster is connected automatically and is not an ally slot",
+                ));
             }
-            let a = d
-                .class_play
-                .scene
-                .actors
-                .get(id)
-                .ok_or_else(|| format!("Unknown scene actor {id}"))?;
+            let a = d.class_play.scene.actors.get(id).ok_or_else(|| {
+                EngineError::missing_evidence(format!("Unknown scene actor {id}"))
+            })?;
             if !a.living()
                 || !a.allied
                 || !a.willing()
                 || !matches!(a.path, TargetPath::Clear | TargetPath::TransparentSolid)
             {
-                return Err(format!(
+                return Err(EngineError::rule_failure(format!(
                     "{id}: weaving requires a living, willing ally in sight"
-                ));
+                )));
             }
         }
         Ok(())
@@ -253,7 +268,7 @@ impl Engine {
         range: SpellRange,
         feet: Option<u32>,
         storage: bool,
-    ) -> Result<TargetResolution, String> {
+    ) -> EngineResult<TargetResolution> {
         unique(&selection.recipients)?;
         let t = d
             .class_play
@@ -261,58 +276,62 @@ impl Engine {
             .resources
             .tapestry
             .as_ref()
-            .ok_or("Weave a tapestry first")?;
+            .ok_or_else(|| EngineError::rule_failure("Weave a tapestry first"))?;
         let def = self
             .pack()
             .spells
             .values()
             .find(|s| s.name.eq_ignore_ascii_case(spell) || s.id.eq_ignore_ascii_case(spell))
-            .ok_or("Unknown spell")?;
-        let rule = def
-            .profile
-            .targeting
-            .as_ref()
-            .ok_or_else(|| format!("{}: structured targeting rules unavailable", def.name))?;
+            .ok_or_else(|| EngineError::invalid_input("Unknown spell"))?;
+        let rule = def.profile.targeting.as_ref().ok_or_else(|| {
+            EngineError::rule_data(format!(
+                "{}: structured targeting rules unavailable",
+                def.name
+            ))
+        })?;
         if rule.choices.is_empty() {
             if selection.choice.as_ref().is_some_and(|c| !c.is_empty()) {
-                return Err("This spell has no supported casting choice".into());
+                return Err(EngineError::invalid_input(
+                    "This spell has no supported casting choice",
+                ));
             }
         } else if !selection
             .choice
             .as_ref()
             .is_some_and(|c| rule.choices.contains(c))
         {
-            return Err(format!(
+            return Err(EngineError::invalid_input(format!(
                 "Choose one shared spell option: {}",
                 rule.choices.join(", ")
-            ));
+            )));
         }
         let caster = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Caster scene actor unavailable")?;
+            .ok_or_else(|| EngineError::missing_evidence("Caster scene actor unavailable"))?;
         let mut result = TargetResolution {
             eligible: vec![],
             rejected: vec![],
         };
         for id in &selection.recipients {
             if id != "self" && !t.members.contains(id) {
-                return Err(format!("{id} is not connected to this tapestry"));
+                return Err(EngineError::rule_failure(format!(
+                    "{id} is not connected to this tapestry"
+                )));
             }
-            let a = d
-                .class_play
-                .scene
-                .actors
-                .get(id)
-                .ok_or_else(|| format!("Scene actor {id} unavailable"))?;
+            let a = d.class_play.scene.actors.get(id).ok_or_else(|| {
+                EngineError::missing_evidence(format!("Scene actor {id} unavailable"))
+            })?;
             if storage {
                 result.eligible.push(id.clone());
                 continue;
             }
             let dist = distance(caster, a);
-            let magical_type = self.magical_creature_type(d, id)?;
+            let magical_type = self
+                .magical_creature_type(d, id)
+                .map_err(EngineError::from_legacy)?;
             let oversized = self.exceeds_spell_target_size(d, id, Some(rule))?;
             let reason = if a.body == TargetBody::Object || a.dead {
                 Some("objects cannot receive tapestry spells")
@@ -338,7 +357,9 @@ impl Engine {
             } else if range == SpellRange::Touch && dist > caster.touch_reach_feet {
                 Some("outside touch reach")
             } else if range != SpellRange::Touch
-                && dist > feet.ok_or("Numeric spell range unavailable")?
+                && dist
+                    > feet
+                        .ok_or_else(|| EngineError::rule_data("Numeric spell range unavailable"))?
             {
                 Some("outside spell range")
             } else if id != "self"
@@ -364,7 +385,7 @@ impl Engine {
                             &d.class_play.scene.actors[other],
                         ) > max
                         {
-                            return Err(format!("{id} and {other} exceed the spell's {max}-foot separation limit; select a smaller group"));
+                            return Err(EngineError::rule_failure(format!("{id} and {other} exceed the spell's {max}-foot separation limit; select a smaller group")));
                         }
                     }
                 }

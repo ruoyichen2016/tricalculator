@@ -1,9 +1,10 @@
 //! Full-level native class features, independent of any example build.
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::magic::*;
 use pcgen_core::CompiledRulePack;
 pub(crate) use pcgen_engine_core::play_queries::class_features::{
-    learned_spells, resolve_feature_values, sudden_pool, sudden_slots, validate_replacements,
+    learned_spells, resolve_feature_values, resolve_feature_values_checked, sudden_pool,
+    sudden_slots_checked, validate_replacements,
 };
 use pcgen_engine_core::play_queries::class_features::{same_feat, selected_level};
 pub use pcgen_engine_core::play_queries::class_features::{
@@ -19,6 +20,20 @@ pub(crate) struct GuardianSpiritSaveRoll<'a> {
     pub(crate) original: u32,
 }
 
+fn annotate_wu_jen_error(prefix: &str, error: EngineError) -> EngineError {
+    let message = format!("{prefix}: {}", error.message());
+    match error {
+        EngineError::InvalidInput(_) => EngineError::invalid_input(message),
+        EngineError::MissingEvidence(_) => EngineError::missing_evidence(message),
+        EngineError::NeedsRuling(_) => EngineError::needs_ruling(message),
+        EngineError::NotImplemented(_) => EngineError::not_implemented(message),
+        EngineError::RuleData(_) => EngineError::rule_data(message),
+        EngineError::Formula(_) => EngineError::formula(message),
+        EngineError::ArithmeticOverflow(_) => EngineError::overflow(message),
+        EngineError::RuleFailure(_) => EngineError::rule_failure(message),
+    }
+}
+
 impl Engine {
     pub fn select_creation_bonus_language(
         &self,
@@ -27,18 +42,18 @@ impl Engine {
         language: &str,
         racially_allowed: bool,
         eligibility_source: &str,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         if draft.build_history.is_some() || draft.total_level() != 1 {
-            return Err("Select starting bonus languages at character level 1; later/history acquisitions are separate".into());
+            return Err(EngineError::rule_failure("Select starting bonus languages at character level 1; later/history acquisitions are separate"));
         }
         if eligibility_source.trim().is_empty() || eligibility_source.len() > 1000 {
-            return Err(
-                "Record the racial bonus-language eligibility source or Wu Jen substitution".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Record the racial bonus-language eligibility source or Wu Jen substitution",
+            ));
         }
         let snapshot = self.evaluate(draft);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let capacity = if let Some(record) = draft.creation_bonus_languages.values().next() {
             record.capacity
@@ -47,13 +62,15 @@ impl Engine {
                 .stats
                 .get("INT")
                 .copied()
-                .ok_or("Starting Intelligence unavailable")?
+                .ok_or_else(|| EngineError::rule_data("Starting Intelligence unavailable"))?
                 - 10)
                 .div_euclid(2)
                 .max(0) as u32
         };
         if slot == 0 || slot > capacity || draft.creation_bonus_languages.contains_key(&slot) {
-            return Err("Select an unfilled starting Intelligence bonus-language slot".into());
+            return Err(EngineError::invalid_input(
+                "Select an unfilled starting Intelligence bonus-language slot",
+            ));
         }
         let entity = self
             .pack()
@@ -66,11 +83,11 @@ impl Engine {
                     && (entity.name.eq_ignore_ascii_case(language)
                         || entity.id.key.eq_ignore_ascii_case(language))
             })
-            .ok_or("Choose a cataloged language")?;
+            .ok_or_else(|| EngineError::invalid_input("Choose a cataloged language"))?;
         if snapshot.languages.iter().any(|known| {
             known.eq_ignore_ascii_case(&entity.name) || known.eq_ignore_ascii_case(&entity.id.key)
         }) {
-            return Err("This language is already known".into());
+            return Err(EngineError::rule_failure("This language is already known"));
         }
         if entity.name.eq_ignore_ascii_case("Druidic")
             || entity
@@ -78,7 +95,7 @@ impl Engine {
                 .iter()
                 .any(|tag| tag.eq_ignore_ascii_case("Secret"))
         {
-            return Err("Secret languages cannot be selected through ordinary starting bonus-language slots".into());
+            return Err(EngineError::rule_failure("Secret languages cannot be selected through ordinary starting bonus-language slots"));
         }
         let name = entity.name.to_ascii_lowercase();
         let class_option = draft.level_in_class("Wizard") > 0 && name == "draconic"
@@ -117,7 +134,7 @@ impl Engine {
                     .values()
                     .any(|record| record.wu_jen_substitution))
         {
-            return Err("Wu Jen can substitute Draconic or Giant for only one starting racial bonus-language choice".into());
+            return Err(EngineError::rule_failure("Wu Jen can substitute Draconic or Giant for only one starting racial bonus-language choice"));
         }
         let mut updated = draft.clone();
         updated.creation_bonus_languages.insert(
@@ -133,7 +150,7 @@ impl Engine {
             .class_play
             .revision
             .checked_add(1)
-            .ok_or("Revision overflow")?;
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(updated)
     }
     pub fn record_wu_jen_book_access(
@@ -142,9 +159,11 @@ impl Engine {
         book: &str,
         available: bool,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if draft.level_in_class("Wu Jen") == 0 || source.trim().is_empty() || source.len() > 1000 {
-            return Err("Identify the Wu Jen spellbook availability event and source".into());
+            return Err(EngineError::invalid_input(
+                "Identify the Wu Jen spellbook availability event and source",
+            ));
         }
         let book = book.trim();
         if book.is_empty()
@@ -164,10 +183,9 @@ impl Engine {
                 .get(&book.to_ascii_lowercase())
                 .is_some_and(|record| record.capacity.is_some())
         {
-            return Err(
-                "Choose a recorded Wu Jen spellbook or a source-identified empty physical book"
-                    .into(),
-            );
+            return Err(EngineError::missing_evidence(
+                "Choose a recorded Wu Jen spellbook or a source-identified empty physical book",
+            ));
         }
         let mut state = draft.class_play.clone();
         let capacity = state
@@ -184,16 +202,18 @@ impl Engine {
                 capacity,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Wu Jen book {book} available for preparation: {available}. Existing prepared spells and recorded knowledge are retained. Source: {source}")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Wu Jen book {book} available for preparation: {available}. Existing prepared spells and recorded knowledge are retained. Source: {source}")])
     }
     pub fn wu_jen_book_space(
         &self,
         draft: &CharacterDraft,
         book: &str,
-    ) -> Result<(u32, u32), String> {
+    ) -> EngineResult<(u32, u32)> {
         let book = book.trim();
         if book.is_empty() || book.len() > 200 {
-            return Err("Identify a physical spellbook in at most 200 bytes".into());
+            return Err(EngineError::invalid_input(
+                "Identify a physical spellbook in at most 200 bytes",
+            ));
         }
         let mut entries = std::collections::BTreeMap::new();
         for spell in draft.spells.iter().filter(|spell| {
@@ -208,14 +228,14 @@ impl Engine {
         }) {
             if let Some(old) = entries.insert(spell.name.trim().to_ascii_lowercase(), spell.level) {
                 if old != spell.level {
-                    return Err("Reconcile conflicting levels on duplicate entries in the same physical book".into());
+                    return Err(EngineError::rule_failure("Reconcile conflicting levels on duplicate entries in the same physical book"));
                 }
             }
         }
         let mut used = entries
             .values()
             .try_fold(0u32, |pages, level| pages.checked_add((*level).max(1)))
-            .ok_or("Spellbook page total overflow")?;
+            .ok_or_else(|| EngineError::overflow("Spellbook page total overflow"))?;
         for copy in draft
             .class_play
             .arcane
@@ -231,9 +251,9 @@ impl Engine {
             } else {
                 copy.pages
             };
-            used = used
-                .checked_add(occupied)
-                .ok_or("Reserved/spoiled spellbook page total overflow")?;
+            used = used.checked_add(occupied).ok_or_else(|| {
+                EngineError::overflow("Reserved/spoiled spellbook page total overflow")
+            })?;
         }
         for work in draft
             .class_play
@@ -256,7 +276,7 @@ impl Engine {
             };
             used = used
                 .checked_add(occupied)
-                .ok_or("Reconstruction book-page total overflow")?;
+                .ok_or_else(|| EngineError::overflow("Reconstruction book-page total overflow"))?;
         }
         let capacity = if let Some(capacity) = draft
             .class_play
@@ -266,7 +286,9 @@ impl Engine {
             .and_then(|record| record.capacity.as_ref())
         {
             if capacity.pages == 0 || capacity.pages > 100000 || capacity.source.trim().is_empty() {
-                return Err("Spellbook capacity lacks valid physical-source evidence".into());
+                return Err(EngineError::missing_evidence(
+                    "Spellbook capacity lacks valid physical-source evidence",
+                ));
             }
             capacity.pages
         } else {
@@ -281,7 +303,7 @@ impl Engine {
         pages: u32,
         source: &str,
         actual_book: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if draft.level_in_class("Wu Jen") == 0
             || !actual_book
             || pages == 0
@@ -289,15 +311,15 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 4000
         {
-            return Err(
-                "Record an actual physical spellbook capacity and its bounded source".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Record an actual physical spellbook capacity and its bounded source",
+            ));
         }
         let (used, _) = self.wu_jen_book_space(draft, book)?;
         if pages < used {
-            return Err(
-                "The recorded book capacity is smaller than its existing written spells".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "The recorded book capacity is smaller than its existing written spells",
+            ));
         }
         let mut state = draft.class_play.clone();
         let now = state.scene.encounter.seconds;
@@ -315,103 +337,24 @@ impl Engine {
             pages,
             source: source.trim().into(),
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Spellbook {}: {used}/{pages} pages. Capacity evidence recorded without changing current access, learning spells or granting preparations. Source: {source}",book.trim())])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Spellbook {}: {used}/{pages} pages. Capacity evidence recorded without changing current access, learning spells or granting preparations. Source: {source}",book.trim())])
     }
     pub fn acquire_wu_jen_level_spells(
         &self,
         draft: &CharacterDraft,
         book: &str,
         selected: &[String],
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         self.acquire_wu_jen_level_spells_at(draft, draft.level_in_class("Wu Jen"), book, selected)
     }
-    pub fn acquire_wu_jen_level_spells_at(
+    fn acquire_wu_jen_level_spells_historical(
         &self,
         draft: &CharacterDraft,
+        history: &pcgen_core::build::BuildHistory,
         level: u32,
         book: &str,
         selected: &[String],
-    ) -> Result<CharacterDraft, String> {
-        if level == 0
-            || level > draft.level_in_class("Wu Jen")
-            || draft.wu_jen_book_acquisitions.contains_key(&level)
-        {
-            return Err("Select an acquired unfilled Wu Jen free-book acquisition level".into());
-        }
-        if let Some(history) = &draft.build_history {
-            let acquired = draft
-                .advancement
-                .iter()
-                .find(|frame| {
-                    frame.lanes.iter().any(|lane| {
-                        lane.class_id.eq_ignore_ascii_case("Wu Jen") && lane.class_level == level
-                    })
-                })
-                .map(|frame| frame.character_level)
-                .ok_or("Wu Jen book acquisition frame unavailable")?;
-            if history.recorded_through < acquired {
-                return Err(
-                    "Record history through the Wu Jen book acquisition frame first".into(),
-                );
-            }
-            let index = history
-                .events
-                .partition_point(|event| event.level <= acquired);
-            let mut historical = draft.build_at(acquired, index)?;
-            historical
-                .wu_jen_book_acquisitions
-                .retain(|class_level, _| *class_level < level);
-            historical
-                .wu_jen_spell_secrets
-                .retain(|class_level, _| *class_level <= level);
-            historical
-                .wu_jen_taboos
-                .retain(|class_level, _| *class_level <= level);
-            historical
-                .extra_wu_jen_spell_secrets
-                .retain(|_, record| record.acquired_at <= acquired);
-            let selected =
-                self.acquire_wu_jen_level_spells_at(&historical, level, book, selected)?;
-            let record = selected
-                .wu_jen_book_acquisitions
-                .get(&level)
-                .ok_or("Validated book acquisition disappeared")?
-                .clone();
-            let spells = selected
-                .spells
-                .iter()
-                .skip(historical.spells.len())
-                .cloned()
-                .collect();
-            let mut updated = draft.clone();
-            updated
-                .build_history
-                .as_mut()
-                .ok_or("History disappeared")?
-                .events
-                .insert(
-                    index,
-                    pcgen_core::build::BuildEvent {
-                        level: acquired,
-                        action: pcgen_core::build::Acquisition::WuJenBookAcquisition {
-                            class_level: level,
-                            record,
-                            spells,
-                        },
-                    },
-                );
-            updated.refresh_build_projection()?;
-            self.require_wu_jen_native_acquisitions(&updated)?;
-            updated.class_play.revision = updated
-                .class_play
-                .revision
-                .checked_add(1)
-                .ok_or("Revision overflow")?;
-            return Ok(updated);
-        }
-        if level != draft.level_in_class("Wu Jen") {
-            return Err("Earlier free-book acquisitions require recorded history".into());
-        }
+    ) -> EngineResult<CharacterDraft> {
         let acquired = draft
             .advancement
             .iter()
@@ -420,36 +363,86 @@ impl Engine {
                     lane.class_id.eq_ignore_ascii_case("Wu Jen") && lane.class_level == level
                 })
             })
-            .ok_or("Wu Jen acquisition frame unavailable")?;
-        if acquired.character_level != draft.total_level() {
-            return Err("Free Wu Jen level spells must be selected at their actual class-level acquisition; later changes require historical backfill".into());
+            .map(|frame| frame.character_level)
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Wu Jen book acquisition frame unavailable")
+            })?;
+        if history.recorded_through < acquired {
+            return Err(EngineError::missing_evidence(
+                "Record history through the Wu Jen book acquisition frame first",
+            ));
         }
-        let definition = self
-            .pack()
-            .classes
-            .values()
-            .find(|class| class.id.eq_ignore_ascii_case("Wu Jen"))
-            .ok_or("Wu Jen class definition unavailable")?;
-        let maximum = definition
-            .spell_slots
+        let index = history
+            .events
+            .partition_point(|event| event.level <= acquired);
+        let mut historical = draft
+            .build_at(acquired, index)
+            .map_err(EngineError::from_legacy)?;
+        historical
+            .wu_jen_book_acquisitions
+            .retain(|class_level, _| *class_level < level);
+        historical
+            .wu_jen_spell_secrets
+            .retain(|class_level, _| *class_level <= level);
+        historical
+            .wu_jen_taboos
+            .retain(|class_level, _| *class_level <= level);
+        historical
+            .extra_wu_jen_spell_secrets
+            .retain(|_, record| record.acquired_at <= acquired);
+        let selected = self.acquire_wu_jen_level_spells_at(&historical, level, book, selected)?;
+        let record = selected
+            .wu_jen_book_acquisitions
             .get(&level)
-            .and_then(|slots| slots.len().checked_sub(1))
-            .ok_or("Wu Jen class-level spell access unavailable")?;
-        if book.trim().is_empty() || book.len() > 200 {
-            return Err("Identify the receiving Wu Jen spellbook in at most 200 bytes".into());
-        }
-        if level > 1 && !draft.wu_jen_book_acquisitions.contains_key(&1) {
-            return Err("Record the initial Wu Jen book before adding level-up spells; legacy backfill needs a historical transaction".into());
-        }
-        let snapshot = self.evaluate(draft);
-        if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
-        }
+            .ok_or_else(|| EngineError::rule_failure("Validated book acquisition disappeared"))?
+            .clone();
+        let spells = selected
+            .spells
+            .iter()
+            .skip(historical.spells.len())
+            .cloned()
+            .collect();
+        let mut updated = draft.clone();
+        updated
+            .build_history
+            .as_mut()
+            .ok_or_else(|| EngineError::missing_evidence("History disappeared"))?
+            .events
+            .insert(
+                index,
+                pcgen_core::build::BuildEvent {
+                    level: acquired,
+                    action: pcgen_core::build::Acquisition::WuJenBookAcquisition {
+                        class_level: level,
+                        record,
+                        spells,
+                    },
+                },
+            );
+        updated
+            .refresh_build_projection()
+            .map_err(EngineError::from_legacy)?;
+        self.require_wu_jen_native_acquisitions(&updated)?;
+        updated.class_play.revision = updated
+            .class_play
+            .revision
+            .checked_add(1)
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
+        Ok(updated)
+    }
+    fn collect_wu_jen_level_spell_additions(
+        &self,
+        draft: &CharacterDraft,
+        snapshot: &crate::CharacterSnapshot,
+        level: u32,
+        maximum: usize,
+        selected: &[String],
+    ) -> EngineResult<(Vec<(String, u32)>, i32)> {
         let intelligence = snapshot
             .stats
             .get("INT")
             .copied()
-            .ok_or("Intelligence unavailable")?;
+            .ok_or_else(|| EngineError::rule_data("Intelligence unavailable"))?;
         let modifier = (intelligence - 10).div_euclid(2);
         let count = if level == 1 {
             3 + modifier.max(0) as usize
@@ -457,11 +450,11 @@ impl Engine {
             2
         };
         if selected.len() != count {
-            return Err(format!(
+            return Err(EngineError::invalid_input(format!(
                 "This Wu Jen book acquisition requires exactly {count} selected spells"
-            ));
+            )));
         }
-        let catalog = self.spell_catalog(draft, "Wu Jen")?;
+        let catalog = self.spell_catalog_checked(draft, "Wu Jen")?;
         let own = |entry: &pcgen_core::DraftSpell| {
             entry
                 .class_id
@@ -469,7 +462,7 @@ impl Engine {
                 .is_some_and(|class| class.eq_ignore_ascii_case("Wu Jen"))
         };
         if level == 1 && draft.spells.iter().any(own) {
-            return Err("Existing Wu Jen book entries require reconciliation before initial-book acquisition".into());
+            return Err(EngineError::rule_failure("Existing Wu Jen book entries require reconciliation before initial-book acquisition"));
         }
         let mut names = std::collections::BTreeSet::new();
         let mut additions = vec![];
@@ -486,12 +479,16 @@ impl Engine {
             let spell = catalog
                 .iter()
                 .find(|spell| spell.spell.eq_ignore_ascii_case(name) && !spell.prohibited)
-                .ok_or("Choose a spell on the accessible Wu Jen list")?;
+                .ok_or_else(|| {
+                    EngineError::invalid_input("Choose a spell on the accessible Wu Jen list")
+                })?;
             if level == 1 && spell.level != 1 {
-                return Err("Initial selected Wu Jen book spells must be first level".into());
+                return Err(EngineError::invalid_input(
+                    "Initial selected Wu Jen book spells must be first level",
+                ));
             }
             if spell.level as usize > maximum {
-                return Err("Free Wu Jen level spells use the new actual Wu Jen class level, not later prestige casting advancement".into());
+                return Err(EngineError::rule_failure("Free Wu Jen level spells use the new actual Wu Jen class level, not later prestige casting advancement"));
             }
             if intelligence < 10 + spell.level as i32
                 || snapshot
@@ -501,7 +498,7 @@ impl Engine {
                     .unwrap_or(0)
                     == 0
             {
-                return Err("Learning requires sufficient Intelligence and an acquired castable spell level".into());
+                return Err(EngineError::rule_failure("Learning requires sufficient Intelligence and an acquired castable spell level"));
             }
             if !names.insert(spell.spell.clone())
                 || draft
@@ -509,17 +506,82 @@ impl Engine {
                     .iter()
                     .any(|entry| own(entry) && entry.name.eq_ignore_ascii_case(&spell.spell))
             {
-                return Err("Free level-up book acquisitions must add distinct new spells".into());
+                return Err(EngineError::rule_failure(
+                    "Free level-up book acquisitions must add distinct new spells",
+                ));
             }
             additions.push((spell.spell.clone(), spell.level));
         }
+        Ok((additions, modifier))
+    }
+    pub fn acquire_wu_jen_level_spells_at(
+        &self,
+        draft: &CharacterDraft,
+        level: u32,
+        book: &str,
+        selected: &[String],
+    ) -> EngineResult<CharacterDraft> {
+        if level == 0
+            || level > draft.level_in_class("Wu Jen")
+            || draft.wu_jen_book_acquisitions.contains_key(&level)
+        {
+            return Err(EngineError::invalid_input(
+                "Select an acquired unfilled Wu Jen free-book acquisition level",
+            ));
+        }
+        if let Some(history) = &draft.build_history {
+            return self
+                .acquire_wu_jen_level_spells_historical(draft, history, level, book, selected);
+        }
+        if level != draft.level_in_class("Wu Jen") {
+            return Err(EngineError::missing_evidence(
+                "Earlier free-book acquisitions require recorded history",
+            ));
+        }
+        let acquired = draft
+            .advancement
+            .iter()
+            .find(|frame| {
+                frame.lanes.iter().any(|lane| {
+                    lane.class_id.eq_ignore_ascii_case("Wu Jen") && lane.class_level == level
+                })
+            })
+            .ok_or_else(|| EngineError::missing_evidence("Wu Jen acquisition frame unavailable"))?;
+        if acquired.character_level != draft.total_level() {
+            return Err(EngineError::rule_failure("Free Wu Jen level spells must be selected at their actual class-level acquisition; later changes require historical backfill"));
+        }
+        let definition = self
+            .pack()
+            .classes
+            .values()
+            .find(|class| class.id.eq_ignore_ascii_case("Wu Jen"))
+            .ok_or_else(|| EngineError::rule_data("Wu Jen class definition unavailable"))?;
+        let maximum = definition
+            .spell_slots
+            .get(&level)
+            .and_then(|slots| slots.len().checked_sub(1))
+            .ok_or_else(|| EngineError::rule_data("Wu Jen class-level spell access unavailable"))?;
+        if book.trim().is_empty() || book.len() > 200 {
+            return Err(EngineError::invalid_input(
+                "Identify the receiving Wu Jen spellbook in at most 200 bytes",
+            ));
+        }
+        if level > 1 && !draft.wu_jen_book_acquisitions.contains_key(&1) {
+            return Err(EngineError::rule_failure("Record the initial Wu Jen book before adding level-up spells; legacy backfill needs a historical transaction"));
+        }
+        let snapshot = self.evaluate(draft);
+        if !snapshot.is_available() {
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
+        }
+        let (additions, modifier) =
+            self.collect_wu_jen_level_spell_additions(draft, &snapshot, level, maximum, selected)?;
         let (used, capacity) = self.wu_jen_book_space(draft, book)?;
         let added = additions
             .iter()
             .try_fold(0u32, |pages, (_, level)| pages.checked_add((*level).max(1)))
-            .ok_or("New spellbook page total overflow")?;
+            .ok_or_else(|| EngineError::overflow("New spellbook page total overflow"))?;
         if used.checked_add(added).is_none_or(|pages| pages > capacity) {
-            return Err(format!("Receiving book has {used}/{capacity} pages; the new spells require {added} more pages"));
+            return Err(EngineError::rule_failure(format!("Receiving book has {used}/{capacity} pages; the new spells require {added} more pages")));
         }
         let mut updated = draft.clone();
         let recorded = additions.iter().map(|(name, _)| name.clone()).collect();
@@ -561,7 +623,7 @@ impl Engine {
             .class_play
             .revision
             .checked_add(1)
-            .ok_or("Revision overflow")?;
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(updated)
     }
     pub fn extra_spell_secret_count(&self, draft: &CharacterDraft) -> usize {
@@ -579,18 +641,19 @@ impl Engine {
     fn extra_spell_secret_history_sources(
         &self,
         draft: &CharacterDraft,
-    ) -> Result<Vec<usize>, String> {
+    ) -> EngineResult<Vec<usize>> {
         use pcgen_core::build::Acquisition;
-        let history = draft
-            .build_history
-            .as_ref()
-            .ok_or("Extra Spell Secret acquisition history is missing")?;
+        let history = draft.build_history.as_ref().ok_or_else(|| {
+            EngineError::missing_evidence("Extra Spell Secret acquisition history is missing")
+        })?;
         let definition = self
             .pack()
             .entities
             .iter()
             .find(|feat| feat.name.eq_ignore_ascii_case("Extra Spell Secret"))
-            .ok_or("Extra Spell Secret feat definition unavailable")?;
+            .ok_or_else(|| {
+                EngineError::rule_data("Extra Spell Secret feat definition unavailable")
+            })?;
         let matches =
             |name: &str| same_feat(name, &definition.name) || same_feat(name, &definition.id.key);
         let mut active = Vec::new();
@@ -600,10 +663,9 @@ impl Engine {
                 Acquisition::RetrainFeat { old, new } => {
                     if matches(old) {
                         if active.is_empty() {
-                            return Err(
-                                "Extra Spell Secret retraining has no prior feat acquisition"
-                                    .into(),
-                            );
+                            return Err(EngineError::rule_failure(
+                                "Extra Spell Secret retraining has no prior feat acquisition",
+                            ));
                         }
                         active.remove(0);
                     }
@@ -616,6 +678,78 @@ impl Engine {
         }
         Ok(active)
     }
+    fn select_extra_wu_jen_spell_secret_historical(
+        &self,
+        draft: &CharacterDraft,
+        history: &pcgen_core::build::BuildHistory,
+        slot: u32,
+        spell: &str,
+        modification: SpellRule,
+        taboo: &str,
+    ) -> EngineResult<CharacterDraft> {
+        let sources = self.extra_spell_secret_history_sources(draft)?;
+        let feat_index = *sources.get((slot - 1) as usize).ok_or_else(|| {
+            EngineError::missing_evidence(
+                "This extra-secret feat instance lacks a recorded acquisition source",
+            )
+        })?;
+        let acquired = history.events[feat_index].level;
+        if history.recorded_through < acquired {
+            return Err(EngineError::missing_evidence(
+                "Record history through the supporting Extra Spell Secret feat first",
+            ));
+        }
+        let index = history
+            .events
+            .partition_point(|event| event.level <= acquired);
+        let mut historical = draft
+            .build_at(acquired, index)
+            .map_err(EngineError::from_legacy)?;
+        let wu_level = historical.level_in_class("Wu Jen");
+        historical
+            .wu_jen_spell_secrets
+            .retain(|level, _| *level <= wu_level);
+        historical
+            .wu_jen_taboos
+            .retain(|level, _| *level <= wu_level);
+        historical
+            .extra_wu_jen_spell_secrets
+            .retain(|_, record| record.acquired_at <= acquired);
+        historical
+            .wu_jen_book_acquisitions
+            .retain(|level, _| *level <= wu_level);
+        let selected =
+            self.select_extra_wu_jen_spell_secret(&historical, slot, spell, modification, taboo)?;
+        let record = selected
+            .extra_wu_jen_spell_secrets
+            .get(&slot)
+            .ok_or_else(|| EngineError::rule_failure("Validated extra secret disappeared"))?
+            .clone();
+        let mut updated = draft.clone();
+        updated
+            .build_history
+            .as_mut()
+            .ok_or_else(|| EngineError::missing_evidence("History disappeared"))?
+            .events
+            .insert(
+                index,
+                pcgen_core::build::BuildEvent {
+                    level: acquired,
+                    action: pcgen_core::build::Acquisition::WuJenExtraSpellSecret { slot, record },
+                },
+            );
+        updated
+            .refresh_build_projection()
+            .map_err(EngineError::from_legacy)?;
+        self.require_wu_jen_native_acquisitions(&updated)?;
+        self.wu_jen_secret_modifications(&updated, "Wu Jen", spell)?;
+        updated.class_play.revision = updated
+            .class_play
+            .revision
+            .checked_add(1)
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
+        Ok(updated)
+    }
     pub fn select_extra_wu_jen_spell_secret(
         &self,
         draft: &CharacterDraft,
@@ -623,96 +757,44 @@ impl Engine {
         spell: &str,
         modification: SpellRule,
         taboo: &str,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         if draft.level_in_class("Wu Jen") < 3 {
-            return Err("Extra Spell Secret requires the Spell Secret class ability".into());
+            return Err(EngineError::rule_failure(
+                "Extra Spell Secret requires the Spell Secret class ability",
+            ));
         }
         if slot == 0
             || slot as usize > self.extra_spell_secret_count(draft)
             || draft.extra_wu_jen_spell_secrets.contains_key(&slot)
         {
-            return Err("Select an unfilled ordinal belonging to an actually selected Extra Spell Secret feat".into());
+            return Err(EngineError::invalid_input("Select an unfilled ordinal belonging to an actually selected Extra Spell Secret feat"));
         }
         if let Some(history) = &draft.build_history {
-            let sources = self.extra_spell_secret_history_sources(draft)?;
-            let feat_index = *sources
-                .get((slot - 1) as usize)
-                .ok_or("This extra-secret feat instance lacks a recorded acquisition source")?;
-            let acquired = history.events[feat_index].level;
-            if history.recorded_through < acquired {
-                return Err(
-                    "Record history through the supporting Extra Spell Secret feat first".into(),
-                );
-            }
-            let index = history
-                .events
-                .partition_point(|event| event.level <= acquired);
-            let mut historical = draft.build_at(acquired, index)?;
-            let wu_level = historical.level_in_class("Wu Jen");
-            historical
-                .wu_jen_spell_secrets
-                .retain(|level, _| *level <= wu_level);
-            historical
-                .wu_jen_taboos
-                .retain(|level, _| *level <= wu_level);
-            historical
-                .extra_wu_jen_spell_secrets
-                .retain(|_, record| record.acquired_at <= acquired);
-            historical
-                .wu_jen_book_acquisitions
-                .retain(|level, _| *level <= wu_level);
-            let selected = self.select_extra_wu_jen_spell_secret(
-                &historical,
+            return self.select_extra_wu_jen_spell_secret_historical(
+                draft,
+                history,
                 slot,
                 spell,
                 modification,
                 taboo,
-            )?;
-            let record = selected
-                .extra_wu_jen_spell_secrets
-                .get(&slot)
-                .ok_or("Validated extra secret disappeared")?
-                .clone();
-            let mut updated = draft.clone();
-            updated
-                .build_history
-                .as_mut()
-                .ok_or("History disappeared")?
-                .events
-                .insert(
-                    index,
-                    pcgen_core::build::BuildEvent {
-                        level: acquired,
-                        action: pcgen_core::build::Acquisition::WuJenExtraSpellSecret {
-                            slot,
-                            record,
-                        },
-                    },
-                );
-            updated.refresh_build_projection()?;
-            self.require_wu_jen_native_acquisitions(&updated)?;
-            self.wu_jen_secret_modifications(&updated, "Wu Jen", spell)?;
-            updated.class_play.revision = updated
-                .class_play
-                .revision
-                .checked_add(1)
-                .ok_or("Revision overflow")?;
-            return Ok(updated);
+            );
         }
         if !matches!(
             modification,
             SpellRule::Enlarge | SpellRule::Extend | SpellRule::Still | SpellRule::Silent
         ) {
-            return Err("Extra Spell Secret permits Enlarge, Extend, Still or Silent".into());
+            return Err(EngineError::invalid_input(
+                "Extra Spell Secret permits Enlarge, Extend, Still or Silent",
+            ));
         }
         let snapshot = self.evaluate(draft);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let mut diagnostics = vec![];
         let levels = crate::magic::casting_levels(self.pack(), draft, &mut diagnostics);
         if !diagnostics.is_empty() {
-            return Err(diagnostics.join("; "));
+            return Err(EngineError::rule_failure(diagnostics.join("; ")));
         }
         let can_cast_second = self.pack().classes.values().any(|class| {
             if !matches!(
@@ -740,20 +822,22 @@ impl Engine {
                     > 0
         });
         if !can_cast_second {
-            return Err("Extra Spell Secret requires second-level spellcasting from an acquired arcane or divine track".into());
+            return Err(EngineError::rule_failure("Extra Spell Secret requires second-level spellcasting from an acquired arcane or divine track"));
         }
         let selected = self
-            .spell_catalog(draft, "Wu Jen")?
+            .spell_catalog_checked(draft, "Wu Jen")?
             .into_iter()
             .find(|entry| {
                 entry.known && !entry.prohibited && entry.spell.eq_ignore_ascii_case(spell)
             })
-            .ok_or("Choose a known Wu Jen spell")?;
+            .ok_or_else(|| EngineError::rule_failure("Choose a known Wu Jen spell"))?;
         if self
             .wu_jen_secret_modifications(draft, "Wu Jen", &selected.spell)?
             .contains(&modification)
         {
-            return Err("This spell already has that permanent modification".into());
+            return Err(EngineError::rule_failure(
+                "This spell already has that permanent modification",
+            ));
         }
         let taboo = taboo.trim();
         if taboo.is_empty()
@@ -767,7 +851,9 @@ impl Engine {
                 .values()
                 .any(|old| old.taboo.eq_ignore_ascii_case(taboo))
         {
-            return Err("Choose an additional distinct taboo for this extra spell secret".into());
+            return Err(EngineError::invalid_input(
+                "Choose an additional distinct taboo for this extra spell secret",
+            ));
         }
         let mut updated = draft.clone();
         updated.extra_wu_jen_spell_secrets.insert(
@@ -785,7 +871,7 @@ impl Engine {
             .class_play
             .revision
             .checked_add(1)
-            .ok_or("Revision overflow")?;
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(updated)
     }
     pub fn has_guardian_spirit(&self, draft: &CharacterDraft) -> bool {
@@ -802,16 +888,21 @@ impl Engine {
         casting: &str,
         reroll: u32,
         immediate_confirmed: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let cast = draft
             .class_play
             .scene
             .cast_effects
             .get(casting)
-            .ok_or("Register the incoming spell before selecting Guardian Spirit")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence(
+                    "Register the incoming spell before selecting Guardian Spirit",
+                )
+            })?;
+        if !immediate_confirmed || !(1..=20).contains(&reroll) {
+            return Err(EngineError::invalid_input("Guardian Spirit requires its feat, one unspent daily save reroll, an unresolved save and immediate-use confirmation; resolve other pending save rerolls first"));
+        }
         if !self.has_guardian_spirit(draft)
-            || !immediate_confirmed
-            || !(1..=20).contains(&reroll)
             || draft
                 .class_play
                 .scene
@@ -835,7 +926,7 @@ impl Engine {
                 .is_none_or(|defense| defense.save == SaveKind::None)
             || cast.resolved.contains_key(&format!("{}:self", cast.round))
         {
-            return Err("Guardian Spirit requires its feat, one unspent daily save reroll, an unresolved save and immediate-use confirmation; resolve other pending save rerolls first".into());
+            return Err(EngineError::rule_failure("Guardian Spirit requires its feat, one unspent daily save reroll, an unresolved save and immediate-use confirmation; resolve other pending save rerolls first"));
         }
         let mut state = draft.class_play.clone();
         state.arcane.guardian_spirit_save = Some(GuardianSpiritSave {
@@ -845,17 +936,19 @@ impl Engine {
             seconds: state.scene.encounter.seconds,
             reroll,
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Guardian Spirit replacement d20 {reroll} queued for self against {casting}, round {}. One daily save use is spent only when the actual save is made; the replacement is used even if worse. Immediate use after the original roll must be confirmed before consequences commit.",cast.round)])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Guardian Spirit replacement d20 {reroll} queued for self against {casting}, round {}. One daily save use is spent only when the actual save is made; the replacement is used even if worse. Immediate use after the original roll must be confirmed before consequences commit.",cast.round)])
     }
     pub fn clear_guardian_spirit_save(
         &self,
         draft: &CharacterDraft,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let mut state = draft.class_play.clone();
         if state.arcane.guardian_spirit_save.take().is_none() {
-            return Err("No pending Guardian Spirit save input to clear".into());
+            return Err(EngineError::rule_failure(
+                "No pending Guardian Spirit save input to clear",
+            ));
         }
-        crate::feature_resolution::finish(state,true,vec!["Pending Guardian Spirit save input cleared. No completed save was changed and no spent daily use was restored.".into()])
+        crate::primitives::sla::finish_checked(state,true,vec!["Pending Guardian Spirit save input cleared. No completed save was changed and no spent daily use was restored.".into()])
     }
     pub(crate) fn guardian_spirit_save_roll(
         &self,
@@ -863,7 +956,7 @@ impl Engine {
         state: &mut pcgen_core::class_play::ClassPlay,
         req: GuardianSpiritSaveRoll<'_>,
         facts: &mut Vec<String>,
-    ) -> Result<u32, String> {
+    ) -> EngineResult<u32> {
         let GuardianSpiritSaveRoll {
             kind,
             casting,
@@ -894,17 +987,18 @@ impl Engine {
                 >= 1
             || state.combat.tactics.next_lucky_save.is_some()
         {
-            return Err(
-                "Guardian Spirit save eligibility changed or another save reroll is pending".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Guardian Spirit save eligibility changed or another save reroll is pending",
+            ));
         }
-        let queued = state
-            .arcane
-            .guardian_spirit_save
-            .take()
-            .ok_or("Guardian Spirit queue unavailable")?;
+        let queued =
+            state.arcane.guardian_spirit_save.take().ok_or_else(|| {
+                EngineError::missing_evidence("Guardian Spirit queue unavailable")
+            })?;
         if !(1..=20).contains(&original) || !(1..=20).contains(&queued.reroll) {
-            return Err("Guardian Spirit requires two valid save d20 rolls".into());
+            return Err(EngineError::invalid_input(
+                "Guardian Spirit requires two valid save d20 rolls",
+            ));
         }
         state
             .scene
@@ -918,24 +1012,28 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         name: &str,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         const POOL: &str = crate::bonus_feats::WU_JEN_BONUS_METAMAGIC_TRACK;
         let Some(&slot_level) =
             crate::bonus_feats::wu_jen_bonus_metamagic_levels(self.pack()).first()
         else {
-            return Err("Wu Jen bonus metamagic feat slot is absent from the active rules".into());
+            return Err(EngineError::rule_data(
+                "Wu Jen bonus metamagic feat slot is absent from the active rules",
+            ));
         };
         if draft.level_in_class("Wu Jen") < slot_level
             || draft.build_history.is_none() && draft.level_in_class("Wu Jen") != slot_level
         {
-            return Err(format!("Select the Wu Jen bonus metamagic feat at class level {slot_level} or through its actual historical acquisition frame"));
+            return Err(EngineError::rule_failure(format!("Select the Wu Jen bonus metamagic feat at class level {slot_level} or through its actual historical acquisition frame")));
         }
         if draft
             .abilities
             .iter()
             .any(|(pool, _)| pool.eq_ignore_ascii_case(POOL))
         {
-            return Err("The Wu Jen first-level bonus feat is already selected".into());
+            return Err(EngineError::rule_failure(
+                "The Wu Jen first-level bonus feat is already selected",
+            ));
         }
         if let Some(history) = &draft.build_history {
             let acquired = draft
@@ -948,7 +1046,9 @@ impl Engine {
                     })
                 })
                 .map(|frame| frame.character_level)
-                .ok_or("Initial Wu Jen acquisition frame unavailable")?;
+                .ok_or_else(|| {
+                    EngineError::missing_evidence("Initial Wu Jen acquisition frame unavailable")
+                })?;
             if history.recorded_through < acquired
                 || history.events.iter().any(|event| {
                     matches!(
@@ -957,25 +1057,27 @@ impl Engine {
                     )
                 })
             {
-                return Err("Record history through the first Wu Jen frame and retain any existing bonus metamagic event".into());
+                return Err(EngineError::rule_failure("Record history through the first Wu Jen frame and retain any existing bonus metamagic event"));
             }
             let index = history
                 .events
                 .partition_point(|event| event.level <= acquired);
-            let historical = draft.build_at(acquired, index)?;
+            let historical = draft
+                .build_at(acquired, index)
+                .map_err(EngineError::from_legacy)?;
             let selected = self.select_wu_jen_bonus_metamagic(&historical, name)?;
             let feat = selected
                 .abilities
                 .iter()
                 .find(|(pool, _)| pool.eq_ignore_ascii_case(POOL))
                 .map(|(_, feat)| feat.clone())
-                .ok_or("Validated bonus feat disappeared")?;
+                .ok_or_else(|| EngineError::rule_failure("Validated bonus feat disappeared"))?;
             let definition = self
                 .pack()
                 .entities
                 .iter()
                 .find(|entity| entity.name.eq_ignore_ascii_case(&feat))
-                .ok_or("Validated feat definition disappeared")?;
+                .ok_or_else(|| EngineError::rule_data("Validated feat definition disappeared"))?;
             let repeatable = self
                 .pack()
                 .abilities
@@ -983,13 +1085,13 @@ impl Engine {
                 .is_some_and(|ability| ability.multi == Some(true));
             if !repeatable && crate::effects::ability_matches_draft(self.pack(), draft, definition)
             {
-                return Err("This nonrepeatable feat was already acquired elsewhere; historical bonus selection cannot duplicate a later acquisition".into());
+                return Err(EngineError::rule_failure("This nonrepeatable feat was already acquired elsewhere; historical bonus selection cannot duplicate a later acquisition"));
             }
             let mut updated = draft.clone();
             updated
                 .build_history
                 .as_mut()
-                .ok_or("History disappeared")?
+                .ok_or_else(|| EngineError::missing_evidence("History disappeared"))?
                 .events
                 .insert(
                     index,
@@ -998,13 +1100,15 @@ impl Engine {
                         action: pcgen_core::build::Acquisition::WuJenBonusMetamagic { feat },
                     },
                 );
-            updated.refresh_build_projection()?;
+            updated
+                .refresh_build_projection()
+                .map_err(EngineError::from_legacy)?;
             self.require_wu_jen_native_acquisitions(&updated)?;
             updated.class_play.revision = updated
                 .class_play
                 .revision
                 .checked_add(1)
-                .ok_or("Revision overflow")?;
+                .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
             return Ok(updated);
         }
         let feat = self
@@ -1014,17 +1118,19 @@ impl Engine {
             .find(|feat| {
                 feat.name.eq_ignore_ascii_case(name) || feat.id.key.eq_ignore_ascii_case(name)
             })
-            .ok_or("Unknown bonus metamagic feat")?;
+            .ok_or_else(|| EngineError::invalid_input("Unknown bonus metamagic feat"))?;
         if !feat
             .type_tags
             .iter()
             .any(|tag| tag.eq_ignore_ascii_case("Metamagic"))
         {
-            return Err("Wu Jen's first-level bonus feat must be a metamagic feat".into());
+            return Err(EngineError::invalid_input(
+                "Wu Jen's first-level bonus feat must be a metamagic feat",
+            ));
         }
         let state = self.apply_effects(draft);
         if !state.diagnostics.is_empty() {
-            return Err(state.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(state.diagnostics.join("; ")));
         }
         let repeatable = self
             .pack()
@@ -1032,12 +1138,16 @@ impl Engine {
             .get(&feat.id.key)
             .is_some_and(|ability| ability.multi == Some(true));
         if !repeatable && crate::effects::ability_matches_draft(self.pack(), draft, feat) {
-            return Err("This nonrepeatable metamagic feat is already possessed".into());
+            return Err(EngineError::rule_failure(
+                "This nonrepeatable metamagic feat is already possessed",
+            ));
         }
         if feat.requirements.iter().any(|requirement| {
             crate::effects::predicate_result(Some(requirement), draft, &state) != Some(true)
         }) {
-            return Err("Wu Jen bonus metamagic prerequisites must be met at acquisition".into());
+            return Err(EngineError::rule_failure(
+                "Wu Jen bonus metamagic prerequisites must be met at acquisition",
+            ));
         }
         let mut updated = draft.clone();
         updated.abilities.push((POOL.into(), feat.name.clone()));
@@ -1049,7 +1159,7 @@ impl Engine {
             .class_play
             .revision
             .checked_add(1)
-            .ok_or("Revision overflow")?;
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(updated)
     }
     pub fn wu_jen_mastery_save_delta(
@@ -1059,7 +1169,7 @@ impl Engine {
         spell: &str,
         origin: &pcgen_core::class_play::EffectOrigin,
         save: SaveKind,
-    ) -> Result<i32, String> {
+    ) -> EngineResult<i32> {
         if target != "self"
             || save == SaveKind::None
             || !matches!(origin, pcgen_core::class_play::EffectOrigin::Spell)
@@ -1072,7 +1182,9 @@ impl Engine {
         let before = self.evaluate_class_spell_save_context(draft, true, false);
         let after = self.evaluate_class_spell_save_context(draft, true, true);
         if !before.is_available() || !after.is_available() {
-            return Err("Elemental Mastery save context unavailable".into());
+            return Err(EngineError::rule_failure(
+                "Elemental Mastery save context unavailable",
+            ));
         }
         let key = match save {
             SaveKind::Fortitude => "Fortitude",
@@ -1084,26 +1196,28 @@ impl Engine {
             .saves
             .get(key)
             .copied()
-            .ok_or("Elemental Mastery save unavailable")?
+            .ok_or_else(|| EngineError::rule_data("Elemental Mastery save unavailable"))?
             .checked_sub(
-                before
-                    .saves
-                    .get(key)
-                    .copied()
-                    .ok_or("Baseline conditional save unavailable")?,
+                before.saves.get(key).copied().ok_or_else(|| {
+                    EngineError::rule_data("Baseline conditional save unavailable")
+                })?,
             )
-            .ok_or("Elemental Mastery save delta overflow".into())
+            .ok_or_else(|| EngineError::overflow("Elemental Mastery save delta overflow"))
     }
     pub fn select_wu_jen_elemental_mastery(
         &self,
         draft: &CharacterDraft,
         element: WuJenElement,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         if draft.level_in_class("Wu Jen") < 6 {
-            return Err("Elemental Mastery requires Wu Jen 6".into());
+            return Err(EngineError::rule_failure(
+                "Elemental Mastery requires Wu Jen 6",
+            ));
         }
         if draft.wu_jen_elemental_mastery.is_some() {
-            return Err("Wu Jen Elemental Mastery is already selected".into());
+            return Err(EngineError::rule_failure(
+                "Wu Jen Elemental Mastery is already selected",
+            ));
         }
         let mut updated = draft.clone();
         if updated.build_history.is_some() {
@@ -1116,11 +1230,15 @@ impl Engine {
                     })
                 })
                 .map(|frame| frame.character_level)
-                .ok_or("Elemental Mastery's Wu Jen level-6 acquisition frame is unavailable")?;
+                .ok_or_else(|| {
+                    EngineError::missing_evidence(
+                        "Elemental Mastery's Wu Jen level-6 acquisition frame is unavailable",
+                    )
+                })?;
             let history = updated
                 .build_history
                 .as_mut()
-                .ok_or("Acquisition history disappeared")?;
+                .ok_or_else(|| EngineError::missing_evidence("Acquisition history disappeared"))?;
             if history.recorded_through < acquired
                 || history.events.iter().any(|event| {
                     matches!(
@@ -1129,7 +1247,7 @@ impl Engine {
                     )
                 })
             {
-                return Err("Record history through the acquisition frame and retain the existing permanent mastery event".into());
+                return Err(EngineError::rule_failure("Record history through the acquisition frame and retain the existing permanent mastery event"));
             }
             let index = history
                 .events
@@ -1141,7 +1259,9 @@ impl Engine {
                     action: pcgen_core::build::Acquisition::WuJenElementalMastery { element },
                 },
             );
-            updated.refresh_build_projection()?;
+            updated
+                .refresh_build_projection()
+                .map_err(EngineError::from_legacy)?;
             self.require_wu_jen_native_acquisitions(&updated)?;
         } else {
             updated.wu_jen_elemental_mastery = Some(element);
@@ -1150,7 +1270,7 @@ impl Engine {
             .class_play
             .revision
             .checked_add(1)
-            .ok_or("Revision overflow")?;
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(updated)
     }
     /// CAr pp.91–95, explicitly grouped spell-list entries.
@@ -1229,18 +1349,22 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         taboo: &str,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         if draft.level_in_class("Wu Jen") == 0
             || draft.build_history.is_none() && draft.level_in_class("Wu Jen") != 1
         {
-            return Err("Select the initial taboo at Wu Jen level 1 or through its actual historical acquisition frame".into());
+            return Err(EngineError::rule_failure("Select the initial taboo at Wu Jen level 1 or through its actual historical acquisition frame"));
         }
         if draft.wu_jen_taboos.contains_key(&1) {
-            return Err("The initial Wu Jen taboo is already selected".into());
+            return Err(EngineError::rule_failure(
+                "The initial Wu Jen taboo is already selected",
+            ));
         }
         let taboo = taboo.trim();
         if taboo.is_empty() || taboo.len() > 1000 {
-            return Err("Describe the initial Wu Jen taboo in at most 1000 bytes".into());
+            return Err(EngineError::invalid_input(
+                "Describe the initial Wu Jen taboo in at most 1000 bytes",
+            ));
         }
         if draft
             .wu_jen_taboos
@@ -1251,7 +1375,7 @@ impl Engine {
                 .values()
                 .any(|record| record.taboo.trim().eq_ignore_ascii_case(taboo))
         {
-            return Err("This taboo is already recorded".into());
+            return Err(EngineError::rule_failure("This taboo is already recorded"));
         }
         let mut updated = draft.clone();
         if updated.build_history.is_some() {
@@ -1264,11 +1388,13 @@ impl Engine {
                     })
                 })
                 .map(|frame| frame.character_level)
-                .ok_or("Initial Wu Jen acquisition frame unavailable")?;
+                .ok_or_else(|| {
+                    EngineError::missing_evidence("Initial Wu Jen acquisition frame unavailable")
+                })?;
             let history = updated
                 .build_history
                 .as_mut()
-                .ok_or("History disappeared")?;
+                .ok_or_else(|| EngineError::missing_evidence("History disappeared"))?;
             if history.recorded_through < acquired
                 || history.events.iter().any(|event| {
                     matches!(
@@ -1277,7 +1403,7 @@ impl Engine {
                     )
                 })
             {
-                return Err("Record history through the initial Wu Jen frame and preserve any existing initial taboo event".into());
+                return Err(EngineError::rule_failure("Record history through the initial Wu Jen frame and preserve any existing initial taboo event"));
             }
             let index = history
                 .events
@@ -1291,7 +1417,9 @@ impl Engine {
                     },
                 },
             );
-            updated.refresh_build_projection()?;
+            updated
+                .refresh_build_projection()
+                .map_err(EngineError::from_legacy)?;
             self.require_wu_jen_native_acquisitions(&updated)?;
         } else {
             updated.wu_jen_taboos.insert(1, taboo.into());
@@ -1300,7 +1428,7 @@ impl Engine {
             .class_play
             .revision
             .checked_add(1)
-            .ok_or("Revision overflow")?;
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(updated)
     }
     pub fn record_wu_jen_taboo_breach(
@@ -1310,16 +1438,20 @@ impl Engine {
         taboo_level: u32,
         source: &str,
         violation_confirmed: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if draft.level_in_class("Wu Jen") == 0 || !violation_confirmed {
-            return Err("Confirm an actual violation by a Wu Jen".into());
+            return Err(EngineError::rule_failure(
+                "Confirm an actual violation by a Wu Jen",
+            ));
         }
         if event.trim().is_empty()
             || event.len() > 200
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            return Err("Identify the taboo violation event and adjudication source".into());
+            return Err(EngineError::invalid_input(
+                "Identify the taboo violation event and adjudication source",
+            ));
         }
         if draft
             .class_play
@@ -1327,15 +1459,21 @@ impl Engine {
             .wu_jen_taboo_breaches
             .contains_key(event)
         {
-            return Err("This taboo violation is already recorded".into());
+            return Err(EngineError::rule_failure(
+                "This taboo violation is already recorded",
+            ));
         }
         let taboo = draft
             .wu_jen_taboos
             .get(&taboo_level)
             .filter(|taboo| !taboo.trim().is_empty())
-            .ok_or("Select a recorded taboo that was actually violated")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Select a recorded taboo that was actually violated")
+            })?;
         if taboo_level > draft.level_in_class("Wu Jen") {
-            return Err("The violated taboo is not yet acquired".into());
+            return Err(EngineError::rule_failure(
+                "The violated taboo is not yet acquired",
+            ));
         }
         let mut state = draft.class_play.clone();
         let seconds = state.scene.encounter.seconds;
@@ -1350,12 +1488,12 @@ impl Engine {
                 cleared_at: None,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Wu Jen taboo violated: {taboo}. Further spellcasting is unavailable for the remainder of the day; existing effects are not dispelled. Source: {source}")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Wu Jen taboo violated: {taboo}. Further spellcasting is unavailable for the remainder of the day; existing effects are not dispelled. Source: {source}")])
     }
     pub(crate) fn require_wu_jen_taboo_spellcasting(
         &self,
         draft: &CharacterDraft,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if draft
             .class_play
             .arcane
@@ -1363,7 +1501,7 @@ impl Engine {
             .values()
             .any(|breach| breach.cleared_at.is_none())
         {
-            return Err("A recorded Wu Jen taboo violation prevents further spellcasting today; no action, preparation or slot was spent".into());
+            return Err(EngineError::rule_failure("A recorded Wu Jen taboo violation prevents further spellcasting today; no action, preparation or slot was spent"));
         }
         Ok(())
     }
@@ -1374,11 +1512,11 @@ impl Engine {
         slot: u32,
         source: &str,
         violation_confirmed: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let record = draft
             .extra_wu_jen_spell_secrets
             .get(&slot)
-            .ok_or("Unknown extra spell secret taboo")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown extra spell secret taboo"))?;
         if draft.level_in_class("Wu Jen") == 0
             || !violation_confirmed
             || event.trim().is_empty()
@@ -1392,7 +1530,7 @@ impl Engine {
                 .wu_jen_taboo_breaches
                 .contains_key(event)
         {
-            return Err("Confirm a new actual violation of an acquired extra spell secret taboo with event identity and adjudication source".into());
+            return Err(EngineError::invalid_input("Confirm a new actual violation of an acquired extra spell secret taboo with event identity and adjudication source"));
         }
         let mut state = draft.class_play.clone();
         let seconds = state.scene.encounter.seconds;
@@ -1407,14 +1545,14 @@ impl Engine {
                 cleared_at: None,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Extra Spell Secret taboo {slot} violated: {}. Further spellcasting is barred for the rest of the day. Source: {source}",record.taboo)])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Extra Spell Secret taboo {slot} violated: {}. Further spellcasting is barred for the rest of the day. Source: {source}",record.taboo)])
     }
     pub(crate) fn wu_jen_secret_modifications(
         &self,
         draft: &CharacterDraft,
         track: &str,
         spell: &str,
-    ) -> Result<Vec<SpellRule>, String> {
+    ) -> EngineResult<Vec<SpellRule>> {
         if !track.eq_ignore_ascii_case("Wu Jen") {
             return Ok(vec![]);
         }
@@ -1423,7 +1561,9 @@ impl Engine {
         if let Some(initial) = draft.wu_jen_taboos.get(&1) {
             let initial = initial.trim();
             if initial.is_empty() || initial.len() > 1000 {
-                return Err("The recorded initial Wu Jen taboo is invalid".into());
+                return Err(EngineError::invalid_input(
+                    "The recorded initial Wu Jen taboo is invalid",
+                ));
             }
             taboos.insert(initial.to_ascii_lowercase());
         }
@@ -1435,20 +1575,28 @@ impl Engine {
                     SpellRule::Enlarge | SpellRule::Extend | SpellRule::Still | SpellRule::Silent
                 )
             {
-                return Err("Invalid or unacquired Wu Jen Spell Secret record".into());
+                return Err(EngineError::rule_failure(
+                    "Invalid or unacquired Wu Jen Spell Secret record",
+                ));
             }
             let taboo = draft
                 .wu_jen_taboos
                 .get(level)
                 .map(|taboo| taboo.trim())
                 .filter(|taboo| !taboo.is_empty() && taboo.len() <= 1000)
-                .ok_or("Each acquired Spell Secret requires its recorded additional taboo")?;
+                .ok_or_else(|| {
+                    EngineError::missing_evidence(
+                        "Each acquired Spell Secret requires its recorded additional taboo",
+                    )
+                })?;
             if !taboos.insert(taboo.to_ascii_lowercase()) {
-                return Err("Spell Secrets require distinct additional taboos; an existing taboo cannot pay for another secret".into());
+                return Err(EngineError::rule_failure("Spell Secrets require distinct additional taboos; an existing taboo cannot pay for another secret"));
             }
             if secret.spell.eq_ignore_ascii_case(spell) {
                 if result.contains(&secret.modification) {
-                    return Err("Duplicate Spell Secret modification on the same spell".into());
+                    return Err(EngineError::rule_failure(
+                        "Duplicate Spell Secret modification on the same spell",
+                    ));
                 }
                 result.push(secret.modification);
             }
@@ -1463,25 +1611,120 @@ impl Engine {
                     SpellRule::Enlarge | SpellRule::Extend | SpellRule::Still | SpellRule::Silent
                 )
             {
-                return Err("Invalid Extra Spell Secret acquisition record".into());
+                return Err(EngineError::rule_failure(
+                    "Invalid Extra Spell Secret acquisition record",
+                ));
             }
             let taboo = record.taboo.trim();
             if taboo.is_empty() || taboo.len() > 1000 || !taboos.insert(taboo.to_ascii_lowercase())
             {
-                return Err(
-                    "Each Extra Spell Secret requires a distinct recorded additional taboo".into(),
-                );
+                return Err(EngineError::rule_failure(
+                    "Each Extra Spell Secret requires a distinct recorded additional taboo",
+                ));
             }
             if record.secret.spell.eq_ignore_ascii_case(spell) {
                 if result.contains(&record.secret.modification) {
-                    return Err(
-                        "Duplicate permanent modification across class and extra secrets".into(),
-                    );
+                    return Err(EngineError::rule_failure(
+                        "Duplicate permanent modification across class and extra secrets",
+                    ));
                 }
                 result.push(record.secret.modification);
             }
         }
         Ok(result)
+    }
+    fn select_wu_jen_spell_secret_historical(
+        &self,
+        draft: &CharacterDraft,
+        history: &pcgen_core::build::BuildHistory,
+        class_level: u32,
+        spell: &str,
+        modification: SpellRule,
+        taboo: &str,
+    ) -> EngineResult<CharacterDraft> {
+        if ![3, 9, 12, 15, 18].contains(&class_level)
+            || class_level > draft.level_in_class("Wu Jen")
+            || draft.wu_jen_spell_secrets.contains_key(&class_level)
+        {
+            return Err(EngineError::invalid_input(
+                "Choose an acquired, unfilled Wu Jen Spell Secret slot",
+            ));
+        }
+        let acquired = draft
+            .advancement
+            .iter()
+            .find(|frame| {
+                frame.lanes.iter().any(|lane| {
+                    lane.class_id.eq_ignore_ascii_case("Wu Jen") && lane.class_level == class_level
+                })
+            })
+            .map(|frame| frame.character_level)
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Spell Secret acquisition frame unavailable")
+            })?;
+        if history.recorded_through < acquired {
+            return Err(EngineError::missing_evidence(
+                "Record acquisition inputs through the Spell Secret frame first",
+            ));
+        }
+        let index = history
+            .events
+            .partition_point(|event| event.level <= acquired);
+        let mut historical = draft
+            .build_at(acquired, index)
+            .map_err(EngineError::from_legacy)?;
+        historical
+            .wu_jen_spell_secrets
+            .retain(|level, _| *level < class_level);
+        historical
+            .wu_jen_taboos
+            .retain(|level, _| *level < class_level);
+        historical
+            .extra_wu_jen_spell_secrets
+            .retain(|_, record| record.acquired_at <= acquired);
+        historical
+            .wu_jen_book_acquisitions
+            .retain(|level, _| *level <= class_level);
+        let selected =
+            self.select_wu_jen_spell_secret(&historical, class_level, spell, modification, taboo)?;
+        let secret = selected
+            .wu_jen_spell_secrets
+            .get(&class_level)
+            .ok_or_else(|| EngineError::rule_failure("Validated Spell Secret disappeared"))?
+            .clone();
+        let taboo = selected
+            .wu_jen_taboos
+            .get(&class_level)
+            .ok_or_else(|| EngineError::rule_failure("Validated taboo disappeared"))?
+            .clone();
+        let mut updated = draft.clone();
+        updated
+            .build_history
+            .as_mut()
+            .ok_or_else(|| EngineError::missing_evidence("History disappeared"))?
+            .events
+            .insert(
+                index,
+                pcgen_core::build::BuildEvent {
+                    level: acquired,
+                    action: pcgen_core::build::Acquisition::WuJenSpellSecret {
+                        class_level,
+                        secret,
+                        taboo,
+                    },
+                },
+            );
+        updated
+            .refresh_build_projection()
+            .map_err(EngineError::from_legacy)?;
+        self.require_wu_jen_native_acquisitions(&updated)?;
+        self.wu_jen_secret_modifications(&updated, "Wu Jen", spell)?;
+        updated.class_play.revision = updated
+            .class_play
+            .revision
+            .checked_add(1)
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
+        Ok(updated)
     }
     pub fn select_wu_jen_spell_secret(
         &self,
@@ -1490,109 +1733,40 @@ impl Engine {
         spell: &str,
         modification: SpellRule,
         taboo: &str,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         if let Some(history) = &draft.build_history {
-            if ![3, 9, 12, 15, 18].contains(&class_level)
-                || class_level > draft.level_in_class("Wu Jen")
-                || draft.wu_jen_spell_secrets.contains_key(&class_level)
-            {
-                return Err("Choose an acquired, unfilled Wu Jen Spell Secret slot".into());
-            }
-            let acquired = draft
-                .advancement
-                .iter()
-                .find(|frame| {
-                    frame.lanes.iter().any(|lane| {
-                        lane.class_id.eq_ignore_ascii_case("Wu Jen")
-                            && lane.class_level == class_level
-                    })
-                })
-                .map(|frame| frame.character_level)
-                .ok_or("Spell Secret acquisition frame unavailable")?;
-            if history.recorded_through < acquired {
-                return Err(
-                    "Record acquisition inputs through the Spell Secret frame first".into(),
-                );
-            }
-            let index = history
-                .events
-                .partition_point(|event| event.level <= acquired);
-            let mut historical = draft.build_at(acquired, index)?;
-            historical
-                .wu_jen_spell_secrets
-                .retain(|level, _| *level < class_level);
-            historical
-                .wu_jen_taboos
-                .retain(|level, _| *level < class_level);
-            historical
-                .extra_wu_jen_spell_secrets
-                .retain(|_, record| record.acquired_at <= acquired);
-            historical
-                .wu_jen_book_acquisitions
-                .retain(|level, _| *level <= class_level);
-            let selected = self.select_wu_jen_spell_secret(
-                &historical,
+            return self.select_wu_jen_spell_secret_historical(
+                draft,
+                history,
                 class_level,
                 spell,
                 modification,
                 taboo,
-            )?;
-            let secret = selected
-                .wu_jen_spell_secrets
-                .get(&class_level)
-                .ok_or("Validated Spell Secret disappeared")?
-                .clone();
-            let taboo = selected
-                .wu_jen_taboos
-                .get(&class_level)
-                .ok_or("Validated taboo disappeared")?
-                .clone();
-            let mut updated = draft.clone();
-            updated
-                .build_history
-                .as_mut()
-                .ok_or("History disappeared")?
-                .events
-                .insert(
-                    index,
-                    pcgen_core::build::BuildEvent {
-                        level: acquired,
-                        action: pcgen_core::build::Acquisition::WuJenSpellSecret {
-                            class_level,
-                            secret,
-                            taboo,
-                        },
-                    },
-                );
-            updated.refresh_build_projection()?;
-            self.require_wu_jen_native_acquisitions(&updated)?;
-            self.wu_jen_secret_modifications(&updated, "Wu Jen", spell)?;
-            updated.class_play.revision = updated
-                .class_play
-                .revision
-                .checked_add(1)
-                .ok_or("Revision overflow")?;
-            return Ok(updated);
+            );
         }
         if ![3, 9, 12, 15, 18].contains(&class_level)
             || draft.level_in_class("Wu Jen") != class_level
         {
-            return Err("Select a Spell Secret at the current Wu Jen acquisition level: 3, 9, 12, 15 or 18; level 6 grants Elemental Mastery instead".into());
+            return Err(EngineError::rule_failure("Select a Spell Secret at the current Wu Jen acquisition level: 3, 9, 12, 15 or 18; level 6 grants Elemental Mastery instead"));
         }
         if !matches!(
             modification,
             SpellRule::Enlarge | SpellRule::Extend | SpellRule::Still | SpellRule::Silent
         ) {
-            return Err("Spell Secret permits only Enlarge, Extend, Still or Silent Spell".into());
+            return Err(EngineError::invalid_input(
+                "Spell Secret permits only Enlarge, Extend, Still or Silent Spell",
+            ));
         }
         if draft.wu_jen_spell_secrets.contains_key(&class_level) {
-            return Err("This Spell Secret is permanent and already selected".into());
+            return Err(EngineError::rule_failure(
+                "This Spell Secret is permanent and already selected",
+            ));
         }
         let taboo = taboo.trim();
         if taboo.is_empty() || taboo.len() > 1000 {
-            return Err(
-                "Learning a Spell Secret requires one additional clearly described taboo".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Learning a Spell Secret requires one additional clearly described taboo",
+            ));
         }
         if draft.wu_jen_taboos.contains_key(&class_level)
             || draft
@@ -1604,20 +1778,24 @@ impl Engine {
                 .values()
                 .any(|record| record.taboo.trim().eq_ignore_ascii_case(taboo))
         {
-            return Err("This Spell Secret requires an additional taboo, not an existing taboo or an occupied acquisition slot".into());
+            return Err(EngineError::rule_failure("This Spell Secret requires an additional taboo, not an existing taboo or an occupied acquisition slot"));
         }
         let selected = self
-            .spell_catalog(draft, "Wu Jen")?
+            .spell_catalog_checked(draft, "Wu Jen")?
             .into_iter()
             .find(|entry| {
                 entry.spell.eq_ignore_ascii_case(spell) && entry.known && !entry.prohibited
             })
-            .ok_or("Spell Secret requires a spell currently known as a Wu Jen")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure(
+                    "Spell Secret requires a spell currently known as a Wu Jen",
+                )
+            })?;
         if self
             .wu_jen_secret_modifications(draft, "Wu Jen", &selected.spell)?
             .contains(&modification)
         {
-            return Err("The same spell may receive different Spell Secrets, not the same modification twice".into());
+            return Err(EngineError::rule_failure("The same spell may receive different Spell Secrets, not the same modification twice"));
         }
         let mut updated = draft.clone();
         updated.wu_jen_spell_secrets.insert(
@@ -1632,19 +1810,19 @@ impl Engine {
             .class_play
             .revision
             .checked_add(1)
-            .ok_or("Revision overflow")?;
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(updated)
     }
     pub fn require_wu_jen_secret_choice_edit(
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         self.require_wu_jen_native_acquisitions(after)?;
         if before.class_play.arcane.wu_jen_taboo_breaches
             != after.class_play.arcane.wu_jen_taboo_breaches
         {
-            return Err("Ordinary editing cannot erase or rewrite Wu Jen taboo violations or their day-refresh status; use the native violation and daily refresh operations".into());
+            return Err(EngineError::rule_failure("Ordinary editing cannot erase or rewrite Wu Jen taboo violations or their day-refresh status; use the native violation and daily refresh operations"));
         }
         if let Some(history) = &before.build_history {
             for event in history.events.iter().filter(|event| {
@@ -1665,7 +1843,7 @@ impl Engine {
                     .as_ref()
                     .is_none_or(|history| !history.events.contains(event))
                 {
-                    return Err("Ordinary history editing cannot remove, move or replace an acquired Wu Jen mastery, Spell Secret, initial taboo, bonus metamagic or extra-secret event".into());
+                    return Err(EngineError::rule_failure("Ordinary history editing cannot remove, move or replace an acquired Wu Jen mastery, Spell Secret, initial taboo, bonus metamagic or extra-secret event"));
                 }
             }
         }
@@ -1705,7 +1883,7 @@ impl Engine {
                         .as_ref()
                         .is_some_and(|spell| !retained(spell))
                 {
-                    return Err("Ordinary editing cannot rewrite completed Wu Jen copying or remove its physical book entry; record book availability separately".into());
+                    return Err(EngineError::rule_failure("Ordinary editing cannot rewrite completed Wu Jen copying or remove its physical book entry; record book availability separately"));
                 }
             }
         }
@@ -1719,20 +1897,19 @@ impl Engine {
             if after.class_play.arcane.wu_jen_book_reconstructions.get(id) != Some(work)
                 || !retained(&work.spell)
             {
-                return Err("Ordinary editing cannot rewrite completed Wu Jen reconstruction or remove its physical book entry; record book availability separately".into());
+                return Err(EngineError::rule_failure("Ordinary editing cannot rewrite completed Wu Jen reconstruction or remove its physical book entry; record book availability separately"));
             }
         }
         for (slot, record) in &before.creation_bonus_languages {
             if after.creation_bonus_languages.get(slot) != Some(record) {
-                return Err("Ordinary editing cannot rewrite a recorded starting bonus-language acquisition".into());
+                return Err(EngineError::rule_failure("Ordinary editing cannot rewrite a recorded starting bonus-language acquisition"));
             }
         }
         for (level, record) in &before.wu_jen_book_acquisitions {
             if after.wu_jen_book_acquisitions.get(level) != Some(record) {
-                return Err(
-                    "Ordinary editing cannot rewrite a recorded Wu Jen free spellbook acquisition"
-                        .into(),
-                );
+                return Err(EngineError::rule_failure(
+                    "Ordinary editing cannot rewrite a recorded Wu Jen free spellbook acquisition",
+                ));
             }
             for name in &record.spells {
                 if !after.spells.iter().any(|spell| {
@@ -1742,19 +1919,18 @@ impl Engine {
                             .as_deref()
                             .is_some_and(|class| class.eq_ignore_ascii_case("Wu Jen"))
                 }) {
-                    return Err("Removing an acquired Wu Jen book spell requires a sourced spellbook-loss or history transaction".into());
+                    return Err(EngineError::rule_failure("Removing an acquired Wu Jen book spell requires a sourced spellbook-loss or history transaction"));
                 }
             }
         }
         for (slot, record) in &before.extra_wu_jen_spell_secrets {
             if after.extra_wu_jen_spell_secrets.get(slot) != Some(record) {
-                return Err(
-                    "Ordinary editing cannot change an acquired Extra Spell Secret or its taboo"
-                        .into(),
-                );
+                return Err(EngineError::rule_failure(
+                    "Ordinary editing cannot change an acquired Extra Spell Secret or its taboo",
+                ));
             }
             if *slot == 0 || *slot as usize > self.extra_spell_secret_count(after) {
-                return Err("Ordinary editing cannot remove the Extra Spell Secret feat supporting a retained permanent binding; a sourced feat/history transition is required".into());
+                return Err(EngineError::rule_failure("Ordinary editing cannot remove the Extra Spell Secret feat supporting a retained permanent binding; a sourced feat/history transition is required"));
             }
         }
         for (pool, name) in before
@@ -1765,15 +1941,15 @@ impl Engine {
             if !after.abilities.iter().any(|(new_pool, new_name)| {
                 new_pool.eq_ignore_ascii_case(pool) && same_feat(name, new_name)
             }) {
-                return Err("Ordinary editing cannot remove or replace the acquired Wu Jen bonus metamagic feat".into());
+                return Err(EngineError::rule_failure("Ordinary editing cannot remove or replace the acquired Wu Jen bonus metamagic feat"));
             }
         }
         if before.wu_jen_elemental_mastery.is_some()
             && before.wu_jen_elemental_mastery != after.wu_jen_elemental_mastery
         {
-            return Err(
-                "Ordinary editing cannot replace an established Wu Jen elemental mastery".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Ordinary editing cannot replace an established Wu Jen elemental mastery",
+            ));
         }
         for (level, taboo) in &before.wu_jen_taboos {
             if after
@@ -1781,14 +1957,14 @@ impl Engine {
                 .get(level)
                 .is_none_or(|new| !new.trim().eq_ignore_ascii_case(taboo.trim()))
             {
-                return Err(
-                    "Ordinary editing cannot remove or replace an established Wu Jen taboo".into(),
-                );
+                return Err(EngineError::rule_failure(
+                    "Ordinary editing cannot remove or replace an established Wu Jen taboo",
+                ));
             }
         }
         for (level, secret) in &before.wu_jen_spell_secrets {
             if after.wu_jen_spell_secrets.get(level) != Some(secret) {
-                return Err("An acquired Wu Jen Spell Secret cannot be removed or changed by ordinary editing".into());
+                return Err(EngineError::rule_failure("An acquired Wu Jen Spell Secret cannot be removed or changed by ordinary editing"));
             }
         }
         Ok(())
@@ -1798,7 +1974,7 @@ impl Engine {
     pub(crate) fn require_wu_jen_native_acquisitions(
         &self,
         draft: &CharacterDraft,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         use pcgen_core::build::Acquisition;
         let Some(history) = &draft.build_history else {
             return Ok(());
@@ -1818,9 +1994,9 @@ impl Engine {
                 continue;
             }
             if history.recorded_through < event.level {
-                return Err(
-                    "Native Wu Jen acquisition extends beyond declared recorded history".into(),
-                );
+                return Err(EngineError::missing_evidence(
+                    "Native Wu Jen acquisition extends beyond declared recorded history",
+                ));
             }
             if let Acquisition::WuJenReconstructedSpell {
                 operation,
@@ -1855,14 +2031,18 @@ impl Engine {
                 | Acquisition::WuJenBookAcquisition { class_level, .. } => *class_level,
                 Acquisition::WuJenExtraSpellSecret { slot, record } => {
                     if *slot == 0 || record.acquired_at != event.level {
-                        return Err("Extra-secret acquisition level/ordinal is invalid".into());
+                        return Err(EngineError::rule_failure(
+                            "Extra-secret acquisition level/ordinal is invalid",
+                        ));
                     }
                     let sources = self.extra_spell_secret_history_sources(draft)?;
-                    let source = *sources
-                        .get((*slot - 1) as usize)
-                        .ok_or("The bound Extra Spell Secret feat source is no longer acquired")?;
+                    let source = *sources.get((*slot - 1) as usize).ok_or_else(|| {
+                        EngineError::missing_evidence(
+                            "The bound Extra Spell Secret feat source is no longer acquired",
+                        )
+                    })?;
                     if source >= index || history.events[source].level != event.level {
-                        return Err("Extra secret must retain its actual supporting feat acquisition and order".into());
+                        return Err(EngineError::rule_failure("Extra secret must retain its actual supporting feat acquisition and order"));
                     }
                     0
                 }
@@ -1877,9 +2057,11 @@ impl Engine {
                         })
                 })
             {
-                return Err(format!("Wu Jen acquisition requires the actual class-level-{required} advancement frame"));
+                return Err(EngineError::rule_failure(format!("Wu Jen acquisition requires the actual class-level-{required} advancement frame")));
             }
-            let mut before = draft.build_at(event.level, index)?;
+            let mut before = draft
+                .build_at(event.level, index)
+                .map_err(EngineError::from_legacy)?;
             let wu_level = before.level_in_class("Wu Jen");
             before
                 .wu_jen_spell_secrets
@@ -1939,20 +2121,27 @@ impl Engine {
                     let expected = selected
                         .wu_jen_book_acquisitions
                         .get(class_level)
-                        .ok_or("Validated historical book record disappeared")?;
+                        .ok_or_else(|| {
+                            EngineError::rule_failure(
+                                "Validated historical book record disappeared",
+                            )
+                        })?;
                     let additions = &selected.spells[before.spells.len()..];
                     if expected != record || additions != spells.as_slice() {
-                        return Err("Historical free-book payload does not match native spell quota, levels, cantrips or acquisition Intelligence".into());
+                        return Err(EngineError::rule_failure("Historical free-book payload does not match native spell quota, levels, cantrips or acquisition Intelligence"));
                     }
                     Ok(selected)
                 }
                 _ => continue,
             };
             result.map_err(|error| {
-                format!(
-                    "Wu Jen acquisition at character level {}, event {}: {error}",
-                    event.level,
-                    index + 1
+                annotate_wu_jen_error(
+                    &format!(
+                        "Wu Jen acquisition at character level {}, event {}",
+                        event.level,
+                        index + 1
+                    ),
+                    error,
                 )
             })?;
         }
@@ -1968,22 +2157,26 @@ impl Engine {
         original: u32,
         reroll: u32,
         immediate_before_order_known: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if draft.level_in_class("Wu Jen") == 0 {
-            return Err("Watchful Spirit requires a Wu Jen level".into());
+            return Err(EngineError::rule_failure(
+                "Watchful Spirit requires a Wu Jen level",
+            ));
         }
         if !immediate_before_order_known
             || !(1..=20).contains(&original)
             || !(1..=20).contains(&reroll)
         {
-            return Err("Supply both initiative d20 rolls and confirm immediate use before initiative order is known".into());
+            return Err(EngineError::invalid_input("Supply both initiative d20 rolls and confirm immediate use before initiative order is known"));
         }
         if event.trim().is_empty()
             || event.len() > 200
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            return Err("Identify the original initiative event and its timing source".into());
+            return Err(EngineError::invalid_input(
+                "Identify the original initiative event and its timing source",
+            ));
         }
         if draft
             .class_play
@@ -1991,7 +2184,9 @@ impl Engine {
             .watchful_spirit_initiative
             .contains_key(event)
         {
-            return Err("Watchful Spirit already rerolled this initiative event".into());
+            return Err(EngineError::rule_failure(
+                "Watchful Spirit already rerolled this initiative event",
+            ));
         }
         let native = draft.class_play.scene.native_initiative_checks.get(event);
         if draft.class_play.psionics.fate_aura_uses.iter().any(|used| {
@@ -2005,19 +2200,18 @@ impl Engine {
             .iter()
             .any(|used| used.event == event)
         {
-            return Err("Watchful Spirit combined with an already spent Fate initiative bonus needs explicit selected-die ordering support".into());
+            return Err(EngineError::needs_ruling("Watchful Spirit combined with an already spent Fate initiative bonus needs explicit selected-die ordering support"));
         }
         if native.is_some_and(|check| {
             check.die != original || check.seconds != draft.class_play.scene.encounter.seconds
         }) {
-            return Err(
-                "Use the original native initiative die immediately at its recorded encounter time"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Use the original native initiative die immediately at its recorded encounter time",
+            ));
         }
         let snapshot = self.evaluate(draft);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let guardian = self.pack().entities.iter().any(|feat| {
             (feat.name.eq_ignore_ascii_case("Guardian Spirit")
@@ -2034,7 +2228,9 @@ impl Engine {
             .copied()
             .unwrap_or(0);
         if used >= limit {
-            return Err("No Watchful Spirit initiative rerolls remain today".into());
+            return Err(EngineError::rule_failure(
+                "No Watchful Spirit initiative rerolls remain today",
+            ));
         }
         let selected = original.max(reroll);
         let modifier = native.map_or(snapshot.initiative, |check| check.modifier);
@@ -2057,14 +2253,14 @@ impl Engine {
             .resources
             .daily
             .insert("watchful_spirit_initiative".into(), used + 1);
-        crate::feature_resolution::finish(state,true,vec![format!("Watchful Spirit initiative {event}: keep {selected} from {original}/{reroll}, modifier {:+}, total {total}; daily use {}/{limit}. No turn action spent. Original-check timing confirmed by: {source}",modifier,used+1)])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Watchful Spirit initiative {event}: keep {selected} from {original}/{reroll}, modifier {:+}, total {total}; daily use {}/{limit}. No turn action spent. Original-check timing confirmed by: {source}",modifier,used+1)])
     }
     /// PHB II p.7: an acquired Beguiler Advanced Learning spell is permanent.
     pub fn require_beguiler_learning_choice_edit(
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         learned_spells(self.pack(), self.effect_index(), after, "Beguiler")?;
         let Some(learning) = self
             .class_magic("Beguiler")
@@ -2082,16 +2278,15 @@ impl Engine {
                 continue;
             }
             let key = format!("Beguiler.AdvancedLearning.{level}");
-            let old = before
-                .choices
-                .get(&key)
-                .ok_or("Original acquired Beguiler spell unavailable")?;
+            let old = before.choices.get(&key).ok_or_else(|| {
+                EngineError::missing_evidence("Original acquired Beguiler spell unavailable")
+            })?;
             if after
                 .choices
                 .get(&key)
                 .is_none_or(|new| !new.trim().eq_ignore_ascii_case(old.trim()))
             {
-                return Err(format!("Beguiler Advanced Learning at class level {level} permanently adds {old}; ordinary editing cannot remove or replace it"));
+                return Err(EngineError::rule_failure(format!("Beguiler Advanced Learning at class level {level} permanently adds {old}; ordinary editing cannot remove or replace it")));
             }
         }
         Ok(())
@@ -2130,7 +2325,7 @@ impl Engine {
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         learned_spells(self.pack(), self.effect_index(), after, "Warmage")?;
         let level = before.level_in_class("Warmage");
         if level == 0 {
@@ -2163,7 +2358,7 @@ impl Engine {
                 .get(&key)
                 .is_none_or(|new| !new.trim().eq_ignore_ascii_case(old.trim()))
             {
-                return Err(format!("Warmage Advanced Learning at class level {acquired} permanently adds {old}; ordinary editing cannot remove or replace that selection"));
+                return Err(EngineError::rule_failure(format!("Warmage Advanced Learning at class level {acquired} permanently adds {old}; ordinary editing cannot remove or replace that selection")));
             }
         }
         Ok(())
@@ -2320,7 +2515,7 @@ impl Engine {
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let Some(magic) = self.class_magic("Warmage") else {
             return Ok(());
         };
@@ -2360,7 +2555,8 @@ impl Engine {
                     }
                 }
             }
-            let Ok(slots) = sudden_slots(self.pack(), self.effect_index(), &acquired) else {
+            let Ok(slots) = sudden_slots_checked(self.pack(), self.effect_index(), &acquired)
+            else {
                 continue;
             };
             if validate_replacements(self.pack(), self.effect_index(), &acquired).is_err() {
@@ -2373,7 +2569,7 @@ impl Engine {
                     .filter(|slot| slot.pool.eq_ignore_ascii_case(&pool)),
             );
         }
-        let retained = sudden_slots(self.pack(), self.effect_index(), after)?;
+        let retained = sudden_slots_checked(self.pack(), self.effect_index(), after)?;
         for slot in previous
             .iter()
             .filter(|slot| slot.class_id.eq_ignore_ascii_case("Warmage"))
@@ -2389,7 +2585,7 @@ impl Engine {
                         .as_ref()
                         .is_some_and(|selected| same_feat(selected, name))
             }) {
-                return Err(format!("Ordinary editing cannot remove or replace the acquired Warmage bonus feat {name} at class level {}; a sourced feat/history transition is required",slot.class_level));
+                return Err(EngineError::rule_failure(format!("Ordinary editing cannot remove or replace the acquired Warmage bonus feat {name} at class level {}; a sourced feat/history transition is required",slot.class_level)));
             }
         }
         Ok(())
@@ -2397,8 +2593,8 @@ impl Engine {
     pub fn sudden_replacements(
         &self,
         draft: &CharacterDraft,
-    ) -> Result<Vec<SuddenReplacement>, String> {
-        sudden_slots(self.pack(), self.effect_index(), draft)
+    ) -> EngineResult<Vec<SuddenReplacement>> {
+        sudden_slots_checked(self.pack(), self.effect_index(), draft)
     }
 }
 
@@ -2421,12 +2617,12 @@ impl Engine {
     pub fn class_feature_values(
         &self,
         d: &CharacterDraft,
-    ) -> Result<Vec<ResolvedClassFeature>, String> {
+    ) -> EngineResult<Vec<ResolvedClassFeature>> {
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
-        resolve_feature_values(self.pack(), d, &snapshot.stats)
+        resolve_feature_values_checked(self.pack(), d, &snapshot.stats)
     }
 }
 
@@ -2438,32 +2634,37 @@ impl Engine {
         domain: &str,
         source: &str,
         historical: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if d.level_in_class("Cleric") == 0
             || source.trim().is_empty()
             || source.len() > 1000
             || d.class_play.divine.spontaneous_domain_casting.is_some()
         {
-            return Err("Select Spontaneous Domain Casting at Cleric 1 with its actual acquisition source; an existing permanent choice cannot be overwritten".into());
+            return Err(EngineError::rule_failure("Select Spontaneous Domain Casting at Cleric 1 with its actual acquisition source; an existing permanent choice cannot be overwritten"));
         }
         if d.level_in_class("Cleric") > 1 && !historical {
-            return Err(
-                "Confirm actual Cleric-1 selection; this does not grant later-level retraining"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Confirm actual Cleric-1 selection; this does not grant later-level retraining",
+            ));
         }
         let selected = d
             .domains
             .iter()
             .find(|name| name.eq_ignore_ascii_case(domain.trim()))
-            .ok_or("Choose one of the character's selected domains, not an offered deity domain")?;
+            .ok_or_else(|| {
+                EngineError::invalid_input(
+                    "Choose one of the character's selected domains, not an offered deity domain",
+                )
+            })?;
         if !self
             .pack()
             .domains
             .keys()
             .any(|name| name.eq_ignore_ascii_case(selected))
         {
-            return Err("The selected domain is not available in the active native catalog".into());
+            return Err(EngineError::rule_data(
+                "The selected domain is not available in the active native catalog",
+            ));
         }
         let mut state = d.class_play.clone();
         state.divine.spontaneous_domain_casting =
@@ -2486,7 +2687,7 @@ impl Engine {
                     deity: d.deity.clone(),
                 }),
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Spontaneous Domain Casting selected for {selected}. This records the permanent replacement choice; native conversion and additional domain preparation use their own operations and current implementation boundaries. No spell or resource granted. Source: {source}")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Spontaneous Domain Casting selected for {selected}. This records the permanent replacement choice; native conversion and additional domain preparation use their own operations and current implementation boundaries. No spell or resource granted. Source: {source}")])
     }
 }
 
@@ -2501,15 +2702,15 @@ impl Engine {
         domain: u32,
         source: &str,
         actual: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if !actual
             || d.level_in_class("Cleric") == 0
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            return Err(
-                "Record the actual current Cleric preparation-slot provenance and source".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Record the actual current Cleric preparation-slot provenance and source",
+            ));
         }
         let definition = self
             .pack()
@@ -2518,10 +2719,14 @@ impl Engine {
             .find(|s| {
                 s.id.eq_ignore_ascii_case(spell.trim()) || s.name.eq_ignore_ascii_case(spell.trim())
             })
-            .ok_or("Choose a native spell with current Cleric preparations")?;
-        let copies = d.prepared_copies("Cleric", &definition.name)?;
+            .ok_or_else(|| {
+                EngineError::invalid_input("Choose a native spell with current Cleric preparations")
+            })?;
+        let copies = d
+            .prepared_copies("Cleric", &definition.name)
+            .map_err(EngineError::from_legacy)?;
         if copies == 0 || ordinary.checked_add(domain) != Some(copies) || copies > 10000 {
-            Err("Ordinary and domain copies must exactly partition the current positive prepared count")?;
+            return Err(EngineError::invalid_input("Ordinary and domain copies must exactly partition the current positive prepared count"));
         }
         let key = format!("cleric|{}", definition.name.to_ascii_lowercase());
         if d.class_play
@@ -2533,23 +2738,27 @@ impl Engine {
             .unwrap_or(0)
             > 0
         {
-            Err("Record slot provenance before spending any copy; aggregate expenditure does not identify which slot was consumed")?;
+            return Err(EngineError::rule_failure("Record slot provenance before spending any copy; aggregate expenditure does not identify which slot was consumed"));
         }
         if d.class_play
             .divine
             .cleric_preparation_kinds
             .contains_key(&key)
         {
-            Err("Current preparation provenance already recorded; do not overwrite its actual slot origins")?;
+            return Err(EngineError::rule_failure("Current preparation provenance already recorded; do not overwrite its actual slot origins"));
         }
         let level = definition
             .class_levels
             .iter()
             .find(|(class, _)| class.eq_ignore_ascii_case("Cleric"))
             .map(|(_, level)| *level)
-            .ok_or("Domain-only preparations need their own native domain-list level identity")?;
+            .ok_or_else(|| {
+                EngineError::rule_data(
+                    "Domain-only preparations need their own native domain-list level identity",
+                )
+            })?;
         if domain > 1 {
-            Err("This ordinary-list preparation record supports at most one domain copy of a spell; reconcile exceptional domain capacity separately")?;
+            return Err(EngineError::needs_ruling("This ordinary-list preparation record supports at most one domain copy of a spell; reconcile exceptional domain capacity separately"));
         }
         let existing = d
             .class_play
@@ -2558,10 +2767,10 @@ impl Engine {
             .values()
             .filter(|record| record.level == level)
             .try_fold(0u32, |sum, record| sum.checked_add(record.domain))
-            .ok_or("Domain preparation count overflow")?;
+            .ok_or_else(|| EngineError::overflow("Domain preparation count overflow"))?;
         if domain > 0 && (level == 0 || existing.checked_add(domain).is_none_or(|count| count > 1))
         {
-            Err("The standard Cleric has one additional domain preparation per nonzero spell level across all spells, not one per domain or spell")?;
+            return Err(EngineError::rule_failure("The standard Cleric has one additional domain preparation per nonzero spell level across all spells, not one per domain or spell"));
         }
 
         let mut state = d.class_play.clone();
@@ -2581,6 +2790,6 @@ impl Engine {
                 spending_history: Vec::new(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Current Cleric {} preparations classified: {ordinary} ordinary, {domain} domain, total {copies}. No preparation or slot granted; this source record alone does not execute spontaneous conversion. Source: {source}",definition.name)])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Current Cleric {} preparations classified: {ordinary} ordinary, {domain} domain, total {copies}. No preparation or slot granted; this source record alone does not execute spontaneous conversion. Source: {source}",definition.name)])
     }
 }

@@ -75,14 +75,14 @@ impl Engine {
             mitigation,
         });
         state.combat.tactics.shield_ally_next_immediate = 0;
-        crate::feature_resolution::finish(state,true,vec![format!("Shield Ally protects {ally} until actual own turn {ends_on_own_turn} begins. Native immediate action spent, including its swift-action cost/debt; elapsed seconds do not renew the action or end this tracked protection. DR ordering: {mitigation:?}.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Shield Ally protects {ally} until actual own turn {ends_on_own_turn} begins. Native immediate action spent, including its swift-action cost/debt; elapsed seconds do not renew the action or end this tracked protection. DR ordering: {mitigation:?}.")]).map_err(Into::into)
     }
 
     /// Use this at the actual next turn when initiative does not match elapsed time.
     pub fn end_shield_ally_at_next_turn(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
         state.combat.tactics.shield_ally = None;
-        crate::feature_resolution::finish(state,true,vec!["Shield Ally ended at the knight's next turn. Already committed hit decisions remain attached to their original attack.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Shield Ally ended at the knight's next turn. Already committed hit decisions remain attached to their original attack.".into()]).map_err(Into::into)
     }
 
     pub fn commit_shield_ally(
@@ -168,6 +168,6 @@ impl Engine {
             share,
             mitigation: protection.mitigation,
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Shield Ally {share:?} absorption committed to {hit_id} before damage dice. The committed choice cannot be revised after seeing damage.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Shield Ally {share:?} absorption committed to {hit_id} before damage dice. The committed choice cannot be revised after seeing damage.")]).map_err(Into::into)
     }
 }

@@ -174,7 +174,7 @@ impl Engine {
                 dodge_bonus,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Current invisible-melee observer facts recorded for {target}; refresh when senses or defenses change, and after encounter time advances. These facts do not grant perception powers or feats.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Current invisible-melee observer facts recorded for {target}; refresh when senses or defenses change, and after encounter time advances. These facts do not grant perception powers or feats.")]).map_err(Into::into)
     }
     pub fn ninja_ethereal_move(
         &self,
@@ -238,7 +238,7 @@ impl Engine {
         actor.x = x;
         actor.y = y;
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(state,true,vec![format!("Ethereal move: {path_feet} feet to ({x},{y}), normal speed {speed} feet, half-speed movement cost. Material solids and creatures do not obstruct this path; ethereal barriers still do. This entry covers horizontal grid travel; altitude remains outside the scene model.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Ethereal move: {path_feet} feet to ({x},{y}), normal speed {speed} feet, half-speed movement cost. Material solids and creatures do not obstruct this path; ethereal barriers still do. This entry covers horizontal grid travel; altitude remains outside the scene model.")]).map_err(Into::into)
     }
     pub fn ninja_ethereal_perception(
         &self,
@@ -286,7 +286,7 @@ impl Engine {
             && !crate::combat::condition(&d.class_play, "self", "deafened")
             && !crate::combat::condition(&d.class_play, "self", "silenced")
             && !crate::combat::condition(&d.class_play, target, "silenced");
-        crate::feature_resolution::finish(d.class_play.clone(),sight||hearing,vec![format!("Ethereal perception of {target}: plane {plane:?}, distance {distance} feet; sight {sight}, hearing {hearing}. Material sight and hearing stop at sixty feet; ordinary detection, lighting, hiding and other sensory limits still apply. Perception does not grant a Material attack or spell target.")])
+        crate::feature_resolution::finish(d.class_play.clone(),sight||hearing,vec![format!("Ethereal perception of {target}: plane {plane:?}, distance {distance} feet; sight {sight}, hearing {hearing}. Material sight and hearing stop at sixty feet; ordinary detection, lighting, hiding and other sensory limits still apply. Perception does not grant a Material attack or spell target.")]).map_err(Into::into)
     }
     pub fn activate_ninja_ghost(
         &self,
@@ -395,7 +395,7 @@ impl Engine {
             state.combat.tactics.ninja_next_swift = expires;
         }
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(state,true,vec![format!("{mode:?}: {cost} ki uses spent; {} action without opportunity attacks; expires at second {expires}. Ethereal powers carry equipment and require resolved materialization on return.",if mode==NinjaGhostMode::GhostWalk {"standard"} else {"swift"})])
+        crate::feature_resolution::finish(state,true,vec![format!("{mode:?}: {cost} ki uses spent; {} action without opportunity attacks; expires at second {expires}. Ethereal powers carry equipment and require resolved materialization on return.",if mode==NinjaGhostMode::GhostWalk {"standard"} else {"swift"})]).map_err(Into::into)
     }
     /// Explicit open-space facts cover walls and terrain absent from the 2D scene.
     pub fn end_ninja_ghost(
@@ -499,7 +499,7 @@ impl Engine {
             )?;
         }
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(state, true, facts)
+        crate::feature_resolution::finish(state, true, facts).map_err(Into::into)
     }
     pub fn begin_ninja_turn(&self, d: &CharacterDraft, id: &str) -> Result<PlayResult, String> {
         if d.level_in_class("Ninja") == 0
@@ -519,7 +519,7 @@ impl Engine {
             .ok_or("Turn counter overflow")?;
         state.combat.tactics.ninja_turn_open = true;
         state.combat.tactics.ninja_turn_ids.insert(id.into());
-        crate::feature_resolution::finish(state,true,vec![format!("Ninja turn {id} begins; turn boundaries track Ghost Strike duration independently of encounter seconds.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Ninja turn {id} begins; turn boundaries track Ghost Strike duration independently of encounter seconds.")]).map_err(Into::into)
     }
     pub fn end_ninja_turn(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         if !d.class_play.combat.tactics.ninja_turn_open {
@@ -543,6 +543,7 @@ impl Engine {
                 "Ninja turn ends; unused Ghost Strike expired: {expired}."
             )],
         )
+        .map_err(Into::into)
     }
     pub fn activate_ninja_ghost_strike(
         &self,
@@ -605,7 +606,7 @@ impl Engine {
                 .checked_add(1)
                 .ok_or("Turn counter overflow")?,
         });
-        crate::feature_resolution::finish(state,true,vec!["Ghost Strike: move action, no opportunity attack, one ki use spent; affects the next attack before the end of the next own turn.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Ghost Strike: move action, no opportunity attack, one ki use spent; affects the next attack before the end of the next own turn.".into()]).map_err(Into::into)
     }
     /// Close the same next-attack window when the attack occurs outside native melee.
     /// The external resolver remains responsible for attack rolls and target defenses.
@@ -623,6 +624,6 @@ impl Engine {
             "External attack against {target}; resolve its attack and damage separately."
         )];
         consume_strike(&mut state, &mut facts);
-        crate::feature_resolution::finish(state, true, facts)
+        crate::feature_resolution::finish(state, true, facts).map_err(Into::into)
     }
 }

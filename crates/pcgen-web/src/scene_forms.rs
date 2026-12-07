@@ -158,23 +158,25 @@ pub(super) fn execute(
     d: &CharacterDraft,
     f: &BTreeMap<String, String>,
 ) -> Result<PlayResult, String> {
-    engine.save_scene_actor(
-        d,
-        value(f, "actor")?,
-        SceneActor {
-            body: serde_json::from_value(serde_json::Value::String(value(f, "body")?.into()))
-                .map_err(|_| "Unknown body")?,
-            creature_type: value(f, "creature_type")?.into(),
-            path: serde_json::from_value(serde_json::Value::String(value(f, "path")?.into()))
-                .map_err(|_| "Unknown path")?,
-            x: value(f, "x")?.parse().map_err(|_| "Invalid X coordinate")?,
-            y: value(f, "y")?.parse().map_err(|_| "Invalid Y coordinate")?,
-            space: number(f, "space")?,
-            touch_reach_feet: number(f, "reach")?,
-            dead: f.contains_key("dead"),
-            allied: f.contains_key("allied"),
-            willing: f.contains_key("willing"),
-            unconscious: f.contains_key("unconscious"),
-        },
-    )
+    engine
+        .save_scene_actor(
+            d,
+            value(f, "actor")?,
+            SceneActor {
+                body: serde_json::from_value(serde_json::Value::String(value(f, "body")?.into()))
+                    .map_err(|_| "Unknown body")?,
+                creature_type: value(f, "creature_type")?.into(),
+                path: serde_json::from_value(serde_json::Value::String(value(f, "path")?.into()))
+                    .map_err(|_| "Unknown path")?,
+                x: value(f, "x")?.parse().map_err(|_| "Invalid X coordinate")?,
+                y: value(f, "y")?.parse().map_err(|_| "Invalid Y coordinate")?,
+                space: number(f, "space")?,
+                touch_reach_feet: number(f, "reach")?,
+                dead: f.contains_key("dead"),
+                allied: f.contains_key("allied"),
+                willing: f.contains_key("willing"),
+                unconscious: f.contains_key("unconscious"),
+            },
+        )
+        .map_err(Into::into)
 }

@@ -450,7 +450,7 @@ impl Engine {
         }
         let (state, hit, mut facts) = self.weapon_hit(d, strike, 0)?;
         facts.push("One melee attack resolved; no spell delivered.".into());
-        crate::feature_resolution::finish(state, hit, facts)
+        crate::feature_resolution::finish(state, hit, facts).map_err(Into::into)
     }
 }
 

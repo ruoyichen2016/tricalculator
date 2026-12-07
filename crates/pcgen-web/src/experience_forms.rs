@@ -75,29 +75,35 @@ pub(super) fn execute(
     f: &BTreeMap<String, String>,
 ) -> Result<PlayResult, String> {
     match value(f, "op")? {
-        "native_xp_initialize" => engine.initialize_native_experience(
-            d,
-            value(f, "balance")?
-                .parse()
-                .map_err(|_| "Invalid actual XP balance")?,
-            number(f, "effective_level")?,
-            value(f, "source")?,
-            f.contains_key("actual_event"),
-        ),
-        "native_xp_change" => engine.change_native_experience(
-            d,
-            value(f, "event")?,
-            number(f, "amount")?,
-            f.contains_key("gain"),
-            value(f, "source")?,
-            f.contains_key("actual_event"),
-        ),
-        "native_xp_rebind" => engine.rebind_native_experience_level(
-            d,
-            number(f, "effective_level")?,
-            value(f, "source")?,
-            f.contains_key("actual_event"),
-        ),
+        "native_xp_initialize" => engine
+            .initialize_native_experience(
+                d,
+                value(f, "balance")?
+                    .parse()
+                    .map_err(|_| "Invalid actual XP balance")?,
+                number(f, "effective_level")?,
+                value(f, "source")?,
+                f.contains_key("actual_event"),
+            )
+            .map_err(Into::into),
+        "native_xp_change" => engine
+            .change_native_experience(
+                d,
+                value(f, "event")?,
+                number(f, "amount")?,
+                f.contains_key("gain"),
+                value(f, "source")?,
+                f.contains_key("actual_event"),
+            )
+            .map_err(Into::into),
+        "native_xp_rebind" => engine
+            .rebind_native_experience_level(
+                d,
+                number(f, "effective_level")?,
+                value(f, "source")?,
+                f.contains_key("actual_event"),
+            )
+            .map_err(Into::into),
         _ => Err("Unknown actual XP operation".into()),
     }
 }

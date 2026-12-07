@@ -59,4 +59,11 @@ pub enum BuilderError {
     SkillRankExceeded { skill: String, ranks: f64, max: f64 },
     #[error("equipment budget exceeded: spent {spent:.2} > budget {budget:.2}")]
     EquipmentBudgetExceeded { spent: f64, budget: f64 },
+    #[error("invalid favored class bonus: {0}")]
+    InvalidFcb(String),
+    #[error("archetype stack conflict on {class_id}: {error}")]
+    ArchetypeConflict {
+        class_id: String,
+        error: pcgen_core::slot_algebra::SlotConflictError,
+    },
 }

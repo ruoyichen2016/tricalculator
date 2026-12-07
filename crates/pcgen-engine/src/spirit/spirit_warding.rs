@@ -127,7 +127,7 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,dispelled,vec![format!("Targeted {} dispel vs outward Warding {index} around {}: {total} vs DC {dc}; dispelled {dispelled}. Actual source-to-center medium range/path and plane checked. Natural 1/20 have no automatic result. Success ends this circle and its current protection; failure leaves center, expiry, daily use and other circles unchanged. No defender action or external casting resources replayed.",if greater {"Greater"} else {"ordinary"},ward.center)])
+        crate::feature_resolution::finish(state,dispelled,vec![format!("Targeted {} dispel vs outward Warding {index} around {}: {total} vs DC {dc}; dispelled {dispelled}. Actual source-to-center medium range/path and plane checked. Natural 1/20 have no automatic result. Success ends this circle and its current protection; failure leaves center, expiry, daily use and other circles unchanged. No defender action or external casting resources replayed.",if greater {"Greater"} else {"ordinary"},ward.center)]).map_err(Into::into)
     }
     pub fn record_spirit_circle_ac_baseline(
         &self,
@@ -170,7 +170,7 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec!["Recipient deflection baseline bound to actual normal/touch AC. Recording components grants no protection; refresh after AC or source components change.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Recipient deflection baseline bound to actual normal/touch AC. Recording components grants no protection; refresh after AC or source components change.".into()]).map_err(Into::into)
     }
     pub(crate) fn spirit_circle_recipient_ac_delta(
         &self,
@@ -310,7 +310,7 @@ impl Engine {
             });
         }
         facts.push(format!("Warding rite initial activation success {passed}; full-round action and one daily use spent. Complete one actual uninterrupted minute; center contact is checked at completion. No protection yet."));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::feature_resolution::finish(state, passed, facts).map_err(Into::into)
     }
     pub fn complete_spirit_warding(
         &self,
@@ -381,7 +381,7 @@ impl Engine {
             suppressed: false,
             paths: Default::default(),
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Outward Warding completed around {}; ten-foot emanation until {expires}, ten minutes per captured SLA caster level. All creatures in the actual area are considered, with no ally-only filter. Native sourced resistance saves and self AC use nonstacking spirit protection. Mental control, summoned entry/contact and inward binding remain unfinished.",record.center)])
+        crate::feature_resolution::finish(state,true,vec![format!("Outward Warding completed around {}; ten-foot emanation until {expires}, ten minutes per captured SLA caster level. All creatures in the actual area are considered, with no ally-only filter. Native sourced resistance saves and self AC use nonstacking spirit protection. Mental control, summoned entry/contact and inward binding remain unfinished.",record.center)]).map_err(Into::into)
     }
     pub fn resolve_spirit_warding_injury(
         &self,
@@ -442,7 +442,7 @@ impl Engine {
             ));
         }
         facts.push(format!("Warding injury Concentration {total} vs DC {dc}, maintained {passed}; spell level three, no Combat Casting injury bonus, damage not replayed."));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::feature_resolution::finish(state, passed, facts).map_err(Into::into)
     }
     pub fn record_spirit_warding_path(
         &self,
@@ -494,7 +494,7 @@ impl Engine {
                     source: source.trim().into(),
                 },
             );
-        crate::feature_resolution::finish(state,true,vec!["Actual center-to-recipient Warding path recorded; movement invalidates it. This grants no spell, action or alignment.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Actual center-to-recipient Warding path recorded; movement invalidates it. This grants no spell, action or alignment.".into()]).map_err(Into::into)
     }
     pub fn record_spirit_circle_save_baseline(
         &self,
@@ -527,7 +527,7 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec!["Recipient resistance components bound to current registered saves; registration itself grants no bonus.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Recipient resistance components bound to current registered saves; registration itself grants no bonus.".into()]).map_err(Into::into)
     }
     pub fn manage_spirit_warding(
         &self,
@@ -599,7 +599,7 @@ impl Engine {
             ward.source
                 .push_str(&format!("; second {now}, {operation}: {}", source.trim()));
         }
-        crate::feature_resolution::finish(state,true,vec!["Warding status updated from actual source evidence. Dismissal spends a standard action; resolved external dispel/suppression spends no defender action. Restoration cannot extend the original expiry or refund its daily use.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Warding status updated from actual source evidence. Dismissal spends a standard action; resolved external dispel/suppression spends no defender action. Restoration cannot extend the original expiry or refund its daily use.".into()]).map_err(Into::into)
     }
     pub fn interrupt_spirit_warding(
         &self,
@@ -623,5 +623,6 @@ impl Engine {
             true,
             vec!["Actual Warding rite interrupted; no protection and no daily-use refund.".into()],
         )
+        .map_err(Into::into)
     }
 }

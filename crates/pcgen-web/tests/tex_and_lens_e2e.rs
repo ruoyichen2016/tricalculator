@@ -566,3 +566,690 @@ async fn decisions_policy_cadence_distinct_from_and_custom_cut_validation() {
 
     let _ = std::fs::remove_dir_all(characters_root);
 }
+
+fn save_pf1_tactician(repo: &CharacterRepository, id: &str) {
+    let mut hero = CharacterDraft {
+        id: id.into(),
+        name: "PF1 Tactician".into(),
+        race_id: "Human".into(),
+        alignment: "NG".into(),
+        stats: BTreeMap::from([
+            ("STR".into(), 16),
+            ("DEX".into(), 16),
+            ("CON".into(), 14),
+            ("INT".into(), 12),
+            ("WIS".into(), 16),
+            ("CHA".into(), 12),
+        ]),
+        advancement: vec![
+            AdvancementFrame::single(1, "Fighter", 1, 10, 0),
+            AdvancementFrame::single(2, "Fighter", 2, 6, 0),
+        ],
+        equipment: vec!["Dagger".into(), "Rapier".into(), "Longsword".into()],
+        ..Default::default()
+    };
+    hero.encounter_ledger.set_concurrency_cap(
+        ActorId::new("self"),
+        pcgen_core::mechanisms::ConcurrencyGroupId::new("martial_flexibility"),
+        2,
+    );
+    hero.decisions.push(DecisionRecord {
+        slot_path: SlotPath::new("primary_spirit"),
+        owner_class_id: Some("Shaman".into()),
+        acquired_at_level: 1,
+        cadence: RebindCadence::BuildPermanent,
+        lease_id: None,
+        binding: DecisionBinding::Bound("life".into()),
+        unbound_policy: UnboundPolicy::Required,
+        distinct_from: BTreeSet::new(),
+    });
+    hero.decisions.push(DecisionRecord {
+        slot_path: SlotPath::new("wandering_spirit"),
+        owner_class_id: Some("Shaman".into()),
+        acquired_at_level: 4,
+        cadence: RebindCadence::DailyRest,
+        lease_id: None,
+        binding: DecisionBinding::Bound("lore".into()),
+        unbound_policy: UnboundPolicy::AllowUnboundNoOp,
+        distinct_from: BTreeSet::from([SlotPath::new("primary_spirit")]),
+    });
+    hero.decisions.push(DecisionRecord {
+        slot_path: SlotPath::new("wandering_hex"),
+        owner_class_id: Some("Shaman".into()),
+        acquired_at_level: 6,
+        cadence: RebindCadence::DailyRest,
+        lease_id: None,
+        binding: DecisionBinding::Bound("arcane_enlightenment".into()),
+        unbound_policy: UnboundPolicy::AllowUnboundNoOp,
+        distinct_from: BTreeSet::new(),
+    });
+    let env = NativeSaveEnvelope::new(hero, "pf1-fp", Some("pf1_core".into()))
+        .with_pcc(Some("data/profiles/pf1_core.toml".into()));
+    if let Err(err) = repo.save(&env) {
+        panic!("save {id} failed: {err}");
+    }
+}
+
+#[tokio::test]
+async fn web_pf1_fcb_progress_on_build_and_editor() {
+    let characters_root = temp_characters_root("pf1-fcb");
+    let repo = CharacterRepository::new(characters_root.clone());
+
+    let rogue = CharacterDraft {
+        id: "merisiel-web".into(),
+        name: "Merisiel Web".into(),
+        race_id: "Elf".into(),
+        alignment: "CN".into(),
+        stats: BTreeMap::from([
+            ("STR".into(), 12),
+            ("DEX".into(), 18),
+            ("CON".into(), 12),
+            ("INT".into(), 12),
+            ("WIS".into(), 12),
+            ("CHA".into(), 10),
+        ]),
+        advancement: (1..=6u32)
+            .map(|lvl| AdvancementFrame::single(lvl, "Rogue", lvl, if lvl == 1 { 8 } else { 5 }, 0))
+            .collect(),
+        ..Default::default()
+    };
+    let rogue_env = NativeSaveEnvelope::new(rogue, "pf1-fp", Some("pf1_core".into()))
+        .with_pcc(Some("data/profiles/pf1_core.toml".into()));
+    if let Err(err) = repo.save(&rogue_env) {
+        panic!("save pf1 rogue failed: {err}");
+    }
+
+    let router = app(web_config(characters_root.clone()));
+
+    for lvl in 1..=6u32 {
+        let cur = match repo.load("merisiel-web") {
+            Ok(e) => e,
+            Err(err) => panic!("reload merisiel-web lvl {lvl} failed: {err}"),
+        };
+        let rev = cur.character.class_play.revision;
+        let (_, html) = post_form_follow(
+            &router,
+            "/build",
+            &format!(
+                "id=merisiel-web&revision={rev}&level={lvl}&op=add_fcb&fcb_level={lvl}&fcb_class_family=rogue&fcb_option_id=rogue_talent&fcb_slope=1%2F6&fcb_target_kind=slot&fcb_target_path=features.rogue.talents"
+            ),
+        )
+        .await;
+        assert!(!html.contains("<script"));
+        if lvl == 3 {
+            assert!(
+                html.contains("3/6 -&gt; 6/6 = +1 Bonus Slot"),
+                "expected 3/6 -> 6/6 progress in /build HTML, got: {html}"
+            );
+        }
+        if lvl == 6 {
+            assert!(
+                html.contains("6/6 = +1 Bonus Slot"),
+                "expected 6/6 = +1 Bonus Slot in /build HTML, got: {html}"
+            );
+        }
+    }
+
+    let reloaded = match repo.load("merisiel-web") {
+        Ok(e) => e,
+        Err(err) => panic!("reload merisiel-web failed: {err}"),
+    };
+    assert_eq!(reloaded.schema, pcgen_builder::SAVE_SCHEMA);
+    assert_eq!(reloaded.character.fcb_choices.len(), 6);
+
+    let (st_ed, _, bytes_ed) = send_get(&router, "/editor?id=merisiel-web").await;
+    assert_eq!(st_ed, StatusCode::OK);
+    let ed_html = String::from_utf8_lossy(&bytes_ed);
+    assert!(ed_html.contains("6/6 = +1 Bonus Slot"));
+    assert!(ed_html.contains("SlotTree"));
+    assert!(!ed_html.contains("<script"));
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}
+
+#[tokio::test]
+async fn web_slot_tree_archetype_preview_on_build_and_editor() {
+    let characters_root = temp_characters_root("pf1-arch-preview");
+    let repo = CharacterRepository::new(characters_root.clone());
+    save_pf1_tactician(&repo, "valeros-pf1-web");
+
+    let router = app(web_config(characters_root.clone()));
+    let before = match repo.load("valeros-pf1-web") {
+        Ok(e) => e,
+        Err(err) => panic!("load fighter failed: {err}"),
+    };
+    let rev_f = before.character.class_play.revision;
+
+    // Conflicting stack on /build reports Bravery collision WITHOUT mutating revision.
+    let (_, conflict_html) = post_form_follow(
+        &router,
+        "/build",
+        &format!(
+            "id=valeros-pf1-web&revision={rev_f}&level=2&op=archetype_stack&arch_class=Fighter&archetype_1=pf1_crb%3Aarchetype%3Atwo_handed_fighter&archetype_2=pf1_crb%3Aarchetype%3Atower_shield_specialist&arch_mode=preview"
+        ),
+    )
+    .await;
+    assert!(
+        conflict_html.contains("archetype-stack-conflict")
+            && conflict_html.contains("bravery")
+            && conflict_html.contains("Two-Handed Fighter")
+            && conflict_html.contains("Tower Shield Specialist"),
+        "expected SlotTree conflict card on /build, got: {conflict_html}"
+    );
+    let after_conflict = match repo.load("valeros-pf1-web") {
+        Ok(e) => e,
+        Err(err) => panic!("reload fighter after conflict preview failed: {err}"),
+    };
+    assert_eq!(after_conflict.character.class_play.revision, rev_f);
+
+    // Compatible disjoint stack on /build renders green commutative card.
+    let (_, compat_html) = post_form_follow(
+        &router,
+        "/build",
+        &format!(
+            "id=valeros-pf1-web&revision={rev_f}&level=2&op=archetype_stack&arch_class=Inquisitor&archetype_1=pf1_crb%3Aarchetype%3Asacred_huntsmaster&archetype_2=pf1_crb%3Aarchetype%3Aravener_hunter&arch_mode=preview"
+        ),
+    )
+    .await;
+    assert!(
+        compat_html.contains("archetype-stack-ok")
+            && compat_html.contains("Sacred Huntsmaster")
+            && compat_html.contains("Ravener Hunter"),
+        "expected green commutative stack card on /build, got: {compat_html}"
+    );
+
+    // Non-mutating conflict preview on /editor.
+    let (_, ed_conflict_html) = post_form_follow(
+        &router,
+        "/editor",
+        "id=valeros-pf1-web&pcc=data%2Fprofiles%2Fpf1_core.toml&preview_archetypes=1&arch_class=Fighter&archetype_1=pf1_crb%3Aarchetype%3Atwo_handed_fighter&archetype_2=pf1_crb%3Aarchetype%3Atower_shield_specialist",
+    )
+    .await;
+    assert!(
+        ed_conflict_html.contains("archetype-stack-conflict")
+            && ed_conflict_html.contains("bravery"),
+        "expected SlotTree conflict card on /editor preview, got: {ed_conflict_html}"
+    );
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}
+
+#[tokio::test]
+async fn web_play_cards_wield_topology_and_martial_flexibility() {
+    let characters_root = temp_characters_root("pf1-wield-flex");
+    let repo = CharacterRepository::new(characters_root.clone());
+    save_pf1_tactician(&repo, "pf1-wield");
+
+    let router = app(web_config(characters_root.clone()));
+
+    // 1. Live Melee vs Thrown delivery, off-turn Melee parry, and Rapier/Light 2H exclusion.
+    let (st_pc, _, bytes_pc) = send_get(&router, "/play-cards?id=pf1-wield").await;
+    assert_eq!(st_pc, StatusCode::OK);
+    let pc_html = String::from_utf8_lossy(&bytes_pc);
+    assert!(!pc_html.contains("<script"));
+    assert!(pc_html.contains("Dagger"));
+    assert!(pc_html.contains("Thrown"));
+    assert!(pc_html.contains("Melee parry ready (no weapon swap)"));
+    assert!(pc_html.contains("Ineligible (Rapier / Light 2H exclusion)"));
+    assert!(pc_html.contains("Eligible (1.5x STR, +50% PA)"));
+
+    // 2. Off-turn 1H->2H rejected with DecisionStatus::Failed; own-turn 2H & BucklerSharedHand persist.
+    let rev0 = match repo.load("pf1-wield") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("load rev0 failed: {err}"),
+    };
+    let (_, html_off_turn) = post_form_follow(
+        &router,
+        "/play-cards",
+        &format!("id=pf1-wield&revision={rev0}&op=set_wield_topology&wield_topology=two_handed"),
+    )
+    .await;
+    assert!(html_off_turn.contains("decision Failed") && html_off_turn.contains("own turn"));
+
+    let (_, html_2h) = post_form_follow(
+        &router,
+        "/play-cards",
+        &format!("id=pf1-wield&revision={rev0}&op=set_wield_topology&wield_topology=two_handed&is_own_turn=1"),
+    )
+    .await;
+    assert!(html_2h.contains("Two-Handed (2H)"));
+    let rev1 = match repo.load("pf1-wield") {
+        Ok(e) => {
+            assert_eq!(
+                e.character.wield_topology,
+                pcgen_core::weapon_modes::WieldTopology::TwoHanded
+            );
+            e.character.class_play.revision
+        }
+        Err(err) => panic!("reload after 2H failed: {err}"),
+    };
+
+    let (_, html_buckler) = post_form_follow(
+        &router,
+        "/play-cards",
+        &format!(
+            "id=pf1-wield&revision={rev1}&op=set_wield_topology&wield_topology=buckler_shared_hand&suppress_shield_ac_until_next_turn=1&is_own_turn=1"
+        ),
+    )
+    .await;
+    assert!(html_buckler.contains("Shield AC suppressed until next turn"));
+    let rev2 = match repo.load("pf1-wield") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("reload rev2 failed: {err}"),
+    };
+
+    // 3. Brawler Martial Flexibility: broken prereq order rejected; valid 2-feat chain occupies 2/2;
+    //    overflow requires explicit eviction and allocates monotonic Lease #2!
+    let (_, html_bad_prereq) = post_form_follow(
+        &router,
+        "/play-cards",
+        &format!("id=pf1-wield&revision={rev2}&op=acquire_martial_flex&flex_choice_0=Cleave"),
+    )
+    .await;
+    assert!(
+        html_bad_prereq.contains("decision Failed") && html_bad_prereq.contains("Power Attack")
+    );
+
+    let (_, html_flex1) = post_form_follow(
+        &router,
+        "/play-cards",
+        &format!(
+            "id=pf1-wield&revision={rev2}&op=acquire_martial_flex&flex_choice_0=Power+Attack&flex_choice_1=Cleave&flex_action_cost=swift&flex_duration_rounds=10"
+        ),
+    )
+    .await;
+    assert!(html_flex1.contains("Power Attack -&gt; Cleave"));
+    assert!(html_flex1.contains(r#"value="lease:1""#));
+    let rev3 = match repo.load("pf1-wield") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("reload rev3 failed: {err}"),
+    };
+
+    let (_, html_evict_req) = post_form_follow(
+        &router,
+        "/play-cards",
+        &format!("id=pf1-wield&revision={rev3}&op=acquire_martial_flex&flex_choice_0=Blind-Fight"),
+    )
+    .await;
+    assert!(
+        html_evict_req.contains("decision Failed")
+            && html_evict_req.contains("requires explicit eviction")
+    );
+
+    let (_, html_flex2) = post_form_follow(
+        &router,
+        "/play-cards",
+        &format!(
+            "id=pf1-wield&revision={rev3}&op=acquire_martial_flex&flex_choice_0=Dodge&flex_choice_1=Mobility&evict_0=lease%3A1"
+        ),
+    )
+    .await;
+    assert!(html_flex2.contains("evicted lease:1"));
+    let after_flex2 = match repo.load("pf1-wield") {
+        Ok(e) => e,
+        Err(err) => panic!("reload after flex2 failed: {err}"),
+    };
+    let lease2 = match after_flex2
+        .character
+        .encounter_ledger
+        .timed_overlays
+        .get(&pcgen_core::coords::LeaseId::new(2))
+    {
+        Some(l) => l,
+        None => panic!("expected monotonic Lease #2"),
+    };
+    assert_eq!(lease2.granted_choices, vec!["Dodge", "Mobility"]);
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}
+
+#[tokio::test]
+async fn web_skald_aura_consent_matrix_and_shaman_daily_rest_rebind() {
+    let characters_root = temp_characters_root("pf1-skald-shaman");
+    let repo = CharacterRepository::new(characters_root.clone());
+    save_pf1_tactician(&repo, "pf1-hybrid");
+
+    let router = app(web_config(characters_root.clone()));
+
+    // 1. Skald Inspired Rage multi-ally party AuraConsent matrix persisted in EncounterLedger.aura_consents.
+    let rev0 = match repo.load("pf1-hybrid") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("load rev0 failed: {err}"),
+    };
+    let (_, html_aura) = post_form_follow(
+        &router,
+        "/play-cards",
+        &format!(
+            "id=pf1-hybrid&revision={rev0}&op=activate_inspired_rage&projector_name=skald&radius_feet=30&own_rage_override_allowed=1"
+        ),
+    )
+    .await;
+    assert!(html_aura.contains("Party AuraConsent Matrix"));
+    let rev1 = match repo.load("pf1-hybrid") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("reload rev1 failed: {err}"),
+    };
+    let (_, html_matrix) = post_form_follow(
+        &router,
+        "/play-cards",
+        &format!(
+            "id=pf1-hybrid&revision={rev1}&op=set_aura_consent_matrix&aura_source_key=skald%3Ainspired_rage&ally_count=3&ally_id_0=self&ally_consent_0=accept_external&ally_id_1=ally%3Aamiri&ally_consent_1=use_own_rage_stats&ally_id_2=ally%3Aezren&ally_consent_2=decline&new_ally_id=ally%3Akyra&new_ally_consent=accept_external"
+        ),
+    )
+    .await;
+    assert!(html_matrix.contains("Saved Party AuraConsent matrix"));
+    let after_matrix = match repo.load("pf1-hybrid") {
+        Ok(e) => e,
+        Err(err) => panic!("reload after matrix failed: {err}"),
+    };
+    let aura_key = AuraSourceKey::new("skald:inspired_rage");
+    assert_eq!(
+        after_matrix
+            .character
+            .encounter_ledger
+            .aura_consent(&ActorId::new("self"), &aura_key),
+        AuraConsent::AcceptExternal
+    );
+    assert_eq!(
+        after_matrix
+            .character
+            .encounter_ledger
+            .aura_consent(&ActorId::new("ally:amiri"), &aura_key),
+        AuraConsent::UseOwnRageStats
+    );
+    assert_eq!(
+        after_matrix
+            .character
+            .encounter_ledger
+            .aura_consent(&ActorId::new("ally:ezren"), &aura_key),
+        AuraConsent::Decline
+    );
+    assert_eq!(
+        after_matrix
+            .character
+            .encounter_ledger
+            .aura_consent(&ActorId::new("ally:kyra"), &aura_key),
+        AuraConsent::AcceptExternal
+    );
+
+    // 2. Shaman Wandering Spirit / Wandering Hex DailyRest rebind & reset preserving BuildPermanent immutability.
+    let (st_dec, _, bytes_dec) = send_get(&router, "/decisions?id=pf1-hybrid").await;
+    assert_eq!(st_dec, StatusCode::OK);
+    let dec_html = String::from_utf8_lossy(&bytes_dec);
+    assert!(!dec_html.contains("<script"));
+    assert!(dec_html.contains("Daily Rest Rebind"));
+    assert!(dec_html.contains("Immutable on Daily Rest"));
+
+    let rev2 = after_matrix.character.class_play.revision;
+    let (_, html_perm_err) = post_form_follow(
+        &router,
+        "/decisions",
+        &format!(
+            "id=pf1-hybrid&revision={rev2}&op=daily_rebind&slot_id=primary_spirit&decision_primary_spirit=battle"
+        ),
+    )
+    .await;
+    assert!(html_perm_err.contains("decision Failed") && html_perm_err.contains("BuildPermanent"));
+
+    let (_, html_same_spirit) = post_form_follow(
+        &router,
+        "/decisions",
+        &format!(
+            "id=pf1-hybrid&revision={rev2}&op=daily_rebind&slot_id=wandering_spirit&decision_wandering_spirit=life"
+        ),
+    )
+    .await;
+    assert!(
+        html_same_spirit.contains("decision Failed") && html_same_spirit.contains("distinct from")
+    );
+
+    let (_, html_rebind1) = post_form_follow(
+        &router,
+        "/decisions",
+        &format!(
+            "id=pf1-hybrid&revision={rev2}&op=daily_rebind&slot_id=wandering_spirit&decision_wandering_spirit=battle"
+        ),
+    )
+    .await;
+    assert!(html_rebind1.contains("DailyRest rebind saved"));
+    let rev3 = match repo.load("pf1-hybrid") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("reload rev3 failed: {err}"),
+    };
+    let (_, html_rebind2) = post_form_follow(
+        &router,
+        "/decisions",
+        &format!(
+            "id=pf1-hybrid&revision={rev3}&op=daily_rebind&slot_id=wandering_hex&decision_wandering_hex=fortune"
+        ),
+    )
+    .await;
+    assert!(html_rebind2.contains("DailyRest rebind saved"));
+    let rev4 = match repo.load("pf1-hybrid") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("reload rev4 failed: {err}"),
+    };
+
+    let (_, html_reset) = post_form_follow(
+        &router,
+        "/decisions",
+        &format!("id=pf1-hybrid&revision={rev4}&op=daily_reset"),
+    )
+    .await;
+    assert!(html_reset.contains("Daily Rest complete"));
+    let after_reset = match repo.load("pf1-hybrid") {
+        Ok(e) => e,
+        Err(err) => panic!("reload after daily_reset failed: {err}"),
+    };
+    let primary = after_reset
+        .character
+        .decisions
+        .iter()
+        .find(|d| d.slot_path == SlotPath::new("primary_spirit"));
+    let wandering = after_reset
+        .character
+        .decisions
+        .iter()
+        .find(|d| d.slot_path == SlotPath::new("wandering_spirit"));
+    let hex = after_reset
+        .character
+        .decisions
+        .iter()
+        .find(|d| d.slot_path == SlotPath::new("wandering_hex"));
+    assert_eq!(
+        primary.map(|d| &d.binding),
+        Some(&DecisionBinding::Bound("life".into()))
+    );
+    assert_eq!(
+        wandering.map(|d| &d.binding),
+        Some(&DecisionBinding::UnboundNoOp)
+    );
+    assert_eq!(hex.map(|d| &d.binding), Some(&DecisionBinding::UnboundNoOp));
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}
+
+#[tokio::test]
+async fn web_brawler_six_default_flex_cap_succeeds_without_preseeded_cap() {
+    let characters_root = temp_characters_root("pf1-brawler-default-cap");
+    let repo = CharacterRepository::new(characters_root.clone());
+
+    let brawler = CharacterDraft {
+        id: "brawler-six".into(),
+        name: "Brawler Six".into(),
+        race_id: "Human".into(),
+        alignment: "NG".into(),
+        stats: BTreeMap::from([
+            ("STR".into(), 16),
+            ("DEX".into(), 14),
+            ("CON".into(), 14),
+            ("INT".into(), 10),
+            ("WIS".into(), 12),
+            ("CHA".into(), 10),
+        ]),
+        advancement: (1..=6)
+            .map(|lvl| AdvancementFrame::single(lvl, "Brawler", lvl, 10, 0))
+            .collect(),
+        ..Default::default()
+    };
+    let brawler_env = NativeSaveEnvelope::new(brawler, "pf1-fp", Some("pf1_core".into()))
+        .with_pcc(Some("data/profiles/pf1_core.toml".into()));
+    if let Err(err) = repo.save(&brawler_env) {
+        panic!("save brawler failed: {err}");
+    }
+
+    let router = app(web_config(characters_root.clone()));
+    let (st_pc, _, bytes_pc) = send_get(&router, "/play-cards?id=brawler-six").await;
+    assert_eq!(st_pc, StatusCode::OK);
+    let pc_html = String::from_utf8_lossy(&bytes_pc);
+    assert!(
+        pc_html.contains("0/2"),
+        "expected default 0/2 for Brawler 6"
+    );
+
+    let rev_b0 = match repo.load("brawler-six") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("load brawler-six failed: {err}"),
+    };
+    let (_, html_chain) = post_form_follow(
+        &router,
+        "/play-cards",
+        &format!(
+            "id=brawler-six&revision={rev_b0}&op=acquire_martial_flex&flex_choice_0=Power+Attack&flex_choice_1=Cleave"
+        ),
+    )
+    .await;
+    assert!(
+        html_chain.contains("Power Attack -&gt; Cleave") && !html_chain.contains("decision Failed"),
+        "expected 2-feat chain to succeed under unseeded Brawler 6 default cap, got: {html_chain}"
+    );
+    let after_brawler = match repo.load("brawler-six") {
+        Ok(e) => e,
+        Err(err) => panic!("reload brawler-six failed: {err}"),
+    };
+    assert_eq!(
+        after_brawler
+            .character
+            .encounter_ledger
+            .timed_overlays
+            .get(&pcgen_core::coords::LeaseId::new(1))
+            .map(|l| l.granted_choices.clone()),
+        Some(vec!["Power Attack".to_string(), "Cleave".to_string()])
+    );
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}
+
+#[tokio::test]
+async fn web_build_archetype_stack_clears_stale_lanes_and_validates_draft() {
+    let characters_root = temp_characters_root("pf1-arch-lane-cleanup");
+    let repo = CharacterRepository::new(characters_root.clone());
+
+    let mut f1 = AdvancementFrame::single(1, "Fighter", 1, 10, 0);
+    f1.lanes[0].archetype = Some("pf1_crb:archetype:two_handed_fighter".into());
+    let mut f2 = AdvancementFrame::single(2, "Fighter", 2, 6, 0);
+    f2.lanes[0].archetype = Some("pf1_crb:archetype:tower_shield_specialist".into());
+    let fighter = CharacterDraft {
+        id: "lane-cleanup-fighter".into(),
+        name: "Lane Cleanup Fighter".into(),
+        race_id: "Human".into(),
+        alignment: "NG".into(),
+        stats: BTreeMap::from([
+            ("STR".into(), 16),
+            ("DEX".into(), 14),
+            ("CON".into(), 14),
+            ("INT".into(), 10),
+            ("WIS".into(), 12),
+            ("CHA".into(), 10),
+        ]),
+        advancement: vec![f1, f2],
+        ..Default::default()
+    };
+    let fighter_env = NativeSaveEnvelope::new(fighter, "pf1-fp", Some("pf1_core".into()))
+        .with_pcc(Some("data/profiles/pf1_core.toml".into()));
+    if let Err(err) = repo.save(&fighter_env) {
+        panic!("save fighter failed: {err}");
+    }
+
+    let router = app(web_config(characters_root.clone()));
+    let rev_f0 = match repo.load("lane-cleanup-fighter") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("load fighter failed: {err}"),
+    };
+    let (_, html_apply) = post_form_follow(
+        &router,
+        "/build",
+        &format!(
+            "id=lane-cleanup-fighter&revision={rev_f0}&level=2&op=archetype_stack&arch_class=Fighter&archetype_1=pf1_crb%3Aarchetype%3Atwo_handed_fighter&arch_mode=apply"
+        ),
+    )
+    .await;
+    assert!(
+        !html_apply.contains("Not saved") && html_apply.contains("Two-Handed Fighter"),
+        "expected clean single-archetype apply clearing stale lane 1, got: {html_apply}"
+    );
+    let after_fighter = match repo.load("lane-cleanup-fighter") {
+        Ok(e) => e,
+        Err(err) => panic!("reload fighter failed: {err}"),
+    };
+    assert_eq!(
+        after_fighter.character.advancement[0].lanes[0]
+            .archetype
+            .as_deref(),
+        Some("pf1_crb:archetype:two_handed_fighter")
+    );
+    assert_eq!(
+        after_fighter.character.advancement[1].lanes[0].archetype, None,
+        "stale archetype on lane 1 must be cleared when applying a smaller stack"
+    );
+
+    let mut bad_f1 = AdvancementFrame::single(1, "Fighter", 1, 10, 0);
+    bad_f1.lanes[0].archetype = Some("pf1_crb:archetype:two_handed_fighter".into());
+    let mut bad_f2 = AdvancementFrame::single(2, "Fighter", 2, 6, 0);
+    bad_f2.lanes[0].archetype = Some("pf1_crb:archetype:tower_shield_specialist".into());
+    let bad_inq = AdvancementFrame::single(3, "Inquisitor", 1, 8, 0);
+    let multiclass = CharacterDraft {
+        id: "bad-cross-class".into(),
+        name: "Bad Cross Class".into(),
+        race_id: "Human".into(),
+        alignment: "NG".into(),
+        stats: BTreeMap::from([
+            ("STR".into(), 14),
+            ("DEX".into(), 14),
+            ("CON".into(), 14),
+            ("INT".into(), 10),
+            ("WIS".into(), 14),
+            ("CHA".into(), 10),
+        ]),
+        advancement: vec![bad_f1, bad_f2, bad_inq],
+        ..Default::default()
+    };
+    let mc_env = NativeSaveEnvelope::new(multiclass, "pf1-fp", Some("pf1_core".into()))
+        .with_pcc(Some("data/profiles/pf1_core.toml".into()));
+    if let Err(err) = repo.save(&mc_env) {
+        panic!("save multiclass failed: {err}");
+    }
+    let rev_mc = match repo.load("bad-cross-class") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("load multiclass failed: {err}"),
+    };
+    let (_, html_mc_err) = post_form_follow(
+        &router,
+        "/build",
+        &format!(
+            "id=bad-cross-class&revision={rev_mc}&level=3&op=archetype_stack&arch_class=Inquisitor&archetype_1=pf1_crb%3Aarchetype%3Asacred_huntsmaster&arch_mode=apply"
+        ),
+    )
+    .await;
+    assert!(
+        html_mc_err.contains("Not saved") && html_mc_err.contains("decision Failed"),
+        "expected full-draft validate_draft_archetypes to reject save with pre-existing Fighter conflict, got: {html_mc_err}"
+    );
+    let unchanged_mc = match repo.load("bad-cross-class") {
+        Ok(e) => e,
+        Err(err) => panic!("reload multiclass failed: {err}"),
+    };
+    assert_eq!(unchanged_mc.character.class_play.revision, rev_mc);
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}

@@ -1,5 +1,5 @@
 //! SRD Shield: source-bound, dismissible force shield and Magic Missile immunity.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::combat::SpellCondition;
 pub(crate) use pcgen_engine_core::play_queries::shield::active;
 
@@ -10,23 +10,23 @@ impl Engine {
         casting: &str,
         standard_available: bool,
         gesture_available: bool,
-    ) -> Result<PlayResult, String> {
-        crate::native_charge::require_ordinary_action(d)?;
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        crate::combat::require_confusion_spell_allowed(d)?;
+    ) -> EngineResult<PlayResult> {
+        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         let cast = d
             .class_play
             .scene
             .cast_effects
             .get(casting)
-            .ok_or("Unknown Shield casting")?;
+            .ok_or_else(|| EngineError::invalid_input("Unknown Shield casting"))?;
         if !standard_available
             || !gesture_available
             || actor.dead
@@ -37,7 +37,9 @@ impl Engine {
             || !cast.spell.eq_ignore_ascii_case("Shield")
             || cast.caster_actor.as_deref().unwrap_or("self") != "self"
         {
-            return Err("Require a capable original caster, a standard action and gesture to dismiss its own Shield".into());
+            return Err(EngineError::rule_failure(
+                "Require a capable original caster, a standard action and gesture to dismiss its own Shield",
+            ));
         }
         let live = d
             .class_play
@@ -66,11 +68,20 @@ impl Engine {
                     })
             });
         if !live && !withheld {
-            return Err("This source has no active Shield on self to dismiss".into());
+            return Err(EngineError::rule_failure(
+                "This source has no active Shield on self to dismiss",
+            ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state)
+            .map_err(EngineError::from_legacy)?;
         crate::spellthief_effect::end_source_target_effects(&mut state, casting, "self");
-        crate::feature_resolution::finish(state,true,vec![format!("Shield source {casting} dismissed with a standard action and gesture; its shield AC and Magic Missile protection end, other sources remain")])
+        crate::primitives::sla::finish_checked(
+            state,
+            true,
+            vec![format!(
+                "Shield source {casting} dismissed with a standard action and gesture; its shield AC and Magic Missile protection end, other sources remain"
+            )],
+        )
     }
 }

@@ -161,7 +161,7 @@ impl Engine {
         actor.x = r.x;
         actor.y = r.y;
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(state,true,vec![format!("Confusion: fled caster {caster} by running {feet} feet (speed {speed} times {}), full-round action, no five-foot step. Run feat retains Dexterity to AC: {run_feat}; running defense lasts until the next tracked own turn. No withdrawal immunity is granted.",movement.run_multiplier)])
+        crate::feature_resolution::finish(state,true,vec![format!("Confusion: fled caster {caster} by running {feet} feet (speed {speed} times {}), full-round action, no five-foot step. Run feat retains Dexterity to AC: {run_feat}; running defense lasts until the next tracked own turn. No withdrawal immunity is granted.",movement.run_multiplier)]).map_err(Into::into)
     }
     pub fn approach_confusion_caster(
         &self,
@@ -277,6 +277,6 @@ impl Engine {
         actor.x = r.x;
         actor.y = r.y;
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(state,true,vec![format!("Confusion: moved {} feet toward caster {caster} to ({},{}), using one move action and derived land speed {speed}. This is ordinary movement and grants no opportunity immunity or free weapon attack.",r.path_feet,r.x,r.y)])
+        crate::feature_resolution::finish(state,true,vec![format!("Confusion: moved {} feet toward caster {caster} to ({},{}), using one move action and derived land speed {speed}. This is ordinary movement and grants no opportunity immunity or free weapon attack.",r.path_feet,r.x,r.y)]).map_err(Into::into)
     }
 }

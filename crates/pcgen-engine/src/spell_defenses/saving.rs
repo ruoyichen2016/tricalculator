@@ -3,7 +3,7 @@
 
 use super::delivery::PreparedDelivery;
 use super::resistance::ValidatedDefenseContext;
-use crate::{spell_saves::SpellSaveAdjustments, CharacterDraft, Engine, EngineError};
+use crate::{spell_saves::SpellSaveAdjustments, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{class_play::*, magic::*};
 
 pub(super) struct DefenseOutcomeInput<'a> {
@@ -80,7 +80,7 @@ impl Engine {
         resisted: bool,
         r: &DefenseRequest,
         facts: &mut Vec<String>,
-    ) -> Result<(CharacterDraft, Option<bool>), String> {
+    ) -> EngineResult<(CharacterDraft, Option<bool>)> {
         let casting = prepared.casting;
         let cast = &prepared.cast;
         let event_key = prepared.event_key.as_str();
@@ -215,7 +215,7 @@ impl Engine {
         d: &CharacterDraft,
         input: &DefenseOutcomeInput<'_>,
         facts: &mut Vec<String>,
-    ) -> Result<(&'static str, Option<ClassPlay>), String> {
+    ) -> EngineResult<(&'static str, Option<ClassPlay>)> {
         let saving_context = input.saving_context;
         let casting = input.prepared.casting;
         let cast = &input.prepared.cast;
@@ -235,8 +235,7 @@ impl Engine {
             if r.target != "self" {
                 return Err(EngineError::rule_failure(
                     "Absorb Spell applies only to the spellthief's own successful save",
-                )
-                .into());
+                ));
             }
             if saved == Some(true) && !resisted && !r.waive_save {
                 self.absorb_spell_before_impact(saving_context, casting, request, facts)?
@@ -278,8 +277,7 @@ impl Engine {
                     SaveEffect::Partial => {
                         return Err(EngineError::not_implemented(
                             "This partial-save outcome requires a source-specific lesser-effect transition; it is not ordinary half damage",
-                        )
-                        .into())
+                        ))
                     }
                 }
             }

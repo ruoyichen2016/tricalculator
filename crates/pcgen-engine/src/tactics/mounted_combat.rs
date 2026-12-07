@@ -278,7 +278,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state.combat.tactics.riding_mount = mount.map(str::to_string);
-        crate::feature_resolution::finish(state,true,vec![format!("Riding relationship recorded: {}. Mounting/dismounting action costs are adjudicated separately.",mount.unwrap_or("none"))])
+        crate::feature_resolution::finish(state,true,vec![format!("Riding relationship recorded: {}. Mounting/dismounting action costs are adjudicated separately.",mount.unwrap_or("none"))]).map_err(Into::into)
     }
 
     pub fn record_incoming_weapon_hit(
@@ -419,7 +419,7 @@ impl Engine {
                 resolved_damage: None,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Confirmed weapon hit {id} recorded before damage. Resolve eligible reactions before applying damage.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Confirmed weapon hit {id} recorded before damage. Resolve eligible reactions before applying damage.")]).map_err(Into::into)
     }
 
     pub fn mounted_combat_reaction(
@@ -544,7 +544,7 @@ impl Engine {
             .ok_or("Hit unavailable")?;
         recorded.mounted_combat_attempted = true;
         recorded.cancelled = negated;
-        crate::feature_resolution::finish(state,negated,vec![format!("Mounted Combat Ride {total} vs attack total {}; hit negated {negated}. Equality does not negate the hit; one round's attempt spent.",hit.attack_total)])
+        crate::feature_resolution::finish(state,negated,vec![format!("Mounted Combat Ride {total} vs attack total {}; hit negated {negated}. Equality does not negate the hit; one round's attempt spent.",hit.attack_total)]).map_err(Into::into)
     }
 
     fn apply_physical_dr_and_shield_ally(

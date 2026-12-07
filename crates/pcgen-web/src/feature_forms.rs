@@ -298,7 +298,7 @@ fn render_combat_facts_and_features(ui: &mut FormCtx, d: &CharacterDraft, engine
     let features = match engine.class_feature_values(d) {
         Ok(features) => features,
         Err(error) => {
-            ui.err(error);
+            ui.err(error.to_string());
             return;
         }
     };

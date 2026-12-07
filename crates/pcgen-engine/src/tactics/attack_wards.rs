@@ -120,7 +120,7 @@ impl Engine {
             ended: None,
             source: source.trim().into(),
         });
-        crate::feature_resolution::finish(state,true,vec![format!("External {kind:?} effect {id} on {target} recorded through second {expires}; no casting, activation, resource grant or action executed. Its 20% nonvisual miss chance does not establish concealment for precision damage.")])
+        crate::feature_resolution::finish(state,true,vec![format!("External {kind:?} effect {id} on {target} recorded through second {expires}; no casting, activation, resource grant or action executed. Its 20% nonvisual miss chance does not establish concealment for precision damage.")]).map_err(Into::into)
     }
     pub fn end_external_attack_ward(
         &self,
@@ -141,6 +141,6 @@ impl Engine {
             .ok_or("No active external attack ward with this identity")?;
         ward.ended = Some(now);
         ward.source.push_str(&format!("; ended: {}", source.trim()));
-        crate::feature_resolution::finish(state,true,vec![format!("External attack ward {id} ended; original source and historical attack outcomes remain unchanged.")])
+        crate::feature_resolution::finish(state,true,vec![format!("External attack ward {id} ended; original source and historical attack outcomes remain unchanged.")]).map_err(Into::into)
     }
 }

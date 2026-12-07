@@ -231,8 +231,10 @@ pub(super) fn execute(
             f.contains_key("uninterrupted"),
             fate.as_ref(),
         )
+        .map_err(Into::into)
     } else {
         e.wild_empathy_with_fate(d, &request, fate.as_ref())
+            .map_err(Into::into)
     }
 }
 

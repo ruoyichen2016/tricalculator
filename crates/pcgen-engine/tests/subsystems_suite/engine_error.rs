@@ -979,3 +979,1027 @@ fn class_resources_and_cast_and_record_return_typed_engine_errors() {
     assert!(matches!(rev_overflow, EngineError::ArithmeticOverflow(_)));
     assert_eq!(rev_overflow.decision_status(), DecisionStatus::Failed);
 }
+
+fn require_ok<T, E: std::fmt::Display>(res: Result<T, E>, context: &str) -> T {
+    match res {
+        Ok(value) => value,
+        Err(err) => panic!("{context}: {err}"),
+    }
+}
+
+fn require_err<T: std::fmt::Debug>(res: EngineResult<T>, context: &str) -> EngineError {
+    match res {
+        Err(err) => err,
+        Ok(value) => panic!("{context}: expected Err, got Ok({value:?})"),
+    }
+}
+
+fn living_scene_actor(x: i32, y: i32) -> pcgen_core::class_play::SceneActor {
+    pcgen_core::class_play::SceneActor {
+        body: pcgen_core::class_play::TargetBody::Living,
+        creature_type: "Humanoid".into(),
+        dead: false,
+        allied: false,
+        willing: false,
+        unconscious: false,
+        x,
+        y,
+        space: 5,
+        touch_reach_feet: 5,
+        path: pcgen_core::class_play::TargetPath::Clear,
+    }
+}
+
+fn collect_rs_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+    let entries = require_ok(std::fs::read_dir(dir), "read_dir failed");
+    for entry in entries {
+        let entry = require_ok(entry, "dir entry failed");
+        let path = entry.path();
+        if path.is_dir() {
+            collect_rs_files(&path, out);
+        } else if path.extension().and_then(|s| s.to_str()) == Some("rs") {
+            out.push(path);
+        }
+    }
+}
+
+fn contains_string_result_signature(prod_src: &str) -> bool {
+    let mut rest = prod_src;
+    while let Some(idx) = rest.find("Result<") {
+        let after = &rest[idx + "Result<".len()..];
+        let mut depth: i32 = 1;
+        let mut end_idx = None;
+        for (i, ch) in after.char_indices() {
+            match ch {
+                '<' => depth += 1,
+                '>' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        end_idx = Some(i);
+                        break;
+                    }
+                }
+                '\n' if depth == 1 && after[..i].contains(';') => break,
+                _ => {}
+            }
+        }
+        if let Some(end) = end_idx {
+            let inner = &after[..end];
+            let trimmed = inner.trim_end();
+            if let Some(prefix) = trimmed.strip_suffix("String") {
+                if prefix.trim_end().ends_with(',') {
+                    return true;
+                }
+            }
+        }
+        rest = after;
+    }
+    false
+}
+
+#[test]
+fn arcane_items_warlock_and_spell_defenses_have_zero_production_string_results() {
+    let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let domains = [
+        "src/arcane",
+        "src/items_and_features",
+        "src/warlock_blast",
+        "src/spell_defenses",
+    ];
+    let mut total_files = 0usize;
+    let mut violations = Vec::new();
+    for rel_dir in domains {
+        let mut files = Vec::new();
+        collect_rs_files(&manifest.join(rel_dir), &mut files);
+        for path in files {
+            if path.file_name().and_then(|s| s.to_str()) == Some("tests.rs") {
+                continue;
+            }
+            total_files += 1;
+            let text = require_ok(std::fs::read_to_string(&path), "read source file");
+            let prod = text.split("#[cfg(test)]").next().unwrap_or(&text);
+            if contains_string_result_signature(prod) {
+                violations.push(path.display().to_string());
+            }
+        }
+    }
+    assert!(
+        total_files >= 65,
+        "expected >= 65 production files across the 4 engine domains, scanned {total_files}"
+    );
+    assert!(
+        violations.is_empty(),
+        "production Result<_, String> found in migrated domains: {violations:?}"
+    );
+}
+
+#[test]
+fn arcane_and_warlock_errors_classify_decision_status_accurately() {
+    use pcgen_core::{
+        advancement::AdvancementLane, rule_lens::HorizonLens, tactics::DetectionEnvironment,
+        warlock::SkillInvocationActivation,
+    };
+
+    let engine = official_engine();
+    let draft = CharacterDraft {
+        stats: default_stats(16, 14, 12),
+        horizon_lens: Some(HorizonLens::dnd35()),
+        ..Default::default()
+    };
+
+    // Arcane: concentration bad d20 -> InvalidInput (Failed).
+    let bad_det = require_err(
+        engine.resolve_detection_environment(
+            &draft,
+            "detect_magic",
+            "evt1",
+            DetectionEnvironment::VigorousMotion,
+            "wind",
+            0,
+        ),
+        "0 d20 must fail",
+    );
+    assert!(matches!(bad_det, EngineError::InvalidInput(_)));
+    assert_eq!(bad_det.decision_status(), DecisionStatus::Failed);
+
+    // Arcane: Hexblade curse without Hexblade levels -> RuleFailure (Failed).
+    let no_hex = require_err(
+        engine.use_hexblade_curse(&draft, "foe", 10, true),
+        "non-Hexblade must fail",
+    );
+    assert!(matches!(no_hex, EngineError::RuleFailure(_)));
+    assert_eq!(no_hex.decision_status(), DecisionStatus::Failed);
+
+    // Arcane: Hexblade curse with level 1 + open turn but unregistered actors -> MissingEvidence.
+    let mut hex_draft = draft.clone();
+    hex_draft.advancement.push(AdvancementFrame::new(
+        1,
+        vec![AdvancementLane::primary("Hexblade", 1, 10, 0)],
+    ));
+    hex_draft.class_play.combat.tactics.reactive_actions =
+        Some(pcgen_core::actions::ReactiveActions {
+            turn: 1,
+            own_turn_open: true,
+            swift_used: false,
+            blocked_through_turn: None,
+            turn_ids: std::collections::BTreeSet::new(),
+        });
+    let missing_actor = require_err(
+        engine.use_hexblade_curse(&hex_draft, "foe", 10, true),
+        "unregistered actor must fail as MissingEvidence",
+    );
+    assert!(matches!(missing_actor, EngineError::MissingEvidence(_)));
+    assert_eq!(
+        missing_actor.decision_status(),
+        DecisionStatus::MissingEvidence
+    );
+
+    // Arcane: Warlock invocation with unsupported invocation -> NotImplemented.
+    let mut warlock_draft = draft.clone();
+    warlock_draft.advancement.push(AdvancementFrame::new(
+        1,
+        vec![AdvancementLane::primary("Warlock", 1, 6, 0)],
+    ));
+    warlock_draft.warlock_invocations.insert(
+        1,
+        pcgen_core::warlock::InvocationAcquisition {
+            learned: "Baleful Utterance".into(),
+            replacement: None,
+        },
+    );
+    let unimpl_inv = require_err(
+        engine.activate_warlock_skill_invocation(
+            &warlock_draft,
+            &SkillInvocationActivation {
+                name: "Baleful Utterance".into(),
+                blast_shape: None,
+                blast_essence: None,
+                save: None,
+                armor: ArmorContext {
+                    armor: ArmorWeight::None,
+                    armor_failure: 0,
+                    shield: ShieldWeight::None,
+                    shield_failure: 0,
+                },
+                standard_available: true,
+                somatic_available: true,
+                defensive_die: None,
+                failure_die: None,
+                injuries: Vec::new(),
+            },
+        ),
+        "unsupported invocation activation must return NotImplemented",
+    );
+    assert!(matches!(unimpl_inv, EngineError::NotImplemented(_)));
+    assert_eq!(unimpl_inv.decision_status(), DecisionStatus::NotImplemented);
+
+    // Warlock Blast: out-of-range burning dice -> InvalidInput; no due burn -> RuleFailure.
+    let bad_burn_dice = require_err(
+        engine.resolve_brimstone_burning(&draft, "goblin", [0, 6], None),
+        "0 d6 must fail as InvalidInput",
+    );
+    assert!(matches!(bad_burn_dice, EngineError::InvalidInput(_)));
+    assert_eq!(bad_burn_dice.decision_status(), DecisionStatus::Failed);
+
+    let no_due_burn = require_err(
+        engine.resolve_brimstone_burning(&draft, "goblin", [3, 4], None),
+        "missing due burn must fail as RuleFailure",
+    );
+    assert!(matches!(no_due_burn, EngineError::RuleFailure(_)));
+    assert_eq!(no_due_burn.decision_status(), DecisionStatus::Failed);
+}
+
+#[test]
+fn items_and_features_errors_classify_decision_status_accurately() {
+    use pcgen_core::{
+        encounter_ledger::EncounterLedger, magic_track::SlotPoolKind, mechanisms::ActorId,
+        rule_lens::HorizonLens,
+    };
+    use pcgen_engine::item_casting::StaffRechargeRequest;
+
+    let engine = official_engine();
+    let draft = CharacterDraft {
+        stats: default_stats(16, 14, 12),
+        horizon_lens: Some(HorizonLens::dnd35()),
+        ..Default::default()
+    };
+
+    // Items & Features: sleep in armor without registered self -> MissingEvidence.
+    let no_self_sleep = require_err(
+        engine.resolve_sleep_in_current_armor(&draft),
+        "missing self actor for armor sleep must return MissingEvidence",
+    );
+    assert!(matches!(no_self_sleep, EngineError::MissingEvidence(_)));
+    assert_eq!(
+        no_self_sleep.decision_status(),
+        DecisionStatus::MissingEvidence
+    );
+
+    // Items & Features: missing poison exposure -> MissingEvidence; bad duration/source -> InvalidInput.
+    let missing_poison = require_err(
+        engine.record_poison_temporary_condition(&draft, 0, "blinded", 6, "dart", true),
+        "missing poison exposure must return MissingEvidence",
+    );
+    assert!(matches!(missing_poison, EngineError::MissingEvidence(_)));
+    assert_eq!(
+        missing_poison.decision_status(),
+        DecisionStatus::MissingEvidence
+    );
+    let mut poison_draft = draft.clone();
+    poison_draft
+        .class_play
+        .combat
+        .tactics
+        .poison_exposures
+        .push(pcgen_core::tactics::PoisonExposure {
+            origin: pcgen_core::necromancy::AfflictionOrigin::Unknown,
+            origin_source: String::new(),
+            target: "self".into(),
+            poison: pcgen_core::tactics::WeaponPoison {
+                dose_id: "dose-1".into(),
+                name: "Blue Whinnis".into(),
+                kind: pcgen_core::tactics::WeaponPoisonKind::Injury,
+                source: "SRD".into(),
+            },
+            seconds: 0,
+            circumstance: "dart".into(),
+        });
+    let bad_poison = require_err(
+        engine.record_poison_temporary_condition(&poison_draft, 0, "blinded", 0, "   ", false),
+        "invalid poison condition input must return InvalidInput",
+    );
+    assert!(matches!(bad_poison, EngineError::InvalidInput(_)));
+    assert_eq!(bad_poison.decision_status(), DecisionStatus::Failed);
+
+    // Items & Features: D&D 3.5e staff recharge forbidden -> RuleFailure.
+    let mut ledger = EncounterLedger::new();
+    let dnd35_staff = TriggerItem {
+        kind: TriggerKind::Staff,
+        caster_level: 8,
+        casting_track: "Wizard".into(),
+        charges: 40,
+        powers: BTreeMap::from([(
+            "fire".into(),
+            TriggerPower {
+                spell: "Fireball".into(),
+                spell_list: "Wizard".into(),
+                base_charges: 1,
+                heightened_level: None,
+            },
+        )]),
+    };
+    let staff_err = require_err(
+        engine.recharge_staff(
+            &draft,
+            &mut ledger,
+            &StaffRechargeRequest {
+                actor: ActorId::new("self"),
+                staff_id: "staff_1".into(),
+                staff: dnd35_staff,
+                sacrificed_slot_level: 3,
+                sacrificed_slot_pool: SlotPoolKind::General,
+            },
+        ),
+        "3.5e staff recharge must fail as RuleFailure",
+    );
+    assert!(matches!(staff_err, EngineError::RuleFailure(_)));
+    assert_eq!(staff_err.decision_status(), DecisionStatus::Failed);
+}
+
+#[test]
+fn spell_defenses_errors_classify_decision_status_accurately() {
+    use pcgen_core::{
+        class_play::{DefenseRequest, SpellDefenses, TargetBody},
+        magic::{SaveEffect, SaveKind, SpellDefenseRule},
+        rule_lens::HorizonLens,
+    };
+
+    let mut pack = official_engine().pack().clone();
+    let mut unknown_fort = SpellDefinition::new("unclassified_fort", "Unclassified Fortitude");
+    unknown_fort.school = "Transmutation".into();
+    unknown_fort.profile.defense = Some(SpellDefenseRule {
+        save: SaveKind::Fortitude,
+        on_save: SaveEffect::Negates,
+        harmless: false,
+        spell_resistance: false,
+    });
+    unknown_fort.profile.affects_objects = None;
+    pack.spells.insert("unclassified_fort".into(), unknown_fort);
+    let engine = Engine::new(pack);
+
+    let mut draft = CharacterDraft {
+        stats: default_stats(16, 14, 12),
+        horizon_lens: Some(HorizonLens::dnd35()),
+        ..Default::default()
+    };
+
+    // Spell Defenses: unregistered actor -> MissingEvidence; out-of-bounds save -> InvalidInput;
+    // unclassified Fortitude effect on undead -> NeedsRuling.
+    let missing_def_actor = require_err(
+        engine.save_spell_defenses(
+            &draft,
+            "missing",
+            SpellDefenses {
+                fortitude: 2,
+                reflex: 2,
+                will: 2,
+                spell_resistance: 0,
+            },
+        ),
+        "unregistered actor must fail as MissingEvidence",
+    );
+    assert!(matches!(missing_def_actor, EngineError::MissingEvidence(_)));
+    assert_eq!(
+        missing_def_actor.decision_status(),
+        DecisionStatus::MissingEvidence
+    );
+
+    draft
+        .class_play
+        .scene
+        .actors
+        .insert("self".into(), living_scene_actor(0, 0));
+    let mut undead = living_scene_actor(10, 0);
+    undead.body = TargetBody::Undead;
+    undead.creature_type = "Undead".into();
+    draft
+        .class_play
+        .scene
+        .actors
+        .insert("skeleton".into(), undead);
+
+    let bad_bounds = require_err(
+        engine.save_spell_defenses(
+            &draft,
+            "skeleton",
+            SpellDefenses {
+                fortitude: 10001,
+                reflex: 0,
+                will: 0,
+                spell_resistance: 0,
+            },
+        ),
+        "save > 10000 must fail as InvalidInput",
+    );
+    assert!(matches!(bad_bounds, EngineError::InvalidInput(_)));
+    assert_eq!(bad_bounds.decision_status(), DecisionStatus::Failed);
+
+    draft.class_play = require_ok(
+        engine.save_spell_defenses(
+            &draft,
+            "skeleton",
+            SpellDefenses {
+                fortitude: 1,
+                reflex: 1,
+                will: 1,
+                spell_resistance: 0,
+            },
+        ),
+        "save skeleton defenses",
+    )
+    .state;
+    draft.class_play = require_ok(
+        engine.save_encounter_health(
+            &draft,
+            "skeleton",
+            pcgen_core::class_play::HitPoints {
+                maximum: 12,
+                current: 12,
+                temporary: 0,
+                stable: true,
+            },
+            pcgen_core::class_play::Protections::default(),
+        ),
+        "save skeleton health and protections",
+    )
+    .state;
+    let mut state = draft.class_play.clone();
+    let cast_key = require_ok(
+        engine.record_spell_like_effect(
+            &draft,
+            &mut state,
+            "self",
+            "Unclassified Fortitude",
+            5,
+            15,
+        ),
+        "record unclassified Fortitude SLA",
+    );
+    draft.class_play = state;
+
+    let undead_ruling = require_err(
+        engine.resolve_spell_defenses(
+            &draft,
+            &cast_key,
+            &DefenseRequest {
+                target: "skeleton".into(),
+                save_roll: Some(10),
+                ..Default::default()
+            },
+        ),
+        "unclassified Fortitude spell on undead must return NeedsRuling",
+    );
+    assert!(
+        matches!(undead_ruling, EngineError::NeedsRuling(_)),
+        "expected NeedsRuling, got {undead_ruling:?}"
+    );
+    assert_eq!(undead_ruling.decision_status(), DecisionStatus::NeedsRuling);
+}
+
+#[test]
+fn encounter_ledger_is_authoritative_for_hexblade_duskblade_and_metamagic() {
+    use pcgen_core::{
+        actions::ReactiveActions,
+        advancement::AdvancementLane,
+        class_play::SpellDefenses,
+        encounter_ledger::{EncounterLedger, LockoutKey, RelationalMarkKey},
+        mechanisms::{ActorId, PoolResetCadence},
+    };
+    use pcgen_engine::{
+        duskblade_attunement::ledger::is_arcane_channeling_active,
+        metamagic::ledger::metamagic_rod_pool_id,
+        primitives::{
+            pool::ledger_pool_counter,
+            timed::{is_lockout_active, is_sustained_clock_active},
+        },
+    };
+
+    let engine = official_engine();
+    let self_actor = ActorId::new("self");
+
+    // 1. Hexblade Curse: failed save records pool/clock/mark; successful save records 24h Table 7 lockout.
+    let mut hex = CharacterDraft {
+        stats: default_stats(16, 12, 10),
+        ..Default::default()
+    };
+    for lvl in 1..=5 {
+        hex.advancement.push(AdvancementFrame::new(
+            lvl,
+            vec![AdvancementLane::primary("Hexblade", lvl, 10, 0)],
+        ));
+    }
+    hex.class_play
+        .scene
+        .actors
+        .insert("self".into(), living_scene_actor(0, 0));
+    hex.class_play
+        .scene
+        .actors
+        .insert("bandit_a".into(), living_scene_actor(10, 0));
+    hex.class_play
+        .scene
+        .actors
+        .insert("bandit_b".into(), living_scene_actor(15, 0));
+    hex.class_play.scene.defenses.insert(
+        "bandit_a".into(),
+        SpellDefenses {
+            fortitude: 0,
+            reflex: 0,
+            will: 0,
+            spell_resistance: 0,
+        },
+    );
+    hex.class_play.scene.defenses.insert(
+        "bandit_b".into(),
+        SpellDefenses {
+            fortitude: 0,
+            reflex: 0,
+            will: 20,
+            spell_resistance: 0,
+        },
+    );
+    hex.class_play.combat.tactics.reactive_actions = Some(ReactiveActions {
+        turn: 1,
+        own_turn_open: true,
+        swift_used: false,
+        blocked_through_turn: None,
+        turn_ids: std::collections::BTreeSet::new(),
+    });
+    let (play_a, ledger_a) = require_ok(
+        engine.use_hexblade_curse_with_ledger(&hex, &EncounterLedger::new(), "bandit_a", 2, true),
+        "Hexblade curse on bandit_a",
+    );
+    assert!(play_a.success);
+    assert!(is_sustained_clock_active(
+        &ledger_a,
+        &self_actor,
+        "hexblade:curse:bandit_a"
+    ));
+    assert!(ledger_a
+        .relational_marks
+        .contains_key(&RelationalMarkKey::new(
+            self_actor.clone(),
+            "hexblade_curse",
+            ActorId::new("bandit_a"),
+        )));
+
+    hex.class_play = play_a.state;
+    hex.class_play.scene.encounter.seconds += 6;
+    if let Some(turn) = hex.class_play.combat.tactics.reactive_actions.as_mut() {
+        turn.turn = 2;
+    }
+    let (play_b, ledger_b) = require_ok(
+        engine.use_hexblade_curse_with_ledger(&hex, &ledger_a, "bandit_b", 15, true),
+        "Hexblade curse saved by bandit_b",
+    );
+    assert!(!play_b.success);
+    assert!(is_lockout_active(
+        &ledger_b,
+        &LockoutKey::per_target(
+            self_actor.clone(),
+            "hexblade_curse",
+            ActorId::new("bandit_b"),
+        ),
+    ));
+    // Even if ClassPlay mirror is cleared, EncounterLedger Table 7 still blocks re-cursing bandit_b.
+    hex.class_play.arcane.hexblade_curse_save_immunity.clear();
+    if let Some(turn) = hex.class_play.combat.tactics.reactive_actions.as_mut() {
+        turn.turn = 3;
+    }
+    let blocked_by_ledger = require_err(
+        engine.use_hexblade_curse_with_ledger(&hex, &ledger_b, "bandit_b", 2, true),
+        "Table 7 lockout must block re-cursing bandit_b",
+    );
+    assert!(matches!(blocked_by_ledger, EngineError::RuleFailure(_)));
+
+    // 2. Duskblade Arcane Channeling Table 3 window + level-13 full-attack gate.
+    let mut dusk = CharacterDraft {
+        stats: default_stats(10, 16, 10),
+        ..Default::default()
+    };
+    for lvl in 1..=3 {
+        dusk.advancement.push(AdvancementFrame::new(
+            lvl,
+            vec![AdvancementLane::primary("Duskblade", lvl, 8, 0)],
+        ));
+    }
+    let dusk_ledger = require_ok(
+        engine.begin_duskblade_arcane_channeling_with_ledger(
+            &dusk,
+            &EncounterLedger::new(),
+            "Shocking Grasp",
+            false,
+        ),
+        "Duskblade 3 standard Arcane Channeling",
+    );
+    assert!(is_arcane_channeling_active(&dusk_ledger, &self_actor));
+    let full_err = require_err(
+        engine.begin_duskblade_arcane_channeling_with_ledger(
+            &dusk,
+            &dusk_ledger,
+            "Shocking Grasp",
+            true,
+        ),
+        "Duskblade 3 cannot full-attack channel",
+    );
+    assert!(matches!(full_err, EngineError::RuleFailure(_)));
+
+    // 3. Metamagic Rod daily pool depletion and daily cadence reset in Table 2.
+    let rod_pool = require_ok(metamagic_rod_pool_id("lesser_extend"), "rod pool id");
+    let (_, rod_l1) = require_ok(
+        engine.spend_metamagic_rod_with_ledger(&dusk, &EncounterLedger::new(), "lesser_extend", 2),
+        "first rod charge",
+    );
+    let (_, mut rod_l2) = require_ok(
+        engine.spend_metamagic_rod_with_ledger(&dusk, &rod_l1, "lesser_extend", 2),
+        "second rod charge",
+    );
+    assert_eq!(
+        ledger_pool_counter(&rod_l2, &self_actor, &rod_pool, 2).remaining(),
+        0
+    );
+    let rod_exhausted = require_err(
+        engine.spend_metamagic_rod_with_ledger(&dusk, &rod_l2, "lesser_extend", 2),
+        "exhausted rod must fail",
+    );
+    assert!(matches!(rod_exhausted, EngineError::RuleFailure(_)));
+    rod_l2.reset_cadence(PoolResetCadence::Daily);
+    assert_eq!(
+        ledger_pool_counter(&rod_l2, &self_actor, &rod_pool, 2).remaining(),
+        2
+    );
+}
+
+#[test]
+fn encounter_ledger_is_authoritative_for_warlock_invocations_and_resilience() {
+    use pcgen_core::{
+        actions::ReactiveActions,
+        advancement::AdvancementLane,
+        class_play::HitPoints,
+        encounter_ledger::{EncounterLedger, PoolKey},
+        mechanisms::{ActorId, PoolId},
+        warlock::{InvocationAcquisition, SkillInvocationActivation},
+    };
+
+    let engine = official_engine();
+    let self_actor = ActorId::new("self");
+    let mut warlock = CharacterDraft {
+        stats: default_stats(16, 12, 10),
+        ..Default::default()
+    };
+    for lvl in 1..=8 {
+        warlock.advancement.push(AdvancementFrame::new(
+            lvl,
+            vec![AdvancementLane::primary("Warlock", lvl, 6, 0)],
+        ));
+    }
+    warlock.warlock_invocations.insert(
+        1,
+        InvocationAcquisition {
+            learned: "Devil's Sight".into(),
+            replacement: None,
+        },
+    );
+    warlock
+        .class_play
+        .scene
+        .actors
+        .insert("self".into(), living_scene_actor(0, 0));
+    warlock.class_play.scene.health.insert(
+        "self".into(),
+        HitPoints {
+            maximum: 48,
+            current: 40,
+            temporary: 0,
+            stable: true,
+        },
+    );
+    warlock.class_play.combat.tactics.reactive_actions = Some(ReactiveActions {
+        turn: 1,
+        own_turn_open: true,
+        swift_used: false,
+        blocked_through_turn: None,
+        turn_ids: std::collections::BTreeSet::new(),
+    });
+    let inv_out = require_ok(
+        engine.activate_warlock_skill_invocation_with_ledger(
+            &warlock,
+            &EncounterLedger::new(),
+            &SkillInvocationActivation {
+                name: "Devil's Sight".into(),
+                blast_shape: None,
+                blast_essence: None,
+                save: None,
+                armor: ArmorContext {
+                    armor: ArmorWeight::None,
+                    armor_failure: 0,
+                    shield: ShieldWeight::None,
+                    shield_failure: 0,
+                },
+                standard_available: true,
+                somatic_available: true,
+                defensive_die: None,
+                failure_die: None,
+                injuries: Vec::new(),
+            },
+        ),
+        "activate Devil's Sight with ledger",
+    );
+    assert!(engine.is_warlock_invocation_active_in_ledger(&inv_out.ledger, "Devil's Sight"));
+
+    warlock.class_play = inv_out.play.state;
+    let res_out = require_ok(
+        engine.activate_warlock_resilience_with_ledger(&warlock, &inv_out.ledger),
+        "activate Fiendish Resilience with ledger",
+    );
+    let mut mirror_cleared = warlock.clone();
+    mirror_cleared
+        .class_play
+        .scene
+        .resources
+        .daily
+        .remove("warlock_fiendish_resilience");
+    let second_res = require_err(
+        engine.activate_warlock_resilience_with_ledger(&mirror_cleared, &res_out.ledger),
+        "EncounterLedger must reject second Fiendish Resilience use",
+    );
+    assert!(matches!(second_res, EngineError::RuleFailure(_)));
+
+    warlock.class_play = res_out.play.state;
+    if let Some(turn) = warlock.class_play.combat.tactics.reactive_actions.as_mut() {
+        turn.turn = 2;
+    }
+    let dismissed = require_ok(
+        engine.dismiss_warlock_skill_invocation_with_ledger(
+            &warlock,
+            &res_out.ledger,
+            "Devil's Sight",
+            true,
+        ),
+        "dismiss Devil's Sight with ledger",
+    );
+    assert!(!engine.is_warlock_invocation_active_in_ledger(&dismissed.ledger, "Devil's Sight"));
+    assert!(dismissed
+        .ledger
+        .pools
+        .get(&PoolKey::new(
+            self_actor,
+            PoolId::new("warlock:fiendish_resilience"),
+        ))
+        .is_some_and(|pool| pool.remaining() == 0));
+}
+
+#[test]
+fn encounter_ledger_is_authoritative_for_spellthief_flows() {
+    use pcgen_core::{
+        actions::ReactiveActions,
+        advancement::AdvancementLane,
+        mechanisms::{ActorId, PoolId},
+        spelltheft::{StolenSpell, TheftSpell},
+    };
+    use pcgen_engine::{
+        primitives::{pool::ledger_pool_counter, timed::is_sustained_clock_active},
+        spellthief_theft::ledger::{ARCANE_SIGHT_CLOCK_ID, STOLEN_SPELL_STORAGE_POOL_ID},
+    };
+
+    let engine = official_engine();
+    let self_actor = ActorId::new("self");
+    let mut thief = CharacterDraft {
+        stats: default_stats(16, 14, 10),
+        ..Default::default()
+    };
+    for lvl in 1..=11 {
+        thief.advancement.push(AdvancementFrame::new(
+            lvl,
+            vec![AdvancementLane::primary("Spellthief", lvl, 6, 0)],
+        ));
+    }
+    thief
+        .class_play
+        .scene
+        .actors
+        .insert("self".into(), living_scene_actor(0, 0));
+    thief.class_play.combat.tactics.reactive_actions = Some(ReactiveActions {
+        turn: 1,
+        own_turn_open: true,
+        swift_used: false,
+        blocked_through_turn: None,
+        turn_ids: std::collections::BTreeSet::new(),
+    });
+    thief.class_play.combat.tactics.stolen_spells.insert(
+        "stolen-fireball".into(),
+        StolenSpell {
+            owner: "rival_mage".into(),
+            stolen_at: 0,
+            expires: 3600,
+            spell: TheftSpell {
+                source_class: Some("Wizard".into()),
+                spell: "Fireball".into(),
+                level: 3,
+                caster_level: 7,
+                save_dc: 16,
+                arcane: true,
+                prepared_metamagic: Vec::new(),
+            },
+        },
+    );
+    let thief_ledger = require_ok(
+        engine.sync_spellthief_encounter_ledger(&thief),
+        "sync Spellthief ledger",
+    );
+    let storage = ledger_pool_counter(
+        &thief_ledger,
+        &self_actor,
+        &PoolId::new(STOLEN_SPELL_STORAGE_POOL_ID),
+        22,
+    );
+    assert_eq!(storage.spent, 6);
+    assert_eq!(storage.remaining(), 16);
+
+    let sight_out = require_ok(
+        engine.start_spellthief_arcane_sight_with_ledger(&thief, &thief_ledger, true, true, false),
+        "start Spellthief Arcane Sight with ledger",
+    );
+    assert!(is_sustained_clock_active(
+        &sight_out.ledger,
+        &self_actor,
+        ARCANE_SIGHT_CLOCK_ID
+    ));
+    thief.class_play = sight_out.play.state;
+    let ended_sight = require_ok(
+        engine.end_spellthief_arcane_sight_with_ledger(&thief, &sight_out.ledger, true),
+        "end Spellthief Arcane Sight with ledger",
+    );
+    assert!(!is_sustained_clock_active(
+        &ended_sight.ledger,
+        &self_actor,
+        ARCANE_SIGHT_CLOCK_ID
+    ));
+}
+
+#[test]
+fn encounter_ledger_is_authoritative_for_item_casting_and_spell_defenses() {
+    use pcgen_core::{
+        abstract_values::DiceTerm,
+        advancement::AdvancementLane,
+        encounter_ledger::EncounterLedger,
+        magic_track::SlotPoolKind,
+        mechanisms::{ActorId, DamageKindTag},
+        rule_lens::{DrClosureLens, HorizonLens},
+    };
+    use pcgen_engine::{
+        item_casting::{
+            ledger::{item_charge_pool_id, sync_item_charges_to_ledger},
+            StaffEditionRule, StaffRechargeRequest,
+        },
+        mechanism_vm::damage_pipeline::{DamagePipelineRequest, RawDamageComponent, TargetHpState},
+        primitives::pool::ledger_pool_counter,
+        spell_defenses::ledger::{
+            active_energy_absorption_pools, is_spell_ward_active_in_ledger,
+            record_spell_ward_in_ledger, register_energy_absorption_pool, SpellWardKind,
+        },
+    };
+    use std::collections::BTreeSet;
+
+    let engine = official_engine();
+    let self_actor = ActorId::new("self");
+
+    // 1. PF1 Staff recharge: updates EncounterLedger Table 2 charges + blocks same-day repeat via Table 7.
+    let mut wizard = CharacterDraft {
+        stats: default_stats(10, 18, 10),
+        horizon_lens: Some(HorizonLens::pf1_core()),
+        ..Default::default()
+    };
+    for lvl in 1..=5 {
+        wizard.advancement.push(AdvancementFrame::new(
+            lvl,
+            vec![AdvancementLane::primary("Wizard", lvl, 4, 0)],
+        ));
+    }
+    wizard.spells.push(DraftSpell {
+        name: "Fireball".into(),
+        level: 3,
+        class_id: Some("Wizard".into()),
+        times_memorized: 1,
+        book: Some("Spellbook".into()),
+    });
+    let staff = TriggerItem {
+        kind: TriggerKind::Staff,
+        caster_level: 8,
+        casting_track: "Wizard".into(),
+        charges: 7,
+        powers: BTreeMap::from([(
+            "fire".into(),
+            TriggerPower {
+                spell: "Fireball".into(),
+                spell_list: "Wizard".into(),
+                base_charges: 1,
+                heightened_level: None,
+            },
+        )]),
+    };
+    wizard
+        .class_play
+        .scene
+        .resources
+        .trigger_items
+        .insert("staff_fire".into(), staff.clone());
+    let mut item_ledger = EncounterLedger::new();
+    require_ok(
+        sync_item_charges_to_ledger(
+            &wizard.class_play,
+            StaffEditionRule::Pf1TenChargesRechargeable,
+            &mut item_ledger,
+        ),
+        "sync PF1 staff charges",
+    );
+    let staff_pool = require_ok(item_charge_pool_id("staff_fire"), "staff pool id");
+    assert_eq!(
+        ledger_pool_counter(&item_ledger, &self_actor, &staff_pool, 10).remaining(),
+        7
+    );
+    let recharged = require_ok(
+        engine.recharge_staff_with_ledger(
+            &wizard,
+            &item_ledger,
+            &StaffRechargeRequest {
+                actor: self_actor.clone(),
+                staff_id: "staff_fire".into(),
+                staff: staff.clone(),
+                sacrificed_slot_level: 3,
+                sacrificed_slot_pool: SlotPoolKind::General,
+            },
+        ),
+        "PF1 staff recharge with ledger",
+    );
+    assert_eq!(recharged.resolution.new_charges, 8);
+    assert_eq!(recharged.pool_after.remaining(), 8);
+    let repeat_err = require_err(
+        engine.recharge_staff_with_ledger(
+            &wizard,
+            &recharged.ledger,
+            &StaffRechargeRequest {
+                actor: self_actor.clone(),
+                staff_id: "staff_fire".into(),
+                staff,
+                sacrificed_slot_level: 3,
+                sacrificed_slot_pool: SlotPoolKind::General,
+            },
+        ),
+        "second same-day staff recharge must fail via Table 7 lockout",
+    );
+    assert!(matches!(repeat_err, EngineError::RuleFailure(_)));
+
+    // 2. Spell Defenses: Table 2 energy absorption pool + Table 3 Shield ward.
+    let mut def_ledger = EncounterLedger::new();
+    require_ok(
+        register_energy_absorption_pool(&mut def_ledger, &self_actor, DamageKindTag::Fire, 40),
+        "register fire absorption pool",
+    );
+    require_ok(
+        record_spell_ward_in_ledger(
+            &mut def_ledger,
+            &self_actor,
+            SpellWardKind::Shield,
+            None,
+            Some(10),
+        ),
+        "register Shield ward",
+    );
+    assert!(is_spell_ward_active_in_ledger(
+        &def_ledger,
+        &self_actor,
+        SpellWardKind::Shield
+    ));
+    let (dmg_report, after_dmg_ledger) = require_ok(
+        engine.resolve_spell_damage_pipeline_with_ledger(
+            &wizard,
+            &def_ledger,
+            &self_actor,
+            &DamagePipelineRequest {
+                components: vec![RawDamageComponent {
+                    label: "Fireball".into(),
+                    dice: DiceTerm::new(6, 6, 0),
+                    rolled_dice_sum: 24,
+                    empowered: false,
+                    maximized: false,
+                    kind: DamageKindTag::Fire,
+                    bypass_traits: BTreeSet::new(),
+                    weapon_enhancement: 0,
+                    dr_closure: DrClosureLens::Dnd35Strict,
+                }],
+                save: None,
+                vulnerabilities: BTreeSet::new(),
+                immunities: BTreeSet::new(),
+                absorb_pools: BTreeMap::new(),
+                dr_entries: Vec::new(),
+                energy_resistances: BTreeMap::new(),
+                splits: Vec::new(),
+                target_hp: TargetHpState {
+                    max_hp: 30,
+                    current_hp: 30,
+                    current_temp_hp: 0,
+                    con_score: 12,
+                    rage_hp_mode: None,
+                },
+            },
+        ),
+        "resolve spell damage pipeline with ledger",
+    );
+    assert_eq!(dmg_report.component_traces[0].absorbed_amount, 24);
+    assert_eq!(dmg_report.lethal_hp_applied, 0);
+    assert_eq!(
+        active_energy_absorption_pools(&after_dmg_ledger, &self_actor).get(&DamageKindTag::Fire),
+        Some(&16)
+    );
+}

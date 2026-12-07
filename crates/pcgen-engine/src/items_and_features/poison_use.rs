@@ -1,6 +1,6 @@
 //! CAd Ninja Poison Use / Improved Poison Use and SRD weapon poison delivery.
 //! Exposures are source-bearing events; full toxin effects remain separate.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::tactics::{PoisonExposure, WeaponPoison, WeaponPoisonKind};
 pub(crate) fn temporary_effect_source(index: usize) -> String {
     format!("native-poison-exposure:{index}:")
@@ -108,14 +108,14 @@ impl Engine {
         seconds: u32,
         source: &str,
         actual_effect: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let exposure = d
             .class_play
             .combat
             .tactics
             .poison_exposures
             .get(index)
-            .ok_or("Select an actual poison exposure")?;
+            .ok_or_else(|| EngineError::missing_evidence("Select an actual poison exposure"))?;
         if !actual_effect
             || seconds == 0
             || source.trim().is_empty()
@@ -135,14 +135,14 @@ impl Engine {
                     | "paralyzed"
             )
         {
-            return Err("Record an actual source-resolved temporary poison condition, positive remaining duration and source".into());
+            return Err(EngineError::invalid_input("Record an actual source-resolved temporary poison condition, positive remaining duration and source"));
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get(&exposure.target)
-            .ok_or("Register the poison recipient")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the poison recipient"))?;
         if actor.dead
             || exposure.seconds > d.class_play.scene.encounter.seconds
             || neutralized_at(&d.class_play, &exposure.target, exposure.seconds)
@@ -152,10 +152,12 @@ impl Engine {
                 d.class_play.scene.encounter.seconds,
             )
         {
-            return Err("The poison exposure is no longer eligible for additional effects".into());
+            return Err(EngineError::rule_failure(
+                "The poison exposure is no longer eligible for additional effects",
+            ));
         }
         if name == "confused" && crate::mantle_confusion::protected(d, &exposure.target) {
-            return Err("Focused Corruption and Madness prevents this new confusion condition; resolve any independent poison effects separately".into());
+            return Err(EngineError::rule_failure("Focused Corruption and Madness prevents this new confusion condition; resolve any independent poison effects separately"));
         }
         let bound_source = format!("{}{}", temporary_effect_source(index), source);
         if d.class_play
@@ -169,7 +171,9 @@ impl Engine {
                     && condition.source == bound_source
             })
         {
-            return Err("This source-bound poison condition is already recorded".into());
+            return Err(EngineError::rule_failure(
+                "This source-bound poison condition is already recorded",
+            ));
         }
         let mut state = d.class_play.clone();
         state
@@ -184,7 +188,7 @@ impl Engine {
                 aura_radius_feet: None,
             });
         crate::spirit_shaman::refresh_blessing_rite(&mut state);
-        crate::feature_resolution::finish(state,true,vec![format!("Poison exposure {index}: recorded source-resolved {name} on {} for {seconds} remaining seconds. No save, stage resolution, damage or action is inferred. Source: {source}",exposure.target)])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Poison exposure {index}: recorded source-resolved {name} on {} for {seconds} remaining seconds. No save, stage resolution, damage or action is inferred. Source: {source}",exposure.target)])
     }
     pub fn apply_weapon_poison(
         &self,
@@ -192,9 +196,9 @@ impl Engine {
         weapon: &str,
         poison: WeaponPoison,
         percentile: Option<u32>,
-    ) -> Result<PlayResult, String> {
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
+    ) -> EngineResult<PlayResult> {
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
         if !d
             .class_play
             .combat
@@ -203,7 +207,9 @@ impl Engine {
             .as_ref()
             .is_some_and(|turn| turn.own_turn_open)
         {
-            return Err("Open the actual own turn before applying weapon poison".into());
+            return Err(EngineError::rule_failure(
+                "Open the actual own turn before applying weapon poison",
+            ));
         }
         if poison.dose_id.trim().is_empty()
             || poison.dose_id.len() > 200
@@ -222,10 +228,9 @@ impl Engine {
                 .weapon_poisons
                 .contains_key(weapon)
         {
-            return Err(
-                "Use a unique complete poison dose with a source and an uncoated owned weapon"
-                    .into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Use a unique complete poison dose with a source and an uncoated owned weapon",
+            ));
         }
         if !d
             .equipment
@@ -233,31 +238,35 @@ impl Engine {
             .any(|item| item.eq_ignore_ascii_case(weapon))
             || crate::druid_actions::equipment_is_melded(d, weapon)
         {
-            return Err("The weapon must be owned and physically available".into());
+            return Err(EngineError::rule_failure(
+                "The weapon must be owned and physically available",
+            ));
         }
         let definition = self
             .pack()
             .equipment
             .get(weapon)
-            .ok_or("Weapon definition unavailable")?;
+            .ok_or_else(|| EngineError::rule_data("Weapon definition unavailable"))?;
         if !definition
             .type_tags
             .iter()
             .any(|tag| tag.eq_ignore_ascii_case("Weapon"))
         {
-            return Err("Choose an actual weapon".into());
+            return Err(EngineError::invalid_input("Choose an actual weapon"));
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         if actor.dead
             || actor.unconscious
             || crate::combat::condition(&d.class_play, "self", "paralyzed")
         {
-            return Err("A capable poison applicator is required".into());
+            return Err(EngineError::rule_failure(
+                "A capable poison applicator is required",
+            ));
         }
         let safe = d.level_in_class("Ninja") >= 3;
         let accidental = if safe {
@@ -265,7 +274,7 @@ impl Engine {
         } else {
             percentile
                 .filter(|roll| (1..=100).contains(roll))
-                .ok_or("Supply application percentile 1-100")?
+                .ok_or_else(|| EngineError::invalid_input("Supply application percentile 1-100"))?
                 <= 5
         };
         let action = if d.level_in_class("Ninja") >= 9 {
@@ -275,9 +284,11 @@ impl Engine {
         };
         let mut state = d.class_play.clone();
         if d.level_in_class("Ninja") >= 9 {
-            crate::reactive_actions::spend_move_action(&mut state)?;
+            crate::reactive_actions::spend_move_action(&mut state)
+                .map_err(EngineError::from_legacy)?;
         } else {
-            crate::reactive_actions::spend_standard_action(&mut state)?;
+            crate::reactive_actions::spend_standard_action(&mut state)
+                .map_err(EngineError::from_legacy)?;
         }
         state
             .combat
@@ -298,20 +309,22 @@ impl Engine {
                 .weapon_poisons
                 .insert(weapon.into(), poison);
         }
-        crate::feature_resolution::finish(state,!accidental,vec![format!("One full poison dose spent; {action} action; weapon {weapon} coated {}. Ninja Poison Use removes application accident risk: {safe}; accidental exposure {accidental}. This is not general poison immunity.",!accidental),
+        crate::primitives::sla::finish_checked(state,!accidental,vec![format!("One full poison dose spent; {action} action; weapon {weapon} coated {}. Ninja Poison Use removes application accident risk: {safe}; accidental exposure {accidental}. This is not general poison immunity.",!accidental),
             "The coated dose is consumed on the first successful hit. Contact poison can expose through DR; injury poison requires damage. Exposure events still require source-specific initial/secondary toxin resolution.".into()])
     }
     pub fn queue_poison_attack_reflex(
         &self,
         d: &CharacterDraft,
         die: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !(1..=20).contains(&die) {
-            return Err("Supply the next poisoned attack's Reflex d20".into());
+            return Err(EngineError::invalid_input(
+                "Supply the next poisoned attack's Reflex d20",
+            ));
         }
         let mut state = d.class_play.clone();
         state.combat.tactics.next_poison_attack_reflex = Some(die);
-        crate::feature_resolution::finish(state,true,vec!["Reflex die queued for the next native weapon attack only. A poisoned natural-1 attack requires DC 15 even with Ninja Poison Use.".into()])
+        crate::primitives::sla::finish_checked(state,true,vec!["Reflex die queued for the next native weapon attack only. A poisoned natural-1 attack requires DC 15 even with Ninja Poison Use.".into()])
     }
     pub(crate) fn resolve_poisoned_hit(
         &self,

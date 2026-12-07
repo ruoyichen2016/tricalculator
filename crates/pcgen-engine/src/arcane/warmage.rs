@@ -1,5 +1,5 @@
 //! Complete Arcane pp.13-14 Warmage Edge; p.79 Extra Edge.
-use crate::{CharacterDraft, CharacterSnapshot, Engine};
+use crate::{CharacterDraft, CharacterSnapshot, Engine, EngineError, EngineResult};
 
 /// Called only after the selected casting track's Edge and HP-damage
 /// applicability are established. Staff activation uses the same rule.
@@ -9,7 +9,7 @@ pub(crate) fn edge(
     snapshot: &CharacterSnapshot,
     track: &str,
     ability: &str,
-) -> Result<i32, String> {
+) -> EngineResult<i32> {
     // Class-magic metadata is not permission to extend this class feature to
     // another casting track, including another track of a multiclass warmage.
     if !track.eq_ignore_ascii_case("Warmage") {
@@ -20,12 +20,14 @@ pub(crate) fn edge(
         return Ok(0);
     }
     if !ability.eq_ignore_ascii_case("INT") {
-        return Err("Warmage Edge requires Intelligence".into());
+        return Err(EngineError::rule_failure(
+            "Warmage Edge requires Intelligence",
+        ));
     }
     let base = (snapshot
         .stats
         .get("INT")
-        .ok_or("Edge ability unavailable")?
+        .ok_or_else(|| EngineError::missing_evidence("Edge ability unavailable"))?
         - 10)
         .div_euclid(2)
         .max(0);
@@ -40,5 +42,5 @@ pub(crate) fn edge(
         .saturating_sub(crate::necromancy::negative_levels(&d.class_play, "self").max(0) as u32);
     let bonus = if extra { 1 + (effective / 4) as i32 } else { 0 };
     base.checked_add(bonus)
-        .ok_or_else(|| "Warmage Edge overflow".into())
+        .ok_or_else(|| EngineError::overflow("Warmage Edge overflow"))
 }

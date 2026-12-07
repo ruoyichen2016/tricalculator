@@ -336,7 +336,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         spend_move_action(&mut state)?;
-        crate::feature_resolution::finish(state,true,vec!["One externally resolved move action recorded for the actual own turn; nausea permits no second move action. This entry does not move positions or spend another native movement's action again.".into()])
+        crate::feature_resolution::finish(state,true,vec!["One externally resolved move action recorded for the actual own turn; nausea permits no second move action. This entry does not move positions or spend another native movement's action again.".into()]).map_err(Into::into)
     }
     pub fn initialize_reactive_actions(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         if d.class_play.combat.tactics.reactive_actions.is_some() {
@@ -375,7 +375,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state.combat.tactics.reactive_actions = Some(Default::default());
-        crate::feature_resolution::finish(state,true,vec!["Swift/immediate tracking initialized outside an own turn. Record actual own-turn boundaries; elapsed seconds do not refresh these resources.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Swift/immediate tracking initialized outside an own turn. Record actual own-turn boundaries; elapsed seconds do not refresh these resources.".into()]).map_err(Into::into)
     }
     pub fn begin_reactive_turn(&self, d: &CharacterDraft, id: &str) -> Result<PlayResult, String> {
         self.begin_reactive_turn_with_sr_choice(d, id, false, false)
@@ -440,7 +440,7 @@ impl Engine {
             facts.push("Spell resistance intentionally remains lowered across this turn boundary; this turn's standard action is spent, no opportunity is provoked and no restored-SR check is queued.".into());
         }
         self.queue_restored_self_sr(d, &mut state, &mut facts)?;
-        crate::feature_resolution::finish(state, true, facts)
+        crate::feature_resolution::finish(state, true, facts).map_err(Into::into)
     }
     pub fn end_reactive_turn(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
@@ -493,6 +493,6 @@ impl Engine {
         for weapon in weapons {
             crate::weapon_finesse::close_sequence(&mut state, &weapon, &mut facts);
         }
-        crate::feature_resolution::finish(state, true, facts)
+        crate::feature_resolution::finish(state, true, facts).map_err(Into::into)
     }
 }

@@ -123,7 +123,7 @@ impl Engine {
             seconds: state.scene.encounter.seconds,
             deity_alignment: definition.alignment.clone(),
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Cleric War-domain Weapon Focus bound to {}; martial proficiency {}. No extra feat choice, weapon substitution or resource payment. Source: {source}",proficiency.name,martial)])
+        crate::feature_resolution::finish(state,true,vec![format!("Cleric War-domain Weapon Focus bound to {}; martial proficiency {}. No extra feat choice, weapon substitution or resource payment. Source: {source}",proficiency.name,martial)]).map_err(Into::into)
     }
 }
 
@@ -180,6 +180,6 @@ impl Engine {
                 reason: reason.into(),
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Inactive War-domain source retired to history after {reason}; no independent feat or base proficiency removed, no new weapon granted. Bind a later actually acquired grant through its own source operation. Source: {source}")])
+        crate::feature_resolution::finish(state,true,vec![format!("Inactive War-domain source retired to history after {reason}; no independent feat or base proficiency removed, no new weapon granted. Bind a later actually acquired grant through its own source operation. Source: {source}")]).map_err(Into::into)
     }
 }

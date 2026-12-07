@@ -73,6 +73,12 @@ impl<T> LegacyExt<T> for Result<T, String> {
     }
 }
 
+impl<T> LegacyExt<T> for EngineResult<T> {
+    fn engine(self) -> EngineResult<T> {
+        self
+    }
+}
+
 /// Finalize a [`ClassPlay`] mutation directly into [`EngineResult<PlayResult>`].
 pub(crate) fn finish_play(
     state: ClassPlay,

@@ -365,7 +365,7 @@ impl Engine {
             .remove(equipment);
         if !use_finesse {
             state.combat.tactics.next_weapon_finesse.remove(equipment);
-            return crate::feature_resolution::finish(state,true,vec![format!("Pending Weapon Finesse cleared for {equipment}; ordinary Strength remains in use.")]);
+            return crate::feature_resolution::finish(state,true,vec![format!("Pending Weapon Finesse cleared for {equipment}; ordinary Strength remains in use.")]).map_err(Into::into);
         }
         if !actual_context
             || shield_check_penalty > 100
@@ -396,7 +396,7 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Weapon Finesse queued for the next native attack using {equipment}, including its confirmation; actual shield penalty -{shield_check_penalty}. The declaration is consumed by that attack even on a miss. No action, attack or damage bonus is granted. Source: {source}")])
+        crate::feature_resolution::finish(state,true,vec![format!("Weapon Finesse queued for the next native attack using {equipment}, including its confirmation; actual shield penalty -{shield_check_penalty}. The declaration is consumed by that attack even on a miss. No action, attack or damage bonus is granted. Source: {source}")]).map_err(Into::into)
     }
 
     /// Evaluate all simultaneous usage modes of a multi-modal [`WeaponSpec`] via `wield_eval`.

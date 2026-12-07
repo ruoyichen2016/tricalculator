@@ -1,23 +1,36 @@
-//! Deterministic Foundry VTT D35E-compatible actor JSON exporter.
+//! Deterministic Foundry VTT actor JSON exporter supporting D35E and PF1 systems.
 
 use crate::helpers::{
-    ability_modifier, deterministic_id, extract_class_levels, foundry_size_code,
-    is_globally_unavailable,
+    ability_modifier, active_lens_badge, active_lens_id, canonical_skill_key, deterministic_id,
+    extract_class_levels, extract_display_skills, extract_multi_modal_weapons, fcb_summary,
+    foundry_size_code, is_globally_unavailable, is_pf1_contest, maneuver_summary,
+    pf1_foundry_skill_key, ManeuverSummary,
 };
 use pcgen_engine_core::{CharacterSnapshot, SnapshotDomain};
 use serde_json::{json, Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-/// Render a character snapshot as a deterministic Foundry VTT D35E actor JSON document.
+/// Render a character snapshot as a deterministic Foundry VTT actor JSON document.
+///
+/// Emits Foundry VTT `pf1` actor JSON when `snapshot.active_rule_lens.horizon.contest`
+/// uses `ContestLens::Pf1CmbCmd`, and preserves D35E actor JSON for 3.5e snapshots.
 pub fn render_foundry_vtt(snapshot: &CharacterSnapshot) -> Result<String, serde_json::Error> {
     serde_json::to_string_pretty(&build_foundry_vtt_actor(snapshot))
 }
 
-/// Build the structured Foundry VTT D35E actor JSON [`Value`] for a snapshot.
+/// Build the structured Foundry VTT actor JSON [`Value`] for a snapshot.
 ///
 /// Respects domain-granular validity: any unavailable domain emits `null` for
 /// its derived blocks and omits its items rather than fabricating zeros.
 pub fn build_foundry_vtt_actor(snapshot: &CharacterSnapshot) -> Value {
+    if is_pf1_contest(snapshot) {
+        build_pf1_actor(snapshot)
+    } else {
+        build_d35e_actor(snapshot)
+    }
+}
+
+fn build_d35e_actor(snapshot: &CharacterSnapshot) -> Value {
     let global_unavailable = is_globally_unavailable(snapshot);
     let core_ok = !global_unavailable && snapshot.is_domain_available(SnapshotDomain::CoreStats);
     let combat_ok = !global_unavailable && snapshot.is_domain_available(SnapshotDomain::Combat);
@@ -30,13 +43,13 @@ pub fn build_foundry_vtt_actor(snapshot: &CharacterSnapshot) -> Value {
         Value::Null
     };
     let attributes = if combat_ok {
-        build_attributes(snapshot)
+        build_d35e_attributes(snapshot)
     } else {
         Value::Null
     };
-    let details = build_details(snapshot, core_ok, general_ok);
+    let details = build_details(snapshot, core_ok, general_ok, false);
     let skills = if skills_ok {
-        build_skills(snapshot)
+        build_d35e_skills(snapshot)
     } else {
         Value::Null
     };
@@ -56,12 +69,6 @@ pub fn build_foundry_vtt_actor(snapshot: &CharacterSnapshot) -> Value {
         build_items(snapshot)
     };
 
-    let provenance = if general_ok {
-        json!(snapshot.provenance)
-    } else {
-        Value::Null
-    };
-
     json!({
         "name": snapshot.name,
         "type": "character",
@@ -74,17 +81,101 @@ pub fn build_foundry_vtt_actor(snapshot: &CharacterSnapshot) -> Value {
             "resources": resources,
         },
         "items": items,
-        "flags": {
-            "gladius": {
-                "schemaVersion": "1.0",
-                "exporter": "pcgen-output/foundry-vtt-d35e",
-                "draftId": snapshot.draft_id,
-                "validity": snapshot.validity(),
-                "domain_validity": snapshot.domain_validity_map(),
-                "provenance": provenance,
-                "rule_gaps": snapshot.rule_gaps,
-                "diagnostics": snapshot.diagnostics,
-            }
+        "flags": build_gladius_flags(snapshot, "pcgen-output/foundry-vtt-d35e", "d35e", skills_ok, general_ok)
+    })
+}
+
+fn build_pf1_actor(snapshot: &CharacterSnapshot) -> Value {
+    let global_unavailable = is_globally_unavailable(snapshot);
+    let core_ok = !global_unavailable && snapshot.is_domain_available(SnapshotDomain::CoreStats);
+    let combat_ok = !global_unavailable && snapshot.is_domain_available(SnapshotDomain::Combat);
+    let skills_ok = !global_unavailable && snapshot.is_domain_available(SnapshotDomain::Skills);
+    let general_ok = !global_unavailable && snapshot.is_domain_available(SnapshotDomain::General);
+
+    let abilities = if core_ok {
+        build_abilities(snapshot)
+    } else {
+        Value::Null
+    };
+    let attributes = if combat_ok {
+        build_pf1_attributes(snapshot)
+    } else {
+        Value::Null
+    };
+    let traits = build_pf1_traits(snapshot, core_ok, general_ok);
+    let details = build_details(snapshot, core_ok, general_ok, true);
+    let skills = if skills_ok {
+        build_pf1_skills(snapshot)
+    } else {
+        Value::Null
+    };
+    let resources = if global_unavailable {
+        Value::Null
+    } else {
+        build_resources(snapshot)
+    };
+    let items = if global_unavailable {
+        Vec::new()
+    } else {
+        build_items(snapshot)
+    };
+
+    json!({
+        "name": snapshot.name,
+        "type": "character",
+        "system": {
+            "abilities": abilities,
+            "attributes": attributes,
+            "traits": traits,
+            "details": details,
+            "skills": skills,
+            "resources": resources,
+        },
+        "items": items,
+        "flags": build_gladius_flags(snapshot, "pcgen-output/foundry-vtt-pf1", "pf1", skills_ok, general_ok)
+    })
+}
+
+fn build_gladius_flags(
+    snapshot: &CharacterSnapshot,
+    exporter: &str,
+    system: &str,
+    skills_ok: bool,
+    general_ok: bool,
+) -> Value {
+    let provenance = if general_ok {
+        json!(snapshot.provenance)
+    } else {
+        Value::Null
+    };
+    let skill_cut = if skills_ok {
+        snapshot
+            .projected_skills
+            .as_ref()
+            .map(|table| table.cut_id.as_str())
+    } else {
+        None
+    };
+    let fcb = if general_ok {
+        fcb_summary(snapshot)
+    } else {
+        None
+    };
+    json!({
+        "gladius": {
+            "schemaVersion": "1.0",
+            "exporter": exporter,
+            "system": system,
+            "ruleLens": active_lens_id(snapshot),
+            "ruleLensBadge": active_lens_badge(snapshot),
+            "skillCut": skill_cut,
+            "fcbSummary": fcb,
+            "draftId": snapshot.draft_id,
+            "validity": snapshot.validity(),
+            "domain_validity": snapshot.domain_validity_map(),
+            "provenance": provenance,
+            "rule_gaps": snapshot.rule_gaps,
+            "diagnostics": snapshot.diagnostics,
         }
     })
 }
@@ -117,7 +208,7 @@ fn build_abilities(snapshot: &CharacterSnapshot) -> Value {
     Value::Object(ordered.into_iter().collect())
 }
 
-fn build_attributes(snapshot: &CharacterSnapshot) -> Value {
+fn build_d35e_attributes(snapshot: &CharacterSnapshot) -> Value {
     let mut speed_map = Map::new();
     for (mode, &feet) in &snapshot.movement {
         speed_map.insert(mode.clone(), json!({ "total": feet }));
@@ -150,7 +241,77 @@ fn build_attributes(snapshot: &CharacterSnapshot) -> Value {
     })
 }
 
-fn build_details(snapshot: &CharacterSnapshot, core_ok: bool, general_ok: bool) -> Value {
+fn build_pf1_attributes(snapshot: &CharacterSnapshot) -> Value {
+    let mut speed_map = Map::new();
+    for (mode, &feet) in &snapshot.movement {
+        let pf1_mode = if mode.eq_ignore_ascii_case("walk") {
+            "land".to_string()
+        } else {
+            mode.to_ascii_lowercase()
+        };
+        speed_map.insert(pf1_mode, json!({ "base": feet, "total": feet }));
+    }
+    let (cmb, cmd, flat_footed_cmd) = match maneuver_summary(snapshot) {
+        ManeuverSummary::Pf1CmbCmd {
+            cmb,
+            cmd,
+            flat_footed_cmd,
+        } => (cmb, cmd, flat_footed_cmd),
+        ManeuverSummary::Dnd35Grapple { grapple } => (grapple, 10 + grapple, 10 + grapple),
+    };
+    json!({
+        "hp": {
+            "value": snapshot.hit_points,
+            "max": snapshot.hit_points,
+            "temp": 0,
+        },
+        "ac": {
+            "normal": { "total": snapshot.armor_class },
+            "touch": { "total": snapshot.touch_ac },
+            "flatFooted": { "total": snapshot.flat_footed_ac },
+            "armor": snapshot.armor_bonus,
+            "shield": snapshot.shield_bonus,
+        },
+        "bab": { "total": snapshot.base_attack_bonus },
+        "cmb": { "total": cmb },
+        "cmd": {
+            "total": cmd,
+            "flatFootedTotal": flat_footed_cmd,
+        },
+        "init": { "total": snapshot.initiative },
+        "attack": {
+            "melee": snapshot.melee_attack,
+            "ranged": snapshot.ranged_attack,
+            "cmb": cmb,
+        },
+        "savingThrows": build_saves(snapshot),
+        "speed": Value::Object(speed_map),
+        "sr": { "total": snapshot.spell_resistance },
+        "dr": snapshot.damage_reduction,
+        "vision": snapshot.vision,
+        "naturalAttacks": snapshot.natural_attacks,
+    })
+}
+
+fn build_pf1_traits(snapshot: &CharacterSnapshot, core_ok: bool, general_ok: bool) -> Value {
+    let size = core_ok.then(|| foundry_size_code(snapshot.size_rank));
+    let languages = if general_ok {
+        json!({ "value": snapshot.languages })
+    } else {
+        Value::Null
+    };
+    json!({
+        "size": size,
+        "languages": languages,
+    })
+}
+
+fn build_details(
+    snapshot: &CharacterSnapshot,
+    core_ok: bool,
+    general_ok: bool,
+    include_lens_details: bool,
+) -> Value {
     let size = core_ok.then(|| foundry_size_code(snapshot.size_rank));
     let creature_type = if core_ok {
         json!(snapshot.creature_type)
@@ -162,41 +323,71 @@ fn build_details(snapshot: &CharacterSnapshot, core_ok: bool, general_ok: bool) 
     } else {
         Value::Null
     };
-    json!({
-        "race": snapshot.race_id,
-        "level": { "value": snapshot.total_level },
-        "size": size,
-        "creatureType": creature_type,
-        "languages": languages,
-    })
-}
-
-fn canonical_skill_key(skill: &str) -> String {
-    let mut out = String::with_capacity(skill.len());
-    let mut prev_sep = false;
-    for ch in skill.trim().chars() {
-        if ch.is_ascii_alphanumeric() {
-            out.push(ch.to_ascii_lowercase());
-            prev_sep = false;
-        } else if !prev_sep && !out.is_empty() {
-            out.push('_');
-            prev_sep = true;
+    let mut map = Map::new();
+    map.insert("race".to_string(), json!(snapshot.race_id));
+    map.insert(
+        "level".to_string(),
+        json!({ "value": snapshot.total_level }),
+    );
+    map.insert("size".to_string(), json!(size));
+    map.insert("creatureType".to_string(), creature_type);
+    map.insert("languages".to_string(), languages);
+    if include_lens_details {
+        map.insert("ruleLens".to_string(), json!(active_lens_id(snapshot)));
+        if general_ok {
+            if let Some(fcb) = fcb_summary(snapshot) {
+                map.insert("fcbSummary".to_string(), json!(fcb));
+            }
         }
     }
-    out.trim_end_matches('_').to_string()
+    Value::Object(map)
 }
 
-fn build_skills(snapshot: &CharacterSnapshot) -> Value {
+fn build_d35e_skills(snapshot: &CharacterSnapshot) -> Value {
     let mut ordered: BTreeMap<String, Value> = BTreeMap::new();
-    for (skill, &total) in &snapshot.skills {
-        let key = canonical_skill_key(skill);
-        ordered.insert(
-            key,
-            json!({
-                "label": skill,
-                "total": total,
-            }),
-        );
+    let (_cut_name, rows) = extract_display_skills(snapshot);
+    for row in rows {
+        let key = canonical_skill_key(&row.name);
+        let mut obj = Map::new();
+        obj.insert("label".to_string(), json!(row.display_label));
+        obj.insert("total".to_string(), json!(row.total));
+        if !row.situational_tags.is_empty() {
+            obj.insert("situational".to_string(), json!(row.situational_tags));
+        }
+        ordered.insert(key, Value::Object(obj));
+    }
+    Value::Object(ordered.into_iter().collect())
+}
+
+fn build_pf1_skills(snapshot: &CharacterSnapshot) -> Value {
+    let mut ordered: BTreeMap<String, Value> = BTreeMap::new();
+    let (_cut_name, rows) = extract_display_skills(snapshot);
+    for row in rows {
+        let preferred_key = pf1_foundry_skill_key(&row.id);
+        let key = if ordered.contains_key(&preferred_key) {
+            canonical_skill_key(&row.id)
+        } else {
+            preferred_key
+        };
+        let ability = row.key_ability.as_deref().map(canonical_ability_key);
+        let mut obj = Map::new();
+        obj.insert("label".to_string(), json!(row.display_label));
+        obj.insert("name".to_string(), json!(row.name));
+        if let Some(ab) = ability {
+            obj.insert("ability".to_string(), json!(ab));
+        }
+        if let Some(cs) = row.is_class_skill {
+            obj.insert("cs".to_string(), json!(cs));
+        }
+        if let Some(trained) = row.is_trained {
+            obj.insert("trained".to_string(), json!(trained));
+        }
+        obj.insert("mod".to_string(), json!(row.total));
+        obj.insert("total".to_string(), json!(row.total));
+        if !row.situational_tags.is_empty() {
+            obj.insert("situational".to_string(), json!(row.situational_tags));
+        }
+        ordered.insert(key, Value::Object(obj));
     }
     Value::Object(ordered.into_iter().collect())
 }
@@ -303,7 +494,8 @@ fn build_items(snapshot: &CharacterSnapshot) -> Vec<Value> {
     append_class_items(snapshot, &mut items);
     append_feat_items(snapshot, &mut items);
     append_spell_items(snapshot, &mut items);
-    append_equipment_items(snapshot, &mut items);
+    let emitted_weapons = append_multi_modal_weapon_items(snapshot, &mut items);
+    append_equipment_items(snapshot, &emitted_weapons, &mut items);
     items
 }
 
@@ -412,11 +604,83 @@ fn equipment_subtype(type_tags: &[String]) -> &'static str {
     }
 }
 
-fn append_equipment_items(snapshot: &CharacterSnapshot, items: &mut Vec<Value>) {
+fn append_multi_modal_weapon_items(
+    snapshot: &CharacterSnapshot,
+    items: &mut Vec<Value>,
+) -> BTreeSet<String> {
+    let mut emitted = BTreeSet::new();
+    if !snapshot.is_domain_available(SnapshotDomain::Combat) {
+        return emitted;
+    }
+    for (index, weapon) in extract_multi_modal_weapons(snapshot)
+        .into_iter()
+        .enumerate()
+    {
+        emitted.insert(weapon.name.to_ascii_lowercase());
+        let actions: Vec<Value> = weapon
+            .modes
+            .iter()
+            .enumerate()
+            .map(|(action_idx, mode)| {
+                let action_type = if mode.delivery == "melee" {
+                    "mwak"
+                } else {
+                    "rwak"
+                };
+                json!({
+                    "_id": deterministic_id(
+                        "action",
+                        action_idx,
+                        &format!("{}:{}", weapon.name, mode.mode_label),
+                    ),
+                    "name": mode.mode_label,
+                    "actionType": action_type,
+                    "delivery": mode.delivery,
+                    "attackBonus": mode.attack_bonus,
+                    "damage": {
+                        "parts": [
+                            {
+                                "formula": mode.damage,
+                                "types": weapon.damage_types,
+                            }
+                        ]
+                    },
+                    "crit": mode.crit,
+                    "notes": mode.notes,
+                })
+            })
+            .collect();
+        items.push(json!({
+            "_id": deterministic_id("weapon", index, &weapon.name),
+            "name": weapon.name,
+            "type": "weapon",
+            "system": {
+                "subType": if weapon.is_light { "light" } else { "simple" },
+                "equipped": true,
+                "properties": {
+                    "fin": weapon.is_finesseable,
+                    "lgt": weapon.is_light,
+                },
+                "damageTypes": weapon.damage_types,
+                "actions": actions,
+            }
+        }));
+    }
+    emitted
+}
+
+fn append_equipment_items(
+    snapshot: &CharacterSnapshot,
+    emitted_weapons: &BTreeSet<String>,
+    items: &mut Vec<Value>,
+) {
     if !snapshot.is_domain_available(SnapshotDomain::Combat) {
         return;
     }
     for (index, item) in snapshot.equipment.iter().enumerate() {
+        if emitted_weapons.contains(&item.name.to_ascii_lowercase()) {
+            continue;
+        }
         let equipped = item
             .location
             .as_deref()

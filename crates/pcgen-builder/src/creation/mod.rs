@@ -1,12 +1,24 @@
 //! Rule-pack-aware character creation, level-up, and preview workflows.
 
+mod archetypes;
 mod draft;
+mod fcb;
 mod level_up;
 mod preview;
 #[cfg(test)]
 mod tests;
 
+pub use archetypes::{
+    collect_draft_archetypes_by_class, preview_archetype_stack, preview_draft_archetypes,
+    validate_archetype_stack, validate_draft_archetypes, variant_to_slot_patch,
+    ArchetypeConflictDetail, ArchetypeEntry, ArchetypeStackPreview,
+};
 pub use draft::{create_draft, create_draft_with_engine};
+pub use fcb::{
+    effective_favored_class_lens, evaluate_draft_fcbs, format_fcb_diagnostic,
+    format_fcb_progress_label, is_standard_fcb_slope, normalize_class_family, parse_fcb_slope,
+    parse_fcb_spec, validate_and_merge_fcb_choices, FcbValidationContext,
+};
 pub use level_up::{apply_level_up, level_up_draft};
 pub use preview::preview_level_up;
 
@@ -103,6 +115,12 @@ pub struct CreateRequest {
     /// Optional per-character [`pcgen_core::rule_lens::HorizonLens`] override.
     #[serde(default)]
     pub horizon_lens: Option<pcgen_core::rule_lens::HorizonLens>,
+    /// Optional per-level fractional Favored Class Bonus selections.
+    #[serde(default)]
+    pub fcb_choices: Vec<pcgen_core::decisions::FcbChoice>,
+    /// Optional archetype stack applied to `class_id` during single-class creation.
+    #[serde(default)]
+    pub archetypes: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -136,6 +154,12 @@ pub struct LevelUpRequest {
     /// `class_id` / `hp_gained` still describe the primary lane.
     #[serde(default)]
     pub lanes: Vec<LevelUpLane>,
+    /// Optional per-level fractional Favored Class Bonus selections for this level-up.
+    #[serde(default)]
+    pub fcb_choices: Vec<pcgen_core::decisions::FcbChoice>,
+    /// Additional archetypes stacked alongside `archetype` on the primary class.
+    #[serde(default)]
+    pub additional_archetypes: Vec<String>,
 }
 
 /// One class-lane to advance during a single character level.

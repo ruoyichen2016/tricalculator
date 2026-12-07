@@ -190,6 +190,12 @@ impl<T> LegacyExt<T> for Result<T, String> {
     }
 }
 
+impl<T> LegacyExt<T> for EngineResult<T> {
+    fn engine(self) -> EngineResult<T> {
+        self
+    }
+}
+
 pub(crate) fn reject_rule(bad: bool, msg: &str) -> EngineResult<()> {
     if bad {
         return Err(EngineError::rule_failure(msg));

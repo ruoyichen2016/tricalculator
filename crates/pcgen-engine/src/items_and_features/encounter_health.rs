@@ -1,5 +1,5 @@
 //! Encounter HP transitions. No spell lookup, metamagic or HTML dependencies.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::class_play::*;
 fn note_concentration_damage(
     state: &mut ClassPlay,
@@ -287,7 +287,7 @@ fn note_concentration_damage(
         }
     }
 }
-fn ordinary_familiar_maximum(state: &ClassPlay, target: &str) -> Result<Option<i64>, String> {
+fn ordinary_familiar_maximum(state: &ClassPlay, target: &str) -> EngineResult<Option<i64>> {
     let Some(binding) = state.companions.ordinary_familiar_health.get(target) else {
         return Ok(None);
     };
@@ -298,19 +298,17 @@ fn ordinary_familiar_maximum(state: &ClassPlay, target: &str) -> Result<Option<i
         .get(target)
         .is_some_and(|(master, source)| master == &binding.master && !source.trim().is_empty())
     {
-        return Err("Ordinary familiar HP binding no longer matches its encounter relationship; reconcile conversion or ownership first".into());
+        return Err(EngineError::rule_failure("Ordinary familiar HP binding no longer matches its encounter relationship; reconcile conversion or ownership first"));
     }
-    let master = state
-        .scene
-        .health
-        .get(&binding.master)
-        .ok_or("Ordinary familiar master HP unavailable")?;
+    let master =
+        state.scene.health.get(&binding.master).ok_or_else(|| {
+            EngineError::missing_evidence("Ordinary familiar master HP unavailable")
+        })?;
     let maximum = master.maximum / 2;
     if maximum < 1 {
-        return Err(
-            "Derived ordinary familiar maximum HP is below the structured HP model's minimum"
-                .into(),
-        );
+        return Err(EngineError::rule_failure(
+            "Derived ordinary familiar maximum HP is below the structured HP model's minimum",
+        ));
     }
     Ok(Some(maximum))
 }
@@ -320,7 +318,7 @@ pub(crate) fn apply_nonlethal_damage(
     amount: u32,
     source: &str,
     facts: &mut Vec<String>,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     if amount == 0 {
         return Ok(());
     }
@@ -331,16 +329,18 @@ pub(crate) fn apply_nonlethal_damage(
             .get(target)
             .is_none_or(|hp| hp.maximum != maximum)
         {
-            return Err("Synchronize ordinary familiar HP after the master's maximum changes before resolving nonlethal damage".into());
+            return Err(EngineError::rule_failure("Synchronize ordinary familiar HP after the master's maximum changes before resolving nonlethal damage"));
         }
     }
     let actor = state
         .scene
         .actors
         .get(target)
-        .ok_or("Register nonlethal recipient")?;
+        .ok_or_else(|| EngineError::missing_evidence("Register nonlethal recipient"))?;
     if actor.dead || !state.scene.health.contains_key(target) {
-        return Err("Nonlethal damage requires a living recipient with recorded HP".into());
+        return Err(EngineError::rule_failure(
+            "Nonlethal damage requires a living recipient with recorded HP",
+        ));
     }
     if crate::combat::immune(state, target, BodyImmunity::NonlethalDamage) {
         facts.push(format!(
@@ -364,15 +364,15 @@ pub(crate) fn apply_nonlethal_damage(
     wounds.amount = wounds
         .amount
         .checked_add(amount)
-        .ok_or("Nonlethal damage overflow")?;
+        .ok_or_else(|| EngineError::overflow("Nonlethal damage overflow"))?;
     wounds.fast_healing_eligible = wounds
         .fast_healing_eligible
         .checked_add(amount)
-        .ok_or("Eligible nonlethal overflow")?;
+        .ok_or_else(|| EngineError::overflow("Eligible nonlethal overflow"))?;
     wounds.magical_healing_eligible = Some(
         magical
             .checked_add(amount)
-            .ok_or("Magical nonlethal overflow")?,
+            .ok_or_else(|| EngineError::overflow("Magical nonlethal overflow"))?,
     );
     wounds.source = format!("Current wound ledger plus {source}");
     facts.push(format!("{target}: {amount} nonlethal damage from {source}; total {}; lethal HP and massive-damage saves unchanged",wounds.amount));
@@ -389,9 +389,11 @@ pub(crate) fn apply_magical_healing(
     amount: i64,
     cap_half: bool,
     facts: &mut Vec<String>,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     if amount < 0 {
-        return Err("Magical healing must be nonnegative".into());
+        return Err(EngineError::invalid_input(
+            "Magical healing must be nonnegative",
+        ));
     }
     apply_healing(state, target, amount, cap_half, facts)?;
     if let Some(wounds) = state.scene.nonlethal_wounds.get_mut(target) {
@@ -415,24 +417,32 @@ pub(crate) fn apply_healing(
     amount: i64,
     cap_half: bool,
     facts: &mut Vec<String>,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     // Observe the old consciousness state before healing can remove its cause.
     crate::dragon_aura::refresh(state);
-    crate::necromancy::require_actor(state, target)?;
+    crate::necromancy::require_actor(state, target).map_err(EngineError::from_legacy)?;
     let loyal = crate::loyal_death::active(state, target);
     let scene = &mut *state.scene;
-    let actor = scene.actors.get_mut(target).ok_or("Unknown target")?;
+    let actor = scene
+        .actors
+        .get_mut(target)
+        .ok_or_else(|| EngineError::missing_evidence("Unknown target"))?;
     if actor.dead {
-        return Err("Healing cannot restore a dead or destroyed creature".into());
+        return Err(EngineError::rule_failure(
+            "Healing cannot restore a dead or destroyed creature",
+        ));
     }
     let hp = scene
         .health
         .get_mut(target)
-        .ok_or("Target HP unavailable")?;
+        .ok_or_else(|| EngineError::missing_evidence("Target HP unavailable"))?;
     let was_dying = hp.current < 0;
     let cap = if cap_half { hp.maximum / 2 } else { hp.maximum };
     let healed = amount.min((cap - hp.current).max(0));
-    hp.current = hp.current.checked_add(healed).ok_or("HP overflow")?;
+    hp.current = hp
+        .current
+        .checked_add(healed)
+        .ok_or_else(|| EngineError::overflow("HP overflow"))?;
     if healed > 0 {
         hp.stable = true;
         if was_dying && hp.current >= 0 && !loyal {
@@ -462,7 +472,7 @@ pub(crate) fn apply_damage(
     state: &mut ClassPlay,
     packet: DamagePacket<'_>,
     facts: &mut Vec<String>,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     apply_damage_concentration(engine, draft, state, packet, false, facts)
 }
 pub(crate) fn apply_damage_concentration(
@@ -472,7 +482,7 @@ pub(crate) fn apply_damage_concentration(
     packet: DamagePacket<'_>,
     continuous: bool,
     facts: &mut Vec<String>,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     apply_damage_internal(engine, draft, state, packet, continuous, None, facts)
 }
 pub(crate) fn apply_damage_frozen_massive(
@@ -482,7 +492,7 @@ pub(crate) fn apply_damage_frozen_massive(
     packet: DamagePacket<'_>,
     frozen_massive: Option<bool>,
     facts: &mut Vec<String>,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     apply_damage_internal(engine, draft, state, packet, false, frozen_massive, facts)
 }
 fn apply_damage_internal(
@@ -493,7 +503,7 @@ fn apply_damage_internal(
     continuous: bool,
     frozen_massive: Option<bool>,
     facts: &mut Vec<String>,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     let DamagePacket {
         target,
         damage,
@@ -501,7 +511,7 @@ fn apply_damage_internal(
         fort,
     } = packet;
     if target == "self" {
-        crate::loyal_death::require_no_due(state)?;
+        crate::loyal_death::require_no_due(state).map_err(EngineError::from_legacy)?;
     }
     if let Some(maximum) = ordinary_familiar_maximum(state, target)? {
         if state
@@ -510,29 +520,33 @@ fn apply_damage_internal(
             .get(target)
             .is_none_or(|hp| hp.maximum != maximum)
         {
-            return Err("Synchronize ordinary familiar HP after the master's maximum changes before resolving damage".into());
+            return Err(EngineError::rule_failure("Synchronize ordinary familiar HP after the master's maximum changes before resolving damage"));
         }
     }
-    crate::necromancy::require_actor(state, target)?;
+    crate::necromancy::require_actor(state, target).map_err(EngineError::from_legacy)?;
     let absorbed = {
         let scene = &mut *state.scene;
-        let actor = scene.actors.get_mut(target).ok_or("Unknown target")?;
-        if matches!(actor.body, TargetBody::LivingConstruct | TargetBody::Object) {
-            return Err("HP rules for living constructs and objects are not yet structured".into());
-        }
-        let hp = scene
-            .health
+        let actor = scene
+            .actors
             .get_mut(target)
-            .ok_or("Target HP unavailable; initialize encounter HP")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown target"))?;
+        if matches!(actor.body, TargetBody::LivingConstruct | TargetBody::Object) {
+            return Err(EngineError::not_implemented(
+                "HP rules for living constructs and objects are not yet structured",
+            ));
+        }
+        let hp = scene.health.get_mut(target).ok_or_else(|| {
+            EngineError::missing_evidence("Target HP unavailable; initialize encounter HP")
+        })?;
         if actor.dead {
-            return Err("Target is dead or destroyed".into());
+            return Err(EngineError::rule_failure("Target is dead or destroyed"));
         }
         let absorbed = hp.temporary.min(damage);
         hp.temporary -= absorbed;
         hp.current = hp
             .current
             .checked_sub(damage - absorbed)
-            .ok_or("HP overflow")?;
+            .ok_or_else(|| EngineError::overflow("HP overflow"))?;
         absorbed
     };
     // Release HP/actor field borrows before the immediate source-bound Heal.
@@ -542,7 +556,8 @@ fn apply_damage_internal(
         target,
         "Native incoming HP damage",
         facts,
-    )?;
+    )
+    .map_err(EngineError::from_legacy)?;
     let fort = if favored_triggered && damage >= 50 && frozen_massive.is_none() {
         let mut healed_context = draft.clone();
         healed_context.class_play = state.clone();
@@ -561,18 +576,22 @@ fn apply_damage_internal(
     let actor = scene
         .actors
         .get_mut(target)
-        .ok_or("Damage target disappeared")?;
+        .ok_or_else(|| EngineError::missing_evidence("Damage target disappeared"))?;
     let hp = scene
         .health
         .get_mut(target)
-        .ok_or("Damage HP disappeared")?;
+        .ok_or_else(|| EngineError::missing_evidence("Damage HP disappeared"))?;
     if actor.body == TargetBody::Living {
         if hp.current <= -10 && !loyal {
             actor.dead = true;
         } else if damage >= 50 {
-            let die = massive.ok_or("Massive damage: Fortitude d20 against DC 15 required")?;
+            let die = massive.ok_or_else(|| {
+                EngineError::invalid_input("Massive damage: Fortitude d20 against DC 15 required")
+            })?;
             if !(1..=20).contains(&die) {
-                return Err("Massive damage requires a Fortitude d20 from 1 to 20".into());
+                return Err(EngineError::invalid_input(
+                    "Massive damage requires a Fortitude d20 from 1 to 20",
+                ));
             }
             if !frozen_massive.unwrap_or_else(|| {
                 crate::feature_resolution::saving_throw_succeeds(draft, target, die, fort, 15)
@@ -669,14 +688,14 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         target: &str,
-    ) -> Result<Protections, String> {
+    ) -> EngineResult<Protections> {
         let mut p = d
             .class_play
             .scene
             .protections
             .get(target)
             .cloned()
-            .ok_or("Target protections unavailable")?;
+            .ok_or_else(|| EngineError::missing_evidence("Target protections unavailable"))?;
         crate::dragon_aura::add_resistance(self.pack(), d, target, &mut p);
         crate::divine_mind::add_energy_mantle_resistance(d, target, &mut p);
         let familiar_evasion =
@@ -704,9 +723,9 @@ impl Engine {
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(
-                "Character defenses unavailable: resolve character diagnostics first".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Character defenses unavailable: resolve character diagnostics first",
+            ));
         }
         let has = |suffix: &str| {
             snapshot.active_abilities.iter().any(|name| {
@@ -743,7 +762,7 @@ impl Engine {
             p.armor_blocks_evasion |= !crate::scout::light_armor(d, &snapshot.equipment);
         }
         crate::warlock::add_energy_resistance(d, &mut p);
-        crate::favored_soul::add_energy_resistance(d, &mut p)?;
+        crate::favored_soul::add_energy_resistance(d, &mut p).map_err(EngineError::from_legacy)?;
         Ok(p)
     }
 
@@ -753,24 +772,26 @@ impl Engine {
         target: &str,
         hp: HitPoints,
         protections: Protections,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if ordinary_familiar_maximum(&d.class_play, target)?
             .is_some_and(|maximum| maximum != hp.maximum)
         {
-            return Err("Ordinary familiar maximum HP must equal half its master's non-temporary maximum, rounded down; synchronize instead of adding Constitution-based HP".into());
+            return Err(EngineError::rule_failure("Ordinary familiar maximum HP must equal half its master's non-temporary maximum, rounded down; synchronize instead of adding Constitution-based HP"));
         }
         let loyal = crate::loyal_death::active(&d.class_play, target);
         if loyal && d.class_play.scene.health.get(target) != Some(&hp) {
-            return Err("Use actual damage/healing and Loyal Beyond Death settlement instead of importing different HP during an open paid survival period".into());
+            return Err(EngineError::rule_failure("Use actual damage/healing and Loyal Beyond Death settlement instead of importing different HP during an open paid survival period"));
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get(target)
-            .ok_or("Unknown target")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown target"))?;
         if matches!(actor.body, TargetBody::LivingConstruct | TargetBody::Object) {
-            return Err("HP rules for this body type are unavailable".into());
+            return Err(EngineError::not_implemented(
+                "HP rules for this body type are unavailable",
+            ));
         }
         if hp.maximum < 1
             || hp.maximum > 1000000
@@ -779,11 +800,17 @@ impl Engine {
             || !(0..=1000000).contains(&hp.temporary)
             || protections.resistance.values().any(|n| *n > 1000000)
         {
-            return Err("Invalid encounter HP or resistance".into());
+            return Err(EngineError::invalid_input(
+                "Invalid encounter HP or resistance",
+            ));
         }
         let mut state = d.class_play.clone();
         crate::dragon_aura::refresh(&mut state);
-        let a = state.scene.actors.get_mut(target).ok_or("Unknown target")?;
+        let a = state
+            .scene
+            .actors
+            .get_mut(target)
+            .ok_or_else(|| EngineError::missing_evidence("Unknown target"))?;
         if !loyal {
             a.dead = hp.current <= if a.body == TargetBody::Living { -10 } else { 0 };
             if hp.current < 0 || a.dead {
@@ -807,7 +834,10 @@ impl Engine {
         );
         crate::animal_companion::capture_companion_link_death(d, &mut state, target);
         crate::paladin::refresh_mount(&mut state);
-        state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
+        state.revision = state
+            .revision
+            .checked_add(1)
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(PlayResult {
             state,
             success: true,
@@ -823,28 +853,41 @@ impl Engine {
         d: &CharacterDraft,
         target: &str,
         percentile: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !(1..=100).contains(&percentile) {
-            return Err("Stabilization roll must be 1-100".into());
+            return Err(EngineError::invalid_input(
+                "Stabilization roll must be 1-100",
+            ));
         }
         if crate::loyal_death::active(&d.class_play, target) {
-            return Err("Resolve Loyal Beyond Death continuation or cessation instead of an ordinary dying-round stabilization roll".into());
+            return Err(EngineError::rule_failure("Resolve Loyal Beyond Death continuation or cessation instead of an ordinary dying-round stabilization roll"));
         }
         let mut state = d.class_play.clone();
         let mut facts = vec![];
         {
             let scene = &mut *state.scene;
-            let actor = scene.actors.get(target).ok_or("Unknown target")?;
-            let hp = scene.health.get_mut(target).ok_or("HP unavailable")?;
+            let actor = scene
+                .actors
+                .get(target)
+                .ok_or_else(|| EngineError::missing_evidence("Unknown target"))?;
+            let hp = scene
+                .health
+                .get_mut(target)
+                .ok_or_else(|| EngineError::missing_evidence("HP unavailable"))?;
             if actor.body != TargetBody::Living || actor.dead || hp.current >= 0 || hp.stable {
-                return Err("Only a living, dying creature makes this stabilization roll".into());
+                return Err(EngineError::rule_failure(
+                    "Only a living, dying creature makes this stabilization roll",
+                ));
             }
             if percentile <= 10 {
                 hp.stable = true;
                 facts.push("Stabilized; no HP lost this round".into());
             } else {
                 hp.current -= 1;
-                let actor = scene.actors.get_mut(target).ok_or("Unknown target")?;
+                let actor = scene
+                    .actors
+                    .get_mut(target)
+                    .ok_or_else(|| EngineError::missing_evidence("Unknown target"))?;
                 actor.dead = hp.current <= -10;
                 facts.push(format!(
                     "Stabilization failed: HP {}; {}",
@@ -862,7 +905,10 @@ impl Engine {
         );
         crate::animal_companion::capture_companion_link_death(d, &mut state, target);
         crate::paladin::refresh_mount(&mut state);
-        state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
+        state.revision = state
+            .revision
+            .checked_add(1)
+            .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(PlayResult {
             state,
             success: percentile <= 10,

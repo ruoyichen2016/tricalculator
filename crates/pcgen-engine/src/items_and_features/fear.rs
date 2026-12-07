@@ -1,5 +1,5 @@
 //! Externally triggered NPC Frightful Presence; native recipient defenses.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{
     class_play::{BodyImmunity, EncounterCondition},
     fear::*,
@@ -122,7 +122,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         r: &FrightfulPresenceRequest,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if r.event.trim().is_empty()
             || r.event.len() > 200
             || r.source.trim().is_empty()
@@ -135,28 +135,25 @@ impl Engine {
             || r.duration_rounds > 1000
             || !["shaken", "frightened", "panicked"].contains(&r.failed_condition.as_str())
         {
-            return Err("Identify an actual Frightful Presence trigger and source, eligible recipient, bounded radius/DC/duration and its source-specific failed-save condition".into());
+            return Err(EngineError::invalid_input("Identify an actual Frightful Presence trigger and source, eligible recipient, bounded radius/DC/duration and its source-specific failed-save condition"));
         }
-        let origin = d
-            .class_play
-            .scene
-            .actors
-            .get(&r.origin)
-            .ok_or("Register the actual Frightful Presence source")?;
+        let origin = d.class_play.scene.actors.get(&r.origin).ok_or_else(|| {
+            EngineError::missing_evidence("Register the actual Frightful Presence source")
+        })?;
         let target = d
             .class_play
             .scene
             .actors
             .get(&r.target)
-            .ok_or("Register the recipient")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the recipient"))?;
         if r.origin == r.target
             || origin.dead
             || target.dead
             || crate::targeting::distance(origin, target) > r.radius_feet
         {
-            return Err(
-                "Require separate living source/recipient within the actual ability radius".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Require separate living source/recipient within the actual ability radius",
+            ));
         }
         crate::monk_actions::require_same_plane(&d.class_play, &r.origin, &r.target)?;
         if d.class_play
@@ -165,10 +162,9 @@ impl Engine {
             .get(&r.event)
             .is_some_and(|event| event.origin != r.origin || event.recipients.contains(&r.target))
         {
-            return Err(
-                "An event identity cannot change its source or resolve the same recipient twice"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "An event identity cannot change its source or resolve the same recipient twice",
+            ));
         }
         let dragon_resolve = r.target == "self"
             && d.level_in_class("Dragon Shaman") >= 4
@@ -225,7 +221,7 @@ impl Engine {
                 .encounter
                 .seconds
                 .checked_add(86400)
-                .ok_or("Fear immunity time overflow")?;
+                .ok_or_else(|| EngineError::overflow("Fear immunity time overflow"))?;
             state
                 .scene
                 .frightful_presence_save_immunity
@@ -241,7 +237,7 @@ impl Engine {
                 &r.failed_condition,
                 r.duration_rounds
                     .checked_mul(6)
-                    .ok_or("Fear duration overflow")?,
+                    .ok_or_else(|| EngineError::overflow("Fear duration overflow"))?,
             );
             let condition_source = format!("Frightful Presence ({})", r.origin);
             let key = save_source_key(&r.target, &condition_source);
@@ -256,7 +252,7 @@ impl Engine {
                 .encounter
                 .seconds
                 .checked_add(u64::from(r.duration_rounds) * 6)
-                .ok_or("Fear source expiry overflow")?
+                .ok_or_else(|| EngineError::overflow("Fear source expiry overflow"))?
                 .max(previous.map_or(0, |record| record.expires));
             state.scene.fear_save_sources.insert(
                 key,
@@ -272,6 +268,6 @@ impl Engine {
             facts.push(format!("Effective cumulative fear severity {} (1 shaken, 2 frightened, 3 panicked). Same-source repetition does not escalate; the worst combined stage persists while any participating effect remains.",effective_severity(&state,&r.target)));
             facts.push(format!("{} for {} rounds; leaving the initial radius does not invent an early duration end.",r.failed_condition,r.duration_rounds));
         }
-        crate::feature_resolution::finish(state, immune || saved == Some(true), facts)
+        crate::primitives::sla::finish_checked(state, immune || saved == Some(true), facts)
     }
 }

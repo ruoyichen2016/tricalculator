@@ -1,11 +1,13 @@
 //! Source-bound Wu Jen magical writing and comprehension, before paid copying.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::magic::{
     SpellbookStudy, SpellbookStudyResult, WritingDecipherResult, WuJenWriting,
 };
-fn evidence(source: &str) -> Result<(), String> {
+fn evidence(source: &str) -> EngineResult<()> {
     if source.trim().is_empty() || source.len() > 4000 {
-        return Err("Supply bounded actual source evidence".into());
+        return Err(EngineError::invalid_input(
+            "Supply bounded actual source evidence",
+        ));
     }
     Ok(())
 }
@@ -69,13 +71,10 @@ fn source_consumed(d: &CharacterDraft, writing: &WuJenWriting) -> bool {
     writing.scroll
         && crate::magic_domain::physical_scroll_consumed(&d.class_play, &writing.document)
 }
-pub(crate) fn capable(d: &CharacterDraft) -> Result<(), String> {
-    let actor = d
-        .class_play
-        .scene
-        .actors
-        .get("self")
-        .ok_or("Register the actual reader before magical-writing work")?;
+pub(crate) fn capable(d: &CharacterDraft) -> EngineResult<()> {
+    let actor = d.class_play.scene.actors.get("self").ok_or_else(|| {
+        EngineError::missing_evidence("Register the actual reader before magical-writing work")
+    })?;
     if d.level_in_class("Wu Jen") == 0
         || actor.dead
         || actor.unconscious
@@ -93,9 +92,9 @@ pub(crate) fn capable(d: &CharacterDraft) -> Result<(), String> {
         .iter()
         .any(|name| crate::combat::condition(&d.class_play, "self", name))
     {
-        return Err(
-            "A capable Wu Jen with actual access to readable magical writing is required".into(),
-        );
+        return Err(EngineError::rule_failure(
+            "A capable Wu Jen with actual access to readable magical writing is required",
+        ));
     }
     Ok(())
 }
@@ -149,7 +148,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         req: WuJenWritingRegistration<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let WuJenWritingRegistration {
             id,
             spell,
@@ -170,13 +169,17 @@ impl Engine {
             || document.len() > 1000
             || d.class_play.arcane.wu_jen_writings.contains_key(id)
         {
-            return Err("Register one actual source document with a unique simple writing ID and source locator".into());
+            return Err(EngineError::invalid_input(
+                "Register one actual source document with a unique simple writing ID and source locator",
+            ));
         }
         let spell = self
-            .spell_catalog(d, "Wu Jen")?
+            .spell_catalog_checked(d, "Wu Jen")?
             .into_iter()
             .find(|entry| entry.spell.eq_ignore_ascii_case(spell.trim()) && !entry.prohibited)
-            .ok_or("Select a sourced spell on the accessible Wu Jen list")?;
+            .ok_or_else(|| {
+                EngineError::invalid_input("Select a sourced spell on the accessible Wu Jen list")
+            })?;
         if scroll
             && d.class_play.arcane.wu_jen_writings.values().any(|other| {
                 other.scroll
@@ -185,10 +188,14 @@ impl Engine {
                     && other.scroll_consumed.is_some()
             })
         {
-            return Err("This source document's scroll spell was already consumed; another writing ID cannot restore it".into());
+            return Err(EngineError::rule_failure(
+                "This source document's scroll spell was already consumed; another writing ID cannot restore it",
+            ));
         }
         if scroll && crate::magic_domain::physical_scroll_consumed(&d.class_play, document) {
-            return Err("The shared physical scroll section was already consumed".into());
+            return Err(EngineError::rule_failure(
+                "The shared physical scroll section was already consumed",
+            ));
         }
         if d.class_play
             .arcane
@@ -199,9 +206,9 @@ impl Engine {
                     && (!scroll || !other.spell.eq_ignore_ascii_case(&spell.spell))
             })
         {
-            return Err(
-                "This physical section has a conflicting registered scroll identity".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "This physical section has a conflicting registered scroll identity",
+            ));
         }
         let aliases: Vec<_> = d
             .class_play
@@ -217,7 +224,9 @@ impl Engine {
             .iter()
             .any(|other| other.scroll != scroll || other.level != spell.level)
         {
-            return Err("One physical writing cannot change its scroll classification or spell level through another registration".into());
+            return Err(EngineError::rule_failure(
+                "One physical writing cannot change its scroll classification or spell level through another registration",
+            ));
         }
         let deciphered = aliases.iter().any(|other| other.deciphered)
             || scroll && crate::magic_domain::physical_scroll_readable(&d.class_play, document);
@@ -241,7 +250,7 @@ impl Engine {
                 scroll_consumed: None,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Magical writing {id} registered. No deciphering, spell knowledge, preparations, source scroll consumption or ownership is granted. Source: {source}")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Magical writing {id} registered. No deciphering, spell knowledge, preparations, source scroll consumption or ownership is granted. Source: {source}")])
     }
     pub fn decipher_wu_jen_writing(
         &self,
@@ -251,11 +260,11 @@ impl Engine {
         automatic: Option<&str>,
         source: &str,
         actual_access: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if automatic.is_none() && die.is_none() {
-            return Err(
-                "Supply a deciphering d20 or explicitly select the take-10 operation".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Supply a deciphering d20 or explicitly select the take-10 operation",
+            ));
         }
         self.decipher_wu_jen_writing_check(
             d,
@@ -276,7 +285,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         req: WuJenDecipherCheck<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let WuJenDecipherCheck {
             id,
             die,
@@ -295,12 +304,11 @@ impl Engine {
             .arcane
             .wu_jen_writings
             .get(id)
-            .ok_or("Unknown magical writing")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown magical writing"))?;
         if source_consumed(d, writing) {
-            return Err(
-                "This physical source scroll spell has already been consumed by successful copying"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "This physical source scroll spell has already been consumed by successful copying",
+            ));
         }
         if actual_access
             && !writing.deciphered
@@ -314,13 +322,17 @@ impl Engine {
                 "previously_deciphered",
                 source,
             );
-            return crate::feature_resolution::finish(state,true,vec![format!("Writing {id} inherits its already-deciphered physical section; no new check or reading action, learning or consumption. Source: {source}")]);
+            return crate::primitives::sla::finish_checked(state,true,vec![format!("Writing {id} inherits its already-deciphered physical section; no new check or reading action, learning or consumption. Source: {source}")]);
         }
         if !actual_access || writing.deciphered {
-            return Err("Require actual access to a writing not already deciphered".into());
+            return Err(EngineError::rule_failure(
+                "Require actual access to a writing not already deciphered",
+            ));
         }
         if automatic.is_some() && (requested_school_modifier != 0 || included_school_modifier) {
-            return Err("Automatic deciphering does not use a specialist check modifier or inclusion declaration".into());
+            return Err(EngineError::invalid_input(
+                "Automatic deciphering does not use a specialist check modifier or inclusion declaration",
+            ));
         }
         let school_modifier = if automatic.is_some() {
             0
@@ -333,13 +345,22 @@ impl Engine {
             )?
         };
         if included_scroll_synergy
-            && (!writing.scroll || automatic.is_some() || self.scroll_decipher_synergy(d)? == 0)
+            && (!writing.scroll
+                || automatic.is_some()
+                || self
+                    .scroll_decipher_synergy(d)
+                    .map_err(EngineError::from_legacy)?
+                    == 0)
         {
-            return Err("Previously included scroll synergy requires a scroll Spellcraft check and five actual Use Magic Device ranks".into());
+            return Err(EngineError::rule_failure(
+                "Previously included scroll synergy requires a scroll Spellcraft check and five actual Use Magic Device ranks",
+            ));
         }
         let (total, passed, method) = if let Some(method) = automatic {
             if die.is_some() || !matches!(method, "read_magic" | "creator_assistance") {
-                return Err("Use actual Read Magic or the writing creator's assistance without a simultaneous skill roll".into());
+                return Err(EngineError::invalid_input(
+                    "Use actual Read Magic or the writing creator's assistance without a simultaneous skill roll",
+                ));
             }
             (None, true, method.to_string())
         } else {
@@ -350,7 +371,9 @@ impl Engine {
                 )
                 || writing_decipher_retry_blocked(d, writing)
             {
-                return Err("Deciphering this writing failed today; another Spellcraft attempt must wait until the next actual day".into());
+                return Err(EngineError::rule_failure(
+                    "Deciphering this writing failed today; another Spellcraft attempt must wait until the next actual day",
+                ));
             }
             let distracted = threatened_or_distracted
                 || d.class_play
@@ -359,9 +382,14 @@ impl Engine {
                     .reactive_actions
                     .as_ref()
                     .is_some_and(|turn| turn.own_turn_open);
-            let total = self.skill_check_total(d, "Spellcraft", die, distracted)?
+            let total = self
+                .skill_check_total(d, "Spellcraft", die, distracted)
+                .map_err(EngineError::from_legacy)?
                 + if writing.scroll && !included_scroll_synergy {
-                    i64::from(self.scroll_decipher_synergy(d)?)
+                    i64::from(
+                        self.scroll_decipher_synergy(d)
+                            .map_err(EngineError::from_legacy)?,
+                    )
                 } else {
                     0
                 }
@@ -396,9 +424,10 @@ impl Engine {
             );
         }
         if automatic.is_none() {
-            crate::reactive_actions::spend_full_round_action(&mut state)?;
+            crate::reactive_actions::spend_full_round_action(&mut state)
+                .map_err(EngineError::from_legacy)?;
         }
-        crate::feature_resolution::finish(state,passed,vec![format!("Writing {id}: deciphered {passed}, method {method}, Spellcraft total {total:?}. Automatic methods record an externally resolved actual effect/assistance; no Read Magic casting or cost is invented. A deciphered writing never needs this check again. Source: {source}")])
+        crate::primitives::sla::finish_checked(state,passed,vec![format!("Writing {id}: deciphered {passed}, method {method}, Spellcraft total {total:?}. Automatic methods record an externally resolved actual effect/assistance; no Read Magic casting or cost is invented. A deciphered writing never needs this check again. Source: {source}")])
     }
     /// Resolve a fresh check for one additional preparation, never permanent access.
     pub fn prepare_wu_jen_from_borrowed_book(
@@ -408,7 +437,7 @@ impl Engine {
         die: u32,
         source: &str,
         actual_preparation: bool,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         self.prepare_wu_jen_from_borrowed_book_check(
             d,
             WuJenBorrowedBookCheck {
@@ -426,7 +455,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         req: WuJenBorrowedBookCheck<'_>,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<CharacterDraft> {
         let WuJenBorrowedBookCheck {
             id,
             die,
@@ -443,9 +472,11 @@ impl Engine {
             .arcane
             .wu_jen_writings
             .get(id)
-            .ok_or("Unknown borrowed writing")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown borrowed writing"))?;
         if !actual_preparation || writing.scroll || !writing.deciphered {
-            return Err("Confirm actual preparation time, rest, readable borrowed-book access and a deciphered non-scroll source; supply a Spellcraft d20".into());
+            return Err(EngineError::rule_failure(
+                "Confirm actual preparation time, rest, readable borrowed-book access and a deciphered non-scroll source; supply a Spellcraft d20",
+            ));
         }
         if !d.spells.iter().any(|spell| {
             spell.name.eq_ignore_ascii_case(&writing.spell)
@@ -458,7 +489,9 @@ impl Engine {
                     !book.trim().is_empty() && !book.eq_ignore_ascii_case("Daily preparation")
                 })
         }) {
-            return Err("Borrowed-book preparation requires this spell already known and recorded in an own spellbook".into());
+            return Err(EngineError::rule_failure(
+                "Borrowed-book preparation requires this spell already known and recorded in an own spellbook",
+            ));
         }
         let key = writing_key(
             "wu_jen_borrow_failed_document",
@@ -506,12 +539,15 @@ impl Engine {
                     > 0
         };
         if blocked {
-            return Err("Preparation from this physical book failed today; wait until the next actual encounter-clock day before another attempt from this source".into());
+            return Err(EngineError::rule_failure(
+                "Preparation from this physical book failed today; wait until the next actual encounter-clock day before another attempt from this source",
+            ));
         }
         let copies = d
-            .prepared_copies("Wu Jen", &writing.spell)?
+            .prepared_copies("Wu Jen", &writing.spell)
+            .map_err(EngineError::from_legacy)?
             .checked_add(1)
-            .ok_or("Preparation count overflow")?;
+            .ok_or_else(|| EngineError::overflow("Preparation count overflow"))?;
         // Check capacity, ability and expenditure before rolling; failure must not
         // become a way to bypass an illegal preparation attempt.
         let candidate =
@@ -529,8 +565,10 @@ impl Engine {
                 .reactive_actions
                 .as_ref()
                 .is_some_and(|turn| turn.own_turn_open);
-        let total =
-            self.skill_check_total(d, "Spellcraft", die, distracted)? + i64::from(school_modifier);
+        let total = self
+            .skill_check_total(d, "Spellcraft", die, distracted)
+            .map_err(EngineError::from_legacy)?
+            + i64::from(school_modifier);
         let dc = 15 + writing.level;
         let passed = total >= i64::from(dc);
         let mut updated = if passed { candidate } else { d.clone() };
@@ -555,7 +593,8 @@ impl Engine {
         // The preparation helper has already advanced the successful revision.
         if !passed {
             updated.class_play =
-                crate::feature_resolution::finish(updated.class_play, false, Vec::new())?.state;
+                crate::primitives::sla::finish_checked(updated.class_play, false, Vec::new())?
+                    .state;
         }
         Ok(updated)
     }
@@ -565,7 +604,7 @@ impl Engine {
         id: &str,
         source: &str,
         actual_access: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         capable(d)?;
         evidence(source)?;
         let writing = d
@@ -573,12 +612,11 @@ impl Engine {
             .arcane
             .wu_jen_writings
             .get(id)
-            .ok_or("Unknown magical writing")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown magical writing"))?;
         if source_consumed(d, writing) {
-            return Err(
-                "This physical source scroll spell has already been consumed by successful copying"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "This physical source scroll spell has already been consumed by successful copying",
+            ));
         }
         if !actual_access
             || !writing.deciphered
@@ -589,15 +627,18 @@ impl Engine {
                     .is_some_and(|result| result.understood)
             })
         {
-            return Err("Require actual access to deciphered writing whose spell is not already understood from this source".into());
+            return Err(EngineError::rule_failure(
+                "Require actual access to deciphered writing whose spell is not already understood from this source",
+            ));
         }
         if crate::spellbook_reconstruction::work_active(d) {
-            return Err(
-                "Finish or abandon ongoing study/inscription before beginning another study day"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Finish or abandon ongoing study/inscription before beginning another study day",
+            ));
         }
-        let current = self.actual_skill_ranks(d, "Spellcraft")?;
+        let current = self
+            .actual_skill_ranks(d, "Spellcraft")
+            .map_err(EngineError::from_legacy)?;
         let failed = d
             .class_play
             .arcane
@@ -612,27 +653,29 @@ impl Engine {
                 Some(highest.map_or(rank, |old| old.max(rank)))
             });
         if failed.is_some_and(|failed| current < failed + 1.0) {
-            return Err("Learning this spell previously failed; gain another actual Spellcraft rank before attempting it from any source".into());
+            return Err(EngineError::rule_failure(
+                "Learning this spell previously failed; gain another actual Spellcraft rank before attempting it from any source",
+            ));
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         if snapshot.stats.get("INT").copied().unwrap_or(0) < 10 + writing.level as i32 {
-            return Err(
-                "Learning this Wu Jen spell requires sufficient current Intelligence".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Learning this Wu Jen spell requires sufficient current Intelligence",
+            ));
         }
         let mut state = d.class_play.clone();
         let started = state.scene.encounter.seconds;
         let ready = started
             .checked_add(86400)
-            .ok_or("Spell study day overflow")?;
+            .ok_or_else(|| EngineError::overflow("Spell study day overflow"))?;
         state
             .arcane
             .wu_jen_writings
             .get_mut(id)
-            .ok_or("Writing disappeared")?
+            .ok_or_else(|| EngineError::rule_failure("Writing disappeared"))?
             .studies
             .push(SpellbookStudy {
                 started,
@@ -641,7 +684,7 @@ impl Engine {
                 result: None,
                 abandoned: None,
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Writing {id}: study day begun at {started}; comprehension check available at {ready} after actual study. No new spell, prepared copy, ink cost or source consumption. Source: {source}")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Writing {id}: study day begun at {started}; comprehension check available at {ready} after actual study. No new spell, prepared copy, ink cost or source consumption. Source: {source}")])
     }
     pub fn complete_wu_jen_spell_study(
         &self,
@@ -650,7 +693,7 @@ impl Engine {
         die: u32,
         source: &str,
         actual_day_study: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.complete_wu_jen_spell_study_check(
             d,
             WuJenSpellStudyCheck {
@@ -668,7 +711,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         req: WuJenSpellStudyCheck<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let WuJenSpellStudyCheck {
             id,
             die,
@@ -685,41 +728,46 @@ impl Engine {
             .arcane
             .wu_jen_writings
             .get(id)
-            .ok_or("Unknown magical writing")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown magical writing"))?;
         if source_consumed(d, writing) {
-            return Err(
-                "This physical source scroll spell has already been consumed by successful copying"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "This physical source scroll spell has already been consumed by successful copying",
+            ));
         }
         let study = writing
             .studies
             .last()
             .filter(|study| study.result.is_none() && study.abandoned.is_none())
-            .ok_or("No ongoing study for this source")?;
+            .ok_or_else(|| EngineError::rule_failure("No ongoing study for this source"))?;
         if !actual_day_study || d.class_play.scene.encounter.seconds < study.ready {
-            return Err("Complete the actual study day before supplying one valid comprehension Spellcraft d20".into());
+            return Err(EngineError::rule_failure(
+                "Complete the actual study day before supplying one valid comprehension Spellcraft d20",
+            ));
         }
-        let current = self.actual_skill_ranks(d, "Spellcraft")?;
+        let current = self
+            .actual_skill_ranks(d, "Spellcraft")
+            .map_err(EngineError::from_legacy)?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         if snapshot.stats.get("INT").copied().unwrap_or(0) < 10 + writing.level as i32 {
-            return Err(
-                "Understanding this Wu Jen spell still requires sufficient current Intelligence"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Understanding this Wu Jen spell still requires sufficient current Intelligence",
+            ));
         }
-        if !self.spell_catalog(d, "Wu Jen")?.iter().any(|spell| {
-            spell.spell.eq_ignore_ascii_case(&writing.spell)
-                && spell.level == writing.level
-                && !spell.prohibited
-        }) {
-            return Err(
-                "The studied spell must still match an accessible nonprohibited Wu Jen definition"
-                    .into(),
-            );
+        if !self
+            .spell_catalog_checked(d, "Wu Jen")?
+            .iter()
+            .any(|spell| {
+                spell.spell.eq_ignore_ascii_case(&writing.spell)
+                    && spell.level == writing.level
+                    && !spell.prohibited
+            })
+        {
+            return Err(EngineError::rule_failure(
+                "The studied spell must still match an accessible nonprohibited Wu Jen definition",
+            ));
         }
         let failed = d
             .class_play
@@ -735,7 +783,9 @@ impl Engine {
                 Some(highest.map_or(rank, |old| old.max(rank)))
             });
         if failed.is_some_and(|rank| current < rank + 1.0) {
-            return Err("Actual Spellcraft ranks must still satisfy the prior failed-learning retry requirement at completion".into());
+            return Err(EngineError::rule_failure(
+                "Actual Spellcraft ranks must still satisfy the prior failed-learning retry requirement at completion",
+            ));
         }
         let school_modifier = self.spellcraft_school_adjustment(
             d,
@@ -751,8 +801,10 @@ impl Engine {
                 .as_ref()
                 .is_some_and(|turn| turn.own_turn_open);
         let dc = 15 + writing.level;
-        let total =
-            self.skill_check_total(d, "Spellcraft", die, distracted)? + i64::from(school_modifier);
+        let total = self
+            .skill_check_total(d, "Spellcraft", die, distracted)
+            .map_err(EngineError::from_legacy)?
+            + i64::from(school_modifier);
         let understood = total >= i64::from(dc);
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
@@ -760,10 +812,10 @@ impl Engine {
             .arcane
             .wu_jen_writings
             .get_mut(id)
-            .ok_or("Writing disappeared")?
+            .ok_or_else(|| EngineError::rule_failure("Writing disappeared"))?
             .studies
             .last_mut()
-            .ok_or("Study disappeared")?
+            .ok_or_else(|| EngineError::rule_failure("Study disappeared"))?
             .result = Some(SpellbookStudyResult {
             seconds: now,
             total,
@@ -777,14 +829,14 @@ impl Engine {
             school_modifier,
             included_school_modifier,
         });
-        crate::feature_resolution::finish(state,understood,vec![format!("Writing {id}: comprehension Spellcraft {total} vs DC {dc}, understood {understood}. Failure blocks attempts to learn this spell from any source until another actual rank is gained. Understanding is not inscription: no spellbook entry or preparation added and no source scroll consumed. Source: {source}")])
+        crate::primitives::sla::finish_checked(state,understood,vec![format!("Writing {id}: comprehension Spellcraft {total} vs DC {dc}, understood {understood}. Failure blocks attempts to learn this spell from any source until another actual rank is gained. Understanding is not inscription: no spellbook entry or preparation added and no source scroll consumed. Source: {source}")])
     }
     pub fn abandon_wu_jen_spell_study(
         &self,
         d: &CharacterDraft,
         id: &str,
         source: &str,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         evidence(source)?;
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
@@ -794,9 +846,9 @@ impl Engine {
             .get_mut(id)
             .and_then(|writing| writing.studies.last_mut())
             .filter(|study| study.result.is_none() && study.abandoned.is_none())
-            .ok_or("No ongoing source study to abandon")?;
+            .ok_or_else(|| EngineError::rule_failure("No ongoing source study to abandon"))?;
         study.abandoned = Some((now, source.trim().into()));
-        crate::feature_resolution::finish(state,true,vec![format!("Study of {id} abandoned at {now}; no failed skill check, extra-rank retry restriction, new knowledge or material cost is invented. A later study starts a new actual day. Source: {source}")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Study of {id} abandoned at {now}; no failed skill check, extra-rank retry restriction, new knowledge or material cost is invented. A later study starts a new actual day. Source: {source}")])
     }
     pub fn supply_spellbook_ink(
         &self,
@@ -805,7 +857,7 @@ impl Engine {
         pages: u32,
         source: &str,
         actual_materials: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         evidence(source)?;
         if !actual_materials
             || pages == 0
@@ -817,7 +869,9 @@ impl Engine {
                 .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
             || d.class_play.arcane.spellbook_ink.events.contains_key(event)
         {
-            return Err("Record actual standard writing materials once under a unique supply event; page units must be positive".into());
+            return Err(EngineError::invalid_input(
+                "Record actual standard writing materials once under a unique supply event; page units must be positive",
+            ));
         }
         let mut state = d.class_play.clone();
         let value = state
@@ -825,7 +879,7 @@ impl Engine {
             .spellbook_ink
             .available_value_cp()
             .checked_add(u64::from(pages) * 10000)
-            .ok_or("Writing-material inventory overflow")?;
+            .ok_or_else(|| EngineError::overflow("Writing-material inventory overflow"))?;
         state.arcane.spellbook_ink.set_available_value_cp(value);
         state.arcane.spellbook_ink.events.insert(
             event.into(),
@@ -838,7 +892,7 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Actual standard spellbook materials supplied for {pages} pages (ordinary value {} gp). This records existing/prepaid materials, not free ink or an automatic gold debit. Source: {source}",u64::from(pages)*100)])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Actual standard spellbook materials supplied for {pages} pages (ordinary value {} gp). This records existing/prepaid materials, not free ink or an automatic gold debit. Source: {source}",u64::from(pages)*100)])
     }
     pub fn supply_spellbook_material_value(
         &self,
@@ -847,7 +901,7 @@ impl Engine {
         value_cp: u64,
         source: &str,
         actual_materials: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         evidence(source)?;
         if !actual_materials
             || value_cp == 0
@@ -859,9 +913,9 @@ impl Engine {
                 .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
             || d.class_play.arcane.spellbook_ink.events.contains_key(event)
         {
-            return Err(
-                "Record bounded actual material value once under a unique supply identity".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Record bounded actual material value once under a unique supply identity",
+            ));
         }
         let mut state = d.class_play.clone();
         let balance = state
@@ -869,7 +923,7 @@ impl Engine {
             .spellbook_ink
             .available_value_cp()
             .checked_add(value_cp)
-            .ok_or("Material inventory overflow")?;
+            .ok_or_else(|| EngineError::overflow("Material inventory overflow"))?;
         state.arcane.spellbook_ink.set_available_value_cp(balance);
         state.arcane.spellbook_ink.events.insert(
             event.into(),
@@ -879,12 +933,13 @@ impl Engine {
                 consumed_pages: 0,
                 source: source.trim().into(),
                 available_change_cp: Some(
-                    i64::try_from(value_cp).map_err(|_| "Material value overflow")?,
+                    i64::try_from(value_cp)
+                        .map_err(|_| EngineError::overflow("Material value overflow"))?,
                 ),
                 consumed_cp: Some(0),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Actual writing materials worth {}.{:02} gp supplied once. This is usable material value, not coin or an automatic payment. Source: {source}",value_cp/100,value_cp%100)])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Actual writing materials worth {}.{:02} gp supplied once. This is usable material value, not coin or an automatic payment. Source: {source}",value_cp/100,value_cp%100)])
     }
     pub fn begin_wu_jen_inscription(
         &self,
@@ -893,7 +948,7 @@ impl Engine {
         book: &str,
         source: &str,
         actual_access: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         capable(d)?;
         evidence(source)?;
         let writing = d
@@ -901,12 +956,11 @@ impl Engine {
             .arcane
             .wu_jen_writings
             .get(id)
-            .ok_or("Unknown magical writing")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown magical writing"))?;
         if source_consumed(d, writing) {
-            return Err(
-                "This physical source scroll spell has already been consumed by successful copying"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "This physical source scroll spell has already been consumed by successful copying",
+            ));
         }
         if !actual_access
             || !writing.deciphered
@@ -917,7 +971,9 @@ impl Engine {
                     .is_some_and(|result| result.understood)
             })
         {
-            return Err("Require actual source/receiving-book access and successful native comprehension before inscription".into());
+            return Err(EngineError::rule_failure(
+                "Require actual source/receiving-book access and successful native comprehension before inscription",
+            ));
         }
         if d.spells.iter().any(|spell| {
             spell.name.eq_ignore_ascii_case(&writing.spell)
@@ -926,12 +982,14 @@ impl Engine {
                     .as_deref()
                     .is_some_and(|class| class.eq_ignore_ascii_case("Wu Jen"))
         }) {
-            return Err("Existing known-spell/book duplication or replacement requires its separate reduced-cost procedure".into());
+            return Err(EngineError::rule_failure(
+                "Existing known-spell/book duplication or replacement requires its separate reduced-cost procedure",
+            ));
         }
         if crate::spellbook_reconstruction::work_active(d) {
-            return Err(
-                "Finish or abandon the ongoing study/inscription before starting another".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Finish or abandon the ongoing study/inscription before starting another",
+            ));
         }
         let book = book.trim();
         let (used, capacity) = self.wu_jen_book_space(d, book)?;
@@ -941,24 +999,32 @@ impl Engine {
             .get(&book.to_ascii_lowercase())
             .is_some_and(|record| !record.available)
         {
-            return Err("Record actual access to the receiving book before inscription".into());
+            return Err(EngineError::missing_evidence(
+                "Record actual access to the receiving book before inscription",
+            ));
         }
         let pages = writing.level.max(1);
         if used.checked_add(pages).is_none_or(|total| total > capacity) {
-            return Err("The receiving physical book has insufficient unreserved pages".into());
+            return Err(EngineError::rule_failure(
+                "The receiving physical book has insufficient unreserved pages",
+            ));
         }
         if d.class_play.arcane.spellbook_ink.available_value_cp() < u64::from(pages) * 10000 {
-            return Err("Supply the actual standard writing materials before reserving them for inscription".into());
+            return Err(EngineError::rule_failure(
+                "Supply the actual standard writing materials before reserving them for inscription",
+            ));
         }
         let mut state = d.class_play.clone();
         let started = state.scene.encounter.seconds;
         let ready = started
             .checked_add(86400)
-            .ok_or("Inscription time overflow")?;
+            .ok_or_else(|| EngineError::overflow("Inscription time overflow"))?;
         let index = writing.inscriptions.len();
         let event = format!("reserve:{id}:{index}");
         if state.arcane.spellbook_ink.events.contains_key(&event) {
-            return Err("Inscription reservation already exists".into());
+            return Err(EngineError::rule_failure(
+                "Inscription reservation already exists",
+            ));
         }
         let remaining_cp =
             state.arcane.spellbook_ink.available_value_cp() - u64::from(pages) * 10000;
@@ -981,7 +1047,7 @@ impl Engine {
             .arcane
             .wu_jen_writings
             .get_mut(id)
-            .ok_or("Writing disappeared")?
+            .ok_or_else(|| EngineError::rule_failure("Writing disappeared"))?
             .inscriptions
             .push(pcgen_core::magic::SpellbookInscription {
                 book: book.into(),
@@ -998,7 +1064,7 @@ impl Engine {
                 reserved_material_cp: Some(u64::from(pages) * 10000),
                 abandoned_consumed_cp: None,
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Inscription {id}/{index} started: {pages} book pages and material page-units reserved; ordinary material value {} gp; ready at {ready} after a separate actual 24-hour writing period. No spell entry, preparation or source-scroll consumption yet. Source: {source}",u64::from(pages)*100)])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Inscription {id}/{index} started: {pages} book pages and material page-units reserved; ordinary material value {} gp; ready at {ready} after a separate actual 24-hour writing period. No spell entry, preparation or source-scroll consumption yet. Source: {source}",u64::from(pages)*100)])
     }
     pub fn abandon_wu_jen_inscription(
         &self,
@@ -1008,7 +1074,7 @@ impl Engine {
         spoiled_book_pages: u32,
         source: &str,
         actual_consumption: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.abandon_wu_jen_inscription_value(
             d,
             id,
@@ -1026,31 +1092,33 @@ impl Engine {
         spoiled_book_pages: u32,
         source: &str,
         actual_consumption: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         evidence(source)?;
         if !actual_consumption {
-            return Err(
-                "Record actual materials already consumed before abandoning inscription".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Record actual materials already consumed before abandoning inscription",
+            ));
         }
         let writing = d
             .class_play
             .arcane
             .wu_jen_writings
             .get(id)
-            .ok_or("Unknown writing")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown writing"))?;
         let index = writing
             .inscriptions
             .len()
             .checked_sub(1)
-            .ok_or("No inscription")?;
+            .ok_or_else(|| EngineError::rule_failure("No inscription"))?;
         let copy = writing
             .inscriptions
             .last()
             .filter(|copy| copy.completed.is_none() && copy.abandoned.is_none())
-            .ok_or("No ongoing inscription")?;
+            .ok_or_else(|| EngineError::rule_failure("No ongoing inscription"))?;
         if consumed_cp > copy.reserved_material_value_cp() || spoiled_book_pages > copy.pages {
-            return Err("Actual material/page loss exceeds the reservation".into());
+            return Err(EngineError::invalid_input(
+                "Actual material/page loss exceeds the reservation",
+            ));
         }
         let reservation = d
             .class_play
@@ -1058,14 +1126,18 @@ impl Engine {
             .spellbook_ink
             .events
             .get(&format!("reserve:{id}:{index}"))
-            .ok_or("Actual material reservation is missing")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Actual material reservation is missing")
+            })?;
         if reservation.delta_value_cp()
             != Some(
                 -i64::try_from(copy.reserved_material_value_cp())
-                    .map_err(|_| "Material value overflow")?,
+                    .map_err(|_| EngineError::overflow("Material value overflow"))?,
             )
         {
-            return Err("Material reservation does not match this inscription".into());
+            return Err(EngineError::rule_failure(
+                "Material reservation does not match this inscription",
+            ));
         }
         let unused = copy.reserved_material_value_cp() - consumed_cp;
         let mut state = d.class_play.clone();
@@ -1075,13 +1147,14 @@ impl Engine {
             .spellbook_ink
             .available_value_cp()
             .checked_add(unused)
-            .ok_or("Material refund overflow")?;
+            .ok_or_else(|| EngineError::overflow("Material refund overflow"))?;
         state.arcane.spellbook_ink.set_available_value_cp(balance);
         state.arcane.spellbook_ink.events.insert(
             format!("abandon:{id}:{index}"),
             pcgen_core::magic::SpellbookInkEvent {
                 available_change_cp: Some(
-                    i64::try_from(unused).map_err(|_| "Material value overflow")?,
+                    i64::try_from(unused)
+                        .map_err(|_| EngineError::overflow("Material value overflow"))?,
                 ),
                 consumed_cp: Some(consumed_cp),
                 seconds: now,
@@ -1094,21 +1167,25 @@ impl Engine {
             .arcane
             .wu_jen_writings
             .get_mut(id)
-            .ok_or("Writing disappeared")?
+            .ok_or_else(|| EngineError::rule_failure("Writing disappeared"))?
             .inscriptions
             .last_mut()
-            .ok_or("Inscription disappeared")?;
+            .ok_or_else(|| EngineError::rule_failure("Inscription disappeared"))?;
         copy.abandoned = Some((now, source.trim().into(), 0, spoiled_book_pages));
         copy.abandoned_consumed_cp = Some(consumed_cp);
-        crate::feature_resolution::finish(state,true,vec![format!("Inscription {id}/{index} abandoned: actual materials worth {}.{:02} gp consumed; {}.{:02} gp of unused materials returned. {spoiled_book_pages} actual spoiled pages remain occupied. No spell learned or source scroll consumed. Source: {source}",consumed_cp/100,consumed_cp%100,unused/100,unused%100)])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Inscription {id}/{index} abandoned: actual materials worth {}.{:02} gp consumed; {}.{:02} gp of unused materials returned. {spoiled_book_pages} actual spoiled pages remain occupied. No spell learned or source scroll consumed. Source: {source}",consumed_cp/100,consumed_cp%100,unused/100,unused%100)])
     }
-    pub fn complete_wu_jen_inscription(
+    fn validate_wu_jen_inscription_completion(
         &self,
         d: &CharacterDraft,
         id: &str,
         source: &str,
         actual_writing_and_access: bool,
-    ) -> Result<CharacterDraft, String> {
+    ) -> EngineResult<(
+        usize,
+        pcgen_core::magic::SpellbookInscription,
+        pcgen_core::DraftSpell,
+    )> {
         capable(d)?;
         evidence(source)?;
         let writing = d
@@ -1116,23 +1193,27 @@ impl Engine {
             .arcane
             .wu_jen_writings
             .get(id)
-            .ok_or("Unknown magical writing")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown magical writing"))?;
         if source_consumed(d, writing) {
-            return Err("This physical source scroll spell was already consumed".into());
+            return Err(EngineError::rule_failure(
+                "This physical source scroll spell was already consumed",
+            ));
         }
         let index = writing
             .inscriptions
             .len()
             .checked_sub(1)
-            .ok_or("No inscription")?;
+            .ok_or_else(|| EngineError::rule_failure("No inscription"))?;
         let copy = writing
             .inscriptions
             .last()
             .filter(|copy| copy.completed.is_none() && copy.abandoned.is_none())
-            .ok_or("No ongoing inscription")?;
+            .ok_or_else(|| EngineError::rule_failure("No ongoing inscription"))?;
         let now = d.class_play.scene.encounter.seconds;
         if !actual_writing_and_access || now < copy.ready {
-            return Err("Complete the separate actual 24-hour inscription with source and receiving-book access first".into());
+            return Err(EngineError::rule_failure(
+                "Complete the separate actual 24-hour inscription with source and receiving-book access first",
+            ));
         }
         let understood = writing
             .studies
@@ -1150,21 +1231,27 @@ impl Engine {
                 != copy
                     .started
                     .checked_add(86400)
-                    .ok_or("Inscription time overflow")?
+                    .ok_or_else(|| EngineError::overflow("Inscription time overflow"))?
             || copy.pages != writing.level.max(1)
             || copy.reserved_material_value_cp() != u64::from(copy.pages) * 10000
         {
-            return Err("Inscription does not match its successful prior comprehension, duration or material/page requirement".into());
+            return Err(EngineError::rule_failure(
+                "Inscription does not match its successful prior comprehension, duration or material/page requirement",
+            ));
         }
         let spell = self
-            .spell_catalog(d, "Wu Jen")?
+            .spell_catalog_checked(d, "Wu Jen")?
             .into_iter()
             .find(|spell| {
                 spell.spell.eq_ignore_ascii_case(&writing.spell)
                     && spell.level == writing.level
                     && !spell.prohibited
             })
-            .ok_or("The sourced spell no longer matches the native Wu Jen spell definition")?;
+            .ok_or_else(|| {
+                EngineError::rule_data(
+                    "The sourced spell no longer matches the native Wu Jen spell definition",
+                )
+            })?;
         if d.spells.iter().any(|known| {
             known.name.eq_ignore_ascii_case(&spell.spell)
                 && known
@@ -1172,7 +1259,9 @@ impl Engine {
                     .as_deref()
                     .is_some_and(|class| class.eq_ignore_ascii_case("Wu Jen"))
         }) {
-            return Err("This new spell is already recorded; reconcile the duplicate without automatically consuming or refunding the pending work".into());
+            return Err(EngineError::needs_ruling(
+                "This new spell is already recorded; reconcile the duplicate without automatically consuming or refunding the pending work",
+            ));
         }
         let (used, capacity) = self.wu_jen_book_space(d, &copy.book)?;
         if used > capacity
@@ -1182,7 +1271,9 @@ impl Engine {
                 .get(&copy.book.to_ascii_lowercase())
                 .is_some_and(|record| !record.available)
         {
-            return Err("Restore actual receiving-book access and valid physical capacity before completion".into());
+            return Err(EngineError::rule_failure(
+                "Restore actual receiving-book access and valid physical capacity before completion",
+            ));
         }
         let reservation = d
             .class_play
@@ -1190,11 +1281,13 @@ impl Engine {
             .spellbook_ink
             .events
             .get(&format!("reserve:{id}:{index}"))
-            .ok_or("Actual material reservation is missing")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Actual material reservation is missing")
+            })?;
         if reservation.delta_value_cp()
             != Some(
                 -i64::try_from(copy.reserved_material_value_cp())
-                    .map_err(|_| "Material value overflow")?,
+                    .map_err(|_| EngineError::overflow("Material value overflow"))?,
             )
             || reservation.consumed_value_cp() != 0
             || reservation.seconds != copy.started
@@ -1204,7 +1297,9 @@ impl Engine {
                 .events
                 .contains_key(&format!("consume:{id}:{index}"))
         {
-            return Err("Material reservation is stale, mismatched or already consumed".into());
+            return Err(EngineError::rule_failure(
+                "Material reservation is stale, mismatched or already consumed",
+            ));
         }
         let entry = pcgen_core::DraftSpell {
             name: spell.spell,
@@ -1213,6 +1308,24 @@ impl Engine {
             times_memorized: 0,
             book: Some(copy.book.clone()),
         };
+        Ok((index, copy.clone(), entry))
+    }
+    pub fn complete_wu_jen_inscription(
+        &self,
+        d: &CharacterDraft,
+        id: &str,
+        source: &str,
+        actual_writing_and_access: bool,
+    ) -> EngineResult<CharacterDraft> {
+        let (index, copy, entry) =
+            self.validate_wu_jen_inscription_completion(d, id, source, actual_writing_and_access)?;
+        let writing = d
+            .class_play
+            .arcane
+            .wu_jen_writings
+            .get(id)
+            .ok_or_else(|| EngineError::missing_evidence("Unknown magical writing"))?;
+        let now = d.class_play.scene.encounter.seconds;
         let mut updated = d.clone();
         updated.class_play.arcane.spellbook_ink.events.insert(
             format!("consume:{id}:{index}"),
@@ -1230,10 +1343,10 @@ impl Engine {
             .arcane
             .wu_jen_writings
             .get_mut(id)
-            .ok_or("Writing disappeared")?
+            .ok_or_else(|| EngineError::rule_failure("Writing disappeared"))?
             .inscriptions
             .last_mut()
-            .ok_or("Inscription disappeared")?;
+            .ok_or_else(|| EngineError::rule_failure("Inscription disappeared"))?;
         record.completed = Some(now);
         record.completed_character_level = Some(d.total_level());
         record.completed_source = Some(source.trim().into());
@@ -1280,7 +1393,9 @@ impl Engine {
             });
         if let Some(history) = updated.build_history.as_mut() {
             if history.recorded_through < d.total_level() {
-                return Err("Record history through the current character level before adding this actual copied spell".into());
+                return Err(EngineError::missing_evidence(
+                    "Record history through the current character level before adding this actual copied spell",
+                ));
             }
             let event_index = history
                 .events
@@ -1292,18 +1407,20 @@ impl Engine {
                     action: pcgen_core::build::Acquisition::WuJenCopiedSpell {
                         writing: id.into(),
                         inscription: u32::try_from(index)
-                            .map_err(|_| "Inscription index overflow")?,
+                            .map_err(|_| EngineError::overflow("Inscription index overflow"))?,
                         spell: entry,
                     },
                 },
             );
-            updated.refresh_build_projection()?;
+            updated
+                .refresh_build_projection()
+                .map_err(EngineError::from_legacy)?;
             self.require_wu_jen_native_acquisitions(&updated)?;
         } else {
             updated.spells.push(entry);
         }
         updated.class_play =
-            crate::feature_resolution::finish(updated.class_play, true, Vec::new())?.state;
+            crate::primitives::sla::finish_checked(updated.class_play, true, Vec::new())?.state;
         Ok(updated)
     }
     pub(crate) fn require_wu_jen_copy_event(
@@ -1313,20 +1430,18 @@ impl Engine {
         index: u32,
         spell: &pcgen_core::DraftSpell,
         level: u32,
-    ) -> Result<(), String> {
-        let writing = d
-            .class_play
-            .arcane
-            .wu_jen_writings
-            .get(id)
-            .ok_or("Copied-spell acquisition lacks its actual source writing")?;
-        let copy = writing
-            .inscriptions
-            .get(index as usize)
-            .ok_or("Copied-spell acquisition lacks its actual inscription")?;
-        let completed = copy
-            .completed
-            .ok_or("Copied-spell acquisition precedes inscription completion")?;
+    ) -> EngineResult<()> {
+        let writing = d.class_play.arcane.wu_jen_writings.get(id).ok_or_else(|| {
+            EngineError::missing_evidence(
+                "Copied-spell acquisition lacks its actual source writing",
+            )
+        })?;
+        let copy = writing.inscriptions.get(index as usize).ok_or_else(|| {
+            EngineError::missing_evidence("Copied-spell acquisition lacks its actual inscription")
+        })?;
+        let completed = copy.completed.ok_or_else(|| {
+            EngineError::rule_failure("Copied-spell acquisition precedes inscription completion")
+        })?;
         let understood = writing.deciphered
             && writing.studies.iter().any(|study| {
                 study.ready == study.started.saturating_add(86400)
@@ -1346,7 +1461,7 @@ impl Engine {
                 != copy
                     .started
                     .checked_add(86400)
-                    .ok_or("Inscription duration overflow")?
+                    .ok_or_else(|| EngineError::overflow("Inscription duration overflow"))?
             || copy.completed_character_level != Some(level)
             || copy.copied_spell.as_ref() != Some(spell)
             || !spell.name.eq_ignore_ascii_case(&writing.spell)
@@ -1364,7 +1479,9 @@ impl Engine {
                     .as_ref()
                     .is_none_or(|(seconds, _)| *seconds != completed)
         {
-            return Err("Copied-spell event does not match the completed native inscription and source consumption".into());
+            return Err(EngineError::rule_failure(
+                "Copied-spell event does not match the completed native inscription and source consumption",
+            ));
         }
         let reserve = d
             .class_play
@@ -1372,16 +1489,20 @@ impl Engine {
             .spellbook_ink
             .events
             .get(&format!("reserve:{id}:{index}"))
-            .ok_or("Copied-spell event lacks its material reservation")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Copied-spell event lacks its material reservation")
+            })?;
         if reserve.seconds != copy.started
             || reserve.delta_value_cp()
                 != Some(
                     -i64::try_from(copy.reserved_material_value_cp())
-                        .map_err(|_| "Material value overflow")?,
+                        .map_err(|_| EngineError::overflow("Material value overflow"))?,
                 )
             || reserve.consumed_value_cp() != 0
         {
-            return Err("Copied-spell event has a mismatched material reservation".into());
+            return Err(EngineError::rule_failure(
+                "Copied-spell event has a mismatched material reservation",
+            ));
         }
         let cost = d
             .class_play
@@ -1389,13 +1510,19 @@ impl Engine {
             .spellbook_ink
             .events
             .get(&format!("consume:{id}:{index}"))
-            .ok_or("Copied-spell event lacks actual consumed writing materials")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence(
+                    "Copied-spell event lacks actual consumed writing materials",
+                )
+            })?;
         if cost.seconds != completed
             || cost.delta_value_cp() != Some(0)
             || cost.consumed_value_cp() != copy.reserved_material_value_cp()
             || Some(cost.source.as_str()) != copy.completed_source.as_deref()
         {
-            return Err("Copied-spell acquisition has mismatched material consumption".into());
+            return Err(EngineError::rule_failure(
+                "Copied-spell acquisition has mismatched material consumption",
+            ));
         }
         Ok(())
     }

@@ -1,7 +1,9 @@
 //! Markdown character snapshot renderer with domain-granular availability.
 
 use crate::helpers::{
-    domain_unavailable_reasons, is_globally_unavailable, mystery_grade_label, pact_quality_label,
+    active_lens_badge, domain_unavailable_reasons, extract_display_skills,
+    extract_multi_modal_weapons, fcb_summary, format_weapon_mode_summary, is_globally_unavailable,
+    maneuver_summary, mystery_grade_label, pact_quality_label, ManeuverSummary,
 };
 use pcgen_engine_core::{
     CharacterSnapshot, IncarnumSnapshot, MartialAdeptSnapshot, PactBindingSnapshot,
@@ -22,6 +24,10 @@ pub fn render_markdown(snapshot: &CharacterSnapshot) -> String {
     writeln!(out, "# {}\n", snapshot.name).ok();
     writeln!(out, "**Race:** {}  ", snapshot.race_id).ok();
     writeln!(out, "**Level:** {}  ", snapshot.total_level).ok();
+    writeln!(out, "**Rule Lens:** {}  ", active_lens_badge(snapshot)).ok();
+    if let Some(fcb) = fcb_summary(snapshot) {
+        writeln!(out, "**Favored Class Bonus:** {fcb}  ").ok();
+    }
 
     render_combat_markdown(&mut out, snapshot);
     render_skills_markdown(&mut out, snapshot);
@@ -57,6 +63,32 @@ fn render_combat_markdown(out: &mut String, snapshot: &CharacterSnapshot) {
         snapshot.armor_class, snapshot.touch_ac, snapshot.flat_footed_ac
     )
     .ok();
+    match maneuver_summary(snapshot) {
+        ManeuverSummary::Dnd35Grapple { grapple } => {
+            writeln!(out, "- **Grapple:** {grapple:+}").ok();
+        }
+        ManeuverSummary::Pf1CmbCmd {
+            cmb,
+            cmd,
+            flat_footed_cmd,
+        } => {
+            writeln!(
+                out,
+                "- **CMB:** {cmb:+} / **CMD:** {cmd} (flat-footed {flat_footed_cmd})"
+            )
+            .ok();
+        }
+    }
+    let weapons = extract_multi_modal_weapons(snapshot);
+    if !weapons.is_empty() {
+        writeln!(out, "\n## Attacks\n").ok();
+        for weapon in &weapons {
+            writeln!(out, "- **{}**", weapon.name).ok();
+            for mode in &weapon.modes {
+                writeln!(out, "  - {}", format_weapon_mode_summary(mode)).ok();
+            }
+        }
+    }
 }
 
 fn render_skills_markdown(out: &mut String, snapshot: &CharacterSnapshot) {
@@ -64,12 +96,17 @@ fn render_skills_markdown(out: &mut String, snapshot: &CharacterSnapshot) {
         write_unavailable_md(out, "Skills", &reasons);
         return;
     }
-    if snapshot.skills.is_empty() {
+    let (cut_name, rows) = extract_display_skills(snapshot);
+    if rows.is_empty() {
         return;
     }
-    writeln!(out, "\n## Skills\n").ok();
-    for (skill, value) in &snapshot.skills {
-        writeln!(out, "- {skill}: {value:+}").ok();
+    if let Some(cut) = cut_name {
+        writeln!(out, "\n## Skills ({cut})\n").ok();
+    } else {
+        writeln!(out, "\n## Skills\n").ok();
+    }
+    for row in &rows {
+        writeln!(out, "- {}: {:+}", row.display_label, row.total).ok();
     }
 }
 

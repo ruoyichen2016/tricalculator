@@ -206,6 +206,13 @@ pub(crate) struct CreateArgs {
     /// Apply a creature template by id or name; repeat per template.
     #[arg(long = "template")]
     pub(crate) templates: Vec<String>,
+    /// Archetype / alternate ability variant id applied to the class; repeatable for multi-archetype stacking.
+    #[arg(long = "archetype")]
+    pub(crate) archetypes: Vec<String>,
+    /// Per-level fractional Favored Class Bonus, e.g. `rogue:hp`, `rogue:skill`,
+    /// `rogue:talent=1/6`, or `rogue:talent=1/6:slot:features.rogue.talents`; repeatable.
+    #[arg(long = "fcb")]
+    pub(crate) fcbs: Vec<String>,
     /// Stat assignment, e.g. `STR=14`; repeat per ability.
     #[arg(long = "stat")]
     pub(crate) stats: Vec<String>,
@@ -266,9 +273,13 @@ pub(crate) struct LevelUpArgs {
     /// Replace the template list with `--template` instead of appending.
     #[arg(long)]
     pub(crate) replace_templates: bool,
-    /// Archetype / alternate ability variant id applied to this level.
-    #[arg(long)]
-    pub(crate) archetype: Option<String>,
+    /// Archetype / alternate ability variant id applied to this level; repeatable for multi-archetype stacking.
+    #[arg(long = "archetype")]
+    pub(crate) archetypes: Vec<String>,
+    /// Fractional Favored Class Bonus for this level, e.g. `rogue:hp`, `rogue:skill`,
+    /// `rogue:talent=1/6`, or `rogue:talent=1/6:slot:features.rogue.talents`; repeatable.
+    #[arg(long = "fcb")]
+    pub(crate) fcbs: Vec<String>,
     /// Substitution-level variant id applied to this level.
     #[arg(long)]
     pub(crate) substitution_level: Option<String>,
@@ -528,6 +539,20 @@ pub(crate) fn parse_spell_arg(value: &str) -> Result<CreateSpell> {
         times_memorized: 1,
         book: None,
     })
+}
+
+pub(crate) fn parse_fcb_args(
+    values: &[String],
+    start_level: u32,
+) -> Result<Vec<pcgen_core::decisions::FcbChoice>> {
+    let mut out = Vec::with_capacity(values.len());
+    for (idx, value) in values.iter().enumerate() {
+        let default_level = start_level.saturating_add(idx as u32);
+        let choice = pcgen_builder::parse_fcb_spec(value, default_level)
+            .with_context(|| format!("invalid --fcb specification {value:?}"))?;
+        out.push(choice);
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -949,5 +974,51 @@ mod tests {
         };
         assert!(args.rules.pcc.is_none());
         assert!(args.rules.rule_profile.is_none());
+    }
+
+    #[test]
+    fn cli_parses_fcb_and_repeatable_archetype_flags() {
+        let create = match Cli::try_parse_from([
+            "pcgen",
+            "create",
+            "--rule-profile",
+            "pf1_core",
+            "--name",
+            "Merisiel",
+            "--race",
+            "Elf",
+            "--class",
+            "Rogue",
+            "--level",
+            "2",
+            "--archetype",
+            "Scout",
+            "--archetype",
+            "Knife Master",
+            "--fcb",
+            "rogue:hp",
+            "--fcb",
+            "rogue:talent=1/6:slot:features.rogue.talents",
+        ]) {
+            Ok(c) => c,
+            Err(err) => panic!("expected create --fcb/--archetype to parse: {err}"),
+        };
+        let Command::Create(args) = create.command else {
+            panic!("expected Command::Create");
+        };
+        assert_eq!(args.archetypes, vec!["Scout", "Knife Master"]);
+        let parsed = match parse_fcb_args(&args.fcbs, 1) {
+            Ok(v) => v,
+            Err(err) => panic!("expected parse_fcb_args to succeed: {err}"),
+        };
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].character_level, 1);
+        assert_eq!(parsed[0].option_id.as_str(), "hp");
+        assert_eq!(parsed[1].character_level, 2);
+        assert_eq!(parsed[1].slope.numerator(), 1);
+        assert_eq!(parsed[1].slope.denominator(), 6);
+
+        let bad = parse_fcb_args(&["rogue:talent=2/5".to_string()], 1);
+        assert!(bad.is_err());
     }
 }

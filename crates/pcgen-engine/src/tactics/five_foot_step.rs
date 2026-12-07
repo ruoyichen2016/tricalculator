@@ -116,6 +116,6 @@ impl Engine {
             seconds: state.scene.encounter.seconds,
             from: [actor.x, actor.y],
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Five-foot step {}: ({},{}) to ({},{}), actual own turn {}. No move/standard action or ordinary movement opportunity attack; no ten-foot Scout movement grant. Source: {}",request.event,actor.x,actor.y,request.x,request.y,ledger.turn,request.source)])
+        crate::feature_resolution::finish(state,true,vec![format!("Five-foot step {}: ({},{}) to ({},{}), actual own turn {}. No move/standard action or ordinary movement opportunity attack; no ten-foot Scout movement grant. Source: {}",request.event,actor.x,actor.y,request.x,request.y,ledger.turn,request.source)]).map_err(Into::into)
     }
 }

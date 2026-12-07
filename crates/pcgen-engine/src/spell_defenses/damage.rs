@@ -4,7 +4,7 @@
 
 use super::delivery::PreparedDelivery;
 use super::resistance::{SrState, ValidatedDefenseContext};
-use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{class_play::*, magic::*};
 
 pub(super) struct SpellDamageInput<'a> {
@@ -55,7 +55,7 @@ impl Engine {
         d: &CharacterDraft,
         input: &SpellDamageInput<'_>,
         facts: &mut Vec<String>,
-    ) -> Result<ResolvedSpellDamage, String> {
+    ) -> EngineResult<ResolvedSpellDamage> {
         let effective_state = input.effective_state;
         let casting = input.prepared.casting;
         let cast = &input.prepared.cast;
@@ -71,8 +71,7 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "Area damage is already rolled for this casting; all targets use the same roll",
-            )
-            .into());
+            ));
         }
         let rolled = r
             .damage_roll
@@ -87,8 +86,7 @@ impl Engine {
             if rolled < min || rolled > max {
                 return Err(EngineError::invalid_input(format!(
                     "Damage total must be within the resolved {min}–{max} range"
-                ))
-                .into());
+                )));
             }
             let attack_bonus = if cast.hit_point_damage == Some(true) {
                 i64::from(cast.attack_damage_bonus)
@@ -171,8 +169,7 @@ impl Engine {
                 {
                     return Err(EngineError::rule_failure(
                         "Touch incorporeal defense belongs to a different contact/time; resolve the original impact in order",
-                    )
-                    .into());
+                    ));
                 }
                 facts.push(format!(
                     "Original touch contact defense: Force aura {}, percentile {:?}, HP damage ignored {}",
@@ -184,7 +181,8 @@ impl Engine {
                     n
                 }
             } else if r.target == "self" && cast.hit_point_damage != Some(false) {
-                self.spirit_form_spell_damage(d, casting, cast, n, facts)?
+                self.spirit_form_spell_damage(d, casting, cast, n, facts)
+                    .map_err(EngineError::from_legacy)?
             } else {
                 n
             };
@@ -193,8 +191,7 @@ impl Engine {
             if cast.hit_point_damage != Some(false) && !chill_undead {
                 return Err(EngineError::rule_failure(
                     "Damage packet unavailable; this event cannot be partially committed",
-                )
-                .into());
+                ));
             }
             None
         };
@@ -209,7 +206,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         commit: DeliveredSpellCommit<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let DeliveredSpellCommit {
             mut state,
             prepared,
@@ -350,7 +347,7 @@ impl Engine {
         r: &DefenseRequest,
         n: i64,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let casting = prepared.casting;
         let cast = &prepared.cast;
         let event_key = prepared.event_key.as_str();
@@ -370,7 +367,8 @@ impl Engine {
                     damage: n,
                 },
                 facts,
-            )?;
+            )
+            .map_err(EngineError::from_legacy)?;
         }
         let injury_start = state.combat.native_damage_events.len();
         let knight_hp = if r.target == "self" {
@@ -424,7 +422,8 @@ impl Engine {
                     after,
                 },
                 facts,
-            )?;
+            )
+            .map_err(EngineError::from_legacy)?;
         }
         if r.target == "self" && n > 0 {
             let incapacitated = state
@@ -477,7 +476,7 @@ impl Engine {
         state: &mut ClassPlay,
         ctx: &EnchantmentRetryContext<'_>,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let casting = ctx.prepared.casting;
         let cast = &ctx.prepared.cast;
         let rule = ctx.rule;

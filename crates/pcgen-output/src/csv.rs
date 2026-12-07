@@ -1,6 +1,10 @@
 //! CSV character snapshot renderer with domain-granular availability.
 
-use crate::helpers::{domain_unavailable_reasons, escape_csv, is_globally_unavailable};
+use crate::helpers::{
+    active_lens_id, domain_unavailable_reasons, escape_csv, extract_display_skills,
+    extract_multi_modal_weapons, fcb_summary, format_weapon_mode_summary, is_globally_unavailable,
+    maneuver_summary, ManeuverSummary,
+};
 use pcgen_engine_core::{CharacterSnapshot, SnapshotDomain};
 use std::fmt::Write as _;
 
@@ -22,6 +26,15 @@ pub fn render_csv(snapshot: &CharacterSnapshot) -> String {
         "level",
         &snapshot.total_level.to_string(),
     );
+    write_row(&mut out, "identity", "rule_lens", active_lens_id(snapshot));
+    if snapshot.is_domain_available(SnapshotDomain::Skills) {
+        if let Some(table) = &snapshot.projected_skills {
+            write_row(&mut out, "identity", "skill_cut", &table.cut_id);
+        }
+    }
+    if let Some(fcb) = fcb_summary(snapshot) {
+        write_row(&mut out, "identity", "fcb", &fcb);
+    }
 
     for (stat, value) in &snapshot.stats {
         write_row(&mut out, "ability", stat, &value.to_string());
@@ -50,16 +63,48 @@ pub fn render_csv(snapshot: &CharacterSnapshot) -> String {
             "flat_footed_ac",
             &snapshot.flat_footed_ac.to_string(),
         );
+        match maneuver_summary(snapshot) {
+            ManeuverSummary::Dnd35Grapple { grapple } => {
+                write_row(&mut out, "combat", "grapple", &grapple.to_string());
+            }
+            ManeuverSummary::Pf1CmbCmd {
+                cmb,
+                cmd,
+                flat_footed_cmd,
+            } => {
+                write_row(&mut out, "combat", "cmb", &cmb.to_string());
+                write_row(&mut out, "combat", "cmd", &cmd.to_string());
+                write_row(
+                    &mut out,
+                    "combat",
+                    "flat_footed_cmd",
+                    &flat_footed_cmd.to_string(),
+                );
+            }
+        }
         for (save, value) in &snapshot.saves {
             write_row(&mut out, "save", save, &value.to_string());
+        }
+        for weapon in extract_multi_modal_weapons(snapshot) {
+            for mode in &weapon.modes {
+                let key = format!("{}: {}", weapon.name, mode.mode_label);
+                let summary = format_weapon_mode_summary(mode);
+                write_row(&mut out, "attack", &key, &summary);
+            }
         }
     }
 
     if let Some(reasons) = domain_unavailable_reasons(snapshot, SnapshotDomain::Skills) {
         write_domain_unavailable(&mut out, SnapshotDomain::Skills, &reasons);
     } else {
-        for (skill, value) in &snapshot.skills {
-            write_row(&mut out, "skill", skill, &value.to_string());
+        let (_cut_name, rows) = extract_display_skills(snapshot);
+        for row in &rows {
+            write_row(
+                &mut out,
+                "skill",
+                &row.display_label,
+                &row.total.to_string(),
+            );
         }
     }
 

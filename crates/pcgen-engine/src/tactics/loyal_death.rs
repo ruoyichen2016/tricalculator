@@ -583,7 +583,7 @@ impl Engine {
             challenge_order: None,
             order_source: None,
         });
-        crate::feature_resolution::finish(state,true,vec!["Loyal Beyond Death declared for the original delayed packet. No HP, challenge use, focus or action is spent now. Record any simultaneous challenge/survival ruling before applying the due damage.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Loyal Beyond Death declared for the original delayed packet. No HP, challenge use, focus or action is spent now. Record any simultaneous challenge/survival ruling before applying the due damage.".into()]).map_err(Into::into)
     }
     pub fn declare_loyal_death_redirect(
         &self,
@@ -643,7 +643,7 @@ impl Engine {
             challenge_order: None,
             order_source: None,
         });
-        crate::feature_resolution::finish(state,true,vec!["Survival choice bound only to the original committed Shield Ally absorbed packet. Ally damage and its original attack target are not replaced; no challenge use spent until actual self HP qualifies.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Survival choice bound only to the original committed Shield Ally absorbed packet. Ally damage and its original attack target are not replaced; no challenge use spent until actual self HP qualifies.".into()]).map_err(Into::into)
     }
     pub fn set_loyal_death_order(
         &self,
@@ -665,7 +665,7 @@ impl Engine {
         }
         declaration.challenge_order = Some(order);
         declaration.order_source = Some(evidence.trim().into());
-        crate::feature_resolution::finish(state,true,vec!["Pre-damage challenge/survival ordering ruling recorded without spending a challenge use or changing HP. This is an explicit adjudication, not invented official errata.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Pre-damage challenge/survival ordering ruling recorded without spending a challenge use or changing HP. This is an explicit adjudication, not invented official errata.".into()]).map_err(Into::into)
     }
     pub fn declare_loyal_death_spell(
         &self,
@@ -737,7 +737,7 @@ impl Engine {
             order_source: None,
             spell: Some(spell),
         });
-        crate::feature_resolution::finish(state,true,vec!["Intact-body survival choice bound to this original casting/target resolution. Spell defenses and damage still resolve normally; only actual final HP reduction to zero spends a challenge use.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Intact-body survival choice bound to this original casting/target resolution. Spell defenses and damage still resolve normally; only actual final HP reduction to zero spends a challenge use.".into()]).map_err(Into::into)
     }
     pub fn declare_loyal_death(
         &self,
@@ -790,7 +790,7 @@ impl Engine {
             order_source: None,
             spell: None,
         });
-        crate::feature_resolution::finish(state,true,vec!["Intact-body survival choice declared. No challenge use spent until actual damage reduces HP to zero or less; no immediate, swift or other action cost invented.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Intact-body survival choice declared. No challenge use spent until actual damage reduces HP to zero or less; no immediate, swift or other action cost invented.".into()]).map_err(Into::into)
     }
     pub fn settle_loyal_death(
         &self,
@@ -847,7 +847,7 @@ impl Engine {
             } else {
                 "Loyal Beyond Death stopped: HP above -10 preserves survival unless another death cause/body destruction applies; negative HP retains appropriate unconsciousness. No HP restored.".into()
             }],
-        )
+        ).map_err(Into::into)
     }
     pub fn clear_loyal_death_declaration(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
@@ -861,7 +861,7 @@ impl Engine {
                     reason: "Explicit withdrawal of unused survival declaration".into(),
                 });
         }
-        crate::feature_resolution::finish(state,true,vec!["Unused survival declaration withdrawn with its original evidence retained; no challenge use spent/refunded and no paid survival round ended.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Unused survival declaration withdrawn with its original evidence retained; no challenge use spent/refunded and no paid survival round ended.".into()]).map_err(Into::into)
     }
     pub fn require_loyal_death_edit(
         &self,

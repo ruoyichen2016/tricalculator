@@ -155,6 +155,7 @@ pub(super) fn execute_age_transition(
     let stage = serde_json::from_value(serde_json::Value::String(value(f, "age_stage")?.into()))
         .map_err(|_| "Invalid age stage")?;
     e.advance_age_stage(d, stage, f.contains_key("magical_aging"))
+        .map_err(Into::into)
 }
 
 pub(super) fn execute_trail_presence(
@@ -213,18 +214,20 @@ pub(super) fn execute_tracking(
         } else {
             value(f, "tracking_trail")?.to_owned()
         };
-        return e.perform_tracking_attempt(
-            d,
-            pcgen_engine::tracking::TrackingAttemptRequest {
-                trail_id: &trail,
-                event,
-                request: &request,
-                recorded_event: recorded,
-                completed_context: f.contains_key("tracking_context"),
-                do_retry_search: f.contains_key("tracking_retry_search"),
-                source: value(f, "tracking_source")?,
-            },
-        );
+        return e
+            .perform_tracking_attempt(
+                d,
+                pcgen_engine::tracking::TrackingAttemptRequest {
+                    trail_id: &trail,
+                    event,
+                    request: &request,
+                    recorded_event: recorded,
+                    completed_context: f.contains_key("tracking_context"),
+                    do_retry_search: f.contains_key("tracking_retry_search"),
+                    source: value(f, "tracking_source")?,
+                },
+            )
+            .map_err(Into::into);
     }
     let r = if let Some(event) = recorded {
         e.resolve_recorded_woodland_tracking(d, event, &request)?

@@ -19,6 +19,7 @@
 
 pub mod compiler;
 pub mod escape;
+pub mod extras;
 pub mod pages;
 pub mod sha256;
 pub mod view_model;
@@ -28,6 +29,7 @@ pub use compiler::{
     GLADIUS_DRAW_LUA, GLADIUS_SHEET_CLS,
 };
 pub use escape::{contains_cjk, encode_tex_clamped, encode_tex_text};
+pub use extras::build_sheet_extras;
 pub use sha256::{pdf_trailer_id_hex, sha256_bytes, sha256_hex};
 pub use view_model::{
     ArcanistRackView, ChargeSlotView, CurrencyPurse, DomainSection, FeatureTreeEntry,

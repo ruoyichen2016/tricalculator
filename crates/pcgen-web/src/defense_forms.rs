@@ -308,16 +308,18 @@ fn execute_environmental_check(
                     .map_err(|_| "Invalid external Endurance treatment")
             })
             .transpose()?;
-        return e.resolve_submerged_breath_check(
-            d,
-            f.get("exposure_target")
-                .map(String::as_str)
-                .unwrap_or("self"),
-            parse_optional_roll(f, "die")?,
-            parse_optional_roll(f, "difficulty")?,
-            endurance,
-            f.get("exposure_source").map(String::as_str).unwrap_or(""),
-        );
+        return e
+            .resolve_submerged_breath_check(
+                d,
+                f.get("exposure_target")
+                    .map(String::as_str)
+                    .unwrap_or("self"),
+                parse_optional_roll(f, "die")?,
+                parse_optional_roll(f, "difficulty")?,
+                endurance,
+                f.get("exposure_source").map(String::as_str).unwrap_or(""),
+            )
+            .map_err(Into::into);
     }
     if let Some(temperature) = f
         .get("ambient_temperature_f")
@@ -338,19 +340,21 @@ fn execute_environmental_check(
                     .map_err(|_| "Invalid external Endurance treatment")
             })
             .transpose()?;
-        return e.resolve_ambient_temperature_exposure_on(
-            d,
-            pcgen_engine::environment::AmbientTemperatureExposure {
-                target,
-                temperature_fahrenheit: temperature
-                    .parse()
-                    .map_err(|_| "Invalid ambient Fahrenheit temperature")?,
-                die: parse_optional_roll(f, "die")?,
-                difficulty: parse_optional_roll(f, "difficulty")?,
-                endurance,
-                source: f.get("exposure_source").map(String::as_str).unwrap_or(""),
-            },
-        );
+        return e
+            .resolve_ambient_temperature_exposure_on(
+                d,
+                pcgen_engine::environment::AmbientTemperatureExposure {
+                    target,
+                    temperature_fahrenheit: temperature
+                        .parse()
+                        .map_err(|_| "Invalid ambient Fahrenheit temperature")?,
+                    die: parse_optional_roll(f, "die")?,
+                    difficulty: parse_optional_roll(f, "difficulty")?,
+                    endurance,
+                    source: f.get("exposure_source").map(String::as_str).unwrap_or(""),
+                },
+            )
+            .map_err(Into::into);
     }
     e.resolve_actual_environmental_check(
         d,
@@ -361,6 +365,7 @@ fn execute_environmental_check(
         },
         value(f, "exposure_source")?,
     )
+    .map_err(Into::into)
 }
 
 fn execute_save_health(
@@ -396,6 +401,7 @@ fn execute_save_health(
         },
         p,
     )
+    .map_err(Into::into)
 }
 
 fn execute_resolve_spell_defenses(
@@ -471,6 +477,7 @@ fn execute_resolve_spell_defenses(
             },
         },
     )
+    .map_err(Into::into)
 }
 
 pub(super) fn execute(
@@ -480,8 +487,10 @@ pub(super) fn execute(
 ) -> Result<PlayResult, String> {
     match value(f, "op")? {
         "environmental_check" => execute_environmental_check(e, d, f),
-        "rest_armor_fatigue" => e.recover_armor_sleep_fatigue(d, number(f, "rest_seconds")?),
-        "sleep_armor" => e.resolve_sleep_in_current_armor(d),
+        "rest_armor_fatigue" => e
+            .recover_armor_sleep_fatigue(d, number(f, "rest_seconds")?)
+            .map_err(Into::into),
+        "sleep_armor" => e.resolve_sleep_in_current_armor(d).map_err(Into::into),
         "hard_ground_fall" => {
             let dice = value(f, "fall_dice")?
                 .split_whitespace()
@@ -497,23 +506,30 @@ pub(super) fn execute(
                 &dice,
                 parse_optional_roll(f, "fall_massive")?,
             )
+            .map_err(Into::into)
         }
-        "damage_concentration" => {
-            e.resolve_damage_concentration(d, value(f, "check")?, number(f, "roll")?)
-        }
-        "dying_turn" => e.dying_turn(d, value(f, "target")?, number(f, "percentile")?),
-        "advance_effect" => e.advance_damage_effect(d, value(f, "casting")?, f.contains_key("end")),
+        "damage_concentration" => e
+            .resolve_damage_concentration(d, value(f, "check")?, number(f, "roll")?)
+            .map_err(Into::into),
+        "dying_turn" => e
+            .dying_turn(d, value(f, "target")?, number(f, "percentile")?)
+            .map_err(Into::into),
+        "advance_effect" => e
+            .advance_damage_effect(d, value(f, "casting")?, f.contains_key("end"))
+            .map_err(Into::into),
         "save_health" => execute_save_health(e, d, f),
-        "save_defenses" => e.save_spell_defenses(
-            d,
-            value(f, "target")?,
-            SpellDefenses {
-                fortitude: parse_signed(f, "fortitude")?,
-                reflex: parse_signed(f, "reflex")?,
-                will: parse_signed(f, "will")?,
-                spell_resistance: number(f, "sr")?,
-            },
-        ),
+        "save_defenses" => e
+            .save_spell_defenses(
+                d,
+                value(f, "target")?,
+                SpellDefenses {
+                    fortitude: parse_signed(f, "fortitude")?,
+                    reflex: parse_signed(f, "reflex")?,
+                    will: parse_signed(f, "will")?,
+                    spell_resistance: number(f, "sr")?,
+                },
+            )
+            .map_err(Into::into),
         _ => execute_resolve_spell_defenses(e, d, f),
     }
 }

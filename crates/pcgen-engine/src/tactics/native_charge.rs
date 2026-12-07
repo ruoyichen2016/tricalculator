@@ -220,6 +220,6 @@ impl Engine {
         crate::feature_resolution::refresh_aura_conditions(&mut working.class_play);
         let (state, hit, mut facts) = self.weapon_hit(&working, &r.strike, 0)?;
         facts.insert(0,format!("Land charge moved {distance} feet before one melee attack: +2 attack/confirmation, -2 AC until the next actual own turn. Full-round action; no five-foot step, extra attack or opportunity immunity. Acrobatic exceptions: difficult terrain {}, blocking allies {}.",r.difficult_terrain,r.allies_blocking));
-        crate::feature_resolution::finish(state, hit, facts)
+        crate::feature_resolution::finish(state, hit, facts).map_err(Into::into)
     }
 }

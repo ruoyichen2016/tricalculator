@@ -1,9 +1,9 @@
 //! Snapshot renderers for Gladius (`pcgen-output`).
 //!
-//! Provides deterministic, domain-validity-aware rendering of
+//! Provides deterministic, domain-validity-aware, lens-aware rendering of
 //! [`pcgen_engine_core::CharacterSnapshot`] into plain text, Markdown, CSV,
-//! JSON, print-ready HTML, D&D 3.5e statblocks, Foundry VTT D35E actor JSON,
-//! and minimal FreeMarker-style templates.
+//! JSON, print-ready HTML, D&D 3.5e / PF1 statblocks, Foundry VTT D35E & PF1
+//! actor JSON, and minimal FreeMarker-style templates.
 
 mod csv;
 mod foundry_vtt;

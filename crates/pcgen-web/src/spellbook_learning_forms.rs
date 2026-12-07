@@ -430,50 +430,58 @@ pub(super) fn execute(
     f: &BTreeMap<String, String>,
 ) -> Result<PlayResult, String> {
     if value(f, "op")? == "writing_ink_supply" {
-        return e.supply_spellbook_material_value(
-            d,
-            value(f, "event")?,
-            material_value(value(f, "value_gp")?)?,
-            value(f, "source")?,
-            f.contains_key("actual_materials"),
-        );
+        return e
+            .supply_spellbook_material_value(
+                d,
+                value(f, "event")?,
+                material_value(value(f, "value_gp")?)?,
+                value(f, "source")?,
+                f.contains_key("actual_materials"),
+            )
+            .map_err(Into::into);
     }
     let id = value(f, "writing_id")?;
     let source = value(f, "source")?;
     match value(f, "op")? {
-        "writing_reconstruction_begin" => e.begin_wu_jen_book_reconstruction(
-            d,
-            WuJenBookReconstructionRequest {
+        "writing_reconstruction_begin" => e
+            .begin_wu_jen_book_reconstruction(
+                d,
+                WuJenBookReconstructionRequest {
+                    id,
+                    spell: value(f, "spell")?,
+                    book: value(f, "book")?,
+                    original_book: f
+                        .get("original_book")
+                        .map(String::as_str)
+                        .filter(|book| !book.trim().is_empty()),
+                    source,
+                    actual_access: f.contains_key("actual_access"),
+                },
+            )
+            .map_err(Into::into),
+        "writing_reconstruction_abandon" => e
+            .abandon_wu_jen_book_reconstruction(
+                d,
                 id,
-                spell: value(f, "spell")?,
-                book: value(f, "book")?,
-                original_book: f
-                    .get("original_book")
-                    .map(String::as_str)
-                    .filter(|book| !book.trim().is_empty()),
+                material_value(value(f, "consumed_gp")?)?,
+                number(f, "spoiled_pages")?,
                 source,
-                actual_access: f.contains_key("actual_access"),
-            },
-        ),
-        "writing_reconstruction_abandon" => e.abandon_wu_jen_book_reconstruction(
-            d,
-            id,
-            material_value(value(f, "consumed_gp")?)?,
-            number(f, "spoiled_pages")?,
-            source,
-            f.contains_key("actual_loss"),
-        ),
-        "writing_register" => e.register_wu_jen_writing(
-            d,
-            WuJenWritingRegistration {
-                id,
-                spell: value(f, "spell")?,
-                document: value(f, "document")?,
-                scroll: f.contains_key("scroll"),
-                source,
-                actual_document: f.contains_key("actual_document"),
-            },
-        ),
+                f.contains_key("actual_loss"),
+            )
+            .map_err(Into::into),
+        "writing_register" => e
+            .register_wu_jen_writing(
+                d,
+                WuJenWritingRegistration {
+                    id,
+                    spell: value(f, "spell")?,
+                    document: value(f, "document")?,
+                    scroll: f.contains_key("scroll"),
+                    source,
+                    actual_document: f.contains_key("actual_document"),
+                },
+            )
+            .map_err(Into::into),
         "writing_decipher" => {
             let die = if f.contains_key("take_ten") {
                 None
@@ -517,51 +525,60 @@ pub(super) fn execute(
                     actual_access: f.contains_key("actual_access"),
                 },
             )
+            .map_err(Into::into)
         }
-        "writing_study_begin" => {
-            e.begin_wu_jen_spell_study(d, id, source, f.contains_key("actual_access"))
-        }
-        "writing_study_complete" => e.complete_wu_jen_spell_study_check(
-            d,
-            WuJenSpellStudyCheck {
-                id,
-                die: if f.contains_key("take_ten") {
-                    None
-                } else {
-                    Some(number(f, "die")?)
+        "writing_study_begin" => e
+            .begin_wu_jen_spell_study(d, id, source, f.contains_key("actual_access"))
+            .map_err(Into::into),
+        "writing_study_complete" => e
+            .complete_wu_jen_spell_study_check(
+                d,
+                WuJenSpellStudyCheck {
+                    id,
+                    die: if f.contains_key("take_ten") {
+                        None
+                    } else {
+                        Some(number(f, "die")?)
+                    },
+                    threatened_or_distracted: !f.contains_key("actual_quiet"),
+                    requested_school_modifier: f
+                        .get("school_modifier")
+                        .filter(|value| !value.trim().is_empty())
+                        .map(|value| {
+                            value
+                                .parse::<i32>()
+                                .map_err(|_| "Invalid specialist modifier")
+                        })
+                        .transpose()?
+                        .unwrap_or(0),
+                    included_school_modifier: f.contains_key("included_school_modifier"),
+                    source,
+                    actual_day_study: f.contains_key("actual_day_study"),
                 },
-                threatened_or_distracted: !f.contains_key("actual_quiet"),
-                requested_school_modifier: f
-                    .get("school_modifier")
-                    .filter(|value| !value.trim().is_empty())
-                    .map(|value| {
-                        value
-                            .parse::<i32>()
-                            .map_err(|_| "Invalid specialist modifier")
-                    })
-                    .transpose()?
-                    .unwrap_or(0),
-                included_school_modifier: f.contains_key("included_school_modifier"),
+            )
+            .map_err(Into::into),
+        "writing_study_abandon" => e
+            .abandon_wu_jen_spell_study(d, id, source)
+            .map_err(Into::into),
+        "writing_inscription_begin" => e
+            .begin_wu_jen_inscription(
+                d,
+                id,
+                value(f, "book")?,
                 source,
-                actual_day_study: f.contains_key("actual_day_study"),
-            },
-        ),
-        "writing_study_abandon" => e.abandon_wu_jen_spell_study(d, id, source),
-        "writing_inscription_begin" => e.begin_wu_jen_inscription(
-            d,
-            id,
-            value(f, "book")?,
-            source,
-            f.contains_key("actual_access"),
-        ),
-        "writing_inscription_abandon" => e.abandon_wu_jen_inscription_value(
-            d,
-            id,
-            material_value(value(f, "consumed_gp")?)?,
-            number(f, "spoiled_pages")?,
-            source,
-            f.contains_key("actual_consumption"),
-        ),
+                f.contains_key("actual_access"),
+            )
+            .map_err(Into::into),
+        "writing_inscription_abandon" => e
+            .abandon_wu_jen_inscription_value(
+                d,
+                id,
+                material_value(value(f, "consumed_gp")?)?,
+                number(f, "spoiled_pages")?,
+                source,
+                f.contains_key("actual_consumption"),
+            )
+            .map_err(Into::into),
         _ => Err("Unknown magical-writing operation".into()),
     }
 }

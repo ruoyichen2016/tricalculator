@@ -365,19 +365,23 @@ pub(super) fn execute(
     f: &BTreeMap<String, String>,
 ) -> Result<PlayResult, String> {
     match value(f, "op")? {
-        "hexblade_curse_remove" => engine.record_external_hexblade_curse_removal(
-            d,
-            value(f, "target")?,
-            value(f, "source")?,
-            f.contains_key("actual"),
-        ),
-        "hexblade_unluck" => engine.activate_hexblade_unluck(d),
-        "hexblade_curse" => engine.use_hexblade_curse(
-            d,
-            value(f, "target")?,
-            number(f, "will_die")?,
-            f.contains_key("visible"),
-        ),
+        "hexblade_curse_remove" => engine
+            .record_external_hexblade_curse_removal(
+                d,
+                value(f, "target")?,
+                value(f, "source")?,
+                f.contains_key("actual"),
+            )
+            .map_err(Into::into),
+        "hexblade_unluck" => engine.activate_hexblade_unluck(d).map_err(Into::into),
+        "hexblade_curse" => engine
+            .use_hexblade_curse(
+                d,
+                value(f, "target")?,
+                number(f, "will_die")?,
+                f.contains_key("visible"),
+            )
+            .map_err(Into::into),
         _ => Err("Unknown Hexblade action".into()),
     }
 }

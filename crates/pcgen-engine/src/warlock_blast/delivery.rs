@@ -191,7 +191,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         r: &EldritchBlastDelivery,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.deliver_eldritch_blast_with_concealment_components(d, r, 0, r.concealment)
     }
 
@@ -219,7 +219,7 @@ impl Engine {
         r: &EldritchBlastDelivery,
         visual: u32,
         nonvisual: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let validated = self.validate_blast_delivery(d, r, visual, nonvisual)?;
         let terms = self.compute_blast_attack_and_ac(d, r, validated.cast, &validated.snapshot)?;
         let mut hit =
@@ -279,10 +279,11 @@ impl Engine {
         r: &EldritchBlastDelivery,
         visual: u32,
         nonvisual: u32,
-    ) -> Result<ValidatedBlastDelivery<'a>, String> {
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        crate::combat::require_confused_spell_target(d, &r.defense.target)?;
+    ) -> EngineResult<ValidatedBlastDelivery<'a>> {
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_confused_spell_target(d, &r.defense.target)
+            .map_err(EngineError::from_legacy)?;
         let cast = d
             .class_play
             .scene
@@ -302,8 +303,7 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "Deliver an unresolved native blast in its activation second; a blast cannot be stored for a later round",
-            )
-            .into());
+            ));
         }
         validate_blast_delivery_inputs(r.attack_die, r.concealment, visual, nonvisual)?;
         let observer = d
@@ -329,14 +329,12 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "Require a capable conscious attacker and another valid target",
-            )
-            .into());
+            ));
         }
         if target.body == TargetBody::Object {
             return Err(EngineError::not_implemented(
                 "Blast object half-damage and object HP delivery are not yet supported",
-            )
-            .into());
+            ));
         }
         let range = cast
             .native_blast
@@ -348,13 +346,15 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(format!(
                 "The ray requires an accessible target within its frozen {range}-foot range"
-            ))
-            .into());
+            )));
         }
-        crate::monk_actions::require_same_plane(&d.class_play, "self", &r.defense.target)?;
+        crate::monk_actions::require_same_plane(&d.class_play, "self", &r.defense.target)
+            .map_err(EngineError::from_legacy)?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::missing_evidence(
+                snapshot.diagnostics.join("; "),
+            ));
         }
         Ok(ValidatedBlastDelivery {
             cast,
@@ -370,9 +370,10 @@ impl Engine {
         r: &EldritchBlastDelivery,
         cast: &CastEffect,
         snapshot: &CharacterSnapshot,
-    ) -> Result<BlastAttackTerms, String> {
+    ) -> EngineResult<BlastAttackTerms> {
         let (invisible_attack, invisible_ac, _) =
-            crate::ninja_ghost::invisible_ranged_terms(d, &r.defense.target)?;
+            crate::ninja_ghost::invisible_ranged_terms(d, &r.defense.target)
+                .map_err(EngineError::from_legacy)?;
         let precise = self.pack().entities.iter().any(|entity| {
             entity.name.eq_ignore_ascii_case("Precise Shot")
                 && crate::effects::ability_matches_draft(self.pack(), d, entity)
@@ -404,13 +405,19 @@ impl Engine {
             .ok_or_else(|| EngineError::missing_evidence("Record target touch AC"))?
             .touch_ac
             - crate::dark_companion::penalty(d, &r.defense.target)
-            + self.spirit_circle_recipient_ac_delta(d, &r.defense.target, cast.caster_spirit)?
+            + self
+                .spirit_circle_recipient_ac_delta(d, &r.defense.target, cast.caster_spirit)
+                .map_err(EngineError::from_legacy)?
             + invisible_ac
-            + crate::combat::stunned_ac_delta(&d.class_play, &r.defense.target)?
-            + crate::combat::helpless_ac_delta(&d.class_play, &r.defense.target)?
-            + crate::combat::blinded_ac_delta(&d.class_play, &r.defense.target)?
+            + crate::combat::stunned_ac_delta(&d.class_play, &r.defense.target)
+                .map_err(EngineError::from_legacy)?
+            + crate::combat::helpless_ac_delta(&d.class_play, &r.defense.target)
+                .map_err(EngineError::from_legacy)?
+            + crate::combat::blinded_ac_delta(&d.class_play, &r.defense.target)
+                .map_err(EngineError::from_legacy)?
             + crate::combat::prone_ac_delta(&d.class_play, &r.defense.target, false)
-            + crate::necromancy::ability_delta(&d.class_play, &r.defense.target, "DEX")?;
+            + crate::necromancy::ability_delta(&d.class_play, &r.defense.target, "DEX")
+                .map_err(EngineError::from_legacy)?;
         Ok(BlastAttackTerms {
             attack,
             ac,
@@ -427,7 +434,7 @@ impl Engine {
         terms: BlastAttackTerms,
         visual: u32,
         nonvisual: u32,
-    ) -> Result<BlastAttackOutcome, String> {
+    ) -> EngineResult<BlastAttackOutcome> {
         let mut current = d.clone();
         let mut facts = Vec::new();
         crate::samurai::consume_kiai(&mut current.class_play, terms.kiai_bonus, &mut facts);
@@ -456,7 +463,8 @@ impl Engine {
             visual,
             nonvisual,
             &mut facts,
-        )?;
+        )
+        .map_err(EngineError::from_legacy)?;
         let concealed = if hit && concealment > 0 {
             r.concealment_die
                 .filter(|die| (1..=100).contains(die))
@@ -559,7 +567,7 @@ fn resolve_blast_critical(
     attack: i32,
     ac: i32,
     facts: &mut Vec<String>,
-) -> Result<bool, String> {
+) -> EngineResult<bool> {
     let die = r
         .confirmation
         .filter(|die| (1..=20).contains(die))
@@ -588,7 +596,7 @@ fn record_blast_miss(
     target: &str,
     incorporeal_ignored: bool,
     facts: Vec<String>,
-) -> Result<PlayResult, String> {
+) -> EngineResult<PlayResult> {
     let event = current
         .class_play
         .scene
@@ -611,5 +619,5 @@ fn record_blast_miss(
             facts: facts.clone(),
         },
     );
-    crate::feature_resolution::finish(current.class_play, false, facts)
+    crate::primitives::sla::finish_checked(current.class_play, false, facts)
 }

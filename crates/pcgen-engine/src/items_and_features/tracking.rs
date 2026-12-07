@@ -1,5 +1,5 @@
 //! SRD Track, Ranger Swift Tracker, and Druid Trackless Step.
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::tracking::*;
 
 #[derive(Debug, Clone, Copy)]
@@ -37,7 +37,7 @@ fn measure_woodland_stride_route(
     d: &CharacterDraft,
     actor: &pcgen_core::class_play::SceneActor,
     steps: &[[i32; 2]],
-) -> Result<(u64, [i32; 2], u32, u32), String> {
+) -> EngineResult<(u64, [i32; 2], u32, u32)> {
     let turn = d
         .class_play
         .combat
@@ -45,7 +45,7 @@ fn measure_woodland_stride_route(
         .reactive_actions
         .as_ref()
         .filter(|turn| turn.own_turn_open)
-        .ok_or("Begin the actual own turn before moving")?
+        .ok_or_else(|| EngineError::rule_failure("Begin the actual own turn before moving"))?
         .turn;
     let prior = d
         .class_play
@@ -61,13 +61,15 @@ fn measure_woodland_stride_route(
         .own_move_actions
         .filter(|(id, _)| *id == turn)
         .map_or(0, |(_, count)| count);
-    if usize::try_from(used).map_err(|_| "Move count overflow")? != prior.len() {
-        return Err("Other movement occurred this turn; its original diagonal history needs reconciliation before this route can resume".into());
+    if usize::try_from(used).map_err(|_| EngineError::overflow("Move count overflow"))?
+        != prior.len()
+    {
+        return Err(EngineError::rule_failure("Other movement occurred this turn; its original diagonal history needs reconciliation before this route can resume"));
     }
     let mut diagonal = prior.iter().try_fold(0u32, |total, movement| {
         total
             .checked_add(movement.diagonal_steps)
-            .ok_or("Diagonal history overflow")
+            .ok_or_else(|| EngineError::overflow("Diagonal history overflow"))
     })?;
     let before = diagonal;
     let mut position = [actor.x, actor.y];
@@ -81,10 +83,14 @@ fn measure_woodland_stride_route(
             || dy > 1
             || dx + dy == 0
         {
-            return Err("Each route step must enter an adjacent bounded grid square".into());
+            return Err(EngineError::invalid_input(
+                "Each route step must enter an adjacent bounded grid square",
+            ));
         }
         let distance = if dx == 1 && dy == 1 {
-            diagonal = diagonal.checked_add(1).ok_or("Diagonal count overflow")?;
+            diagonal = diagonal
+                .checked_add(1)
+                .ok_or_else(|| EngineError::overflow("Diagonal count overflow"))?;
             if diagonal % 2 == 0 {
                 10
             } else {
@@ -93,14 +99,16 @@ fn measure_woodland_stride_route(
         } else {
             5
         };
-        cost = cost.checked_add(distance).ok_or("Route cost overflow")?;
+        cost = cost
+            .checked_add(distance)
+            .ok_or_else(|| EngineError::overflow("Route cost overflow"))?;
         position = *step;
     }
     Ok((turn, position, cost, diagonal - before))
 }
-fn require_visual_tracking(d: &CharacterDraft) -> Result<(), String> {
+fn require_visual_tracking(d: &CharacterDraft) -> EngineResult<()> {
     if crate::combat::blinded(&d.class_play, "self") {
-        return Err("Visual physical-track reading automatically fails while blind; scent, tactile evidence or another source-specific nonvisual tracking method needs its own resolver".into());
+        return Err(EngineError::rule_failure("Visual physical-track reading automatically fails while blind; scent, tactile evidence or another source-specific nonvisual tracking method needs its own resolver"));
     }
     Ok(())
 }
@@ -110,18 +118,18 @@ impl Engine {
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if before.class_play.martial_stealth.tracking_attempts
             != after.class_play.martial_stealth.tracking_attempts
         {
-            return Err("Use actual source-bound tracking attempts instead of rewriting failed checks and retry work".into());
+            return Err(EngineError::rule_failure("Use actual source-bound tracking attempts instead of rewriting failed checks and retry work"));
         }
         if before.class_play.martial_stealth.woodland_stride_moves
             != after.class_play.martial_stealth.woodland_stride_moves
         {
-            return Err(
-                "Use actual Woodland Stride movement instead of rewriting route expenditure".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Use actual Woodland Stride movement instead of rewriting route expenditure",
+            ));
         }
         Ok(())
     }
@@ -133,7 +141,7 @@ impl Engine {
         terrain: &UndergrowthPassage,
         route_and_interruptions_resolved: bool,
         source: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         self.traverse_woodland_stride_with_trail(
             d,
             WoodlandStrideRequest {
@@ -150,7 +158,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         request: WoodlandStrideRequest<'_>,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let WoodlandStrideRequest {
             event,
             steps,
@@ -159,10 +167,10 @@ impl Engine {
             source,
             trail,
         } = request;
-        crate::five_foot_step::require_no_step(&d.class_play)?;
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        crate::native_charge::require_ordinary_action(d)?;
+        crate::five_foot_step::require_no_step(&d.class_play).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
         if event.trim().is_empty()
             || event.len() > 200
             || d.class_play
@@ -175,18 +183,18 @@ impl Engine {
             || steps.len() > 200
             || !route_and_interruptions_resolved
         {
-            return Err("Identify one actual bounded route/event and source, with obstacles, occupied spaces, interruptions and opportunities resolved".into());
+            return Err(EngineError::invalid_input("Identify one actual bounded route/event and source, with obstacles, occupied spaces, interruptions and opportunities resolved"));
         }
         let terrain_result = self.resolve_undergrowth(d, terrain)?;
         if !terrain_result.woodland_stride {
-            return Err("Woodland Stride must actually apply to this undergrowth; magical impediments and ordinary hazard movement require separate execution".into());
+            return Err(EngineError::rule_failure("Woodland Stride must actually apply to this undergrowth; magical impediments and ordinary hazard movement require separate execution"));
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register the moving character")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the moving character"))?;
         if actor.dead
             || actor.unconscious
             || crate::spirit_form::incorporeal(&d.class_play, "self")
@@ -204,7 +212,7 @@ impl Engine {
             .iter()
             .any(|name| crate::combat::condition(&d.class_play, "self", name))
         {
-            return Err("This route requires capable ordinary corporeal land movement; restricted movement needs its own source-specific resolver".into());
+            return Err(EngineError::rule_failure("This route requires capable ordinary corporeal land movement; restricted movement needs its own source-specific resolver"));
         }
         if crate::mantle_confusion::confused(d, "self")
             && !d
@@ -216,30 +224,66 @@ impl Engine {
                     behavior == pcgen_core::combat::ConfusionBehavior::ActNormally
                 })
         {
-            return Err(
-                "This deliberate route while confused requires actual Act Normally behavior".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "This deliberate route while confused requires actual Act Normally behavior",
+            ));
         }
         let (turn, position, mut cost, diagonal_steps) =
             measure_woodland_stride_route(d, actor, steps)?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let speed = snapshot
             .movement
             .get("walk")
             .copied()
-            .ok_or("Derived land speed unavailable")?;
+            .ok_or_else(|| EngineError::rule_data("Derived land speed unavailable"))?;
         if cost > speed {
-            return Err("One Woodland Stride move cannot exceed current derived land speed".into());
+            return Err(EngineError::rule_failure(
+                "One Woodland Stride move cannot exceed current derived land speed",
+            ));
         }
-        let trail=trail.map(|choice|->Result<WoodlandTrailSnapshot,String> {
-            if choice.pass_without_trace_source.as_ref().is_some_and(|source|source.trim().is_empty() || source.len()>1000) {return Err("Identify the actual externally resolved Pass Without Trace effect, or omit that source".into());}
-            let presence=self.character_trail_presence(d,choice.natural_surroundings,choice.deliberately_leave_trail,choice.pass_without_trace_source.is_some())?;
-            let size=match snapshot.size_rank {0=>TrackSize::Fine,1=>TrackSize::Diminutive,2=>TrackSize::Tiny,3=>TrackSize::Small,4=>TrackSize::Medium,5=>TrackSize::Large,6=>TrackSize::Huge,7=>TrackSize::Gargantuan,8=>TrackSize::Colossal,_=>return Err("Original movement size has no supported tracking category".into())};
-            Ok(WoodlandTrailSnapshot {size:Some(size),choice:choice.clone(),presence,druid_level:d.level_in_class("Druid"),scout_level:d.level_in_class("Scout")})
-        }).transpose()?;
+        let trail = trail
+            .map(|choice| -> EngineResult<WoodlandTrailSnapshot> {
+                if choice
+                    .pass_without_trace_source
+                    .as_ref()
+                    .is_some_and(|source| source.trim().is_empty() || source.len() > 1000)
+                {
+                    return Err(EngineError::invalid_input("Identify the actual externally resolved Pass Without Trace effect, or omit that source"));
+                }
+                let presence = self.character_trail_presence(
+                    d,
+                    choice.natural_surroundings,
+                    choice.deliberately_leave_trail,
+                    choice.pass_without_trace_source.is_some(),
+                )?;
+                let size = match snapshot.size_rank {
+                    0 => TrackSize::Fine,
+                    1 => TrackSize::Diminutive,
+                    2 => TrackSize::Tiny,
+                    3 => TrackSize::Small,
+                    4 => TrackSize::Medium,
+                    5 => TrackSize::Large,
+                    6 => TrackSize::Huge,
+                    7 => TrackSize::Gargantuan,
+                    8 => TrackSize::Colossal,
+                    _ => {
+                        return Err(EngineError::rule_data(
+                            "Original movement size has no supported tracking category",
+                        ))
+                    }
+                };
+                Ok(WoodlandTrailSnapshot {
+                    size: Some(size),
+                    choice: choice.clone(),
+                    presence,
+                    druid_level: d.level_in_class("Druid"),
+                    scout_level: d.level_in_class("Scout"),
+                })
+            })
+            .transpose()?;
         if trail
             .as_ref()
             .is_some_and(|trail| trail.choice.conceal_trail == Some(true))
@@ -248,17 +292,17 @@ impl Engine {
                 .as_ref()
                 .is_some_and(|trail| trail.presence != TrailPresence::Present)
             {
-                return Err("Trail concealment requires an actual physical trail; Trackless Step or Pass Without Trace already leaves no trackable route".into());
+                return Err(EngineError::rule_failure("Trail concealment requires an actual physical trail; Trackless Step or Pass Without Trace already leaves no trackable route"));
             }
             cost = cost
                 .checked_mul(2)
-                .ok_or("Concealed-trail movement cost overflow")?;
+                .ok_or_else(|| EngineError::overflow("Concealed-trail movement cost overflow"))?;
             if cost > speed {
-                return Err("Concealing the trail requires half-speed movement; this route exceeds the actual movement budget".into());
+                return Err(EngineError::rule_failure("Concealing the trail requires half-speed movement; this route exceeds the actual movement budget"));
             }
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state)?;
+        crate::reactive_actions::spend_move_action(&mut state).map_err(EngineError::from_legacy)?;
         crate::five_foot_step::note_movement(&mut state);
         let lost_feints =
             crate::feature_resolution::break_feints_on_route(&mut state, "self", steps);
@@ -280,14 +324,14 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Woodland Stride move {event}: {lost_feints} feints ended by intermediate loss of melee reach; one actual move action, {cost} feet of current speed {speed}, ending at ({},{}). This undergrowth adds no movement cost, damage or impairment; other terrain/hazards are not waived. Diagonal parity retained within this tracked turn. Actual route/interruptions source: {source}.",position[0],position[1])])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Woodland Stride move {event}: {lost_feints} feints ended by intermediate loss of melee reach; one actual move action, {cost} feet of current speed {speed}, ending at ({},{}). This undergrowth adds no movement cost, damage or impairment; other terrain/hazards are not waived. Diagonal parity retained within this tracked turn. Actual route/interruptions source: {source}.",position[0],position[1])])
     }
     /// Resolve one observer's opposed check after the native terrain/class gate.
     pub fn resolve_hide_opposed(
         &self,
         d: &CharacterDraft,
         request: HideOpposedRequest<'_>,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let HideOpposedRequest {
             observer,
             context,
@@ -296,7 +340,7 @@ impl Engine {
             spot_bonus,
             movement_penalty,
         } = request;
-        crate::monk_actions::require_action_available(d)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
         if observer == "self"
             || !d.class_play.scene.actors.contains_key(observer)
             || !(1..=20).contains(&hide_die)
@@ -304,35 +348,38 @@ impl Engine {
             || spot_bonus.unsigned_abs() > 1000
             || ![0, -5, -20].contains(&movement_penalty)
         {
-            return Err("Supply another registered observer, opposed d20s, a bounded Spot modifier and Hide movement penalty 0/-5/-20".into());
+            return Err(EngineError::invalid_input("Supply another registered observer, opposed d20s, a bounded Spot modifier and Hide movement penalty 0/-5/-20"));
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         if actor.dead || actor.unconscious {
-            return Err("A conscious living actor is required to hide".into());
+            return Err(EngineError::rule_failure(
+                "A conscious living actor is required to hide",
+            ));
         }
         let watcher = d
             .class_play
             .scene
             .actors
             .get(observer)
-            .ok_or("Register observer")?;
-        crate::necromancy::require_actor(&d.class_play, observer)?;
+            .ok_or_else(|| EngineError::missing_evidence("Register observer"))?;
+        crate::necromancy::require_actor(&d.class_play, observer)
+            .map_err(EngineError::from_legacy)?;
         if watcher.dead
             || watcher.unconscious
             || crate::combat::condition(&d.class_play, observer, "unconscious")
             || crate::combat::blinded(&d.class_play, observer)
         {
-            return Err("This observer cannot make a visual Spot check; resolve any independent nonvisual senses separately instead of rolling opposed Hide/Spot".into());
+            return Err(EngineError::rule_failure("This observer cannot make a visual Spot check; resolve any independent nonvisual senses separately instead of rolling opposed Hide/Spot"));
         }
         if crate::monk_actions::actor_plane(&d.class_play, "self")
             != crate::monk_actions::actor_plane(&d.class_play, observer)
         {
-            return Err("Cross-plane observation requires a sourced perception rule before an opposed Hide check; this entry resolves same-plane vision".into());
+            return Err(EngineError::needs_ruling("Cross-plane observation requires a sourced perception rule before an opposed Hide check; this entry resolves same-plane vision"));
         }
         if d.class_play
             .combat
@@ -343,23 +390,26 @@ impl Engine {
                 facts.recorded_at == d.class_play.scene.encounter.seconds && facts.nonsighted
             })
         {
-            return Err("Current observer facts use nonvisual perception; Hide/Spot cannot decide that sense's detection rules".into());
+            return Err(EngineError::rule_failure("Current observer facts use nonvisual perception; Hide/Spot cannot decide that sense's detection rules"));
         }
         let eligibility = self.hide_eligibility(d, context)?;
         if !eligibility.allowed {
-            return Err(eligibility
-                .reason
-                .unwrap_or_else(|| "Hiding is not permitted".into()));
+            return Err(EngineError::rule_failure(
+                eligibility
+                    .reason
+                    .unwrap_or_else(|| "Hiding is not permitted".into()),
+            ));
         }
-        let hide = self.skill_check_total(d, "Hide", Some(hide_die), true)?
+        let hide = self
+            .skill_check_total(d, "Hide", Some(hide_die), true)
+            .map_err(EngineError::from_legacy)?
             + i64::from(eligibility.diversion_penalty)
             + i64::from(movement_penalty);
         let spot_adjustment =
-            i64::from(crate::necromancy::ability_delta(
-                &d.class_play,
-                observer,
-                "WIS",
-            )?) - i64::from(crate::necromancy::negative_levels(&d.class_play, observer))
+            i64::from(
+                crate::necromancy::ability_delta(&d.class_play, observer, "WIS")
+                    .map_err(EngineError::from_legacy)?,
+            ) - i64::from(crate::necromancy::negative_levels(&d.class_play, observer))
                 - i64::from(crate::combat::ability_check_condition_penalty(
                     &d.class_play,
                     observer,
@@ -378,28 +428,34 @@ impl Engine {
         let spot = i64::from(spot_die) + spot_bonus;
         let hide_bonus = hide - i64::from(hide_die);
         if hide == spot && hide_bonus == spot_bonus {
-            return Err("Opposed Hide/Spot totals and modifiers tie; reroll both checks".into());
+            return Err(EngineError::rule_failure(
+                "Opposed Hide/Spot totals and modifiers tie; reroll both checks",
+            ));
         }
         let hidden = hide > spot || hide == spot && hide_bonus > spot_bonus;
-        crate::feature_resolution::finish(d.class_play.clone(),hidden,vec![format!("Hide vs observer {observer}: {hide} against Spot {spot}; hidden {hidden}. Camouflage {}, Hide in Plain Sight {}; diversion {}, movement {}. Ties use higher modifier; natural 1/20 do not automatically decide skill checks.",eligibility.camouflage,eligibility.hide_in_plain_sight,eligibility.diversion_penalty,movement_penalty),"This resolves one observer's check only; it does not grant invisibility, update attacks or execute movement. Spot modifiers include observer distance/senses and must be sourced in the scene.".into()])
+        crate::primitives::sla::finish_checked(d.class_play.clone(),hidden,vec![format!("Hide vs observer {observer}: {hide} against Spot {spot}; hidden {hidden}. Camouflage {}, Hide in Plain Sight {}; diversion {}, movement {}. Ties use higher modifier; natural 1/20 do not automatically decide skill checks.",eligibility.camouflage,eligibility.hide_in_plain_sight,eligibility.diversion_penalty,movement_penalty),"This resolves one observer's check only; it does not grant invisibility, update attacks or execute movement. Spot modifiers include observer distance/senses and must be sourced in the scene.".into()])
     }
     pub fn resolve_recorded_woodland_tracking(
         &self,
         d: &CharacterDraft,
         event: &str,
         r: &TrackingRequest,
-    ) -> Result<TrackingResult, String> {
+    ) -> EngineResult<TrackingResult> {
         let movement = d
             .class_play
             .martial_stealth
             .woodland_stride_moves
             .get(event)
-            .ok_or("Select an actual retained Woodland Stride route")?;
-        let trail=movement.trail.as_ref().ok_or("This older route has no original trail snapshot; current abilities cannot reconstruct its past footprints")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Select an actual retained Woodland Stride route")
+            })?;
+        let trail = movement.trail.as_ref().ok_or_else(|| {
+            EngineError::missing_evidence("This older route has no original trail snapshot; current abilities cannot reconstruct its past footprints")
+        })?;
         if r.trail.creatures != 1 {
-            return Err(
-                "This retained route records one character, not a combined group trail".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "This retained route records one character, not a combined group trail",
+            ));
         }
         let elapsed = d
             .class_play
@@ -407,12 +463,16 @@ impl Engine {
             .encounter
             .seconds
             .checked_sub(movement.seconds)
-            .ok_or("The tracking time precedes this original route")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("The tracking time precedes this original route")
+            })?;
         let mut request = r.clone();
         request.trail.presence = trail.presence;
-        request.trail.largest_size=trail.size.ok_or("This older route has no original size snapshot; current shape or a supplied size cannot reconstruct old footprints")?;
-        request.trail.age_hours =
-            u32::try_from(elapsed / 3600).map_err(|_| "Recorded trail age overflow")?;
+        request.trail.largest_size = trail.size.ok_or_else(|| {
+            EngineError::missing_evidence("This older route has no original size snapshot; current shape or a supplied size cannot reconstruct old footprints")
+        })?;
+        request.trail.age_hours = u32::try_from(elapsed / 3600)
+            .map_err(|_| EngineError::overflow("Recorded trail age overflow"))?;
         request.trail.hidden_trail = trail.choice.conceal_trail == Some(true);
         self.resolve_tracking(d, &request)
     }
@@ -424,13 +484,13 @@ impl Engine {
         natural_surroundings: bool,
         deliberately_leave_trail: bool,
         pass_without_trace: bool,
-    ) -> Result<TrailPresence, String> {
+    ) -> EngineResult<TrailPresence> {
         if pass_without_trace || crate::warlock_skill_invocations::active(d, "Entropic Warding") {
             return Ok(TrailPresence::PassWithoutTrace);
         }
         let s = self.evaluate(d);
         if !s.is_available() {
-            return Err(s.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(s.diagnostics.join("; ")));
         }
         Ok(
             if natural_surroundings
@@ -451,7 +511,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         attempt: TrackingAttemptRequest<'_>,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let TrackingAttemptRequest {
             trail_id,
             event,
@@ -462,15 +522,17 @@ impl Engine {
             source,
         } = attempt;
         require_visual_tracking(d)?;
-        crate::combat::require_attention(d)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
         let actor = d
             .class_play
             .scene
             .actors
             .get("self")
-            .ok_or("Register the actual tracker")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the actual tracker"))?;
         if actor.dead || actor.unconscious {
-            return Err("An actual tracking attempt requires a conscious living tracker".into());
+            return Err(EngineError::rule_failure(
+                "An actual tracking attempt requires a conscious living tracker",
+            ));
         }
         if trail_id.trim().is_empty()
             || trail_id.len() > 200
@@ -486,14 +548,15 @@ impl Engine {
                 .flatten()
                 .any(|attempt| attempt.event == event)
         {
-            return Err("Identify one stable actual trail and unique check event, with actual task/travel circumstances and source confirmed".into());
+            return Err(EngineError::invalid_input("Identify one stable actual trail and unique check event, with actual task/travel circumstances and source confirmed"));
         }
         if recorded_event.is_some_and(|event| trail_id != format!("woodland:{event}")) {
-            return Err("A recorded Woodland route uses its original woodland:event trail identity for retry history".into());
+            return Err(EngineError::invalid_input("A recorded Woodland route uses its original woodland:event trail identity for retry history"));
         }
         // Validate current skill-use capability before any submitted long work
         // could expire the condition that originally prevented starting it.
-        self.skill_check_total(d, "Survival", Some(r.die), true)?;
+        self.skill_check_total(d, "Survival", Some(r.die), true)
+            .map_err(EngineError::from_legacy)?;
         let previous = d
             .class_play
             .martial_stealth
@@ -504,23 +567,27 @@ impl Engine {
             .filter(|attempt| !attempt.success && attempt.blocked.is_none())
             .map_or(0, |attempt| attempt.retry_search_seconds);
         if required > 0 && !do_retry_search {
-            return Err(format!("Retrying this actual trail requires {required} seconds of active search; mere elapsed clock time is not recorded search work"));
+            return Err(EngineError::rule_failure(format!("Retrying this actual trail requires {required} seconds of active search; mere elapsed clock time is not recorded search work")));
         }
         if required == 0 && do_retry_search {
-            return Err("No failed valid check on this trail requires retry search work".into());
+            return Err(EngineError::rule_failure(
+                "No failed valid check on this trail requires retry search work",
+            ));
         }
         let mut context = d.clone();
         let mut facts = Vec::new();
         if required > 0 {
-            crate::monk_actions::require_action_available(d)?;
-            crate::reactive_actions::spend_full_round_action(&mut context.class_play)?;
+            crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_full_round_action(&mut context.class_play)
+                .map_err(EngineError::from_legacy)?;
             let elapsed = self.advance_ability_time(&context, required)?;
             context.class_play = elapsed.state;
             facts.extend(elapsed.facts);
             facts.push(format!("Completed {required} seconds of active retry search for trail {trail_id}; initial full-round work action spent. Intervening turns and uninterrupted work were confirmed by source {source}."));
         } else if !r.following {
-            crate::monk_actions::require_action_available(d)?;
-            crate::reactive_actions::spend_full_round_action(&mut context.class_play)?;
+            crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_full_round_action(&mut context.class_play)
+                .map_err(EngineError::from_legacy)?;
             facts.push("Finding tracks: initial full-round action spent. Followed-mile travel, where selected, remains an actual external task fact.".into());
         }
         let result = if let Some(event) = recorded_event {
@@ -530,7 +597,7 @@ impl Engine {
         };
         let snapshot = self.evaluate(&context);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let roll = TrackingRollSnapshot {
             die: r.die,
@@ -580,7 +647,7 @@ impl Engine {
                 source: source.trim().into(),
             });
         facts.push(format!("Actual tracking {event}, trail {trail_id}: total {} vs DC {}, success {}, next active retry search {retry} seconds. Swift Tracker modifies tracking pace, not this search requirement. Blocked reason: {:?}. Trail/weather/age facts describe the time of this completed check.",result.total,result.difficulty,result.success,result.reason));
-        crate::feature_resolution::finish(state, result.success, facts)
+        crate::primitives::sla::finish_checked(state, result.success, facts)
     }
     /// Resolve finding a trail or following one mile; callers schedule another
     /// check when conditions change. Does not advance the travel clock.
@@ -588,14 +655,16 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         r: &TrackingRequest,
-    ) -> Result<TrackingResult, String> {
+    ) -> EngineResult<TrackingResult> {
         require_visual_tracking(d)?;
-        crate::monk_actions::require_action_available(d)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
         if !(1..=20).contains(&r.die) {
-            return Err("Supply a d20 roll from 1 to 20".into());
+            return Err(EngineError::invalid_input("Supply a d20 roll from 1 to 20"));
         }
         if r.trail.creatures == 0 {
-            return Err("A trail requires at least one creature".into());
+            return Err(EngineError::invalid_input(
+                "A trail requires at least one creature",
+            ));
         }
         let mut evaluated = d.clone();
         if !evaluated
@@ -607,7 +676,7 @@ impl Engine {
         }
         let s = self.evaluate(&evaluated);
         if !s.is_available() {
-            return Err(s.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(s.diagnostics.join("; ")));
         }
         let has = |id: &str| s.active_abilities.iter().any(|a| a == id);
         let swift = has("ranger_~_swift_tracker");
@@ -662,13 +731,18 @@ impl Engine {
             + i64::from(t.rain_hours)
             + if t.fresh_snow { 10 } else { 0 }
             + if t.hidden_trail { 5 } else { 0 };
-        let skill_total = self.skill_check_total(&evaluated, "Survival", Some(r.die), true)?;
+        let skill_total = self
+            .skill_check_total(&evaluated, "Survival", Some(r.die), true)
+            .map_err(EngineError::from_legacy)?;
         let survival_bonus = i32::try_from(skill_total - i64::from(r.die))
-            .map_err(|_| "Tracking Survival modifier overflow")?;
+            .map_err(|_| EngineError::overflow("Tracking Survival modifier overflow"))?;
         let favored_enemy_bonus = r
             .tracked_enemy
             .as_ref()
-            .map(|target| self.favored_enemy_skill_bonus(d, target, "Survival"))
+            .map(|target| {
+                self.favored_enemy_skill_bonus(d, target, "Survival")
+                    .map_err(EngineError::from_legacy)
+            })
             .transpose()?
             .unwrap_or(0);
         let total = i64::from(favored_enemy_bonus) + skill_total + i64::from(pace_penalty);
@@ -706,13 +780,13 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         r: &UndergrowthPassage,
-    ) -> Result<UndergrowthResolution, String> {
+    ) -> EngineResult<UndergrowthResolution> {
         if r.ordinary_movement_cost == 0 {
-            return Err("Movement cost must be positive".into());
+            return Err(EngineError::invalid_input("Movement cost must be positive"));
         }
         let s = self.evaluate(d);
         if !s.is_available() {
-            return Err(s.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(s.diagnostics.join("; ")));
         }
         let woodland_stride = r.undergrowth
             && !r.magically_impedes_movement
@@ -748,10 +822,10 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         r: &HideContext,
-    ) -> Result<HideEligibility, String> {
+    ) -> EngineResult<HideEligibility> {
         let s = self.evaluate(d);
         if !s.is_available() {
-            return Err(s.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(s.diagnostics.join("; ")));
         }
         let has = |id: &str| s.active_abilities.iter().any(|a| a == id);
         let scout_equipped = crate::scout::lightly_equipped(d, &s.equipment);
@@ -784,7 +858,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         segment: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         if segment.trim().is_empty()
             || segment.len() > 500
             || d.class_play
@@ -793,13 +867,12 @@ impl Engine {
                 .entropic_trail_segments
                 .contains_key(segment)
         {
-            return Err(
-                "Identify a new specific journey segment, not an existing historical segment"
-                    .into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Identify a new specific journey segment, not an existing historical segment",
+            ));
         }
         if !crate::warlock_skill_invocations::active(d, "Entropic Warding") {
-            return Err("Entropic Warding must be active and unsuppressed when this trail segment is traversed".into());
+            return Err(EngineError::rule_failure("Entropic Warding must be active and unsuppressed when this trail segment is traversed"));
         }
         let mut state = d.class_play.clone();
         state
@@ -807,14 +880,14 @@ impl Engine {
             .tactics
             .entropic_trail_segments
             .insert(segment.into(), state.scene.encounter.seconds);
-        crate::feature_resolution::finish(state,true,vec![format!("Journey segment {segment}: no footprints or trackable scent laid by self while Entropic Warding was active. This does not erase earlier trails.")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Journey segment {segment}: no footprints or trackable scent laid by self while Entropic Warding was active. This does not erase earlier trails.")])
     }
     pub fn entropic_scent_interaction(
         &self,
         d: &CharacterDraft,
         segment: Option<&str>,
         ordinary_success: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
+    ) -> EngineResult<crate::class_play::PlayResult> {
         let (success, fact) = if let Some(segment) = segment {
             let protected = d
                 .class_play
@@ -826,6 +899,6 @@ impl Engine {
         } else {
             (ordinary_success,"Scent detection uses its ordinary result: Entropic Warding does not prevent detecting the creature by scent.".into())
         };
-        crate::feature_resolution::finish(d.class_play.clone(),success,vec![fact,"Ordinary scent range, wind, odor strength and checks are supplied by the existing scene resolution; this operation applies only Entropic Warding's tracking/detection distinction.".into()])
+        crate::primitives::sla::finish_checked(d.class_play.clone(),success,vec![fact,"Ordinary scent range, wind, odor strength and checks are supplied by the existing scene resolution; this operation applies only Entropic Warding's tracking/detection distinction.".into()])
     }
 }

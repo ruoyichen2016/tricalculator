@@ -73,7 +73,7 @@ impl Engine {
             recorded_at: state.scene.encounter.seconds,
         });
         self.reopen_class_immune_stench(d, &mut state)?;
-        crate::feature_resolution::finish(state,true,vec!["Druid loss recorded. Returning to an allowed alignment alone does not clear this record. Existing resources, gear, form and companion records are retained for explicit source-aware resolution.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Druid loss recorded. Returning to an allowed alignment alone does not clear this record. Existing resources, gear, form and companion records are retained for explicit source-aware resolution.".into()]).map_err(Into::into)
     }
     pub fn record_druid_atonement(
         &self,
@@ -102,7 +102,7 @@ impl Engine {
                 resolution_note: note.trim().into(),
                 recorded_at: state.scene.encounter.seconds,
             });
-        crate::feature_resolution::finish(state,true,vec!["Completed Druid atonement recorded; native standing gates are restored without resetting resources or completing a companion ceremony. This imports the adjudicated ritual, not a free Atonement casting.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Completed Druid atonement recorded; native standing gates are restored without resetting resources or completing a companion ceremony. This imports the adjudicated ritual, not a free Atonement casting.".into()]).map_err(Into::into)
     }
 
     pub fn record_druid_equipment_use(
@@ -156,7 +156,7 @@ impl Engine {
                     .max(until),
             );
         }
-        crate::feature_resolution::finish(state,true,vec![format!("Druid equipment evidence updated for {item}; prohibited use from recorded items {after}. Metal worn armor and nonwood shields trigger the core restriction. Ending the last recorded violation starts its 24-hour aftermath; any independent aggregate violation remains active. Inventory and don/doff actions are not changed.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Druid equipment evidence updated for {item}; prohibited use from recorded items {after}. Metal worn armor and nonwood shields trigger the core restriction. Ending the last recorded violation starts its 24-hour aftermath; any independent aggregate violation remains active. Inventory and don/doff actions are not changed.")]).map_err(Into::into)
     }
     /// Record an already resolved equipment transition, not a free don/doff.
     pub fn record_druid_prohibited_equipment(
@@ -195,7 +195,7 @@ impl Engine {
             } else {
                 "All prohibited armor/shield use ended: the native Druid power lockout persists for 24 hours from this encounter timestamp; daily resource refresh cannot clear it.".into()
             }],
-        )
+        ).map_err(Into::into)
     }
     /// SRD Druid, A Thousand Faces; Disguise Self. Physical alteration of
     /// the body only: no glamer, no illusion disbelief and no changed equipment.
@@ -243,7 +243,7 @@ impl Engine {
         crate::feature_resolution::finish(state,true,vec![
             format!("A Thousand Faces: body appearance changed until second {expires}; standard action, no daily use spent."),
             "Physical appearance only: possessions, voice, abilities and mannerisms are unchanged. No illusion-disbelief save. Suppressed outside natural form.".into(),
-        ])
+        ]).map_err(Into::into)
     }
 
     pub fn end_thousand_faces(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
@@ -273,7 +273,7 @@ impl Engine {
             .thousand_faces
             .take()
             .ok_or("No A Thousand Faces alteration is recorded")?;
-        crate::feature_resolution::finish(state,true,vec!["A Thousand Faces voluntarily ended as a standard action; natural appearance restored. Automatic expiration does not spend this action.".into()])
+        crate::feature_resolution::finish(state,true,vec!["A Thousand Faces voluntarily ended as a standard action; natural appearance restored. Automatic expiration does not spend this action.".into()]).map_err(Into::into)
     }
 
     /// Natural-only attack routine. No manufactured weapon or touch spell is
@@ -388,7 +388,7 @@ impl Engine {
             any_hit |= hit;
             facts.extend(events);
         }
-        crate::feature_resolution::finish(working.class_play, any_hit, facts)
+        crate::feature_resolution::finish(working.class_play, any_hit, facts).map_err(Into::into)
     }
 
     /// Natural Spell replaces components, not ordinary speech or item use.
@@ -673,7 +673,7 @@ impl Engine {
             format!("Wild Shape: {name}, until encounter second {expires}; one {resource} use spent. Standard action; no opportunity provoked."),
             "Physical scores, size, natural armor and reach use the new form; mental scores and original-form hit points are retained. Carried equipment melds and its equipment effects stop. Recorded natural weapons use the native natural-attack routine; elemental abilities require their own supported execution paths.".into(),
         ]);
-        crate::feature_resolution::finish(state, true, facts)
+        crate::feature_resolution::finish(state, true, facts).map_err(Into::into)
     }
 
     /// Import a source-adjudicated forced return; this is not a voluntary use.
@@ -697,7 +697,7 @@ impl Engine {
             .ok_or("No Wild Shape is recorded")?;
         restore_geometry(&mut state, &shape);
         state.divine.wild_shape_end_source = Some(source.trim().into());
-        crate::feature_resolution::finish(state,true,vec![format!("Forced Wild Shape return recorded: {source}. Natural geometry and previously melded equipment become available; no action, healing or use refund is granted. New equipment worn in the assumed form still requires its existing handling path.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Forced Wild Shape return recorded: {source}. Natural geometry and previously melded equipment become available; no action, healing or use refund is granted. New equipment worn in the assumed form still requires its existing handling path.")]).map_err(Into::into)
     }
     pub fn end_wild_shape(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         crate::spellthief::require_supernatural_use(d, "self")?;
@@ -723,7 +723,7 @@ impl Engine {
             .take()
             .ok_or("No Wild Shape is recorded")?;
         restore_geometry(&mut state, &shape);
-        crate::feature_resolution::finish(state,true,vec!["Returned to natural form as a standard action; no use refunded and no opportunity provoked.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Returned to natural form as a standard action; no use refunded and no opportunity provoked.".into()]).map_err(Into::into)
     }
 }
 

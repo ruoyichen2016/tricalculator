@@ -19,6 +19,8 @@ use pcgen_engine_core::{
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+pub use crate::extras::build_sheet_extras;
+
 /// Explicit domain availability wrapper guaranteeing suppressed domains never
 /// leak stale or fabricated numbers into rendered `.tex` output.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -952,13 +954,34 @@ fn build_skills(
         if let Some(cut) = &extras.skill_cut {
             let mut rows = Vec::new();
             for entry in &cut.skills {
-                let mut total =
-                    lookup_skill_for_cut(&snapshot.skills, entry.name.as_str(), entry.mask);
+                let projected = snapshot.projected_skills.as_ref().and_then(|table| {
+                    table.skills.iter().find(|s| {
+                        s.id.eq_ignore_ascii_case(&entry.id)
+                            || s.name.eq_ignore_ascii_case(&entry.name)
+                    })
+                });
+                let mut total = match projected {
+                    Some(proj) => proj
+                        .total_check_bonus
+                        .clamp(i64::from(i32::MIN), i64::from(i32::MAX))
+                        as i32,
+                    None => lookup_skill_for_cut(&snapshot.skills, entry.name.as_str(), entry.mask),
+                };
                 let mut notes = Vec::new();
+                if let Some(proj) = projected {
+                    for sit in &proj.situational_modifiers {
+                        let tag = sit.formatted_tag();
+                        if !notes.contains(&tag) {
+                            notes.push(tag);
+                        }
+                    }
+                }
                 for smod in &extras.situational_skill_mods {
                     match FacetMask::classify_modifier(smod.mask, entry.mask) {
                         ModifierClassification::Unconditional => {
-                            total += smod.bonus;
+                            if projected.is_none() {
+                                total += smod.bonus;
+                            }
                         }
                         ModifierClassification::Situational(sub) => {
                             let names = sub
@@ -972,7 +995,10 @@ fn build_skills(
                             } else {
                                 names
                             };
-                            notes.push(format!("{tag} {:+}", smod.bonus));
+                            let formatted = format!("{tag} {:+}", smod.bonus);
+                            if !notes.contains(&formatted) {
+                                notes.push(formatted);
+                            }
                         }
                         ModifierClassification::Disjoint => {}
                     }
@@ -992,6 +1018,33 @@ fn build_skills(
             }
             SkillsView {
                 cut_name: cut.name.clone(),
+                skill_points: snapshot.skill_points,
+                rows,
+            }
+        } else if let Some(table) = snapshot
+            .projected_skills
+            .as_ref()
+            .filter(|t| !t.skills.is_empty())
+        {
+            let rows = table
+                .skills
+                .iter()
+                .map(|proj| SkillRowView {
+                    name: proj.name.clone(),
+                    key_ability: proj.key_ability.clone(),
+                    total: proj
+                        .total_check_bonus
+                        .clamp(i64::from(i32::MIN), i64::from(i32::MAX))
+                        as i32,
+                    notes: proj
+                        .situational_modifiers
+                        .iter()
+                        .map(|s| s.formatted_tag())
+                        .collect(),
+                })
+                .collect();
+            SkillsView {
+                cut_name: table.cut_name.clone(),
                 skill_points: snapshot.skill_points,
                 rows,
             }
@@ -1252,7 +1305,11 @@ fn build_equipment(
                 let l = t.to_ascii_lowercase();
                 l.contains("staff") || l.contains("wand") || l.contains("rod")
             });
-            if is_charged && !charge_slots.iter().any(|c| c.name == item.name) {
+            if is_charged
+                && !charge_slots
+                    .iter()
+                    .any(|c| c.name.eq_ignore_ascii_case(&item.name))
+            {
                 let cap = if item
                     .type_tags
                     .iter()
@@ -1406,7 +1463,7 @@ fn build_companions(
     })
 }
 
-fn companion_snapshot_to_stratum(comp: &CompanionSnapshot) -> SubordinateStratumView {
+pub(crate) fn companion_snapshot_to_stratum(comp: &CompanionSnapshot) -> SubordinateStratumView {
     let species = comp
         .race_id
         .clone()
@@ -1590,7 +1647,7 @@ fn extract_class_levels(snapshot: &CharacterSnapshot) -> Vec<(String, i32)> {
     by_name.into_iter().collect()
 }
 
-fn title_case(input: &str) -> String {
+pub(crate) fn title_case(input: &str) -> String {
     input
         .split_whitespace()
         .map(|word| {

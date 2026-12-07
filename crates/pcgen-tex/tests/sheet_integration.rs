@@ -4,27 +4,45 @@
 //! - Live `/usr/bin/lualatex` 4-page compilation for BOTH `NeoArcane` and `InkSaver`
 //! - Consecutive-run SHA-256 byte determinism proof
 
-use pcgen_core::abstract_values::{CritProfile, D20Mult, DiceTerm};
+use pcgen_core::abstract_values::{
+    BabGrade, ContainerKind, CritProfile, D20Mult, DiceTerm, SaveGrade,
+};
+use pcgen_core::advancement::{AdvancementFrame, AdvancementLane};
 use pcgen_core::build::{Acquisition, BuildEvent, BuildHistory};
-use pcgen_core::class_play::PactQuality;
-use pcgen_core::coords::CutId;
+use pcgen_core::character::DraftSpell;
+use pcgen_core::class_play::{PactQuality, TriggerItem, TriggerKind, TriggerPower};
+use pcgen_core::coords::{AuraSourceKey, ChannelId, CutId, LensId, SlotPath};
+use pcgen_core::domain::{ClassDefinition, ClassProgression, RaceDefinition};
 use pcgen_core::druid::AnimalCompanionStatistics;
+use pcgen_core::encounter_ledger::{
+    AcquireLeaseRequest, ActiveAuraState, ActorConditionState, ApplyMarkRequest, EncounterLedger,
+    StartClockRequest, TempHpEntry,
+};
 use pcgen_core::equipment::EquipSlot;
 use pcgen_core::facet_mask::{CutSkillEntry, CutSpec, FacetMask};
+use pcgen_core::magic_track::{MagicPowerSource, MagicTrackIR, MagicTrackSpec, PrepModel};
+use pcgen_core::mechanisms::{
+    ActionEconomyCost, ActorId, AuraConsent, ChannelDelta, MechanismId, PoolId, PoolResetCadence,
+};
 use pcgen_core::rule_lens::RuleLens;
+use pcgen_core::slot_algebra::{
+    ChassisSpec, FeatureGrant, SaveGrades, SlotNode, SlotPayload, SlotTree, StandingGuard,
+};
+use pcgen_core::subordinates::SubordinateEntity;
 use pcgen_core::weapon_modes::{
     CreatureSize, DrawAction, PostThrowState, WeaponSpec, WeaponUsageMode,
 };
-use pcgen_core::{BuildProvenance, DomainSpell, EquipmentDefinition};
+use pcgen_core::{BuildProvenance, CompiledRulePack, DomainSpell, EquipmentDefinition};
 use pcgen_engine_core::{
-    BoundVestigeSnapshot, CharacterSnapshot, CompanionSnapshot, IncarnumSnapshot,
-    MartialAdeptSnapshot, MartialTrackSnapshot, PactBindingSnapshot, SnapshotDomain,
+    BoundVestigeSnapshot, CharacterDraft, CharacterSnapshot, CompanionSnapshot, Engine,
+    IncarnumSnapshot, MartialAdeptSnapshot, MartialTrackSnapshot, PactBindingSnapshot,
+    SnapshotDomain,
 };
 use pcgen_tex::{
-    compile_raw_tex_bytes, compile_sheet_pdf_with_extras, render_sheet, render_sheet_with_extras,
-    ArcanistRackView, ChargeSlotView, CompileConfig, CurrencyPurse, FeatureTreeEntry,
-    MechanismCardView, SecureTempDir, SheetExtras, SheetTheme, SituationalSkillMod,
-    SubordinateStratumView, TexExportConfig,
+    build_sheet_extras, compile_raw_tex_bytes, compile_sheet_pdf_with_extras, render_sheet,
+    render_sheet_with_extras, ArcanistRackView, ChargeSlotView, CompileConfig, CurrencyPurse,
+    FeatureTreeEntry, MechanismCardView, SecureTempDir, SheetExtras, SheetTheme,
+    SituationalSkillMod, SubordinateStratumView, TexExportConfig,
 };
 use std::collections::BTreeMap;
 use std::fs;
@@ -804,4 +822,515 @@ fn dnd35_lens_renders_grapple_and_skill_concentration_mode() {
     assert!(doc.source.contains("LENS: DND35"));
     assert!(doc.source.contains("\\textbf{Grapple}"));
     assert!(doc.source.contains("+8 (Skill)"));
+}
+
+fn live_arcanist_pack() -> CompiledRulePack {
+    let mut pack = CompiledRulePack::default();
+    let pf1_lens = RuleLens::pf1_core();
+    let cut = sample_skill_cut();
+    pack.rule_lenses
+        .insert(pf1_lens.id.clone(), pf1_lens.clone());
+    pack.skill_cuts.insert(cut.id.clone(), cut);
+    pack.default_lens_id = Some(pf1_lens.id.clone());
+
+    let mut human = RaceDefinition::new("Human", "Human");
+    human.size = "M".to_string();
+    human.speed_feet = 30;
+    pack.races.insert("Human".to_string(), human);
+
+    let mut arcanist = ClassDefinition::new("Arcanist", "Arcanist");
+    arcanist.hit_die = "6".to_string();
+    arcanist.skill_points_per_level = 2;
+    arcanist.spellcasting_ability = Some("INT".to_string());
+    pack.classes.insert("Arcanist".to_string(), arcanist);
+    pack.progressions.insert(
+        "Arcanist".to_string(),
+        ClassProgression {
+            base_attack_bonus: vec![0, 1, 1, 2, 2],
+            fortitude: vec![0, 0, 1, 1, 1],
+            reflex: vec![0, 0, 1, 1, 1],
+            will: vec![2, 3, 3, 4, 4],
+            skill_points_per_level: 2,
+            first_level_skill_points: 2,
+            hit_die: "6".to_string(),
+            skill_multiplier: 1,
+            levels_per_feat: 0,
+            add_levels: BTreeMap::new(),
+            excluded_class: None,
+            exchange_level: None,
+            ..ClassProgression::default()
+        },
+    );
+
+    let magic_spec = MagicTrackSpec::new(
+        "Arcanist",
+        MagicPowerSource::Arcane,
+        PrepModel::ArcanistHybrid {
+            prep_distinct_slots: BTreeMap::from([(1, 3), (2, 2)]),
+            cast_slots: BTreeMap::from([(1, 4), (2, 3)]),
+        },
+        "INT",
+        "wizard",
+        9,
+    );
+    let mut magic_ir =
+        MagicTrackIR::from_spec(SlotPath::new("features.arcanist.magic"), &magic_spec);
+    magic_ir.supports_quick_study = true;
+    magic_ir.supports_metamixing = true;
+    pack.magic_tracks.insert("Arcanist".to_string(), magic_ir);
+
+    let chassis = ChassisSpec::new(
+        ContainerKind::BaseClass,
+        6,
+        BabGrade::Poor,
+        SaveGrades::new(SaveGrade::Poor, SaveGrade::Poor, SaveGrade::Good),
+        2,
+        FacetMask::SPELLCRAFT | FacetMask::KNOWLEDGE_ARCANA,
+    );
+    let mut tree = SlotTree::new("Arcanist", chassis);
+    let container = SlotNode::new(
+        "features.arcanist",
+        1,
+        SlotPayload::Container {
+            attrs: BTreeMap::new(),
+        },
+    );
+    if let Err(err) = tree.insert_node(container) {
+        panic!("insert container node failed: {err}");
+    }
+    let reservoir = SlotNode::new(
+        "features.arcanist.reservoir",
+        1,
+        SlotPayload::FeatureGrant(FeatureGrant::new("arcane_reservoir", "Arcane Reservoir")),
+    )
+    .with_ui_series_group("Arcanist Exploits");
+    if let Err(err) = tree.insert_node(reservoir) {
+        panic!("insert reservoir node failed: {err}");
+    }
+    let agile_casting = SlotNode::new(
+        "features.arcanist.agile_casting",
+        3,
+        SlotPayload::FeatureGrant(FeatureGrant::new("agile_casting", "Agile Casting")),
+    )
+    .with_ui_series_group("Arcanist Exploits")
+    .with_standing_guard(StandingGuard::MaxArmorCategory {
+        max_category: "light".to_string(),
+    });
+    if let Err(err) = tree.insert_node(agile_casting) {
+        panic!("insert agile_casting node failed: {err}");
+    }
+    pack.slot_trees.insert("Arcanist".to_string(), tree);
+
+    let mut plate = EquipmentDefinition::new("Full Plate", "Full Plate");
+    plate.cost_gp = 1500.0;
+    plate.weight_lb = 50.0;
+    plate.armor_bonus = 9;
+    plate.max_dex_bonus = Some(1);
+    plate.armor_check_penalty = -6;
+    plate.slot = EquipSlot::Body;
+    plate.location = Some("Equipped".to_string());
+    plate.type_tags = vec!["Armor".to_string(), "Heavy".to_string()];
+    pack.equipment.insert("Full Plate".to_string(), plate);
+
+    let mut dagger = EquipmentDefinition::new("Dagger", "Dagger");
+    dagger.cost_gp = 2.0;
+    dagger.weight_lb = 1.0;
+    dagger.damage = Some("1d4".to_string());
+    dagger.crit_range = Some(2);
+    dagger.crit_mult = Some("x2".to_string());
+    dagger.slot = EquipSlot::Weapon;
+    dagger.location = Some("Equipped".to_string());
+    dagger.type_tags = vec![
+        "Weapon".to_string(),
+        "Melee".to_string(),
+        "Thrown".to_string(),
+        "Light".to_string(),
+    ];
+    pack.equipment.insert("Dagger".to_string(), dagger);
+
+    let mut gold_pouch = EquipmentDefinition::new("Gold Coin Pouch", "Gold Coin Pouch");
+    gold_pouch.cost_gp = 250.0;
+    gold_pouch.weight_lb = 5.0;
+    gold_pouch.type_tags = vec!["Coin".to_string()];
+    pack.equipment
+        .insert("Gold Coin Pouch".to_string(), gold_pouch);
+    pack
+}
+
+fn live_arcanist_ledger(actor: &ActorId) -> EncounterLedger {
+    let mut ledger = EncounterLedger::new();
+    ledger.register_pool(
+        actor.clone(),
+        PoolId::new("arcane_reservoir"),
+        8,
+        PoolResetCadence::Daily,
+    );
+    if let Err(err) = ledger.spend_pool(actor, &PoolId::new("arcane_reservoir"), 3, false) {
+        panic!("spend_pool failed: {err}");
+    }
+    if let Err(err) = ledger.start_clock(StartClockRequest {
+        actor: actor.clone(),
+        clock_id: "inspire_courage".to_string(),
+        mechanism_id: MechanismId::new("bardic_inspire_courage"),
+        display_name: "Inspire Courage".to_string(),
+        concurrency: None,
+        max_duration_rounds: Some(5),
+        linger_rounds: 0,
+        on_cease_conditions: Vec::new(),
+        evict_ids: Vec::new(),
+    }) {
+        panic!("start_clock failed: {err}");
+    }
+    if let Err(err) = ledger.apply_relational_mark(ApplyMarkRequest {
+        source: actor.clone(),
+        kind: "smite_mark".to_string(),
+        target: ActorId::new("goblin_boss"),
+        mechanism_id: MechanismId::new("smite_evil"),
+        duration_rounds: Some(10),
+        max_targets_per_source: 1,
+        replace_oldest_on_exceed: true,
+        bypass_dr: true,
+        channel_deltas: vec![ChannelDelta::new(
+            ChannelId::new("combat.attack"),
+            "deflection",
+            2,
+        )],
+        target_cooldown_hours: None,
+    }) {
+        panic!("apply_relational_mark failed: {err}");
+    }
+    if let Err(err) = ledger.acquire_timed_overlay(AcquireLeaseRequest {
+        actor: actor.clone(),
+        mechanism_id: MechanismId::new("martial_flexibility"),
+        overlay_kind: "martial_flexibility".to_string(),
+        concurrency: None,
+        granted_choices: vec!["power_attack".to_string(), "cleave".to_string()],
+        duration_rounds: 10,
+        action_cost: ActionEconomyCost::Move,
+        daily_lock_key: None,
+        evict_ids: Vec::new(),
+    }) {
+        panic!("acquire_timed_overlay failed: {err}");
+    }
+    let aura_key = AuraSourceKey::new("skald:inspired_rage");
+    ledger.set_active_aura(ActiveAuraState {
+        source_key: aura_key.clone(),
+        projector: ActorId::new("ally_skald"),
+        mechanism_id: MechanismId::new("skald_inspired_rage"),
+        label: "Inspired Rage".to_string(),
+        radius_feet: 30,
+        requires_consent: true,
+        own_rage_override_allowed: true,
+        active: true,
+    });
+    if let Err(err) = ledger.set_aura_consent(actor.clone(), aura_key, AuraConsent::AcceptExternal)
+    {
+        panic!("set_aura_consent failed: {err}");
+    }
+    let mut cond_state = ActorConditionState::default();
+    cond_state.temp_hp_pools.insert(
+        "false_life".to_string(),
+        TempHpEntry {
+            remaining: 9,
+            expires_round: Some(20),
+        },
+    );
+    ledger.conditions.insert(actor.clone(), cond_state);
+    ledger
+}
+
+fn live_arcanist_engine_and_draft() -> (Engine, CharacterDraft) {
+    let pack = live_arcanist_pack();
+    let mut draft = CharacterDraft {
+        id: "arcanist-01".to_string(),
+        name: "Lyra Starbind".to_string(),
+        race_id: "Human".to_string(),
+        alignment: "Neutral Good".to_string(),
+        active_lens_id: Some(LensId::new("pf1_core")),
+        stats: BTreeMap::from([
+            ("STR".to_string(), 10),
+            ("DEX".to_string(), 14),
+            ("CON".to_string(), 14),
+            ("INT".to_string(), 18),
+            ("WIS".to_string(), 12),
+            ("CHA".to_string(), 14),
+        ]),
+        equipment: vec![
+            "Full Plate".to_string(),
+            "Dagger".to_string(),
+            "Gold Coin Pouch".to_string(),
+        ],
+        choices: BTreeMap::from([
+            ("currency_pp".to_string(), "15".to_string()),
+            ("currency_sp".to_string(), "40".to_string()),
+            ("currency_cp".to_string(), "8".to_string()),
+        ]),
+        preparations: vec![
+            DraftSpell {
+                name: "Magic Missile".to_string(),
+                level: 1,
+                class_id: Some("Arcanist".to_string()),
+                times_memorized: 1,
+                book: None,
+            },
+            DraftSpell {
+                name: "Shield".to_string(),
+                level: 1,
+                class_id: Some("Arcanist".to_string()),
+                times_memorized: 1,
+                book: None,
+            },
+            DraftSpell {
+                name: "Mirror Image".to_string(),
+                level: 2,
+                class_id: Some("Arcanist".to_string()),
+                times_memorized: 1,
+                book: None,
+            },
+        ],
+        skills: BTreeMap::from([
+            ("Acrobatics".to_string(), 4.0),
+            ("Perception".to_string(), 5.0),
+            ("Spellcraft".to_string(), 5.0),
+        ]),
+        subordinates: vec![SubordinateEntity::toad_familiar("fam_croak", "Croak")],
+        build_history: Some(sample_build_history()),
+        ..CharacterDraft::default()
+    };
+    for lvl in 1..=5 {
+        draft.advancement.push(AdvancementFrame::new(
+            lvl,
+            vec![AdvancementLane::primary("Arcanist", lvl, 4, 0)],
+        ));
+    }
+    draft
+        .class_play
+        .scene
+        .resources
+        .slots_spent
+        .entry("Arcanist".to_string())
+        .or_default()
+        .insert(1, 1);
+    draft.class_play.scene.resources.trigger_items.insert(
+        "Wand of Cure Light Wounds".to_string(),
+        TriggerItem {
+            powers: BTreeMap::from([(
+                "clw".to_string(),
+                TriggerPower {
+                    spell: "Cure Light Wounds".to_string(),
+                    spell_list: "cleric".to_string(),
+                    base_charges: 1,
+                    heightened_level: None,
+                },
+            )]),
+            kind: TriggerKind::Wand,
+            caster_level: 1,
+            casting_track: "Cleric".to_string(),
+            charges: 32,
+        },
+    );
+    draft.encounter_ledger = live_arcanist_ledger(&ActorId::new("arcanist-01"));
+    (Engine::new(pack), draft)
+}
+
+fn assert_live_arcanist_extras(extras: &SheetExtras) {
+    assert_eq!(extras.temp_hp, Some(9));
+    assert!(
+        !extras.weapons.is_empty(),
+        "expected live multi-modal weapons from snapshot"
+    );
+    for expected_card in [
+        "Arcane Reservoir",
+        "Inspire Courage",
+        "Smite Mark (goblin_boss)",
+        "Martial Flexibility (Lease #1)",
+        "Inspired Rage",
+    ] {
+        assert!(
+            extras
+                .mechanism_cards
+                .iter()
+                .any(|c| c.name == expected_card),
+            "missing mechanism card `{expected_card}` in {:?}",
+            extras.mechanism_cards
+        );
+    }
+    assert_eq!(
+        extras.skill_cut.as_ref().map(|c| c.id.as_str()),
+        Some("pf1_core")
+    );
+    assert_eq!(extras.arcanist_racks.len(), 2);
+    let lvl1_rack = &extras.arcanist_racks[0];
+    assert_eq!(lvl1_rack.spell_level, 1);
+    assert_eq!(lvl1_rack.prep_distinct_slots, 3);
+    assert_eq!(lvl1_rack.cast_slots_total, 4);
+    assert_eq!(lvl1_rack.cast_slots_remaining, 3);
+    assert!(lvl1_rack.quick_study_ready);
+    assert!(lvl1_rack.metamixing_ready);
+    assert!(lvl1_rack
+        .prepared_spells
+        .contains(&"Magic Missile".to_string()));
+    assert!(lvl1_rack.prepared_spells.contains(&"Shield".to_string()));
+    assert!(extras
+        .metamagic_notes
+        .iter()
+        .any(|n| n.contains("Metamixing")));
+    assert!(extras
+        .metamagic_notes
+        .iter()
+        .any(|n| n.contains("Quick Study")));
+    assert_eq!(
+        extras.currency,
+        Some(CurrencyPurse {
+            pp: 15,
+            gp: 250,
+            sp: 40,
+            cp: 8,
+        })
+    );
+    assert!(extras.charge_slots.iter().any(|c| {
+        c.name == "Wand of Cure Light Wounds" && c.remaining_charges == 32 && c.max_charges == 50
+    }));
+    assert!(extras.charge_slots.iter().any(|c| {
+        c.name == "Arcane Reservoir" && c.remaining_charges == 5 && c.max_charges == 8
+    }));
+
+    let active_node = match extras
+        .feature_nodes
+        .iter()
+        .find(|n| n.name == "Arcane Reservoir")
+    {
+        Some(n) => n,
+        None => panic!("missing Arcane Reservoir SlotTree node"),
+    };
+    assert_eq!(active_node.ui_series_group, "Arcanist Exploits");
+    assert!(active_node.active);
+    assert!(active_node.suppressed_reason.is_none());
+
+    let suppressed_node = match extras
+        .feature_nodes
+        .iter()
+        .find(|n| n.name == "Agile Casting")
+    {
+        Some(n) => n,
+        None => panic!("missing Agile Casting SlotTree node"),
+    };
+    assert_eq!(suppressed_node.ui_series_group, "Arcanist Exploits");
+    assert!(!suppressed_node.active);
+    assert!(suppressed_node
+        .suppressed_reason
+        .as_deref()
+        .is_some_and(|r| r.contains("Heavy")));
+
+    let familiar = match extras.subordinates.iter().find(|s| s.name == "Croak") {
+        Some(s) => s,
+        None => panic!("missing 3-stratum Toad Familiar Croak"),
+    };
+    assert_eq!(familiar.kind, "Familiar");
+    assert!(familiar.hit_points.is_some());
+    assert!(familiar
+        .abilities
+        .iter()
+        .any(|a| a.contains("Toad Familiar (+3 HP)")));
+    assert!(extras.build_history.is_some());
+}
+
+#[test]
+fn live_build_sheet_extras_populates_pages_one_through_four_and_compiles_deterministically() {
+    let (engine, draft) = live_arcanist_engine_and_draft();
+    let snapshot = engine.evaluate(&draft);
+    assert!(
+        snapshot.diagnostics.is_empty(),
+        "unexpected snapshot diagnostics: {:?}",
+        snapshot.diagnostics
+    );
+    let extras = build_sheet_extras(&engine, &draft, &snapshot);
+    assert_live_arcanist_extras(&extras);
+
+    // Render .tex and verify Pages 1-4 reflect live SheetExtras
+    let export_cfg = TexExportConfig::default();
+    let doc =
+        match render_sheet_with_extras(&snapshot, &snapshot.active_rule_lens, &export_cfg, &extras)
+        {
+            Ok(d) => d,
+            Err(err) => panic!("render_sheet_with_extras failed: {err}"),
+        };
+    for needle in [
+        "Inspire Courage",
+        "Smite Mark",
+        "Martial Flexibility",
+        "ARCANIST HYBRID RACKS",
+        "Magic Missile",
+        "Metamixing",
+        "Wand of Cure Light",
+        "(32/50)",
+        "Arcanist Exploits",
+        "Agile Casting",
+        "SUPPRESSED:",
+        "250",
+        "Croak",
+        "Stratum 1 (Base Chassis)",
+        "Stratum 2 (Master-Derived)",
+        "Stratum 3 (Independent)",
+        "Power Attack",
+    ] {
+        assert!(
+            doc.source.contains(needle),
+            "live rendered .tex missing `{needle}`"
+        );
+    }
+
+    // Compile twice consecutively with sandboxed /usr/bin/lualatex and verify byte-exact determinism
+    let compile_cfg = CompileConfig::default();
+    let pdf1 = match compile_sheet_pdf_with_extras(
+        &snapshot,
+        &snapshot.active_rule_lens,
+        &export_cfg,
+        &extras,
+        &compile_cfg,
+    ) {
+        Ok(p) => p,
+        Err(err) => panic!("live LuaLaTeX run 1 failed: {err}"),
+    };
+    let pdf2 = match compile_sheet_pdf_with_extras(
+        &snapshot,
+        &snapshot.active_rule_lens,
+        &export_cfg,
+        &extras,
+        &compile_cfg,
+    ) {
+        Ok(p) => p,
+        Err(err) => panic!("live LuaLaTeX run 2 failed: {err}"),
+    };
+    assert!(pdf1.bytes.starts_with(b"%PDF-1."));
+    assert_eq!(pdf1.page_count, 4);
+    assert_eq!(pdf1.sha256_hex, pdf2.sha256_hex);
+    assert_eq!(pdf1.bytes, pdf2.bytes);
+}
+
+#[test]
+fn live_build_sheet_extras_respects_snapshot_domain_suppression_parity() {
+    let (engine, draft) = live_arcanist_engine_and_draft();
+    let mut snapshot = engine.evaluate(&draft);
+
+    snapshot.record_diagnostic(SnapshotDomain::Combat, "combat quarantine");
+    snapshot.record_diagnostic(SnapshotDomain::Skills, "skills quarantine");
+    snapshot.record_diagnostic(SnapshotDomain::Spellcasting, "spellcasting quarantine");
+    snapshot.record_diagnostic(SnapshotDomain::Companions, "companions quarantine");
+    snapshot.record_diagnostic(SnapshotDomain::General, "general quarantine");
+
+    let extras = build_sheet_extras(&engine, &draft, &snapshot);
+    assert!(extras.temp_hp.is_none());
+    assert!(extras.weapons.is_empty());
+    assert!(extras.mechanism_cards.is_empty());
+    assert!(extras.skill_cut.is_none());
+    assert!(extras.situational_skill_mods.is_empty());
+    assert!(extras.arcanist_racks.is_empty());
+    assert!(extras.concentration_bonuses.is_empty());
+    assert!(extras.metamagic_notes.is_empty());
+    assert!(extras.currency.is_none());
+    assert!(extras.charge_slots.is_empty());
+    assert!(extras.feature_nodes.is_empty());
+    assert!(extras.subordinates.is_empty());
+    assert!(extras.build_history.is_none());
 }

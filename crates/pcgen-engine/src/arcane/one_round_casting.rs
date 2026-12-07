@@ -1,6 +1,8 @@
 //! PHB one-round casting; CAr p.110 Hail of Stone pilot consumer.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
-use pcgen_core::magic::{CastRequest, OneRoundCasting, SpellRule};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
+use pcgen_core::magic::{
+    CastRequest, OneRoundCasting, OneRoundCastingInjury, OneRoundDistractionCheck, SpellRule,
+};
 pub(crate) fn refresh(state: &mut pcgen_core::class_play::ClassPlay) {
     let reason = if !crate::dragon_aura::conscious_source(state) {
         Some("Caster lost consciousness or died during casting")
@@ -54,6 +56,64 @@ pub struct HailOfStoneAreaSpec<'a> {
     pub origin_line_of_effect: bool,
 }
 
+fn validate_hail_of_stone_start(
+    d: &CharacterDraft,
+    request: &CastRequest,
+    threats_and_initial_distractions_resolved: bool,
+    defensive_die: Option<u32>,
+) -> EngineResult<(u64, u64)> {
+    if ["grappling", "grappled", "pinned"]
+        .iter()
+        .any(|condition| crate::combat::condition(&d.class_play, "self", condition))
+    {
+        return Err(EngineError::rule_failure(
+            "Hail of Stone's one-round casting time is not permitted while grappling or pinned, even if somatic components were removed",
+        ));
+    }
+    if !crate::dragon_aura::conscious_source(&d.class_play)
+        || crate::combat::condition(&d.class_play, "self", "nauseated")
+    {
+        return Err(EngineError::missing_evidence(
+            "Register a conscious capable caster before starting a one-round spell",
+        ));
+    }
+    if !request.spell.eq_ignore_ascii_case("Hail of Stone")
+        || !threats_and_initial_distractions_resolved && defensive_die.is_none()
+        || request.quiescent
+        || request.quick_cast
+        || request.instant_metamagic.is_some()
+        || request.heighten_to.is_some()
+        || request
+            .metamagic
+            .iter()
+            .any(|rule| !request.sudden.contains(rule))
+        || request.metamagic.contains(&SpellRule::Quicken)
+    {
+        return Err(EngineError::invalid_input(
+            "This one-round entry handles Hail of Stone without casting-time-changing metamagic; resolve initial threats/distractions first",
+        ));
+    }
+    let turn = d
+        .class_play
+        .combat
+        .tactics
+        .reactive_actions
+        .as_ref()
+        .filter(|turn| turn.own_turn_open)
+        .ok_or_else(|| {
+            EngineError::rule_failure("Begin the actual own turn before starting a one-round spell")
+        })?
+        .turn;
+    let ready_at = d
+        .class_play
+        .scene
+        .encounter
+        .seconds
+        .checked_add(6)
+        .ok_or_else(|| EngineError::overflow("Casting completion time overflow"))?;
+    Ok((turn, ready_at))
+}
+
 impl Engine {
     pub fn resolve_one_round_spell_distraction(
         &self,
@@ -63,25 +123,24 @@ impl Engine {
         source_round: u32,
         die: u32,
         actual_distraction_confirmed: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let pending = d
             .class_play
             .arcane
             .one_round_castings
             .get(key)
             .filter(|casting| !casting.completed && casting.ended.is_none())
-            .ok_or("No active one-round casting")?;
+            .ok_or_else(|| EngineError::rule_failure("No active one-round casting"))?;
         let source = d
             .class_play
             .scene
             .cast_effects
             .get(source_casting)
-            .ok_or("Unknown distracting spell event")?;
+            .ok_or_else(|| EngineError::missing_evidence("Unknown distracting spell event"))?;
         let outcome_key = format!("{source_round}:self");
-        let outcome = source
-            .resolved
-            .get(&outcome_key)
-            .ok_or("Resolve the distracting spell's effect on self first")?;
+        let outcome = source.resolved.get(&outcome_key).ok_or_else(|| {
+            EngineError::missing_evidence("Resolve the distracting spell's effect on self first")
+        })?;
         let seconds = d
             .class_play
             .scene
@@ -89,7 +148,9 @@ impl Engine {
             .get(source_casting)
             .and_then(|events| events.get(&outcome_key))
             .copied()
-            .ok_or("Distracting spell resolution time is unavailable")?;
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Distracting spell resolution time is unavailable")
+            })?;
         let event = format!("spell-distraction:{source_casting}:{source_round}");
         if !actual_distraction_confirmed
             || !(1..=20).contains(&die)
@@ -100,11 +161,13 @@ impl Engine {
             || seconds > d.class_play.scene.encounter.seconds
             || pending.distractions.contains_key(&event)
         {
-            return Err("Confirm a new actual nondamaging spell distraction that affected self during this casting; resisted, negated, damaging or untimed events do not qualify".into());
+            return Err(EngineError::rule_failure(
+                "Confirm a new actual nondamaging spell distraction that affected self during this casting; resisted, negated, damaging or untimed events do not qualify",
+            ));
         }
         let dc = i64::from(source.save_dc)
             .checked_add(i64::from(pending.spell_level))
-            .ok_or("Distraction DC overflow")?;
+            .ok_or_else(|| EngineError::overflow("Distraction DC overflow"))?;
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
         let total = self.actual_concentration_total(
@@ -123,10 +186,10 @@ impl Engine {
             .arcane
             .one_round_castings
             .get_mut(key)
-            .ok_or("Casting unavailable")?;
+            .ok_or_else(|| EngineError::rule_failure("Casting unavailable"))?;
         casting.distractions.insert(
             event.clone(),
-            pcgen_core::magic::OneRoundDistractionCheck {
+            OneRoundDistractionCheck {
                 kind: pcgen_core::magic::OneRoundDistraction::NondamagingSpell,
                 source: format!(
                     "{source_casting}, round {source_round}, resolved second {seconds}"
@@ -142,7 +205,7 @@ impl Engine {
             casting.ended = Some(format!("Failed Concentration against {event}"));
         }
         facts.push(format!("Nondamaging spell distraction {source_casting}: Concentration {total} vs frozen source DC plus casting level {dc}, passed {passed}. Source spell effects and resources are not replayed."));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::primitives::sla::finish_checked(state, passed, facts)
     }
     pub fn resolve_one_round_distraction(
         &self,
@@ -152,7 +215,7 @@ impl Engine {
         kind: pcgen_core::magic::OneRoundDistraction,
         source: &str,
         die: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         use pcgen_core::magic::OneRoundDistraction::*;
         let casting = d
             .class_play
@@ -160,7 +223,7 @@ impl Engine {
             .one_round_castings
             .get(key)
             .filter(|casting| !casting.completed && casting.ended.is_none())
-            .ok_or("No active one-round casting")?;
+            .ok_or_else(|| EngineError::rule_failure("No active one-round casting"))?;
         if event.trim().is_empty()
             || event.len() > 200
             || source.trim().is_empty()
@@ -168,17 +231,32 @@ impl Engine {
             || !(1..=20).contains(&die)
             || casting.distractions.contains_key(event)
         {
-            return Err(
-                "Supply a new actual distraction event, source and Concentration d20".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Supply a new actual distraction event, source and Concentration d20",
+            ));
         }
-        let base=match kind {VigorousMotion|WindDrivenDebris=>10,ViolentMotion|Entangled=>15,ExtraordinaryMotion=>20,BlindingWindRain=>5,DefensiveCasting=>return Err("Choose defensive casting when beginning the spell; it cannot retroactively avoid provocation".into()),NondamagingSpell=>return Err("Use the resolved-source spell distraction transaction".into())};
+        let base = match kind {
+            VigorousMotion | WindDrivenDebris => 10,
+            ViolentMotion | Entangled => 15,
+            ExtraordinaryMotion => 20,
+            BlindingWindRain => 5,
+            DefensiveCasting => {
+                return Err(EngineError::rule_failure(
+                    "Choose defensive casting when beginning the spell; it cannot retroactively avoid provocation",
+                ));
+            }
+            NondamagingSpell => {
+                return Err(EngineError::invalid_input(
+                    "Use the resolved-source spell distraction transaction",
+                ));
+            }
+        };
         if matches!(kind, Entangled)
             && !crate::combat::condition(&d.class_play, "self", "entangled")
         {
-            return Err(
-                "An entanglement casting check requires the actual current native condition".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "An entanglement casting check requires the actual current native condition",
+            ));
         }
         let dc = i64::from(base)
             + if matches!(kind, Entangled) {
@@ -205,10 +283,10 @@ impl Engine {
             .arcane
             .one_round_castings
             .get_mut(key)
-            .ok_or("Casting unavailable")?;
+            .ok_or_else(|| EngineError::rule_failure("Casting unavailable"))?;
         casting.distractions.insert(
             event.into(),
-            pcgen_core::magic::OneRoundDistractionCheck {
+            OneRoundDistractionCheck {
                 kind,
                 source: source.into(),
                 die,
@@ -222,13 +300,13 @@ impl Engine {
             casting.ended = Some(format!("Failed Concentration against distraction {event}"));
         }
         facts.push(format!("Casting {key}: {kind:?}, Concentration {total} vs DC {dc}, passed {passed}. Failure permanently loses this casting; no extra action or refund. Source: {source}"));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::primitives::sla::finish_checked(state, passed, facts)
     }
     pub fn allocate_hail_of_stone_area(
         &self,
         d: &CharacterDraft,
         req: HailOfStoneAreaSpec<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let HailOfStoneAreaSpec {
             key,
             x,
@@ -248,7 +326,11 @@ impl Engine {
                     && !cast.ended
                     && cast.resolved.is_empty()
             })
-            .ok_or("Allocate the completed Hail of Stone before any defenses")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure(
+                    "Allocate the completed Hail of Stone before any defenses",
+                )
+            })?;
         if !d
             .class_play
             .arcane
@@ -264,7 +346,9 @@ impl Engine {
             || geometry_source.trim().is_empty()
             || geometry_source.len() > 1000
         {
-            return Err("Record the complete cylinder footprint, vertical coverage and origin line of effect once in the spell's completion second".into());
+            return Err(EngineError::invalid_input(
+                "Record the complete cylinder footprint, vertical coverage and origin line of effect once in the spell's completion second",
+            ));
         }
         let source = cast.caster_actor.as_deref().unwrap_or("self");
         let caster = d
@@ -272,7 +356,7 @@ impl Engine {
             .scene
             .actors
             .get(source)
-            .ok_or("Register the actual caster")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the actual caster"))?;
         let mut point = caster.clone();
         point.x = x;
         point.y = y;
@@ -288,24 +372,27 @@ impl Engine {
             multiplier,
             None,
         )?
-        .ok_or("Hail range unavailable")?;
+        .ok_or_else(|| EngineError::rule_data("Hail range unavailable"))?;
         if crate::targeting::distance(caster, &point) > range {
-            return Err("Cylinder origin is outside the completed spell's range".into());
+            return Err(EngineError::rule_failure(
+                "Cylinder origin is outside the completed spell's range",
+            ));
         }
         for target in &recipients {
-            let actor = d
-                .class_play
-                .scene
-                .actors
-                .get(target)
-                .ok_or("Register each affected creature")?;
+            let actor =
+                d.class_play.scene.actors.get(target).ok_or_else(|| {
+                    EngineError::missing_evidence("Register each affected creature")
+                })?;
             if actor.dead
                 || actor.body == pcgen_core::class_play::TargetBody::Object
                 || crate::targeting::distance(&point, actor) > 5
             {
-                return Err("This cylinder delivery handles living registered creatures within the confirmed five-foot footprint; object delivery remains separate".into());
+                return Err(EngineError::rule_failure(
+                    "This cylinder delivery handles living registered creatures within the confirmed five-foot footprint; object delivery remains separate",
+                ));
             }
-            crate::monk_actions::require_same_plane(&d.class_play, source, target)?;
+            crate::monk_actions::require_same_plane(&d.class_play, source, target)
+                .map_err(EngineError::from_legacy)?;
         }
         let mut state = d.class_play.clone();
         state.arcane.hail_of_stone_areas.insert(
@@ -323,17 +410,17 @@ impl Engine {
                 .scene
                 .cast_effects
                 .get_mut(key)
-                .ok_or("Casting unavailable")?
+                .ok_or_else(|| EngineError::rule_failure("Casting unavailable"))?
                 .ended = true;
         }
-        crate::feature_resolution::finish(state,true,vec![format!("Hail of Stone {key}: affected creature set frozen for the confirmed five-foot-radius, forty-foot-high cylinder. Origin range checked; vertical/grid footprint evidence: {geometry_source}. No additional action or spell resource spent.")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Hail of Stone {key}: affected creature set frozen for the confirmed five-foot-radius, forty-foot-high cylinder. Origin range checked; vertical/grid footprint evidence: {geometry_source}. No additional action or spell resource spent.")])
     }
     pub fn begin_hail_of_stone(
         &self,
         d: &CharacterDraft,
         request: &CastRequest,
         threats_and_initial_distractions_resolved: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.begin_hail_of_stone_with_defense(
             d,
             request,
@@ -347,7 +434,7 @@ impl Engine {
         request: &CastRequest,
         threats_and_initial_distractions_resolved: bool,
         defensive_die: Option<u32>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.begin_hail_of_stone_with_injuries(
             d,
             request,
@@ -356,78 +443,26 @@ impl Engine {
             &[],
         )
     }
-    pub fn begin_hail_of_stone_with_injuries(
+    fn resolve_hail_initial_injuries(
         &self,
         d: &CharacterDraft,
-        request: &CastRequest,
-        threats_and_initial_distractions_resolved: bool,
-        defensive_die: Option<u32>,
+        attempt_context: &mut CharacterDraft,
+        effective_level: i32,
         injuries: &[pcgen_core::spelltheft::SpellLikeActivationInjury],
-    ) -> Result<PlayResult, String> {
-        if ["grappling", "grappled", "pinned"]
-            .iter()
-            .any(|condition| crate::combat::condition(&d.class_play, "self", condition))
-        {
-            return Err("Hail of Stone's one-round casting time is not permitted while grappling or pinned, even if somatic components were removed".into());
-        }
-        if !crate::dragon_aura::conscious_source(&d.class_play)
-            || crate::combat::condition(&d.class_play, "self", "nauseated")
-        {
-            return Err(
-                "Register a conscious capable caster before starting a one-round spell".into(),
-            );
-        }
-        if !request.spell.eq_ignore_ascii_case("Hail of Stone")
-            || !threats_and_initial_distractions_resolved && defensive_die.is_none()
-            || request.quiescent
-            || request.quick_cast
-            || request.instant_metamagic.is_some()
-            || request.heighten_to.is_some()
-            || request
-                .metamagic
-                .iter()
-                .any(|rule| !request.sudden.contains(rule))
-            || request.metamagic.contains(&SpellRule::Quicken)
-        {
-            return Err("This one-round entry handles Hail of Stone without casting-time-changing metamagic; resolve initial threats/distractions first".into());
-        }
-        let turn = d
-            .class_play
-            .combat
-            .tactics
-            .reactive_actions
-            .as_ref()
-            .filter(|turn| turn.own_turn_open)
-            .ok_or("Begin the actual own turn before starting a one-round spell")?
-            .turn;
-        let ready_at = d
-            .class_play
-            .scene
-            .encounter
-            .seconds
-            .checked_add(6)
-            .ok_or("Casting completion time overflow")?;
-        let mut preview_request = request.clone();
-        crate::class_resources::fund_request(d, &mut preview_request);
-        let preview = self.cast_preview_energy_action(
-            d,
-            &preview_request,
-            None,
-            false,
-            Some(pcgen_core::actions::ActionCost::FullRound),
-        )?;
+        initial_facts: &mut Vec<String>,
+    ) -> EngineResult<Vec<OneRoundCastingInjury>> {
         if injuries.len() > 100 {
-            return Err("Supply at most 100 distinct initial casting injuries".into());
+            return Err(EngineError::invalid_input(
+                "Supply at most 100 distinct initial casting injuries",
+            ));
         }
         let mut checked = std::collections::BTreeSet::new();
-        let mut initial_injuries = vec![];
-        let mut initial_facts = vec![];
-        let mut attempt_context = d.clone();
+        let mut initial_injuries = Vec::new();
         for injury in injuries {
             if !checked.insert(&injury.hit_id) || !(1..=20).contains(&injury.die) {
-                return Err(
-                    "Use distinct initial hit identities and valid Concentration d20 rolls".into(),
-                );
+                return Err(EngineError::invalid_input(
+                    "Use distinct initial hit identities and valid Concentration d20 rolls",
+                ));
             }
             let hit = d
                 .class_play
@@ -435,20 +470,28 @@ impl Engine {
                 .tactics
                 .incoming_weapon_hits
                 .get(&injury.hit_id)
-                .ok_or("Resolve the initial interrupting hit first")?;
+                .ok_or_else(|| {
+                    EngineError::missing_evidence("Resolve the initial interrupting hit first")
+                })?;
             let damage = hit
                 .resolved_damage
                 .filter(|damage| *damage > 0)
-                .ok_or("Initial casting injury requires positive resolved damage")?;
+                .ok_or_else(|| {
+                    EngineError::missing_evidence(
+                        "Initial casting injury requires positive resolved damage",
+                    )
+                })?;
             if hit.cancelled
                 || hit.target != "self"
                 || hit.resolved_at != Some(d.class_play.scene.encounter.seconds)
             {
-                return Err("Select only current resolved injuries against self that actually interrupted this casting".into());
+                return Err(EngineError::rule_failure(
+                    "Select only current resolved injuries against self that actually interrupted this casting",
+                ));
             }
             let dc = damage
-                .checked_add(10 + i64::from(preview.effective_level))
-                .ok_or("Concentration DC overflow")?;
+                .checked_add(10 + i64::from(effective_level))
+                .ok_or_else(|| EngineError::overflow("Concentration DC overflow"))?;
             let total = self.actual_concentration_total(
                 d,
                 &mut attempt_context.class_play,
@@ -461,10 +504,10 @@ impl Engine {
                     source: &format!("Actual initial one-round casting injury {}", injury.hit_id),
                     combat_casting: false,
                 },
-                &mut initial_facts,
+                initial_facts,
             )?;
             let passed = total >= dc;
-            initial_injuries.push(pcgen_core::magic::OneRoundCastingInjury {
+            initial_injuries.push(OneRoundCastingInjury {
                 source_hit: Some(injury.hit_id.clone()),
                 total: Some(total),
                 damage,
@@ -472,37 +515,95 @@ impl Engine {
                 die: Some(injury.die),
                 passed: Some(passed),
             });
-            initial_facts.push(format!("Initial casting injury {}: Concentration {total} vs DC {dc}, passed {passed}; already recorded HP damage is not applied again",injury.hit_id));
+            initial_facts.push(format!("Initial casting injury {}: Concentration {total} vs DC {dc}, passed {passed}; already recorded HP damage is not applied again", injury.hit_id));
         }
-        let defensive = if let Some(die) = defensive_die {
-            if !(1..=20).contains(&die) {
-                return Err("Supply a defensive Concentration d20 from 1 to 20".into());
-            }
-            let total = self.actual_concentration_total(
-                d,
-                &mut attempt_context.class_play,
-                crate::concentration::ConcentrationRoll {
-                    die,
-                    event: &format!("one-round-start-defensive:{}", d.class_play.revision),
-                    source: "Actual one-round defensive casting",
-                    combat_casting: true,
-                },
-                &mut initial_facts,
-            )?;
-            let dc = 15 + i64::from(preview.effective_level);
-            Some(pcgen_core::magic::OneRoundDistractionCheck {
-                kind: pcgen_core::magic::OneRoundDistraction::DefensiveCasting,
-                source: "Defensive casting chosen at spell start".into(),
-                die,
-                total,
-                dc,
-                passed: total >= dc,
-                seconds: d.class_play.scene.encounter.seconds,
-            })
-        } else {
-            None
+        Ok(initial_injuries)
+    }
+    fn resolve_hail_initial_defensive(
+        &self,
+        d: &CharacterDraft,
+        attempt_context: &mut CharacterDraft,
+        effective_level: i32,
+        defensive_die: Option<u32>,
+        initial_facts: &mut Vec<String>,
+    ) -> EngineResult<Option<OneRoundDistractionCheck>> {
+        let Some(die) = defensive_die else {
+            return Ok(None);
         };
-        let arcane_failure_percent=preview.arcane_failure_percent.filter(|percent|*percent<=100).ok_or("Verify the applicable arcane spell failure chance before beginning the one-round spell")?;
+        if !(1..=20).contains(&die) {
+            return Err(EngineError::invalid_input(
+                "Supply a defensive Concentration d20 from 1 to 20",
+            ));
+        }
+        let total = self.actual_concentration_total(
+            d,
+            &mut attempt_context.class_play,
+            crate::concentration::ConcentrationRoll {
+                die,
+                event: &format!("one-round-start-defensive:{}", d.class_play.revision),
+                source: "Actual one-round defensive casting",
+                combat_casting: true,
+            },
+            initial_facts,
+        )?;
+        let dc = 15 + i64::from(effective_level);
+        Ok(Some(OneRoundDistractionCheck {
+            kind: pcgen_core::magic::OneRoundDistraction::DefensiveCasting,
+            source: "Defensive casting chosen at spell start".into(),
+            die,
+            total,
+            dc,
+            passed: total >= dc,
+            seconds: d.class_play.scene.encounter.seconds,
+        }))
+    }
+    pub fn begin_hail_of_stone_with_injuries(
+        &self,
+        d: &CharacterDraft,
+        request: &CastRequest,
+        threats_and_initial_distractions_resolved: bool,
+        defensive_die: Option<u32>,
+        injuries: &[pcgen_core::spelltheft::SpellLikeActivationInjury],
+    ) -> EngineResult<PlayResult> {
+        let (turn, ready_at) = validate_hail_of_stone_start(
+            d,
+            request,
+            threats_and_initial_distractions_resolved,
+            defensive_die,
+        )?;
+        let mut preview_request = request.clone();
+        crate::class_resources::fund_request(d, &mut preview_request);
+        let preview = self.cast_preview_energy_action(
+            d,
+            &preview_request,
+            None,
+            false,
+            Some(pcgen_core::actions::ActionCost::FullRound),
+        )?;
+        let mut initial_facts = Vec::new();
+        let mut attempt_context = d.clone();
+        let initial_injuries = self.resolve_hail_initial_injuries(
+            d,
+            &mut attempt_context,
+            preview.effective_level,
+            injuries,
+            &mut initial_facts,
+        )?;
+        let defensive = self.resolve_hail_initial_defensive(
+            d,
+            &mut attempt_context,
+            preview.effective_level,
+            defensive_die,
+            &mut initial_facts,
+        )?;
+        let arcane_failure_percent = preview
+            .arcane_failure_percent
+            .filter(|percent| *percent <= 100)
+            .ok_or_else(|| {
+                EngineError::missing_evidence(
+                    "Verify the applicable arcane spell failure chance before beginning the one-round spell",
+                )
+            })?;
         let mut result = self.cast_and_record_action(
             &attempt_context,
             request,
@@ -519,15 +620,15 @@ impl Engine {
             .keys()
             .find(|key| !d.class_play.scene.cast_effects.contains_key(*key))
             .cloned()
-            .ok_or("Frozen casting event unavailable")?;
+            .ok_or_else(|| EngineError::rule_failure("Frozen casting event unavailable"))?;
         let effect = result
             .state
             .scene
             .cast_effects
             .remove(&key)
-            .ok_or("Frozen casting event unavailable")?;
-        let spell_level =
-            u32::try_from(preview.effective_level).map_err(|_| "Invalid effective spell level")?;
+            .ok_or_else(|| EngineError::rule_failure("Frozen casting event unavailable"))?;
+        let spell_level = u32::try_from(preview.effective_level)
+            .map_err(|_| EngineError::invalid_input("Invalid effective spell level"))?;
         let mut distractions = std::collections::BTreeMap::new();
         let ended = if initial_injuries
             .iter()
@@ -541,7 +642,7 @@ impl Engine {
                 .map(|_| "Failed initial defensive casting Concentration".to_string())
         };
         if let Some(check) = defensive {
-            result.facts.push(format!("Defensive casting: Concentration {} vs DC {}, passed {}. Combat Casting applies only to this qualifying check; no provocation from the attempt.",check.total,check.dc,check.passed));
+            result.facts.push(format!("Defensive casting: Concentration {} vs DC {}, passed {}. Combat Casting applies only to this qualifying check; no provocation from the attempt.", check.total, check.dc, check.passed));
             distractions.insert("initial-defensive-casting".into(), check);
         }
         let failed = ended.is_some();
@@ -566,8 +667,11 @@ impl Engine {
             .facts
             .retain(|fact| !fact.starts_with("Recorded casting"));
         result.success = !failed;
-        result.facts.push(if failed {format!("Hail of Stone {key} lost to failed initial Concentration; full-round action and spell resources spent once, with no active effect or refund")}
-            else {format!("One-round Hail of Stone {key} started: full-round action and casting resources spent once. No active spell effect exists yet. Complete at the next own-turn boundary, not before encounter second {ready_at}; maintain concentration.")});
+        result.facts.push(if failed {
+            format!("Hail of Stone {key} lost to failed initial Concentration; full-round action and spell resources spent once, with no active effect or refund")
+        } else {
+            format!("One-round Hail of Stone {key} started: full-round action and casting resources spent once. No active spell effect exists yet. Complete at the next own-turn boundary, not before encounter second {ready_at}; maintain concentration.")
+        });
         Ok(result)
     }
     pub fn resolve_one_round_casting_injury(
@@ -576,21 +680,23 @@ impl Engine {
         key: &str,
         index: usize,
         die: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let casting = d
             .class_play
             .arcane
             .one_round_castings
             .get(key)
             .filter(|casting| !casting.completed && casting.ended.is_none())
-            .ok_or("No active one-round casting")?;
+            .ok_or_else(|| EngineError::rule_failure("No active one-round casting"))?;
         let injury = casting
             .injuries
             .get(index)
             .filter(|injury| injury.passed.is_none())
-            .ok_or("Unknown or resolved casting injury")?;
+            .ok_or_else(|| EngineError::invalid_input("Unknown or resolved casting injury"))?;
         if !(1..=20).contains(&die) {
-            return Err("Supply a Concentration d20 from 1 to 20".into());
+            return Err(EngineError::invalid_input(
+                "Supply a Concentration d20 from 1 to 20",
+            ));
         }
         let damage = if injury.continuous {
             injury.damage / 2
@@ -599,7 +705,7 @@ impl Engine {
         };
         let dc = (10i64 + i64::from(casting.spell_level))
             .checked_add(damage)
-            .ok_or("Concentration DC overflow")?;
+            .ok_or_else(|| EngineError::overflow("Concentration DC overflow"))?;
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
         let total = self.actual_concentration_total(
@@ -618,11 +724,11 @@ impl Engine {
             .arcane
             .one_round_castings
             .get_mut(key)
-            .ok_or("Casting unavailable")?;
+            .ok_or_else(|| EngineError::rule_failure("Casting unavailable"))?;
         let injury = casting
             .injuries
             .get_mut(index)
-            .ok_or("Injury unavailable")?;
+            .ok_or_else(|| EngineError::rule_failure("Injury unavailable"))?;
         injury.die = Some(die);
         injury.total = Some(total);
         injury.passed = Some(passed);
@@ -630,16 +736,18 @@ impl Engine {
             casting.ended = Some("Failed injury Concentration check".into());
         }
         facts.push(format!("One-round casting {key}: Concentration {total} vs DC {dc}; passed {passed}. A failed casting loses its committed resources without creating an effect."));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::primitives::sla::finish_checked(state, passed, facts)
     }
     pub fn end_one_round_casting(
         &self,
         d: &CharacterDraft,
         key: &str,
         reason: &str,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if reason.trim().is_empty() || reason.len() > 1000 {
-            return Err("Record the interruption or abandonment reason".into());
+            return Err(EngineError::invalid_input(
+                "Record the interruption or abandonment reason",
+            ));
         }
         let mut state = d.class_play.clone();
         let casting = state
@@ -647,16 +755,16 @@ impl Engine {
             .one_round_castings
             .get_mut(key)
             .filter(|casting| !casting.completed && casting.ended.is_none())
-            .ok_or("No active one-round casting")?;
+            .ok_or_else(|| EngineError::rule_failure("No active one-round casting"))?;
         casting.ended = Some(reason.into());
-        crate::feature_resolution::finish(state,false,vec![format!("One-round casting {key} ended: {reason}. Committed action, spell slot and preparation are not refunded.")])
+        crate::primitives::sla::finish_checked(state,false,vec![format!("One-round casting {key} ended: {reason}. Committed action, spell slot and preparation are not refunded.")])
     }
     pub fn complete_one_round_casting(
         &self,
         d: &CharacterDraft,
         key: &str,
         other_interruptions_resolved: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.complete_one_round_casting_with_failure(d, key, other_interruptions_resolved, None)
     }
     pub fn complete_one_round_casting_with_failure(
@@ -665,7 +773,7 @@ impl Engine {
         key: &str,
         other_interruptions_resolved: bool,
         failure_die: Option<u32>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.require_wu_jen_taboo_spellcasting(d)?;
         let casting = d
             .class_play
@@ -673,7 +781,7 @@ impl Engine {
             .one_round_castings
             .get(key)
             .filter(|casting| !casting.completed && casting.ended.is_none())
-            .ok_or("No active one-round casting")?;
+            .ok_or_else(|| EngineError::rule_failure("No active one-round casting"))?;
         let turn = d
             .class_play
             .combat
@@ -681,9 +789,15 @@ impl Engine {
             .reactive_actions
             .as_ref()
             .filter(|turn| turn.own_turn_open)
-            .ok_or("Complete at the next actual own-turn boundary")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("Complete at the next actual own-turn boundary")
+            })?;
         if !other_interruptions_resolved
-            || turn.turn != casting.started_turn.checked_add(1).ok_or("Turn overflow")?
+            || turn.turn
+                != casting
+                    .started_turn
+                    .checked_add(1)
+                    .ok_or_else(|| EngineError::overflow("Turn overflow"))?
             || d.class_play.scene.encounter.seconds < casting.ready_at
             || turn.swift_used
             || d.class_play.combat.tactics.own_standard_action_turn == Some(turn.turn)
@@ -697,7 +811,9 @@ impl Engine {
                 .iter()
                 .any(|injury| injury.passed != Some(true))
         {
-            return Err("Complete at the next own-turn boundary before acting, after the full casting round and all concentration/distraction checks".into());
+            return Err(EngineError::rule_failure(
+                "Complete at the next own-turn boundary before acting, after the full casting round and all concentration/distraction checks",
+            ));
         }
         if !crate::dragon_aura::conscious_source(&d.class_play)
             || [
@@ -712,19 +828,29 @@ impl Engine {
             .iter()
             .any(|condition| crate::combat::condition(&d.class_play, "self", condition))
         {
-            return Err("The caster's current condition prevents completion of this one-round spell; record its interruption".into());
+            return Err(EngineError::rule_failure(
+                "The caster's current condition prevents completion of this one-round spell; record its interruption",
+            ));
         }
         if d.class_play.scene.cast_effects.contains_key(key) {
-            return Err("Casting event identity already exists".into());
+            return Err(EngineError::rule_failure(
+                "Casting event identity already exists",
+            ));
         }
         if casting.arcane_failure_percent > 100 {
-            return Err("Invalid frozen arcane failure percentage".into());
+            return Err(EngineError::rule_data(
+                "Invalid frozen arcane failure percentage",
+            ));
         }
         let die = if casting.arcane_failure_percent > 0 {
             Some(
                 failure_die
                     .filter(|die| (1..=100).contains(die))
-                    .ok_or("Supply the arcane spell failure percentile at completion")?,
+                    .ok_or_else(|| {
+                        EngineError::invalid_input(
+                            "Supply the arcane spell failure percentile at completion",
+                        )
+                    })?,
             )
         } else {
             None
@@ -741,7 +867,7 @@ impl Engine {
             .arcane
             .one_round_castings
             .get_mut(key)
-            .ok_or("Casting unavailable")?;
+            .ok_or_else(|| EngineError::rule_failure("Casting unavailable"))?;
         pending.arcane_failure_die = die;
         if failed {
             pending.ended = Some(format!(
@@ -753,11 +879,11 @@ impl Engine {
             pending.completed = true;
             pending.completed_at = Some(state.scene.encounter.seconds);
         }
-        crate::feature_resolution::finish(
+        crate::primitives::sla::finish_checked(
             state,
             !failed,
             vec![if failed {
-                format!("One-round spell {key} failed its frozen {}% arcane failure check (d100 {}); no active effect created, committed resources remain spent",casting.arcane_failure_percent,die.unwrap_or(0))
+                format!("One-round spell {key} failed its frozen {}% arcane failure check (d100 {}); no active effect created, committed resources remain spent", casting.arcane_failure_percent, die.unwrap_or(0))
             } else {
                 format!("One-round spell {key} completed at the next own-turn boundary; resolve native target defenses and damage now. No second action, slot or preparation spent.")
             }],

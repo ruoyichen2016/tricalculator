@@ -16,8 +16,8 @@ use pcgen_builder::{evaluate_extension_quarantine, BuilderError, DomainQuarantin
 use pcgen_core::rule_lens::RuleLens;
 use pcgen_engine::CharacterSnapshot;
 use pcgen_tex::{
-    compile_sheet_pdf_with_extras, render_sheet_with_extras, CompileConfig, SheetExtras,
-    SheetTheme, TexExportConfig,
+    build_sheet_extras, compile_sheet_pdf_with_extras, render_sheet_with_extras, CompileConfig,
+    SheetExtras, SheetTheme, TexExportConfig,
 };
 use serde::Deserialize;
 
@@ -92,12 +92,7 @@ fn prepare_tex_input(
     }
 
     let lens = engine.effective_rule_lens(&envelope.character);
-    let extras = SheetExtras {
-        weapons: snapshot.multi_modal_weapons.clone(),
-        skill_cut: engine.effective_cut_spec(&envelope.character).cloned(),
-        build_history: envelope.character.build_history.clone(),
-        ..SheetExtras::default()
-    };
+    let extras = build_sheet_extras(engine.as_core(), &envelope.character, &snapshot);
 
     Ok(PreparedTexInput {
         snapshot,

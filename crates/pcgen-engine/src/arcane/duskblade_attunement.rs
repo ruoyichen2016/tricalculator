@@ -1,5 +1,9 @@
 //! PHB II p.24 Arcane Attunement: native Flare activation and shared payment.
-use crate::{class_play::PlayResult, CharacterDraft, Engine};
+
+#[path = "duskblade_ledger.rs"]
+pub mod ledger;
+
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 pub(crate) fn refresh_lights(state: &mut pcgen_core::class_play::ClassPlay) {
     let origin = state
         .scene
@@ -144,16 +148,13 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         ctx: DuskbladeAttunementContext<'_>,
-    ) -> Result<
-        (
-            pcgen_core::class_play::ClassPlay,
-            i32,
-            i32,
-            bool,
-            Vec<String>,
-        ),
-        String,
-    > {
+    ) -> EngineResult<(
+        pcgen_core::class_play::ClassPlay,
+        i32,
+        i32,
+        bool,
+        Vec<String>,
+    )> {
         let DuskbladeAttunementContext {
             source,
             activation,
@@ -161,10 +162,10 @@ impl Engine {
             actual_context,
         } = ctx;
         crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
-        crate::native_charge::require_ordinary_action(d)?;
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        crate::combat::require_confusion_spell_allowed(d)?;
+        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
         if d.level_in_class("Duskblade") == 0
             || suppressed
             || !actual_context
@@ -172,19 +173,24 @@ impl Engine {
             || source.len() > 1000
             || d.class_play.scene.encounter.rage.is_some()
         {
-            return Err("Require acquired unsuppressed Arcane Attunement, actual resolved opportunity context with source".into());
+            return Err(EngineError::rule_failure(
+                "Require acquired unsuppressed Arcane Attunement, actual resolved opportunity context with source",
+            ));
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let int = *snapshot
             .stats
             .get("INT")
-            .ok_or("Intelligence unavailable")?;
-        let cha = *snapshot.stats.get("CHA").ok_or("Charisma unavailable")?;
-        let cap = (3 + (int - 10).div_euclid(2)).max(0) as u32;
-        const KEY: &str = "Duskblade: Arcane Attunement";
+            .ok_or_else(|| EngineError::missing_evidence("Intelligence unavailable"))?;
+        let cha = *snapshot
+            .stats
+            .get("CHA")
+            .ok_or_else(|| EngineError::missing_evidence("Charisma unavailable"))?;
+        let cap = ledger::arcane_attunement_capacity(int);
+        const KEY: &str = ledger::ARCANE_ATTUNEMENT_DAILY_KEY;
         let used = d
             .class_play
             .scene
@@ -194,10 +200,12 @@ impl Engine {
             .copied()
             .unwrap_or(0);
         if used >= cap {
-            return Err("No shared Arcane Attunement uses remain".into());
+            return Err(EngineError::rule_failure(
+                "No shared Arcane Attunement uses remain",
+            ));
         }
-        let level =
-            i32::try_from(d.level_in_class("Duskblade")).map_err(|_| "Caster level overflow")?;
+        let level = i32::try_from(d.level_in_class("Duskblade"))
+            .map_err(|_| EngineError::overflow("Caster level overflow"))?;
         let cl = crate::spellthief::hampered_caster_level(&d.class_play, "self", level)?;
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
@@ -233,18 +241,23 @@ impl Engine {
             &mut facts,
         )?;
         passed &= self.resolve_grappled_casting_check(d, &mut state, 0, &mut facts)?;
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state)
+            .map_err(EngineError::from_legacy)?;
         state.scene.resources.daily.insert(KEY.into(), used + 1);
-        facts.push(format!("Arcane Attunement activation passed {passed}: one standard action and shared use {}/{cap} spent; no spell slot, components or armor failure. Source: {source}",used+1));
+        facts.push(format!(
+            "Arcane Attunement activation passed {passed}: one standard action and shared use {}/{cap} spent; no spell slot, components or armor failure. Source: {source}",
+            used + 1
+        ));
         Ok((state, cl, 10 + (cha - 10).div_euclid(2), passed, facts))
     }
+
     pub fn activate_duskblade_flare(
         &self,
         d: &CharacterDraft,
         target: &str,
         sightless: bool,
         ctx: DuskbladeAttunementContext<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let source = ctx.source;
         let (mut state, cl, dc, passed, mut facts) = self.pay_duskblade_attunement(d, ctx)?;
         let origin = d
@@ -252,19 +265,21 @@ impl Engine {
             .scene
             .actors
             .get("self")
-            .ok_or("Register self")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         let recipient = d
             .class_play
             .scene
             .actors
             .get(target)
-            .ok_or("Register Flare target")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register Flare target"))?;
         crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
         if recipient.dead
             || recipient.path != pcgen_core::class_play::TargetPath::Clear
             || crate::targeting::distance(origin, recipient) > 25 + 5 * (cl.max(0) as u32 / 2)
         {
-            return Err("Flare requires a surviving actual target within close range and clear line of effect".into());
+            return Err(EngineError::rule_failure(
+                "Flare requires a surviving actual target within close range and clear line of effect",
+            ));
         }
         if passed {
             let casting = self.record_spell_like_effect(d, &mut state, "self", "Flare", cl, dc)?;
@@ -272,7 +287,7 @@ impl Engine {
                 .scene
                 .cast_effects
                 .get_mut(&casting)
-                .ok_or("Flare effect unavailable")?;
+                .ok_or_else(|| EngineError::rule_failure("Flare effect unavailable"))?;
             event.source_class = Some("Duskblade".into());
             event.bound_target = Some(target.into());
             event.defense = Some(pcgen_core::magic::SpellDefenseRule {
@@ -287,10 +302,13 @@ impl Engine {
                 sightless,
                 source: source.trim().into(),
             });
-            facts.push(format!("Arcane Attunement Flare casting {casting}: actual CL {cl}, Charisma-based zero-level SLA DC {dc}; target Fortitude and SR pending. Source: {source}"));
+            facts.push(format!(
+                "Arcane Attunement Flare casting {casting}: actual CL {cl}, Charisma-based zero-level SLA DC {dc}; target Fortitude and SR pending. Source: {source}"
+            ));
         }
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::primitives::sla::finish_checked(state, passed, facts)
     }
+
     pub fn activate_duskblade_read_magic(
         &self,
         d: &CharacterDraft,
@@ -298,7 +316,7 @@ impl Engine {
         activation: &pcgen_core::tactics::DetectMagicActivation,
         suppressed: bool,
         actual_context: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let (mut state, cl, dc, passed, mut facts) = self.pay_duskblade_attunement(
             d,
             DuskbladeAttunementContext {
@@ -312,18 +330,22 @@ impl Engine {
             let casting =
                 self.record_spell_like_effect(d, &mut state, "self", "Read Magic", cl, dc)?;
             let seconds = u64::try_from(cl)
-                .map_err(|_| "Read Magic requires positive caster level")?
+                .map_err(|_| {
+                    EngineError::rule_failure("Read Magic requires positive caster level")
+                })?
                 .checked_mul(600)
-                .ok_or("Read Magic duration overflow")?;
+                .ok_or_else(|| EngineError::overflow("Read Magic duration overflow"))?;
             if seconds == 0 {
-                return Err("Read Magic requires positive caster level".into());
+                return Err(EngineError::rule_failure(
+                    "Read Magic requires positive caster level",
+                ));
             }
             let expires = state
                 .scene
                 .encounter
                 .seconds
                 .checked_add(seconds)
-                .ok_or("Read Magic expiration overflow")?;
+                .ok_or_else(|| EngineError::overflow("Read Magic expiration overflow"))?;
             if let Some(effect) = state.scene.cast_effects.get_mut(&casting) {
                 effect.source_class = Some("Duskblade".into());
                 effect.bound_target = Some("self".into());
@@ -338,18 +360,23 @@ impl Engine {
                     ended: None,
                 },
             );
-            facts.push(format!("Read Magic session {casting} active through second {expires}; permits sourced reading at one page per minute. No writing is deciphered or spell learned by activation alone"));
+            facts.push(format!(
+                "Read Magic session {casting} active through second {expires}; permits sourced reading at one page per minute. No writing is deciphered or spell learned by activation alone"
+            ));
         }
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::primitives::sla::finish_checked(state, passed, facts)
     }
+
     pub fn end_native_read_magic(
         &self,
         d: &CharacterDraft,
         session: &str,
         source: &str,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if source.trim().is_empty() || source.len() > 1000 {
-            return Err("Record Read Magic ending or suppression source".into());
+            return Err(EngineError::invalid_input(
+                "Record Read Magic ending or suppression source",
+            ));
         }
         let mut state = d.class_play.clone();
         let record = state
@@ -357,19 +384,25 @@ impl Engine {
             .read_magic_sessions
             .get_mut(session)
             .filter(|record| record.ended.is_none())
-            .ok_or("No unended native Read Magic session")?;
+            .ok_or_else(|| EngineError::rule_failure("No unended native Read Magic session"))?;
         record.ended = Some(source.trim().into());
         if let Some(cast) = state.scene.cast_effects.get_mut(session) {
             cast.ended = true;
         }
-        crate::feature_resolution::finish(state,true,vec![format!("Read Magic {session} ended; previously deciphered writing is unaffected and daily use is not refunded. Source: {source}")])
+        crate::primitives::sla::finish_checked(
+            state,
+            true,
+            vec![format!(
+                "Read Magic {session} ended; previously deciphered writing is unaffected and daily use is not refunded. Source: {source}"
+            )],
+        )
     }
 
     pub fn decipher_with_native_read_magic(
         &self,
         d: &CharacterDraft,
         req: NativeReadMagicDecipher<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let NativeReadMagicDecipher {
             event,
             session,
@@ -379,8 +412,8 @@ impl Engine {
             source,
             actual_reading,
         } = req;
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
         if !actual_reading
             || event.trim().is_empty()
             || event.len() > 200
@@ -389,10 +422,14 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            return Err("Record a unique actual reading, page count and source-confirmed access, sight and uninterrupted reading interval".into());
+            return Err(EngineError::invalid_input(
+                "Record a unique actual reading, page count and source-confirmed access, sight and uninterrupted reading interval",
+            ));
         }
         if crate::combat::blinded(&d.class_play, "self") {
-            return Err("Read Magic reading requires actual visual access".into());
+            return Err(EngineError::rule_failure(
+                "Read Magic reading requires actual visual access",
+            ));
         }
         let record = d
             .class_play
@@ -400,11 +437,13 @@ impl Engine {
             .read_magic_sessions
             .get(session)
             .filter(|record| record.ended.is_none())
-            .ok_or("Select an unended native Read Magic session")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("Select an unended native Read Magic session")
+            })?;
         let now = d.class_play.scene.encounter.seconds;
         let completed = started
             .checked_add(u64::from(pages) * 60)
-            .ok_or("Read Magic reading time overflow")?;
+            .ok_or_else(|| EngineError::overflow("Read Magic reading time overflow"))?;
         if started < record.started
             || completed > now
             || now > record.expires
@@ -414,7 +453,9 @@ impl Engine {
                 .get(session)
                 .is_none_or(|cast| cast.ended)
         {
-            Err("Actual reading must fit the original active Read Magic interval at one page per minute; advance actual time before completion")?;
+            return Err(EngineError::rule_failure(
+                "Actual reading must fit the original active Read Magic interval at one page per minute; advance actual time before completion",
+            ));
         }
         if d.class_play
             .arcane
@@ -422,20 +463,22 @@ impl Engine {
             .values()
             .any(|prior| started < prior.completed && completed > prior.started)
         {
-            return Err(
-                "This actual reading interval overlaps already committed magical reading".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "This actual reading interval overlaps already committed magical reading",
+            ));
         }
         let mut result = if let Some(inscription) =
             d.class_play.arcane.magical_inscriptions.get(writing)
         {
             if crate::magic_domain::physical_scroll_consumed(&d.class_play, &inscription.document) {
-                return Err("This physical scroll section has already been consumed; Read Magic cannot restore erased writing".into());
+                return Err(EngineError::rule_failure(
+                    "This physical scroll section has already been consumed; Read Magic cannot restore erased writing",
+                ));
             }
             if inscription.deciphered || pages != inscription.pages {
-                return Err(
-                    "Select an unread inscription and its actual registered page count".into(),
-                );
+                return Err(EngineError::invalid_input(
+                    "Select an unread inscription and its actual registered page count",
+                ));
             }
             let document = inscription.document.clone();
             let mut state = d.class_play.clone();
@@ -445,7 +488,13 @@ impl Engine {
                 "native_read_magic",
                 source,
             );
-            crate::feature_resolution::finish(state,true,vec![format!("Physical inscription {document} deciphered; aliases of this same writing remain readable after Read Magic ends. No contained magic is automatically activated")])?
+            crate::primitives::sla::finish_checked(
+                state,
+                true,
+                vec![format!(
+                    "Physical inscription {document} deciphered; aliases of this same writing remain readable after Read Magic ends. No contained magic is automatically activated"
+                )],
+            )?
         } else {
             self.decipher_wu_jen_writing(d, writing, None, Some("read_magic"), source, true)?
         };
@@ -460,7 +509,9 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        result.facts.push(format!("Read Magic {session}: writing {writing}, {pages} pages during seconds {started}–{completed}; permanently deciphered through existing physical-document alias handling, without learning or preparing the spell. Source: {source}"));
+        result.facts.push(format!(
+            "Read Magic {session}: writing {writing}, {pages} pages during seconds {started}–{completed}; permanently deciphered through existing physical-document alias handling, without learning or preparing the spell. Source: {source}"
+        ));
         Ok(result)
     }
 
@@ -471,7 +522,7 @@ impl Engine {
         document: &str,
         pages: u32,
         source: &str,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if id.trim().is_empty()
             || id.len() > 200
             || document.trim().is_empty()
@@ -482,7 +533,9 @@ impl Engine {
             || d.class_play.arcane.magical_inscriptions.contains_key(id)
             || d.class_play.arcane.wu_jen_writings.contains_key(id)
         {
-            return Err("Record a new inscription ID, exact physical writing/section identity, bounded page count and source".into());
+            return Err(EngineError::invalid_input(
+                "Record a new inscription ID, exact physical writing/section identity, bounded page count and source",
+            ));
         }
         let document = document.trim();
         let aliases = d
@@ -493,10 +546,9 @@ impl Engine {
             .filter(|writing| writing.document == document)
             .collect::<Vec<_>>();
         if aliases.iter().any(|writing| writing.pages != pages) {
-            return Err(
-                "Aliases of the same physical inscription must retain the original page count"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Aliases of the same physical inscription must retain the original page count",
+            ));
         }
         let deciphered = aliases.iter().any(|writing| writing.deciphered)
             || crate::magic_domain::physical_scroll_readable(&d.class_play, document);
@@ -510,14 +562,20 @@ impl Engine {
                 deciphered,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Inscription {id} registered: {pages} pages, previously deciphered {deciphered}. Registration grants no ownership, access, reading, spell knowledge or magic activation. Source: {source}")])
+        crate::primitives::sla::finish_checked(
+            state,
+            true,
+            vec![format!(
+                "Inscription {id} registered: {pages} pages, previously deciphered {deciphered}. Registration grants no ownership, access, reading, spell knowledge or magic activation. Source: {source}"
+            )],
+        )
     }
 
     pub fn identify_ward_with_read_magic(
         &self,
         d: &CharacterDraft,
         req: ReadMagicWardIdentification<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let ReadMagicWardIdentification {
             event,
             session,
@@ -528,8 +586,8 @@ impl Engine {
             source,
             actual_context,
         } = req;
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
         if !actual_context
             || event.trim().is_empty()
             || event.len() > 200
@@ -542,7 +600,9 @@ impl Engine {
             || source.len() > 1000
             || crate::combat::blinded(&d.class_play, "self")
         {
-            return Err("Require a new actual ward-identification event, visual access, actual Spellcraft d20 and source-resolved ward/hazard context".into());
+            return Err(EngineError::invalid_input(
+                "Require a new actual ward-identification event, visual access, actual Spellcraft d20 and source-resolved ward/hazard context",
+            ));
         }
         let record = d
             .class_play
@@ -552,7 +612,7 @@ impl Engine {
             .filter(|record| {
                 record.ended.is_none() && record.expires > d.class_play.scene.encounter.seconds
             })
-            .ok_or("Require active native Read Magic")?;
+            .ok_or_else(|| EngineError::rule_failure("Require active native Read Magic"))?;
         if d.class_play
             .scene
             .cast_effects
@@ -560,15 +620,30 @@ impl Engine {
             .is_none_or(|cast| cast.ended)
             || record.started > d.class_play.scene.encounter.seconds
         {
-            return Err("Original Read Magic effect is unavailable".into());
+            return Err(EngineError::rule_failure(
+                "Original Read Magic effect is unavailable",
+            ));
         }
         let writing = d
             .class_play
             .arcane
             .magical_inscriptions
             .get(inscription)
-            .ok_or("Register this actual physical ward inscription first")?;
-        let dc=match (kind,spell_level) {("glyph",None)=>13,("greater_glyph",None)=>16,("symbol",Some(level)) if (1..=9).contains(&level)=>10+level,_=>return Err("Choose glyph or greater_glyph without a spell level, or symbol with its actual spell level 1–9".into())};
+            .ok_or_else(|| {
+                EngineError::missing_evidence(
+                    "Register this actual physical ward inscription first",
+                )
+            })?;
+        let dc = match (kind, spell_level) {
+            ("glyph", None) => 13,
+            ("greater_glyph", None) => 16,
+            ("symbol", Some(level)) if (1..=9).contains(&level) => 10 + level,
+            _ => {
+                return Err(EngineError::invalid_input(
+                    "Choose glyph or greater_glyph without a spell level, or symbol with its actual spell level 1–9",
+                ));
+            }
+        };
         if d.class_play
             .arcane
             .read_magic_ward_checks
@@ -578,9 +653,13 @@ impl Engine {
                     && (prior.kind != kind || prior.spell_level != spell_level)
             })
         {
-            return Err("This physical ward already has a different source-recorded kind or spell level; resolve that history before another check".into());
+            return Err(EngineError::rule_failure(
+                "This physical ward already has a different source-recorded kind or spell level; resolve that history before another check",
+            ));
         }
-        let total = self.skill_check_total(d, "Spellcraft", Some(die), false)?;
+        let total = self
+            .skill_check_total(d, "Spellcraft", Some(die), false)
+            .map_err(EngineError::from_legacy)?;
         let passed = total >= i64::from(dc);
         let mut state = d.class_play.clone();
         state.arcane.read_magic_ward_checks.insert(
@@ -599,7 +678,13 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,passed,vec![format!("Read Magic identifies ward {inscription}: Spellcraft {total} vs DC {dc}, passed {passed}. No additional standard/move action, reading-page time or daily use is charged. The ward is not disarmed, dispelled or automatically triggered; actual hazard and retry eligibility remain source-resolved. Source: {source}")])
+        crate::primitives::sla::finish_checked(
+            state,
+            passed,
+            vec![format!(
+                "Read Magic identifies ward {inscription}: Spellcraft {total} vs DC {dc}, passed {passed}. No additional standard/move action, reading-page time or daily use is charged. The ward is not disarmed, dispelled or automatically triggered; actual hazard and retry eligibility remain source-resolved. Source: {source}"
+            )],
+        )
     }
 
     pub fn activate_duskblade_dancing_lights(
@@ -608,7 +693,7 @@ impl Engine {
         center: [i32; 2],
         positions: Vec<[i32; 2]>,
         ctx: DuskbladeAttunementContext<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let source = ctx.source;
         if positions.is_empty()
             || positions.len() > 4
@@ -623,23 +708,31 @@ impl Engine {
                         > 10
             })
         {
-            return Err("Choose one to four actual torch lights within one declared ten-foot-radius cluster and bounded grid coordinates".into());
+            return Err(EngineError::invalid_input(
+                "Choose one to four actual torch lights within one declared ten-foot-radius cluster and bounded grid coordinates",
+            ));
         }
         let (mut state, cl, dc, passed, mut facts) = self.pay_duskblade_attunement(d, ctx)?;
-        let origin = state.scene.actors.get("self").ok_or("Register self")?;
+        let origin = state
+            .scene
+            .actors
+            .get("self")
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         let range = 100u32
             .checked_add(
                 u32::try_from(cl)
-                    .map_err(|_| "Invalid Dancing Lights CL")?
+                    .map_err(|_| EngineError::rule_failure("Invalid Dancing Lights CL"))?
                     .checked_mul(10)
-                    .ok_or("Dancing Lights range overflow")?,
+                    .ok_or_else(|| EngineError::overflow("Dancing Lights range overflow"))?,
             )
-            .ok_or("Dancing Lights range overflow")?;
+            .ok_or_else(|| EngineError::overflow("Dancing Lights range overflow"))?;
         if positions.iter().any(|point| {
             crate::monk_actions::step_distance(origin.x, origin.y, point[0], point[1])
                 > u64::from(range)
         }) {
-            return Err("Every created light must be within the captured medium range".into());
+            return Err(EngineError::rule_failure(
+                "Every created light must be within the captured medium range",
+            ));
         }
         if passed {
             let casting =
@@ -649,7 +742,7 @@ impl Engine {
                 .encounter
                 .seconds
                 .checked_add(60)
-                .ok_or("Dancing Lights expiration overflow")?;
+                .ok_or_else(|| EngineError::overflow("Dancing Lights expiration overflow"))?;
             let plane = crate::monk_actions::actor_plane(&state, "self");
             if let Some(cast) = state.scene.cast_effects.get_mut(&casting) {
                 cast.source_class = Some("Duskblade".into());
@@ -673,16 +766,18 @@ impl Engine {
                     ended: None,
                 },
             );
-            facts.push(format!("Dancing Lights {casting}: torch mode, bright 20 feet and shadowy 40 feet per light, expires at second {expires}; actual range {range}. No creatures, concentration requirement or damaging fire created"));
+            facts.push(format!(
+                "Dancing Lights {casting}: torch mode, bright 20 feet and shadowy 40 feet per light, expires at second {expires}; actual range {range}. No creatures, concentration requirement or damaging fire created"
+            ));
         }
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::primitives::sla::finish_checked(state, passed, facts)
     }
 
     pub fn redirect_dancing_lights(
         &self,
         d: &CharacterDraft,
         req: DancingLightsRedirect<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let DancingLightsRedirect {
             casting,
             center,
@@ -691,9 +786,9 @@ impl Engine {
             source,
             actual_routes,
         } = req;
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        crate::combat::require_confusion_nonattack_action(d)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_confusion_nonattack_action(d).map_err(EngineError::from_legacy)?;
         if !actual_routes
             || source.trim().is_empty()
             || source.len() > 1000
@@ -701,7 +796,9 @@ impl Engine {
                 .iter()
                 .any(|coordinate| coordinate.unsigned_abs() > 10000)
         {
-            return Err("Record actual clear light routes, intermediate range/cluster continuity and a bounded source".into());
+            return Err(EngineError::invalid_input(
+                "Record actual clear light routes, intermediate range/cluster continuity and a bounded source",
+            ));
         }
         let mut state = d.class_play.clone();
         refresh_lights(&mut state);
@@ -712,7 +809,7 @@ impl Engine {
             .filter(|lights| {
                 lights.ended.is_none() && lights.expires > state.scene.encounter.seconds
             })
-            .ok_or("Select active Dancing Lights")?;
+            .ok_or_else(|| EngineError::rule_failure("Select active Dancing Lights"))?;
         if positions.len() != lights.points.len()
             || path_feet.len() != positions.len()
             || positions.iter().enumerate().any(|(index, point)| {
@@ -725,16 +822,22 @@ impl Engine {
                         ) > 10
             })
         {
-            Err("Retain each original light index within the declared ten-foot-radius cluster")?;
+            return Err(EngineError::invalid_input(
+                "Retain each original light index within the declared ten-foot-radius cluster",
+            ));
         }
         if lights.points.iter().all(|point| point.ended.is_some()) {
-            return Err("No surviving lights can be redirected".into());
+            return Err(EngineError::rule_failure(
+                "No surviving lights can be redirected",
+            ));
         }
         let round = state.scene.encounter.seconds / 6;
         for (index, point) in lights.points.iter().enumerate() {
             if point.ended.is_some() {
                 if positions[index] != point.position || path_feet[index] != 0 {
-                    return Err("Extinguished lights cannot move or return".into());
+                    return Err(EngineError::rule_failure(
+                        "Extinguished lights cannot move or return",
+                    ));
                 }
                 continue;
             }
@@ -751,22 +854,24 @@ impl Engine {
                 .try_fold(0u32, |total, movement| {
                     total
                         .checked_add(movement.path_feet.get(index).copied().unwrap_or(0))
-                        .ok_or("Light movement total overflow")
+                        .ok_or_else(|| EngineError::overflow("Light movement total overflow"))
                 })?;
             if u64::from(path_feet[index]) < minimum
                 || spent
                     .checked_add(path_feet[index])
                     .is_none_or(|total| total > 100)
             {
-                return Err("Each actual light route must cover displacement and retain the cumulative hundred-foot-per-round limit".into());
+                return Err(EngineError::rule_failure(
+                    "Each actual light route must cover displacement and retain the cumulative hundred-foot-per-round limit",
+                ));
             }
         }
-        crate::reactive_actions::spend_move_action(&mut state)?;
+        crate::reactive_actions::spend_move_action(&mut state).map_err(EngineError::from_legacy)?;
         let lights = state
             .arcane
             .dancing_lights
             .get_mut(casting)
-            .ok_or("Dancing Lights unavailable")?;
+            .ok_or_else(|| EngineError::rule_failure("Dancing Lights unavailable"))?;
         for (point, position) in lights.points.iter_mut().zip(&positions) {
             if point.ended.is_none() {
                 point.position = *position;
@@ -780,19 +885,28 @@ impl Engine {
             source: source.trim().into(),
         });
         refresh_lights(&mut state);
-        crate::feature_resolution::finish(state,true,vec![format!("Dancing Lights {casting} redirected with one move action, no concentration or opportunity attack. Original lifetime, light identities and captured range retained; out-of-range endpoints wink out. Source: {source}")])
+        crate::primitives::sla::finish_checked(
+            state,
+            true,
+            vec![format!(
+                "Dancing Lights {casting} redirected with one move action, no concentration or opportunity attack. Original lifetime, light identities and captured range retained; out-of-range endpoints wink out. Source: {source}"
+            )],
+        )
     }
+
     pub fn dismiss_dancing_lights(
         &self,
         d: &CharacterDraft,
         casting: &str,
         source: &str,
         mental_sla_dismissal_confirmed: bool,
-    ) -> Result<PlayResult, String> {
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
+    ) -> EngineResult<PlayResult> {
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
         if !mental_sla_dismissal_confirmed || source.trim().is_empty() || source.len() > 1000 {
-            Err("Record the actual original caster's mental SLA dismissal and source")?;
+            return Err(EngineError::invalid_input(
+                "Record the actual original caster's mental SLA dismissal and source",
+            ));
         }
         let mut state = d.class_play.clone();
         refresh_lights(&mut state);
@@ -804,19 +918,28 @@ impl Engine {
                 lights.ended.is_none() && lights.expires > state.scene.encounter.seconds
             })
         {
-            return Err("No active Dancing Lights to dismiss".into());
+            return Err(EngineError::rule_failure(
+                "No active Dancing Lights to dismiss",
+            ));
         }
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state)
+            .map_err(EngineError::from_legacy)?;
         state
             .arcane
             .dancing_lights
             .get_mut(casting)
-            .ok_or("Lights unavailable")?
+            .ok_or_else(|| EngineError::rule_failure("Lights unavailable"))?
             .ended = Some(format!("Dismissed by original caster: {source}"));
         if let Some(cast) = state.scene.cast_effects.get_mut(casting) {
             cast.ended = true;
         }
-        crate::feature_resolution::finish(state,true,vec![format!("Dancing Lights {casting} dismissed with one standard action; no opportunity attack, components, use refund or new light. Mental SLA dismissal context: {source}")])
+        crate::primitives::sla::finish_checked(
+            state,
+            true,
+            vec![format!(
+                "Dancing Lights {casting} dismissed with one standard action; no opportunity attack, components, use refund or new light. Mental SLA dismissal context: {source}"
+            )],
+        )
     }
 
     pub fn activate_duskblade_ghost_sound(
@@ -826,7 +949,7 @@ impl Engine {
         character: &str,
         human_volume: u32,
         ctx: DuskbladeAttunementContext<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let source = ctx.source;
         if character.trim().is_empty()
             || character.len() > 1000
@@ -834,23 +957,31 @@ impl Engine {
                 .iter()
                 .any(|coordinate| coordinate.unsigned_abs() > 10000)
         {
-            return Err(
-                "Record fixed sound character and bounded actual origin coordinates".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Record fixed sound character and bounded actual origin coordinates",
+            ));
         }
         let (mut state, cl, dc, passed, mut facts) = self.pay_duskblade_attunement(d, ctx)?;
         let level = u32::try_from(cl)
             .ok()
             .filter(|level| *level > 0)
-            .ok_or("Ghost Sound requires positive effective CL")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("Ghost Sound requires positive effective CL")
+            })?;
         let volume = level.saturating_mul(4).min(20);
-        let actor = state.scene.actors.get("self").ok_or("Register self")?;
+        let actor = state
+            .scene
+            .actors
+            .get("self")
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
         if human_volume == 0
             || human_volume > volume
             || crate::monk_actions::step_distance(actor.x, actor.y, position[0], position[1])
                 > u64::from(25 + 5 * (level / 2))
         {
-            Err("Ghost Sound needs an origin within close range and volume no greater than four humans per CL, maximum twenty")?;
+            return Err(EngineError::rule_failure(
+                "Ghost Sound needs an origin within close range and volume no greater than four humans per CL, maximum twenty",
+            ));
         }
         if passed {
             let casting =
@@ -860,7 +991,7 @@ impl Engine {
                 .encounter
                 .seconds
                 .checked_add(u64::from(level) * 6)
-                .ok_or("Ghost Sound expiry overflow")?;
+                .ok_or_else(|| EngineError::overflow("Ghost Sound expiry overflow"))?;
             let plane = crate::monk_actions::actor_plane(&state, "self");
             if let Some(cast) = state.scene.cast_effects.get_mut(&casting) {
                 cast.source_class = Some("Duskblade".into());
@@ -886,23 +1017,27 @@ impl Engine {
                     disbelief: Default::default(),
                 },
             );
-            facts.push(format!("Ghost Sound {casting}: fixed character {character}, volume {human_volume} humans, expires {expires}. Will disbelief DC {dc} only after actual interaction; no SR or creature created"));
+            facts.push(format!(
+                "Ghost Sound {casting}: fixed character {character}, volume {human_volume} humans, expires {expires}. Will disbelief DC {dc} only after actual interaction; no SR or creature created"
+            ));
         }
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::primitives::sla::finish_checked(state, passed, facts)
     }
+
     pub fn hear_native_ghost_sound(
         &self,
         d: &CharacterDraft,
         req: GhostSoundHearing<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.hear_native_ghost_sound_with_warning(d, req, false)
     }
+
     pub fn hear_native_ghost_sound_with_warning(
         &self,
         d: &CharacterDraft,
         req: GhostSoundHearing<'_>,
         use_warning: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let GhostSoundHearing {
             casting,
             listener,
@@ -912,9 +1047,9 @@ impl Engine {
             actual_hearing,
         } = req;
         if !actual_hearing || source.trim().is_empty() || source.len() > 1000 {
-            return Err(
-                "Record actual auditory access, distance/obstacles and interaction source".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Record actual auditory access, distance/obstacles and interaction source",
+            ));
         }
         let sound = d
             .class_play
@@ -924,21 +1059,23 @@ impl Engine {
             .filter(|sound| {
                 sound.ended.is_none() && sound.expires > d.class_play.scene.encounter.seconds
             })
-            .ok_or("No active native Ghost Sound")?;
+            .ok_or_else(|| EngineError::rule_failure("No active native Ghost Sound"))?;
         if d.class_play
             .scene
             .cast_effects
             .get(casting)
             .is_none_or(|cast| cast.ended)
         {
-            return Err("Original Ghost Sound effect unavailable".into());
+            return Err(EngineError::rule_failure(
+                "Original Ghost Sound effect unavailable",
+            ));
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get(listener)
-            .ok_or("Register the actual listener")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register the actual listener"))?;
         if actor.dead
             || actor.unconscious
             || crate::monk_actions::actor_plane(&d.class_play, listener) != sound.plane
@@ -946,7 +1083,9 @@ impl Engine {
             || crate::combat::condition(&d.class_play, listener, "deaf")
             || crate::combat::condition(&d.class_play, listener, "silenced")
         {
-            return Err("This actor cannot currently hear the recorded same-plane sound".into());
+            return Err(EngineError::rule_failure(
+                "This actor cannot currently hear the recorded same-plane sound",
+            ));
         }
         let mut state = d.class_play.clone();
         let mut facts = vec![];
@@ -963,24 +1102,27 @@ impl Engine {
                     .get(listener)
                     .is_some_and(|save| save.passed)
             {
-                return Err("Require an actual listener who has not already recognized this illusion and a valid d20".into());
+                return Err(EngineError::invalid_input(
+                    "Require an actual listener who has not already recognized this illusion and a valid d20",
+                ));
             }
             if use_warning {
                 if !sound.warnings.contains_key(listener)
                     || sound.warning_disbelief.contains_key(listener)
                 {
-                    return Err(
-                        "Require one unused communicated-warning save for this listener and effect"
-                            .into(),
-                    );
+                    return Err(EngineError::rule_failure(
+                        "Require one unused communicated-warning save for this listener and effect",
+                    ));
                 }
             } else if !interaction || sound.disbelief.contains_key(listener) {
-                return Err("Require actual qualifying interaction and an unused ordinary disbelief attempt; hearing alone grants no save".into());
+                return Err(EngineError::rule_failure(
+                    "Require actual qualifying interaction and an unused ordinary disbelief attempt; hearing alone grants no save",
+                ));
             }
             let bonus = self
                 .effective_save_bonus(d, listener, pcgen_core::magic::SaveKind::Will)?
                 .checked_add(if use_warning { 4 } else { 0 })
-                .ok_or("Ghost Sound save bonus overflow")?;
+                .ok_or_else(|| EngineError::overflow("Ghost Sound save bonus overflow"))?;
             passed = crate::feature_resolution::saving_throw_succeeds(
                 d,
                 listener,
@@ -999,34 +1141,40 @@ impl Engine {
                 .arcane
                 .ghost_sounds
                 .get_mut(casting)
-                .ok_or("Sound unavailable")?;
+                .ok_or_else(|| EngineError::rule_failure("Sound unavailable"))?;
             if use_warning {
                 recorded.warning_disbelief.insert(listener.into(), save);
             } else {
                 recorded.disbelief.insert(listener.into(), save);
             }
-            facts.push(format!("{listener}: Ghost Sound disbelief (communicated warning {use_warning}) Will {die} + {bonus} vs {}, recognized illusion {passed}",sound.save_dc));
+            facts.push(format!(
+                "{listener}: Ghost Sound disbelief (communicated warning {use_warning}) Will {die} + {bonus} vs {}, recognized illusion {passed}",
+                sound.save_dc
+            ));
         } else {
-            facts.push(format!("{listener} actually hears the Ghost Sound; no automatic disbelief save or compelled response"));
+            facts.push(format!(
+                "{listener} actually hears the Ghost Sound; no automatic disbelief save or compelled response"
+            ));
         }
         state
             .arcane
             .ghost_sounds
             .get_mut(casting)
-            .ok_or("Sound unavailable")?
+            .ok_or_else(|| EngineError::rule_failure("Sound unavailable"))?
             .heard
             .insert(listener.into(), source.trim().into());
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::primitives::sla::finish_checked(state, passed, facts)
     }
+
     pub fn dismiss_native_ghost_sound(
         &self,
         d: &CharacterDraft,
         casting: &str,
         source: &str,
         actual_context: bool,
-    ) -> Result<PlayResult, String> {
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
+    ) -> EngineResult<PlayResult> {
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
         if !actual_context
             || source.trim().is_empty()
             || source.len() > 1000
@@ -1039,23 +1187,29 @@ impl Engine {
                     sound.ended.is_none() && sound.expires > d.class_play.scene.encounter.seconds
                 })
         {
-            return Err(
-                "Record an active original Ghost Sound and actual mental SLA dismissal source"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Record an active original Ghost Sound and actual mental SLA dismissal source",
+            ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state)
+            .map_err(EngineError::from_legacy)?;
         state
             .arcane
             .ghost_sounds
             .get_mut(casting)
-            .ok_or("Sound unavailable")?
+            .ok_or_else(|| EngineError::rule_failure("Sound unavailable"))?
             .ended = Some(source.trim().into());
         if let Some(cast) = state.scene.cast_effects.get_mut(casting) {
             cast.ended = true;
         }
-        crate::feature_resolution::finish(state,true,vec![format!("Ghost Sound {casting} dismissed with one standard action, without refund or opportunity attack. Source: {source}")])
+        crate::primitives::sla::finish_checked(
+            state,
+            true,
+            vec![format!(
+                "Ghost Sound {casting} dismissed with one standard action, without refund or opportunity attack. Source: {source}"
+            )],
+        )
     }
 
     pub fn prove_native_ghost_sound(
@@ -1065,7 +1219,7 @@ impl Engine {
         listener: &str,
         source: &str,
         actual_proof: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let sound = d
             .class_play
             .arcane
@@ -1074,7 +1228,7 @@ impl Engine {
             .filter(|sound| {
                 sound.ended.is_none() && sound.expires > d.class_play.scene.encounter.seconds
             })
-            .ok_or("No active Ghost Sound")?;
+            .ok_or_else(|| EngineError::rule_failure("No active Ghost Sound"))?;
         if !actual_proof
             || source.trim().is_empty()
             || source.len() > 1000
@@ -1086,27 +1240,38 @@ impl Engine {
                 .get(casting)
                 .is_none_or(|cast| cast.ended)
         {
-            return Err("Record actual conclusive proof for an existing listener, not mere suspicion or another listener's warning".into());
+            return Err(EngineError::rule_failure(
+                "Record actual conclusive proof for an existing listener, not mere suspicion or another listener's warning",
+            ));
         }
         let actor = d
             .class_play
             .scene
             .actors
             .get(listener)
-            .ok_or("Register listener")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register listener"))?;
         if actor.dead || actor.unconscious {
-            return Err("Listener cannot currently recognize the proof".into());
+            return Err(EngineError::rule_failure(
+                "Listener cannot currently recognize the proof",
+            ));
         }
         let mut state = d.class_play.clone();
         state
             .arcane
             .ghost_sounds
             .get_mut(casting)
-            .ok_or("Sound unavailable")?
+            .ok_or_else(|| EngineError::rule_failure("Sound unavailable"))?
             .proofs
             .insert(listener.into(), source.trim().into());
-        crate::feature_resolution::finish(state,true,vec![format!("{listener} recognizes Ghost Sound {casting} from conclusive proof without a save; prior failed saves retained. No dispel or new action implied. Source: {source}")])
+        crate::primitives::sla::finish_checked(
+            state,
+            true,
+            vec![format!(
+                "{listener} recognizes Ghost Sound {casting} from conclusive proof without a save; prior failed saves retained. No dispel or new action implied. Source: {source}"
+            )],
+        )
     }
+
     pub fn warn_native_ghost_sound(
         &self,
         d: &CharacterDraft,
@@ -1115,7 +1280,7 @@ impl Engine {
         to: &str,
         source: &str,
         actual_communication: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let sound = d
             .class_play
             .arcane
@@ -1124,7 +1289,7 @@ impl Engine {
             .filter(|sound| {
                 sound.ended.is_none() && sound.expires > d.class_play.scene.encounter.seconds
             })
-            .ok_or("No active Ghost Sound")?;
+            .ok_or_else(|| EngineError::rule_failure("No active Ghost Sound"))?;
         let recognized = sound.proofs.contains_key(from)
             || sound.disbelief.get(from).is_some_and(|save| save.passed)
             || sound
@@ -1144,7 +1309,9 @@ impl Engine {
                 .get(casting)
                 .is_none_or(|cast| cast.ended)
         {
-            return Err("Require a recognized source listener, a different actual listener, one new communicated warning and its source".into());
+            return Err(EngineError::rule_failure(
+                "Require a recognized source listener, a different actual listener, one new communicated warning and its source",
+            ));
         }
         for actor in [from, to] {
             if d.class_play
@@ -1153,7 +1320,9 @@ impl Engine {
                 .get(actor)
                 .is_none_or(|actor| actor.dead || actor.unconscious)
             {
-                return Err("Both warning participants must be available; communication capability and actual delivery must be resolved in the source".into());
+                return Err(EngineError::rule_failure(
+                    "Both warning participants must be available; communication capability and actual delivery must be resolved in the source",
+                ));
             }
         }
         let mut state = d.class_play.clone();
@@ -1162,7 +1331,7 @@ impl Engine {
             .arcane
             .ghost_sounds
             .get_mut(casting)
-            .ok_or("Sound unavailable")?
+            .ok_or_else(|| EngineError::rule_failure("Sound unavailable"))?
             .warnings
             .insert(
                 to.into(),
@@ -1172,14 +1341,20 @@ impl Engine {
                     source: source.trim().into(),
                 },
             );
-        crate::feature_resolution::finish(state,true,vec![format!("{from} actually warned {to} about Ghost Sound {casting}: one +4 disbelief save available, no automatic recognition or stacked warning bonus. Original normal save retained. Communication action already source-resolved: {source}")])
+        crate::primitives::sla::finish_checked(
+            state,
+            true,
+            vec![format!(
+                "{from} actually warned {to} about Ghost Sound {casting}: one +4 disbelief save available, no automatic recognition or stacked warning bonus. Original normal save retained. Communication action already source-resolved: {source}"
+            )],
+        )
     }
 
     pub fn listen_for_native_ghost_sound(
         &self,
         d: &CharacterDraft,
         req: GhostSoundListenRequest<'_>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let GhostSoundListenRequest {
             event,
             casting,
@@ -1208,7 +1383,9 @@ impl Engine {
             || source.trim().is_empty()
             || source.len() > 1000
         {
-            return Err("Record one actual Listen event, valid d20, sourced base sound DC and auditory obstacles".into());
+            return Err(EngineError::invalid_input(
+                "Record one actual Listen event, valid d20, sourced base sound DC and auditory obstacles",
+            ));
         }
         let sound = d
             .class_play
@@ -1218,13 +1395,13 @@ impl Engine {
             .filter(|sound| {
                 sound.ended.is_none() && sound.expires > d.class_play.scene.encounter.seconds
             })
-            .ok_or("No active Ghost Sound")?;
+            .ok_or_else(|| EngineError::rule_failure("No active Ghost Sound"))?;
         let actor = d
             .class_play
             .scene
             .actors
             .get(listener)
-            .ok_or("Register listener")?;
+            .ok_or_else(|| EngineError::missing_evidence("Register listener"))?;
         if actor.dead
             || actor.unconscious
             || crate::monk_actions::actor_plane(&d.class_play, listener) != sound.plane
@@ -1237,7 +1414,9 @@ impl Engine {
                 .get(casting)
                 .is_none_or(|cast| cast.ended)
         {
-            return Err("Listener cannot currently hear this active same-plane sound; sleeping wake-up needs separate support".into());
+            return Err(EngineError::rule_failure(
+                "Listener cannot currently hear this active same-plane sound; sleeping wake-up needs separate support",
+            ));
         }
         let previous = d
             .class_play
@@ -1252,18 +1431,26 @@ impl Engine {
                 .is_some_and(|position| position != [actor.x, actor.y])
         });
         if previous.is_some() && !reactive_from_movement && !retry {
-            return Err("Another Listen attempt at the same recorded position needs its move action; a new movement-based reactive opportunity needs a changed actual listener position".into());
+            return Err(EngineError::rule_failure(
+                "Another Listen attempt at the same recorded position needs its move action; a new movement-based reactive opportunity needs a changed actual listener position",
+            ));
         }
         let total = if listener == "self" {
             if external_bonus.is_some() {
-                return Err(
-                    "Self Listen uses native skill totals, not an external replacement bonus"
-                        .into(),
-                );
+                return Err(EngineError::invalid_input(
+                    "Self Listen uses native skill totals, not an external replacement bonus",
+                ));
             }
-            self.skill_check_total(d, "Listen", Some(die), distracted)?
+            self.skill_check_total(d, "Listen", Some(die), distracted)
+                .map_err(EngineError::from_legacy)?
         } else {
-            let bonus=external_bonus.filter(|bonus|bonus.unsigned_abs()<=1000).ok_or("External listener needs its sourced complete current Listen modifier, including native conditions")?;
+            let bonus = external_bonus
+                .filter(|bonus| bonus.unsigned_abs() <= 1000)
+                .ok_or_else(|| {
+                    EngineError::missing_evidence(
+                        "External listener needs its sourced complete current Listen modifier, including native conditions",
+                    )
+                })?;
             i64::from(die) + i64::from(bonus)
         };
         let distance = u32::try_from(crate::monk_actions::step_distance(
@@ -1272,7 +1459,7 @@ impl Engine {
             sound.position[0],
             sound.position[1],
         ))
-        .map_err(|_| "Listen distance overflow")?;
+        .map_err(|_| EngineError::overflow("Listen distance overflow"))?;
         let dc = i64::from(base_dc)
             + i64::from(distance / 10)
             + i64::from(doors) * 5
@@ -1281,11 +1468,10 @@ impl Engine {
         let passed = total >= dc;
         let mut state = d.class_play.clone();
         if retry && listener == "self" {
-            crate::monk_actions::require_action_available(d)?;
-            crate::reactive_actions::spend_move_action(&mut state)?;
+            crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_move_action(&mut state)
+                .map_err(EngineError::from_legacy)?;
         }
-        // External action availability and expenditure belong to the
-        // source-confirmed observer context, never self's turn ledger.
         state.arcane.ghost_sound_listen_checks.insert(
             event.into(),
             pcgen_core::class_play::GhostSoundListenCheck {
@@ -1313,7 +1499,7 @@ impl Engine {
                 .arcane
                 .ghost_sounds
                 .get_mut(casting)
-                .ok_or("Sound unavailable")?;
+                .ok_or_else(|| EngineError::rule_failure("Sound unavailable"))?;
             sound.heard.insert(
                 listener.into(),
                 format!("Native Listen event {event}: {source}"),
@@ -1324,7 +1510,13 @@ impl Engine {
                 });
             }
         }
-        crate::feature_resolution::finish(state,passed,vec![format!("Ghost Sound Listen {event}: {total} vs DC {dc} (base {base_dc}, distance {distance} feet, doors {doors}, stone walls {walls}, distracted {distracted}); heard {passed}. Retry {retry}, new movement-based reactive context {reactive_from_movement}; external retry actions are source-resolved. Hearing alone gives no ordinary disbelief save; a heard DC-80 result recognizes the auditory illusion. No reaction, speech understanding or target compelled action is invented. Source: {source}")])
+        crate::primitives::sla::finish_checked(
+            state,
+            passed,
+            vec![format!(
+                "Ghost Sound Listen {event}: {total} vs DC {dc} (base {base_dc}, distance {distance} feet, doors {doors}, stone walls {walls}, distracted {distracted}); heard {passed}. Retry {retry}, new movement-based reactive context {reactive_from_movement}; external retry actions are source-resolved. Hearing alone gives no ordinary disbelief save; a heard DC-80 result recognizes the auditory illusion. No reaction, speech understanding or target compelled action is invented. Source: {source}"
+            )],
+        )
     }
 
     /// Return the Duskblade's unified [`pcgen_core::magic_track::WeaponChannelAdapter`]

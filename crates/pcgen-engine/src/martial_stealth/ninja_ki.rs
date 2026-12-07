@@ -20,7 +20,7 @@ impl Engine {
     ) -> Result<PlayResult, String> {
         let mut state = d.class_play.clone();
         state.combat.tactics.ninja_ki_suppressed = suppressed;
-        crate::feature_resolution::finish(state,true,vec![format!("Ninja supernatural suppression recorded: {suppressed}. Spent daily uses and expiration times are unchanged.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Ninja supernatural suppression recorded: {suppressed}. Spent daily uses and expiration times are unchanged.")]).map_err(Into::into)
     }
     pub fn activate_ninja_ki_dodge(
         &self,
@@ -95,7 +95,7 @@ impl Engine {
             crate::reactive_actions::spend_swift(&mut state)?;
         }
         state.combat.tactics.ninja_next_swift = expires;
-        crate::feature_resolution::finish(state,true,vec![format!("Ki Dodge: swift action, no opportunity attack; one ki use spent ({}/{cap}); {miss_chance}% miss chance for six seconds. Does not stack with other concealment.",spent+1)])
+        crate::feature_resolution::finish(state,true,vec![format!("Ki Dodge: swift action, no opportunity attack; one ki use spent ({}/{cap}); {miss_chance}% miss chance for six seconds. Does not stack with other concealment.",spent+1)]).map_err(Into::into)
     }
     pub fn ninja_ki_dodge_reaction(
         &self,
@@ -204,6 +204,6 @@ impl Engine {
         }
         hit.ninja_unseen = invisible > 0;
         hit.ninja_concealed = ki.max(invisible).max(other_concealment) > 0;
-        crate::feature_resolution::finish(state,missed,vec![format!("Miss percentile {percentile} vs {chance}%; Entropic Shield/Warding {ward}%; Aura of Unluck {unluck}%; captured ward sources {ward_sources:?}; Ki Dodge {ki}%; invisibility {invisible}%; other remaining concealment {other_concealment}%; True Seeing {attacker_true_seeing}; Blind-Fight reroll {reroll:?}; hit cancelled {missed}. See Invisibility bypasses invisibility alone. Highest chance used once; Blind-Fight permits one eligible melee concealment reroll, never a ward-only reroll or one roll per source.")])
+        crate::feature_resolution::finish(state,missed,vec![format!("Miss percentile {percentile} vs {chance}%; Entropic Shield/Warding {ward}%; Aura of Unluck {unluck}%; captured ward sources {ward_sources:?}; Ki Dodge {ki}%; invisibility {invisible}%; other remaining concealment {other_concealment}%; True Seeing {attacker_true_seeing}; Blind-Fight reroll {reroll:?}; hit cancelled {missed}. See Invisibility bypasses invisibility alone. Highest chance used once; Blind-Fight permits one eligible melee concealment reroll, never a ward-only reroll or one roll per source.")]).map_err(Into::into)
     }
 }

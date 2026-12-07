@@ -198,7 +198,7 @@ impl Engine {
             },
         });
         facts.push(format!("Favored rite begun {passed}: 1,000 actual XP and initial full-round action spent, no level-floor violation. Eight uninterrupted hours and resolved injuries are required; no protective trigger exists before completion. Executed failure or later interruption does not refund the XP component."));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::feature_resolution::finish(state, passed, facts).map_err(Into::into)
     }
     pub fn complete_favored_spirits(
         &self,
@@ -255,7 +255,7 @@ impl Engine {
                 suppressed: false,
                 trigger: None,
             });
-        crate::feature_resolution::finish(state,true,vec!["Favored of the Spirits self protection established until dismissed/discharged. Native HP damage and ability damage/drain now trigger immediate Heal before their death consequences; the explicit Heal CL is current Spirit Shaman class level, not default SLA HD. No second XP cost, slot or daily use.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Favored of the Spirits self protection established until dismissed/discharged. Native HP damage and ability damage/drain now trigger immediate Heal before their death consequences; the explicit Heal CL is current Spirit Shaman class level, not default SLA HD. No second XP cost, slot or daily use.".into()]).map_err(Into::into)
     }
     pub fn resolve_favored_spirits_injury(
         &self,
@@ -317,7 +317,7 @@ impl Engine {
             ));
         }
         facts.push(format!("Favored rite Concentration {total} vs DC {dc}, maintained {passed}; no Combat Casting injury bonus, XP refund or replayed damage."));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::feature_resolution::finish(state, passed, facts).map_err(Into::into)
     }
     pub fn manage_favored_spirits(
         &self,
@@ -381,6 +381,6 @@ impl Engine {
                     .push_str(&format!("; second {now}, {operation}: {}", source.trim()));
             }
         }
-        crate::feature_resolution::finish(state,true,vec!["Actual Favored source event recorded. Interrupted/dismissed/dispelled/discharged protection is not recreated and XP is not refunded. Suppression restoration does not replay an old injury or resurrect an already dead actor.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Actual Favored source event recorded. Interrupted/dismissed/dispelled/discharged protection is not recreated and XP is not refunded. Suppression restoration does not replay an old injury or resurrect an already dead actor.".into()]).map_err(Into::into)
     }
 }

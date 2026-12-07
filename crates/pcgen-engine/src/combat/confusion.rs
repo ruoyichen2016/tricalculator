@@ -404,6 +404,6 @@ impl Engine {
             vec![format!(
                 "Encounter familiar {familiar} belongs to {master}; source {source}. This relationship informs confusion grouping and does not grant familiar abilities."
             )],
-        )
+        ).map_err(Into::into)
     }
 }

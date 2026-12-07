@@ -382,7 +382,7 @@ fn render_class_resources(ui: &mut FormCtx, d: &CharacterDraft, engine: &Engine)
                         });
                     }
                 }
-                Err(e) => ui.err(&e),
+                Err(e) => ui.err(e.to_string()),
             }
             ui.form_defs(
                 "refresh",

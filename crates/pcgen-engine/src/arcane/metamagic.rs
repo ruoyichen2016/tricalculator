@@ -1,19 +1,26 @@
 //! One metamagic transformation path for casting and supernatural applications,
 //! including the two-floor metamagic cost law and orthogonal `Empower + Maximize`
 //! evaluation over `DiceTerm { count, sides, flat_attached }`.
-use crate::{CharacterDraft, Engine};
+
+#[path = "metamagic_ledger.rs"]
+pub mod ledger;
+
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::abstract_values::{DiceTerm, MetamagicAdjustment, TwoFloorMetamagic};
 use pcgen_core::magic::*;
 use pcgen_core::{CompiledRulePack, SpellDefinition};
 use serde::{Deserialize, Serialize};
 
-pub(crate) fn cost(pack: &CompiledRulePack, rule: SpellRule) -> Result<MetamagicCost, String> {
+pub(crate) fn cost(pack: &CompiledRulePack, rule: SpellRule) -> EngineResult<MetamagicCost> {
     pack.entities
         .iter()
         .find(|e| e.metadata.spell_rule == Some(rule))
         .and_then(|e| e.metadata.metamagic_cost)
-        .ok_or_else(|| format!("Metamagic cost is unavailable for {rule:?}"))
+        .ok_or_else(|| {
+            EngineError::rule_data(format!("Metamagic cost is unavailable for {rule:?}"))
+        })
 }
+
 pub(crate) struct MetamagicState<'a> {
     pub(crate) effective: &'a mut i32,
     pub(crate) duration: &'a mut Option<String>,
@@ -28,7 +35,7 @@ pub(crate) fn transform(
     rule: SpellRule,
     inside: bool,
     state: MetamagicState<'_>,
-) -> Result<u32, String> {
+) -> EngineResult<u32> {
     let MetamagicState {
         effective,
         duration,
@@ -43,7 +50,9 @@ pub(crate) fn transform(
                 || spell.profile.instantaneous != Some(false)
                 || spell.profile.discharged != Some(false)
             {
-                return Err("Persistent Spell requires verified personal/fixed range and a noninstantaneous, nondischarged effect".into());
+                return Err(EngineError::rule_failure(
+                    "Persistent Spell requires verified personal/fixed range and a noninstantaneous, nondischarged effect",
+                ));
             }
             *duration = Some("24 hours".into());
         }
@@ -54,7 +63,9 @@ pub(crate) fn transform(
                         || (d.to_lowercase().contains("concentration") && !d.contains('+'))
                 })
             {
-                return Err("Extend requires a verified finite duration without concentration, instantaneous or permanent duration; a '+' tail is not an established exception".into());
+                return Err(EngineError::rule_failure(
+                    "Extend requires a verified finite duration without concentration, instantaneous or permanent duration; a '+' tail is not an established exception",
+                ));
             }
             *duration = duration.as_ref().map(|d| {
                 if d == "24 hours" {
@@ -71,20 +82,24 @@ pub(crate) fn transform(
                 range,
                 SpellRange::Close | SpellRange::Medium | SpellRange::Long
             ) {
-                return Err("Enlarge requires close, medium or long range".into());
+                return Err(EngineError::rule_failure(
+                    "Enlarge requires close, medium or long range",
+                ));
             }
             *multiplier = 2;
         }
         SpellRule::Empower | SpellRule::Maximize => {
             if spell.profile.variable_numeric_effect != Some(true) {
-                return Err("Variable numeric effects are not verified for this spell".into());
+                return Err(EngineError::rule_failure(
+                    "Variable numeric effects are not verified for this spell",
+                ));
             }
         }
         SpellRule::Widen => {
             if spell.profile.widenable != Some(true) {
-                return Err(
-                    "Widen requires a verified burst, emanation, spread, cone or cylinder".into(),
-                );
+                return Err(EngineError::rule_failure(
+                    "Widen requires a verified burst, emanation, spread, cone or cylinder",
+                ));
             }
         }
         SpellRule::Silent | SpellRule::Still => {}
@@ -98,10 +113,16 @@ pub(crate) fn transform(
                         | SpellCastingTime::FullRound
                 )
             ) {
-                return Err("Quicken requires a verified eligible casting time; unknown or Longer profiles need their exact native timing before they can be shortened".into());
+                return Err(EngineError::rule_failure(
+                    "Quicken requires a verified eligible casting time; unknown or Longer profiles need their exact native timing before they can be shortened",
+                ));
             }
         }
-        _ => return Err("This feat needs its dedicated casting parameters".into()),
+        _ => {
+            return Err(EngineError::invalid_input(
+                "This feat needs its dedicated casting parameters",
+            ));
+        }
     }
     Ok(cost)
 }
@@ -131,12 +152,21 @@ pub struct MetamagicResolution {
     pub applied: Vec<SpellRule>,
     pub source: String,
 }
+
+struct ValidatedMetamagicPreview<'a> {
+    feature: &'a MetamagicFeature,
+    spell: &'a SpellDefinition,
+    base: u32,
+    uses: u32,
+    die: u32,
+}
+
 impl Engine {
-    pub fn metamagic_preview(
-        &self,
+    fn validate_metamagic_preview<'a>(
+        &'a self,
         draft: &CharacterDraft,
         request: &MetamagicRequest,
-    ) -> Result<MetamagicResolution, String> {
+    ) -> EngineResult<ValidatedMetamagicPreview<'a>> {
         let levels = crate::engine::effective_class_levels(self.pack(), draft);
         let feature = levels
             .iter()
@@ -147,14 +177,30 @@ impl Engine {
                         .find(|f| f.mode == request.mode && l.level >= f.at_level)
                 })
             })
-            .ok_or("This metamagic feature has not been acquired")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("This metamagic feature has not been acquired")
+            })?;
         if feature.excluded.contains(&request.apply) {
-            return Err("This feature excludes the selected metamagic feat".into());
+            return Err(EngineError::rule_failure(
+                "This feature excludes the selected metamagic feat",
+            ));
         }
         match request.mode {
-            MetamagicMode::Cooperative if !request.adjacent || !request.willing_ally || !request.readied_action => return Err("Cooperative Metamagic requires a readied action, an adjacent willing allied caster, and their spell being cast".into()),
-            MetamagicMode::Effect if !request.ongoing_effect || !(request.adjacent || request.within_effect) => return Err("Metamagic Effect requires an existing ongoing effect and adjacency or presence within it".into()),
-            _=>{}
+            MetamagicMode::Cooperative
+                if !request.adjacent || !request.willing_ally || !request.readied_action =>
+            {
+                return Err(EngineError::rule_failure(
+                    "Cooperative Metamagic requires a readied action, an adjacent willing allied caster, and their spell being cast",
+                ));
+            }
+            MetamagicMode::Effect
+                if !request.ongoing_effect || !(request.adjacent || request.within_effect) =>
+            {
+                return Err(EngineError::rule_failure(
+                    "Metamagic Effect requires an existing ongoing effect and adjacency or presence within it",
+                ));
+            }
+            _ => {}
         }
         let spell = self
             .pack()
@@ -164,20 +210,24 @@ impl Engine {
                 s.name.eq_ignore_ascii_case(&request.spell)
                     || s.id.eq_ignore_ascii_case(&request.spell)
             })
-            .ok_or("Unknown spell")?;
+            .ok_or_else(|| EngineError::invalid_input("Unknown spell"))?;
         let base = *spell
             .class_levels
             .iter()
             .find(|(c, _)| c.eq_ignore_ascii_case(&request.spell_list))
             .map(|(_, l)| l)
-            .ok_or("Spell has no verified level on the original caster's list")?;
+            .ok_or_else(|| {
+                EngineError::rule_data("Spell has no verified level on the original caster's list")
+            })?;
         if request.mode == MetamagicMode::Effect && spell.profile.instantaneous != Some(false) {
-            return Err(
-                "Metamagic Effect requires a verified noninstantaneous spell effect".into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Metamagic Effect requires a verified noninstantaneous spell effect",
+            ));
         }
         if request.mode == MetamagicMode::Effect && cost(self.pack(), request.apply)?.casting_only {
-            return Err("A casting-only feat cannot change an existing effect".into());
+            return Err(EngineError::rule_failure(
+                "A casting-only feat cannot change an existing effect",
+            ));
         }
         let feat = self
             .pack()
@@ -187,21 +237,27 @@ impl Engine {
                 e.metadata.spell_rule == Some(request.apply)
                     && crate::effects::ability_matches_draft(self.pack(), draft, e)
             })
-            .ok_or("The incantatrix does not possess the applied metamagic feat")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure(
+                    "The incantatrix does not possess the applied metamagic feat",
+                )
+            })?;
         let state = self.apply_effects(draft);
         if !state.diagnostics.is_empty() {
-            return Err(state.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(state.diagnostics.join("; ")));
         }
         if feat
             .requirements
             .iter()
             .any(|p| crate::effects::predicate_result(Some(p), draft, &state) != Some(true))
         {
-            return Err("Applied metamagic prerequisites are unmet or unavailable".into());
+            return Err(EngineError::rule_failure(
+                "Applied metamagic prerequisites are unmet or unavailable",
+            ));
         }
         let snapshot = self.evaluate(draft);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         if draft
             .skills
@@ -209,24 +265,54 @@ impl Engine {
             .find(|(s, _)| s.eq_ignore_ascii_case("Spellcraft"))
             .is_none_or(|(_, r)| *r < 1.0)
         {
-            return Err("Spellcraft is trained only; at least one rank is required".into());
+            return Err(EngineError::rule_failure(
+                "Spellcraft is trained only; at least one rank is required",
+            ));
         }
-        let ability = *snapshot
-            .stats
-            .get(&feature.uses_ability)
-            .ok_or("Daily-use ability score is unavailable")?;
+        let ability = *snapshot.stats.get(&feature.uses_ability).ok_or_else(|| {
+            EngineError::missing_evidence("Daily-use ability score is unavailable")
+        })?;
         let uses = (feature.uses_base as i32 + (ability - 10).div_euclid(2)).max(0) as u32;
         if request.spent >= uses {
-            return Err("No daily uses remain for this feature".into());
+            return Err(EngineError::rule_failure(
+                "No daily uses remain for this feature",
+            ));
         }
         let die = match request.roll {
             Some(n) if (1..=20).contains(&n) => n,
-            Some(_) => return Err("A skill roll must be between 1 and 20".into()),
+            Some(_) => {
+                return Err(EngineError::invalid_input(
+                    "A skill roll must be between 1 and 20",
+                ));
+            }
             None if request.threatened || request.distracted => {
-                return Err("Taking 10 is unavailable while threatened or distracted".into())
+                return Err(EngineError::rule_failure(
+                    "Taking 10 is unavailable while threatened or distracted",
+                ));
             }
             None => 10,
         };
+        Ok(ValidatedMetamagicPreview {
+            feature,
+            spell,
+            base,
+            uses,
+            die,
+        })
+    }
+
+    pub fn metamagic_preview(
+        &self,
+        draft: &CharacterDraft,
+        request: &MetamagicRequest,
+    ) -> EngineResult<MetamagicResolution> {
+        let ValidatedMetamagicPreview {
+            feature,
+            spell,
+            base,
+            uses,
+            die,
+        } = self.validate_metamagic_preview(draft, request)?;
         let mut modified = base;
         let mut effective = base as i32;
         let mut duration = spell.profile.duration.clone();
@@ -234,7 +320,9 @@ impl Engine {
         let mut applied = Vec::new();
         for rule in &request.existing {
             if applied.contains(rule) {
-                return Err("Duplicate existing metamagic feat".into());
+                return Err(EngineError::invalid_input(
+                    "Duplicate existing metamagic feat",
+                ));
             }
             applied.push(*rule);
             let adjustment = transform(
@@ -257,11 +345,13 @@ impl Engine {
                         draft,
                         adjustment,
                     ))
-                    .ok_or("Modified spell level overflow")?;
+                    .ok_or_else(|| EngineError::overflow("Modified spell level overflow"))?;
             }
         }
         if applied.contains(&request.apply) {
-            return Err("The spell already has this metamagic feat".into());
+            return Err(EngineError::rule_failure(
+                "The spell already has this metamagic feat",
+            ));
         }
         let original_duration = duration.clone();
         modified = modified
@@ -281,24 +371,27 @@ impl Engine {
                     },
                 )?,
             ))
-            .ok_or("Modified spell level overflow")?;
+            .ok_or_else(|| EngineError::overflow("Modified spell level overflow"))?;
         // Spellcraft uses slot adjustment, never Sanctum's effective spell level.
         let dc = feature
             .dc_per_spell_level
             .checked_mul(modified)
             .and_then(|x| x.checked_add(feature.dc_base))
-            .ok_or("Spellcraft DC overflow")?;
-        let actual_total = self.skill_check_total(
-            draft,
-            "Spellcraft",
-            request.roll,
-            request.threatened || request.distracted,
-        )?;
-        let total = i32::try_from(actual_total).map_err(|_| "Spellcraft total overflow")?;
+            .ok_or_else(|| EngineError::overflow("Spellcraft DC overflow"))?;
+        let actual_total = self
+            .skill_check_total(
+                draft,
+                "Spellcraft",
+                request.roll,
+                request.threatened || request.distracted,
+            )
+            .map_err(EngineError::from_legacy)?;
+        let total = i32::try_from(actual_total)
+            .map_err(|_| EngineError::overflow("Spellcraft total overflow"))?;
         let modifier = total
             .checked_sub(die as i32)
-            .ok_or("Spellcraft modifier overflow")?;
-        let success = i64::from(total) >= i64::from(dc); // Natural 20 is not an automatic skill success.
+            .ok_or_else(|| EngineError::overflow("Spellcraft modifier overflow"))?;
+        let success = i64::from(total) >= i64::from(dc);
         if success {
             applied.push(request.apply);
         }
@@ -337,12 +430,10 @@ impl Engine {
             },
             range_multiplier: if success {
                 multiplier
+            } else if request.existing.contains(&SpellRule::Enlarge) {
+                2
             } else {
-                if request.existing.contains(&SpellRule::Enlarge) {
-                    2
-                } else {
-                    1
-                }
+                1
             },
             applied,
             source: feature.source.clone(),

@@ -128,7 +128,7 @@ impl Engine {
             state,
             true,
             vec!["Queued current blindness/ward miss-chance rolls for the next native melee weapon or unwilling touch attack; Blind-Fight applies only to eligible visual concealment".into()],
-        )
+        ).map_err(Into::into)
     }
 }
 

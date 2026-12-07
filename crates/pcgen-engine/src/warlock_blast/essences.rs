@@ -197,7 +197,7 @@ impl Engine {
         ctx: &BlastEssenceContext<'_>,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let Some(essence) = ctx
             .cast
             .native_blast
@@ -225,7 +225,7 @@ impl Engine {
         ctx: &BlastEssenceContext<'_>,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let target_id = &ctx.delivery.defense.target;
         let casting = &ctx.delivery.casting;
         let size = ctx
@@ -318,7 +318,7 @@ impl Engine {
         ctx: &BlastEssenceContext<'_>,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let target_id = &ctx.delivery.defense.target;
         let casting = &ctx.delivery.casting;
         let outcome = blast_outcome(state, casting, target_id)?;
@@ -359,7 +359,8 @@ impl Engine {
                     seconds: 3600,
                 },
                 facts,
-            )?;
+            )
+            .map_err(EngineError::from_legacy)?;
         }
         record_essence_save(state, casting, target_id, saved);
         facts.push(format!(
@@ -374,7 +375,7 @@ impl Engine {
         ctx: &BlastEssenceContext<'_>,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let target_id = &ctx.delivery.defense.target;
         let casting = &ctx.delivery.casting;
         let outcome = blast_outcome(state, casting, target_id)?;
@@ -427,7 +428,7 @@ impl Engine {
         ctx: &BlastEssenceContext<'_>,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let target_id = &ctx.delivery.defense.target;
         let casting = &ctx.delivery.casting;
         let outcome = blast_outcome(state, casting, target_id)?;
@@ -480,7 +481,7 @@ impl Engine {
         ctx: &BlastEssenceContext<'_>,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let target_id = &ctx.delivery.defense.target;
         let casting = &ctx.delivery.casting;
         let outcome = blast_outcome(state, casting, target_id)?;
@@ -530,7 +531,7 @@ impl Engine {
         ctx: &BlastEssenceContext<'_>,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let target_id = &ctx.delivery.defense.target;
         let casting = &ctx.delivery.casting;
         let outcome = blast_outcome(state, casting, target_id)?;
@@ -590,7 +591,7 @@ impl Engine {
         ctx: &BlastEssenceContext<'_>,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let target_id = &ctx.delivery.defense.target;
         let casting = &ctx.delivery.casting;
         let outcome = blast_outcome(state, casting, target_id)?;
@@ -646,7 +647,7 @@ impl Engine {
         ctx: &BlastEssenceContext<'_>,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let target_id = &ctx.delivery.defense.target;
         let casting = &ctx.delivery.casting;
         let outcome = blast_outcome(state, casting, target_id)?;
@@ -710,7 +711,7 @@ impl Engine {
         ctx: &BlastEssenceContext<'_>,
         state: &mut ClassPlay,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let target_id = &ctx.delivery.defense.target;
         let casting = &ctx.delivery.casting;
         let outcome = blast_outcome(state, casting, target_id)?;
@@ -769,7 +770,7 @@ fn apply_vitriolic_blast(
     ctx: &BlastEssenceContext<'_>,
     state: &mut ClassPlay,
     facts: &mut Vec<String>,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     let target_id = &ctx.delivery.defense.target;
     let casting = &ctx.delivery.casting;
     let outcome = blast_outcome(state, casting, target_id)?;

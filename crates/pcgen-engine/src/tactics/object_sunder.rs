@@ -635,7 +635,7 @@ impl Engine {
             penalty,
             source: evidence.trim().into(),
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Power Attack chosen before attacks: melee attack penalty {penalty}, until the next actual own turn. Unarmed/natural attacks retain the light-weapon exception; no action spent. Source: {evidence}")])
+        crate::feature_resolution::finish(state,true,vec![format!("Power Attack chosen before attacks: melee attack penalty {penalty}, until the next actual own turn. Unarmed/natural attacks retain the light-weapon exception; no action spent. Source: {evidence}")]).map_err(Into::into)
     }
     fn validate_sunder_defending_weapon(
         &self,
@@ -713,7 +713,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state.combat.sunder_objects.insert(id.into(), object);
-        crate::feature_resolution::finish(state,true,vec![format!("Registered object {id}. Its sourced normal hardness and HP include actual material, size and enhancement effects. Registration grants no attack and cannot replace an existing object's damage ledger.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Registered object {id}. Its sourced normal hardness and HP include actual material, size and enhancement effects. Registration grants no attack and cannot replace an existing object's damage ledger.")]).map_err(Into::into)
     }
     pub fn update_sunder_defending_weapon(
         &self,
@@ -750,7 +750,7 @@ impl Engine {
             .get_mut(id)
             .ok_or("Object unavailable")?
             .defending_weapon = Some(weapon);
-        crate::feature_resolution::finish(state,true,vec![format!("Updated {id}'s actual current defending weapon attack profile. Object HP and hardness were not reset.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Updated {id}'s actual current defending weapon attack profile. Object HP and hardness were not reset.")]).map_err(Into::into)
     }
     fn validate_sunder_weapon_and_declarations(
         &self,

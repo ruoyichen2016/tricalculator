@@ -1,9 +1,11 @@
 //! Standard D&D 3.5e statblock renderer with domain-granular availability.
 
 use crate::helpers::{
-    ability_modifier, domain_label, domain_unavailable_reasons, extract_class_levels, find_save,
-    is_globally_unavailable, mystery_grade_label, pact_quality_label, size_rank_label,
-    unavailable_domains, CORE_ABILITY_ORDER,
+    ability_modifier, active_lens_badge, domain_label, domain_unavailable_reasons,
+    extract_class_levels, extract_display_skills, extract_multi_modal_weapons, fcb_summary,
+    find_save, format_weapon_mode_summary, is_globally_unavailable, maneuver_summary,
+    mystery_grade_label, pact_quality_label, size_rank_label, unavailable_domains, ManeuverSummary,
+    CORE_ABILITY_ORDER,
 };
 use pcgen_engine_core::{CharacterSnapshot, SnapshotDomain, TurningMode};
 use std::collections::BTreeSet;
@@ -66,6 +68,10 @@ fn render_header(out: &mut String, snapshot: &CharacterSnapshot) {
             size_rank_label(snapshot.size_rank)
         )
         .ok();
+    }
+    writeln!(out, "Rule Lens: {}", active_lens_badge(snapshot)).ok();
+    if let Some(fcb) = fcb_summary(snapshot) {
+        writeln!(out, "Favored Class Bonus: {fcb}").ok();
     }
 }
 
@@ -141,15 +147,37 @@ fn render_defense_and_offense(out: &mut String, snapshot: &CharacterSnapshot) {
             .join(", ");
         writeln!(out, "Speed {speeds}").ok();
     }
-    writeln!(
-        out,
-        "BAB {:+}; Melee {:+}; Ranged {:+}; Grp {:+}",
-        snapshot.base_attack_bonus,
-        snapshot.melee_attack,
-        snapshot.ranged_attack,
-        snapshot.grapple_attack
-    )
-    .ok();
+    match maneuver_summary(snapshot) {
+        ManeuverSummary::Dnd35Grapple { grapple } => {
+            writeln!(
+                out,
+                "BAB {:+}; Melee {:+}; Ranged {:+}; Grp {grapple:+}",
+                snapshot.base_attack_bonus, snapshot.melee_attack, snapshot.ranged_attack
+            )
+            .ok();
+        }
+        ManeuverSummary::Pf1CmbCmd {
+            cmb,
+            cmd,
+            flat_footed_cmd,
+        } => {
+            writeln!(
+                out,
+                "BAB {:+}; Melee {:+}; Ranged {:+}; CMB {cmb:+}; CMD {cmd} (flat-footed {flat_footed_cmd})",
+                snapshot.base_attack_bonus, snapshot.melee_attack, snapshot.ranged_attack
+            )
+            .ok();
+        }
+    }
+    for weapon in extract_multi_modal_weapons(snapshot) {
+        let modes = weapon
+            .modes
+            .iter()
+            .map(format_weapon_mode_summary)
+            .collect::<Vec<_>>()
+            .join(" | ");
+        writeln!(out, "Attack {}: {modes}", weapon.name).ok();
+    }
     if !snapshot.natural_attacks.is_empty() {
         writeln!(
             out,
@@ -229,13 +257,13 @@ fn render_skills_line(out: &mut String, snapshot: &CharacterSnapshot) {
         writeln!(out, "Skills: unavailable ({})", reasons.join("; ")).ok();
         return;
     }
-    if snapshot.skills.is_empty() {
+    let (_cut_name, rows) = extract_display_skills(snapshot);
+    if rows.is_empty() {
         return;
     }
-    let formatted = snapshot
-        .skills
+    let formatted = rows
         .iter()
-        .map(|(skill, total)| format!("{skill} {total:+}"))
+        .map(|row| format!("{} {:+}", row.display_label, row.total))
         .collect::<Vec<_>>()
         .join(", ");
     writeln!(out, "Skills {formatted}").ok();

@@ -13,7 +13,7 @@ include_tiers = [
   "wotc_legacy",
   "dragon_magazine",
 ]
-include_books = ["pf1_crb"]
+include_books = ["pf1_crb", "pf1_advanced"]
 catalog = "../catalog/bahamut_sources.toml"
 conversion = "../conversions/edition_30_to_35.toml"
 books_dir = "../books"

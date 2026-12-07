@@ -220,3 +220,120 @@ fn spell_damage_pipeline_enforces_orthogonal_empower_maximize_and_defenses() {
     assert_eq!(report.lethal_hp_applied, 8);
     assert_eq!(report.resulting_hp.current_hp, 32);
 }
+
+#[test]
+fn spell_defenses_ledger_tracks_absorption_pools_and_active_wards() {
+    use super::ledger::{
+        active_energy_absorption_pools, consume_energy_absorption_pool, end_spell_ward_in_ledger,
+        is_spell_ward_active_in_ledger, record_spell_ward_in_ledger,
+        register_energy_absorption_pool, sync_spell_defenses_to_ledger, SpellWardKind,
+    };
+    use crate::mechanism_vm::damage_pipeline::{
+        DamagePipelineRequest, RawDamageComponent, TargetHpState,
+    };
+    use crate::{CharacterDraft, Engine};
+    use pcgen_core::{
+        abstract_values::DiceTerm,
+        class_play::ClassPlay,
+        encounter_ledger::EncounterLedger,
+        mechanisms::{ActorId, DamageKindTag},
+        rule_lens::DrClosureLens,
+        CompiledRulePack,
+    };
+    use std::collections::{BTreeMap, BTreeSet};
+
+    let mut ledger = EncounterLedger::default();
+    let actor = ActorId::new("self");
+
+    // Register Protection from Energy (Fire 60) and Shield ward on EncounterLedger.
+    assert!(register_energy_absorption_pool(&mut ledger, &actor, DamageKindTag::Fire, 60).is_ok());
+    assert_eq!(
+        active_energy_absorption_pools(&ledger, &actor).get(&DamageKindTag::Fire),
+        Some(&60)
+    );
+    assert!(
+        record_spell_ward_in_ledger(&mut ledger, &actor, SpellWardKind::Shield, None, Some(5))
+            .is_ok()
+    );
+    assert!(is_spell_ward_active_in_ledger(
+        &ledger,
+        &actor,
+        SpellWardKind::Shield
+    ));
+
+    // Direct pool consumption deducts cleanly and clamps to remaining capacity.
+    let (absorbed, remaining_dmg, pool_rem) =
+        match consume_energy_absorption_pool(&mut ledger, &actor, DamageKindTag::Fire, 25) {
+            Ok(tuple) => tuple,
+            Err(err) => panic!("absorption spend failed: {err}"),
+        };
+    assert_eq!(absorbed, 25);
+    assert_eq!(remaining_dmg, 0);
+    assert_eq!(pool_rem, 35);
+    assert_eq!(
+        active_energy_absorption_pools(&ledger, &actor).get(&DamageKindTag::Fire),
+        Some(&35)
+    );
+
+    // Damage pipeline reads canonical absorption pools from EncounterLedger and deducts absorbed amount.
+    let engine = Engine::new(CompiledRulePack::default());
+    let draft = CharacterDraft::default();
+    let req = DamagePipelineRequest {
+        components: vec![RawDamageComponent {
+            label: "Fireball".into(),
+            dice: DiceTerm::new(10, 6, 0),
+            rolled_dice_sum: 20,
+            empowered: false,
+            maximized: false,
+            kind: DamageKindTag::Fire,
+            bypass_traits: BTreeSet::new(),
+            weapon_enhancement: 0,
+            dr_closure: DrClosureLens::Dnd35Strict,
+        }],
+        save: None,
+        vulnerabilities: BTreeSet::new(),
+        immunities: BTreeSet::new(),
+        absorb_pools: BTreeMap::new(),
+        dr_entries: Vec::new(),
+        energy_resistances: BTreeMap::new(),
+        splits: Vec::new(),
+        target_hp: TargetHpState {
+            max_hp: 40,
+            current_hp: 40,
+            current_temp_hp: 0,
+            con_score: 12,
+            rage_hp_mode: None,
+        },
+    };
+    let (report, updated_ledger) =
+        match engine.resolve_spell_damage_pipeline_with_ledger(&draft, &ledger, &actor, &req) {
+            Ok(out) => out,
+            Err(err) => panic!("ledger-backed spell damage pipeline failed: {err}"),
+        };
+    assert_eq!(report.component_traces[0].absorbed_amount, 20);
+    assert_eq!(report.lethal_hp_applied, 0);
+    assert_eq!(
+        active_energy_absorption_pools(&updated_ledger, &actor).get(&DamageKindTag::Fire),
+        Some(&15)
+    );
+
+    // Ceasing the Shield ward updates EncounterLedger immediately.
+    let mut ward_ledger = updated_ledger;
+    assert!(end_spell_ward_in_ledger(&mut ward_ledger, &actor, SpellWardKind::Shield).is_ok());
+    assert!(!is_spell_ward_active_in_ledger(
+        &ward_ledger,
+        &actor,
+        SpellWardKind::Shield
+    ));
+
+    // Syncing a ClassPlay with active Aura of Unluck projects wards onto ledger.
+    let mut play = ClassPlay::default();
+    play.scene.encounter.seconds = 12;
+    play.arcane.hexblade_unluck_until = Some(24);
+    assert!(sync_spell_defenses_to_ledger(&play, &mut ward_ledger).is_ok());
+    assert!(is_spell_ward_active_in_ledger(
+        &ward_ledger,
+        &actor,
+        SpellWardKind::AuraOfUnluck
+    ));
+}

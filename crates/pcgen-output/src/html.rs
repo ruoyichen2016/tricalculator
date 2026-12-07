@@ -1,8 +1,9 @@
 //! Print-ready HTML character sheet renderer with domain-granular availability.
 
 use crate::helpers::{
-    domain_unavailable_reasons, escape_html, is_globally_unavailable, mystery_grade_label,
-    pact_quality_label,
+    active_lens_badge, domain_unavailable_reasons, escape_html, extract_display_skills,
+    extract_multi_modal_weapons, fcb_summary, is_globally_unavailable, maneuver_summary,
+    mystery_grade_label, pact_quality_label, ManeuverSummary,
 };
 use pcgen_engine_core::{
     CharacterSnapshot, IncarnumSnapshot, MartialAdeptSnapshot, PactBindingSnapshot,
@@ -16,6 +17,8 @@ body{font-family:system-ui,-apple-system,sans-serif;margin:2rem;color:#222;backg
 h1{margin:0 0 .25rem 0}\
 h2{margin:0 0 .45rem 0;padding-bottom:.2rem;border-bottom:1px solid #d4d4d4;font-size:1.1rem}\
 .subtitle{color:#555;margin:0 0 1rem 0}\
+.lens-badge{display:inline-block;padding:.1rem .45rem;border:1px solid #888;border-radius:3px;font-size:.82rem;background:#f5f5f5;margin-left:.4rem}\
+.fcb-summary{color:#444;font-size:.9rem;margin:-.55rem 0 1rem 0}\
 .sheet-card{border:1px solid #d8d8d8;border-radius:4px;padding:.75rem 1rem;margin:0 0 1rem 0;background:#fff}\
 .stat-card,.spell-card,.non-vancian-card{break-inside:avoid;page-break-inside:avoid}\
 .domain-alert{border:1px solid #b42318;border-left:4px solid #b42318;background:#fff7f7}\
@@ -32,6 +35,7 @@ footer{margin-top:2rem;color:#777;font-size:.85rem}\
 @media print{\
 body{margin:0;color:#000;background:#fff;font-size:10.5pt;line-height:1.3}\
 .subtitle,footer{color:#222}\
+.lens-badge{border-color:#000;background:#fff;color:#000}\
 .sheet-card,.stat-card,.spell-card,.non-vancian-card,.domain-alert{\
 border:1px solid #000;border-radius:0;background:#fff;box-shadow:none;\
 break-inside:avoid;page-break-inside:avoid;padding:.5rem .65rem;margin:0 0 .6rem 0}\
@@ -69,12 +73,21 @@ pub fn render_html(snapshot: &CharacterSnapshot) -> String {
     .ok();
     writeln!(
         out,
-        "<h1>{}</h1><p class=\"subtitle\">{} · Level {}</p>",
+        "<h1>{}</h1><p class=\"subtitle\">{} · Level {} <span class=\"lens-badge\">Rule Lens: {}</span></p>",
         escape_html(&snapshot.name),
         escape_html(&snapshot.race_id),
-        snapshot.total_level
+        snapshot.total_level,
+        escape_html(&active_lens_badge(snapshot))
     )
     .ok();
+    if let Some(fcb) = fcb_summary(snapshot) {
+        writeln!(
+            out,
+            "<p class=\"fcb-summary\"><strong>Favored Class Bonus:</strong> {}</p>",
+            escape_html(&fcb)
+        )
+        .ok();
+    }
 
     render_rule_gaps_html(&mut out, snapshot);
     render_stats_html(&mut out, snapshot);
@@ -162,12 +175,33 @@ fn render_combat_and_saves_html(out: &mut String, snapshot: &CharacterSnapshot) 
         snapshot.melee_attack, snapshot.ranged_attack
     )
     .ok();
-    writeln!(
-        out,
-        "<tr><th>Grapple</th><td>{:+}</td><th>Initiative</th><td>{:+}</td></tr>",
-        snapshot.grapple_attack, snapshot.initiative
-    )
-    .ok();
+    match maneuver_summary(snapshot) {
+        ManeuverSummary::Dnd35Grapple { grapple } => {
+            writeln!(
+                out,
+                "<tr><th>Grapple</th><td>{grapple:+}</td><th>Initiative</th><td>{:+}</td></tr>",
+                snapshot.initiative
+            )
+            .ok();
+        }
+        ManeuverSummary::Pf1CmbCmd {
+            cmb,
+            cmd,
+            flat_footed_cmd,
+        } => {
+            writeln!(
+                out,
+                "<tr><th>CMB</th><td>{cmb:+}</td><th>Initiative</th><td>{:+}</td></tr>",
+                snapshot.initiative
+            )
+            .ok();
+            writeln!(
+                out,
+                "<tr><th>CMD</th><td>{cmd}</td><th>Flat-footed CMD</th><td>{flat_footed_cmd}</td></tr>",
+            )
+            .ok();
+        }
+    }
     writeln!(
         out,
         "<tr><th>AC</th><td>{}</td><th>Touch</th><td>{}</td></tr>",
@@ -194,6 +228,30 @@ fn render_combat_and_saves_html(out: &mut String, snapshot: &CharacterSnapshot) 
         }
         out.push_str("</table></section>");
     }
+
+    let weapons = extract_multi_modal_weapons(snapshot);
+    if !weapons.is_empty() {
+        out.push_str("<section class=\"sheet-card stat-card\"><h2>Attacks</h2><table>");
+        out.push_str(
+            "<tr><th>Weapon</th><th>Mode</th><th>Attack</th><th>Damage</th><th>Crit</th><th>Notes</th></tr>",
+        );
+        for weapon in &weapons {
+            for mode in &weapon.modes {
+                writeln!(
+                    out,
+                    "<tr><td>{}</td><td>{}</td><td>{:+}</td><td>{}</td><td>{}</td><td>{}</td></tr>",
+                    escape_html(&weapon.name),
+                    escape_html(&mode.mode_label),
+                    mode.attack_bonus,
+                    escape_html(&mode.damage),
+                    escape_html(&mode.crit),
+                    escape_html(&mode.notes.join(", "))
+                )
+                .ok();
+            }
+        }
+        out.push_str("</table></section>");
+    }
 }
 
 fn render_skills_html(out: &mut String, snapshot: &CharacterSnapshot) {
@@ -201,16 +259,27 @@ fn render_skills_html(out: &mut String, snapshot: &CharacterSnapshot) {
         write_domain_alert_html(out, "Skills", &reasons);
         return;
     }
-    if snapshot.skills.is_empty() {
+    let (cut_name, rows) = extract_display_skills(snapshot);
+    if rows.is_empty() {
         return;
     }
-    out.push_str("<section class=\"sheet-card\"><h2>Skills</h2><div class=\"grid-skills\"><table>");
-    out.push_str("<tr><th>Skill</th><th>Total</th></tr>");
-    for (skill, value) in &snapshot.skills {
+    out.push_str("<section class=\"sheet-card\"><h2>Skills</h2>");
+    if let Some(cut) = cut_name {
         writeln!(
             out,
-            "<tr><td>{}</td><td>{value:+}</td></tr>",
-            escape_html(skill)
+            "<p class=\"subtitle\">Skill Cut: {}</p>",
+            escape_html(&cut)
+        )
+        .ok();
+    }
+    out.push_str("<div class=\"grid-skills\"><table>");
+    out.push_str("<tr><th>Skill</th><th>Total</th></tr>");
+    for row in &rows {
+        writeln!(
+            out,
+            "<tr><td>{}</td><td>{:+}</td></tr>",
+            escape_html(&row.display_label),
+            row.total
         )
         .ok();
     }

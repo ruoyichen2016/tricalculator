@@ -419,12 +419,147 @@ fn render_spells_equipment_and_rulings(
         });
 }
 
+fn render_fcb_and_archetypes(out: &mut String, d: &CharacterDraft, engine: Option<&Engine>) {
+    DetailsSpec::new("Favored Class Bonuses (Fractional FCB)").render(out, |out| {
+        if let Some(e) = engine {
+            crate::lens_build_forms::render_fcb_progress_table(out, e.pack(), d);
+        }
+        let mut group = FieldGroup::new().hidden("fcb_count", d.fcb_choices.len().to_string());
+        for (i, choice) in d.fcb_choices.iter().enumerate() {
+            group = group.check(
+                format!(
+                    "Remove Level {} FCB: {}:{} (+{})",
+                    choice.character_level,
+                    choice.class_family.as_str(),
+                    choice.option_id.as_str(),
+                    choice.slope
+                ),
+                format!("remove_fcb_{i}"),
+            );
+        }
+
+        let mut class_opts = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
+        for cls in d.class_levels() {
+            let fam = pcgen_builder::normalize_class_family(&cls.class_id);
+            if seen.insert(fam.as_str().to_string()) {
+                class_opts.push(SelectOption::new(
+                    fam.as_str(),
+                    format!("{} ({})", cls.class_id, fam.as_str()),
+                ));
+            }
+        }
+        if class_opts.is_empty() {
+            class_opts.push(SelectOption::new("fighter", "Fighter (fighter)"));
+        }
+
+        let slope_opts = [
+            ("1", "+1"),
+            ("1/2", "+1/2"),
+            ("1/3", "+1/3"),
+            ("1/4", "+1/4"),
+            ("1/6", "+1/6"),
+        ]
+        .into_iter()
+        .map(|(v, l)| SelectOption::new(v, l))
+        .collect::<Vec<_>>();
+        let target_opts = [
+            ("auto", "Auto-infer from option"),
+            ("channel", "StatDAG Channel"),
+            ("slot", "DecisionSlot Budget"),
+            ("none", "No explicit target"),
+        ]
+        .into_iter()
+        .map(|(v, l)| SelectOption::new(v, l))
+        .collect::<Vec<_>>();
+
+        group = group.fieldset("Add per-level Favored Class Bonus", |fs| {
+            fs.field(step_input(
+                "Character level",
+                "new_fcb_level",
+                d.total_level().max(1).to_string(),
+                "number",
+            ))
+            .select("Favored class family", "new_fcb_class_family", class_opts)
+            .field(step_input(
+                "Option ID (blank to skip; e.g. hp, skill_point, rogue_talent)",
+                "new_fcb_option_id",
+                "",
+                "text",
+            ))
+            .select("Fractional slope", "new_fcb_slope", slope_opts)
+            .select("Target kind", "new_fcb_target_kind", target_opts)
+            .field(step_input(
+                "Target path (optional)",
+                "new_fcb_target_path",
+                "",
+                "text",
+            ))
+        });
+        render_group(out, group);
+    });
+
+    DetailsSpec::new("Multi-Archetype SlotTree ⊗ Conflict Preview").render(out, |out| {
+        let Some(e) = engine else {
+            out.push_str("<p class=\"muted\">Load a valid rule database to preview archetype stacks.</p>");
+            return;
+        };
+        if let Ok(previews) = pcgen_builder::preview_draft_archetypes(e.pack(), d, None, &[]) {
+            for preview in &previews {
+                crate::lens_build_forms::render_archetype_preview_card(out, preview);
+            }
+        }
+        let mut class_opts = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
+        for cls in d.class_levels() {
+            if seen.insert(cls.class_id.clone()) {
+                class_opts.push(SelectOption::same(&cls.class_id));
+            }
+        }
+        for variant in e.pack().variants.values() {
+            if let Some(target) = &variant.applies_to {
+                if seen.insert(target.clone()) {
+                    class_opts.push(SelectOption::same(target));
+                }
+            }
+        }
+        if class_opts.is_empty() {
+            class_opts.push(SelectOption::same("Fighter"));
+        }
+        let mut arch_opts = vec![SelectOption::new("", "(None)")];
+        let mut variants: Vec<_> = e.pack().variants.values().collect();
+        variants.sort_by(|a, b| a.name.cmp(&b.name));
+        for variant in variants {
+            let label = match &variant.applies_to {
+                Some(target) => format!("{} ({})", variant.name, target),
+                None => variant.name.clone(),
+            };
+            arch_opts.push(SelectOption::new(&variant.id, label));
+        }
+        let group = FieldGroup::new().fieldset("Compose Archetypes via SlotTree ⊗", |fs| {
+            fs.select("Target class", "arch_class", class_opts)
+                .select("Archetype #1", "archetype_1", arch_opts.clone())
+                .select("Archetype #2", "archetype_2", arch_opts.clone())
+                .select("Archetype #3 (optional)", "archetype_3", arch_opts)
+                .check(
+                    "Apply compatible archetype stack on save (conflicts always abort)",
+                    "apply_archetypes_on_save",
+                )
+                .raw_html(
+                    r#"<div class="preview-bar"><button type="submit" name="preview_archetypes" value="1">Preview archetype stack (⊗)</button></div>"#,
+                )
+        });
+        render_group(out, group);
+    });
+}
+
 pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engine>) {
     render_level_history(out, d);
     render_feats(out, d, engine);
     render_sudden_replacements(out, d, engine);
     render_skills_and_choices(out, d, engine);
     render_spells_equipment_and_rulings(out, d, engine);
+    render_fcb_and_archetypes(out, d, engine);
 }
 
 fn get<'a>(f: &'a BTreeMap<String, String>, key: &str) -> Result<&'a str, String> {
@@ -679,6 +814,61 @@ fn apply_spells_equipment_and_rulings(
     Ok(())
 }
 
+fn apply_fcb_and_archetypes(
+    f: &BTreeMap<String, String>,
+    d: &mut CharacterDraft,
+    e: &Engine,
+) -> Result<(), String> {
+    if let Some(raw_count) = f.get("fcb_count") {
+        let n = raw_count
+            .trim()
+            .parse::<usize>()
+            .map_err(|_| "Invalid fcb_count".to_string())?;
+        if n > 200 {
+            return Err("Too many FCB rows".into());
+        }
+        let mut kept = Vec::new();
+        for (i, choice) in d.fcb_choices.iter().enumerate() {
+            if i < n && f.contains_key(&format!("remove_fcb_{i}")) {
+                continue;
+            }
+            kept.push(choice.clone());
+        }
+        d.fcb_choices = kept;
+    }
+    let has_new_fcb = f
+        .get("new_fcb_option_id")
+        .is_some_and(|s| !s.trim().is_empty());
+    if has_new_fcb {
+        let default_lvl = d.total_level().max(1);
+        let choice =
+            crate::lens_build_forms::parse_fcb_choice_from_form(f, "new_fcb_", default_lvl)
+                .map_err(|err| err.to_string())?;
+        let ctx = pcgen_builder::FcbValidationContext {
+            pack: e.pack(),
+            active_lens_id: d.active_lens_id.as_ref(),
+            race_id: &d.race_id,
+            abilities: &d.abilities,
+            advancement: &d.advancement,
+        };
+        d.fcb_choices = pcgen_builder::validate_and_merge_fcb_choices(
+            &ctx,
+            &d.fcb_choices,
+            &[choice],
+            default_lvl,
+        )
+        .map_err(|err| err.to_string())?;
+    }
+    if f.contains_key("apply_archetypes_on_save") {
+        let mut applied_fields = f.clone();
+        applied_fields.insert("arch_mode".to_string(), "apply".to_string());
+        let _ = crate::lens_build_forms::run_archetype_stack_op(d, e, &applied_fields)
+            .map_err(|err| err.to_string())?;
+    }
+    pcgen_builder::validate_draft_archetypes(e.pack(), d).map_err(|err| err.to_string())?;
+    Ok(())
+}
+
 pub(super) fn apply(
     f: &BTreeMap<String, String>,
     d: &mut CharacterDraft,
@@ -687,5 +877,6 @@ pub(super) fn apply(
     apply_levels_and_feats(f, d, e)?;
     apply_skills_and_choices(f, d)?;
     apply_spells_equipment_and_rulings(f, d, e)?;
+    apply_fcb_and_archetypes(f, d, e)?;
     Ok(())
 }

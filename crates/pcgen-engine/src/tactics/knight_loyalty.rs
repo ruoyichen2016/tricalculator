@@ -131,7 +131,7 @@ impl Engine {
             seconds: state.scene.encounter.seconds,
             reroll,
         });
-        crate::feature_resolution::finish(state,true,vec!["Lucky replacement die queued for this Bond of Loyalty source and current turn/time only; its daily use is spent only if the original retry fails.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Lucky replacement die queued for this Bond of Loyalty source and current turn/time only; its daily use is spent only if the original retry fails.".into()]).map_err(Into::into)
     }
     pub fn record_rally_fear(
         &self,
@@ -280,7 +280,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state.combat.tactics.rally_effects.insert(id.into(), effect);
-        crate::feature_resolution::finish(state,true,vec!["Sourced fear effect recorded for Call to Battle; no save retry or class resource has been granted by registration.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Sourced fear effect recorded for Call to Battle; no save retry or class resource has been granted by registration.".into()]).map_err(Into::into)
     }
     pub fn call_to_battle_ability(
         &self,
@@ -473,7 +473,7 @@ impl Engine {
             });
         }
         facts.push(format!("Call to Battle: fear ability {id}; original {:?} DC {}, +{charisma} Knight Charisma; saved {saved}. One swift action and challenge use spent. Only bound native fear records are removed; unbound external consequences require synchronization with their source tracker.",effect.save,effect.dc));
-        crate::feature_resolution::finish(state, saved, facts)
+        crate::feature_resolution::finish(state, saved, facts).map_err(Into::into)
     }
     /// Native negating fear saves and the specific Fear spell's partial result.
     pub fn call_to_battle_spell(
@@ -653,7 +653,7 @@ impl Engine {
             }
         }
         facts.push(format!("Call to Battle: one swift action and challenge use; ally {target} retries original {:?} DC {} with +{charisma} from the knight's Charisma. Saved {saved}; the selected source's successful-save outcome applies only to this ally.",defense.save,casting.save_dc));
-        crate::feature_resolution::finish(state, saved, facts)
+        crate::feature_resolution::finish(state, saved, facts).map_err(Into::into)
     }
     pub fn record_loyalty_effect(
         &self,
@@ -681,7 +681,7 @@ impl Engine {
             .tactics
             .loyalty_effects
             .insert(id.into(), effect);
-        crate::feature_resolution::finish(state,true,vec![format!("External mind-affecting effect {id} recorded for Bond of Loyalty. Its other consequences remain in the external effect tracker.")])
+        crate::feature_resolution::finish(state,true,vec![format!("External mind-affecting effect {id} recorded for Bond of Loyalty. Its other consequences remain in the external effect tracker.")]).map_err(Into::into)
     }
 
     pub fn bond_of_loyalty(
@@ -881,6 +881,6 @@ impl Engine {
         facts.extend([format!("Bond of Loyalty: free-action {save:?} retry {roll} + {bonus} vs original DC {dc}; saved {saved}. One challenge use spent on either result. Control by the effect does not prevent this use; {}.",if actual_turn.is_some() {"once per tracked own turn"} else {"untracked encounter uses a six-second reuse interval"}),
             if native_spell {"Success applies only this casting's successful-save outcome on self; Fear leaves one-round shaken, while negating saves end the recipient effect. Other recipients remain.".into()}
             else {"Success ends only the selected external effect record. Update that effect's consequences in the external tracker; unrelated scene conditions are not cleared.".into()}]);
-        crate::feature_resolution::finish(state, saved, facts)
+        crate::feature_resolution::finish(state, saved, facts).map_err(Into::into)
     }
 }

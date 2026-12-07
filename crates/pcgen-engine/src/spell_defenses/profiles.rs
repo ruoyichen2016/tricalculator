@@ -24,7 +24,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         target: &str,
-    ) -> Result<SpellDefenses, String> {
+    ) -> EngineResult<SpellDefenses> {
         let mut defense = d
             .class_play
             .scene
@@ -70,9 +70,9 @@ impl Engine {
                 })?;
             let snapshot = self.evaluate(d);
             if !snapshot.is_available() {
-                return Err(
-                    EngineError::rule_failure("Character spell resistance unavailable").into(),
-                );
+                return Err(EngineError::rule_failure(
+                    "Character spell resistance unavailable",
+                ));
             }
             if let Some(sr) = snapshot.spell_resistance {
                 let sr = u32::try_from(sr).map_err(|_| {
@@ -120,9 +120,11 @@ impl Engine {
         d: &CharacterDraft,
         id: &str,
         defense: SpellDefenses,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !d.class_play.scene.actors.contains_key(id) {
-            return Err(EngineError::missing_evidence("Register this scene actor first").into());
+            return Err(EngineError::missing_evidence(
+                "Register this scene actor first",
+            ));
         }
         validate_defense_bounds(&defense)?;
         let mut state = d.class_play.clone();
@@ -146,7 +148,7 @@ impl Engine {
         d: &CharacterDraft,
         casting: &str,
         end: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         let seconds = state.scene.encounter.seconds;
         let c = state
@@ -155,7 +157,7 @@ impl Engine {
             .get_mut(casting)
             .ok_or_else(|| EngineError::invalid_input("Unknown casting"))?;
         if c.ended || c.rounds <= 1 {
-            return Err(EngineError::rule_failure("No active recurring effect").into());
+            return Err(EngineError::rule_failure("No active recurring effect"));
         }
         if !end && c.recurring_damage && seconds > 0 {
             let prefix = format!("{}:", c.round);
@@ -182,8 +184,7 @@ impl Engine {
             if seconds < due {
                 return Err(EngineError::rule_failure(format!(
                     "The next recurring damage round is not due until encounter second {due}; advancing it cannot repeat damage or Warmage Edge in the same round"
-                ))
-                .into());
+                )));
             }
         }
         if !end
@@ -194,8 +195,7 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "Resolve this round before advancing the damage effect",
-            )
-            .into());
+            ));
         }
         if end {
             c.ended = true;
@@ -211,7 +211,7 @@ impl Engine {
             c.rounds,
             if c.ended { "ended" } else { "active" }
         )];
-        crate::feature_resolution::finish(state, true, facts)
+        crate::primitives::sla::finish_checked(state, true, facts)
     }
 
     pub fn resolve_damage_concentration(
@@ -219,9 +219,9 @@ impl Engine {
         d: &CharacterDraft,
         id: &str,
         roll: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !(1..=20).contains(&roll) {
-            return Err(EngineError::invalid_input("Concentration d20 must be 1-20").into());
+            return Err(EngineError::invalid_input("Concentration d20 must be 1-20"));
         }
         let check = d
             .class_play
@@ -230,7 +230,9 @@ impl Engine {
             .get(id)
             .ok_or_else(|| EngineError::invalid_input("Unknown concentration check"))?;
         if check.success.is_some() {
-            return Err(EngineError::rule_failure("Concentration check already resolved").into());
+            return Err(EngineError::rule_failure(
+                "Concentration check already resolved",
+            ));
         }
         let spell = d
             .class_play
@@ -239,9 +241,11 @@ impl Engine {
             .get(&check.spell)
             .ok_or_else(|| EngineError::rule_failure("Controlled spell unavailable"))?;
         if spell.ended.is_some() || spell.controller != SpellController::Incantatrix {
-            return Err(EngineError::rule_failure("Concentration already ended").into());
+            return Err(EngineError::rule_failure("Concentration already ended"));
         }
-        let total = self.skill_check_total(d, "Concentration", Some(roll), true)?;
+        let total = self
+            .skill_check_total(d, "Concentration", Some(roll), true)
+            .map_err(EngineError::from_legacy)?;
         let bonus = total - i64::from(roll);
         let success = total >= check.dc;
         let mut state = if success {

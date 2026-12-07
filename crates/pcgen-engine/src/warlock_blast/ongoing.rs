@@ -1,7 +1,7 @@
 //! Ongoing blast effect management: dismissal, Brimstone burning/suppression/extinguishing,
 //! and Vitriolic acid ticks.
 
-use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError};
+use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::class_play::*;
 use std::collections::BTreeSet;
 
@@ -61,10 +61,10 @@ impl Engine {
         casting: &str,
         standard_available: bool,
         gesture_available: bool,
-    ) -> Result<PlayResult, String> {
-        crate::native_charge::require_ordinary_action(d)?;
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
+    ) -> EngineResult<PlayResult> {
+        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
         let actor = d
             .class_play
             .scene
@@ -81,8 +81,7 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "Require a capable actor, dismissal gesture and available standard action",
-            )
-            .into());
+            ));
         }
         let event = d
             .class_play
@@ -96,8 +95,7 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "Dismiss only a native blast invocation created by self",
-            )
-            .into());
+            ));
         }
         let parameters = event
             .native_blast
@@ -109,8 +107,7 @@ impl Engine {
         if targets.is_empty() {
             return Err(EngineError::rule_failure(
                 "This invocation has no ongoing native effect to dismiss",
-            )
-            .into());
+            ));
         }
         for target in &targets {
             let victim = d.class_play.scene.actors.get(target).ok_or_else(|| {
@@ -119,10 +116,10 @@ impl Engine {
             if crate::targeting::distance(actor, victim) > parameters.range_feet {
                 return Err(EngineError::rule_failure(
                     "The invocation effect is outside its original range for dismissal",
-                )
-                .into());
+                ));
             }
-            crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
+            crate::monk_actions::require_same_plane(&d.class_play, "self", target)
+                .map_err(EngineError::from_legacy)?;
         }
         let mut state = d.class_play.clone();
         state
@@ -130,11 +127,12 @@ impl Engine {
             .combat_state
             .effects
             .retain(|_, effect| effect.casting != casting);
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state)
+            .map_err(EngineError::from_legacy)?;
         state.combat.tactics.brimstone_burns.remove(casting);
         state.combat.tactics.suppressed_brimstone.remove(casting);
         state.combat.tactics.vitriolic_acid.remove(casting);
-        crate::feature_resolution::finish(
+        crate::primitives::sla::finish_checked(
             state,
             true,
             vec![format!(
@@ -149,9 +147,9 @@ impl Engine {
         target: &str,
         dice: [u32; 2],
         massive: Option<u32>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if dice.iter().any(|die| !(1..=6).contains(die)) {
-            return Err(EngineError::invalid_input("Supply two burning d6 results").into());
+            return Err(EngineError::invalid_input("Supply two burning d6 results"));
         }
         let now = d.class_play.scene.encounter.seconds;
         if !d
@@ -162,9 +160,9 @@ impl Engine {
             .values()
             .any(|burn| burn.target == target && burn.next_tick <= now && burn.expires >= now)
         {
-            return Err(
-                EngineError::rule_failure("No due active Brimstone burn for this target").into(),
-            );
+            return Err(EngineError::rule_failure(
+                "No due active Brimstone burn for this target",
+            ));
         }
         if d.class_play
             .combat
@@ -175,8 +173,7 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "This target already resolved Brimstone burning within the current six-second interval",
-            )
-            .into());
+            ));
         }
         let protections = self.encounter_protections(d, target)?;
         let protections = crate::spellthief_resistance::energy_protection(d, target, &protections);
@@ -257,7 +254,7 @@ impl Engine {
                 &mut facts,
             )?;
         }
-        crate::feature_resolution::finish(state, true, facts)
+        crate::primitives::sla::finish_checked(state, true, facts)
     }
 
     pub fn record_brimstone_suppression(
@@ -265,7 +262,7 @@ impl Engine {
         d: &CharacterDraft,
         casting: &str,
         suppressed: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let burn = d
             .class_play
             .combat
@@ -274,7 +271,9 @@ impl Engine {
             .get(casting)
             .ok_or_else(|| EngineError::invalid_input("Unknown Brimstone burning source"))?;
         if burn.expires < d.class_play.scene.encounter.seconds {
-            return Err(EngineError::rule_failure("This Brimstone source has expired").into());
+            return Err(EngineError::rule_failure(
+                "This Brimstone source has expired",
+            ));
         }
         let mut state = d.class_play.clone();
         if suppressed {
@@ -286,7 +285,7 @@ impl Engine {
         } else {
             state.combat.tactics.suppressed_brimstone.remove(casting);
         }
-        crate::feature_resolution::finish(
+        crate::primitives::sla::finish_checked(
             state,
             true,
             vec![format!(
@@ -299,7 +298,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         full_round_available: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         self.extinguish_actor_brimstone(d, "self", full_round_available)
     }
 
@@ -308,10 +307,10 @@ impl Engine {
         d: &CharacterDraft,
         target: &str,
         full_round_available: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if target == "self" {
-            crate::native_charge::require_ordinary_action(d)?;
-            crate::monk_actions::require_action_available(d)?;
+            crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+            crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
         }
         let actor =
             d.class_play.scene.actors.get(target).ok_or_else(|| {
@@ -334,8 +333,7 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "A capable actor and available full-round action are required to extinguish its own Brimstone flames",
-            )
-            .into());
+            ));
         }
         let mut state = d.class_play.clone();
         if !state
@@ -347,11 +345,11 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "The acting target has no unexpired Brimstone flames",
-            )
-            .into());
+            ));
         }
         if target == "self" {
-            crate::reactive_actions::spend_full_round_action(&mut state)?;
+            crate::reactive_actions::spend_full_round_action(&mut state)
+                .map_err(EngineError::from_legacy)?;
         }
         state
             .combat
@@ -359,7 +357,7 @@ impl Engine {
             .brimstone_burns
             .retain(|_, burn| burn.target != target);
         sync_suppressed_brimstone(&mut state);
-        crate::feature_resolution::finish(
+        crate::primitives::sla::finish_checked(
             state,
             true,
             vec![format!(
@@ -374,9 +372,11 @@ impl Engine {
         casting: &str,
         dice: [u32; 2],
         massive: Option<u32>,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if dice.iter().any(|die| !(1..=6).contains(die)) {
-            return Err(EngineError::invalid_input("Supply two Vitriolic acid d6 results").into());
+            return Err(EngineError::invalid_input(
+                "Supply two Vitriolic acid d6 results",
+            ));
         }
         let acid = d
             .class_play
@@ -387,9 +387,9 @@ impl Engine {
             .ok_or_else(|| EngineError::invalid_input("Unknown Vitriolic acid source"))?;
         let now = d.class_play.scene.encounter.seconds;
         if now < acid.next_tick || now > acid.expires {
-            return Err(
-                EngineError::rule_failure("Resolve a due unexpired Vitriolic acid tick").into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Resolve a due unexpired Vitriolic acid tick",
+            ));
         }
         let protections = self.encounter_protections(d, &acid.target)?;
         let protections =
@@ -436,6 +436,6 @@ impl Engine {
                 &mut facts,
             )?;
         }
-        crate::feature_resolution::finish(state, true, facts)
+        crate::primitives::sla::finish_checked(state, true, facts)
     }
 }

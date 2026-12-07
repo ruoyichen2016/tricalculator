@@ -24,15 +24,14 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         required_action_impossible: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !required_action_impossible
             || !crate::mantle_confusion::confused(d, "self")
             || !crate::combat::confusion_behavior_current(d)
         {
             return Err(EngineError::rule_failure(
                 "Confirm that the current active source's required confusion behavior cannot be carried out",
-            )
-            .into());
+            ));
         }
         let ledger = d
             .class_play
@@ -57,12 +56,11 @@ impl Engine {
         ) {
             return Err(EngineError::rule_failure(
                 "Only an impossible forced confusion behavior changes to babbling",
-            )
-            .into());
+            ));
         }
         let mut state = d.class_play.clone();
         state.combat.tactics.confusion_turn = Some((turn, ConfusionBehavior::Babble));
-        crate::feature_resolution::finish(
+        crate::primitives::sla::finish_checked(
             state,
             true,
             vec![
@@ -76,7 +74,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         percentile: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         let ledger = d
             .class_play
             .combat
@@ -98,16 +96,14 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "Confusion behavior is already recorded for this own turn; do not reroll",
-            )
-            .into());
+            ));
         }
         let mut state = d.class_play.clone();
         let active = crate::combat::active_confusion_sources(d, &state);
         if active.is_empty() {
             return Err(EngineError::rule_failure(
                 "Source-tracked active confusion is required for turn behavior recording",
-            )
-            .into());
+            ));
         }
         let targets = state
             .combat
@@ -126,7 +122,7 @@ impl Engine {
         state.combat.tactics.confusion_retaliation_pending.clear();
         state.combat.tactics.confusion_turn_sources = active;
         state.combat.tactics.confusion_turn = Some((ledger.turn, behavior));
-        crate::feature_resolution::finish(
+        crate::primitives::sla::finish_checked(
             state,
             true,
             vec![format!(
@@ -141,16 +137,15 @@ impl Engine {
         d: &CharacterDraft,
         target: &str,
         percentile: u32,
-    ) -> Result<ConfusionBehavior, String> {
+    ) -> EngineResult<ConfusionBehavior> {
         if !d.class_play.scene.actors.contains_key(target)
             || !crate::mantle_confusion::confused(d, target)
         {
             return Err(EngineError::rule_failure(
                 "A registered currently confused actor is required",
-            )
-            .into());
+            ));
         }
-        map_confusion_percentile(percentile).map_err(String::from)
+        map_confusion_percentile(percentile)
     }
 
     pub fn record_actor_size_category(
@@ -158,18 +153,16 @@ impl Engine {
         d: &CharacterDraft,
         target: &str,
         size: pcgen_core::tactics::CreatureSize,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !d.class_play.scene.actors.contains_key(target) {
             return Err(EngineError::missing_evidence(
                 "Register the actor before its actual size category",
-            )
-            .into());
+            ));
         }
         if target == "self" {
             return Err(EngineError::invalid_input(
                 "Self size is derived from the current character/form; record only external actors here",
-            )
-            .into());
+            ));
         }
         let mut state = d.class_play.clone();
         state
@@ -177,7 +170,7 @@ impl Engine {
             .tactics
             .actor_size_categories
             .insert(target.into(), size);
-        crate::feature_resolution::finish(
+        crate::primitives::sla::finish_checked(
             state,
             true,
             vec![format!(
@@ -193,17 +186,16 @@ impl Engine {
         requires_ranged_attack: bool,
         otherwise_hit: bool,
         percentile: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !requires_ranged_attack || !otherwise_hit {
             return Err(EngineError::rule_failure(
                 "This reaction requires an otherwise hitting ranged attack roll, not a range-only or area effect",
-            )
-            .into());
+            ));
         }
         if !(1..=100).contains(&percentile) {
-            return Err(
-                EngineError::invalid_input("Supply a ward percentile from 1 to 100").into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Supply a ward percentile from 1 to 100",
+            ));
         }
         let event = d
             .class_play
@@ -216,15 +208,13 @@ impl Engine {
         if event.ended || event.requires_touch {
             return Err(EngineError::rule_failure(
                 "Require an unresolved incoming ranged spell effect",
-            )
-            .into());
+            ));
         }
         let caster = event.caster_actor.as_deref().unwrap_or("self");
         if caster == "self" || !d.class_play.scene.actors.contains_key(caster) {
             return Err(EngineError::rule_failure(
                 "An incoming spell event must identify another registered caster",
-            )
-            .into());
+            ));
         }
         let key = format!("{}:self", event.round);
         let check = format!("{casting}:{key}");
@@ -237,8 +227,7 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "The incoming ranged delivery did not freeze an active Entropic Warding or Aura of Unluck source",
-            )
-            .into());
+            ));
         }
         if event.resolved.contains_key(&key)
             || d.class_play
@@ -249,8 +238,7 @@ impl Engine {
         {
             return Err(EngineError::rule_failure(
                 "This incoming spell attack already resolved its ward check or target outcome",
-            )
-            .into());
+            ));
         }
         let missed = percentile <= 20;
         let mut state = d.class_play.clone();
@@ -287,6 +275,6 @@ impl Engine {
                 &mut facts,
             );
         }
-        crate::feature_resolution::finish(state, missed, facts)
+        crate::primitives::sla::finish_checked(state, missed, facts)
     }
 }

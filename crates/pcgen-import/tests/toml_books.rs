@@ -33,8 +33,8 @@ fn wotc_official_profile_prioritizes_official_tiers_migrates_30e_and_preserves_v
     assert_eq!(pack.header.legacy_policy, LegacyPolicy::SupersedeToVariant);
     assert_eq!(
         pack.books.len(),
-        126,
-        "all 126 Bahamut + WotC/Dragon + PF1 CRB manifests must be catalogued"
+        127,
+        "all 127 Bahamut + WotC/Dragon + PF1 CRB/Advanced manifests must be catalogued"
     );
     for complete_id in [
         "phb",
@@ -244,24 +244,60 @@ fn strict_canonical_and_inclusive_profiles_enforce_edition_and_third_party_bound
         .filter(|b| b.stage == RewriteStage::Rewritten && b.authored_entities > 0)
         .count();
     assert_eq!(
-        rewritten_count, 114,
-        "all 114 distinct sourcebooks across all 8 SourceTiers (113 3.x + pf1_crb) must be RewriteStage::Rewritten"
+        rewritten_count, 115,
+        "all 115 distinct sourcebooks across all 8 SourceTiers (113 3.x + pf1_crb + pf1_advanced) must be RewriteStage::Rewritten"
     );
 
+    for pf1_id in ["pf1_crb", "pf1_advanced"] {
+        assert!(
+            official
+                .books
+                .iter()
+                .any(|b| b.id == pf1_id && !b.active_in_profile),
+            "{pf1_id} must stay isolated (inactive) in wotc_official"
+        );
+        assert!(
+            strict
+                .books
+                .iter()
+                .any(|b| b.id == pf1_id && !b.active_in_profile),
+            "{pf1_id} must stay isolated (inactive) in wotc_canonical_35e"
+        );
+    }
     assert!(
         official
-            .books
-            .iter()
-            .any(|b| b.id == "pf1_crb" && !b.active_in_profile),
-        "pf1_crb must stay isolated (inactive) in wotc_official"
+            .entity_books
+            .values()
+            .all(|book_id| book_id != "pf1_crb" && book_id != "pf1_advanced"),
+        "zero entities from pf1_crb or pf1_advanced may leak into wotc_official"
     );
     assert!(
         strict
-            .books
-            .iter()
-            .any(|b| b.id == "pf1_crb" && !b.active_in_profile),
-        "pf1_crb must stay isolated (inactive) in wotc_canonical_35e"
+            .entity_books
+            .values()
+            .all(|book_id| book_id != "pf1_crb" && book_id != "pf1_advanced"),
+        "zero entities from pf1_crb or pf1_advanced may leak into wotc_canonical_35e"
     );
+    for pf1_exclusive_class in [
+        "Arcanist",
+        "Magus",
+        "Skald",
+        "Alchemist",
+        "Oracle",
+        "Hunter",
+        "Bloodrager",
+        "Brawler",
+        "Summoner",
+    ] {
+        assert!(
+            !official.classes.contains_key(pf1_exclusive_class),
+            "PF1 class {pf1_exclusive_class} must not leak into wotc_official"
+        );
+        assert!(
+            !strict.classes.contains_key(pf1_exclusive_class),
+            "PF1 class {pf1_exclusive_class} must not leak into wotc_canonical_35e"
+        );
+    }
 
     for opt_in_id in [
         "raveonloft_players_handbook",
@@ -994,16 +1030,7 @@ name = "Power Attack""#,
     );
 }
 
-#[test]
-fn pf1_core_unchained_and_hybrid_profiles_compile_and_lift_cleanly() {
-    let root = workspace_root();
-    let profiles_dir = root.join("data/profiles");
-
-    // 1. Pure tabletop PF1 Core profile (`pf1_core.toml`)
-    let pf1_core = match compile_toml_source(&profiles_dir.join("pf1_core.toml")) {
-        Ok(p) => p,
-        Err(err) => panic!("compile pf1_core.toml failed: {err}"),
-    };
+fn assert_pf1_core_classes_races_and_archetypes(pf1_core: &pcgen_core::CompiledRulePack) {
     assert_eq!(
         pf1_core.default_lens_id.as_ref().map(|id| id.as_str()),
         Some("pf1_core")
@@ -1019,6 +1046,7 @@ fn pf1_core_unchained_and_hybrid_profiles_compile_and_lift_cleanly() {
         "pure PF1 Core profile must not leak 3.5e Tome of Battle classes"
     );
     for expected_class in [
+        // 11 PF1 CRB core classes
         "Barbarian",
         "Bard",
         "Cleric",
@@ -1030,15 +1058,36 @@ fn pf1_core_unchained_and_hybrid_profiles_compile_and_lift_cleanly() {
         "Rogue",
         "Sorcerer",
         "Wizard",
+        // 3 PF1 Unchained core classes
         "Barbarian (Unchained)",
         "Monk (Unchained)",
         "Rogue (Unchained)",
-        "Inquisitor",
-        "Magus",
+        // 8 PF1 CRB prestige classes
+        "Arcane Archer",
+        "Dragon Disciple",
+        "Duelist",
+        "Eldritch Knight",
+        "Loremaster",
+        "Mystic Theurge",
+        "Pathfinder Chronicler",
+        "Shadowdancer",
+        // 15 PF1 APG/ACG/UM/UC classes + Evangelist PrC
+        "Alchemist",
+        "Arcanist",
+        "Bloodrager",
         "Brawler",
         "Cavalier",
+        "Hunter",
+        "Inquisitor",
+        "Magus",
+        "Oracle",
         "Shaman",
+        "Skald",
         "Summoner",
+        "Swashbuckler",
+        "Warpriest",
+        "Witch",
+        "Evangelist",
     ] {
         assert!(
             pf1_core.classes.contains_key(expected_class),
@@ -1049,6 +1098,22 @@ fn pf1_core_unchained_and_hybrid_profiles_compile_and_lift_cleanly() {
             "pf1_core profile missing lifted SlotTree for {expected_class}"
         );
     }
+    assert_eq!(
+        pf1_core.classes.len(),
+        38,
+        "pf1_core should compile all 38 pure PF1 CRB + Advanced classes"
+    );
+    let arcanist_hybrid_tables = pf1_core.classes.get("Arcanist").is_some_and(|cls| {
+        cls.requires_spellbook && cls.spell_slots.len() == 20 && cls.spells_known.len() == 20
+    }) && pf1_core.slot_trees.get("Arcanist").is_some_and(|tree| {
+        tree.magic_tracks()
+            .iter()
+            .any(|(_, spec)| spec.casting_ability == "INT" && spec.max_spell_level == 9)
+    });
+    assert!(
+        arcanist_hybrid_tables,
+        "Arcanist must carry full 20-level cast-slot + distinct-prepared tables and a lifted INT 9-level MagicTrack"
+    );
     for expected_race in [
         "Human", "Elf", "Dwarf", "Gnome", "Half-Elf", "Half-Orc", "Halfling",
     ] {
@@ -1064,18 +1129,128 @@ fn pf1_core_unchained_and_hybrid_profiles_compile_and_lift_cleanly() {
         "pf1_crb:archetype:tower_shield_specialist",
         "pf1_crb:archetype:sacred_huntsmaster",
         "pf1_crb:archetype:ravener_hunter",
+        "pf1_advanced:archetype:flying_blade",
+        "pf1_advanced:archetype:eldritch_scoundrel",
+        "pf1_advanced:archetype:primalist",
+        "pf1_advanced:archetype:bladebound",
+        "pf1_advanced:archetype:crossblooded",
+        "pf1_advanced:archetype:zen_archer",
     ] {
         assert!(
             pf1_core.variants.contains_key(expected_archetype),
             "pf1_core profile missing archetype {expected_archetype}"
         );
     }
+}
+
+fn assert_pf1_core_feats_gear_and_spells(pf1_core: &pcgen_core::CompiledRulePack) {
+    for expected_feat in [
+        "Two-Weapon Fighting",
+        "Improved Two-Weapon Fighting",
+        "Rapid Shot",
+        "Quick Draw",
+        "Point-Blank Shot",
+        "Precise Shot",
+        "Improved Precise Shot",
+        "Deadly Aim",
+        "Weapon Finesse",
+        "Power Attack",
+        "Cleave",
+        "Great Cleave",
+        "Improved Shield Bash",
+        "Blind-Fight",
+        "Empower Spell",
+        "Maximize Spell",
+        "Quicken Spell",
+        "Boon Companion",
+        "Extra Lay on Hands",
+        "Selective Channeling",
+        "Quick Channel",
+        "Lingering Performance",
+        "Outflank",
+        "Precise Strike",
+        "Quick Study",
+        "Metamixing",
+        "Spell Kenning",
+        "Magical Knack",
+        "Fate's Favored",
+        "Reactionary",
+        "Slashing Grace",
+        "Fencing Grace",
+        "Dervish Dance",
+        "Unhindering Shield",
+        "Evil Eye",
+        "Cackle",
+        "Misfortune",
+    ] {
+        assert!(
+            pf1_core
+                .abilities
+                .values()
+                .any(|ab| ab.name == expected_feat),
+            "pf1_core profile missing feat/exploit/hex/trait {expected_feat}"
+        );
+    }
+    for expected_gear in [
+        "Dagger",
+        "Starknife",
+        "Spear",
+        "Longsword",
+        "Rapier",
+        "Quarterstaff",
+        "Buckler",
+        "Heavy Spiked Shield",
+        "Ring of Protection +2",
+        "Amulet of Natural Armor +2",
+        "Gloves of Dueling",
+        "Blinkback Belt",
+    ] {
+        assert!(
+            pf1_core.equipment.contains_key(expected_gear),
+            "pf1_core profile missing multi-modal weapon/gear {expected_gear}"
+        );
+    }
     assert!(pf1_core.skills.contains_key("Perception"));
     assert!(pf1_core.skills.contains_key("Acrobatics"));
     assert!(pf1_core.skills.contains_key("Stealth"));
-    assert!(pf1_core.spells.contains_key("Paragon Surge"));
-    assert!(pf1_core.equipment.contains_key("Gloves of Dueling"));
+    for expected_spell in [
+        "Detect Magic",
+        "Guidance",
+        "Magic Missile",
+        "Shield",
+        "Mirror Image",
+        "Fireball",
+        "Haste",
+        "Dimension Door",
+        "Wall of Force",
+        "Heal",
+        "Greater Teleport",
+        "Mind Blank",
+        "Wish",
+        "Miracle",
+        "Paragon Surge",
+        "Lead Blades",
+        "Blessing of Fervor",
+        "Bladed Dash",
+        "Ill Omen",
+    ] {
+        assert!(
+            pf1_core.spells.contains_key(expected_spell),
+            "pf1_core profile missing spell {expected_spell}"
+        );
+    }
+    let fireball_has_advanced_lists = pf1_core.spells.get("Fireball").is_some_and(|sp| {
+        sp.class_levels.get("Arcanist") == Some(&3)
+            && sp.class_levels.get("Magus") == Some(&3)
+            && sp.class_levels.get("Bloodrager") == Some(&3)
+    });
+    assert!(
+        fireball_has_advanced_lists,
+        "pf1_advanced spell_list_extensions must extend CRB Fireball onto Arcanist, Magus, and Bloodrager"
+    );
+}
 
+fn assert_pf1_unchained_and_hybrid_profiles(profiles_dir: &std::path::Path) {
     // 2. Pure tabletop PF1 Unchained profile (`pf1_unchained.toml`)
     let pf1_unchained = match compile_toml_source(&profiles_dir.join("pf1_unchained.toml")) {
         Ok(p) => p,
@@ -1085,9 +1260,12 @@ fn pf1_core_unchained_and_hybrid_profiles_compile_and_lift_cleanly() {
         pf1_unchained.default_lens_id.as_ref().map(|id| id.as_str()),
         Some("pf1_unchained")
     );
+    assert_eq!(pf1_unchained.classes.len(), 38);
     assert!(pf1_unchained.classes.contains_key("Monk (Unchained)"));
     assert!(pf1_unchained.classes.contains_key("Rogue (Unchained)"));
     assert!(pf1_unchained.classes.contains_key("Barbarian (Unchained)"));
+    assert!(pf1_unchained.classes.contains_key("Arcanist"));
+    assert!(pf1_unchained.classes.contains_key("Evangelist"));
 
     // 3. Mixed-edition 3.5e / PF1 Hybrid profile (`pf35_hybrid.toml`)
     let hybrid = match compile_toml_source(&profiles_dir.join("pf35_hybrid.toml")) {
@@ -1102,18 +1280,46 @@ fn pf1_core_unchained_and_hybrid_profiles_compile_and_lift_cleanly() {
         hybrid.classes.contains_key("Warblade"),
         "pf35_hybrid must include 3.5e Tome of Battle Warblade"
     );
-    assert!(
-        hybrid.classes.contains_key("Magus"),
-        "pf35_hybrid must include PF1 Magus"
-    );
-    assert!(
-        hybrid.classes.contains_key("Inquisitor"),
-        "pf35_hybrid must include PF1 Inquisitor"
-    );
+    for hybrid_pf1_class in [
+        "Arcanist",
+        "Magus",
+        "Inquisitor",
+        "Warpriest",
+        "Swashbuckler",
+        "Skald",
+        "Witch",
+        "Evangelist",
+    ] {
+        assert!(
+            hybrid.classes.contains_key(hybrid_pf1_class),
+            "pf35_hybrid must include PF1 class {hybrid_pf1_class}"
+        );
+    }
     assert!(
         hybrid
             .variants
             .contains_key("pf1_crb:archetype:eldritch_scion"),
         "pf35_hybrid must include PF1 Eldritch Scion archetype"
     );
+    assert!(
+        hybrid
+            .variants
+            .contains_key("pf1_advanced:archetype:flying_blade"),
+        "pf35_hybrid must include PF1 Flying Blade archetype"
+    );
+}
+
+#[test]
+fn pf1_core_unchained_and_hybrid_profiles_compile_and_lift_cleanly() {
+    let root = workspace_root();
+    let profiles_dir = root.join("data/profiles");
+
+    // 1. Pure tabletop PF1 Core profile (`pf1_core.toml`)
+    let pf1_core = match compile_toml_source(&profiles_dir.join("pf1_core.toml")) {
+        Ok(p) => p,
+        Err(err) => panic!("compile pf1_core.toml failed: {err}"),
+    };
+    assert_pf1_core_classes_races_and_archetypes(&pf1_core);
+    assert_pf1_core_feats_gear_and_spells(&pf1_core);
+    assert_pf1_unchained_and_hybrid_profiles(&profiles_dir);
 }

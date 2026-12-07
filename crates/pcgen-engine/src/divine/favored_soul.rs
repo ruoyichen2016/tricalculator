@@ -289,7 +289,7 @@ impl Engine {
             },
         );
         facts.push(format!("Deity's Favor from {casting}: {amount} potential temporary HP with new expiration {expires}; a retained equal/larger same-source pool keeps its existing expiration. Actual class level {class_level}, effective spell level {level}. No new casting, action, spell slot or ability use spent. Source: {source}"));
-        crate::feature_resolution::finish(state, true, facts)
+        crate::feature_resolution::finish(state, true, facts).map_err(Into::into)
     }
 
     pub fn select_favored_soul_deitys_favor(
@@ -329,7 +329,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state.divine.favored_soul_deitys_favor = Some(source.trim().into());
-        crate::feature_resolution::finish(state,true,vec![format!("Deity's Favor selected instead of both deity weapon feat grants. Deity favored-weapon proficiency remains; no temporary HP, spell or action granted. Source: {source}")])
+        crate::feature_resolution::finish(state,true,vec![format!("Deity's Favor selected instead of both deity weapon feat grants. Deity favored-weapon proficiency remains; no temporary HP, spell or action granted. Source: {source}")]).map_err(Into::into)
     }
 
     pub(crate) fn favored_soul_weapon_focus_bonus(
@@ -648,7 +648,7 @@ impl Engine {
                 },
             },
         );
-        crate::feature_resolution::finish(play,true,vec![format!("Favored Soul {at}: {} selected instead of already possessed {original} ({weapon}); acquisition prerequisites and prior abilities captured. No general feat slot spent. Source: {source}",feat.name)])
+        crate::feature_resolution::finish(play,true,vec![format!("Favored Soul {at}: {} selected instead of already possessed {original} ({weapon}); acquisition prerequisites and prior abilities captured. No general feat slot spent. Source: {source}",feat.name)]).map_err(Into::into)
     }
 
     pub fn acquire_favored_soul_weapon_feat(
@@ -732,7 +732,7 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Favored Soul {at}: {name} for {weapon} acquired as the class's deity-weapon grant. No general feat slot, action or resource spent. Source: {source}")])
+        crate::feature_resolution::finish(state,true,vec![format!("Favored Soul {at}: {name} for {weapon} acquired as the class's deity-weapon grant. No general feat slot, action or resource spent. Source: {source}")]).map_err(Into::into)
     }
 
     pub fn favored_soul_flight(
@@ -767,7 +767,7 @@ impl Engine {
                 appearance: appearance.into(),
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Favored Soul neutral moral-axis wings: {appearance}. Permanent extraordinary wings; no duration, action, spell slot or PP expenditure. Source: {source}")])
+        crate::feature_resolution::finish(state,true,vec![format!("Favored Soul neutral moral-axis wings: {appearance}. Permanent extraordinary wings; no duration, action, spell slot or PP expenditure. Source: {source}")]).map_err(Into::into)
     }
 
     pub fn select_favored_soul_dr(
@@ -795,7 +795,7 @@ impl Engine {
             bypass: bypass.into(),
             source: source.trim().into(),
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Favored Soul neutral-axis capstone DR choice: 10/{bypass}. No action or resource spent. Source: {source}")])
+        crate::feature_resolution::finish(state,true,vec![format!("Favored Soul neutral-axis capstone DR choice: 10/{bypass}. No action or resource spent. Source: {source}")]).map_err(Into::into)
     }
     pub fn record_favored_soul_suppression(
         &self,
@@ -812,7 +812,7 @@ impl Engine {
         } else {
             None
         };
-        crate::feature_resolution::finish(state,true,vec![format!("Favored Soul supernatural DR suppression {suppressed}. Extraordinary resistance choices remain. No automatic antimagic detection or resource recovery. Source: {source}")])
+        crate::feature_resolution::finish(state,true,vec![format!("Favored Soul supernatural DR suppression {suppressed}. Extraordinary resistance choices remain. No automatic antimagic detection or resource recovery. Source: {source}")]).map_err(Into::into)
     }
 
     pub fn select_favored_soul_resistance(
@@ -859,7 +859,7 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Favored Soul {at}: resistance 10 to {energy:?} selected. No action, recovery or resource spent; casting advancement alone grants no choice. Source: {source}")])
+        crate::feature_resolution::finish(state,true,vec![format!("Favored Soul {at}: resistance 10 to {energy:?} selected. No action, recovery or resource spent; casting advancement alone grants no choice. Source: {source}")]).map_err(Into::into)
     }
     pub fn require_favored_soul_choice_edit(
         &self,

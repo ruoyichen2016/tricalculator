@@ -8,6 +8,7 @@ pub mod incarnum_case;
 pub mod joker;
 pub mod martial_case;
 pub mod minmax_cases;
+pub mod pf1_golden_builds;
 
 use pcgen_engine::{Engine, EngineResult};
 
@@ -26,6 +27,14 @@ pub trait EngineCasesExt {
         case: &minmax_cases::MinMaxBuildCase,
         expectations: &minmax_cases::MinMaxCaseExpectations,
     ) -> minmax_cases::MinMaxCaseReport;
+    fn audit_pf1_golden_build(
+        &self,
+        id: &str,
+    ) -> EngineResult<pf1_golden_builds::Pf1GoldenBuildReport>;
+    fn audit_pf1_golden_build_with(
+        &self,
+        case: &pf1_golden_builds::Pf1GoldenBuildCase,
+    ) -> pf1_golden_builds::Pf1GoldenBuildReport;
 }
 
 impl EngineCasesExt for Engine {
@@ -58,5 +67,19 @@ impl EngineCasesExt for Engine {
         expectations: &minmax_cases::MinMaxCaseExpectations,
     ) -> minmax_cases::MinMaxCaseReport {
         minmax_cases::audit_minmax_case_with(self, case, expectations)
+    }
+
+    fn audit_pf1_golden_build(
+        &self,
+        id: &str,
+    ) -> EngineResult<pf1_golden_builds::Pf1GoldenBuildReport> {
+        pf1_golden_builds::audit_pf1_golden_build(self, id)
+    }
+
+    fn audit_pf1_golden_build_with(
+        &self,
+        case: &pf1_golden_builds::Pf1GoldenBuildCase,
+    ) -> pf1_golden_builds::Pf1GoldenBuildReport {
+        pf1_golden_builds::audit_pf1_golden_build_with(self, case)
     }
 }

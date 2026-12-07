@@ -1,5 +1,7 @@
 //! Character draft creation and validation against a compiled rule pack.
 
+use super::archetypes::{slugify_segment, validate_archetype_stack, validate_draft_archetypes};
+use super::fcb::{validate_and_merge_fcb_choices, FcbValidationContext};
 use super::{
     average_hit_die_for_variants, average_hit_points, canonical_ability_category, canonical_class,
     canonical_equipment, canonical_race, canonical_skill, canonical_spell, canonical_template,
@@ -8,6 +10,8 @@ use super::{
 };
 use crate::point_buy;
 use crate::BuilderError;
+use pcgen_core::coords::SlotPath;
+use pcgen_core::decisions::{DecisionBinding, DecisionRecord};
 use pcgen_core::{AdvancementFrame, AdvancementLane, CompiledRulePack, LaneId};
 use pcgen_engine_core::{CharacterDraft, DraftSpell};
 use std::collections::BTreeMap;
@@ -47,7 +51,18 @@ fn create_draft_impl(
     let abilities = resolve_abilities(pack, &request.abilities)?;
     let equipment = resolve_equipment(pack, &request.equipment, request.equipment_budget)?;
     let templates = resolve_templates(pack, &request.templates)?;
-    let (class_ids, advancement) = build_advancement(pack, request)?;
+    let (class_ids, mut advancement) = build_advancement(pack, request)?;
+    let mut decisions = Vec::new();
+    if !request.archetypes.is_empty() {
+        let primary_class = class_ids.first().cloned().unwrap_or_default();
+        let preview = validate_archetype_stack(pack, &primary_class, &request.archetypes)?;
+        apply_archetype_stack_to_advancement(
+            &primary_class,
+            &preview,
+            &mut advancement,
+            &mut decisions,
+        );
+    }
     let rank_model = request
         .active_lens_id
         .as_ref()
@@ -56,6 +71,14 @@ fn create_draft_impl(
         .unwrap_or_else(|| pack.active_rule_lens().frame.skill_rank_model);
     let spent_skill_points = validate_skill_ranks(pack, &advancement, &skills, rank_model)?;
     let spells = resolve_create_spells(pack, &request.spells, &class_ids)?;
+    let fcb_ctx = FcbValidationContext {
+        pack,
+        active_lens_id: request.active_lens_id.as_ref(),
+        race_id: &race_id,
+        abilities: &abilities,
+        advancement: &advancement,
+    };
+    let fcb_choices = validate_and_merge_fcb_choices(&fcb_ctx, &[], &request.fcb_choices, 1)?;
 
     let mut draft = CharacterDraft {
         id: if request.id.trim().is_empty() {
@@ -78,14 +101,45 @@ fn create_draft_impl(
         domains: request.domains.clone(),
         active_lens_id: request.active_lens_id.clone(),
         horizon_lens: request.horizon_lens.clone(),
+        decisions,
+        fcb_choices,
         ..CharacterDraft::default()
     };
+    validate_draft_archetypes(pack, &draft)?;
     draft.required_extensions =
         crate::save_migration::compute_minimal_extension_pins(&draft, &pack.mounted_extensions);
 
     validate_skill_budget(pack, engine, &draft, spent_skill_points)?;
     draft.id = crate::sanitize_id(&draft.id).unwrap_or_else(|_| "character".to_string());
     Ok(draft)
+}
+
+fn apply_archetype_stack_to_advancement(
+    class_id: &str,
+    preview: &super::archetypes::ArchetypeStackPreview,
+    advancement: &mut [AdvancementFrame],
+    decisions: &mut Vec<DecisionRecord>,
+) {
+    let mut matching_lanes: Vec<&mut AdvancementLane> = advancement
+        .iter_mut()
+        .flat_map(|f| f.lanes.iter_mut())
+        .filter(|l| l.class_id.eq_ignore_ascii_case(class_id))
+        .collect();
+    for (idx, entry) in preview.archetypes.iter().enumerate() {
+        if let Some(lane) = matching_lanes.get_mut(idx) {
+            if lane.archetype.is_none() {
+                lane.archetype = Some(entry.id.clone());
+            }
+        }
+    }
+    if preview.archetypes.len() >= 2 {
+        let slot_path = SlotPath::new(format!("features.{}.archetypes", slugify_segment(class_id)));
+        let chain: Vec<String> = preview.archetypes.iter().map(|e| e.id.clone()).collect();
+        let mut rec = DecisionRecord::permanent(slot_path, 1, String::new())
+            .with_owner_class(class_id.to_string());
+        rec.binding = DecisionBinding::BoundChain(chain);
+        decisions.push(rec);
+    }
 }
 
 fn resolve_stats(request: &CreateRequest) -> Result<BTreeMap<String, i32>, BuilderError> {

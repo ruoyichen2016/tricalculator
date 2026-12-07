@@ -780,6 +780,8 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
             ("levels", "Levels"),
             ("history", "Acquisitions"),
             ("lenses", "Lenses & extensions"),
+            ("fcb", "Favored class bonuses"),
+            ("archetypes", "Archetype stack"),
             ("decisions", "Decision slots"),
             ("audit", "Qualification audit"),
         ]
@@ -793,7 +795,10 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
     );
     if let Some(fl) = flash {
         if !fl.message.is_empty() {
-            ui::notice(&mut out, &fl.message, fl.is_error);
+            ui::notice_with_status(&mut out, &fl.message, fl.is_error, fl.decision_status);
+        }
+        if !fl.raw_html.is_empty() {
+            out.push_str(&fl.raw_html);
         }
     }
     if q.id.is_empty() {
@@ -1229,6 +1234,11 @@ fn apply_build_op(
         }
         "lens_settings" => crate::lens_build_forms::apply_lens_settings(d, engine, f)?,
         "bind_decision" => crate::lens_build_forms::apply_bind_decision(d, f)?,
+        "add_fcb" => crate::lens_build_forms::apply_add_fcb(d, engine, f, q_level)
+            .map_err(|err| err.to_string())?,
+        "remove_fcb" => {
+            crate::lens_build_forms::apply_remove_fcb(d, f).map_err(|err| err.to_string())?
+        }
         op => {
             if q_level == 0 || q_level > d.total_level() {
                 return Err("Record the class level before acquisitions".into());
@@ -1316,6 +1326,101 @@ fn validate_build_edits(
     Ok(())
 }
 
+async fn save_archetype_stack(
+    state: AppState,
+    f: BTreeMap<String, String>,
+    q: QueryForm,
+) -> axum::response::Response {
+    let preloaded = character_context::preload_engine(&state, &q.id).await.ok();
+    let joined = {
+        let lock = state.mutation_lock.clone();
+        let _lock = lock.lock().await;
+        let state_for_save = state.clone();
+        let q_id = q.id.clone();
+        tokio::task::spawn_blocking(
+            move || -> crate::forms::FormResult<(String, String, bool)> {
+                let (mut env, engine) = character_context::load_with_preloaded(
+                    &state_for_save,
+                    &q_id,
+                    preloaded.as_ref(),
+                )
+                .map_err(crate::forms::FormError::Message)?;
+                let mode = f.get("arch_mode").map(|s| s.trim()).unwrap_or("preview");
+                if mode == "apply" {
+                    let revision = form_required(&f, "revision")
+                        .map_err(crate::forms::FormError::Message)?
+                        .parse::<u64>()
+                        .map_err(|_| crate::forms::FormError::Message("Invalid revision".into()))?;
+                    if revision != env.character.class_play.revision {
+                        return Err(crate::forms::FormError::Message(
+                            "Character changed; reload before saving".into(),
+                        ));
+                    }
+                }
+                let (msg, card_html, mutated) = crate::lens_build_forms::run_archetype_stack_op(
+                    &mut env.character,
+                    &engine,
+                    &f,
+                )?;
+                if mutated {
+                    pcgen_builder::validate_draft_archetypes(engine.pack(), &env.character)
+                        .map_err(|err| {
+                            crate::forms::FormError::Engine(
+                                pcgen_engine::EngineError::rule_failure(err.to_string()),
+                            )
+                        })?;
+                    env.character
+                        .refresh_build_projection()
+                        .map_err(crate::forms::FormError::Message)?;
+                    env.character.class_play.revision = env
+                        .character
+                        .class_play
+                        .revision
+                        .checked_add(1)
+                        .ok_or_else(|| {
+                            crate::forms::FormError::Message("Revision overflow".into())
+                        })?;
+                    let env =
+                        env.with_computed_extensions(&state_for_save.mounted_extension_manifests());
+                    crate::save_with_history(&state_for_save.repository, &env)
+                        .map_err(crate::forms::FormError::Message)?;
+                }
+                Ok((msg, card_html, mutated))
+            },
+        )
+        .await
+    };
+    let entry = match joined {
+        Ok(Ok((message, raw_html, _))) => super::flash::FlashEntry {
+            message,
+            is_error: false,
+            raw_html,
+            ..Default::default()
+        },
+        Ok(Err(err)) => super::flash::FlashEntry {
+            message: format!("Not saved: {err}"),
+            is_error: true,
+            decision_status: err.decision_status(),
+            ..Default::default()
+        },
+        Err(err) => super::flash::FlashEntry {
+            message: format!("Not saved: blocking task failed: {err}"),
+            is_error: true,
+            ..Default::default()
+        },
+    };
+    let tok_s = state.flash.put(entry).to_string();
+    let level_s = q.level.to_string();
+    super::flash::see_other(super::flash::redirect_url(
+        "/build",
+        [
+            ("id", q.id.as_str()),
+            ("level", level_s.as_str()),
+            ("flash", tok_s.as_str()),
+        ],
+    ))
+}
+
 pub(super) async fn save(
     State(state): State<AppState>,
     Form(f): Form<BTreeMap<String, String>>,
@@ -1328,6 +1433,9 @@ pub(super) async fn save(
     };
     if f.get("op").is_some_and(|op| op == "create") {
         return save_create(state, f, q).await;
+    }
+    if f.get("op").is_some_and(|op| op == "archetype_stack") {
+        return save_archetype_stack(state, f, q).await;
     }
     if let Some(ext_op) = f
         .get("op")

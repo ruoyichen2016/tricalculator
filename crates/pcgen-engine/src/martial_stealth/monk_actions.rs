@@ -639,7 +639,7 @@ impl Engine {
         crate::feature_resolution::finish(state,true,vec![
             format!("Ranged attack {} from {} deflected: no damage; no action spent.",r.attack_id,r.attacker),
             "The incoming weapon hit is cancelled. Its damage resolver can only close it without applying damage.".into(),
-        ])
+        ]).map_err(Into::into)
     }
 
     /// Source: https://www.d20srd.org/srd/feats.htm#stunningFist
@@ -737,6 +737,7 @@ impl Engine {
             true,
             vec!["Stunning Fist declared; one daily use spent even if the attack misses.".into()],
         )
+        .map_err(Into::into)
     }
 
     pub(crate) fn resolve_stunning_fist(
@@ -1048,7 +1049,7 @@ impl Engine {
         }
         working.class_play.combat.combat_state.weapon =
             d.class_play.combat.combat_state.weapon.clone();
-        crate::feature_resolution::finish(working.class_play, any_hit, facts)
+        crate::feature_resolution::finish(working.class_play, any_hit, facts).map_err(Into::into)
     }
 
     /// SRD Monk tables: intrinsic dice, before effects that improve damage.
@@ -1281,7 +1282,7 @@ impl Engine {
             return Err("No matching Ki Strike suppression source is recorded".into());
         }
         let remaining = state.martial_stealth.monk_ki_strike_suppressions.len();
-        crate::feature_resolution::finish(state,true,vec![format!("Ki Strike suppression source {source}: present {present}, {remaining} independent sources remain. Future unarmed DR-bypass traits follow current supernatural availability; ordinary unarmed damage and other independent weapon enhancements remain separate. Actual area geometry is externally adjudicated.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Ki Strike suppression source {source}: present {present}, {remaining} independent sources remain. Future unarmed DR-bypass traits follow current supernatural availability; ordinary unarmed damage and other independent weapon enhancements remain separate. Actual area geometry is externally adjudicated.")]).map_err(Into::into)
     }
     pub fn record_monk_diamond_body_suppression(
         &self,
@@ -1310,7 +1311,7 @@ impl Engine {
         }
         let remaining = state.martial_stealth.monk_diamond_body_suppressions.len();
         self.reopen_class_immune_stench(d, &mut state)?;
-        crate::feature_resolution::finish(state,true,vec![format!("Diamond Body suppression source {source}: present {present}; {remaining} independent sources remain. Current class poison-immunity checks follow this source set and supernatural availability. Immunity-only Ghoul Touch stench closures reopen while actually exposed if no class poison immunity remains; independent immunities and rolled saves remain separate. Other area effects remain outside this operation.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Diamond Body suppression source {source}: present {present}; {remaining} independent sources remain. Current class poison-immunity checks follow this source set and supernatural availability. Immunity-only Ghoul Touch stench closures reopen while actually exposed if no class poison immunity remains; independent immunities and rolled saves remain separate. Other area effects remain outside this operation.")]).map_err(Into::into)
     }
     pub fn record_magical_type_precedence(
         &self,
@@ -1347,7 +1348,7 @@ impl Engine {
                 seconds,
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Actual magical-type precedence recorded: {priority:?}, original type {}, source {source}. This is an explicit table ruling, not inferred official errata or a new class acquisition. Original body, physical type and prior effect parameters are retained.",actor.creature_type)])
+        crate::feature_resolution::finish(state,true,vec![format!("Actual magical-type precedence recorded: {priority:?}, original type {}, source {source}. This is an explicit table ruling, not inferred official errata or a new class acquisition. Original body, physical type and prior effect parameters are retained.",actor.creature_type)]).map_err(Into::into)
     }
     /// Perfect Self changes magical targeting, not the stored original type.
     /// Resurrection may therefore continue using the creature's original type.
@@ -1451,6 +1452,7 @@ impl Engine {
             true,
             vec![format!("{target}: scene plane recorded as {plane:?}")],
         )
+        .map_err(Into::into)
     }
 
     pub fn start_empty_body(
@@ -1512,7 +1514,7 @@ impl Engine {
             reserved_rounds: rounds,
         });
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(state,true,vec![format!("Empty Body entered with a standard supernatural action for up to {rounds} rounds; daily rounds reserved")])
+        crate::feature_resolution::finish(state,true,vec![format!("Empty Body entered with a standard supernatural action for up to {rounds} rounds; daily rounds reserved")]).map_err(Into::into)
     }
 
     pub fn end_empty_body(
@@ -1571,7 +1573,7 @@ impl Engine {
             *spent = spent.saturating_sub(refund);
         }
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(state,true,vec![format!("Empty Body ended (voluntary standard action {voluntary}); {used} rounds spent, {refund} unused reserved rounds returned. Expired materialization does not spend an action.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Empty Body ended (voluntary standard action {voluntary}); {used} rounds spent, {refund} unused reserved rounds returned. Expired materialization does not spend an action.")]).map_err(Into::into)
     }
 
     /// The GM confirms both the obstruction and nearest open space, including
@@ -2115,7 +2117,7 @@ impl Engine {
         }
         crate::feature_resolution::refresh_aura_conditions(&mut state);
         facts.push(format!("Abundant Step: standard action, caster level {caster_level}, range {range} feet; arrived {}; dimensional anchor blocked {blocked}; daily use and attempted action spent",arrived && !blocked));
-        crate::feature_resolution::finish(state, !blocked && arrived, facts)
+        crate::feature_resolution::finish(state, !blocked && arrived, facts).map_err(Into::into)
     }
 
     pub fn declare_quivering_palm(
@@ -2170,6 +2172,7 @@ impl Engine {
             true,
             vec!["Quivering Palm declared before the attack; weekly use spent.".into()],
         )
+        .map_err(Into::into)
     }
 
     /// External attack resolution supplies whether the declared blow dealt
@@ -2195,7 +2198,7 @@ impl Engine {
             dealt_damage && !incorporeal,
             &mut facts,
         )?;
-        crate::feature_resolution::finish(state, success, facts)
+        crate::feature_resolution::finish(state, success, facts).map_err(Into::into)
     }
 
     pub fn trigger_quivering_palm(
@@ -2254,6 +2257,6 @@ impl Engine {
             &mut facts,
         );
         crate::animal_companion::capture_companion_link_death(d, &mut state, target);
-        crate::feature_resolution::finish(state, !saved, facts)
+        crate::feature_resolution::finish(state, !saved, facts).map_err(Into::into)
     }
 }

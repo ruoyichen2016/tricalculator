@@ -13,6 +13,7 @@ includes = [
   "races.toml",
   "classes_core.toml",
   "classes_unchained.toml",
+  "classes_prestige.toml",
   "archetypes.toml",
   "feats.toml",
   "spells.toml",

@@ -1,11 +1,18 @@
 //! Character level-up application and multi-lane advancement validation.
 
+use super::archetypes::{
+    collect_draft_archetypes_by_class, slugify_segment, validate_archetype_stack,
+    validate_draft_archetypes,
+};
+use super::fcb::{validate_and_merge_fcb_choices, FcbValidationContext};
 use super::{
     average_hit_die_for_variants, canonical_ability_category, canonical_class, canonical_skill,
     canonical_spell, canonical_template, resolve_substitution_level, resolve_variant,
     spell_display_name, spell_level_for_class, CreateSpell, LevelUpLane, LevelUpRequest,
 };
 use crate::BuilderError;
+use pcgen_core::coords::SlotPath;
+use pcgen_core::decisions::{DecisionBinding, DecisionRecord};
 use pcgen_core::{AdvancementFrame, AdvancementLane, CompiledRulePack, LaneId};
 use pcgen_engine_core::{CharacterDraft, DraftSpell};
 use std::collections::BTreeMap;
@@ -70,7 +77,71 @@ fn apply_level_up_inner(
     apply_level_up_abilities(pack, draft, &request.abilities)?;
     apply_level_up_spells(pack, draft, &request.spells, &primary_class_id)?;
     apply_level_up_templates(pack, draft, &request.templates, request.replace_templates)?;
+
+    if !request.additional_archetypes.is_empty() {
+        let mut combined = collect_draft_archetypes_by_class(
+            draft,
+            Some(&primary_class_id),
+            &request.additional_archetypes,
+        )
+        .into_iter()
+        .find(|(class_key, _)| class_key.eq_ignore_ascii_case(&primary_class_id))
+        .map(|(_, arches)| arches)
+        .unwrap_or_default();
+        if combined.is_empty() {
+            combined = request.additional_archetypes.clone();
+        }
+        let preview = validate_archetype_stack(pack, &primary_class_id, &combined)?;
+        record_multi_archetype_decision(draft, &primary_class_id, &preview);
+    }
+    validate_draft_archetypes(pack, draft)?;
+
+    if !request.fcb_choices.is_empty() {
+        let new_level = draft.total_level();
+        let fcb_ctx = FcbValidationContext {
+            pack,
+            active_lens_id: draft.active_lens_id.as_ref(),
+            race_id: &draft.race_id,
+            abilities: &draft.abilities,
+            advancement: &draft.advancement,
+        };
+        draft.fcb_choices = validate_and_merge_fcb_choices(
+            &fcb_ctx,
+            &draft.fcb_choices,
+            &request.fcb_choices,
+            new_level,
+        )?;
+    }
+
+    draft.required_extensions =
+        crate::save_migration::compute_minimal_extension_pins(draft, &pack.mounted_extensions);
     Ok(())
+}
+
+fn record_multi_archetype_decision(
+    draft: &mut CharacterDraft,
+    class_id: &str,
+    preview: &super::archetypes::ArchetypeStackPreview,
+) {
+    if preview.archetypes.len() < 2 {
+        return;
+    }
+    let slot_path = SlotPath::new(format!("features.{}.archetypes", slugify_segment(class_id)));
+    let chain: Vec<String> = preview.archetypes.iter().map(|e| e.id.clone()).collect();
+    if let Some(existing) = draft
+        .decisions
+        .iter_mut()
+        .find(|rec| rec.slot_path == slot_path)
+    {
+        existing.binding = DecisionBinding::BoundChain(chain);
+        existing.owner_class_id = Some(class_id.to_string());
+    } else {
+        let mut rec =
+            DecisionRecord::permanent(slot_path, draft.total_level().max(1), String::new())
+                .with_owner_class(class_id.to_string());
+        rec.binding = DecisionBinding::BoundChain(chain);
+        draft.decisions.push(rec);
+    }
 }
 
 fn build_level_up_frame(

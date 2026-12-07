@@ -282,7 +282,7 @@ pub use pcgen_core::spirit_shaman::SpiritEvidenceKind;
 /// CD does not designate a caster level for these SLAs. Apply the general
 /// SLA default (actual HD), not divine spellcasting's Spirit Shaman track.
 pub(crate) fn spirit_sla_caster_level(d: &CharacterDraft) -> Result<i32, String> {
-    crate::concentration::default_sla_caster_level(d)
+    crate::concentration::default_sla_caster_level(d).map_err(Into::into)
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -475,7 +475,7 @@ impl Engine {
                 blessing: blessing.clone(),
             },
         );
-        crate::feature_resolution::finish(state,dispelled,vec![format!("Targeted {} dispel vs Blessing of the Spirits: {total} vs DC {dc}, dispelled {dispelled}. Natural 1/20 have no automatic result. Success records the actual blessing ending; failure preserves protection and history. No defender action or external casting cost is replayed; a new blessing still requires a new ten-minute rite.",if greater {"Greater"} else {"ordinary"})])
+        crate::feature_resolution::finish(state,dispelled,vec![format!("Targeted {} dispel vs Blessing of the Spirits: {total} vs DC {dc}, dispelled {dispelled}. Natural 1/20 have no automatic result. Success records the actual blessing ending; failure preserves protection and history. No defender action or external casting cost is replayed; a new blessing still requires a new ten-minute rite.",if greater {"Greater"} else {"ordinary"})]).map_err(Into::into)
     }
     pub fn record_spirit_ward_ac_baseline(
         &self,
@@ -500,7 +500,7 @@ impl Engine {
                 totals: [snapshot.armor_class, snapshot.touch_ac],
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish(state,true,vec!["Spirit blessing deflection component bound to derived normal/touch AC. Registration grants no protection by itself; changed totals/components require fresh evidence.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Spirit blessing deflection component bound to derived normal/touch AC. Registration grants no protection by itself; changed totals/components require fresh evidence.".into()]).map_err(Into::into)
     }
     pub(crate) fn spirit_blessing_ac_delta(
         &self,
@@ -584,7 +584,7 @@ impl Engine {
         } else {
             state.spirit.spirit_category_evidence.remove(target);
         }
-        crate::feature_resolution::finish(state,true,vec!["Actual additional spirit-category evidence updated. Expiry or a changed creature/body profile invalidates it. No creature type, astral travel, spell effect or action is granted.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Actual additional spirit-category evidence updated. Expiry or a changed creature/body profile invalidates it. No creature type, astral travel, spell effect or action is granted.".into()]).map_err(Into::into)
     }
     pub fn record_spirit_ward_save_baseline(
         &self,
@@ -611,7 +611,7 @@ impl Engine {
                 totals: [saves.fortitude, saves.reflex, saves.will],
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish(state,true,vec!["Spirit-ward save resistance baseline bound to current registered self totals. No bonus is granted by registration alone; typed changes require fresh evidence.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Spirit-ward save resistance baseline bound to current registered self totals. No bonus is granted by registration alone; typed changes require fresh evidence.".into()]).map_err(Into::into)
     }
     pub(crate) fn spirit_blessing_save_delta(
         &self,
@@ -745,7 +745,7 @@ impl Engine {
         } else {
             facts.push("Blessing rite activation failed Concentration; initial action spent, no rite or protection created.".into());
         }
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::feature_resolution::finish(state, passed, facts).map_err(Into::into)
     }
     pub fn complete_spirit_blessing(
         &self,
@@ -805,7 +805,7 @@ impl Engine {
         if let Some(previous) = state.spirit.spirit_blessing.replace(new_blessing) {
             state.spirit.past_spirit_blessings.push(previous);
         }
-        crate::feature_resolution::finish(state,true,vec!["Blessing of the Spirits self rite completed and source/CL recorded. The blessing has no timed expiry; dismissal/dispel and source-specific protection consumers are separate. No other creature, spell slot or daily use is affected.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Blessing of the Spirits self rite completed and source/CL recorded. The blessing has no timed expiry; dismissal/dispel and source-specific protection consumers are separate. No other creature, spell slot or daily use is affected.".into()]).map_err(Into::into)
     }
     pub fn resolve_spirit_blessing_injury(
         &self,
@@ -865,7 +865,7 @@ impl Engine {
             ));
         }
         facts.push(format!("Blessing rite injury: Concentration {total} vs DC {dc}, continued {passed}; level-one effect included, no Combat Casting injury bonus or repeated damage."));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::feature_resolution::finish(state, passed, facts).map_err(Into::into)
     }
     pub fn interrupt_spirit_blessing(
         &self,
@@ -884,7 +884,7 @@ impl Engine {
             .filter(|rite| rite.ended.is_none() && !rite.completed)
             .ok_or("No ongoing blessing rite")?;
         rite.ended = Some((now, source.trim().into()));
-        crate::feature_resolution::finish(state,true,vec!["Blessing rite interrupted; no protection acquired. A new rite requires a new ten-minute interval.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Blessing rite interrupted; no protection acquired. A new rite requires a new ten-minute interval.".into()]).map_err(Into::into)
     }
     pub fn manage_spirit_blessing(
         &self,
@@ -946,7 +946,7 @@ impl Engine {
                 source: format!("{operation}: {}", source.trim()),
             });
         }
-        crate::feature_resolution::finish(state,true,vec![format!("Blessing status event {operation} recorded. Only actual dismissal spends a defender standard action; external dispel/suppression does not grant or replay any caster action.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Blessing status event {operation} recorded. Only actual dismissal spends a defender standard action; external dispel/suppression does not grant or replay any caster action.")]).map_err(Into::into)
     }
     pub fn record_affliction_origin(
         &self,
@@ -982,7 +982,7 @@ impl Engine {
             case.origin = origin;
             case.origin_source = source.trim().into();
         }
-        crate::feature_resolution::finish(state,true,vec!["Actual affliction origin recorded on this case/exposure. No cure, saving throw, damage recovery or action is granted.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Actual affliction origin recorded on this case/exposure. No cure, saving throw, damage recovery or action is granted.".into()]).map_err(Into::into)
     }
     pub fn recall_spirit(
         &self,
@@ -1078,7 +1078,7 @@ impl Engine {
                     injury_checks,
                 });
             facts.push("Recall Spirit activation failed Concentration; standard action and weekly use remain spent, with no revival or SR roll.".into());
-            return crate::feature_resolution::finish(state, false, facts);
+            return crate::feature_resolution::finish(state, false, facts).map_err(Into::into);
         }
         if let Some(check) = &resistance {
             facts.push(format!("Recall Spirit SR: d20 {} + caster level {} + penetration {} = {} vs {}; passed {}. Natural 1/20 have no automatic result.",check.die,check.caster_level,check.penetration_bonus,check.total,check.resistance,check.passed));
@@ -1103,10 +1103,10 @@ impl Engine {
             });
         if !penetrated {
             facts.push("Recall Spirit was resisted; standard action and weekly use remain spent, and the actual death/deadline is unchanged.".into());
-            return crate::feature_resolution::finish(state, false, facts);
+            return crate::feature_resolution::finish(state, false, facts).map_err(Into::into);
         }
         apply_recall_spirit_recovery(&mut state, target, &ability_recovery, source, &mut facts)?;
-        crate::feature_resolution::finish(state, true, facts)
+        crate::feature_resolution::finish(state, true, facts).map_err(Into::into)
     }
     fn resolve_recall_spirit_sr(
         &self,
@@ -1295,7 +1295,7 @@ impl Engine {
                 revived: None,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Death of {target} recorded at actual second {seconds}. No revival, deadline extension, HP edit or spell recovery is granted.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Death of {target} recorded at actual second {seconds}. No revival, deadline extension, HP edit or spell recovery is granted.")]).map_err(Into::into)
     }
     pub fn record_spirit_possession(
         &self,
@@ -1394,7 +1394,7 @@ impl Engine {
             .get(host)
             .is_some_and(|record| record.possessor == possessor && record.recorded_at == began)
         {
-            return crate::feature_resolution::finish(d.class_play.clone(),true,vec!["Existing authoritative possession and original source/onset retained. A later blessing/circle does not expel an already present life force, and duplicate registration cannot rewrite its evidence.".into()]);
+            return crate::feature_resolution::finish(d.class_play.clone(),true,vec!["Existing authoritative possession and original source/onset retained. A later blessing/circle does not expel an already present life force, and duplicate registration cannot rewrite its evidence.".into()]).map_err(Into::into);
         }
         if self.spirit_shaman_target_eligibility(d, possessor, None)? {
             if began == d.class_play.scene.encounter.seconds {
@@ -1453,7 +1453,7 @@ impl Engine {
                 recorded_at: began,
             },
         );
-        crate::feature_resolution::finish(state,true,vec!["Actual possession recorded. No alignment, mind-control condition, source spell, HP or creature location is invented.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Actual possession recorded. No alignment, mind-control condition, source spell, HP or creature location is invented.".into()]).map_err(Into::into)
     }
     pub fn end_spirit_possession(
         &self,
@@ -1488,7 +1488,7 @@ impl Engine {
                 exorcism: None,
             },
         );
-        crate::feature_resolution::finish(state,true,vec!["Actual possession end recorded with original onset/source retained. No action, dispel, expulsion, new immunity, same-host ban, body movement or removal of independent control effects is granted. Existing Exorcism bans remain unchanged.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Actual possession end recorded with original onset/source retained. No action, dispel, expulsion, new immunity, same-host ban, body movement or removal of independent control effects is granted. Existing Exorcism bans remain unchanged.".into()]).map_err(Into::into)
     }
     pub fn exorcise_spirit(
         &self,
@@ -1646,7 +1646,7 @@ impl Engine {
                 ),
             },
         );
-        crate::feature_resolution::finish(state,expelled,vec![format!("Spirit Shaman Exorcism: class-level check {total} vs DC {dc}, expelled {expelled}. Full-round action spent on either result; natural 1/20 do not automatically decide this check. Success clears this registered possession and bars this same possessor/host pair for 24 hours. Source-specific emergence, body return, source effects and placement still require possession-method resolution; no other enchantment or possession is removed.")])
+        crate::feature_resolution::finish(state,expelled,vec![format!("Spirit Shaman Exorcism: class-level check {total} vs DC {dc}, expelled {expelled}. Full-round action spent on either result; natural 1/20 do not automatically decide this check. Success clears this registered possession and bars this same possessor/host pair for 24 hours. Source-specific emergence, body return, source effects and placement still require possession-method resolution; no other enchantment or possession is removed.")]).map_err(Into::into)
     }
     pub fn record_ghost_warrior_weapon(
         &self,
@@ -1678,7 +1678,7 @@ impl Engine {
             suppressed,
             source: source.trim().into(),
         });
-        crate::feature_resolution::finish(state,true,vec!["Ghost Warrior held-weapon facts recorded for the selected weapon. Ghost touch is conditional while held and unsuppressed; no enhancement bonus, permanent item property, draw action or DR bypass is granted. Update these facts after releasing/disarming the weapon.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Ghost Warrior held-weapon facts recorded for the selected weapon. Ghost touch is conditional while held and unsuppressed; no enhancement bonus, permanent item property, draw action or DR bypass is granted. Update these facts after releasing/disarming the weapon.".into()]).map_err(Into::into)
     }
     pub fn queue_incorporeal_melee(
         &self,
@@ -1695,7 +1695,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         state.spirit.next_incorporeal_melee =
             Some((target.into(), state.scene.encounter.seconds, die));
-        crate::feature_resolution::finish(state,true,vec!["Queued one current melee incorporeal damage-ignore percentile. It is consumed by the next melee attack even if it misses or attacks another target, and is separate from concealment/Blind-Fight.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Queued one current melee incorporeal damage-ignore percentile. It is consumed by the next melee attack even if it misses or attacks another target, and is separate from concealment/Blind-Fight.".into()]).map_err(Into::into)
     }
     pub fn clear_incorporeal_melee(
         &self,
@@ -1708,6 +1708,7 @@ impl Engine {
             true,
             vec!["Pending incorporeal melee percentile cleared.".into()],
         )
+        .map_err(Into::into)
     }
     /// Resolve only contact for an externally spent incoming incorporeal touch.
     /// Its source-specific damage/ability effects must not be treated as weapon
@@ -1803,7 +1804,7 @@ impl Engine {
             },
         );
         crate::combat::note_confusion_attack(d, &mut state, attacker, "self");
-        crate::feature_resolution::finish(state,contact,vec![format!("Ghost Warrior incoming incorporeal touch {event}: d20 {die} + {attack_bonus} vs normal AC {normal_ac}, contact {contact}. Normal armor/shield/natural-armor contributions remain eligible rather than using touch AC. Current complete totals and ordinary contact circumstances are sourced; no defender action, attacker action refresh, damage, critical or source ability effect is granted/replayed.")])
+        crate::feature_resolution::finish(state,contact,vec![format!("Ghost Warrior incoming incorporeal touch {event}: d20 {die} + {attack_bonus} vs normal AC {normal_ac}, contact {contact}. Normal armor/shield/natural-armor contributions remain eligible rather than using touch AC. Current complete totals and ordinary contact circumstances are sourced; no defender action, attacker action refresh, damage, critical or source ability effect is granted/replayed.")]).map_err(Into::into)
     }
     pub fn recover_spirit_spells(
         &self,
@@ -1898,7 +1899,7 @@ impl Engine {
         session
             .source
             .push_str(&format!("; recovery/history: {}", source.trim()));
-        crate::feature_resolution::finish(state,true,vec![format!("Spirit Shaman daily spell recovery applied once; preceding-eight-hour expenditure remains unavailable by slot level: {recent:?}. Other class slots, daily powers and existing spell effects are preserved. Recovery source: {}",source.trim())])
+        crate::feature_resolution::finish(state,true,vec![format!("Spirit Shaman daily spell recovery applied once; preceding-eight-hour expenditure remains unavailable by slot level: {recent:?}. Other class slots, daily powers and existing spell effects are preserved. Recovery source: {}",source.trim())]).map_err(Into::into)
     }
     pub fn commit_spirit_retrieval(
         &self,
@@ -2180,7 +2181,7 @@ impl Engine {
                 recovery_applied: false,
                 retrieved: Vec::new(),
             });
-        crate::feature_resolution::finish(state,true,vec!["One-hour Spirit Shaman meditation started; elapsed time must advance separately. No slots, retrieved spells or daily class powers are refreshed at the start.".into()])
+        crate::feature_resolution::finish(state,true,vec!["One-hour Spirit Shaman meditation started; elapsed time must advance separately. No slots, retrieved spells or daily class powers are refreshed at the start.".into()]).map_err(Into::into)
     }
     pub fn complete_spirit_meditation(
         &self,
@@ -2238,7 +2239,7 @@ impl Engine {
         session
             .source
             .push_str(&format!("; completion: {}", source.trim()));
-        crate::feature_resolution::finish(state,true,vec!["One uninterrupted hour of Spirit Shaman meditation completed. The completed event is available for a single retrieval transaction; this operation alone does not clear spent slots, grant spells or reset Chastise Spirits.".into()])
+        crate::feature_resolution::finish(state,true,vec!["One uninterrupted hour of Spirit Shaman meditation completed. The completed event is available for a single retrieval transaction; this operation alone does not clear spent slots, grant spells or reset Chastise Spirits.".into()]).map_err(Into::into)
     }
     pub fn interrupt_spirit_meditation(
         &self,
@@ -2258,7 +2259,7 @@ impl Engine {
             .filter(|session| session.completed.is_none() && session.interrupted.is_none())
             .ok_or("No ongoing meditation")?;
         session.interrupted = Some((now, source.trim().into()));
-        crate::feature_resolution::finish(state,true,vec!["Spirit meditation interrupted; no spell recovery or retrieval awarded. A later attempt must complete a new uninterrupted hour.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Spirit meditation interrupted; no spell recovery or retrieval awarded. A later attempt must complete a new uninterrupted hour.".into()]).map_err(Into::into)
     }
     /// CD p.17: one area pulse, one use and one standard action. The map supplies
     /// saves for every eligible registered recipient, not a selected enemy list.
@@ -2418,7 +2419,7 @@ impl Engine {
                 )?;
             }
         }
-        crate::feature_resolution::finish(state, true, facts)
+        crate::feature_resolution::finish(state, true, facts).map_err(Into::into)
     }
     fn collect_chastise_outcomes(
         &self,

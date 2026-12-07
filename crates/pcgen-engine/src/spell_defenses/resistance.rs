@@ -41,7 +41,7 @@ pub(super) fn check_cached_sr_and_spell_immunity(
     ctx: &ValidatedDefenseContext,
     r: &DefenseRequest,
     facts: &mut Vec<String>,
-) -> Result<SrState, String> {
+) -> EngineResult<SrState> {
     let cast = &prepared.cast;
     let source = prepared.source.as_str();
     let rule = &ctx.rule;
@@ -87,7 +87,7 @@ impl Engine {
         cast: &mut CastEffect,
         r: &DefenseRequest,
         actor: &SceneActor,
-    ) -> Result<ValidatedDefenseContext, String> {
+    ) -> EngineResult<ValidatedDefenseContext> {
         let chill_undead = matches!(
             cast.impact,
             Some(pcgen_core::combat::TouchImpact::Chill { .. })
@@ -103,7 +103,9 @@ impl Engine {
             cast.hit_point_damage = Some(false);
             cast.undead_immunity = Some(false);
         }
-        let magical_type = self.magical_creature_type(d, &r.target)?;
+        let magical_type = self
+            .magical_creature_type(d, &r.target)
+            .map_err(EngineError::from_legacy)?;
         let oversized = self.exceeds_spell_target_size(d, &r.target, cast.targeting.as_ref())?;
         let ineligible = cast.targeting.as_ref().is_some_and(|t| {
             oversized
@@ -120,7 +122,8 @@ impl Engine {
         let defense = self.encounter_spell_defenses(d, &r.target)?;
         validate_defense_d20_rolls(r)?;
         let protections = self.encounter_protections(d, &r.target)?;
-        crate::necromancy::require_actor(&d.class_play, &r.target)?;
+        crate::necromancy::require_actor(&d.class_play, &r.target)
+            .map_err(EngineError::from_legacy)?;
         let undead_immune = if actor.body == TargetBody::Undead {
             cast.undead_immunity.ok_or_else(|| {
                 EngineError::needs_ruling(
@@ -160,8 +163,7 @@ impl Engine {
         if ghost_mind_active && ghost_mind_check.is_none() {
             return Err(EngineError::rule_failure(
                 "Resolve a matching Ghost Mind check for this spell, original caster and frozen caster level before detecting the ninja; stale records do not authorize another casting",
-            )
-            .into());
+            ));
         }
         let ghost_mind_failed =
             ghost_mind_active && ghost_mind_check.is_some_and(|check| !check.passed);
@@ -270,7 +272,7 @@ impl Engine {
         r: &DefenseRequest,
         sr: &mut SrState,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         let cast = &prepared.cast;
         let source = prepared.source.as_str();
         let rule = &ctx.rule;

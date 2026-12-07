@@ -1,17 +1,16 @@
 //! PHB Barbarian ordinary-language literacy, separate from magical deciphering.
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 impl Engine {
-    pub fn ordinary_language_literacy(&self, d: &CharacterDraft) -> Result<bool, String> {
-        let current = d.materialized()?;
+    pub fn ordinary_language_literacy(&self, d: &CharacterDraft) -> EngineResult<bool> {
+        let current = d.materialized().map_err(EngineError::from_legacy)?;
         if let Some(record) = &current.class_play.scene.barbarian_literacy {
             if record.skill_points != 2
                 || record.source.trim().is_empty()
                 || record.source.len() > 1000
             {
-                return Err(
-                    "Literacy requires a valid source record for two actually paid skill points"
-                        .into(),
-                );
+                return Err(EngineError::invalid_input(
+                    "Literacy requires a valid source record for two actually paid skill points",
+                ));
             }
             return Ok(true);
         }
@@ -28,14 +27,12 @@ impl Engine {
         d: &CharacterDraft,
         source: &str,
         actual_payment: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
-        if !actual_payment
-            || source.trim().is_empty()
-            || source.len() > 1000
-            || d.level_in_class("Barbarian") == 0
-            || self.ordinary_language_literacy(d)?
-        {
-            return Err("Record one actual two-skill-point literacy purchase for a currently illiterate Barbarian; automatic multiclass literacy needs no purchase".into());
+    ) -> EngineResult<crate::class_play::PlayResult> {
+        if !actual_payment || source.trim().is_empty() || source.len() > 1000 {
+            return Err(EngineError::invalid_input("Record one actual two-skill-point literacy purchase for a currently illiterate Barbarian; automatic multiclass literacy needs no purchase"));
+        }
+        if d.level_in_class("Barbarian") == 0 || self.ordinary_language_literacy(d)? {
+            return Err(EngineError::rule_failure("Record one actual two-skill-point literacy purchase for a currently illiterate Barbarian; automatic multiclass literacy needs no purchase"));
         }
         let mut state = d.class_play.clone();
         state.scene.barbarian_literacy = Some(pcgen_core::class_play::BarbarianLiteracy {
@@ -44,7 +41,7 @@ impl Engine {
             seconds: state.scene.encounter.seconds,
             source: source.trim().into(),
         });
-        crate::feature_resolution::finish(state,true,vec![format!("Barbarian literacy acquired for all languages actually spoken, with two skill points externally paid and reserved by source. No language, skill ranks or magical-writing knowledge granted. The native per-level skill budget is not yet integrated. Source: {source}")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Barbarian literacy acquired for all languages actually spoken, with two skill points externally paid and reserved by source. No language, skill ranks or magical-writing knowledge granted. The native per-level skill budget is not yet integrated. Source: {source}")])
     }
 }
 
@@ -53,16 +50,16 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         language: &str,
-    ) -> Result<bool, String> {
+    ) -> EngineResult<bool> {
         if language.trim().is_empty() || language.len() > 200 {
-            return Err("Identify the actual ordinary language; an alphabet alone does not establish language knowledge".into());
+            return Err(EngineError::invalid_input("Identify the actual ordinary language; an alphabet alone does not establish language knowledge"));
         }
         if !self.ordinary_language_literacy(d)? {
             return Ok(false);
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         Ok(snapshot
             .languages
@@ -77,8 +74,8 @@ impl Engine {
         language: &str,
         source: &str,
         actual: bool,
-    ) -> Result<crate::class_play::PlayResult, String> {
-        crate::combat::require_patient_attention(d)?;
+    ) -> EngineResult<crate::class_play::PlayResult> {
+        crate::combat::require_patient_attention(d).map_err(EngineError::from_legacy)?;
         if !actual
             || event.trim().is_empty()
             || event.len() > 200
@@ -88,19 +85,17 @@ impl Engine {
             || source.len() > 1000
             || d.class_play.scene.ordinary_readings.contains_key(event)
         {
-            return Err("Record a unique actual ordinary-text reading with physical text, language, elapsed reading/access and illumination source".into());
+            return Err(EngineError::invalid_input("Record a unique actual ordinary-text reading with physical text, language, elapsed reading/access and illumination source"));
         }
         if crate::combat::blinded(&d.class_play, "self") {
-            return Err(
-                "Ordinary visual reading requires sight; alternative senses need their own rule"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Ordinary visual reading requires sight; alternative senses need their own rule",
+            ));
         }
         if !self.ordinary_language_readable(d, language)? {
-            return Err(
-                "Ordinary reading requires literacy and actual knowledge of the written language"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Ordinary reading requires literacy and actual knowledge of the written language",
+            ));
         }
         let mut state = d.class_play.clone();
         let seconds = state.scene.encounter.seconds;
@@ -113,7 +108,7 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Ordinary text {document} read in known language {language}, with actual visual access and reading time established by source. No skill roll, magical deciphering, authenticity finding or hidden-message interpretation granted. Source: {source}")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Ordinary text {document} read in known language {language}, with actual visual access and reading time established by source. No skill roll, magical deciphering, authenticity finding or hidden-message interpretation granted. Source: {source}")])
     }
 }
 
@@ -124,7 +119,7 @@ impl Engine {
         &self,
         before: &CharacterDraft,
         after: &CharacterDraft,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if !self
             .pack()
             .skills
@@ -133,12 +128,16 @@ impl Engine {
         {
             return Ok(());
         }
-        let old = before.materialized()?;
-        let new = after.materialized()?;
-        let previous = self.actual_skill_ranks(&old, "Forgery")?;
-        let next = self.actual_skill_ranks(&new, "Forgery")?;
+        let old = before.materialized().map_err(EngineError::from_legacy)?;
+        let new = after.materialized().map_err(EngineError::from_legacy)?;
+        let previous = self
+            .actual_skill_ranks(&old, "Forgery")
+            .map_err(EngineError::from_legacy)?;
+        let next = self
+            .actual_skill_ranks(&new, "Forgery")
+            .map_err(EngineError::from_legacy)?;
         if next > previous && !self.ordinary_language_literacy(&new)? {
-            return Err("An illiterate Barbarian cannot learn or increase Forgery; acquire literacy through an actual paid record or another class level first".into());
+            return Err(EngineError::rule_failure("An illiterate Barbarian cannot learn or increase Forgery; acquire literacy through an actual paid record or another class level first"));
         }
         Ok(())
     }

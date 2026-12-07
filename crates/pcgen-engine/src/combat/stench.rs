@@ -261,7 +261,7 @@ impl Engine {
             "Original casting {casting}: recipient {} resisted {resisted}; result retained for later encounters with this same casting, without rolling a Fortitude save.",
             exposure.target
         ));
-        crate::feature_resolution::finish(state, true, facts)
+        crate::feature_resolution::finish(state, true, facts).map_err(Into::into)
     }
 
     pub fn resolve_stench_exposure(
@@ -357,7 +357,7 @@ impl Engine {
                 vec![format!(
                     "{id}: pending stench exposure ended before resolution; no save or sickened condition is applied."
                 )],
-            );
+            ).map_err(Into::into);
         }
         let d = &current;
         let e = d
@@ -412,7 +412,7 @@ impl Engine {
                     "{}: Ghoul Touch stench exposure closed by current class poison immunity; no saving throw rolled.",
                     e.target
                 )],
-            );
+            ).map_err(Into::into);
         }
         let roll =
             roll.ok_or("Stench Fortitude d20 required without current class poison immunity")?;
@@ -477,6 +477,6 @@ impl Engine {
                 },
             );
         }
-        crate::feature_resolution::finish(s, true, facts)
+        crate::feature_resolution::finish(s, true, facts).map_err(Into::into)
     }
 }

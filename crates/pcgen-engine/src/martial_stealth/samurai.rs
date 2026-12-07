@@ -84,7 +84,7 @@ impl Engine {
                 source: source.into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Initial blade readiness: {equipment}, drawn {drawn}, source {source}. This is a scene initialization, not a new draw trigger.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Initial blade readiness: {equipment}, drawn {drawn}, source {source}. This is a scene initialization, not a new draw trigger.")]).map_err(Into::into)
     }
     pub fn draw_samurai_blade(
         &self,
@@ -297,7 +297,7 @@ impl Engine {
                 source: "Native move-action sheathing".into(),
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("{equipment} sheathed: one move action. Quick Draw and Iaijutsu Master do not grant free sheathing.")])
+        crate::feature_resolution::finish(state,true,vec![format!("{equipment} sheathed: one move action. Quick Draw and Iaijutsu Master do not grant free sheathing.")]).map_err(Into::into)
     }
     pub fn samurai_daisho_full_attack(
         &self,
@@ -435,7 +435,7 @@ impl Engine {
         for weapon in [&katana.equipment, &wakizashi.equipment] {
             crate::weapon_finesse::close_sequence(&mut working.class_play, weapon, &mut facts);
         }
-        crate::feature_resolution::finish(working.class_play, any_hit, facts)
+        crate::feature_resolution::finish(working.class_play, any_hit, facts).map_err(Into::into)
     }
     pub fn record_samurai_prestige_permission(
         &self,
@@ -485,7 +485,7 @@ impl Engine {
                 recorded_at: state.scene.encounter.seconds,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("DM permission recorded for future Samurai-compatible {} advancement: {source}. This does not waive that class's prerequisites or remove any already acquired permanent multiclass lock.",class.id)])
+        crate::feature_resolution::finish(state,true,vec![format!("DM permission recorded for future Samurai-compatible {} advancement: {source}. This does not waive that class's prerequisites or remove any already acquired permanent multiclass lock.",class.id)]).map_err(Into::into)
     }
     pub fn record_samurai_atonement(
         &self,
@@ -517,7 +517,7 @@ impl Engine {
                 source: source.into(),
                 seconds: state.scene.encounter.seconds,
             });
-        crate::feature_resolution::finish(state,true,vec!["Completed Samurai atonement recorded; Charisma-dependent features restored. Daily uses and the independent permanent multiclass advancement lock are unchanged. This records an externally completed ritual, not a free Atonement casting.".into()])
+        crate::feature_resolution::finish(state,true,vec!["Completed Samurai atonement recorded; Charisma-dependent features restored. Daily uses and the independent permanent multiclass advancement lock are unchanged. This records an externally completed ritual, not a free Atonement casting.".into()]).map_err(Into::into)
     }
     pub fn reconcile_samurai_edit(
         &self,
@@ -683,7 +683,7 @@ impl Engine {
                 recipients,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("Samurai blade draw {event}: original DC {dc}, recipient HD and 30-foot set frozen. Resolve recipients in this encounter second. Drawing action, hands and blade identity were completed externally: {source}. No additional action or daily use is charged.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Samurai blade draw {event}: original DC {dc}, recipient HD and 30-foot set frozen. Resolve recipients in this encounter second. Drawing action, hands and blade identity were completed externally: {source}. No additional action or daily use is charged.")]).map_err(Into::into)
     }
     pub fn resolve_samurai_frightful_presence(
         &self,
@@ -916,7 +916,7 @@ impl Engine {
             facts.push(format!("{target}: effective cumulative fear severity {} (1 shaken, 2 frightened, 3 panicked); the base Staredown contribution lasts one round.",crate::fear::effective_severity(&state,target)));
         }
         facts.push(format!("One {} action spent; {} opponent(s) shaken for one round. This is an opposed skill/level check, not a Will save; natural 1/20 are not automatic outcomes.",if use_move {"move"} else {"standard"},affected.len()));
-        crate::feature_resolution::finish(state, !affected.is_empty(), facts)
+        crate::feature_resolution::finish(state, !affected.is_empty(), facts).map_err(Into::into)
     }
     pub fn activate_samurai_kiai(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
         crate::monk_actions::require_action_available(d)?;
@@ -1002,7 +1002,7 @@ impl Engine {
             .resources
             .daily
             .insert("samurai_kiai_smite".into(), used + 1);
-        crate::feature_resolution::finish(state,true,vec![format!("Kiai Smite: free-action great cry; use {}/{capacity} spent. Next attack and damage gain +{bonus}; a miss spends the pending attack benefit. This extraordinary feature is not an alignment-targeted Paladin smite.",used+1)])
+        crate::feature_resolution::finish(state,true,vec![format!("Kiai Smite: free-action great cry; use {}/{capacity} spent. Next attack and damage gain +{bonus}; a miss spends the pending attack benefit. This extraordinary feature is not an alignment-targeted Paladin smite.",used+1)]).map_err(Into::into)
     }
     pub fn record_samurai_dishonor(
         &self,
@@ -1017,6 +1017,6 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         state.combat.samurai_dishonor = Some(source.into());
-        crate::feature_resolution::finish(state,true,vec![format!("Grave Samurai dishonor recorded: {source}. Charisma-dependent class features are unavailable; other Samurai features are retained. Atonement and advancement eligibility require their own implementation.")])
+        crate::feature_resolution::finish(state,true,vec![format!("Grave Samurai dishonor recorded: {source}. Charisma-dependent class features are unavailable; other Samurai features are retained. Atonement and advancement eligibility require their own implementation.")]).map_err(Into::into)
     }
 }

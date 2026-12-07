@@ -147,17 +147,86 @@ pub fn render_decision_slot_card(
     slot: &DecisionSlotSpec,
     all_bindings: &BTreeMap<String, Vec<String>>,
 ) {
+    let immutability_badge = if slot.cadence == RebindCadence::BuildPermanent {
+        r#"<span class="badge cadence-immutable">Immutable on Daily Rest</span>"#
+    } else {
+        ""
+    };
     let _ = write!(
         out,
-        r#"<article class="decision-slot-card {}" data-slot-id="{}"><header><h3>{}</h3><span class="badge">{}</span></header>"#,
+        r#"<article class="decision-slot-card {}" data-slot-id="{}"><header><h3>{}</h3><span class="badge">{}</span>{}</header>"#,
         cadence_css_class(slot.cadence),
         escape(&slot.slot_id),
         escape(&slot.label),
         escape(slot.cadence.label()),
+        immutability_badge,
     );
     let spec = build_decision_slot_form_spec(target, slot, all_bindings);
     spec.render(out, &target.character_id, target.revision);
     out.push_str("</article>");
+}
+
+/// Render a dedicated zero-JS Daily Rest rebind & daily reset panel (e.g. Shaman
+/// *Wandering Spirit* and *Wandering Hex*) while visibly preserving `BuildPermanent`
+/// immutability.
+pub fn render_daily_rest_rebind_panel(
+    out: &mut String,
+    target: &DecisionFormTarget,
+    daily_slots: &[DecisionSlotSpec],
+    all_bindings: &BTreeMap<String, Vec<String>>,
+    permanent_slot_ids: &[String],
+) {
+    out.push_str(
+        r#"<section id="daily-rest-rebind" class="decision-panel daily-rest-panel"><h2>Daily Rest Rebind (Wandering Spirit &amp; Wandering Hex)</h2>"#,
+    );
+    if !permanent_slot_ids.is_empty() {
+        let escaped_list: Vec<String> = permanent_slot_ids
+            .iter()
+            .map(|id| format!("<code>{}</code>", escape(id)))
+            .collect();
+        let _ = write!(
+            out,
+            r#"<p class="muted permanent-guard"><strong>BuildPermanent (immutable on Daily Rest):</strong> {}</p>"#,
+            escaped_list.join(", "),
+        );
+    }
+
+    let rebind_target = DecisionFormTarget::new(
+        &target.action_url,
+        &target.character_id,
+        target.revision,
+        "daily_rebind",
+    );
+    if daily_slots.is_empty() {
+        out.push_str(r#"<p class="empty-state">No DailyRest slots active on this character.</p>"#);
+    } else {
+        for slot in daily_slots {
+            if slot.cadence != RebindCadence::DailyRest {
+                continue;
+            }
+            let _ = write!(
+                out,
+                r#"<article class="decision-slot-card cadence-daily" data-slot-id="{}"><header><h3>{}</h3><span class="badge">{}</span></header>"#,
+                escape(&slot.slot_id),
+                escape(&slot.label),
+                escape(slot.cadence.label()),
+            );
+            let mut spec = build_decision_slot_form_spec(&rebind_target, slot, all_bindings);
+            spec.submits = vec![SubmitSpec::new(format!(
+                "Rebind {} at Daily Rest",
+                slot.label
+            ))];
+            spec.render(out, &target.character_id, target.revision);
+            out.push_str("</article>");
+        }
+    }
+
+    FormSpec::new("daily_reset", "Perform Daily Rest Reset")
+        .action(&target.action_url)
+        .class("daily-reset-form")
+        .note("Clears DailyRest slots and daily encounter locks; BuildPermanent slots remain untouched.")
+        .render(out, &target.character_id, target.revision);
+    out.push_str("</section>");
 }
 
 /// Render a complete section of generic [`DecisionSlotSpec`] binding cards.
@@ -250,5 +319,43 @@ mod tests {
         assert!(!html.contains("<img "));
         assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
         assert!(html.contains("&quot;"));
+    }
+
+    #[test]
+    fn renders_daily_rest_rebind_panel_with_permanent_immutability_zero_js() {
+        let mut spirit = DecisionSlotSpec::new(
+            "wandering_spirit",
+            "Wandering Spirit",
+            RebindCadence::DailyRest,
+            1,
+        );
+        spirit.distinct_from.push("primary_spirit".to_string());
+        spirit.allow_unbound_no_op = true;
+        spirit.options = vec![
+            ChoiceItem::new("life", "Life"),
+            ChoiceItem::new("battle", "Battle"),
+            ChoiceItem::new("lore", "Lore"),
+        ];
+        let bindings = BTreeMap::from([
+            ("primary_spirit".to_string(), vec!["life".to_string()]),
+            ("wandering_spirit".to_string(), vec!["lore".to_string()]),
+        ]);
+        let target = DecisionFormTarget::new("/decisions", "shaman_2", 4, "bind_decision");
+        let mut html = String::new();
+        render_daily_rest_rebind_panel(
+            &mut html,
+            &target,
+            &[spirit],
+            &bindings,
+            &["primary_spirit".to_string()],
+        );
+        assert!(html.contains("BuildPermanent (immutable on Daily Rest)"));
+        assert!(html.contains("primary_spirit"));
+        assert!(html.contains(r#"value="daily_rebind""#));
+        assert!(html.contains(r#"value="daily_reset""#));
+        assert!(html.contains(r#"value="battle""#));
+        assert!(!html.contains(r#"value="life""#));
+        assert!(!html.contains("<script"));
+        assert!(!html.contains("onclick="));
     }
 }

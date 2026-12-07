@@ -10,7 +10,7 @@ pub(crate) fn finish(
     mut state: ClassPlay,
     success: bool,
     mut facts: Vec<String>,
-) -> Result<PlayResult, String> {
+) -> EngineResult<PlayResult> {
     crate::duskblade_attunement::refresh_lights(&mut state);
     crate::psionic_focus::refresh(&mut state);
     crate::loyal_death::end_if_dead(&mut state);
@@ -35,7 +35,10 @@ pub(crate) fn finish(
     crate::monk_actions::refresh_stunned_held_objects(&mut state, &mut facts);
     crate::spell_resistance::prune_restored_queue(&mut state);
     crate::fear::refresh_escalations(&mut state);
-    state.revision = state.revision.checked_add(1).ok_or("Revision overflow")?;
+    state.revision = state
+        .revision
+        .checked_add(1)
+        .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
     if state
         .martial_stealth
         .cursed_blow_opportunity
@@ -64,16 +67,15 @@ pub(crate) fn finish(
 pub(crate) fn choose_feint_action(
     best: &str,
     requested: Option<&str>,
-) -> Result<&'static str, String> {
+) -> EngineResult<&'static str> {
     let chosen = requested.unwrap_or(best);
     match chosen {
         "standard" => Ok("standard"),
         "move" if matches!(best, "move" | "swift") => Ok("move"),
         "swift" if best == "swift" => Ok("swift"),
-        _ => Err(
-            "Choose standard, or a move/swift feint action actually granted by current features"
-                .into(),
-        ),
+        _ => Err(EngineError::invalid_input(
+            "Choose standard, or a move/swift feint action actually granted by current features",
+        )),
     }
 }
 fn die(value: Option<u32>) -> EngineResult<u32> {
@@ -91,19 +93,24 @@ pub(crate) fn record_feint(
     state: &mut ClassPlay,
     target: &str,
     spell_eligible: bool,
-) -> Result<(), String> {
+) -> EngineResult<()> {
     let expiry = state
         .scene
         .encounter
         .seconds
         .checked_add(6)
-        .ok_or("Feint time overflow")?;
+        .ok_or_else(|| EngineError::overflow("Feint time overflow"))?;
     let expires_own_turn = state
         .combat
         .tactics
         .reactive_actions
         .as_ref()
-        .map(|ledger| ledger.turn.checked_add(1).ok_or("Feint turn overflow"))
+        .map(|ledger| {
+            ledger
+                .turn
+                .checked_add(1)
+                .ok_or_else(|| EngineError::overflow("Feint turn overflow"))
+        })
         .transpose()?;
     state.scene.encounter.feints.insert(target.into(), expiry);
     state.combat.feint_timing.insert(
@@ -231,20 +238,27 @@ pub(crate) fn feint_ac_delta(
     d: &CharacterDraft,
     target: &str,
     invisibility_already_denied: bool,
-) -> Result<i32, String> {
+) -> EngineResult<i32> {
     if !feint_applies(d, target) {
         return Ok(0);
     }
-    let baseline = d.class_play.combat.feint_ac_provenance.get(target).ok_or(
-        "Record target normal/touch AC and their included dodge bonus before native feint delivery",
-    )?;
+    let baseline = d
+        .class_play
+        .combat
+        .feint_ac_provenance
+        .get(target)
+        .ok_or_else(|| {
+            EngineError::missing_evidence(
+                "Record target normal/touch AC and their included dodge bonus before native feint delivery",
+            )
+        })?;
     let normal = d
         .class_play
         .combat
         .tactics
         .actors
         .get(target)
-        .ok_or("Register normal AC")?
+        .ok_or_else(|| EngineError::missing_evidence("Register normal AC"))?
         .armor_class;
     let touch = d
         .class_play
@@ -252,14 +266,14 @@ pub(crate) fn feint_ac_delta(
         .encounter
         .combat
         .get(target)
-        .ok_or("Register touch AC")?
+        .ok_or_else(|| EngineError::missing_evidence("Register touch AC"))?
         .touch_ac;
     if baseline.normal_ac != normal
         || baseline.touch_ac != touch
         || baseline.source.trim().is_empty()
         || !(0..=100).contains(&baseline.included_dodge)
     {
-        return Err("Feint AC provenance is stale; record the current complete normal/touch totals and included dodge contribution".into());
+        return Err(EngineError::rule_failure("Feint AC provenance is stale; record the current complete normal/touch totals and included dodge contribution"));
     }
     if invisibility_already_denied {
         return Ok(0);
@@ -271,7 +285,9 @@ pub(crate) fn feint_ac_delta(
     let dex = if already_denied {
         0
     } else {
-        (crate::necromancy::score(&d.class_play, target, "DEX")? - 10)
+        (crate::necromancy::score(&d.class_play, target, "DEX")
+            .map_err(EngineError::from_legacy)?
+            - 10)
             .div_euclid(2)
             .max(0)
     };
@@ -466,13 +482,10 @@ pub(crate) fn knight_code_delta(d: &CharacterDraft, target: &str) -> i32 {
         0
     }
 }
-pub(crate) fn save_bonus(d: &CharacterDraft, target: &str, kind: SaveKind) -> Result<i32, String> {
-    let s = d
-        .class_play
-        .scene
-        .defenses
-        .get(target)
-        .ok_or_else(|| format!("{target}: record saving throws first"))?;
+pub(crate) fn save_bonus(d: &CharacterDraft, target: &str, kind: SaveKind) -> EngineResult<i32> {
+    let s = d.class_play.scene.defenses.get(target).ok_or_else(|| {
+        EngineError::missing_evidence(format!("{target}: record saving throws first"))
+    })?;
     let mut n = match kind {
         SaveKind::Fortitude => s.fortitude,
         SaveKind::Reflex => s.reflex,
@@ -482,7 +495,7 @@ pub(crate) fn save_bonus(d: &CharacterDraft, target: &str, kind: SaveKind) -> Re
     if target == "self" && kind == SaveKind::Fortitude {
         n = n
             .checked_add(d.class_play.martial_stealth.scout_battle_save_adjustment)
-            .ok_or("Scout Fortitude adjustment overflow")?;
+            .ok_or_else(|| EngineError::overflow("Scout Fortitude adjustment overflow"))?;
     }
     if kind != SaveKind::None {
         n -= crate::dark_companion::penalty(d, target);
@@ -530,7 +543,8 @@ pub(crate) fn save_bonus(d: &CharacterDraft, target: &str, kind: SaveKind) -> Re
             SaveKind::Reflex => "DEX",
             _ => "WIS",
         },
-    )?;
+    )
+    .map_err(EngineError::from_legacy)?;
     if crate::combat::condition(&d.class_play, target, "sickened") {
         n -= 2;
     }
@@ -559,7 +573,7 @@ pub(crate) fn fear_saved(
     dc: i32,
     roll: Option<u32>,
     facts: &mut Vec<String>,
-) -> Result<bool, String> {
+) -> EngineResult<bool> {
     if crate::paladin::fear_immune(d, target) {
         facts.push(format!(
             "{target}: active Aura of Courage grants fear immunity"
@@ -572,7 +586,7 @@ pub(crate) fn fear_saved(
     let extra = (morale - save_morale_component(d, target, kind)).max(0);
     let bonus = save_bonus(d, target, kind)?
         .checked_add(extra)
-        .ok_or("Save bonus overflow")?;
+        .ok_or_else(|| EngineError::overflow("Save bonus overflow"))?;
     let saved = saving_throw_succeeds(d, target, roll, bonus, i64::from(dc));
     facts.push(format!("{target}: fear {kind:?} {roll} + {bonus} vs DC {dc}; saved {saved}; additional morale +{extra}"));
     Ok(saved)
@@ -584,7 +598,7 @@ pub(crate) fn saved(
     dc: i32,
     roll: Option<u32>,
     facts: &mut Vec<String>,
-) -> Result<bool, String> {
+) -> EngineResult<bool> {
     let roll = die(roll)?;
     let bonus = save_bonus(d, target, kind)?;
     let yes = saving_throw_succeeds(d, target, roll, bonus, i64::from(dc));
@@ -602,13 +616,13 @@ impl Engine {
         included_dodge: i32,
         source: &str,
         actual_complete_ac: bool,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !actual_complete_ac
             || source.trim().is_empty()
             || source.len() > 4000
             || !(0..=100).contains(&included_dodge)
         {
-            return Err("Record actual complete normal/touch AC and their already included dodge component, excluding separately derived temporary dodge effects".into());
+            return Err(EngineError::invalid_input("Record actual complete normal/touch AC and their already included dodge component, excluding separately derived temporary dodge effects"));
         }
         let normal_ac = d
             .class_play
@@ -616,7 +630,7 @@ impl Engine {
             .tactics
             .actors
             .get(target)
-            .ok_or("Register target normal AC")?
+            .ok_or_else(|| EngineError::missing_evidence("Register target normal AC"))?
             .armor_class;
         let touch_ac = d
             .class_play
@@ -624,7 +638,7 @@ impl Engine {
             .encounter
             .combat
             .get(target)
-            .ok_or("Register target touch AC")?
+            .ok_or_else(|| EngineError::missing_evidence("Register target touch AC"))?
             .touch_ac;
         let mut state = d.class_play.clone();
         state.combat.feint_ac_provenance.insert(
@@ -636,7 +650,7 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        finish(state,true,vec![format!("Feint AC provenance for {target}: normal {normal_ac}, touch {touch_ac}, included dodge {included_dodge}; native denial preserves negative Dexterity modifiers. Source: {source}")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Feint AC provenance for {target}: normal {normal_ac}, touch {touch_ac}, included dodge {included_dodge}; native denial preserves negative Dexterity modifiers. Source: {source}")])
     }
 
     pub fn save_combat_facts(
@@ -644,7 +658,7 @@ impl Engine {
         d: &CharacterDraft,
         target: &str,
         c: CombatFacts,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if !d.class_play.scene.actors.contains_key(target)
             || c.hit_dice == 0
             || c.hit_dice > 1000
@@ -653,13 +667,13 @@ impl Engine {
             || c.sense_motive.unsigned_abs() > 1000
             || c.base_attack_bonus.unsigned_abs() > 1000
         {
-            return Err(
-                "Register an actor; HD 1-1000 and bounded combat values are required".into(),
-            );
+            return Err(EngineError::invalid_input(
+                "Register an actor; HD 1-1000 and bounded combat values are required",
+            ));
         }
         let mut state = d.class_play.clone();
         state.scene.encounter.combat.insert(target.into(), c);
-        finish(
+        crate::primitives::sla::finish_checked(
             state,
             true,
             vec![format!("Recorded combat facts for {target}")],
@@ -729,14 +743,14 @@ impl Engine {
             ),
             FeatureResolution::FearAura { radius_feet } => {
                 self.resolve_fear_aura_feature(&ctx, radius_feet, &mut state, &mut facts)?;
-                finish(state, true, facts).map_err(EngineError::from_legacy)
+                crate::primitives::sla::finish_checked(state, true, facts)
             }
             FeatureResolution::SurpriseFeint => {
                 self.resolve_surprise_feint_feature(&ctx, feint_action, state, facts)
             }
             FeatureResolution::Rage => {
                 resolve_rage_feature(&ctx, &mut state, &mut facts)?;
-                finish(state, true, facts).map_err(EngineError::from_legacy)
+                crate::primitives::sla::finish_checked(state, true, facts)
             }
         }
     }
@@ -748,8 +762,7 @@ impl Engine {
     ) -> EngineResult<PreparedFeatureActivation> {
         crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
         let feature = self
-            .class_feature_values(d)
-            .map_err(EngineError::from_legacy)?
+            .class_feature_values(d)?
             .into_iter()
             .find(|f| {
                 f.class_id.eq_ignore_ascii_case(&r.class_id)
@@ -829,8 +842,7 @@ impl Engine {
             f.class_id == "Dragon Shaman" && f.name.eq_ignore_ascii_case("Touch of Vitality");
         let wholeness = f.class_id == "Monk" && f.name.eq_ignore_ascii_case("Wholeness of Body");
         if lay_hands || touch_of_vitality || wholeness {
-            crate::spellthief::require_supernatural_use(d, "self")
-                .map_err(EngineError::from_legacy)?;
+            crate::spellthief::require_supernatural_use(d, "self")?;
         }
         if touch_of_vitality {
             crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
@@ -927,11 +939,9 @@ impl Engine {
                 delivery.amount
             };
             if spec.cap_half {
-                crate::encounter_health::apply_healing(state, target, n, spec.cap_half, facts)
-                    .map_err(EngineError::from_legacy)?;
+                crate::encounter_health::apply_healing(state, target, n, spec.cap_half, facts)?;
             } else {
-                crate::encounter_health::apply_magical_healing(state, target, n, false, facts)
-                    .map_err(EngineError::from_legacy)?;
+                crate::encounter_health::apply_magical_healing(state, target, n, false, facts)?;
             }
         } else {
             let n = if spec.save != SaveKind::None
@@ -959,8 +969,7 @@ impl Engine {
                     fort,
                 },
                 facts,
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
         }
         if spec.touch && spec.energy == VitalityEnergy::Negative {
             crate::necromancy::touch_riders(
@@ -1032,14 +1041,13 @@ impl Engine {
                 if spec.energy == VitalityEnergy::Positive && spec.points {
                     if ctx.lay_hands {
                         facts.push("Touch missed; no healing points spent. The attempted touch action remains spent; choose the point expenditure only after a hit.".into());
-                        return finish(state, false, facts).map_err(EngineError::from_legacy);
+                        return crate::primitives::sla::finish_checked(state, false, facts);
                     }
-                    return finish(
+                    return crate::primitives::sla::finish_checked(
                         ctx.draft.class_play.clone(),
                         false,
                         vec!["Touch missed; no healing points spent. Choose the expenditure only after a hit.".into()],
-                    )
-                    .map_err(EngineError::from_legacy);
+                    );
                 }
                 let seconds = state.scene.encounter.seconds;
                 state
@@ -1047,7 +1055,7 @@ impl Engine {
                     .encounter
                     .last_used
                     .insert(prepared.key, seconds);
-                return finish(state, false, facts).map_err(EngineError::from_legacy);
+                return crate::primitives::sla::finish_checked(state, false, facts);
             }
             let delivery = VitalityDelivery {
                 spec: &spec,
@@ -1065,7 +1073,7 @@ impl Engine {
                 .last_used
                 .insert(prepared.key, seconds);
         }
-        finish(state, true, facts).map_err(EngineError::from_legacy)
+        crate::primitives::sla::finish_checked(state, true, facts)
     }
 
     fn resolve_fear_aura_feature(
@@ -1226,7 +1234,7 @@ impl Engine {
         }
         let success = total > opposed || total == opposed && own > other;
         if success {
-            record_feint(&mut state, &r.target, true).map_err(EngineError::from_legacy)?;
+            record_feint(&mut state, &r.target, true)?;
         }
         let improved = self.pack().entities.iter().any(|e| {
             e.name.eq_ignore_ascii_case("Improved Feint")
@@ -1243,7 +1251,7 @@ impl Engine {
         } else {
             "standard"
         };
-        let action = choose_feint_action(action, feint_action).map_err(EngineError::from_legacy)?;
+        let action = choose_feint_action(action, feint_action)?;
         crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
         match action {
             "swift" => crate::reactive_actions::spend_swift(&mut state)
@@ -1261,22 +1269,51 @@ impl Engine {
                 "feint failed"
             }
         ));
-        finish(state, success, facts).map_err(EngineError::from_legacy)
+        crate::primitives::sla::finish_checked(state, success, facts)
     }
-    pub fn end_rage(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
-        crate::monk_actions::require_action_available(d)?;
+    pub fn end_rage(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
         let mut state = d.class_play.clone();
         let mut facts = vec![];
         end_rage_state(&mut state, &mut facts)?;
-        finish(state, true, facts)
+        crate::primitives::sla::finish_checked(state, true, facts)
+    }
+    fn validate_ability_time_boundaries(state: &ClassPlay, next: u64) -> EngineResult<()> {
+        crate::time_mantle::require_clock_boundary(state, next)?;
+        crate::loyal_death::require_clock(state, next).map_err(EngineError::from_legacy)?;
+        crate::dragon_adaptation::require_descent_clock(state, next)?;
+        crate::rogue::require_slippery_retry_clock(state, next)?;
+        if let Some(effect) = &state.martial_stealth.empty_body {
+            // Ninja ghost powers use the same explicit materialization boundary.
+            if next > effect.expires {
+                return Err(EngineError::rule_failure("Advance to Empty Body's expiration, then resolve materialization before advancing further"));
+            }
+        }
+        if let Some(effect) = &state.combat.tactics.ninja_ghost_effect {
+            if effect.mode != pcgen_core::tactics::NinjaGhostMode::InvisibleStep
+                && next > effect.expires
+            {
+                return Err(EngineError::rule_failure("Advance to the Ninja ethereal effect's expiration and resolve materialization before advancing further"));
+            }
+        }
+        if let Some(performance) = &state.bard.song_of_freedom {
+            if performance.concentration_until == performance.completes_at
+                && next > performance.completes_at
+            {
+                return Err(EngineError::rule_failure("Advance only to Song of Freedom's completion time, then resolve or end the performance before advancing further"));
+            }
+        }
+        Ok(())
     }
     pub fn advance_ability_time(
         &self,
         d: &CharacterDraft,
         seconds: u32,
-    ) -> Result<PlayResult, String> {
+    ) -> EngineResult<PlayResult> {
         if seconds == 0 {
-            return Err("Elapsed seconds must be positive".into());
+            return Err(EngineError::invalid_input(
+                "Elapsed seconds must be positive",
+            ));
         }
         let next = d
             .class_play
@@ -1284,62 +1321,13 @@ impl Engine {
             .encounter
             .seconds
             .checked_add(u64::from(seconds))
-            .ok_or("Clock overflow")?;
-        crate::time_mantle::require_clock_boundary(&d.class_play, next)?;
-        crate::loyal_death::require_clock(&d.class_play, next)?;
-        crate::dragon_adaptation::require_descent_clock(&d.class_play, next)?;
-        crate::rogue::require_slippery_retry_clock(&d.class_play, next)?;
-        if let Some(effect) = &d.class_play.martial_stealth.empty_body {
-            // Ninja ghost powers use the same explicit materialization boundary.
-            let next = d
-                .class_play
-                .scene
-                .encounter
-                .seconds
-                .checked_add(u64::from(seconds))
-                .ok_or("Clock overflow")?;
-            if next > effect.expires {
-                return Err("Advance to Empty Body's expiration, then resolve materialization before advancing further".into());
-            }
-        }
-        if let Some(effect) = &d.class_play.combat.tactics.ninja_ghost_effect {
-            let next = d
-                .class_play
-                .scene
-                .encounter
-                .seconds
-                .checked_add(u64::from(seconds))
-                .ok_or("Clock overflow")?;
-            if effect.mode != pcgen_core::tactics::NinjaGhostMode::InvisibleStep
-                && next > effect.expires
-            {
-                return Err("Advance to the Ninja ethereal effect's expiration and resolve materialization before advancing further".into());
-            }
-        }
-        if let Some(performance) = &d.class_play.bard.song_of_freedom {
-            let next = d
-                .class_play
-                .scene
-                .encounter
-                .seconds
-                .checked_add(u64::from(seconds))
-                .ok_or("Clock overflow")?;
-            if performance.concentration_until == performance.completes_at
-                && next > performance.completes_at
-            {
-                return Err("Advance only to Song of Freedom's completion time, then resolve or end the performance before advancing further".into());
-            }
-        }
+            .ok_or_else(|| EngineError::overflow("Clock overflow"))?;
+        Self::validate_ability_time_boundaries(&d.class_play, next)?;
         let mut state = d.class_play.clone();
         let mut facts = vec![];
         // End an aura before advancing time can expire its unconsciousness cause.
         crate::dragon_aura::refresh(&mut state);
-        state.scene.encounter.seconds = state
-            .scene
-            .encounter
-            .seconds
-            .checked_add(u64::from(seconds))
-            .ok_or("Clock overflow")?;
+        state.scene.encounter.seconds = next;
         crate::physical_power::expire(&mut state, &mut facts)?;
         crate::combat::expire(&mut state, &mut facts);
         if let Some(rage) = &mut state.scene.encounter.rage {
@@ -1431,9 +1419,9 @@ impl Engine {
             state.revision = revision;
             facts.extend(settled.facts);
         }
-        finish(state, true, facts)
+        crate::primitives::sla::finish_checked(state, true, facts)
     }
-    pub fn end_ability_encounter(&self, d: &CharacterDraft) -> Result<PlayResult, String> {
+    pub fn end_ability_encounter(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
         let mut facts = vec![];
         if state
@@ -1495,7 +1483,7 @@ impl Engine {
             .conditions
             .retain(|c| c.aura_radius_feet.is_none());
         facts.push("Encounter ended: fatigue and encounter-only states cleared; daily expenditure and 24-hour fear immunity retained.".into());
-        finish(state, true, facts)
+        crate::primitives::sla::finish_checked(state, true, facts)
     }
 }
 struct PreparedFeatureActivation {
@@ -1710,16 +1698,29 @@ fn resolve_rage_feature(
     Ok(())
 }
 
-fn end_rage_state(state: &mut ClassPlay, facts: &mut Vec<String>) -> Result<(), String> {
+fn end_rage_state(state: &mut ClassPlay, facts: &mut Vec<String>) -> EngineResult<()> {
     let scene = &mut *state.scene;
-    let rage = scene.encounter.rage.take().ok_or("No active rage")?;
-    let hp = scene.health.get_mut("self").ok_or("Self HP unavailable")?;
-    hp.maximum = hp.maximum.checked_sub(rage.hp_bonus).ok_or("HP overflow")?;
-    hp.current = hp.current.checked_sub(rage.hp_bonus).ok_or("HP overflow")?;
+    let rage = scene
+        .encounter
+        .rage
+        .take()
+        .ok_or_else(|| EngineError::rule_failure("No active rage"))?;
+    let hp = scene
+        .health
+        .get_mut("self")
+        .ok_or_else(|| EngineError::missing_evidence("Self HP unavailable"))?;
+    hp.maximum = hp
+        .maximum
+        .checked_sub(rage.hp_bonus)
+        .ok_or_else(|| EngineError::overflow("HP overflow"))?;
+    hp.current = hp
+        .current
+        .checked_sub(rage.hp_bonus)
+        .ok_or_else(|| EngineError::overflow("HP overflow"))?;
     let a = scene
         .actors
         .get_mut("self")
-        .ok_or("Self actor unavailable")?;
+        .ok_or_else(|| EngineError::missing_evidence("Self actor unavailable"))?;
     // Losing a Constitution increase cannot revive someone killed by another effect.
     a.dead = a.dead || hp.current <= -10;
     if hp.current < 0 || a.dead {

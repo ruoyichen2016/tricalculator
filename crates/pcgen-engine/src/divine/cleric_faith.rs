@@ -112,7 +112,7 @@ impl Engine {
                 alignment: d.alignment.clone(),
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Cleric faith state {} from actual external {}. Preparations, expenditure, choices and existing spell effects retained; no spell resources refunded. Source: {source}",if restored {"restored"} else {"lost"},if restored {"completed atonement"} else {"gross code violation"})])
+        crate::feature_resolution::finish(state,true,vec![format!("Cleric faith state {} from actual external {}. Preparations, expenditure, choices and existing spell effects retained; no spell resources refunded. Source: {source}",if restored {"restored"} else {"lost"},if restored {"completed atonement"} else {"gross code violation"})]).map_err(Into::into)
     }
 }
 

@@ -415,3 +415,122 @@ fn warlock_blast_vm_resumes_roll_and_damage_and_essence_conditions_obey_suppress
     assert!(ledger.advance_rounds(1).is_ok());
     assert!(ledger.has_effective_condition(&target, &ConditionId::new("negative_level")));
 }
+
+#[test]
+fn warlock_blast_ledger_tracks_invocations_brimstone_lockouts_and_resilience() {
+    use super::ledger::{
+        cease_warlock_invocation_in_ledger, is_warlock_invocation_active_in_ledger,
+        is_warlock_lockout_active, record_warlock_invocation_in_ledger, record_warlock_lockout,
+        sync_warlock_blast_to_ledger, BRIMSTONE_LOCKOUT_KIND, WARLOCK_RESILIENCE_POOL_ID,
+    };
+    use pcgen_core::{
+        class_play::ClassPlay,
+        tactics::WarlockResilience,
+        warlock::{ActiveSkillInvocation, BrimstoneBurn},
+    };
+
+    let mut ledger = EncounterLedger::default();
+    let self_actor = ActorId::new("self");
+    let goblin = ActorId::new("goblin");
+
+    // Invocation clock lifecycle in EncounterLedger Table 3.
+    assert!(record_warlock_invocation_in_ledger(
+        &mut ledger,
+        &self_actor,
+        "see_the_unseen",
+        "See the Unseen",
+        Some(10),
+    )
+    .is_ok());
+    assert!(is_warlock_invocation_active_in_ledger(
+        &ledger,
+        &self_actor,
+        "see_the_unseen"
+    ));
+    assert!(cease_warlock_invocation_in_ledger(&mut ledger, &self_actor, "see_the_unseen").is_ok());
+    assert!(!is_warlock_invocation_active_in_ledger(
+        &ledger,
+        &self_actor,
+        "see_the_unseen"
+    ));
+
+    // Per-target Brimstone lockout in EncounterLedger Table 7 expires after 6s (1 round).
+    assert!(record_warlock_lockout(
+        &mut ledger,
+        &self_actor,
+        BRIMSTONE_LOCKOUT_KIND,
+        Some(&goblin),
+        6,
+        "Brimstone 2d6 per-round cap",
+    )
+    .is_ok());
+    assert!(is_warlock_lockout_active(
+        &ledger,
+        &self_actor,
+        BRIMSTONE_LOCKOUT_KIND,
+        Some(&goblin)
+    ));
+    assert!(ledger.advance_rounds(1).is_ok());
+    assert!(!is_warlock_lockout_active(
+        &ledger,
+        &self_actor,
+        BRIMSTONE_LOCKOUT_KIND,
+        Some(&goblin)
+    ));
+
+    // ClassPlay -> EncounterLedger sync projects invocations, Brimstone burns/lockouts, and Fiendish Resilience.
+    let mut play = ClassPlay::default();
+    play.scene.encounter.seconds = 12;
+    play.combat.tactics.warlock_skill_invocations.insert(
+        "Devil's Sight".into(),
+        ActiveSkillInvocation {
+            caster_level: 8,
+            expires: 86412,
+            save: None,
+        },
+    );
+    play.combat.tactics.brimstone_burns.insert(
+        "blast_1".into(),
+        BrimstoneBurn {
+            target: "goblin".into(),
+            next_tick: 18,
+            expires: 24,
+        },
+    );
+    play.combat
+        .tactics
+        .brimstone_last_damage
+        .insert("goblin".into(), 12);
+    play.scene
+        .resources
+        .daily
+        .insert("warlock_fiendish_resilience".into(), 1);
+    play.combat.tactics.warlock_resilience = Some(WarlockResilience {
+        expires: 132,
+        fast_healing: 1,
+        last_turn: 1,
+    });
+
+    assert!(sync_warlock_blast_to_ledger(&play, &mut ledger).is_ok());
+    assert!(is_warlock_invocation_active_in_ledger(
+        &ledger,
+        &self_actor,
+        "devil_s_sight"
+    ));
+    assert!(is_warlock_lockout_active(
+        &ledger,
+        &self_actor,
+        BRIMSTONE_LOCKOUT_KIND,
+        Some(&goblin)
+    ));
+    assert_eq!(
+        crate::primitives::pool::ledger_pool_counter(
+            &ledger,
+            &self_actor,
+            &pcgen_core::mechanisms::PoolId::new(WARLOCK_RESILIENCE_POOL_ID),
+            1
+        )
+        .remaining(),
+        0
+    );
+}

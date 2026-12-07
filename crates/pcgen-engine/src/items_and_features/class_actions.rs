@@ -1,5 +1,5 @@
 //! Situational class abilities use class levels, never advanced spellcasting levels.
-use crate::{CharacterDraft, Engine};
+use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::magic::*;
 use serde::Serialize;
 pub(crate) fn end_devoted_dazes(
@@ -168,81 +168,67 @@ impl Engine {
             })
             .map_or(0, |effect| effect.bonus as i32)
     }
-    pub fn empower_ascetic_mage(
+    fn validate_ascetic_mage_sacrifice(
         &self,
         d: &CharacterDraft,
         track: &str,
         spell: &str,
-    ) -> Result<crate::class_play::PlayResult, String> {
-        crate::monk_actions::require_action_available(d)?;
-        crate::combat::require_attention(d)?;
-        if !self.selected_class_pair_feat(d, "Ascetic Mage") {
-            return Err("Acquire Ascetic Mage first".into());
-        }
-        let actor = d
-            .class_play
-            .scene
-            .actors
-            .get("self")
-            .ok_or("Register self")?;
-        if actor.dead
-            || actor.unconscious
-            || ["dazed", "fascinated"]
-                .iter()
-                .any(|name| crate::combat::condition(&d.class_play, "self", name))
-        {
-            return Err("The actor cannot activate Ascetic Mage".into());
-        }
+    ) -> EngineResult<(String, String, u32, u32, pcgen_core::CastingType)> {
         let class = self
             .pack()
             .classes
             .get(track)
-            .ok_or("Unknown daily spellcasting track")?;
+            .ok_or_else(|| EngineError::invalid_input("Unknown daily spellcasting track"))?;
         if class.id.eq_ignore_ascii_case("Druid")
             && !crate::druid_actions::druid_abilities_available(d)
             || class.id.eq_ignore_ascii_case("Paladin") && !crate::paladin::active(d)
         {
-            return Err("That class's daily spells are unavailable through lost standing".into());
+            return Err(EngineError::rule_failure(
+                "That class's daily spells are unavailable through lost standing",
+            ));
         }
         if !matches!(
             class.casting_type,
             pcgen_core::CastingType::Prepared | pcgen_core::CastingType::Spontaneous
         ) {
-            return Err(
-                "Sacrifice requires a supported daily prepared or spontaneous spell allotment"
-                    .into(),
-            );
+            return Err(EngineError::rule_failure(
+                "Sacrifice requires a supported daily prepared or spontaneous spell allotment",
+            ));
         }
-        let catalog = self.spell_catalog(d, &class.id)?;
+        let catalog = self.spell_catalog_checked(d, &class.id)?;
         let selected = catalog
             .iter()
             .find(|entry| {
                 entry.spell.eq_ignore_ascii_case(spell) && entry.known && !entry.prohibited
             })
-            .ok_or("Choose an available spell on this daily casting track")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("Choose an available spell on this daily casting track")
+            })?;
         let level = selected.level;
         let mut errors = Vec::new();
         let levels = crate::magic::casting_levels(self.pack(), d, &mut errors);
         if !errors.is_empty() {
-            return Err(errors.join("; "));
+            return Err(EngineError::rule_failure(errors.join("; ")));
         }
         let progression = levels
             .get(&class.id)
-            .ok_or("Casting progression unavailable")?;
+            .ok_or_else(|| EngineError::rule_data("Casting progression unavailable"))?;
         let base = *class
             .spell_slots
             .get(progression)
             .and_then(|row| row.get(level as usize))
-            .ok_or("That daily spell level has not been acquired")?;
+            .ok_or_else(|| {
+                EngineError::rule_failure("That daily spell level has not been acquired")
+            })?;
         let minimum = self
             .class_magic(&class.id)
             .map_or(0, |magic| magic.first_spell_level);
         if level < minimum || level > 9 {
-            Err("Unsupported daily spell level")?;
+            return Err(EngineError::invalid_input("Unsupported daily spell level"));
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let score = *snapshot
             .stats
@@ -250,9 +236,9 @@ impl Engine {
                 class
                     .spellcasting_ability
                     .as_ref()
-                    .ok_or("Casting ability unavailable")?,
+                    .ok_or_else(|| EngineError::rule_data("Casting ability unavailable"))?,
             )
-            .ok_or("Casting score unavailable")?;
+            .ok_or_else(|| EngineError::rule_data("Casting score unavailable"))?;
         let modifier = (score - 10).div_euclid(2);
         let extra = if level > 0 && modifier >= level as i32 {
             1 + (modifier - level as i32) as u32 / 4
@@ -272,13 +258,16 @@ impl Engine {
         if spent
             >= base
                 .checked_add(extra)
-                .ok_or("Daily slot allowance overflow")?
+                .ok_or_else(|| EngineError::overflow("Daily slot allowance overflow"))?
         {
-            return Err("No unspent daily slot of this level".into());
+            return Err(EngineError::rule_failure(
+                "No unspent daily slot of this level",
+            ));
         }
         let prepared_key = format!("{}|{}", track_key, selected.spell.to_ascii_lowercase());
         if class.casting_type == pcgen_core::CastingType::Prepared
-            && d.prepared_copies(&class.id, &selected.spell)?
+            && d.prepared_copies(&class.id, &selected.spell)
+                .map_err(EngineError::from_legacy)?
                 <= d.class_play
                     .scene
                     .resources
@@ -287,8 +276,48 @@ impl Engine {
                     .copied()
                     .unwrap_or(0)
         {
-            return Err("No unspent prepared copy of this spell".into());
+            return Err(EngineError::rule_failure(
+                "No unspent prepared copy of this spell",
+            ));
         }
+        Ok((
+            class.id.clone(),
+            selected.spell.clone(),
+            level,
+            spent,
+            class.casting_type,
+        ))
+    }
+
+    pub fn empower_ascetic_mage(
+        &self,
+        d: &CharacterDraft,
+        track: &str,
+        spell: &str,
+    ) -> EngineResult<crate::class_play::PlayResult> {
+        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        if !self.selected_class_pair_feat(d, "Ascetic Mage") {
+            return Err(EngineError::rule_failure("Acquire Ascetic Mage first"));
+        }
+        let actor = d
+            .class_play
+            .scene
+            .actors
+            .get("self")
+            .ok_or_else(|| EngineError::missing_evidence("Register self"))?;
+        if actor.dead
+            || actor.unconscious
+            || ["dazed", "fascinated"]
+                .iter()
+                .any(|name| crate::combat::condition(&d.class_play, "self", name))
+        {
+            return Err(EngineError::rule_failure(
+                "The actor cannot activate Ascetic Mage",
+            ));
+        }
+        let (class_id, spell_name, level, spent, casting_type) =
+            self.validate_ascetic_mage_sacrifice(d, track, spell)?;
         let turn = d
             .class_play
             .combat
@@ -296,10 +325,14 @@ impl Engine {
             .reactive_actions
             .as_ref()
             .filter(|turn| turn.own_turn_open)
-            .ok_or("Open the actual own turn for this swift action")?
+            .ok_or_else(|| {
+                EngineError::rule_failure("Open the actual own turn for this swift action")
+            })?
             .turn;
+        let track_key = class_id.to_ascii_lowercase();
+        let prepared_key = format!("{}|{}", track_key, spell_name.to_ascii_lowercase());
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut state)?;
+        crate::reactive_actions::spend_swift(&mut state).map_err(EngineError::from_legacy)?;
         state
             .scene
             .resources
@@ -308,16 +341,20 @@ impl Engine {
             .or_default()
             .insert(
                 level,
-                spent.checked_add(1).ok_or("Slot expenditure overflow")?,
+                spent
+                    .checked_add(1)
+                    .ok_or_else(|| EngineError::overflow("Slot expenditure overflow"))?,
             );
-        if class.casting_type == pcgen_core::CastingType::Prepared {
+        if casting_type == pcgen_core::CastingType::Prepared {
             let used = state
                 .scene
                 .resources
                 .prepared_spent
                 .entry(prepared_key)
                 .or_default();
-            *used = used.checked_add(1).ok_or("Prepared expenditure overflow")?;
+            *used = used
+                .checked_add(1)
+                .ok_or_else(|| EngineError::overflow("Prepared expenditure overflow"))?;
         }
         state.martial_stealth.ascetic_mage_empowerment =
             Some(pcgen_core::class_play::AsceticMageEmpowerment {
@@ -327,10 +364,12 @@ impl Engine {
                     .encounter
                     .seconds
                     .checked_add(6)
-                    .ok_or("Empowerment expiry overflow")?,
-                ends_at_turn: turn.checked_add(1).ok_or("Turn overflow")?,
+                    .ok_or_else(|| EngineError::overflow("Empowerment expiry overflow"))?,
+                ends_at_turn: turn
+                    .checked_add(1)
+                    .ok_or_else(|| EngineError::overflow("Turn overflow"))?,
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Ascetic Mage sacrificed {} from {} at spell level {level}: one daily spell and swift action spent; unarmed attack and damage +{level} for one round. No spell is cast, component/XP cost charged, held charge discharged, or spell effect created.",selected.spell,class.id)])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Ascetic Mage sacrificed {spell_name} from {class_id} at spell level {level}: one daily spell and swift action spent; unarmed attack and damage +{level} for one round. No spell is cast, component/XP cost charged, held charge discharged, or spell effect created.")])
     }
     pub fn devoted_inquisitor_available(&self, d: &CharacterDraft) -> bool {
         self.selected_class_pair_feat(d, "Devoted Inquisitor")
@@ -339,23 +378,30 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         die: u32,
-    ) -> Result<crate::class_play::PlayResult, String> {
-        if !self.devoted_inquisitor_available(d) || !(1..=20).contains(&die) {
-            return Err("Acquire Devoted Inquisitor and supply its target Will d20".into());
+    ) -> EngineResult<crate::class_play::PlayResult> {
+        if !self.devoted_inquisitor_available(d) {
+            return Err(EngineError::rule_failure(
+                "Acquire Devoted Inquisitor and supply its target Will d20",
+            ));
+        }
+        if !(1..=20).contains(&die) {
+            return Err(EngineError::invalid_input(
+                "Acquire Devoted Inquisitor and supply its target Will d20",
+            ));
         }
         let target = d
             .class_play
             .divine
             .pending_smite_target
             .as_ref()
-            .ok_or("Declare the Smite Evil target first")?;
+            .ok_or_else(|| EngineError::rule_failure("Declare the Smite Evil target first"))?;
         let mut state = d.class_play.clone();
         state.combat.tactics.devoted_inquisitor_save =
             Some(pcgen_core::tactics::DevotedInquisitorSave {
                 target: target.clone(),
                 die,
             });
-        crate::feature_resolution::finish(state,true,vec![format!("Devoted Inquisitor Will d20 recorded for {target}; it is used only if this smiting attack also qualifies for Sneak Attack. No extra action or daily use spent.")])
+        crate::primitives::sla::finish_checked(state,true,vec![format!("Devoted Inquisitor Will d20 recorded for {target}; it is used only if this smiting attack also qualifies for Sneak Attack. No extra action or daily use spent.")])
     }
     pub(crate) fn resolve_devoted_inquisitor(
         &self,
@@ -364,7 +410,7 @@ impl Engine {
         target: &str,
         save: Option<&pcgen_core::tactics::DevotedInquisitorSave>,
         facts: &mut Vec<String>,
-    ) -> Result<(), String> {
+    ) -> EngineResult<()> {
         if state
             .scene
             .actors
@@ -379,9 +425,18 @@ impl Engine {
             ));
             return Ok(());
         }
-        let die=save.filter(|save|save.target==target).map(|save|save.die).ok_or("Record the Devoted Inquisitor target's Will d20 before resolving this qualifying smiting Sneak Attack")?;
+        let die = save
+            .filter(|save| save.target == target)
+            .map(|save| save.die)
+            .ok_or_else(|| {
+                EngineError::missing_evidence("Record the Devoted Inquisitor target's Will d20 before resolving this qualifying smiting Sneak Attack")
+            })?;
         let stats = crate::feature_resolution::encounter_stats(d);
-        let charisma = (*stats.get("CHA").ok_or("Charisma unavailable")? - 10).div_euclid(2);
+        let charisma = (*stats
+            .get("CHA")
+            .ok_or_else(|| EngineError::rule_data("Charisma unavailable"))?
+            - 10)
+            .div_euclid(2);
         let dc = 10 + i64::from(d.total_level() / 2) + i64::from(charisma);
         let bonus = self.effective_save_bonus(d, target, pcgen_core::magic::SaveKind::Will)?;
         let saved = crate::feature_resolution::saving_throw_succeeds(d, target, die, bonus, dc);
@@ -398,7 +453,9 @@ impl Engine {
                     pcgen_core::class_play::DevotedInquisitorDaze {
                         target: target.into(),
                         applied_turn: turn,
-                        ends_on_turn: turn.checked_add(1).ok_or("Daze turn overflow")?,
+                        ends_on_turn: turn
+                            .checked_add(1)
+                            .ok_or_else(|| EngineError::overflow("Daze turn overflow"))?,
                         started: state.scene.encounter.seconds,
                         ended: None,
                         dc,
@@ -413,7 +470,7 @@ impl Engine {
                     .encounter
                     .seconds
                     .checked_add(6)
-                    .ok_or("Daze expiry overflow")?;
+                    .ok_or_else(|| EngineError::overflow("Daze expiry overflow"))?;
                 state
                     .combat
                     .tactics
@@ -427,8 +484,8 @@ impl Engine {
         Ok(())
     }
     /// Class-specific standing for a genuinely added level, not old history.
-    pub fn require_class_advancement(&self, d: &CharacterDraft, class: &str) -> Result<(), String> {
-        let current = d.materialized()?;
+    pub fn require_class_advancement(&self, d: &CharacterDraft, class: &str) -> EngineResult<()> {
+        let current = d.materialized().map_err(EngineError::from_legacy)?;
         if class.eq_ignore_ascii_case("Cleric") {
             crate::cleric_faith::require(&current)?;
         }
@@ -440,12 +497,12 @@ impl Engine {
                     .iter()
                     .any(|(pool, _)| pool.eq_ignore_ascii_case("wu_jen_bonus_metamagic_1"))
             {
-                return Err("Choose the first-level Wu Jen bonus metamagic feat before gaining another Wu Jen level".into());
+                return Err(EngineError::rule_failure("Choose the first-level Wu Jen bonus metamagic feat before gaining another Wu Jen level"));
             }
             if level == 6 && current.wu_jen_elemental_mastery.is_none() {
-                return Err(
-                    "Choose Wu Jen Elemental Mastery before gaining another Wu Jen level".into(),
-                );
+                return Err(EngineError::rule_failure(
+                    "Choose Wu Jen Elemental Mastery before gaining another Wu Jen level",
+                ));
             }
             if level == 1
                 && current
@@ -453,34 +510,38 @@ impl Engine {
                     .get(&1)
                     .is_none_or(|taboo| taboo.trim().is_empty())
             {
-                return Err(
-                    "Choose the first-level Wu Jen taboo before gaining another Wu Jen level"
-                        .into(),
-                );
+                return Err(EngineError::rule_failure(
+                    "Choose the first-level Wu Jen taboo before gaining another Wu Jen level",
+                ));
             }
             if [3, 9, 12, 15, 18].contains(&level) {
                 if !current.wu_jen_spell_secrets.contains_key(&level) {
-                    return Err(format!("Choose the Wu Jen level {level} Spell Secret before gaining another Wu Jen level"));
+                    return Err(EngineError::rule_failure(format!("Choose the Wu Jen level {level} Spell Secret before gaining another Wu Jen level")));
                 }
                 if current
                     .wu_jen_taboos
                     .get(&level)
                     .is_none_or(|taboo| taboo.trim().is_empty())
                 {
-                    return Err(format!("Record the additional taboo for the Wu Jen level {level} Spell Secret before gaining another Wu Jen level"));
+                    return Err(EngineError::rule_failure(format!("Record the additional taboo for the Wu Jen level {level} Spell Secret before gaining another Wu Jen level")));
                 }
             }
         }
         if class.eq_ignore_ascii_case("Druid") {
-            return self.require_druid_advancement(&current, class);
+            return self
+                .require_druid_advancement(&current, class)
+                .map_err(EngineError::from_legacy);
         }
         if class.eq_ignore_ascii_case("Bard") || class.eq_ignore_ascii_case("Barbarian") {
-            crate::spontaneous_domain::cleric_alignment_axes(&current.alignment)
-                .map_err(|_|format!("Record a recognized actual alignment before {class} advancement; blank or unknown alignment does not establish nonlawful eligibility"))?;
+            crate::spontaneous_domain::cleric_alignment_axes(&current.alignment).map_err(|_| {
+                EngineError::missing_evidence(format!("Record a recognized actual alignment before {class} advancement; blank or unknown alignment does not establish nonlawful eligibility"))
+            })?;
         }
         let lawful = crate::knight_defense::lawful(&current);
         if class.eq_ignore_ascii_case("Wu Jen") && lawful {
-            return Err("Wu Jen advancement requires a nonlawful alignment".into());
+            return Err(EngineError::rule_failure(
+                "Wu Jen advancement requires a nonlawful alignment",
+            ));
         }
         let has_feat = |name: &str| self.selected_class_pair_feat(&current, name);
         let pair_exception = |restricted: &str, other: &str| {
@@ -503,13 +564,13 @@ impl Engine {
             || class.eq_ignore_ascii_case("Barbarian"))
             && lawful
         {
-            return Err(format!("A lawful character cannot gain another {class} level; retained abilities follow that class's own rules"));
+            return Err(EngineError::rule_failure(format!("A lawful character cannot gain another {class} level; retained abilities follow that class's own rules")));
         }
         if class.eq_ignore_ascii_case("Monk") && !lawful {
-            return Err("A nonlawful ex-Monk cannot gain another Monk level; existing Monk abilities are retained".into());
+            return Err(EngineError::rule_failure("A nonlawful ex-Monk cannot gain another Monk level; existing Monk abilities are retained"));
         }
         if class.eq_ignore_ascii_case("Paladin") && !crate::paladin::standing_allows(&current) {
-            return Err("Paladin advancement requires lawful-good alignment and no unresolved recorded fall".into());
+            return Err(EngineError::rule_failure("Paladin advancement requires lawful-good alignment and no unresolved recorded fall"));
         }
         if class.eq_ignore_ascii_case("Monk") || class.eq_ignore_ascii_case("Paladin") {
             if let Some(first) = current
@@ -536,17 +597,446 @@ impl Engine {
                     })
                     .min_by_key(|frame| frame.character_level);
                 if let Some(frame) = departure {
-                    return Err(format!("Core {class} multiclass return is barred after another class was raised at character level {}. A feat, prestige-class or campaign exception requires its source-specific handling; this core path cannot assume one.",frame.character_level));
+                    return Err(EngineError::rule_failure(format!("Core {class} multiclass return is barred after another class was raised at character level {}. A feat, prestige-class or campaign exception requires its source-specific handling; this core path cannot assume one.",frame.character_level)));
                 }
                 if current
                     .advancement
                     .iter()
                     .any(|frame| frame.character_level >= first && frame.lanes.len() > 1)
                 {
-                    return Err(format!("{class} continuation in simultaneous multi-lane advancement needs an explicit applicable multiclass ruling; the single-class core rule cannot infer it"));
+                    return Err(EngineError::needs_ruling(format!("{class} continuation in simultaneous multi-lane advancement needs an explicit applicable multiclass ruling; the single-class core rule cannot infer it")));
                 }
             }
         }
+        Ok(())
+    }
+
+    fn snapshot_ability_mod(snapshot: &crate::CharacterSnapshot, key: &str) -> EngineResult<i32> {
+        snapshot
+            .stats
+            .get(key)
+            .map(|v| (v - 10).div_euclid(2))
+            .ok_or_else(|| EngineError::rule_data(format!("{key} is unavailable")))
+    }
+
+    fn resolve_class_action_grow_wings(
+        &self,
+        levels: &[crate::ClassLevelSummary],
+        spent_seconds: u32,
+        use_seconds: u32,
+        armor_or_restrictive_clothing: bool,
+        grappling: bool,
+        result: &mut ClassActionResolution,
+    ) -> EngineResult<()> {
+        let (level, wings) = levels
+            .iter()
+            .find_map(|l| {
+                self.class_magic(&l.class_id)?
+                    .wings
+                    .as_ref()
+                    .filter(|w| l.level >= w.at_level)
+                    .map(|w| (l.level, w))
+            })
+            .ok_or_else(|| EngineError::rule_failure("Grow Wings is not acquired"))?;
+        if armor_or_restrictive_clothing || grappling {
+            return Err(EngineError::rule_failure(
+                "Wings cannot grow in armor, restrictive clothing, or a grapple",
+            ));
+        }
+        let total = level
+            .checked_mul(wings.minutes_per_level)
+            .and_then(|n| n.checked_mul(60))
+            .ok_or_else(|| EngineError::overflow("Wing duration overflow"))?;
+        if use_seconds == 0
+            || spent_seconds
+                .checked_add(use_seconds)
+                .is_none_or(|n| n > total)
+        {
+            return Err(EngineError::rule_failure(
+                "Requested flight exceeds the remaining daily duration",
+            ));
+        }
+        result.feature = "Grow Wings".into();
+        result.action = "Standard action to grow or dismiss".into();
+        result.facts = vec![
+            format!(
+                "Flight: {} feet, {} maneuverability",
+                wings.speed_feet, wings.maneuverability
+            ),
+            format!(
+                "Daily duration: {total} seconds; {} seconds remain after this use",
+                total - spent_seconds - use_seconds
+            ),
+            "Supernatural ability; ordinary spell metamagic does not apply".into(),
+        ];
+        Ok(())
+    }
+
+    fn resolve_class_action_exorcism(
+        &self,
+        snapshot: &crate::CharacterSnapshot,
+        levels: &[crate::ClassLevelSummary],
+        roll: u32,
+        possessor_hit_dice: u32,
+        possessor_charisma: i32,
+        result: &mut ClassActionResolution,
+    ) -> EngineResult<()> {
+        let level = levels
+            .iter()
+            .find(|l| {
+                self.class_magic(&l.class_id)
+                    .is_some_and(|m| m.exorcism_from_level.is_some_and(|n| l.level >= n))
+            })
+            .ok_or_else(|| EngineError::rule_failure("Exorcism is not acquired"))?
+            .level;
+        if !(1..=20).contains(&roll)
+            || possessor_hit_dice == 0
+            || possessor_hit_dice > 10000
+            || !(1..=10000).contains(&possessor_charisma)
+        {
+            return Err(EngineError::invalid_input(
+                "Supply a d20 roll, positive possessor HD, and positive Charisma score",
+            ));
+        }
+        let cha_mod = Self::snapshot_ability_mod(snapshot, "CHA")?;
+        let check = roll as i64 + level as i64 + cha_mod as i64;
+        let dc = 10 + possessor_hit_dice as i64 + (possessor_charisma as i64 - 10).div_euclid(2);
+        result.feature = "Exorcism".into();
+        result.action = "Full-round action".into();
+        result.success = check >= dc;
+        result.facts = vec![
+            format!("Class-level check: {roll} + {level} + {cha_mod} = {check}; DC {dc}"),
+            if result.success {
+                "Possessor expelled; it cannot possess this victim again for 24 hours".into()
+            } else {
+                "Possession continues; natural 20 is not automatic success".into()
+            },
+            "No turning attempts or spell slots spent; supernatural ability".into(),
+        ];
+        Ok(())
+    }
+
+    fn resolve_class_action_weave_tapestry(
+        &self,
+        draft: &CharacterDraft,
+        snapshot: &crate::CharacterSnapshot,
+        levels: &[crate::ClassLevelSummary],
+        request: &ClassActionRequest,
+        result: &mut ClassActionResolution,
+    ) -> EngineResult<()> {
+        let ClassActionRequest::WeaveTapestry {
+            class_id,
+            roll,
+            threatened,
+            distracted,
+            members,
+        } = request
+        else {
+            return Err(EngineError::invalid_input("Expected WeaveTapestry request"));
+        };
+        if !levels.iter().any(|l| {
+            self.class_magic(&l.class_id)
+                .is_some_and(|m| m.tapestry_from_level.is_some_and(|n| l.level >= n))
+        }) {
+            return Err(EngineError::rule_failure(
+                "Eldritch Tapestry is not acquired",
+            ));
+        }
+        let class = self
+            .pack()
+            .classes
+            .values()
+            .find(|c| {
+                c.id.eq_ignore_ascii_case(class_id)
+                    && c.spell_power == pcgen_core::SpellPowerType::Arcane
+            })
+            .ok_or_else(|| EngineError::invalid_input("Choose an acquired arcane casting track"))?;
+        self.spell_catalog_checked(draft, class_id)?;
+        let maximum = Self::snapshot_ability_mod(
+            snapshot,
+            class
+                .spellcasting_ability
+                .as_deref()
+                .ok_or_else(|| EngineError::rule_data("Casting ability unavailable"))?,
+        )?
+        .max(0) as u32;
+        self.weave_members(draft, members)?;
+        if members.len() as u32 > maximum {
+            return Err(EngineError::rule_failure(
+                "Too many allies for the casting ability modifier",
+            ));
+        }
+        let allies = members.len();
+        let check = self
+            .skill_check_total(draft, "Craft (Weaving)", *roll, *threatened || *distracted)
+            .map_err(EngineError::from_legacy)?;
+        let die = (*roll).unwrap_or(10);
+        let skill = check - i64::from(die);
+        result.feature = "Eldritch Tapestry".into();
+        result.action = "10 minutes".into();
+        result.success = check >= 15;
+        result.facts = vec![
+            format!("Craft (Weaving): {die} + {skill} = {check}; DC 15"),
+            format!(
+                "{allies} allies, maximum {maximum}; caster connected without using an ally place"
+            ),
+            if result.success {
+                "Lasts 24 hours or until replaced by a new tapestry".into()
+            } else {
+                "No tapestry created".into()
+            },
+        ];
+        Ok(())
+    }
+
+    fn resolve_class_action_metamagic_trigger(
+        &self,
+        draft: &CharacterDraft,
+        levels: &[crate::ClassLevelSummary],
+        request: &ClassActionRequest,
+        result: &mut ClassActionResolution,
+    ) -> EngineResult<()> {
+        let ClassActionRequest::MetamagicTrigger {
+            spell,
+            item_creation_feat,
+            metamagic,
+            charges,
+            base_charges,
+        } = request
+        else {
+            return Err(EngineError::invalid_input(
+                "Expected MetamagicTrigger request",
+            ));
+        };
+        if !levels.iter().any(|l| {
+            self.class_magic(&l.class_id)
+                .is_some_and(|m| m.trigger_from_level.is_some_and(|n| l.level >= n))
+        }) {
+            return Err(EngineError::rule_failure(
+                "Metamagic Spell Trigger is not acquired",
+            ));
+        }
+        if !["Craft Wand", "Craft Staff"].contains(&item_creation_feat.as_str())
+            || !draft
+                .abilities
+                .iter()
+                .any(|(_, name)| name.eq_ignore_ascii_case(item_creation_feat))
+        {
+            return Err(EngineError::rule_failure(
+                "The corresponding Craft Wand or Craft Staff feat is required",
+            ));
+        }
+        let spell = self
+            .pack()
+            .spells
+            .values()
+            .find(|s| s.name.eq_ignore_ascii_case(spell))
+            .ok_or_else(|| EngineError::invalid_input("Unknown trigger spell"))?;
+        let state = self.apply_effects(draft);
+        let mut effective = 0;
+        let mut duration = spell.profile.duration.clone();
+        let mut multiplier = 1;
+        if *base_charges == 0 {
+            return Err(EngineError::invalid_input(
+                "Metamagic Spell Trigger requires a charge-consuming item",
+            ));
+        }
+        let mut cost = *base_charges;
+        for (i, rule) in metamagic.iter().enumerate() {
+            if metamagic[..i].contains(rule) {
+                return Err(EngineError::invalid_input(
+                    "A metamagic feat cannot be applied twice",
+                ));
+            }
+            let feat = self
+                .pack()
+                .entities
+                .iter()
+                .find(|e| {
+                    e.metadata.spell_rule == Some(*rule)
+                        && crate::effects::ability_matches_draft(self.pack(), draft, e)
+                })
+                .ok_or_else(|| {
+                    EngineError::rule_failure("The applied metamagic feat is not possessed")
+                })?;
+            if feat
+                .requirements
+                .iter()
+                .any(|p| crate::effects::predicate_result(Some(p), draft, &state) != Some(true))
+            {
+                return Err(EngineError::rule_failure(
+                    "Metamagic prerequisites are unmet or unavailable",
+                ));
+            }
+            if *rule == SpellRule::Still {
+                result
+                    .facts
+                    .push("Still Spell has no benefit on spell-trigger items".into());
+            }
+            let delta = crate::metamagic::transform(
+                self.pack(),
+                spell,
+                *rule,
+                false,
+                crate::metamagic::MetamagicState {
+                    effective: &mut effective,
+                    duration: &mut duration,
+                    range: spell.profile.range,
+                    multiplier: &mut multiplier,
+                },
+            )?;
+            cost = cost
+                .checked_add(crate::class_features::improved_cost(
+                    self.pack(),
+                    draft,
+                    delta,
+                ))
+                .ok_or_else(|| EngineError::overflow("Charge cost overflow"))?;
+        }
+        if *charges < cost {
+            return Err(EngineError::rule_failure(format!(
+                "Requires {cost} charges"
+            )));
+        }
+        result.trigger_effect = Some(TriggerEffect {
+            duration: duration.clone(),
+            range_multiplier: multiplier,
+        });
+        result.charges_spent = Some(cost);
+        result.feature = "Metamagic Spell Trigger".into();
+        result.action = if metamagic.contains(&SpellRule::Quicken) {
+            "Swift action"
+        } else {
+            "Use the item's activation time"
+        }
+        .into();
+        result.facts.push(format!("{cost} charges consumed; {} remain. Duration: {}; range multiplier {multiplier}; area multiplier {}",charges-cost,duration.unwrap_or("Unspecified".into()),if metamagic.contains(&SpellRule::Widen){2}else{1}));
+        Ok(())
+    }
+
+    fn resolve_class_action_sacred_defense(
+        &self,
+        draft: &CharacterDraft,
+        levels: &[crate::ClassLevelSummary],
+        target_kind: &str,
+        desecrated: bool,
+        result: &mut ClassActionResolution,
+    ) -> EngineResult<()> {
+        let level = levels
+            .iter()
+            .find(|l| {
+                self.class_magic(&l.class_id)
+                    .is_some_and(|m| m.sacred_features)
+            })
+            .ok_or_else(|| EngineError::rule_failure("Sacred Exorcist is not acquired"))?
+            .level;
+        result.feature = "Sacred defenses".into();
+        result.action = "Passive; situational bonuses do not alter unrelated checks".into();
+        if level >= 2 {
+            result.modifiers.insert("possession_save_sacred".into(), 4);
+            result
+                .modifiers
+                .insert("possession_dispel_sacred".into(), 2);
+            result.modifiers.insert(
+                "evil_outsider_or_undead_charm_compulsion_save_sacred".into(),
+                2,
+            );
+            result.facts.push("Resist Possession: +4 sacred on possession saves; +2 sacred on dispel checks against possession; +2 sacred on saves against charms and compulsions from evil outsiders or undead".into());
+        }
+        if level >= 3 {
+            let chosen_foe = draft
+                .choices
+                .get("Sacred Exorcist.ChosenFoe")
+                .ok_or_else(|| {
+                    EngineError::missing_evidence(
+                        "Choose a permanent Chosen Foe in the character editor",
+                    )
+                })?;
+            if !["undead", "evil_outsider"].contains(&chosen_foe.as_str()) {
+                return Err(EngineError::invalid_input(
+                    "Choose undead or evil_outsider as Chosen Foe",
+                ));
+            }
+            let bonus = if level >= 9 {
+                3
+            } else if level >= 6 {
+                2
+            } else {
+                1
+            };
+            let applied = if chosen_foe == target_kind { bonus } else { 0 };
+            for skill in ["Bluff", "Intimidate", "Listen", "Sense Motive", "Spot"] {
+                result
+                    .modifiers
+                    .insert(format!("{skill}_competence"), applied);
+            }
+            result
+                .modifiers
+                .insert("spell_resistance_check".into(), applied);
+            result.facts.push(format!("Chosen Foe: +{applied} competence to Bluff, Intimidate, Listen, Sense Motive and Spot; +{applied} on caster-level checks to overcome spell resistance against this target"));
+        }
+        if level >= 5 {
+            result.facts.push(if desecrated {"Consecrated Presence: suppressed by Desecrate; no aura bonuses while suppressed".into()}else{"Consecrated Presence: 20-foot moving Consecrate aura; +3 sacred on turning Charisma checks, undead -1 on attacks, damage and saves, no undead creation or summoning. A dedicated altar doubles these modifiers; an altar to another deity instead loses its connection.".into()});
+        }
+        Ok(())
+    }
+
+    fn resolve_class_action_sacred_spell(
+        &self,
+        snapshot: &crate::CharacterSnapshot,
+        levels: &[crate::ClassLevelSummary],
+        spell: &str,
+        spent: u32,
+        result: &mut ClassActionResolution,
+    ) -> EngineResult<()> {
+        let level = levels
+            .iter()
+            .find(|l| {
+                self.class_magic(&l.class_id)
+                    .is_some_and(|m| m.sacred_features)
+            })
+            .ok_or_else(|| EngineError::rule_failure("Sacred Exorcist is not acquired"))?
+            .level;
+        let feature = levels
+            .iter()
+            .find_map(|l| {
+                self.class_magic(&l.class_id)?
+                    .sacred_spells
+                    .iter()
+                    .find(|s| s.spell.eq_ignore_ascii_case(spell))
+            })
+            .ok_or_else(|| {
+                EngineError::invalid_input("This Sacred Exorcist spell-like ability is not defined")
+            })?;
+        let uses = feature
+            .tiers
+            .iter()
+            .filter(|t| t.level <= level)
+            .max_by_key(|t| t.level)
+            .map(|t| t.uses)
+            .ok_or_else(|| {
+                EngineError::rule_failure("This Sacred Exorcist spell-like ability is not acquired")
+            })?;
+        let period = &feature.period;
+        if spent >= uses {
+            return Err(EngineError::rule_failure(format!(
+                "No {spell} uses remain this {period}"
+            )));
+        }
+        result.feature = spell.into();
+        result.action = "Standard action; spell-like ability".into();
+        result.facts = vec![
+            format!(
+                "{} uses remaining this {period}; caster level {} (total Hit Dice)",
+                uses - spent - 1,
+                snapshot.total_level
+            ),
+            format!(
+                "Save DC {} (Charisma-based)",
+                10 + feature.spell_level as i32 + Self::snapshot_ability_mod(snapshot, "CHA")?
+            ),
+            "Spell-like abilities use neither spell slots nor ordinary metamagic feats".into(),
+        ];
         Ok(())
     }
 
@@ -554,21 +1044,14 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         request: &ClassActionRequest,
-    ) -> Result<ClassActionResolution, String> {
-        crate::monk_actions::require_action_available(draft)?;
-        crate::combat::require_attention(draft)?;
+    ) -> EngineResult<ClassActionResolution> {
+        crate::monk_actions::require_action_available(draft).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(draft).map_err(EngineError::from_legacy)?;
         let snapshot = self.evaluate(draft);
         if !snapshot.is_available() {
-            return Err(snapshot.diagnostics.join("; "));
+            return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
         }
         let levels = crate::engine::effective_class_levels(self.pack(), draft);
-        let ability = |key: &str| {
-            snapshot
-                .stats
-                .get(key)
-                .map(|v| (v - 10).div_euclid(2))
-                .ok_or_else(|| format!("{key} is unavailable"))
-        };
         let mut result = ClassActionResolution {
             trigger_effect: None,
             feature: String::new(),
@@ -584,91 +1067,26 @@ impl Engine {
                 use_seconds,
                 armor_or_restrictive_clothing,
                 grappling,
-            } => {
-                let (level, wings) = levels
-                    .iter()
-                    .find_map(|l| {
-                        self.class_magic(&l.class_id)?
-                            .wings
-                            .as_ref()
-                            .filter(|w| l.level >= w.at_level)
-                            .map(|w| (l.level, w))
-                    })
-                    .ok_or("Grow Wings is not acquired")?;
-                if *armor_or_restrictive_clothing || *grappling {
-                    return Err(
-                        "Wings cannot grow in armor, restrictive clothing, or a grapple".into(),
-                    );
-                }
-                let total = level
-                    .checked_mul(wings.minutes_per_level)
-                    .and_then(|n| n.checked_mul(60))
-                    .ok_or("Wing duration overflow")?;
-                if *use_seconds == 0
-                    || spent_seconds
-                        .checked_add(*use_seconds)
-                        .is_none_or(|n| n > total)
-                {
-                    return Err("Requested flight exceeds the remaining daily duration".into());
-                }
-                result.feature = "Grow Wings".into();
-                result.action = "Standard action to grow or dismiss".into();
-                result.facts = vec![
-                    format!(
-                        "Flight: {} feet, {} maneuverability",
-                        wings.speed_feet, wings.maneuverability
-                    ),
-                    format!(
-                        "Daily duration: {total} seconds; {} seconds remain after this use",
-                        total - spent_seconds - use_seconds
-                    ),
-                    "Supernatural ability; ordinary spell metamagic does not apply".into(),
-                ];
-            }
+            } => self.resolve_class_action_grow_wings(
+                &levels,
+                *spent_seconds,
+                *use_seconds,
+                *armor_or_restrictive_clothing,
+                *grappling,
+                &mut result,
+            )?,
             ClassActionRequest::Exorcism {
                 roll,
                 possessor_hit_dice,
                 possessor_charisma,
-            } => {
-                let level = levels
-                    .iter()
-                    .find(|l| {
-                        self.class_magic(&l.class_id)
-                            .is_some_and(|m| m.exorcism_from_level.is_some_and(|n| l.level >= n))
-                    })
-                    .ok_or("Exorcism is not acquired")?
-                    .level;
-                if !(1..=20).contains(roll)
-                    || *possessor_hit_dice == 0
-                    || *possessor_hit_dice > 10000
-                    || !(1..=10000).contains(possessor_charisma)
-                {
-                    return Err(
-                        "Supply a d20 roll, positive possessor HD, and positive Charisma score"
-                            .into(),
-                    );
-                }
-                let check = *roll as i64 + level as i64 + ability("CHA")? as i64;
-                let dc = 10
-                    + *possessor_hit_dice as i64
-                    + (*possessor_charisma as i64 - 10).div_euclid(2);
-                result.feature = "Exorcism".into();
-                result.action = "Full-round action".into();
-                result.success = check >= dc;
-                result.facts = vec![
-                    format!(
-                        "Class-level check: {roll} + {level} + {} = {check}; DC {dc}",
-                        ability("CHA")?
-                    ),
-                    if result.success {
-                        "Possessor expelled; it cannot possess this victim again for 24 hours"
-                            .into()
-                    } else {
-                        "Possession continues; natural 20 is not automatic success".into()
-                    },
-                    "No turning attempts or spell slots spent; supernatural ability".into(),
-                ];
-            }
+            } => self.resolve_class_action_exorcism(
+                &snapshot,
+                &levels,
+                *roll,
+                *possessor_hit_dice,
+                *possessor_charisma,
+                &mut result,
+            )?,
             ClassActionRequest::Detect { spell } => {
                 let feature = levels
                     .iter()
@@ -678,257 +1096,53 @@ impl Engine {
                             .iter()
                             .find(|f| l.level >= f.at_level && f.spell.eq_ignore_ascii_case(spell))
                     })
-                    .ok_or("This detection ability is not acquired")?;
+                    .ok_or_else(|| {
+                        EngineError::rule_failure("This detection ability is not acquired")
+                    })?;
                 // SRD: an unspecified SLA caster level defaults to the creature's HD.
                 let hd = snapshot.total_level;
                 result.feature = feature.spell.clone();
                 result.action = "Standard action; maintain concentration".into();
-                result.facts=vec![format!("At will; spell-like ability caster level {hd}"),format!("Save DC {} where the spell allows a save",10+feature.spell_level as i32+ability("CHA")?),"No spell slots or turning attempts spent; ordinary spell metamagic does not apply".into()];
+                result.facts = vec![
+                    format!("At will; spell-like ability caster level {hd}"),
+                    format!(
+                        "Save DC {} where the spell allows a save",
+                        10 + feature.spell_level as i32
+                            + Self::snapshot_ability_mod(&snapshot, "CHA")?
+                    ),
+                    "No spell slots or turning attempts spent; ordinary spell metamagic does not apply".into(),
+                ];
             }
-            ClassActionRequest::WeaveTapestry {
-                class_id,
-                roll,
-                threatened,
-                distracted,
-                members,
-            } => {
-                if !levels.iter().any(|l| {
-                    self.class_magic(&l.class_id)
-                        .is_some_and(|m| m.tapestry_from_level.is_some_and(|n| l.level >= n))
-                }) {
-                    return Err("Eldritch Tapestry is not acquired".into());
-                }
-                let class = self
-                    .pack()
-                    .classes
-                    .values()
-                    .find(|c| {
-                        c.id.eq_ignore_ascii_case(class_id)
-                            && c.spell_power == pcgen_core::SpellPowerType::Arcane
-                    })
-                    .ok_or("Choose an acquired arcane casting track")?;
-                self.spell_catalog(draft, class_id)?;
-                let maximum = ability(
-                    class
-                        .spellcasting_ability
-                        .as_deref()
-                        .ok_or("Casting ability unavailable")?,
-                )?
-                .max(0) as u32;
-                self.weave_members(draft, members)?;
-                if members.len() as u32 > maximum {
-                    return Err("Too many allies for the casting ability modifier".into());
-                }
-                let allies = members.len();
-                let check = self.skill_check_total(
+            ClassActionRequest::WeaveTapestry { .. } => {
+                self.resolve_class_action_weave_tapestry(
                     draft,
-                    "Craft (Weaving)",
-                    *roll,
-                    *threatened || *distracted,
+                    &snapshot,
+                    &levels,
+                    request,
+                    &mut result,
                 )?;
-                let die = (*roll).unwrap_or(10);
-                let skill = check - i64::from(die);
-                result.feature = "Eldritch Tapestry".into();
-                result.action = "10 minutes".into();
-                result.success = check >= 15;
-                result.facts=vec![format!("Craft (Weaving): {die} + {skill} = {check}; DC 15"),format!("{allies} allies, maximum {maximum}; caster connected without using an ally place"),if result.success {"Lasts 24 hours or until replaced by a new tapestry".into()}else{"No tapestry created".into()}];
             }
-            ClassActionRequest::MetamagicTrigger {
-                spell,
-                item_creation_feat,
-                metamagic,
-                charges,
-                base_charges,
-            } => {
-                if !levels.iter().any(|l| {
-                    self.class_magic(&l.class_id)
-                        .is_some_and(|m| m.trigger_from_level.is_some_and(|n| l.level >= n))
-                }) {
-                    return Err("Metamagic Spell Trigger is not acquired".into());
-                }
-                if !["Craft Wand", "Craft Staff"].contains(&item_creation_feat.as_str())
-                    || !draft
-                        .abilities
-                        .iter()
-                        .any(|(_, name)| name.eq_ignore_ascii_case(item_creation_feat))
-                {
-                    return Err(
-                        "The corresponding Craft Wand or Craft Staff feat is required".into(),
-                    );
-                }
-                let spell = self
-                    .pack()
-                    .spells
-                    .values()
-                    .find(|s| s.name.eq_ignore_ascii_case(spell))
-                    .ok_or("Unknown trigger spell")?;
-                let state = self.apply_effects(draft);
-                let mut effective = 0;
-                let mut duration = spell.profile.duration.clone();
-                let mut multiplier = 1;
-                if *base_charges == 0 {
-                    return Err("Metamagic Spell Trigger requires a charge-consuming item".into());
-                }
-                let mut cost = *base_charges;
-                for (i, rule) in metamagic.iter().enumerate() {
-                    if metamagic[..i].contains(rule) {
-                        return Err("A metamagic feat cannot be applied twice".into());
-                    }
-                    let feat = self
-                        .pack()
-                        .entities
-                        .iter()
-                        .find(|e| {
-                            e.metadata.spell_rule == Some(*rule)
-                                && crate::effects::ability_matches_draft(self.pack(), draft, e)
-                        })
-                        .ok_or("The applied metamagic feat is not possessed")?;
-                    if feat.requirements.iter().any(|p| {
-                        crate::effects::predicate_result(Some(p), draft, &state) != Some(true)
-                    }) {
-                        return Err("Metamagic prerequisites are unmet or unavailable".into());
-                    }
-                    if *rule == SpellRule::Still {
-                        result
-                            .facts
-                            .push("Still Spell has no benefit on spell-trigger items".into());
-                    }
-                    let delta = crate::metamagic::transform(
-                        self.pack(),
-                        spell,
-                        *rule,
-                        false,
-                        crate::metamagic::MetamagicState {
-                            effective: &mut effective,
-                            duration: &mut duration,
-                            range: spell.profile.range,
-                            multiplier: &mut multiplier,
-                        },
-                    )?;
-                    cost = cost
-                        .checked_add(crate::class_features::improved_cost(
-                            self.pack(),
-                            draft,
-                            delta,
-                        ))
-                        .ok_or("Charge cost overflow")?;
-                }
-                if *charges < cost {
-                    return Err(format!("Requires {cost} charges"));
-                }
-                result.trigger_effect = Some(TriggerEffect {
-                    duration: duration.clone(),
-                    range_multiplier: multiplier,
-                });
-                result.charges_spent = Some(cost);
-                result.feature = "Metamagic Spell Trigger".into();
-                result.action = if metamagic.contains(&SpellRule::Quicken) {
-                    "Swift action"
-                } else {
-                    "Use the item's activation time"
-                }
-                .into();
-                result.facts.push(format!("{cost} charges consumed; {} remain. Duration: {}; range multiplier {multiplier}; area multiplier {}",charges-cost,duration.unwrap_or("Unspecified".into()),if metamagic.contains(&SpellRule::Widen){2}else{1}));
+            ClassActionRequest::MetamagicTrigger { .. } => {
+                self.resolve_class_action_metamagic_trigger(draft, &levels, request, &mut result)?;
             }
             ClassActionRequest::SacredDefense {
                 target_kind,
                 desecrated,
-            } => {
-                let level = levels
-                    .iter()
-                    .find(|l| {
-                        self.class_magic(&l.class_id)
-                            .is_some_and(|m| m.sacred_features)
-                    })
-                    .ok_or("Sacred Exorcist is not acquired")?
-                    .level;
-                result.feature = "Sacred defenses".into();
-                result.action = "Passive; situational bonuses do not alter unrelated checks".into();
-                if level >= 2 {
-                    result.modifiers.insert("possession_save_sacred".into(), 4);
-                    result
-                        .modifiers
-                        .insert("possession_dispel_sacred".into(), 2);
-                    result.modifiers.insert(
-                        "evil_outsider_or_undead_charm_compulsion_save_sacred".into(),
-                        2,
-                    );
-                    result.facts.push("Resist Possession: +4 sacred on possession saves; +2 sacred on dispel checks against possession; +2 sacred on saves against charms and compulsions from evil outsiders or undead".into());
-                }
-                if level >= 3 {
-                    let chosen_foe = draft
-                        .choices
-                        .get("Sacred Exorcist.ChosenFoe")
-                        .ok_or("Choose a permanent Chosen Foe in the character editor")?;
-                    if !["undead", "evil_outsider"].contains(&chosen_foe.as_str()) {
-                        return Err("Choose undead or evil_outsider as Chosen Foe".into());
-                    }
-                    let bonus = if level >= 9 {
-                        3
-                    } else if level >= 6 {
-                        2
-                    } else {
-                        1
-                    };
-                    let applied = if chosen_foe == target_kind { bonus } else { 0 };
-                    for skill in ["Bluff", "Intimidate", "Listen", "Sense Motive", "Spot"] {
-                        result
-                            .modifiers
-                            .insert(format!("{skill}_competence"), applied);
-                    }
-                    result
-                        .modifiers
-                        .insert("spell_resistance_check".into(), applied);
-                    result.facts.push(format!("Chosen Foe: +{} competence to Bluff, Intimidate, Listen, Sense Motive and Spot; +{} on caster-level checks to overcome spell resistance against this target",if chosen_foe==target_kind{bonus}else{0},if chosen_foe==target_kind{bonus}else{0}));
-                }
-                if level >= 5 {
-                    result.facts.push(if *desecrated {"Consecrated Presence: suppressed by Desecrate; no aura bonuses while suppressed".into()}else{"Consecrated Presence: 20-foot moving Consecrate aura; +3 sacred on turning Charisma checks, undead -1 on attacks, damage and saves, no undead creation or summoning. A dedicated altar doubles these modifiers; an altar to another deity instead loses its connection.".into()});
-                }
-            }
+            } => self.resolve_class_action_sacred_defense(
+                draft,
+                &levels,
+                target_kind,
+                *desecrated,
+                &mut result,
+            )?,
             ClassActionRequest::SacredSpell { spell, spent } => {
-                let level = levels
-                    .iter()
-                    .find(|l| {
-                        self.class_magic(&l.class_id)
-                            .is_some_and(|m| m.sacred_features)
-                    })
-                    .ok_or("Sacred Exorcist is not acquired")?
-                    .level;
-                let feature = levels
-                    .iter()
-                    .find_map(|l| {
-                        self.class_magic(&l.class_id)?
-                            .sacred_spells
-                            .iter()
-                            .find(|s| s.spell.eq_ignore_ascii_case(spell))
-                    })
-                    .ok_or("This Sacred Exorcist spell-like ability is not defined")?;
-                let uses = feature
-                    .tiers
-                    .iter()
-                    .filter(|t| t.level <= level)
-                    .max_by_key(|t| t.level)
-                    .map(|t| t.uses)
-                    .ok_or("This Sacred Exorcist spell-like ability is not acquired")?;
-                let period = &feature.period;
-                if *spent >= uses {
-                    return Err(format!("No {spell} uses remain this {period}"));
-                }
-                result.feature = spell.clone();
-                result.action = "Standard action; spell-like ability".into();
-                result.facts = vec![
-                    format!(
-                        "{} uses remaining this {period}; caster level {} (total Hit Dice)",
-                        uses - spent - 1,
-                        snapshot.total_level
-                    ),
-                    format!(
-                        "Save DC {} (Charisma-based)",
-                        10 + feature.spell_level as i32 + ability("CHA")?
-                    ),
-                    "Spell-like abilities use neither spell slots nor ordinary metamagic feats"
-                        .into(),
-                ];
+                self.resolve_class_action_sacred_spell(
+                    &snapshot,
+                    &levels,
+                    spell,
+                    *spent,
+                    &mut result,
+                )?;
             }
         }
         Ok(result)
@@ -949,9 +1163,11 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         spells: &[CastRequest],
-    ) -> Result<QuiescentResolution, String> {
+    ) -> EngineResult<QuiescentResolution> {
         if spells.is_empty() {
-            return Err("Supply at least one spell to store".into());
+            return Err(EngineError::invalid_input(
+                "Supply at least one spell to store",
+            ));
         }
         let mut result=QuiescentResolution{release_action:"Move action; release ALL stored spells in casting order. Durations start now; supplied targets and ranges describe the release moment.".into(),release_order:vec![],slots_used:Default::default(),turning_used:0};
         for (index, spell) in spells.iter().enumerate() {
@@ -961,18 +1177,20 @@ impl Engine {
             request.stored_spells = request
                 .stored_spells
                 .checked_add(index as u32)
-                .ok_or("Stored spell count overflow")?;
+                .ok_or_else(|| EngineError::overflow("Stored spell count overflow"))?;
             let key = request.class_id.to_ascii_lowercase();
             if let Some(spent) = result.slots_used.get(&key) {
                 for (level, count) in spent {
                     let old = request.slots_spent.entry(*level).or_default();
-                    *old = old.checked_add(*count).ok_or("Spent slots overflow")?;
+                    *old = old
+                        .checked_add(*count)
+                        .ok_or_else(|| EngineError::overflow("Spent slots overflow"))?;
                 }
             }
             request.turning_spent = request
                 .turning_spent
                 .checked_add(result.turning_used)
-                .ok_or("Turning use overflow")?;
+                .ok_or_else(|| EngineError::overflow("Turning use overflow"))?;
             let mut cast = self.cast_preview(draft, &request)?;
             cast.effect_timing="Duration starts on move-action release; no additional slots or turning attempts spent at release".into();
             *result
@@ -1008,12 +1226,12 @@ pub(crate) fn damage_range(
     caster_level: i32,
     edge: i32,
     metamagic: &[SpellRule],
-) -> Result<DamageResolution, String> {
+) -> EngineResult<DamageResolution> {
     let bindings = std::collections::HashMap::from([("CASTERLEVEL".into(), caster_level)]);
     let eval = |expression: &str| {
         pcgen_formula::Formula::parse(expression)
             .and_then(|f| f.eval_i32(&bindings))
-            .map_err(|e| format!("Damage formula: {e}"))
+            .map_err(|e| EngineError::formula(format!("Damage formula: {e}")))
     };
     let dice = eval(&profile.dice)?;
     let count = eval(&profile.packets)?;
@@ -1022,7 +1240,9 @@ pub(crate) fn damage_range(
         || !(1..=1000).contains(&count)
         || !(2..=1000).contains(&profile.die_sides)
     {
-        return Err("Damage dice/packet count is outside the supported positive range".into());
+        return Err(EngineError::invalid_input(
+            "Damage dice/packet count is outside the supported positive range",
+        ));
     }
     let empower = metamagic.contains(&SpellRule::Empower);
     let maximize = metamagic.contains(&SpellRule::Maximize);

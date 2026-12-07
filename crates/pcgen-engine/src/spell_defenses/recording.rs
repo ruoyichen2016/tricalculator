@@ -72,7 +72,7 @@ impl Engine {
         target: &str,
         spell: &str,
         save: SaveKind,
-    ) -> Result<i32, String> {
+    ) -> EngineResult<i32> {
         if target != "self" || save == SaveKind::None {
             return Ok(0);
         }
@@ -89,7 +89,9 @@ impl Engine {
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(EngineError::rule_failure("Character class defenses unavailable").into());
+            return Err(EngineError::rule_failure(
+                "Character class defenses unavailable",
+            ));
         }
         let has = |id: &str| snapshot.active_abilities.iter().any(|a| a == id);
         let still_mind = if has("monk_~_still_mind") { 2 } else { 0 };
@@ -117,7 +119,7 @@ impl Engine {
         target: &str,
         origin: &EffectOrigin,
         save: SaveKind,
-    ) -> Result<i32, String> {
+    ) -> EngineResult<i32> {
         if target != "self"
             || !crate::druid_actions::druid_abilities_available(d)
             || save == SaveKind::None
@@ -127,7 +129,9 @@ impl Engine {
         }
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
-            return Err(EngineError::rule_failure("Character class defenses unavailable").into());
+            return Err(EngineError::rule_failure(
+                "Character class defenses unavailable",
+            ));
         }
         Ok(
             if snapshot
@@ -152,14 +156,13 @@ impl Engine {
         spell: &str,
         caster_level: i32,
         save_dc: i32,
-    ) -> Result<String, String> {
+    ) -> EngineResult<String> {
         let mut aura_context = d.clone();
         aura_context.class_play = state.clone();
         if crate::corruption_aura::affects(&aura_context, actor_id) {
             return Err(EngineError::rule_failure(
                 "An enemy inside Corruption and Madness must commit its actual source SLA attempt and Concentration check before effect creation; use its source-bound successful-attempt materializer",
-            )
-            .into());
+            ));
         }
         let actor = state
             .scene
@@ -167,13 +170,15 @@ impl Engine {
             .get(actor_id)
             .ok_or_else(|| EngineError::missing_evidence("Unknown SLA source actor"))?;
         if actor.creature_type.trim().is_empty() {
-            return Err(
-                EngineError::missing_evidence("SLA source creature type is required").into(),
-            );
+            return Err(EngineError::missing_evidence(
+                "SLA source creature type is required",
+            ));
         }
         let origin = EffectOrigin::SpellLike {
             actor_id: actor_id.into(),
-            creature_type: self.magical_creature_type(&aura_context, actor_id)?,
+            creature_type: self
+                .magical_creature_type(&aura_context, actor_id)
+                .map_err(EngineError::from_legacy)?,
         };
         let caster_spirit = self
             .spirit_shaman_target_eligibility(&aura_context, actor_id, None)
@@ -213,7 +218,7 @@ impl Engine {
         d: &CharacterDraft,
         state: &mut ClassPlay,
         record: SpellEffectRecord<'_>,
-    ) -> Result<String, String> {
+    ) -> EngineResult<String> {
         let SpellEffectRecord {
             spell,
             cl,

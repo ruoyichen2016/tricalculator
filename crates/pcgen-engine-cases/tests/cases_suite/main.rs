@@ -4,3 +4,4 @@ mod incarnum_case;
 mod joker_case;
 mod martial_case;
 mod minmax_verification;
+mod pf1_golden_builds;

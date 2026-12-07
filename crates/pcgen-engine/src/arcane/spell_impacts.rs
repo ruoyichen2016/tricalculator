@@ -13,8 +13,8 @@ fn eval_formula(text: &str, cl: i32) -> EngineResult<i32> {
         .map_err(|e| EngineError::formula(format!("Spell effect formula unavailable: {e}")))
 }
 
-pub(crate) fn formula(text: &str, cl: i32) -> Result<i32, String> {
-    eval_formula(text, cl).map_err(Into::into)
+pub(crate) fn formula(text: &str, cl: i32) -> EngineResult<i32> {
+    eval_formula(text, cl)
 }
 
 fn cast_origin_actor(cast: &CastEffect) -> &str {
