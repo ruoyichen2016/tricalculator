@@ -21,26 +21,26 @@ pub(super) struct PreparedEvaluation {
     pub(super) class_levels: Vec<ClassLevelSummary>,
 }
 
-pub(super) struct CoreStatsContext {
-    pub(super) stats: BTreeMap<String, i32>,
+pub(in crate::engine) struct CoreStatsContext {
+    pub(in crate::engine) stats: BTreeMap<String, i32>,
     /// Pre-spell ability modifiers used for HP, saves, AC, casting, psionics,
     /// skill points, attack calculations, and turning.
-    pub(super) stat_mods: BTreeMap<String, i32>,
-    pub(super) size_rank: usize,
-    pub(super) size_modifier: i32,
-    pub(super) total_level: u32,
-    pub(super) hp_con_mod: i32,
-    pub(super) dex_mod: i32,
+    pub(in crate::engine) stat_mods: BTreeMap<String, i32>,
+    pub(in crate::engine) size_rank: usize,
+    pub(in crate::engine) size_modifier: i32,
+    pub(in crate::engine) total_level: u32,
+    pub(in crate::engine) hp_con_mod: i32,
+    pub(in crate::engine) dex_mod: i32,
 }
 
-pub(super) struct EquipmentDefenseContext {
-    pub(super) equipment: Vec<EquipmentDefinition>,
-    pub(super) armor_bonus: i32,
-    pub(super) shield_bonus: i32,
-    pub(super) armor_check_penalty: i32,
-    pub(super) dex_bonus: i32,
-    pub(super) spirit_form: bool,
-    pub(super) running_denies_dex: bool,
+pub(in crate::engine) struct EquipmentDefenseContext {
+    pub(in crate::engine) equipment: Vec<EquipmentDefinition>,
+    pub(in crate::engine) armor_bonus: i32,
+    pub(in crate::engine) shield_bonus: i32,
+    pub(in crate::engine) armor_check_penalty: i32,
+    pub(in crate::engine) dex_bonus: i32,
+    pub(in crate::engine) spirit_form: bool,
+    pub(in crate::engine) running_denies_dex: bool,
 }
 
 pub(super) struct FaithAndSpellsContext {
@@ -376,6 +376,7 @@ impl Engine {
                 value: bonus.value,
                 bonus_type: Some("spell".to_string()),
                 stack_key: None,
+                source: Some(format!("Spell: {}", bonus.spell)),
             })
             .collect();
         FaithAndSpellsContext {

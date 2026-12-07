@@ -2265,6 +2265,80 @@ nav a[aria-current="step"] { font-weight: 600; }
   white-space: nowrap;
 }
 
+/* StatDAG expandable provenance strips */
+.provenance-details {
+  margin-top: 0.45rem;
+  border-top: 1px dashed var(--line);
+  padding-top: 0.35rem;
+  font-size: 0.78rem;
+}
+
+.provenance-details > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.74rem;
+  letter-spacing: 0.03em;
+  list-style-position: inside;
+}
+
+.provenance-body {
+  margin-top: 0.4rem;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.provenance-metric {
+  padding: 0.35rem 0.5rem;
+  border-radius: 8px;
+  background: var(--surface-sunk);
+  border: 1px solid var(--line);
+}
+
+.provenance-formula {
+  margin: 0 0 0.25rem;
+  font-size: 0.74rem;
+  color: var(--ink);
+}
+
+.provenance-formula code {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+.provenance-terms {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.provenance-term {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  align-items: baseline;
+  font-size: 0.73rem;
+}
+
+.provenance-term .prov-val {
+  font-family: var(--mono);
+  font-weight: 700;
+  min-width: 2rem;
+}
+
+.provenance-term .prov-type {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.provenance-term.is-suppressed {
+  opacity: 0.65;
+  text-decoration: line-through;
+  font-style: italic;
+}
+
 @page {
   margin: 12mm;
 }

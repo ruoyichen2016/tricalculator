@@ -561,11 +561,11 @@ impl Engine {
                     }),
             "The familiar is incapable of the recorded touch action",
         )?;
-        bond::reject_unimpl(
+        bond::reject_ruling(
             ["grappling", "grappled", "pinned"].iter().any(|condition| {
                 crate::combat::condition(&d.class_play, &designation.familiar, condition)
             }),
-            "Grappled familiar touch delivery needs its source-specific action workflow; do not infer a free ordinary touch",
+            "Grappled familiar touch delivery requires table adjudication of grapple-contact actions; do not infer a free ordinary touch",
         )?;
         bond::reject_rule(
             ["frightened", "confused"].iter().any(|condition| {
@@ -748,9 +748,9 @@ impl Engine {
                 .is_some_and(|die| !(1..=100).contains(&die)),
             "Supply a valid independent incorporeal damage-ignore percentile",
         )?;
-        bond::reject_unimpl(
+        bond::reject_ruling(
             crate::spirit_form::incorporeal(&d.class_play, familiar),
-            "Incorporeal-source familiar delivery requires its own contact workflow",
+            "Incorporeal familiar touch delivery requires table adjudication of incorporeal contact rules",
         )?;
         let terms = self.familiar_touch_attack_terms(d, familiar, attack.use_finesse)?;
         let bonus = i64::from(terms.melee_touch_attack) + i64::from(attack.other_attack_bonus)

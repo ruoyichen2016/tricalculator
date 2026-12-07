@@ -197,24 +197,28 @@ fn typed_bonus_component_extractors_and_ac_stacking() {
             value: 2,
             bonus_type: Some("NaturalArmor".into()),
             stack_key: None,
+            source: None,
         },
         TypedBonus {
             target: "COMBAT.AC".into(),
             value: 4,
             bonus_type: Some("NaturalArmor".into()),
             stack_key: None,
+            source: None,
         },
         TypedBonus {
             target: "AC".into(),
             value: 1,
             bonus_type: Some("Dodge".into()),
             stack_key: None,
+            source: None,
         },
         TypedBonus {
             target: "AC".into(),
             value: 2,
             bonus_type: Some("Deflection".into()),
             stack_key: None,
+            source: None,
         },
     ];
     // NaturalArmor(max=4) -> AC + Flat; Dodge(1) -> AC + Touch; Deflection(2) -> AC + Touch + Flat.
@@ -225,6 +229,7 @@ fn typed_bonus_component_extractors_and_ac_stacking() {
         value: 2,
         bonus_type: Some("Competence".into()),
         stack_key: None,
+        source: None,
     };
     assert_eq!(
         save_bonus_components(&save_bonus),
@@ -236,6 +241,7 @@ fn typed_bonus_component_extractors_and_ac_stacking() {
         value: 3,
         bonus_type: None,
         stack_key: None,
+        source: None,
     };
     assert_eq!(skill_bonus_components(&skill_bonus), vec!["Spot", "Listen"]);
 
@@ -244,6 +250,7 @@ fn typed_bonus_component_extractors_and_ac_stacking() {
         value: 1,
         bonus_type: Some("Insight".into()),
         stack_key: None,
+        source: None,
     };
     assert_eq!(attack_bonus_targets(&attack_alias), vec!["TOHIT.MELEE"]);
 }

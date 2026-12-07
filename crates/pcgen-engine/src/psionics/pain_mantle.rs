@@ -1,6 +1,6 @@
 //! CPsi p.71: next damaging melee attack, using native incoming weapon damage.
 use crate::divine_mind::aura_engine::{
-    reject_rule, reject_ruling, reject_unimpl, ActionCost, MantleAuraEngine, MantleGate, OptionExt,
+    reject_rule, reject_ruling, ActionCost, MantleAuraEngine, MantleGate, OptionExt,
     QueuedTriggerLedger,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineResult};
@@ -130,13 +130,13 @@ impl Engine {
         let die_msg = "Reserve an actual d20 result for a possible feedback massive-damage save; unused dice have no effect";
         MantleGate::require_d20(massive_die.or_input(die_msg)?, die_msg)?;
         gate.require_supernatural_self()?;
-        reject_unimpl(
+        reject_ruling(
             d.class_play
                 .psionics
                 .time_mantle_damage
                 .values()
                 .any(|record| record.resolved.is_none()),
-            "Settle outstanding Time-mantle damage before activating feedback; combined delayed-damage ordering is not yet implemented",
+            "Settle outstanding Time-mantle delayed damage before activating Pain & Suffering feedback; combined trigger ordering requires table adjudication",
         )?;
         let mut state = d.class_play.clone();
         MantleGate::spend_focus_and_action(&mut state, &d.encounter_ledger, ActionCost::Immediate)?;

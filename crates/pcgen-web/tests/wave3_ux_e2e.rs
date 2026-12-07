@@ -1481,3 +1481,67 @@ async fn live_class_play_martial_and_combat_ledger_surfaces_on_play_cards_and_te
 
     let _ = std::fs::remove_dir_all(characters_root);
 }
+
+#[tokio::test]
+async fn stat_dag_provenance_renders_zero_js_expandable_details_on_character_sheet() {
+    let characters_root = temp_characters_root("stat-provenance");
+    let repo = CharacterRepository::new(characters_root.clone());
+
+    let draft = CharacterDraft {
+        id: "prov-web-hero".into(),
+        name: "Sera Ironwall".into(),
+        race_id: "Human".into(),
+        alignment: "LG".into(),
+        stats: BTreeMap::from([
+            ("STR".into(), 16),
+            ("DEX".into(), 14),
+            ("CON".into(), 14),
+            ("INT".into(), 10),
+            ("WIS".into(), 12),
+            ("CHA".into(), 10),
+        ]),
+        advancement: vec![
+            AdvancementFrame::single(1, "Fighter", 1, 10, 0),
+            AdvancementFrame::single(2, "Fighter", 2, 6, 0),
+        ],
+        equipment: vec!["Chainmail".into()],
+        abilities: vec![("FEAT".into(), "Improved Initiative".into())],
+        ..CharacterDraft::default()
+    };
+    let envelope = NativeSaveEnvelope::new(draft, "test-rules", None)
+        .with_pcc(Some("data/profiles/wotc_official.toml".into()));
+    if let Err(err) = repo.save(&envelope) {
+        panic!("failed to save draft: {err}");
+    }
+
+    let router = app(web_config(characters_root.clone()));
+    let (status, html) = get_text(&router, "/?id=prov-web-hero").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        !html.contains("<script"),
+        "character sheet with StatDAG provenance must remain zero-JS"
+    );
+    let details_count = html
+        .matches("<details class=\"provenance-details\">")
+        .count();
+    assert_eq!(
+        details_count, 4,
+        "expected 4 expandable StatDAG provenance strips (AC, Saves, Initiative, Maneuvers), found {details_count}"
+    );
+    assert!(html.contains("10 Base"), "expected AC Base provenance term");
+    assert!(
+        html.contains("Fortitude "),
+        "expected Fortitude provenance formula"
+    );
+    assert!(
+        html.contains("Initiative "),
+        "expected Initiative provenance formula"
+    );
+    assert!(
+        html.contains("Improved Initiative"),
+        "expected Improved Initiative source in provenance"
+    );
+    assert!(html.contains("BAB "), "expected BAB provenance formula");
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}

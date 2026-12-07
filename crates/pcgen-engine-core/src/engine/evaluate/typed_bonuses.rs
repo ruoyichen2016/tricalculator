@@ -13,15 +13,15 @@ use pcgen_core::stat_dag::{
 };
 use std::collections::BTreeMap;
 
-pub(super) struct EvaluatedBonuses<'a> {
-    pub(super) typed: &'a [TypedBonus],
-    pub(super) amplifiers: &'a [AmplifyBonusType],
+pub(in crate::engine) struct EvaluatedBonuses<'a> {
+    pub(in crate::engine) typed: &'a [TypedBonus],
+    pub(in crate::engine) amplifiers: &'a [AmplifyBonusType],
 }
 
-pub(super) struct ArmorClassSummary {
-    pub(super) armor_class: i32,
-    pub(super) touch_ac: i32,
-    pub(super) flat_footed_ac: i32,
+pub(in crate::engine) struct ArmorClassSummary {
+    pub(in crate::engine) armor_class: i32,
+    pub(in crate::engine) touch_ac: i32,
+    pub(in crate::engine) flat_footed_ac: i32,
 }
 
 pub(super) struct TypedBonusContext<'a> {
@@ -64,6 +64,7 @@ impl Engine {
                 value: (1 + (dragon_level - 7) / 5).min(3) as i32,
                 bonus_type: Some("NaturalArmor".into()),
                 stack_key: Some("stack".into()),
+                source: Some("Dragon Shaman: Natural Armor".into()),
             });
         }
         all_typed_bonuses.extend(crate::play_queries::dragon_aura::skill_bonuses(
@@ -78,6 +79,7 @@ impl Engine {
                         value: 3,
                         bonus_type: None,
                         stack_key: Some(format!("native_dragon_skill_focus_{skill}")),
+                        source: Some(format!("Dragon Shaman: Skill Focus ({skill})")),
                     });
                 }
             }
@@ -101,6 +103,7 @@ impl Engine {
                 value: grace,
                 bonus_type: Some("Competence".into()),
                 stack_key: None,
+                source: Some("Swashbuckler: Grace".into()),
             });
         }
     }
@@ -120,6 +123,7 @@ impl Engine {
                 value: ki_will,
                 bonus_type: None,
                 stack_key: Some("native_ninja_ki_will".into()),
+                source: Some("Ninja: Ki Power".into()),
             });
         }
         if acrobatics > 0 {
@@ -129,6 +133,7 @@ impl Engine {
                     value: acrobatics,
                     bonus_type: None,
                     stack_key: Some("native_ninja_acrobatics".into()),
+                    source: Some("Ninja: Acrobatics".into()),
                 });
             }
         }
@@ -144,6 +149,7 @@ impl Engine {
                         value: 3,
                         bonus_type: None,
                         stack_key: Some(format!("native_scout_skill_focus_{name}")),
+                        source: Some(format!("Scout: Skill Focus ({name})")),
                     });
                 }
             }
@@ -165,6 +171,7 @@ impl Engine {
                         value: 3,
                         bonus_type: None,
                         stack_key: Some(format!("native_favored_soul_skill_focus_{name}")),
+                        source: Some(format!("Favored Soul: Skill Focus ({name})")),
                     });
                 }
             }
@@ -177,6 +184,7 @@ impl Engine {
                 value: skirmish_ac,
                 bonus_type: Some("Competence".into()),
                 stack_key: None,
+                source: Some("Scout: Skirmish".into()),
             });
         }
         if battle_fortitude > 0 {
@@ -186,6 +194,7 @@ impl Engine {
                     value: battle_fortitude,
                     bonus_type: Some("Competence".into()),
                     stack_key: None,
+                    source: Some("Scout: Battle Fortitude".into()),
                 });
             }
         }
@@ -203,6 +212,7 @@ impl Engine {
                 value: 1,
                 bonus_type: Some("Competence".into()),
                 stack_key: None,
+                source: Some("Bard: Inspire Greatness".into()),
             });
         }
         // CPsi p.16: Initiative Boost is extraordinary and has no focus cost.
@@ -216,6 +226,7 @@ impl Engine {
                     value: bonus,
                     bonus_type: None,
                     stack_key: Some("native_lurk_initiative_boost".into()),
+                    source: Some("Lurk: Initiative Boost".into()),
                 });
             }
         }
@@ -232,6 +243,7 @@ impl Engine {
                 value: divine_grace,
                 bonus_type: None,
                 stack_key: Some("native_divine_grace".into()),
+                source: Some("Paladin: Divine Grace".into()),
             });
         }
         let monk_ac = unarmored_class_armor_class_bonus(
@@ -247,6 +259,7 @@ impl Engine {
                 value: monk_ac,
                 bonus_type: None,
                 stack_key: Some("native_monk_ninja_ac".into()),
+                source: Some("Unarmored AC Bonus".into()),
             });
         }
         let faces_bonus = crate::play_queries::druid_actions::thousand_faces_disguise_bonus(draft);
@@ -256,6 +269,7 @@ impl Engine {
                 value: faces_bonus,
                 bonus_type: None,
                 stack_key: Some("druid_thousand_faces".into()),
+                source: Some("Druid: A Thousand Faces".into()),
             });
         }
         if let Some(movement) = crate::play_queries::druid_actions::shape_movement(draft) {
@@ -266,6 +280,7 @@ impl Engine {
                         value: 8,
                         bonus_type: Some("Racial".into()),
                         stack_key: None,
+                        source: Some("Wild Shape Movement".into()),
                     });
                 }
             }
@@ -298,6 +313,7 @@ fn push_spell_save_and_prepared_bonuses(
                     value: bonus,
                     bonus_type: Some("Competence".into()),
                     stack_key: None,
+                    source: Some("Spellthief: Spellgrace".into()),
                 });
             }
         }
@@ -313,6 +329,7 @@ fn push_spell_save_and_prepared_bonuses(
                 value: 2,
                 bonus_type: Some("Competence".into()),
                 stack_key: None,
+                source: Some("Wu Jen: Elemental Mastery".into()),
             });
         }
     }
@@ -343,6 +360,7 @@ fn apply_form_and_encounter_bonus_overrides(
             value: anatomy.natural_armor as i32,
             bonus_type: Some("NaturalArmorBase".into()),
             stack_key: None,
+            source: Some("Wild Shape Natural Armor".into()),
         });
     }
     if let Some(rage) = &draft.class_play.scene.encounter.rage {
@@ -351,6 +369,7 @@ fn apply_form_and_encounter_bonus_overrides(
             value: rage.will_bonus,
             bonus_type: Some("Morale".into()),
             stack_key: None,
+            source: Some("Barbarian: Rage".into()),
         });
     }
     if let Some(c) = draft
@@ -369,6 +388,7 @@ fn apply_form_and_encounter_bonus_overrides(
             value: c.bonus,
             bonus_type: Some("Morale".into()),
             stack_key: None,
+            source: Some("Knight: Fighting Challenge".into()),
         });
     }
     if ctx.spirit_form {
@@ -398,6 +418,7 @@ fn apply_form_and_encounter_bonus_overrides(
             value: charisma,
             bonus_type: Some("Deflection".into()),
             stack_key: None,
+            source: Some("Spirit Form".into()),
         });
     }
     if ctx.running_denies_dex {
@@ -914,63 +935,33 @@ mod tests {
     use super::*;
     use pcgen_core::decisions::DecisionRecord;
 
+    fn bonus(
+        target: &str,
+        value: i32,
+        bonus_type: Option<&str>,
+        stack_key: Option<&str>,
+    ) -> TypedBonus {
+        TypedBonus {
+            target: target.into(),
+            value,
+            bonus_type: bonus_type.map(str::to_string),
+            stack_key: stack_key.map(str::to_string),
+            source: None,
+        }
+    }
+
     #[test]
     fn three_way_natural_armor_and_trait_stack_correctly_and_exclude_touch_ac() {
         let bonuses = vec![
-            TypedBonus {
-                target: "AC".into(),
-                value: 2,
-                bonus_type: Some("NaturalArmor".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: 4,
-                bonus_type: Some("NaturalArmorBase".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: 1,
-                bonus_type: Some("NaturalArmorIncrease".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: 2,
-                bonus_type: Some("NaturalArmor".into()),
-                stack_key: Some("stack".into()),
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: 2,
-                bonus_type: Some("NaturalArmorEnhancement".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: 3,
-                bonus_type: Some("NaturalArmor.Enhancement".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: 1,
-                bonus_type: Some("Trait".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: 2,
-                bonus_type: Some("Trait".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: 1,
-                bonus_type: Some("Dodge".into()),
-                stack_key: None,
-            },
+            bonus("AC", 2, Some("NaturalArmor"), None),
+            bonus("AC", 4, Some("NaturalArmorBase"), None),
+            bonus("AC", 1, Some("NaturalArmorIncrease"), None),
+            bonus("AC", 2, Some("NaturalArmor"), Some("stack")),
+            bonus("AC", 2, Some("NaturalArmorEnhancement"), None),
+            bonus("AC", 3, Some("NaturalArmor.Enhancement"), None),
+            bonus("AC", 1, Some("Trait"), None),
+            bonus("AC", 2, Some("Trait"), None),
+            bonus("AC", 1, Some("Dodge"), None),
         ];
 
         // NA breakdown: Base max(2, 4)=4, Increase sum(1+2)=3, Enhancement max(2, 3)=3 => 10
@@ -995,23 +986,13 @@ mod tests {
         assert!(empty.is_empty());
 
         // 2. Explicit 0 Luck: W(Luck) == 0 -> no amplification
-        let zero_luck = vec![TypedBonus {
-            target: "SAVE.Fortitude".into(),
-            value: 0,
-            bonus_type: Some("Luck".into()),
-            stack_key: None,
-        }];
+        let zero_luck = vec![bonus("SAVE.Fortitude", 0, Some("Luck"), None)];
         let res_zero =
             stacked_components_with_amplifiers(&zero_luck, &fates, "save", save_bonus_components);
         assert_eq!(res_zero.get("Fortitude").copied(), Some(0));
 
         // 3. Negative Luck penalty only (-1 enemy Prayer): NEVER softened!
-        let penalty_only = vec![TypedBonus {
-            target: "SAVE.Fortitude".into(),
-            value: -1,
-            bonus_type: Some("Luck".into()),
-            stack_key: None,
-        }];
+        let penalty_only = vec![bonus("SAVE.Fortitude", -1, Some("Luck"), None)];
         let res_pen = stacked_components_with_amplifiers(
             &penalty_only,
             &fates,
@@ -1022,18 +1003,8 @@ mod tests {
 
         // 4. Competing positive Luck (+1 Luckstone, +3 Divine Favor): W(Luck)=3 -> eff=4!
         let pos_luck = vec![
-            TypedBonus {
-                target: "SAVE.Will".into(),
-                value: 1,
-                bonus_type: Some("Luck".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "SAVE.Will".into(),
-                value: 3,
-                bonus_type: Some("Luck".into()),
-                stack_key: None,
-            },
+            bonus("SAVE.Will", 1, Some("Luck"), None),
+            bonus("SAVE.Will", 3, Some("Luck"), None),
         ];
         let res_pos =
             stacked_components_with_amplifiers(&pos_luck, &fates, "save", save_bonus_components);
@@ -1041,18 +1012,8 @@ mod tests {
 
         // 5. Mixed (+1 Luck positive + -2 Luck penalty): eff_pos = 2, penalty = -2 => net = 0!
         let mixed = vec![
-            TypedBonus {
-                target: "AC".into(),
-                value: 1,
-                bonus_type: Some("Luck".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: -2,
-                bonus_type: Some("Luck".into()),
-                stack_key: None,
-            },
+            bonus("AC", 1, Some("Luck"), None),
+            bonus("AC", -2, Some("Luck"), None),
         ];
         assert_eq!(
             ac_bonus_components_with_amplifiers(&mixed, &fates),
@@ -1077,18 +1038,8 @@ mod tests {
     fn natural_armor_replace_competes_with_base_without_double_counting() {
         // Single NaturalArmor (+2) vs NaturalArmor.REPLACE (+5) -> max(2, 5) = 5 (NOT 7!)
         let single_replace = vec![
-            TypedBonus {
-                target: "AC".into(),
-                value: 2,
-                bonus_type: Some("NaturalArmor".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: 5,
-                bonus_type: Some("NaturalArmor.REPLACE".into()),
-                stack_key: None,
-            },
+            bonus("AC", 2, Some("NaturalArmor"), None),
+            bonus("AC", 5, Some("NaturalArmor.REPLACE"), None),
         ];
         let na = natural_armor_breakdown(&single_replace);
         assert_eq!(na.base, 5);
@@ -1098,36 +1049,11 @@ mod tests {
         // Multiple NaturalArmor.REPLACE (+2, +3 => summed to 5) compete against NaturalArmor (+4)
         // while NaturalArmorIncrease (+1) and NaturalArmorEnhancement (+3) remain independent!
         let multi_replace = vec![
-            TypedBonus {
-                target: "AC".into(),
-                value: 4,
-                bonus_type: Some("NaturalArmor".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: 2,
-                bonus_type: Some("NaturalArmor.REPLACE".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: 3,
-                bonus_type: Some("NaturalArmor.REPLACE".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: 1,
-                bonus_type: Some("NaturalArmorIncrease".into()),
-                stack_key: None,
-            },
-            TypedBonus {
-                target: "AC".into(),
-                value: 3,
-                bonus_type: Some("NaturalArmorEnhancement".into()),
-                stack_key: None,
-            },
+            bonus("AC", 4, Some("NaturalArmor"), None),
+            bonus("AC", 2, Some("NaturalArmor.REPLACE"), None),
+            bonus("AC", 3, Some("NaturalArmor.REPLACE"), None),
+            bonus("AC", 1, Some("NaturalArmorIncrease"), None),
+            bonus("AC", 3, Some("NaturalArmorEnhancement"), None),
         ];
         let na_multi = natural_armor_breakdown(&multi_replace);
         assert_eq!(na_multi.base, 5);

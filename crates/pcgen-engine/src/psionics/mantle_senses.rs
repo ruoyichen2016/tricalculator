@@ -202,9 +202,9 @@ impl Engine {
         let target_msg = "Choose another target and record current illumination, light path and visibility evidence";
         reject_input(target == "self", target_msg)?;
         MantleGate::require_source(source, true, 4000, target_msg)?;
-        reject_unimpl(
+        reject_ruling(
             magical_darkness,
-            "Magical darkness needs its specific effect and illumination rules; ordinary darkvision and low-light vision do not by themselves remove its concealment",
+            "Magical darkness concealment depends on the specific active darkness spell and table adjudication; ordinary darkvision and low-light vision do not by themselves remove it",
         )?;
         reject_input(
             bright > shadowy || light_source.is_none() && (bright > 0 || shadowy > 0),

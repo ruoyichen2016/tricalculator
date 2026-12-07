@@ -58,9 +58,10 @@ lto = false
 
 [profile.dist]
 inherits = "release"
-opt-level = "s"
+opt-level = "z"
 lto = "thin"
 codegen-units = 1
+panic = "abort"
 strip = "symbols"
 
 [workspace.package]

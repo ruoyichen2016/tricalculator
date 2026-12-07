@@ -36,6 +36,7 @@ pub(super) fn add_formula_target(state: &mut EffectState, pending: &PendingFormu
             value,
             bonus_type: pending.bonus_type.clone(),
             stack_key: pending.stack_key.clone(),
+            source: pending.source_key.clone(),
         });
     } else {
         add_target(state, &pending.target, value);

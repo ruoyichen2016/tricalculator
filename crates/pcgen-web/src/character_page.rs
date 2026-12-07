@@ -276,39 +276,62 @@ fn render_combat_strip(out: &mut String, s: &CharacterSnapshot) {
     } else {
         "General domain diagnostics present".to_string()
     };
-    for (label, primary, sub) in [
+    let attack_sub = match (s.stat_provenance.get("CMB"), s.stat_provenance.get("CMD")) {
+        (Some(cmb), Some(cmd)) => format!(
+            "BAB {:+} · CMB {:+} · CMD {}",
+            s.base_attack_bonus, cmb.total, cmd.total
+        ),
+        _ => format!(
+            "BAB {:+} · Grapple {:+}",
+            s.base_attack_bonus, s.grapple_attack
+        ),
+    };
+    let collect_prov = |keys: &[&str]| -> Vec<&pcgen_engine::snapshot::StatProvenance> {
+        keys.iter()
+            .filter_map(|key| s.stat_provenance.get(*key))
+            .collect()
+    };
+    let ac_prov = collect_prov(&["AC", "Touch AC", "Flat-Footed AC"]);
+    let save_prov = collect_prov(&["Fortitude", "Reflex", "Will"]);
+    let init_prov = collect_prov(&["Initiative"]);
+    let maneuver_prov = collect_prov(&["BAB", "CMB", "CMD", "Grapple"]);
+
+    for (label, primary, sub, prov_entries) in [
         (
             "Armor Class",
             format!("{}", s.armor_class),
             format!("Touch {} · Flat-footed {}", s.touch_ac, s.flat_footed_ac),
+            ac_prov,
         ),
         (
             "Saving Throws",
             format!("Fort {fort:+} · Ref {reflex:+} · Will {will:+}"),
             "Total save modifiers".to_string(),
+            save_prov,
         ),
         (
             "Initiative",
             format!("{:+}", s.initiative),
             "DEX + misc modifiers".to_string(),
+            init_prov,
         ),
         (
             "Attack Totals",
             format!("Melee {:+} · Ranged {:+}", s.melee_attack, s.ranged_attack),
-            format!(
-                "BAB {:+} · Grapple {:+}",
-                s.base_attack_bonus, s.grapple_attack
-            ),
+            attack_sub,
+            maneuver_prov,
         ),
-        ("Budgets & Pools", budgets_primary, budgets_sub),
+        ("Budgets & Pools", budgets_primary, budgets_sub, Vec::new()),
     ] {
         let _ = write!(
             out,
-            "<div class=\"combat-cell\"><span>{}</span><strong>{}</strong><small class=\"muted\">{}</small></div>",
+            "<div class=\"combat-cell\"><span>{}</span><strong>{}</strong><small class=\"muted\">{}</small>",
             escape(label),
             escape(&primary),
             escape(&sub)
         );
+        ui::render_stat_provenance_details(out, "Breakdown", &prov_entries);
+        out.push_str("</div>");
     }
     if s.spell_resistance.is_some() || !s.damage_reduction.is_empty() || !s.vision.is_empty() {
         let sr = s

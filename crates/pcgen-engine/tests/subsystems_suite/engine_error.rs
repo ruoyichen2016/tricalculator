@@ -2996,3 +2996,91 @@ fn pcgen_engine_sources_have_zero_with_ledger_dual_track_declarations() {
         offenders.join("\n")
     );
 }
+
+#[test]
+fn triaged_not_implemented_gaps_and_needs_ruling_sites_behave_accurately() {
+    use pcgen_core::character::DivineMindPatron;
+    use pcgen_core::domain::DeityDefinition;
+    use pcgen_core::hexblade::FamiliarTouchDesignation;
+    use pcgen_core::AdvancementLane;
+
+    let engine = official_engine();
+
+    // 1. Filled rule gap: Monk unarmed damage supports all 9 SRD size ranks (Fine 0..=Colossal 8).
+    let mut monk = CharacterDraft::default();
+    for lvl in 1..=20 {
+        monk.advancement.push(AdvancementFrame::new(
+            lvl,
+            vec![AdvancementLane::primary("Monk", lvl, 8, 0)],
+        ));
+    }
+    assert_eq!(
+        require_ok(engine.monk_unarmed_damage_dice(&monk, 0), "Fine monk"),
+        Some((1, 8))
+    );
+    assert_eq!(
+        require_ok(engine.monk_unarmed_damage_dice(&monk, 2), "Tiny monk"),
+        Some((2, 6))
+    );
+    assert_eq!(
+        require_ok(engine.monk_unarmed_damage_dice(&monk, 4), "Medium monk"),
+        Some((2, 10))
+    );
+    assert_eq!(
+        require_ok(engine.monk_unarmed_damage_dice(&monk, 6), "Huge monk"),
+        Some((6, 8))
+    );
+    assert_eq!(
+        require_ok(engine.monk_unarmed_damage_dice(&monk, 8), "Colossal monk"),
+        Some((12, 8))
+    );
+    let invalid_rank = require_err(
+        engine.monk_unarmed_damage_dice(&monk, 9),
+        "size rank 9 must fail as InvalidInput",
+    );
+    assert!(matches!(invalid_rank, EngineError::InvalidInput(_)));
+
+    // 2. Reclassified NeedsRuling: familiar holding touch charge accidental object contact.
+    let mut touch_draft = CharacterDraft::default();
+    touch_draft.class_play.companions.familiar_touch_designation = Some(FamiliarTouchDesignation {
+        casting: "cast-1".to_string(),
+        familiar: "familiar".to_string(),
+        seconds: 0,
+        unavailable: None,
+    });
+    let touch_err = require_err(
+        engine.record_charge_object_contact(&touch_draft),
+        "familiar accidental object contact must classify as NeedsRuling",
+    );
+    assert!(matches!(touch_err, EngineError::NeedsRuling(_)));
+    assert_eq!(touch_err.decision_status(), DecisionStatus::NeedsRuling);
+
+    // 3. Reclassified NeedsRuling: custom campaign deity not in CPsi Table 1-4 for Divine Mind.
+    let mut pack = engine.pack().clone();
+    let mut custom_deity = DeityDefinition::new("homebrew_star_lord", "Homebrew Star Lord");
+    custom_deity.alignment = Some("NG".to_string());
+    pack.deities
+        .insert("homebrew_star_lord".to_string(), custom_deity);
+    let custom_engine = Engine::new(pack);
+    let mut dm_draft = CharacterDraft {
+        alignment: "NG".to_string(),
+        divine_mind_patron: Some(DivineMindPatron {
+            deity: "homebrew_star_lord".to_string(),
+            deity_alignment: "NG".to_string(),
+            character_alignment: "NG".to_string(),
+            character_level: 1,
+            source: "campaign".to_string(),
+        }),
+        ..Default::default()
+    };
+    dm_draft.advancement.push(AdvancementFrame::new(
+        1,
+        vec![AdvancementLane::primary("Divine Mind", 1, 10, 0)],
+    ));
+    let mantle_err = require_err(
+        custom_engine.divine_mind_mantle_options(&dm_draft),
+        "custom campaign deity not in CPsi Table 1-4 must classify as NeedsRuling",
+    );
+    assert!(matches!(mantle_err, EngineError::NeedsRuling(_)));
+    assert_eq!(mantle_err.decision_status(), DecisionStatus::NeedsRuling);
+}

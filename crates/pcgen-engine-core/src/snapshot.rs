@@ -1,5 +1,6 @@
 //! Derived character output.
 
+pub use crate::engine::provenance::{ProvenanceTerm, StatProvenance};
 pub use crate::non_vancian::evaluate::{
     BoundVestigeSnapshot, IncarnumSnapshot, MartialAdeptSnapshot, MartialTrackSnapshot,
     PactBindingSnapshot, ShadowMagicSnapshot, TruenamingSnapshot,
@@ -380,10 +381,14 @@ impl Serialize for CharacterSnapshot {
             + usize::from(non_vancian_ok && self.martial_adept.is_some())
             + usize::from(non_vancian_ok && self.incarnum.is_some());
         let core_stats_ok = self.is_domain_available(SnapshotDomain::CoreStats);
+        let has_visible_provenance = self.stat_provenance.keys().any(|metric| {
+            self.is_domain_available(crate::engine::provenance::provenance_domain(metric))
+        });
         let extra_kernel = usize::from(skills_ok && self.projected_skills.is_some())
             + usize::from(combat_ok && !self.multi_modal_weapons.is_empty())
             + usize::from(!self.missing_extensions.is_empty())
-            + usize::from(core_stats_ok && self.creature_body.is_some());
+            + usize::from(core_stats_ok && self.creature_body.is_some())
+            + usize::from(has_visible_provenance);
         let mut output = serializer
             .serialize_struct("CharacterSnapshot", 85 + extra_non_vancian + extra_kernel)?;
         self.serialize_identity_core_and_combat(&mut output)?;
@@ -783,6 +788,16 @@ impl CharacterSnapshot {
         {
             output.serialize_field("creature_body", creature_body)?;
         }
+        let visible_provenance: BTreeMap<&String, &crate::engine::provenance::StatProvenance> =
+            self.stat_provenance
+                .iter()
+                .filter(|(metric, _)| {
+                    self.is_domain_available(crate::engine::provenance::provenance_domain(metric))
+                })
+                .collect();
+        if !visible_provenance.is_empty() {
+            output.serialize_field("stat_provenance", &visible_provenance)?;
+        }
         Ok(())
     }
 }
@@ -954,6 +969,10 @@ pub struct CharacterSnapshot {
     pub multi_modal_weapons: Vec<pcgen_core::weapon_modes::WeaponSpec>,
     /// Missing external extension diagnostics triggering fail-closed domain quarantine.
     pub missing_extensions: Vec<pcgen_core::extensions::ExtensionDiagnostic>,
+    /// Deterministic `StatDAG` provenance breakdowns keyed by derived metric name
+    /// (`AC`, `Touch AC`, `Flat-Footed AC`, `Fortitude`, `Reflex`, `Will`, `BAB`,
+    /// `Initiative`, `CMB`, `Grapple`, `CMD`, skills, and spell save DCs).
+    pub stat_provenance: BTreeMap<String, crate::engine::provenance::StatProvenance>,
 }
 
 /// Uncanny dodge and improved uncanny dodge.

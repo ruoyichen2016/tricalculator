@@ -166,6 +166,7 @@ impl Evaluator<'_> {
                 value,
                 bonus_type: bonus_type.clone(),
                 stack_key: stack_key.clone(),
+                source: expression.source.clone(),
             });
         }
         let total =

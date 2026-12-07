@@ -80,8 +80,8 @@ impl Engine {
             .as_ref()
             .is_some_and(|attack| attack.target == request.target)
         {
-            return Err(EngineError::not_implemented(
-                "Resolve or clear Eldritch Erosion before declaring overlapping SR theft; their reduction-floor ordering is not implemented",
+            return Err(EngineError::needs_ruling(
+                "Overlapping Eldritch Erosion and Steal Spell Resistance have no RAW reduction-floor precedence; adjudicate ordering or resolve Eldritch Erosion first",
             ));
         }
         crate::spellthief::require_supernatural_use(d, "self")?;

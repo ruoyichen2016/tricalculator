@@ -105,6 +105,13 @@ pub(crate) fn reject_missing(bad: bool, msg: &str) -> EngineResult<()> {
     Ok(())
 }
 
+pub(crate) fn reject_ruling(bad: bool, msg: &str) -> EngineResult<()> {
+    if bad {
+        return Err(EngineError::needs_ruling(msg));
+    }
+    Ok(())
+}
+
 pub(crate) fn reject_unimpl(bad: bool, msg: &str) -> EngineResult<()> {
     if bad {
         return Err(EngineError::not_implemented(msg));

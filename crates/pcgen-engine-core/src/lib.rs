@@ -36,7 +36,7 @@ pub use draft::{
 pub use effects::{
     advance_draft_creature_body, apply_effects, apply_monster_advancement, EffectState,
 };
-pub use engine::{lane_summary, Engine};
+pub use engine::{lane_summary, Engine, ProvenanceTerm, StatProvenance};
 pub use lens_diff::{
     compare_draft_across_lenses, lens_display_label, LensDiffColumn, LensDiffReport, LensDiffRow,
 };

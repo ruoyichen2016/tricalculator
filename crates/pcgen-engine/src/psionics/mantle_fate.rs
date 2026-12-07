@@ -1,6 +1,6 @@
 //! Complete Psionic p.12: the Fate psychic aura, separate from its granted power.
 use crate::divine_mind::aura_engine::{
-    reject_input, reject_missing, reject_rule, reject_unimpl, AuraContext, AuraEligibilitySpec,
+    reject_input, reject_missing, reject_rule, reject_ruling, AuraContext, AuraEligibilitySpec,
     MantleAuraEngine, MantleGate, OptionExt, QueuedTriggerLedger,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
@@ -209,9 +209,9 @@ impl Engine {
                 .contains_key(recipient),
             pending_msg,
         )?;
-        reject_unimpl(
+        reject_ruling(
             reroll_conflict(d, recipient, roll, subject),
-            "Fate on a selected d20 combined with a queued reroll needs explicit die-selection support; resolve these independently",
+            "Combining Fate aura with a queued reroll depends on table adjudication of which die receives the bonus; resolve these independently",
         )?;
         let mut declaration = FateAuraDeclaration {
             recipient: recipient.into(),
@@ -375,9 +375,9 @@ impl Engine {
         )?;
         let context = MantleAuraEngine::draft_with_state(d, state);
         let bonus = require_available(&context, recipient)?;
-        reject_unimpl(
+        reject_ruling(
             reroll_conflict(d, recipient, roll, subject),
-            "Fate plus this queued reroll has no supported selected-die transition; no resources were consumed",
+            "Combining Fate aura with a queued reroll requires table adjudication of die-selection ordering; no resources were consumed",
         )?;
         let included = match roll {
             FateAuraRoll::Initiative => {

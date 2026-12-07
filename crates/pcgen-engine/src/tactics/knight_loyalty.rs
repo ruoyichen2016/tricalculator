@@ -308,7 +308,7 @@ impl Engine {
         if defense.save == SaveKind::None
             || !fear_partial && defense.on_save != pcgen_core::magic::SaveEffect::Negates
         {
-            return Err(EngineError::not_implemented("This path supports negating fear saves and Fear's one-round shaken result; other partial outcomes need their own transition"));
+            return Err(EngineError::needs_ruling("This path automates negating fear saves and Fear's one-round shaken result; adjudicate other partial-save text outcomes at the table"));
         }
         if fear_partial
             && !d
@@ -414,7 +414,7 @@ impl Engine {
         let fear_partial =
             spell.name.eq_ignore_ascii_case("Fear") && defense.save == SaveKind::Will;
         if defense.on_save != pcgen_core::magic::SaveEffect::Negates && !fear_partial {
-            return Err(EngineError::not_implemented("This native retry supports negating saves and Fear; other partial-save outcomes need their own transition"));
+            return Err(EngineError::needs_ruling("This native retry automates negating saves and Fear; adjudicate other partial-save text outcomes at the table"));
         }
         if fear_partial
             && !d

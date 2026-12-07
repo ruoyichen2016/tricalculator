@@ -359,6 +359,7 @@ pub mod divine_mind {
                     value: 8,
                     bonus_type: Some("Racial".into()),
                     stack_key: Some("native_divine_mind_elements_water_swim".into()),
+                    source: Some("Divine Mind: Elements Mantle (Water)".into()),
                 });
             }
             if focused_mantle_element(d) == Some(pcgen_core::magic::MantleElement::Earth) {
@@ -367,6 +368,7 @@ pub mod divine_mind {
                     value: 4,
                     bonus_type: None,
                     stack_key: Some("native_divine_mind_elements_earth_balance".into()),
+                    source: Some("Divine Mind: Elements Mantle (Earth)".into()),
                 });
             }
             if crate::play_queries::mantle_access::acquired(d, "Communication") {
@@ -375,6 +377,7 @@ pub mod divine_mind {
                     value: 2,
                     bonus_type: Some("Competence".into()),
                     stack_key: Some("native_divine_mind_communication_mantle".into()),
+                    source: Some("Divine Mind: Communication Mantle".into()),
                 });
             }
             if crate::play_queries::mantle_access::acquired(d, "Force") {
@@ -383,6 +386,7 @@ pub mod divine_mind {
                     value: 1,
                     bonus_type: Some("Deflection".into()),
                     stack_key: Some("native_divine_mind_force_mantle".into()),
+                    source: Some("Divine Mind: Force Mantle".into()),
                 });
             }
             if crate::play_queries::mantle_access::acquired(d, "Repose") {
@@ -391,6 +395,7 @@ pub mod divine_mind {
                     value: 2,
                     bonus_type: None,
                     stack_key: Some("native_divine_mind_repose_mantle".into()),
+                    source: Some("Divine Mind: Repose Mantle".into()),
                 });
             }
         }
@@ -415,6 +420,7 @@ pub mod divine_mind {
                         } else {
                             None
                         },
+                        source: Some(format!("Divine Mind Aura: {aura:?}")),
                     });
                 }
             }
@@ -433,6 +439,7 @@ pub mod divine_mind {
                     value: knowledge,
                     bonus_type: None,
                     stack_key: Some(format!("native_divine_mind_knowledge_{}", skill.id)),
+                    source: Some("Divine Mind Aura: Knowledge".into()),
                 });
             }
         }
@@ -442,6 +449,7 @@ pub mod divine_mind {
                 value: 2,
                 bonus_type: None,
                 stack_key: Some("native_divine_mind_time_mantle".into()),
+                source: Some("Divine Mind: Time Mantle".into()),
             });
         }
         if basic_aura_bonus(d, "self", Time) > 0 {
@@ -451,6 +459,7 @@ pub mod divine_mind {
                     value,
                     bonus_type: None,
                     stack_key: Some(format!("native_divine_mind_time_{target}")),
+                    source: Some("Divine Mind Aura: Time".into()),
                 });
             }
         }
@@ -778,6 +787,7 @@ pub mod native_powers {
                 value: effect.amount as i32,
                 bonus_type: Some("Enhancement".into()),
                 stack_key: None,
+                source: Some("Power: Chameleon".into()),
             })
             .collect()
     }
@@ -800,6 +810,7 @@ pub mod native_powers {
                 value: effect.amount as i32,
                 bonus_type: Some("Insight".into()),
                 stack_key: None,
+                source: Some("Power: Offensive Precognition".into()),
             })
             .collect()
     }

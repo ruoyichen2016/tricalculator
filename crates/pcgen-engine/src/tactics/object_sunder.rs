@@ -848,7 +848,7 @@ impl Engine {
             || crate::divine_mind::focused_mantle_element(damage_d)
                 == Some(pcgen_core::magic::MantleElement::Fire)
         {
-            return Err(EngineError::not_implemented("Mixed physical and mantle-energy object damage still needs packet-specific object interaction rules"));
+            return Err(EngineError::needs_ruling("Energy damage against objects (mixed physical and mantle energy) requires DM adjudication of material vulnerability and hardness interaction"));
         }
         Ok(ValidatedSunderWeapon {
             setup,

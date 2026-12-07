@@ -574,8 +574,8 @@ impl Engine {
     /// Physical contact with an object consumes the charge even if that object is ineligible.
     pub fn record_charge_object_contact(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         if d.class_play.companions.familiar_touch_designation.is_some() {
-            return Err(EngineError::not_implemented(
-                "The familiar holds this charge; master object contact cannot discharge it. Familiar-specific accidental object contact remains unimplemented",
+            return Err(EngineError::needs_ruling(
+                "The familiar holds this charge; master object contact cannot discharge it. Adjudicate accidental discharging object contact by the familiar at the table",
             ));
         }
         let mut state = d.class_play.clone();

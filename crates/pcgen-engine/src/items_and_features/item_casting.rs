@@ -590,8 +590,8 @@ impl Engine {
                 self.resolve_staff_cast_overrides(d, &snap, class, spell, effective_level)?;
         }
         if metamagic.contains(&SpellRule::Sanctum) {
-            return Err(EngineError::not_implemented(
-                "Sanctum Spell needs explicit location context; not supported by this activation form",
+            return Err(EngineError::needs_ruling(
+                "Sanctum Spell depends on whether the scene is inside or outside the caster's designated sanctum; adjudicate effective spell level at the table",
             ));
         }
         let mut duration = spell.profile.duration.clone();

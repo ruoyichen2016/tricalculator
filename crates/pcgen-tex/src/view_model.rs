@@ -284,6 +284,8 @@ pub struct CombatView {
     pub wield_topology_summary: Option<String>,
     pub attack_cards: Vec<AttackCardView>,
     pub mechanism_cards: Vec<MechanismCardView>,
+    pub ac_provenance_line: Option<String>,
+    pub saves_provenance_line: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -819,6 +821,23 @@ fn build_combat(
             )
         });
 
+        let ac_provenance_line = snapshot
+            .stat_provenance
+            .get("AC")
+            .filter(|p| !p.terms.is_empty())
+            .map(pcgen_engine_core::StatProvenance::format_compact);
+        let save_parts: Vec<String> = [("Fortitude", "F"), ("Reflex", "R"), ("Will", "W")]
+            .iter()
+            .filter_map(|(key, short)| {
+                snapshot
+                    .stat_provenance
+                    .get(*key)
+                    .filter(|p| !p.terms.is_empty())
+                    .map(|p| format!("{short}: {}", p.format_compact()))
+            })
+            .collect();
+        let saves_provenance_line = (!save_parts.is_empty()).then(|| save_parts.join(" · "));
+
         CombatView {
             hit_points: snapshot.hit_points,
             temp_hp: extras.temp_hp,
@@ -848,6 +867,8 @@ fn build_combat(
             wield_topology_summary: extras.wield_topology_summary.clone(),
             attack_cards,
             mechanism_cards: extras.mechanism_cards.clone(),
+            ac_provenance_line,
+            saves_provenance_line,
         }
     })
 }

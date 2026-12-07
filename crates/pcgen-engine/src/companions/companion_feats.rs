@@ -135,9 +135,19 @@ impl Engine {
                     && max.is_none_or(|maximum| *score <= maximum)
             }
             Predicate::TotalBab { min } => context.base_attack_bonus >= *min as i32,
-            Predicate::CharacterLevel { min, max } => {
+            Predicate::HighestClassBab { min } => context.base_attack_bonus >= *min,
+            Predicate::CharacterLevel { min, max } | Predicate::HitDice { min, max } => {
                 min.is_none_or(|minimum| context.hit_dice >= minimum)
                     && max.is_none_or(|maximum| context.hit_dice <= maximum)
+            }
+            Predicate::AtLeast { n, items } => {
+                let mut met = 0u32;
+                for item in items {
+                    if self.companion_feat_requirement(item, context)? {
+                        met = met.saturating_add(1);
+                    }
+                }
+                met >= *n
             }
             Predicate::HasEntity { entity } if entity.entity_type.eq_ignore_ascii_case("Feat") => {
                 context
@@ -209,5 +219,89 @@ impl Engine {
             }
         };
         Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pcgen_core::CompiledRulePack;
+    use std::collections::BTreeMap;
+
+    #[test]
+    fn companion_feat_requirement_evaluates_highest_class_bab_hit_dice_and_at_least() {
+        let engine = Engine::new(CompiledRulePack::default());
+        let ctx = CompanionFeatContext {
+            hit_dice: 6,
+            scores: BTreeMap::from([("STR".to_string(), 15), ("DEX".to_string(), 14)]),
+            base_attack_bonus: 4,
+            skill_ranks_half: BTreeMap::new(),
+            held_feats: vec!["Dodge".to_string()],
+        };
+
+        assert_eq!(
+            engine.companion_feat_requirement(&Predicate::HighestClassBab { min: 4 }, &ctx),
+            Ok(true)
+        );
+        assert_eq!(
+            engine.companion_feat_requirement(&Predicate::HighestClassBab { min: 5 }, &ctx),
+            Ok(false)
+        );
+        assert_eq!(
+            engine.companion_feat_requirement(
+                &Predicate::HitDice {
+                    min: Some(4),
+                    max: Some(8),
+                },
+                &ctx
+            ),
+            Ok(true)
+        );
+        assert_eq!(
+            engine.companion_feat_requirement(
+                &Predicate::HitDice {
+                    min: Some(7),
+                    max: None,
+                },
+                &ctx
+            ),
+            Ok(false)
+        );
+        let at_least_two = Predicate::AtLeast {
+            n: 2,
+            items: vec![
+                Predicate::HighestClassBab { min: 4 },
+                Predicate::HitDice {
+                    min: Some(6),
+                    max: None,
+                },
+                Predicate::HitDice {
+                    min: Some(9),
+                    max: None,
+                },
+            ],
+        };
+        assert_eq!(
+            engine.companion_feat_requirement(&at_least_two, &ctx),
+            Ok(true)
+        );
+        let at_least_three = Predicate::AtLeast {
+            n: 3,
+            items: vec![
+                Predicate::HighestClassBab { min: 4 },
+                Predicate::HitDice {
+                    min: Some(6),
+                    max: None,
+                },
+                Predicate::HitDice {
+                    min: Some(9),
+                    max: None,
+                },
+            ],
+        };
+        assert_eq!(
+            engine.companion_feat_requirement(&at_least_three, &ctx),
+            Ok(false)
+        );
     }
 }

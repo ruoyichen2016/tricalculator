@@ -190,6 +190,7 @@ pub(super) fn practiced_movement(
             value: burst_speed,
             bonus_type: Some("Enhancement".into()),
             stack_key: None,
+            source: Some("Power: Burst".into()),
         });
     }
     if scout_speed > 0 {
@@ -198,6 +199,7 @@ pub(super) fn practiced_movement(
             value: scout_speed,
             bonus_type: Some("Enhancement".into()),
             stack_key: None,
+            source: Some("Scout: Fast Movement".into()),
         });
     }
     let light_load = draft
@@ -222,6 +224,7 @@ pub(super) fn practiced_movement(
             value: ((monk.min(20) / 3) * 10) as i32,
             bonus_type: Some("Enhancement".into()),
             stack_key: None,
+            source: Some("Monk: Fast Movement".into()),
         });
     }
     let heavy_load = draft
@@ -269,6 +272,7 @@ pub(super) fn practiced_movement(
             value: 10,
             bonus_type: None,
             stack_key: Some("native_barbarian_fast_movement".into()),
+            source: Some("Barbarian: Fast Movement".into()),
         });
     }
     let additions = stacked_components(&bonuses, |bonus| {

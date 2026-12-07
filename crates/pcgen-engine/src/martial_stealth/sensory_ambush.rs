@@ -233,13 +233,13 @@ impl Engine {
                     })
                     .or_missing("Native illumination spell definition missing")?;
                 let (bright, radius) = match definition.name.to_ascii_lowercase().as_str() {
-                    "light" => (true, 20),
+                    "light" | "continual flame" | "dancing lights" => (true, 20),
                     "daylight" => (true, 60),
                     "darkness" => (false, 20),
                     "deeper darkness" => (false, 60),
                     _ => {
-                        return Err(EngineError::not_implemented(
-                            "Unsupported native illumination source for Dazzling Strike",
+                        return Err(EngineError::needs_ruling(
+                            "Non-standard illumination spell bright-light radius and Dazzling Strike interaction require table adjudication",
                         ))
                     }
                 };

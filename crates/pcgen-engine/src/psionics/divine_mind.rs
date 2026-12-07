@@ -2140,8 +2140,8 @@ impl Engine {
             .values()
             .find(|deity| deity.id == patron.deity)
             .or_data("Recorded native deity is unavailable")?;
-        let names = mantle_names(&deity.name).or_unimpl(
-            "This deity has no implemented source assignment in CPsi Table 1–4; do not infer mantles from Cleric domains",
+        let names = mantle_names(&deity.name).or_ruling(
+            "This deity has no printed assignment in CPsi Table 1–4; assign campaign mantles by DM ruling rather than inferring from Cleric domains",
         )?;
         Ok(names.iter().map(|name| (*name).into()).collect())
     }

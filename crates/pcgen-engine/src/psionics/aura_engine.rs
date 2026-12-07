@@ -155,6 +155,7 @@ pub(crate) trait OptionExt<T> {
     fn or_input(self, msg: &str) -> EngineResult<T>;
     fn or_overflow(self, msg: &str) -> EngineResult<T>;
     fn or_data(self, msg: &str) -> EngineResult<T>;
+    fn or_ruling(self, msg: &str) -> EngineResult<T>;
     fn or_unimpl(self, msg: &str) -> EngineResult<T>;
 }
 
@@ -173,6 +174,9 @@ impl<T> OptionExt<T> for Option<T> {
     }
     fn or_data(self, msg: &str) -> EngineResult<T> {
         self.ok_or_else(|| EngineError::rule_data(msg))
+    }
+    fn or_ruling(self, msg: &str) -> EngineResult<T> {
+        self.ok_or_else(|| EngineError::needs_ruling(msg))
     }
     fn or_unimpl(self, msg: &str) -> EngineResult<T> {
         self.ok_or_else(|| EngineError::not_implemented(msg))

@@ -487,11 +487,17 @@ impl ExecutionContext<'_> {
                 source_key: source_entity.map(|entity| normalized(&entity.key)),
             });
         } else if is_typed_bonus_target(&modifier.target) {
+            let source = source_entity.map(|entity| {
+                find_entity(self.pack, self.pack_index, entity)
+                    .map(|idx| self.pack.entities[idx].name.clone())
+                    .unwrap_or_else(|| entity.key.clone())
+            });
             self.state.typed_bonuses.push(TypedBonus {
                 target: modifier.target.clone(),
                 value: modifier.value.floor() as i32,
                 bonus_type: modifier.bonus_type.clone(),
                 stack_key: modifier.stack_key.clone(),
+                source,
             });
         } else {
             add_target(self.state, &modifier.target, modifier.value.floor() as i32);

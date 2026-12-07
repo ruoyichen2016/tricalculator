@@ -68,6 +68,13 @@ fn render_saves_panel(out: &mut String, combat: &DomainSection<CombatView>) {
                 format_signed(c.saves[2].total),
             );
             out.push_str("\\bottomrule\n\\end{tabularx}\n");
+            if let Some(prov) = &c.saves_provenance_line {
+                let _ = writeln!(
+                    out,
+                    "\\vspace{{1.5pt}}{{\\gladiusFontMicro\\color{{GladiusMuted}}{}}}\n",
+                    encode_tex_clamped(prov, 56)
+                );
+            }
         }
     }
     out.push_str("\\end{gladiusPanel}\n");
@@ -254,6 +261,13 @@ fn render_triptych_and_vitality(
                 "\\textbf{{DR}} & {dr_str} & \\textbf{{SR}} & {sr_str} \\\\"
             );
             out.push_str("\\bottomrule\n\\end{tabularx}\n");
+            if let Some(prov) = &c.ac_provenance_line {
+                let _ = writeln!(
+                    out,
+                    "\\vspace{{1.5pt}}{{\\gladiusFontMicro\\color{{GladiusMuted}}\\textbf{{AC:}} {}}}\n",
+                    encode_tex_clamped(prov, 62)
+                );
+            }
             let _ = writeln!(
                 out,
                 "\\vspace{{2pt}}{{\\gladiusFontMicro\\color{{GladiusMuted}}{}}}\n",

@@ -7,12 +7,13 @@ use pcgen_formula::{Value as FormulaValue, VariableResolver};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TypedBonus {
     pub target: String,
     pub value: i32,
     pub bonus_type: Option<String>,
     pub stack_key: Option<String>,
+    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

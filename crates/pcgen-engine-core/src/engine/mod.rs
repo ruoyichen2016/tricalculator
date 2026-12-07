@@ -6,6 +6,7 @@ mod creature_traits;
 mod equipment_and_skills;
 mod evaluate;
 mod movement;
+pub mod provenance;
 mod psionics;
 mod stats;
 mod turning_and_dodge;
@@ -19,6 +20,7 @@ pub use equipment_and_skills::{
     skill_name_to_facet_and_subtrack,
 };
 pub use evaluate::{collect_active_amplifiers, natural_armor_breakdown};
+pub use provenance::{ProvenanceTerm, StatProvenance};
 pub use stats::lane_summary;
 #[allow(unused_imports)]
 pub use stats::stat_modifier;

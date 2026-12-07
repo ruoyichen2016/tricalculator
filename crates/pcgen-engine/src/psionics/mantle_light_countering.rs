@@ -1,7 +1,7 @@
 //! PHB/SRD light spells and CPsi p.12: intentional opposing-effect dispelling.
 use crate::divine_mind::aura_engine::{
-    reject_input, reject_rule, reject_unimpl, ActionCost, AuraContext, MantleAuraEngine,
-    MantleGate, OptionExt,
+    reject_input, reject_rule, reject_ruling, reject_unimpl, ActionCost, AuraContext,
+    MantleAuraEngine, MantleGate, OptionExt,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineResult};
 use pcgen_core::{
@@ -118,9 +118,9 @@ impl Engine {
                 || !AuraContext::has_line_of_effect(object.path),
             "Require an accessible registered object in actual touch reach with a clear line of effect; contested contact and a creature used as the object are unsupported",
         )?;
-        reject_unimpl(
+        reject_ruling(
             crate::spirit_form::incorporeal(&d.class_play, "self"),
-            "Resolve incorporeal object contact before establishing or dispelling this illumination",
+            "Adjudicate incorporeal physical object contact at the table before establishing or dispelling this illumination",
         )
     }
 

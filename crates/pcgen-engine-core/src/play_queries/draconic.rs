@@ -201,6 +201,7 @@ pub mod dragon_aura {
                 value: 8,
                 bonus_type: Some("Racial".into()),
                 stack_key: None,
+                source: Some("Draconic Adaptation: Spider Climb".into()),
             });
         }
         if adaptation(pack, d) == Some(pcgen_core::dragon_aura::DraconicAdaptation::RedSkillBonus) {
@@ -210,6 +211,7 @@ pub mod dragon_aura {
                     value: 5,
                     bonus_type: Some("Competence".into()),
                     stack_key: None,
+                    source: Some("Draconic Adaptation: Red Skill Bonus".into()),
                 });
             }
         }
@@ -233,6 +235,7 @@ pub mod dragon_aura {
                             value,
                             bonus_type: None,
                             stack_key: None,
+                            source: Some(format!("Draconic Aura: {aura:?}")),
                         }),
                 );
             }

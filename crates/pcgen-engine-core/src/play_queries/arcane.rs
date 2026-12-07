@@ -179,6 +179,7 @@ pub mod spellthief {
                 value: effect.bonus.min(i32::MAX as u32) as i32,
                 bonus_type: Some("Enhancement".into()),
                 stack_key: None,
+                source: Some("Spellthief: Spellskill".into()),
             })
             .collect()
     }
@@ -320,6 +321,7 @@ pub mod warlock_skill_invocations {
                     value: 8,
                     bonus_type: Some("Racial".into()),
                     stack_key: None,
+                    source: Some("Invocation: Spiderwalk".into()),
                 });
             }
             if name == "Dark One's Own Luck" {
@@ -339,6 +341,7 @@ pub mod warlock_skill_invocations {
                         value,
                         bonus_type: Some("Luck".into()),
                         stack_key: None,
+                        source: Some("Invocation: Dark One's Own Luck".into()),
                     });
                 }
             }
@@ -348,6 +351,7 @@ pub mod warlock_skill_invocations {
                     value: 6,
                     bonus_type: None,
                     stack_key: Some(format!("native_invocation_{name}")),
+                    source: Some(format!("Invocation: {name}")),
                 });
             }
         }

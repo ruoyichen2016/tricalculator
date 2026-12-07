@@ -199,6 +199,7 @@ pub mod samurai {
             value: 4,
             bonus_type: None,
             stack_key: Some("Samurai Staredown".into()),
+            source: Some("Samurai: Staredown".into()),
         }]
     }
 }

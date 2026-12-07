@@ -531,6 +531,53 @@ pub(super) fn character_bar(
     out.push_str("</section>");
 }
 
+/// Render a zero-JS expandable `<details>` `StatDAG` provenance breakdown for one or
+/// more derived metrics (showing active components and suppressed same-type overrides).
+pub(super) fn render_stat_provenance_details(
+    out: &mut String,
+    summary_label: &str,
+    entries: &[&pcgen_engine::snapshot::StatProvenance],
+) {
+    if entries.is_empty() {
+        return;
+    }
+    let _ = write!(
+        out,
+        r#"<details class="provenance-details"><summary>{}</summary><div class="provenance-body">"#,
+        escape(summary_label)
+    );
+    for prov in entries {
+        let _ = write!(
+            out,
+            r#"<div class="provenance-metric"><p class="provenance-formula"><code>{}</code></p><ul class="provenance-terms">"#,
+            escape(&prov.format_formula())
+        );
+        for term in &prov.terms {
+            let class = if term.suppressed {
+                "provenance-term is-suppressed"
+            } else {
+                "provenance-term"
+            };
+            let val_str = if term.bonus_type == "Base" && term.value >= 10 {
+                term.value.to_string()
+            } else {
+                format!("{:+}", term.value)
+            };
+            let status_note = if term.suppressed { " (suppressed)" } else { "" };
+            let _ = write!(
+                out,
+                r#"<li class="{class}"><span class="prov-val">{}</span> <span class="prov-type">{}</span> <span class="prov-src muted">{}{}</span></li>"#,
+                escape(&val_str),
+                escape(&term.bonus_type),
+                escape(&term.source),
+                status_note
+            );
+        }
+        out.push_str("</ul></div>");
+    }
+    out.push_str("</div></details>");
+}
+
 pub(super) fn error_page(page: Page, id: &str, title: &str, error: &str) -> String {
     let mut out = start(page, id, title, "Unable to complete request.", &[]);
     notice(&mut out, error, true);

@@ -2180,3 +2180,100 @@ fn qa_stress_cjk_unicode_character_compiles_cleanly_with_tex_escaping() {
         verify_pdftoppm_renders_png(&pdf1.bytes, 4);
     }
 }
+
+#[test]
+fn stat_dag_provenance_annotation_renders_on_page1_preserving_4page_determinism() {
+    use pcgen_engine_core::{ProvenanceTerm, StatProvenance};
+
+    let mut snap = rich_hero_snapshot();
+    snap.stat_provenance.insert(
+        "AC".to_string(),
+        StatProvenance {
+            metric: "AC".to_string(),
+            total: 23,
+            terms: vec![
+                ProvenanceTerm::active("Base", "Base", 10, "Base AC"),
+                ProvenanceTerm::active("Armor", "Armor", 6, "Mithral Chain Shirt +2"),
+                ProvenanceTerm::active("Dex", "Ability", 4, "Dexterity"),
+                ProvenanceTerm::active("Deflection", "Deflection", 2, "Ring of Protection +2"),
+                ProvenanceTerm::suppressed("Deflection", "Deflection", 1, "Ring of Protection +1"),
+                ProvenanceTerm::active("NaturalArmor", "NaturalArmor", 1, "Amulet +1"),
+            ],
+        },
+    );
+    snap.stat_provenance.insert(
+        "Fortitude".to_string(),
+        StatProvenance {
+            metric: "Fortitude".to_string(),
+            total: 7,
+            terms: vec![
+                ProvenanceTerm::active("Base", "Base", 5, "Class Progression"),
+                ProvenanceTerm::active("Con", "Ability", 2, "CON Modifier"),
+            ],
+        },
+    );
+    snap.stat_provenance.insert(
+        "Reflex".to_string(),
+        StatProvenance {
+            metric: "Reflex".to_string(),
+            total: 6,
+            terms: vec![
+                ProvenanceTerm::active("Base", "Base", 2, "Class Progression"),
+                ProvenanceTerm::active("Dex", "Ability", 4, "DEX Modifier"),
+            ],
+        },
+    );
+    snap.stat_provenance.insert(
+        "Will".to_string(),
+        StatProvenance {
+            metric: "Will".to_string(),
+            total: 5,
+            terms: vec![
+                ProvenanceTerm::active("Base", "Base", 3, "Class Progression"),
+                ProvenanceTerm::active("Wis", "Ability", 2, "WIS Modifier"),
+            ],
+        },
+    );
+
+    let cfg = TexExportConfig::default();
+    let doc = match render_sheet(&snap, &RuleLens::pf1_core(), &cfg) {
+        Ok(d) => d,
+        Err(err) => panic!("render_sheet failed: {err}"),
+    };
+    assert!(
+        doc.source
+            .contains("\\textbf{AC:} 10 Base + 6 Arm + 4 Dex + 2 Defl + 1 Nat"),
+        "expected compact AC provenance line on Page 1"
+    );
+    assert!(
+        doc.source.contains("F: +5 Base + 2 Con"),
+        "expected compact saves provenance line on Page 1"
+    );
+
+    if std::path::Path::new("/usr/bin/lualatex").is_file() {
+        let compile_cfg = CompileConfig::default();
+        let pdf1 = match compile_sheet_pdf_with_extras(
+            &snap,
+            &RuleLens::pf1_core(),
+            &cfg,
+            &SheetExtras::default(),
+            &compile_cfg,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("LuaLaTeX compile 1 failed: {err}"),
+        };
+        let pdf2 = match compile_sheet_pdf_with_extras(
+            &snap,
+            &RuleLens::pf1_core(),
+            &cfg,
+            &SheetExtras::default(),
+            &compile_cfg,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("LuaLaTeX compile 2 failed: {err}"),
+        };
+        assert_eq!(pdf1.page_count, 4);
+        assert_eq!(pdf1.sha256_hex, pdf2.sha256_hex);
+        assert_eq!(pdf1.bytes, pdf2.bytes);
+    }
+}

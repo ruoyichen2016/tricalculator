@@ -1290,13 +1290,19 @@ impl Engine {
             _ => 5,
         };
         let table = match size_rank {
+            0 => [(1, 1), (1, 2), (1, 3), (1, 4), (1, 6), (1, 8)],
+            1 => [(1, 2), (1, 3), (1, 4), (1, 6), (1, 8), (1, 10)],
+            2 => [(1, 3), (1, 4), (1, 6), (1, 8), (1, 10), (2, 6)],
             3 => [(1, 4), (1, 6), (1, 8), (1, 10), (2, 6), (2, 8)],
             4 => [(1, 6), (1, 8), (1, 10), (2, 6), (2, 8), (2, 10)],
             5 => [(1, 8), (2, 6), (2, 8), (3, 6), (3, 8), (4, 8)],
+            6 => [(2, 6), (3, 6), (3, 8), (4, 6), (4, 8), (6, 8)],
+            7 => [(3, 6), (4, 6), (4, 8), (6, 6), (6, 8), (8, 8)],
+            8 => [(4, 6), (6, 6), (6, 8), (8, 6), (8, 8), (12, 8)],
             _ => {
-                return Err(EngineError::not_implemented(
-                    "Monk unarmed damage outside Small, Medium and Large requires a size-adjustment rule",
-                ))
+                return Err(EngineError::invalid_input(format!(
+                    "Invalid creature size rank {size_rank}; expected Fine (0) through Colossal (8)"
+                )))
             }
         };
         Ok(Some(table[tier]))

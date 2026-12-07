@@ -275,8 +275,8 @@ impl Engine {
                     SaveEffect::Half => "half",
                     SaveEffect::None => "full",
                     SaveEffect::Partial => {
-                        return Err(EngineError::not_implemented(
-                            "This partial-save outcome requires a source-specific lesser-effect transition; it is not ordinary half damage",
+                        return Err(EngineError::needs_ruling(
+                            "Partial-save lesser effects depend on spell-specific text and require tabletop adjudication rather than generic half-damage resolution",
                         ))
                     }
                 }

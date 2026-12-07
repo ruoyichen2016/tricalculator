@@ -443,7 +443,7 @@ impl Engine {
         standard_available: bool,
     ) -> EngineResult<PlayResult> {
         if keep_sr_lowered && crate::mantle_confusion::confused(d, "self") {
-            return Err(EngineError::not_implemented("Keeping SR lowered while confused needs integrated start-of-turn behavior ordering; this one-step operation cannot adjudicate it"));
+            return Err(EngineError::needs_ruling("Keeping SR lowered while confused depends on table adjudication of start-of-turn confusion behavior ordering"));
         }
         if keep_sr_lowered && !crate::spell_resistance::lowered(d, "self", false)? {
             return Err(EngineError::rule_failure("Keeping SR lowered requires it to have remained down from the preceding actual turn"));

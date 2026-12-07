@@ -1,8 +1,8 @@
 //! Top-level character snapshot evaluation pipeline and finalization helpers.
 
 mod combat_and_play;
-mod core_stats;
-pub(super) mod typed_bonuses;
+pub(in crate::engine) mod core_stats;
+pub(in crate::engine) mod typed_bonuses;
 pub use self::typed_bonuses::{collect_active_amplifiers, natural_armor_breakdown};
 
 use self::combat_and_play::{
@@ -49,6 +49,7 @@ struct FinalizeDerived {
     body_immunities: Vec<pcgen_core::class_play::BodyImmunity>,
     initiative: i32,
     active_states: Vec<String>,
+    stat_provenance: BTreeMap<String, crate::engine::provenance::StatProvenance>,
 }
 
 struct LensSnapshotMetadata {
@@ -68,6 +69,7 @@ struct SnapshotInputs {
     all_typed_bonuses: Vec<TypedBonus>,
     active_amplifiers: Vec<AmplifyBonusType>,
     ac: ArmorClassSummary,
+    retain_dex_flat_footed: bool,
     variant_effects: BTreeMap<String, Vec<String>>,
     negative_levels: i32,
     hit_points: i32,
@@ -248,6 +250,7 @@ impl Engine {
             all_typed_bonuses,
             active_amplifiers,
             ac,
+            retain_dex_flat_footed,
             variant_effects,
             negative_levels,
             hit_points,
@@ -374,6 +377,30 @@ impl Engine {
             inputs.condition_penalty,
         );
         let active_states = collect_active_states(draft);
+        let stat_provenance =
+            self.build_stat_provenance(&crate::engine::provenance::ProvenanceBuildContext {
+                draft,
+                effect_state: &inputs.prepared.effect_state,
+                class_levels: &inputs.prepared.class_levels,
+                core: &inputs.core,
+                defense: &inputs.defense,
+                gestalt: inputs.gestalt.as_ref(),
+                bonuses: EvaluatedBonuses {
+                    typed: &inputs.all_typed_bonuses,
+                    amplifiers: &inputs.active_amplifiers,
+                },
+                ac: &inputs.ac,
+                retain_dex_flat_footed: inputs.retain_dex_flat_footed,
+                base_attack_bonus: inputs.base_attack_bonus,
+                grapple_attack,
+                initiative,
+                saves: &inputs.saves,
+                skills: &inputs.skills,
+                spell_dcs: &inputs.casting.spell_dcs,
+                negative_levels: inputs.negative_levels,
+                condition_penalty: inputs.condition_penalty,
+                active_rule_lens: &inputs.lens_meta.active_rule_lens,
+            });
 
         FinalizeDerived {
             explanations,
@@ -389,6 +416,7 @@ impl Engine {
             body_immunities,
             initiative,
             active_states,
+            stat_provenance,
         }
     }
 
@@ -407,6 +435,7 @@ impl Engine {
             all_typed_bonuses: _,
             active_amplifiers: _,
             ac,
+            retain_dex_flat_footed: _,
             variant_effects,
             negative_levels: _,
             hit_points,
@@ -531,6 +560,7 @@ impl Engine {
             projected_skills: lens_meta.projected_skills,
             multi_modal_weapons: lens_meta.multi_modal_weapons,
             missing_extensions: lens_meta.missing_extensions,
+            stat_provenance: derived.stat_provenance,
         };
         let external_modifiers = snapshot.external_modifiers.clone();
         apply_external_modifiers(&mut snapshot, &external_modifiers);
@@ -794,35 +824,91 @@ fn apply_external_modifiers(snapshot: &mut CharacterSnapshot, modifiers: &BTreeM
                 let component = component.trim().to_ascii_lowercase();
                 if component.contains("fort") {
                     *snapshot.saves.entry("Fortitude".to_string()).or_insert(0) += value;
+                    crate::engine::provenance::record_external_term(
+                        &mut snapshot.stat_provenance,
+                        "Fortitude",
+                        "External",
+                        *value,
+                        target,
+                    );
                 } else if component.contains("ref") {
                     *snapshot.saves.entry("Reflex".to_string()).or_insert(0) += value;
+                    crate::engine::provenance::record_external_term(
+                        &mut snapshot.stat_provenance,
+                        "Reflex",
+                        "External",
+                        *value,
+                        target,
+                    );
                 } else if component.contains("will") {
                     *snapshot.saves.entry("Will".to_string()).or_insert(0) += value;
+                    crate::engine::provenance::record_external_term(
+                        &mut snapshot.stat_provenance,
+                        "Will",
+                        "External",
+                        *value,
+                        target,
+                    );
                 }
             }
         } else if upper == "AC" || upper == "COMBAT.AC" {
             snapshot.armor_class += value;
             snapshot.touch_ac += value;
             snapshot.flat_footed_ac += value;
+            for metric in ["AC", "Touch AC", "Flat-Footed AC"] {
+                crate::engine::provenance::record_external_term(
+                    &mut snapshot.stat_provenance,
+                    metric,
+                    "External",
+                    *value,
+                    target,
+                );
+            }
         } else if upper.contains("INIT") {
             snapshot.initiative += value;
+            crate::engine::provenance::record_external_term(
+                &mut snapshot.stat_provenance,
+                "Initiative",
+                "External",
+                *value,
+                target,
+            );
         } else if upper.starts_with("SKILL") {
             for skill in target.split(['.', ',']) {
                 let skill = skill.trim();
                 if skill.is_empty() || skill.eq_ignore_ascii_case("SKILL") {
                     continue;
                 }
-                if let Some(entry) = snapshot
+                if let Some((name, entry)) = snapshot
                     .skills
                     .iter_mut()
                     .find(|(name, _)| name.eq_ignore_ascii_case(skill))
                 {
-                    *entry.1 += value;
+                    *entry += value;
+                    let metric = format!("Skill: {name}");
+                    crate::engine::provenance::record_external_term(
+                        &mut snapshot.stat_provenance,
+                        &metric,
+                        "External",
+                        *value,
+                        target,
+                    );
                 }
             }
         } else if upper.starts_with("SPELLDC") {
+            let dc_keys: Vec<String> = snapshot.spell_dcs.keys().cloned().collect();
             for dc in snapshot.spell_dcs.values_mut() {
                 *dc += value;
+            }
+            for key in dc_keys {
+                let metric = format!("Spell DC: {key}");
+                crate::engine::provenance::record_external_term(
+                    &mut snapshot.stat_provenance,
+                    &metric,
+                    "External",
+                    *value,
+                    target,
+                );
             }
         }
     }
