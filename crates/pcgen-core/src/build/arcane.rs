@@ -4,14 +4,14 @@ use super::reconstruct::{has_class_level_at_frame, ReplayCtx};
 use crate::class_play::{
     CoreSpontaneousAcquisition, WizardInitialBook, WizardLevelBook, WizardSpecialization,
 };
-use crate::DraftSpell;
+use crate::{CoreError, CoreResult, DraftSpell};
 use std::collections::BTreeSet;
 
 pub(super) fn apply_wizard_level_book(
     ctx: &mut ReplayCtx<'_>,
     level: u32,
     record: &WizardLevelBook,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     if record.class_level < 2
         || !ctx.state.wizard_book_levels.insert(record.class_level)
         || ctx
@@ -26,10 +26,9 @@ pub(super) fn apply_wizard_level_book(
         || record.source.trim().is_empty()
         || !has_class_level_at_frame(&ctx.draft.advancement, level, "Wizard", record.class_level)
     {
-        return Err(
-            "Wizard free-spell event must match its unique protected actual class-level grant"
-                .into(),
-        );
+        return Err(CoreError::rule_violation(
+            "Wizard free-spell event must match its unique protected actual class-level grant",
+        ));
     }
     let mut names = BTreeSet::new();
     for spell in &record.spells {
@@ -44,7 +43,9 @@ pub(super) fn apply_wizard_level_book(
                     && old.name.eq_ignore_ascii_case(&spell.name)
             })
         {
-            return Err("Wizard free-spell event contains invalid or already known entries".into());
+            return Err(CoreError::rule_violation(
+                "Wizard free-spell event contains invalid or already known entries",
+            ));
         }
     }
     ctx.draft.spells.extend(record.spells.clone());
@@ -55,7 +56,7 @@ pub(super) fn apply_wizard_specialization(
     ctx: &mut ReplayCtx<'_>,
     level: u32,
     record: &WizardSpecialization,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     if ctx.source.class_play.arcane.wizard_specialization.as_ref() != Some(record)
         || ctx.draft.class_play.arcane.wizard_specialization.is_some()
         || ctx
@@ -65,10 +66,9 @@ pub(super) fn apply_wizard_specialization(
             .any(|spell| spell.class_id.as_deref() == Some("Wizard"))
         || !has_class_level_at_frame(&ctx.draft.advancement, level, "Wizard", 1)
     {
-        return Err(
-            "Wizard school choice must precede its original book grant in the actual Wizard-1 frame"
-                .into(),
-        );
+        return Err(CoreError::rule_violation(
+            "Wizard school choice must precede its original book grant in the actual Wizard-1 frame",
+        ));
     }
     ctx.draft.class_play.arcane.wizard_specialization = Some(record.clone());
     Ok(())
@@ -78,7 +78,7 @@ pub(super) fn apply_wizard_initial_book(
     ctx: &mut ReplayCtx<'_>,
     level: u32,
     record: &WizardInitialBook,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     if ctx.source.class_play.arcane.wizard_initial_book.as_ref() != Some(record)
         || record.intelligence < 11
         || record.source.trim().is_empty()
@@ -90,9 +90,9 @@ pub(super) fn apply_wizard_initial_book(
                 .is_some_and(|class| class.eq_ignore_ascii_case("Wizard"))
         })
     {
-        return Err(
-            "Initial Wizard book event must match its actual protected first-level grant".into(),
-        );
+        return Err(CoreError::rule_violation(
+            "Initial Wizard book event must match its actual protected first-level grant",
+        ));
     }
     let required = 3 + ((record.intelligence - 10).div_euclid(2).max(0) as usize);
     let names = record
@@ -116,7 +116,9 @@ pub(super) fn apply_wizard_initial_book(
                 || spell.times_memorized != 0
         })
     {
-        return Err("Initial Wizard spellbook entries do not match their source grant".into());
+        return Err(CoreError::rule_violation(
+            "Initial Wizard spellbook entries do not match their source grant",
+        ));
     }
     ctx.draft.spells.extend(record.spells.clone());
     Ok(())
@@ -127,7 +129,7 @@ pub(super) fn apply_core_spontaneous_spell(
     level: u32,
     index: u32,
     record: &CoreSpontaneousAcquisition,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     if !ctx.state.core_spell_events.insert(index)
         || ctx
             .source
@@ -141,7 +143,9 @@ pub(super) fn apply_core_spontaneous_spell(
         || record.source.len() > 1000
         || record.spell_level > 9
     {
-        return Err("Core spontaneous spell event must match one unique protected actual acquisition record".into());
+        return Err(CoreError::rule_violation(
+            "Core spontaneous spell event must match one unique protected actual acquisition record",
+        ));
     }
     let acquired = ctx
         .draft
@@ -152,9 +156,9 @@ pub(super) fn apply_core_spontaneous_spell(
         .filter(|lane| lane.class_id.eq_ignore_ascii_case(&record.class_id))
         .count();
     if acquired != record.class_level as usize {
-        return Err(
-            "Core spontaneous spell event has the wrong actual class acquisition level".into(),
-        );
+        return Err(CoreError::rule_violation(
+            "Core spontaneous spell event has the wrong actual class acquisition level",
+        ));
     }
     if !has_class_level_at_frame(
         &ctx.draft.advancement,
@@ -162,10 +166,9 @@ pub(super) fn apply_core_spontaneous_spell(
         &record.class_id,
         record.class_level,
     ) {
-        return Err(
-            "Core spontaneous spell event must occur in its actual class-level acquisition frame"
-                .into(),
-        );
+        return Err(CoreError::rule_violation(
+            "Core spontaneous spell event must occur in its actual class-level acquisition frame",
+        ));
     }
     if record
         .charisma
@@ -176,10 +179,9 @@ pub(super) fn apply_core_spontaneous_spell(
                 || record.replaced.is_some() && record.spell_level + 2 > highest
         })
     {
-        return Err(
-            "Captured core spontaneous acquisition ability/maximum spell level is insufficient"
-                .into(),
-        );
+        return Err(CoreError::rule_violation(
+            "Captured core spontaneous acquisition ability/maximum spell level is insufficient",
+        ));
     }
     let own = |spell: &DraftSpell| {
         spell
@@ -193,7 +195,9 @@ pub(super) fn apply_core_spontaneous_spell(
         .iter()
         .any(|spell| own(spell) && spell.name.eq_ignore_ascii_case(&record.spell))
     {
-        return Err("Core spontaneous acquisition duplicates an already known spell".into());
+        return Err(CoreError::rule_violation(
+            "Core spontaneous acquisition duplicates an already known spell",
+        ));
     }
     if let Some(limit) = record.known_limit {
         let count = ctx
@@ -209,9 +213,9 @@ pub(super) fn apply_core_spontaneous_spell(
                 count >= limit as usize
             }
         {
-            return Err(
-                "Core spontaneous acquisition exceeds its captured known-spell quota".into(),
-            );
+            return Err(CoreError::rule_violation(
+                "Core spontaneous acquisition exceeds its captured known-spell quota",
+            ));
         }
     }
     if let Some(old) = &record.replaced {
@@ -226,7 +230,9 @@ pub(super) fn apply_core_spontaneous_spell(
                 .core_spell_exchanges
                 .insert((record.class_id.clone(), record.class_level))
         {
-            return Err("Invalid or repeated core spontaneous milestone exchange".into());
+            return Err(CoreError::rule_violation(
+                "Invalid or repeated core spontaneous milestone exchange",
+            ));
         }
         let at = ctx
             .draft
@@ -237,7 +243,11 @@ pub(super) fn apply_core_spontaneous_spell(
                     && spell.name.eq_ignore_ascii_case(old)
                     && spell.level == record.spell_level
             })
-            .ok_or("Core spontaneous exchange precedes its same-track known spell")?;
+            .ok_or_else(|| {
+                CoreError::rule_violation(
+                    "Core spontaneous exchange precedes its same-track known spell",
+                )
+            })?;
         ctx.draft.spells.remove(at);
     }
     ctx.draft.spells.push(DraftSpell {

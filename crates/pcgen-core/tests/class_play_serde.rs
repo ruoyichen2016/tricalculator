@@ -362,6 +362,29 @@ const BASELINE_49FC063_KEYS: &[&str] = &[
 ];
 
 /// Additional sorted JSON keys introduced by `NonVancianPlay` (9 keys; total 353).
+/// Pinned set of 18 top-level `ClassPlay` encounter-tracking mirror keys retired into
+/// canonical `EncounterLedger` Tables 2, 4, 7, and 8.
+const RETIRED_LEDGER_MIRROR_KEYS: &[&str] = &[
+    "air_spent",
+    "bard_suggestion_suppressions",
+    "cleric_domain_slots_spent",
+    "divine_mind_aura_suppression",
+    "draconic_vigor_last_turn",
+    "druid_equipment_lockout_until",
+    "fascinate_immunity",
+    "favored_soul_suppression",
+    "frightful_presence_save_immunity",
+    "hexblade_curse_save_immunity",
+    "hexblade_supernatural_suppressed",
+    "hexblade_unluck_until",
+    "monk_diamond_body_suppressions",
+    "monk_ki_strike_suppressions",
+    "paladin_courage_suppression",
+    "paladin_courage_suppressions",
+    "pending_smite_target",
+    "spirit_possession_bans",
+];
+
 const NON_VANCIAN_KEYS: &[&str] = &[
     "bound_vestiges",
     "incarnum_chakra_binds",
@@ -498,7 +521,6 @@ fn legacy_flat_fixture() -> Value {
             "prepared_spent": { "Wizard:1:Magic Missile": 1 },
             "daily": { "smite_evil": 2 },
             "weekly": { "quivering_palm": 1 },
-            "wings_seconds": 30,
             "exorcised": { "ally": { "ghost": 60 } },
             "tapestry": null,
             "slots_spent": {
@@ -506,9 +528,7 @@ fn legacy_flat_fixture() -> Value {
                 "Cleric": { "2": 3 }
             },
             "turning_spent": 4,
-            "instant_spent": 1,
-            "trigger_items": {},
-            "sudden_spent": { "Sudden Empower": 1 }
+            "trigger_items": {}
         },
         "native_initiative_checks": {
             "init_1": {
@@ -598,8 +618,6 @@ fn legacy_flat_fixture() -> Value {
                 "source": "Devoted Inquisitor"
             }
         ],
-        "monk_ki_strike_suppressions": ["antimagic_field"],
-        "monk_diamond_body_suppressions": ["null_field"],
         "ascetic_mage_empowerment": {
             "bonus": 2,
             "expires": 42,
@@ -690,15 +708,10 @@ fn legacy_flat_fixture() -> Value {
         },
         "hexblade_curse_turn": 9,
         "hexblade_fall": "oath broken",
-        "hexblade_supernatural_suppressed": true,
-        "hexblade_curse_save_immunity": { "goblin": 86400 },
-        "hexblade_unluck_until": 60,
 
         "bardic_knack_source": "PHB II",
         "attack_competence_included": { "ally": 2 },
         "fortitude_competence_included": { "ally": 1 },
-        "bard_suggestion_suppressions": { "guard": ["silence"] },
-        "fascinate_immunity": { "bandit": 86400 },
         "countersong_retries": { "song_1": { "ally": 24 } },
         "save_morale_included": { "ally": { "fear": 2 } },
 
@@ -709,8 +722,6 @@ fn legacy_flat_fixture() -> Value {
             "seconds": 0,
             "source": "Cleric 1"
         },
-        "cleric_domain_slots_spent": { "1": 1, "2": 1 },
-        "air_spent": 2,
         "air_commands": { "air_elem_1": 4 },
         "air_effects": {
             "earth_elem_1": {
@@ -726,16 +737,9 @@ fn legacy_flat_fixture() -> Value {
         "favored_soul_deitys_favor": "active",
         "favored_soul_dr_choice": { "bypass": "cold iron", "source": "Favored Soul 20" },
         "favored_soul_wing_choice": { "appearance": "feathered", "source": "Favored Soul 17" },
-        "pending_smite_target": "lich",
-        "paladin_courage_suppression": "antimagic",
-        "paladin_courage_suppressions": ["antimagic", "fear_aura"],
         "druid_prohibited_equipment_worn": true,
         "wild_shape_end_source": "voluntary",
-        "druid_equipment_lockout_until": 86400,
 
-        "spirit_possession_bans": {
-            "ally": { "ghost_king": 86400 }
-        },
         "next_incorporeal_melee": ["ghost_king", 36, 2],
 
         "lurk_powers": {
@@ -781,10 +785,8 @@ fn legacy_flat_fixture() -> Value {
         "lurk_power_costs": { "Burst": { "points": 1, "source": "XPH" } },
         "divine_mind_power_costs": { "Force Screen": { "points": 1, "source": "CPsi" } },
         "divine_mind_grace_baseline": [3, "Divine Grace"],
-        "divine_mind_aura_suppression": [48, "null_psionics"],
         "native_power_turns": { "Burst": 5 },
 
-        "draconic_vigor_last_turn": 8,
         "draconic_adaptation_magic_suppressed": true,
         "draconic_adaptation_suppression_sources": { "water_breathing": ["antimagic"] },
         "dragon_commune": {
@@ -879,9 +881,11 @@ fn default_class_play_matches_pinned_49fc063_flat_key_set() {
     actual_keys.sort_unstable();
 
     let legacy_set: BTreeSet<&str> = BASELINE_49FC063_KEYS.iter().copied().collect();
+    let retired_set: BTreeSet<&str> = RETIRED_LEDGER_MIRROR_KEYS.iter().copied().collect();
     let non_vancian_set: BTreeSet<&str> = NON_VANCIAN_KEYS.iter().copied().collect();
     let mut expected_keys: Vec<&str> = BASELINE_49FC063_KEYS
         .iter()
+        .filter(|k| !retired_set.contains(**k))
         .chain(NON_VANCIAN_KEYS.iter())
         .copied()
         .collect();
@@ -895,6 +899,15 @@ fn default_class_play_matches_pinned_49fc063_flat_key_set() {
         "pinned 49fc063 baseline has 344 unique keys"
     );
     assert_eq!(
+        retired_set.len(),
+        18,
+        "18 top-level ClassPlay mirror keys have been retired into EncounterLedger"
+    );
+    assert!(
+        retired_set.is_subset(&legacy_set),
+        "every retired key must belong to the pinned baseline"
+    );
+    assert_eq!(
         non_vancian_set.len(),
         9,
         "NonVancianPlay adds 9 unique flat keys"
@@ -903,13 +916,22 @@ fn default_class_play_matches_pinned_49fc063_flat_key_set() {
         legacy_set.is_disjoint(&non_vancian_set),
         "NonVancianPlay keys must not collide with legacy 49fc063 keys"
     );
-    assert_eq!(expected_set.len(), 353);
+    assert_eq!(expected_set.len(), 335);
 
-    // Every single one of the 344 pinned legacy keys must remain present.
-    let missing_legacy: Vec<&str> = legacy_set.difference(&actual_set).copied().collect();
+    // Every retired mirror key must be absent from serialized ClassPlay JSON.
+    for &retired in RETIRED_LEDGER_MIRROR_KEYS {
+        assert!(
+            !obj.contains_key(retired),
+            "retired mirror key `{retired}` must not serialize on ClassPlay"
+        );
+    }
+
+    // Every retained baseline key must remain present.
+    let retained_legacy: BTreeSet<&str> = legacy_set.difference(&retired_set).copied().collect();
+    let missing_legacy: Vec<&str> = retained_legacy.difference(&actual_set).copied().collect();
     assert!(
         missing_legacy.is_empty(),
-        "ClassPlay dropped legacy 49fc063 keys: {missing_legacy:?}"
+        "ClassPlay dropped retained legacy keys: {missing_legacy:?}"
     );
 
     let missing: Vec<&str> = expected_set.difference(&actual_set).copied().collect();
@@ -1024,14 +1046,6 @@ fn legacy_flat_json_populates_every_substruct_and_round_trips_losslessly() {
     assert_eq!(play.martial_stealth.stunning_fist_stuns[0].target, "bandit");
     assert_eq!(play.martial_stealth.stunned_held_drops[0].target, "bandit");
     assert_eq!(play.martial_stealth.devoted_inquisitor_dazes[0].dc, 16);
-    assert!(play
-        .martial_stealth
-        .monk_ki_strike_suppressions
-        .contains("antimagic_field"));
-    assert!(play
-        .martial_stealth
-        .monk_diamond_body_suppressions
-        .contains("null_field"));
     assert_eq!(
         play.martial_stealth
             .ascetic_mage_empowerment
@@ -1090,23 +1104,16 @@ fn legacy_flat_json_populates_every_substruct_and_round_trips_losslessly() {
     assert_eq!(play.arcane.read_magic_sessions["rm_1"].caster_level, 5);
     assert_eq!(play.arcane.hexblade_curse_turn, Some(9));
     assert_eq!(play.arcane.hexblade_fall.as_deref(), Some("oath broken"));
-    assert!(play.arcane.hexblade_supernatural_suppressed);
-    assert_eq!(play.arcane.hexblade_unluck_until, Some(60));
 
     // 5. bard
     assert_eq!(play.bard.bardic_knack_source.as_deref(), Some("PHB II"));
     assert_eq!(play.bard.attack_competence_included["ally"], 2);
     assert_eq!(play.bard.fortitude_competence_included["ally"], 1);
-    assert!(play.bard.bard_suggestion_suppressions["guard"].contains("silence"));
-    assert_eq!(play.bard.fascinate_immunity["bandit"], 86400);
     assert_eq!(play.bard.countersong_retries["song_1"]["ally"], 24);
     assert_eq!(play.bard.save_morale_included["ally"]["fear"], 2);
 
-    // 6. divine (including u32-keyed cleric_domain_slots_spent & favored_soul_resistances)
+    // 6. divine (including u32-keyed favored_soul_resistances)
     assert!(play.divine.cleric_polarity.as_ref().unwrap().cure);
-    assert_eq!(play.divine.cleric_domain_slots_spent[&1], 1);
-    assert_eq!(play.divine.cleric_domain_slots_spent[&2], 1);
-    assert_eq!(play.divine.air_spent, 2);
     assert_eq!(play.divine.air_commands["air_elem_1"], 4);
     assert_eq!(
         play.divine.air_effects["earth_elem_1"],
@@ -1140,24 +1147,13 @@ fn legacy_flat_json_populates_every_substruct_and_round_trips_losslessly() {
             .appearance,
         "feathered"
     );
-    assert_eq!(play.divine.pending_smite_target.as_deref(), Some("lich"));
-    assert_eq!(
-        play.divine.paladin_courage_suppression.as_deref(),
-        Some("antimagic")
-    );
-    assert_eq!(play.divine.paladin_courage_suppressions.len(), 2);
     assert!(play.divine.druid_prohibited_equipment_worn);
     assert_eq!(
         play.divine.wild_shape_end_source.as_deref(),
         Some("voluntary")
     );
-    assert_eq!(play.divine.druid_equipment_lockout_until, Some(86400));
 
     // 7. spirit
-    assert_eq!(
-        play.spirit.spirit_possession_bans["ally"]["ghost_king"],
-        86400
-    );
     assert_eq!(
         play.spirit.next_incorporeal_melee,
         Some(("ghost_king".into(), 36, 2))
@@ -1178,14 +1174,9 @@ fn legacy_flat_json_populates_every_substruct_and_round_trips_losslessly() {
         play.psionics.divine_mind_grace_baseline,
         Some((3, "Divine Grace".into()))
     );
-    assert_eq!(
-        play.psionics.divine_mind_aura_suppression,
-        Some((48, "null_psionics".into()))
-    );
     assert_eq!(play.psionics.native_power_turns["Burst"], 5);
 
     // 9. draconic
-    assert_eq!(play.draconic.draconic_vigor_last_turn, Some(8));
     assert!(play.draconic.draconic_adaptation_magic_suppressed);
     assert!(
         play.draconic.draconic_adaptation_suppression_sources["water_breathing"]
@@ -1227,7 +1218,7 @@ fn legacy_flat_json_populates_every_substruct_and_round_trips_losslessly() {
     let reserialized_obj = reserialized_val
         .as_object()
         .expect("re-serialized ClassPlay must be a flat JSON object");
-    assert_eq!(reserialized_obj.len(), 353);
+    assert_eq!(reserialized_obj.len(), 335);
     for &wrapper in SUBSTRUCT_WRAPPER_KEYS {
         assert!(!reserialized_obj.contains_key(wrapper));
     }
@@ -1259,7 +1250,7 @@ fn unknown_fields_are_rejected_preserving_deny_unknown_fields() {
 
     // 2. Unknown key mixed with valid keys
     let err = serde_json::from_str::<ClassPlay>(
-        r#"{"revision": 5, "air_spent": 1, "bogus_extra_key": true}"#,
+        r#"{"revision": 5, "hexblade_curse_turn": 1, "bogus_extra_key": true}"#,
     )
     .expect_err("mixed unknown key must be rejected");
     let msg = err.to_string();
@@ -1310,7 +1301,10 @@ fn unknown_fields_are_rejected_preserving_deny_unknown_fields() {
 fn duplicate_fields_are_rejected() {
     for (payload, field) in [
         (r#"{"revision": 1, "revision": 2}"#, "revision"),
-        (r#"{"air_spent": 1, "air_spent": 2}"#, "air_spent"),
+        (
+            r#"{"hexblade_curse_turn": 1, "hexblade_curse_turn": 2}"#,
+            "hexblade_curse_turn",
+        ),
         (
             r#"{"mounted_combat_used_turn": 1, "mounted_combat_used_turn": 2}"#,
             "mounted_combat_used_turn",
@@ -1391,10 +1385,10 @@ fn character_draft_with_non_default_class_play_round_trips_cleanly() {
     let cp_obj = val["class_play"]
         .as_object()
         .expect("draft.class_play must serialize as flat JSON object");
-    assert_eq!(cp_obj.len(), 353);
+    assert_eq!(cp_obj.len(), 335);
     assert_eq!(cp_obj["revision"], json!(42));
     assert_eq!(cp_obj["mounted_combat_used_turn"], json!(7));
-    assert_eq!(cp_obj["air_spent"], json!(2));
+    assert_eq!(cp_obj["hexblade_curse_turn"], json!(9));
     assert_eq!(cp_obj["animal_companion_retired"], json!(true));
     for &wrapper in SUBSTRUCT_WRAPPER_KEYS {
         assert!(!cp_obj.contains_key(wrapper));
@@ -1512,7 +1506,7 @@ fn clone_shares_all_ten_sections_and_mutating_one_detaches_only_that_section() {
     );
 
     // Mutating a second section (`draconic`) detaches only `draconic`, keeping 8 others shared.
-    play2.draconic.draconic_vigor_last_turn = Some(99);
+    play2.draconic.draconic_adaptation_magic_suppressed = false;
     for (name, same_ptr) in section_ptr_matches(&play, &play2) {
         let expect_shared = name != "bard" && name != "draconic";
         assert_eq!(
@@ -1520,8 +1514,8 @@ fn clone_shares_all_ten_sections_and_mutating_one_detaches_only_that_section() {
             "unexpected sharing state for section `{name}` after mutating `bard` and `draconic`"
         );
     }
-    assert_eq!(play.draconic.draconic_vigor_last_turn, Some(8));
-    assert_eq!(play2.draconic.draconic_vigor_last_turn, Some(99));
+    assert!(play.draconic.draconic_adaptation_magic_suppressed);
+    assert!(!play2.draconic.draconic_adaptation_magic_suppressed);
 }
 
 #[test]
@@ -1637,7 +1631,7 @@ fn non_vancian_play_round_trips_flat_and_cow_detaches_only_non_vancian() {
 
     let json_val = serde_json::to_value(&play).expect("serialize NonVancianPlay in ClassPlay");
     let obj = json_val.as_object().expect("flat object");
-    assert_eq!(obj.len(), 353);
+    assert_eq!(obj.len(), 335);
     assert!(!obj.contains_key("non_vancian"));
     assert_eq!(obj["bound_vestiges"][0]["vestige_id"], json!("Amon"));
     assert_eq!(obj["bound_vestiges"][0]["pact_quality"], json!("good"));

@@ -221,7 +221,7 @@ pub mod divine_mind {
         let level = d.level_in_class("Divine Mind");
         if !active(d)
             || !aura_known(d, aura)
-            || d.class_play.psionics.divine_mind_aura_suppression.is_some()
+            || d.encounter_ledger.divine_mind_aura_suppression().is_some()
             || !d
                 .class_play
                 .psionics

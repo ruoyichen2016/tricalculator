@@ -333,7 +333,7 @@ impl Engine {
                         n,
                         "Build history",
                         DecisionStatus::Failed,
-                        e,
+                        e.to_string(),
                         None,
                     ));
                     continue;
@@ -382,7 +382,7 @@ impl Engine {
                         n,
                         "Build history",
                         DecisionStatus::Failed,
-                        e,
+                        e.to_string(),
                         None,
                     ));
                     continue;
@@ -431,7 +431,7 @@ impl Engine {
                         event.level,
                         "Build history",
                         DecisionStatus::Failed,
-                        e,
+                        e.to_string(),
                         None,
                     ));
                     continue;
@@ -546,7 +546,7 @@ impl Engine {
                 0,
                 "Build history",
                 DecisionStatus::Failed,
-                e,
+                e.to_string(),
                 None,
             ));
             out.finalize_tags(d.is_gestalt());

@@ -205,21 +205,17 @@ impl Engine {
                     "Missile target requires line of effect from its actual caster",
                 ));
             }
-            if !self
-                .spell_reaches_between_planes(
-                    crate::monk_actions::actor_plane(&d.class_play, source),
-                    crate::monk_actions::actor_plane(&d.class_play, target),
-                    &cast.spell,
-                )
-                .map_err(EngineError::from_legacy)?
-            {
+            if !self.spell_reaches_between_planes(
+                crate::monk_actions::actor_plane(&d.class_play, source),
+                crate::monk_actions::actor_plane(&d.class_play, target),
+                &cast.spell,
+            )? {
                 return Err(EngineError::rule_failure(
                     "Magic Missile cannot reach this target's plane from its original caster",
                 ));
             }
             if source == "self" {
-                crate::combat::require_confused_spell_target(d, target)
-                    .map_err(EngineError::from_legacy)?;
+                crate::combat::require_confused_spell_target(d, target)?;
             }
             for other in &targets {
                 let other = d

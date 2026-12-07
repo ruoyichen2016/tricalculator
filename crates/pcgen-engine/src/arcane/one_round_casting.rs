@@ -391,8 +391,7 @@ impl Engine {
                     "This cylinder delivery handles living registered creatures within the confirmed five-foot footprint; object delivery remains separate",
                 ));
             }
-            crate::monk_actions::require_same_plane(&d.class_play, source, target)
-                .map_err(EngineError::from_legacy)?;
+            crate::monk_actions::require_same_plane(&d.class_play, source, target)?;
         }
         let mut state = d.class_play.clone();
         state.arcane.hail_of_stone_areas.insert(

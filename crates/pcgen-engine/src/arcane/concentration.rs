@@ -782,8 +782,7 @@ impl Engine {
         let total = if combat_casting {
             self.defensive_concentration_total(&context, die)?
         } else {
-            self.skill_check_total(&context, "Concentration", Some(die), true)
-                .map_err(EngineError::from_legacy)?
+            self.skill_check_total(&context, "Concentration", Some(die), true)?
         };
         total
             .checked_add(i64::from(repose))
@@ -800,9 +799,7 @@ impl Engine {
                 "Defensive Concentration requires a d20 from 1 to 20",
             ));
         }
-        let total = self
-            .skill_check_total(d, "Concentration", Some(die), true)
-            .map_err(EngineError::from_legacy)?;
+        let total = self.skill_check_total(d, "Concentration", Some(die), true)?;
         let combat_casting = self.pack().entities.iter().any(|feat| {
             feat.name.eq_ignore_ascii_case("Combat Casting")
                 && crate::effects::ability_matches_draft(self.pack(), d, feat)

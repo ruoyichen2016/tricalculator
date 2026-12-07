@@ -288,7 +288,7 @@ pub mod dragon_vitality {
     pub fn flight_from_features(
         d: &CharacterDraft,
         features: &[crate::play_queries::class_features::ResolvedClassFeature],
-    ) -> Result<pcgen_core::movement::DraconicFlight, String> {
-        flight_from_features_checked(d, features).map_err(Into::into)
+    ) -> crate::EngineResult<pcgen_core::movement::DraconicFlight> {
+        flight_from_features_checked(d, features)
     }
 }

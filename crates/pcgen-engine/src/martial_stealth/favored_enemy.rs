@@ -136,9 +136,7 @@ impl Engine {
                     action: pcgen_core::build::Acquisition::RangerCombatStyle { style },
                 },
             );
-            updated
-                .refresh_build_projection()
-                .map_err(EngineError::from_legacy)?;
+            updated.refresh_build_projection()?;
         } else {
             if d.level_in_class("Ranger") != 2 {
                 return Err(EngineError::missing_evidence(
@@ -323,9 +321,7 @@ impl Engine {
                     },
                 },
             );
-            updated
-                .refresh_build_projection()
-                .map_err(EngineError::from_legacy)?;
+            updated.refresh_build_projection()?;
         } else {
             updated.favored_enemies.push(acquisition);
         }

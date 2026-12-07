@@ -9,7 +9,7 @@ impl Engine {
         source: &str,
         actual: bool,
     ) -> EngineResult<CharacterDraft> {
-        let mut d = input.materialized().map_err(EngineError::from_legacy)?;
+        let mut d = input.materialized()?;
         d.build_history = input.build_history.clone();
         if !actual
             || d.level_in_class("Wizard") != 1
@@ -145,8 +145,7 @@ impl Engine {
                     action: pcgen_core::build::Acquisition::WizardInitialBook { record },
                 },
             );
-            d.refresh_build_projection()
-                .map_err(EngineError::from_legacy)?;
+            d.refresh_build_projection()?;
         } else {
             d.spells.extend(spells);
         }
@@ -187,7 +186,7 @@ impl Engine {
         source: &str,
         actual: bool,
     ) -> EngineResult<CharacterDraft> {
-        let mut d = input.materialized().map_err(EngineError::from_legacy)?;
+        let mut d = input.materialized()?;
         d.build_history = input.build_history.clone();
         let level = d.level_in_class("Wizard");
         if !actual
@@ -346,8 +345,7 @@ impl Engine {
                     action: pcgen_core::build::Acquisition::WizardLevelBook { record },
                 },
             );
-            d.refresh_build_projection()
-                .map_err(EngineError::from_legacy)?;
+            d.refresh_build_projection()?;
         } else {
             d.spells.extend(spells);
         }

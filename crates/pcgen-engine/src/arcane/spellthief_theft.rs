@@ -301,14 +301,11 @@ impl Engine {
                 "External ray requires line of effect from its actual caster and a target within native range",
             ));
         }
-        if !self
-            .spell_reaches_between_planes(
-                crate::monk_actions::actor_plane(state, ctx.actor),
-                crate::monk_actions::actor_plane(state, target),
-                &ctx.definition.name,
-            )
-            .map_err(EngineError::from_legacy)?
-        {
+        if !self.spell_reaches_between_planes(
+            crate::monk_actions::actor_plane(state, ctx.actor),
+            crate::monk_actions::actor_plane(state, target),
+            &ctx.definition.name,
+        )? {
             return Err(EngineError::rule_failure(
                 "External ray cannot reach across these source/target planes",
             ));
@@ -790,10 +787,9 @@ impl Engine {
         d: &CharacterDraft,
         req: StealWillingSpell<'_>,
     ) -> EngineResult<PlayResult> {
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::native_charge::require_ordinary_action(d)?;
         let mut result = self.transfer_stolen_spell(d, req, false)?;
-        crate::reactive_actions::spend_standard_action(&mut result.state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut result.state)?;
         result.facts.push("Willing spell theft spends one standard action, including an executed attempt with no transferable spell; actual own-turn tracking records the expenditure.".into());
         Ok(result)
     }
@@ -914,7 +910,7 @@ impl Engine {
             consume,
         } = req;
         crate::spellthief::require_supernatural_use(d, "self")?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
         let level = d.level_in_class("Spellthief");
         if level == 0
             || !hostile && !standard_available

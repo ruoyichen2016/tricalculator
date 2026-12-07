@@ -11,6 +11,7 @@ use pcgen_import::books::{
 };
 use pcgen_import::{
     load_or_compile_rule_source, precompile_portable_snapshot, sibling_portable_snapshot_path,
+    ImportError,
 };
 use std::env;
 use std::fs;
@@ -55,7 +56,7 @@ enum ValidateError {
         source: toml::de::Error,
     },
     #[error("{0}")]
-    Import(String),
+    Import(#[from] ImportError),
     #[error("{0}")]
     InvalidTarget(String),
 }

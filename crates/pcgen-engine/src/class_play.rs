@@ -7,8 +7,24 @@ use std::collections::BTreeSet;
 #[derive(Debug, Serialize)]
 pub struct PlayResult {
     pub state: ClassPlay,
+    /// Updated canonical 8-table [`pcgen_core::encounter_ledger::EncounterLedger`]
+    /// whenever this transition mutates ledger-owned encounter state.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ledger: Option<pcgen_core::encounter_ledger::EncounterLedger>,
     pub success: bool,
     pub facts: Vec<String>,
+}
+
+impl PlayResult {
+    /// Applies updated `ClassPlay` and (when present) `EncounterLedger` onto `draft`,
+    /// returning the recorded audit facts.
+    pub fn apply_to(self, draft: &mut CharacterDraft) -> Vec<String> {
+        draft.class_play = self.state;
+        if let Some(ledger) = self.ledger {
+            draft.encounter_ledger = ledger;
+        }
+        self.facts
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -215,17 +231,18 @@ impl Engine {
                 "Complete Divine p.20 does not assign nonclerics an effective Cleric level. Supply an explicit table ruling to resolve HD effects; daily uses are known independently.".into(),
             )
         };
+        let air_spent = draft.encounter_ledger.air_domain_spent();
         Ok(AirPool {
             total,
-            spent: draft.class_play.divine.air_spent,
-            remaining: total.saturating_sub(draft.class_play.divine.air_spent),
+            spent: air_spent,
+            remaining: total.saturating_sub(air_spent),
             effective_level: level,
             basis,
         })
     }
 
     pub fn air_attempt(&self, draft: &CharacterDraft, r: &AirRequest) -> EngineResult<PlayResult> {
-        crate::necromancy::require_turning_action(draft).map_err(EngineError::rule_failure)?;
+        crate::necromancy::require_turning_action(draft)?;
         let pool = self.air_pool(draft)?;
         let level = pool.effective_level.ok_or_else(|| {
             EngineError::needs_ruling(
@@ -254,8 +271,7 @@ impl Engine {
         let damage =
             (die(r.damage_die_1, 6)? + die(r.damage_die_2, 6)? + level as i64 + cha).max(0) as u32;
         let mut state = draft.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)
-            .map_err(EngineError::rule_failure)?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         let mut facts = vec![
             pool.basis,
             format!(
@@ -389,10 +405,12 @@ impl Engine {
         facts.push(
             "Turned creatures flee or cower for 10 rounds; approaching within 10 feet breaks turning. Rebuked creatures cower for 10 rounds. Commands persist until relinquished; giving mental orders takes a standard action.".into(),
         );
-        state.divine.air_spent += 1;
+        let mut ledger = draft.encounter_ledger.clone();
+        ledger.set_air_domain_spent(ledger.air_domain_spent().saturating_add(1));
         revision(&mut state)?;
         Ok(PlayResult {
             state,
+            ledger: Some(ledger),
             success,
             facts,
         })
@@ -407,9 +425,12 @@ impl Engine {
     ) -> EngineResult<PlayResult> {
         self.air_pool(draft)?;
         let mut state = draft.class_play.clone();
+        let mut ledger = draft.encounter_ledger.clone();
+        let mut ledger_changed = false;
         let fact = match operation {
             "new_day" => {
-                state.divine.air_spent = 0;
+                ledger.set_air_domain_spent(0);
+                ledger_changed = true;
                 "Air daily uses renewed; commands and effects are not removed"
             }
             "release" => {
@@ -457,6 +478,7 @@ impl Engine {
         revision(&mut state)?;
         Ok(PlayResult {
             state,
+            ledger: ledger_changed.then_some(ledger),
             success: true,
             facts: vec![fact.into()],
         })
@@ -498,7 +520,7 @@ impl Engine {
         revision(&mut state)?;
         Ok(PlayResult {
             state,
-            success: true,
+            ledger: None, success: true,
             facts: vec![
                 "Original spell recorded. Its casting variables will not be recomputed when control changes.".into(),
             ],
@@ -779,6 +801,7 @@ impl Engine {
         revision(&mut state)?;
         Ok(PlayResult {
             state,
+            ledger: None,
             success,
             facts,
         })

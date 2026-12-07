@@ -66,4 +66,6 @@ pub enum BuilderError {
         class_id: String,
         error: pcgen_core::slot_algebra::SlotConflictError,
     },
+    #[error("domain error: {0}")]
+    Core(#[from] pcgen_core::CoreError),
 }

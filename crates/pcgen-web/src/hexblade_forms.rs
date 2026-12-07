@@ -321,9 +321,8 @@ fn render_curse_and_unluck(ui: &mut FormCtx<'_>, d: &CharacterDraft, level: u32)
             "Activate Aura of Unluck as a free action",
         );
         if let Some(until) = d
-            .class_play
-            .arcane
-            .hexblade_unluck_until
+            .encounter_ledger
+            .hexblade_unluck_until()
             .filter(|until| *until > d.class_play.scene.encounter.seconds)
         {
             ui.p(format!(
@@ -346,11 +345,10 @@ fn render_curse_and_unluck(ui: &mut FormCtx<'_>, d: &CharacterDraft, level: u32)
             }),
     );
     ui.status_items(
-        d.class_play
-            .arcane
-            .hexblade_curse_save_immunity
-            .iter()
-            .filter(|(_, until)| **until > now)
+        d.encounter_ledger
+            .hexblade_curse_save_immunities()
+            .into_iter()
+            .filter(|(_, until)| *until > now)
             .map(|(target, until)| {
                 format!(
                     "{target}: immune to this Hexblade's curse until {until} after a successful save."

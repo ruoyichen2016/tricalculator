@@ -480,9 +480,12 @@ impl Engine {
             || ["undead", "ooze", "plant", "elemental"]
                 .iter()
                 .any(|kind| actor.creature_type.eq_ignore_ascii_case(kind))
-            || self
-                .class_affliction_immunity(d, target, BodyImmunity::Poison, DiseaseOrigin::Ordinary)
-                .map_err(EngineError::from_legacy)?;
+            || self.class_affliction_immunity(
+                d,
+                target,
+                BodyImmunity::Poison,
+                DiseaseOrigin::Ordinary,
+            )?;
         let mut state = d.class_play.clone();
         let mut facts = vec![];
         if immune {

@@ -437,7 +437,7 @@ fn has_conflicting_attack_declarations(d: &CharacterDraft, equipment: &str) -> b
     let play = &d.class_play;
     let tactics = &play.combat.tactics;
     let stealth = &play.martial_stealth;
-    play.divine.pending_smite_target.is_some()
+    d.encounter_ledger.pending_smite_target().is_some()
         || tactics.rogue_sneak_attack.is_some()
         || tactics.sudden_strike.is_some()
         || tactics.skirmish_strike.is_some()

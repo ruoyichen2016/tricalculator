@@ -1382,8 +1382,8 @@ impl Engine {
             || before.class_play.divine.cleric_polarity != after.class_play.divine.cleric_polarity
             || before.class_play.divine.cleric_preparation_kinds
                 != after.class_play.divine.cleric_preparation_kinds
-            || before.class_play.divine.cleric_domain_slots_spent
-                != after.class_play.divine.cleric_domain_slots_spent
+            || before.encounter_ledger.cleric_domain_slots_spent()
+                != after.encounter_ledger.cleric_domain_slots_spent()
             || before.class_play.arcane.ghost_sounds != after.class_play.arcane.ghost_sounds
             || before.class_play.arcane.dancing_lights != after.class_play.arcane.dancing_lights
             || before.class_play.arcane.read_magic_sessions

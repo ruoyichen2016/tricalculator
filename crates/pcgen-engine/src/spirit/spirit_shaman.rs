@@ -1450,12 +1450,9 @@ impl Engine {
         }) {
             return Err(EngineError::rule_failure("This actual possession onset falls within the native successful Exorcism's same-host/same-possessor 24-hour ban; waiting until registration cannot bypass it"));
         }
-        if d.class_play
-            .spirit
-            .spirit_possession_bans
-            .get(host)
-            .and_then(|bans| bans.get(possessor))
-            .is_some_and(|until| *until > d.class_play.scene.encounter.seconds)
+        if d.encounter_ledger
+            .spirit_possession_ban_until(host, possessor)
+            .is_some_and(|until| until > d.class_play.scene.encounter.seconds)
         {
             return Err(EngineError::rule_failure("This possessor is barred from this same host by a successful Spirit Shaman exorcism"));
         }
@@ -1605,6 +1602,7 @@ impl Engine {
         } = req;
         let expelled = total >= dc;
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         crate::reactive_actions::spend_full_round_action(&mut state)?;
         if expelled {
             state.spirit.spirit_possessions.remove(host);
@@ -1617,22 +1615,13 @@ impl Engine {
                     exorcism: Some(event.trim().into()),
                 },
             );
-            state
-                .spirit
-                .spirit_possession_bans
-                .entry(host.into())
-                .or_default()
-                .insert(
-                    possession.possessor.clone(),
-                    state
-                        .scene
-                        .encounter
-                        .seconds
-                        .checked_add(86400)
-                        .ok_or_else(|| {
-                            EngineError::overflow("Exorcism protection expiry overflow")
-                        })?,
-                );
+            let until = state
+                .scene
+                .encounter
+                .seconds
+                .checked_add(86400)
+                .ok_or_else(|| EngineError::overflow("Exorcism protection expiry overflow"))?;
+            ledger.set_spirit_possession_ban(host, &possession.possessor, until);
         }
         state.spirit.spirit_exorcisms.insert(
             event.trim().into(),
@@ -1651,7 +1640,7 @@ impl Engine {
                 ),
             },
         );
-        crate::feature_resolution::finish(state,expelled,vec![format!("Spirit Shaman Exorcism: class-level check {total} vs DC {dc}, expelled {expelled}. Full-round action spent on either result; natural 1/20 do not automatically decide this check. Success clears this registered possession and bars this same possessor/host pair for 24 hours. Source-specific emergence, body return, source effects and placement still require possession-method resolution; no other enchantment or possession is removed.")])
+        crate::feature_resolution::finish_with_ledger(state, ledger, expelled, vec![format!("Spirit Shaman Exorcism: class-level check {total} vs DC {dc}, expelled {expelled}. Full-round action spent on either result; natural 1/20 do not automatically decide this check. Success clears this registered possession and bars this same possessor/host pair for 24 hours. Source-specific emergence, body return, source effects and placement still require possession-method resolution; no other enchantment or possession is removed.")])
     }
     fn validate_exorcise_spirit<'a>(
         &self,

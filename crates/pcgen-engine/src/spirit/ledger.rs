@@ -708,6 +708,7 @@ fn sync_spirit_wardings_and_weakening(
 }
 
 fn sync_possessions_and_exorcism_bans(
+    d: &CharacterDraft,
     state: &ClassPlay,
     ledger: &mut EncounterLedger,
     now: u64,
@@ -737,12 +738,15 @@ fn sync_possessions_and_exorcism_bans(
     }
 
     let mut bans: BTreeMap<(String, String), u64> = BTreeMap::new();
-    for (host, entries) in &state.spirit.spirit_possession_bans {
-        for (possessor, &until) in entries {
-            if until > now {
-                bans.entry((host.clone(), possessor.clone()))
-                    .and_modify(|exp| *exp = (*exp).max(until))
-                    .or_insert(until);
+    for (key, lockout) in &d.encounter_ledger.cooldown_lockouts {
+        if key.kind == EXORCISM_BAN_LOCKOUT_KIND && lockout.expires_seconds > now {
+            if let Some(possessor) = &key.target {
+                bans.entry((
+                    key.source.as_str().to_string(),
+                    possessor.as_str().to_string(),
+                ))
+                .and_modify(|exp| *exp = (*exp).max(lockout.expires_seconds))
+                .or_insert(lockout.expires_seconds);
             }
         }
     }
@@ -797,7 +801,7 @@ pub fn sync_spirit_to_ledger(
     sync_spirit_form_state(state, ledger, &self_actor, effective_now)?;
     sync_spirit_blessing_and_favored(state, ledger, &self_actor)?;
     sync_spirit_wardings_and_weakening(state, ledger, &self_actor, effective_now)?;
-    sync_possessions_and_exorcism_bans(state, ledger, effective_now)?;
+    sync_possessions_and_exorcism_bans(d, state, ledger, effective_now)?;
     Ok(())
 }
 
@@ -838,21 +842,7 @@ fn mirror_ledger_into_play(state: &mut ClassPlay, ledger: &EncounterLedger) {
             *entry = (*entry).max(pool.spent);
         }
     }
-    for (key, lockout) in &ledger.cooldown_lockouts {
-        if key.kind != EXORCISM_BAN_LOCKOUT_KIND || lockout.expires_seconds <= now {
-            continue;
-        }
-        if let Some(possessor) = &key.target {
-            let entry = state
-                .spirit
-                .spirit_possession_bans
-                .entry(key.source.as_str().to_string())
-                .or_default()
-                .entry(possessor.as_str().to_string())
-                .or_default();
-            *entry = (*entry).max(lockout.expires_seconds);
-        }
-    }
+    let _ = now;
 }
 
 fn finalize_spirit_ledger(
@@ -1841,14 +1831,13 @@ mod tests {
         assert!(!exorcised.ledger.relational_marks.contains_key(&poss_key));
         assert!(is_exorcism_ban_active(&exorcised.ledger, "host", "ghost"));
 
-        // Clear ClassPlay ban & exorcism history; ledger Table 7 lockout still blocks re-possession!
+        // Clear draft encounter_ledger ban & exorcism history; passed ledger Table 7 lockout still blocks re-possession!
         let mut cleared_bans = ex_shaman.clone();
         cleared_bans.class_play = exorcised.play.state;
         cleared_bans
-            .class_play
-            .spirit
-            .spirit_possession_bans
-            .clear();
+            .encounter_ledger
+            .cooldown_lockouts
+            .retain(|key, _| key.kind != EXORCISM_BAN_LOCKOUT_KIND);
         cleared_bans.class_play.spirit.spirit_exorcisms.clear();
         cleared_bans.class_play.scene.encounter.seconds = 120;
         let repossession = engine.record_spirit_possession_with_ledger(

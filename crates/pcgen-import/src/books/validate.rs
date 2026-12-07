@@ -375,8 +375,8 @@ fn validate_book_classes(book: &BookManifestFile) -> Result<(), ImportError> {
 pub fn validate_book_integrity(
     book: &BookManifestFile,
     file_paths: &[PathBuf],
-) -> Result<(), String> {
-    validate_book_integrity_typed(book, file_paths).map_err(|e| e.to_string())
+) -> Result<(), ImportError> {
+    validate_book_integrity_typed(book, file_paths)
 }
 
 pub(super) fn validate_book_integrity_typed(
@@ -521,8 +521,8 @@ fn check_book_supersedes_targets<'a>(
 pub fn validate_catalog_parity(
     catalog: &[CatalogBookEntry],
     books: &[(PathBuf, BookManifestFile)],
-) -> Result<(), String> {
-    validate_catalog_parity_typed(catalog, books).map_err(|e| e.to_string())
+) -> Result<(), ImportError> {
+    validate_catalog_parity_typed(catalog, books)
 }
 
 pub(super) fn validate_catalog_parity_typed(

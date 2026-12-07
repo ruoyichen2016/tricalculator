@@ -508,7 +508,7 @@ fn execute_martial_initiate(
             .ok_or_else(|| EngineError::invalid_input("Unknown Inferno Blade track"))?
             .initiator_level;
     }
-    ctx.budget.spend(cost).map_err(EngineError::from_legacy)?;
+    ctx.budget.spend(cost)?;
     ctx.expended
         .insert((track.to_string(), maneuver.to_string()));
     if m.teleportation
@@ -543,14 +543,10 @@ fn execute_martial_action(
                         "Divine Impetus requires a standard action; free activation is a house ruling",
                     ));
                 }
-                ctx.budget
-                    .spend(ActionCost::Standard)
-                    .map_err(EngineError::from_legacy)?;
+                ctx.budget.spend(ActionCost::Standard)?;
             }
             ctx.out.turning_remaining -= 1;
-            ctx.budget
-                .grant(ActionCost::Swift)
-                .map_err(EngineError::from_legacy)?;
+            ctx.budget.grant(ActionCost::Swift)?;
             Ok(0)
         }
         MartialAction::Recovery { track, maneuver } => {
@@ -567,9 +563,7 @@ fn execute_martial_action(
                     "Maneuver is not expended in this track",
                 ));
             }
-            ctx.budget
-                .spend(ActionCost::Swift)
-                .map_err(EngineError::from_legacy)?;
+            ctx.budget.spend(ActionCost::Swift)?;
             ctx.out.turning_remaining -= 1;
             if track == "Crusader" {
                 ctx.granted.insert(maneuver.clone());
@@ -595,30 +589,17 @@ fn execute_martial_action(
                     "Belt full-round award must be used immediately",
                 ));
             }
-            ctx.budget
-                .spend(ActionCost::Swift)
-                .map_err(EngineError::from_legacy)?;
+            ctx.budget.spend(ActionCost::Swift)?;
             ctx.belt -= charges;
             match charges {
-                1 => ctx
-                    .budget
-                    .grant(ActionCost::Move)
-                    .map_err(EngineError::from_legacy)?,
-                2 => ctx
-                    .budget
-                    .grant(ActionCost::Standard)
-                    .map_err(EngineError::from_legacy)?,
-                _ => ctx
-                    .budget
-                    .grant(ActionCost::FullRound)
-                    .map_err(EngineError::from_legacy)?,
+                1 => ctx.budget.grant(ActionCost::Move)?,
+                2 => ctx.budget.grant(ActionCost::Standard)?,
+                _ => ctx.budget.grant(ActionCost::FullRound)?,
             }
             Ok(0)
         }
         MartialAction::FullAttack => {
-            ctx.budget
-                .spend(ActionCost::FullRound)
-                .map_err(EngineError::from_legacy)?;
+            ctx.budget.spend(ActionCost::FullRound)?;
             Ok(1)
         }
         MartialAction::Initiate { track, maneuver } => {

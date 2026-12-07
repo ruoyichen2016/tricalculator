@@ -1,6 +1,7 @@
 //! Canonical `SlotPath` partitioning (`chassis.*` vs `features.*`) and hierarchy utilities.
 
 use crate::coords::SlotPath;
+use crate::{CoreError, CoreResult};
 use serde::{Deserialize, Serialize};
 
 /// Canonical `chassis.*` slot paths populated on every class [`crate::slot_algebra::SlotTree`].
@@ -40,48 +41,54 @@ impl SlotPartition {
 /// Valid paths have at least two dot-separated segments (`<partition>.<segment>...`),
 /// where `<partition>` is strictly `"chassis"` or `"features"` and every segment
 /// is non-empty and consists of ASCII alphanumerics, `_`, `-`, or `:`.
-pub fn validate_slot_path(path: &SlotPath) -> Result<SlotPartition, String> {
+pub fn validate_slot_path(path: &SlotPath) -> CoreResult<SlotPartition> {
     let raw = path.as_str();
     if raw.is_empty() {
-        return Err("slot path must not be empty".to_string());
+        return Err(CoreError::invalid_input("slot path must not be empty"));
     }
 
     let mut segments = raw.split('.');
     let root = match segments.next() {
         Some(seg) => seg,
-        None => return Err("slot path is missing root partition".to_string()),
+        None => {
+            return Err(CoreError::invalid_input(
+                "slot path is missing root partition",
+            ))
+        }
     };
 
     let partition = match root {
         "chassis" => SlotPartition::Chassis,
         "features" => SlotPartition::Features,
         other => {
-            return Err(format!(
+            return Err(CoreError::invalid_input(format!(
                 "slot path '{raw}' must start with 'chassis.' or 'features.', found '{other}'"
-            ));
+            )));
         }
     };
 
     let mut count = 1usize;
     for seg in segments {
         if seg.is_empty() {
-            return Err(format!("slot path '{raw}' contains an empty segment"));
+            return Err(CoreError::invalid_input(format!(
+                "slot path '{raw}' contains an empty segment"
+            )));
         }
         if !seg
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b':'))
         {
-            return Err(format!(
+            return Err(CoreError::invalid_input(format!(
                 "slot path '{raw}' contains invalid characters in segment '{seg}'"
-            ));
+            )));
         }
         count += 1;
     }
 
     if count < 2 {
-        return Err(format!(
+        return Err(CoreError::invalid_input(format!(
             "slot path '{raw}' must contain at least one segment under '{root}.'"
-        ));
+        )));
     }
 
     Ok(partition)

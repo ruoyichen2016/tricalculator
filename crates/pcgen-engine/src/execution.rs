@@ -18,7 +18,7 @@ pub struct CastPlan {
 
 impl Engine {
     pub fn plan_cast(&self, d: &CharacterDraft, request: &CastRequest) -> EngineResult<CastPlan> {
-        let current = d.materialized().map_err(EngineError::from_legacy)?;
+        let current = d.materialized()?;
         let mut request = request.clone();
         crate::class_resources::fund_request(&current, &mut request);
         let r = self.cast_preview(&current, &request)?;
@@ -118,7 +118,7 @@ impl Engine {
                 "Character changed; preview the action again",
             ));
         }
-        let d = d.materialized().map_err(EngineError::from_legacy)?;
+        let d = d.materialized()?;
         if request.quiescent {
             self.store_weaving(&d, request)
         } else {
@@ -174,12 +174,10 @@ impl Engine {
             ));
         }
         if class.id.eq_ignore_ascii_case("Cleric")
-            && (current
-                .class_play
-                .divine
-                .cleric_domain_slots_spent
-                .values()
-                .any(|spent| *spent > 0)
+            && (!current
+                .encounter_ledger
+                .cleric_domain_slots_spent()
+                .is_empty()
                 || current
                     .class_play
                     .scene
@@ -214,7 +212,7 @@ impl Engine {
         copies: u32,
         borrowed_book: bool,
     ) -> EngineResult<CharacterDraft> {
-        let mut current = d.materialized().map_err(EngineError::from_legacy)?;
+        let mut current = d.materialized()?;
         let class = self
             .pack()
             .classes
@@ -235,8 +233,7 @@ impl Engine {
                 .values()
                 .find(|spell| spell.name.eq_ignore_ascii_case(&selected.spell))
                 .ok_or_else(|| EngineError::rule_data("Cleric spell definition unavailable"))?;
-            self.require_cleric_spell_alignment(&current, &definition.descriptors)
-                .map_err(EngineError::rule_failure)?;
+            self.require_cleric_spell_alignment(&current, &definition.descriptors)?;
         }
         if copies > 0
             && class.id.eq_ignore_ascii_case("Wu Jen")
@@ -302,9 +299,7 @@ impl Engine {
             .iter()
             .filter(|s| s.level == selected.level && !s.spell.eq_ignore_ascii_case(spell))
             .try_fold(0u32, |n, s| {
-                let count = current
-                    .prepared_copies(track, &s.spell)
-                    .map_err(EngineError::from_legacy)?;
+                let count = current.prepared_copies(track, &s.spell)?;
                 n.checked_add(count)
                     .ok_or_else(|| EngineError::overflow("Preparation count overflow"))
             })?;
@@ -325,9 +320,7 @@ impl Engine {
             !(s.class_id.as_deref() == Some(track) && s.name.eq_ignore_ascii_case(spell))
         });
         original.preparations.push(prep);
-        original
-            .refresh_build_projection()
-            .map_err(EngineError::from_legacy)?;
+        original.refresh_build_projection()?;
         original.class_play.revision = original
             .class_play
             .revision

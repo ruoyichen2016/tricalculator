@@ -113,7 +113,7 @@ pub fn register_metamagic_rod_pool(
 /// `state.scene.resources.sudden_spent` synchronized when provided.
 pub fn spend_sudden_metamagic_in_ledger(
     ledger: &mut EncounterLedger,
-    state: Option<&mut ClassPlay>,
+    _state: Option<&mut ClassPlay>,
     actor: &ActorId,
     rule: SpellRule,
     uses_per_day: u32,
@@ -135,10 +135,6 @@ pub fn spend_sudden_metamagic_in_ledger(
             clamp_to_remaining: false,
         },
     )?;
-    if let Some(play) = state {
-        let key = crate::magic::serde_rule_name(rule).to_string();
-        play.scene.resources.sudden_spent.insert(key, counter.spent);
-    }
     Ok(counter)
 }
 
@@ -210,14 +206,17 @@ pub fn sync_metamagic_pools_to_ledger(
     }
 
     let instant_cap = crate::class_features::instant_uses(engine.pack(), draft);
-    if instant_cap > 0 || state.scene.resources.instant_spent > 0 {
+    let instant_spent = ledger
+        .instant_metamagic_spent()
+        .max(draft.encounter_ledger.instant_metamagic_spent());
+    if instant_cap > 0 || instant_spent > 0 {
         sync_ledger_pool(
             ledger,
             &self_actor,
             &PoolId::new(INSTANT_METAMAGIC_POOL_ID),
             DailyCounter {
-                spent: state.scene.resources.instant_spent,
-                capacity: instant_cap.max(state.scene.resources.instant_spent),
+                spent: instant_spent,
+                capacity: instant_cap.max(instant_spent),
             },
             PoolResetCadence::Daily,
         );
@@ -226,13 +225,9 @@ pub fn sync_metamagic_pools_to_ledger(
     for &rule in SUDDEN_RULES {
         let key = crate::magic::serde_rule_name(rule);
         let granted = crate::class_features::sudden_granted(engine.pack(), draft, rule);
-        let spent = state
-            .scene
-            .resources
-            .sudden_spent
-            .get(key)
-            .copied()
-            .unwrap_or(0);
+        let spent = ledger
+            .sudden_metamagic_spent(key)
+            .max(draft.encounter_ledger.sudden_metamagic_spent(key));
         if granted || spent > 0 {
             sync_ledger_pool(
                 ledger,
@@ -410,20 +405,14 @@ impl Engine {
         let self_actor = ActorId::new("self");
         let pool_id = sudden_metamagic_pool_id(rule);
         let key = crate::magic::serde_rule_name(rule);
-        let mirror_spent = state
-            .scene
-            .resources
-            .sudden_spent
-            .get(key)
-            .copied()
-            .unwrap_or(0);
+        let draft_spent = draft.encounter_ledger.sudden_metamagic_spent(key);
         let ledger_spent = ledger_pool_counter(&next_ledger, &self_actor, &pool_id, 1).spent;
         sync_ledger_pool(
             &mut next_ledger,
             &self_actor,
             &pool_id,
             DailyCounter {
-                spent: mirror_spent.max(ledger_spent),
+                spent: draft_spent.max(ledger_spent),
                 capacity: 1,
             },
             PoolResetCadence::Daily,
@@ -489,7 +478,7 @@ mod tests {
             1,
         );
         assert!(sudden_ok.is_ok());
-        assert_eq!(play.scene.resources.sudden_spent.get("empower"), Some(&1));
+        assert_eq!(ledger.sudden_metamagic_spent("empower"), 1);
 
         let sudden_exhausted = spend_sudden_metamagic_in_ledger(
             &mut ledger,

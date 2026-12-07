@@ -103,9 +103,7 @@ impl Engine {
             cast.hit_point_damage = Some(false);
             cast.undead_immunity = Some(false);
         }
-        let magical_type = self
-            .magical_creature_type(d, &r.target)
-            .map_err(EngineError::from_legacy)?;
+        let magical_type = self.magical_creature_type(d, &r.target)?;
         let oversized = self.exceeds_spell_target_size(d, &r.target, cast.targeting.as_ref())?;
         let ineligible = cast.targeting.as_ref().is_some_and(|t| {
             oversized
@@ -122,8 +120,7 @@ impl Engine {
         let defense = self.encounter_spell_defenses(d, &r.target)?;
         validate_defense_d20_rolls(r)?;
         let protections = self.encounter_protections(d, &r.target)?;
-        crate::necromancy::require_actor(&d.class_play, &r.target)
-            .map_err(EngineError::from_legacy)?;
+        crate::necromancy::require_actor(&d.class_play, &r.target)?;
         let undead_immune = if actor.body == TargetBody::Undead {
             cast.undead_immunity.ok_or_else(|| {
                 EngineError::needs_ruling(

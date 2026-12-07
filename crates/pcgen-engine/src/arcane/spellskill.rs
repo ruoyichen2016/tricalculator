@@ -22,8 +22,8 @@ impl Engine {
                 "Supply the actual Spellskill action ruling, resolved activation circumstances and source; the magazine does not assign an action or ability type",
             ));
         }
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let actor = d
             .class_play
             .scene
@@ -105,23 +105,18 @@ impl Engine {
             .ok_or_else(|| EngineError::overflow("Spellskill duration overflow"))?;
         match action {
             SpellskillActivationAction::ExternallyResolved | SpellskillActivationAction::Free => {}
-            SpellskillActivationAction::Swift => crate::reactive_actions::spend_swift(&mut state)
-                .map_err(EngineError::from_legacy)?,
+            SpellskillActivationAction::Swift => crate::reactive_actions::spend_swift(&mut state)?,
             SpellskillActivationAction::Immediate => {
-                crate::reactive_actions::spend_immediate(&mut state)
-                    .map_err(EngineError::from_legacy)?
+                crate::reactive_actions::spend_immediate(&mut state)?
             }
             SpellskillActivationAction::Move => {
-                crate::reactive_actions::spend_move_action(&mut state)
-                    .map_err(EngineError::from_legacy)?
+                crate::reactive_actions::spend_move_action(&mut state)?
             }
             SpellskillActivationAction::Standard => {
-                crate::reactive_actions::spend_standard_action(&mut state)
-                    .map_err(EngineError::from_legacy)?
+                crate::reactive_actions::spend_standard_action(&mut state)?
             }
             SpellskillActivationAction::FullRound => {
-                crate::reactive_actions::spend_full_round_action(&mut state)
-                    .map_err(EngineError::from_legacy)?
+                crate::reactive_actions::spend_full_round_action(&mut state)?
             }
         }
         crate::divine_mind::interrupt_aura_meditation(

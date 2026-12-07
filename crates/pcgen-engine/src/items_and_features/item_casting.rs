@@ -407,11 +407,10 @@ impl Engine {
         Option<u32>,
         bool,
     )> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
-        self.require_shape_trigger_item(d)
-            .map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
+        self.require_shape_trigger_item(d)?;
         if crate::combat::condition(&d.class_play, "self", "fascinated") {
             return Err(EngineError::rule_failure(
                 "Cannot take this action while fascinated",

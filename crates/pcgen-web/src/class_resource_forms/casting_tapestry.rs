@@ -413,8 +413,8 @@ fn render_cast_section(ui: &mut FormCtx, d: &CharacterDraft, engine: &Engine, sh
         .collect();
     let has_cast_history = !d.class_play.scene.native_illumination.is_empty()
         || !d.class_play.scene.resources.slots_spent.is_empty()
-        || !d.class_play.scene.resources.sudden_spent.is_empty()
-        || d.class_play.scene.resources.instant_spent > 0;
+        || !d.encounter_ledger.sudden_metamagic_spent_map().is_empty()
+        || d.encounter_ledger.instant_metamagic_spent() > 0;
     if castable_tracks.is_empty() && !has_cast_history && show_all {
         return;
     }
@@ -627,12 +627,12 @@ fn render_saved_spell_expenditure(ui: &mut FormCtx, d: &CharacterDraft) {
                 list.push_item(format!("{track}: level {level} · {spent} slots spent"));
             }
         }
-        for (feat, spent) in &d.class_play.scene.resources.sudden_spent {
+        for (feat, spent) in d.encounter_ledger.sudden_metamagic_spent_map() {
             list.push_item(format!("Sudden {feat}: {spent} uses spent today"));
         }
         list.push_item(format!(
             "Instant Metamagic: {} uses spent today",
-            d.class_play.scene.resources.instant_spent
+            d.encounter_ledger.instant_metamagic_spent()
         ));
         list.render_list(ui.out);
     });

@@ -176,9 +176,7 @@ impl Engine {
         }
         let origin = EffectOrigin::SpellLike {
             actor_id: actor_id.into(),
-            creature_type: self
-                .magical_creature_type(&aura_context, actor_id)
-                .map_err(EngineError::from_legacy)?,
+            creature_type: self.magical_creature_type(&aura_context, actor_id)?,
         };
         let caster_spirit = self
             .spirit_shaman_target_eligibility(&aura_context, actor_id, None)

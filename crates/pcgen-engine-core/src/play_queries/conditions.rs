@@ -349,7 +349,7 @@ pub mod combat {
             });
         }
         let warlock = d.level_in_class("Warlock");
-        if warlock >= 3 && !d.class_play.combat.tactics.warlock_supernatural_suppressed {
+        if warlock >= 3 && !d.encounter_ledger.is_warlock_supernatural_suppressed() {
             rules.push(PhysicalReduction {
                 amount: 1
                     + crate::play_queries::warlock_skill_invocations::effective_invocation_level(d)

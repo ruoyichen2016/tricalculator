@@ -444,7 +444,7 @@ fn render_wu_jen_secrets_and_taboos(
             .paragraph("History-backed choices are checked against spells known in that acquisition frame. Later spell knowledge does not qualify an earlier secret.")
             .paragraph("Choose the spell and modification for the selected acquisition slot.")
             .select("Known Wu Jen spell", "wu_jen_secret_spell", spell_opts)
-            .when_some(catalog_err, |g, err| g.error_note(err))
+            .when_some(catalog_err, |g, err| g.error_note(err.to_string()))
             .select("Permanent modification", "wu_jen_secret_modification", mod_opts)
             .input(
                 InputSpec::new(

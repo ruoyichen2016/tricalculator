@@ -21,6 +21,25 @@ fn finish(mut state: ClassPlay, success: bool, facts: Vec<String>) -> EngineResu
         .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
     Ok(PlayResult {
         state,
+        ledger: None,
+        success,
+        facts,
+    })
+}
+
+fn finish_with_ledger(
+    mut state: ClassPlay,
+    ledger: pcgen_core::encounter_ledger::EncounterLedger,
+    success: bool,
+    facts: Vec<String>,
+) -> EngineResult<PlayResult> {
+    state.revision = state
+        .revision
+        .checked_add(1)
+        .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
+    Ok(PlayResult {
+        state,
+        ledger: Some(ledger),
         success,
         facts,
     })
@@ -236,7 +255,7 @@ impl Engine {
                         .checked_mul(w.minutes_per_level)
                         .and_then(|v| v.checked_mul(60))
                         .ok_or_else(|| EngineError::overflow("Wing allowance overflow"))?,
-                    d.class_play.scene.resources.wings_seconds,
+                    d.encounter_ledger.favored_soul_wings_seconds_spent(),
                 );
             }
             for f in &m.sacred_spells {
@@ -303,6 +322,8 @@ impl Engine {
     ) -> EngineResult<PlayResult> {
         let mut request = request.clone();
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
+        let mut ledger_changed = false;
         match &mut request {
             ClassActionRequest::SacredSpell { spell, spent } => {
                 let allowance = self
@@ -314,7 +335,7 @@ impl Engine {
                 *spent = allowance.spent;
             }
             ClassActionRequest::GrowWings { spent_seconds, .. } => {
-                *spent_seconds = state.scene.resources.wings_seconds
+                *spent_seconds = ledger.favored_soul_wings_seconds_spent()
             }
             ClassActionRequest::Exorcism { .. } => {
                 if victim.trim().is_empty() || possessor.trim().is_empty() {
@@ -362,12 +383,12 @@ impl Engine {
                 );
             }
             ClassActionRequest::GrowWings { use_seconds, .. } => {
-                state.scene.resources.wings_seconds = state
-                    .scene
-                    .resources
-                    .wings_seconds
+                let next = ledger
+                    .favored_soul_wings_seconds_spent()
                     .checked_add(*use_seconds)
                     .ok_or_else(|| EngineError::overflow("Wing expenditure overflow"))?;
+                ledger.set_favored_soul_wings_seconds_spent(next);
+                ledger_changed = true;
             }
             ClassActionRequest::Exorcism { .. } if result.success => {
                 state
@@ -394,7 +415,11 @@ impl Engine {
         for (key, value) in result.modifiers {
             facts.push(format!("{key}: {value:+}"));
         }
-        finish(state, result.success, facts)
+        if ledger_changed {
+            finish_with_ledger(state, ledger, result.success, facts)
+        } else {
+            finish(state, result.success, facts)
+        }
     }
 
     pub fn use_metamagic_feature(
@@ -448,6 +473,8 @@ impl Engine {
         period: &str,
     ) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
+        let mut ledger_changed = false;
         match period {
             "day" => {
                 state.arcane.guardian_spirit_save = None;
@@ -465,15 +492,17 @@ impl Engine {
                 state.combat.tactics.daunting_used.clear();
                 state.combat.tactics.mettle_reward = false;
                 state.combat.tactics.extra_challenge = 0;
-                state.scene.resources.wings_seconds = 0;
-                state.divine.air_spent = 0;
+                ledger.set_favored_soul_wings_seconds_spent(0);
+                ledger.set_air_domain_spent(0);
                 state.scene.resources.turning_spent = 0;
-                state.scene.resources.instant_spent = 0;
-                state.scene.resources.sudden_spent.clear();
+                ledger.set_instant_metamagic_spent(0);
+                ledger.clear_sudden_metamagic_spent();
+                ledger_changed = true;
             }
             "week" => state.scene.resources.weekly.clear(),
             "spells" => {
-                self.apply_spell_recovery_refresh(d, &mut state)?;
+                self.apply_spell_recovery_refresh(d, &mut state, &mut ledger)?;
+                ledger_changed = true;
             }
             _ => {
                 return Err(EngineError::invalid_input(
@@ -481,19 +510,21 @@ impl Engine {
                 ));
             }
         }
-        finish(
-            state,
-            true,
-            vec![format!(
-                "New {period}: only resources with this refresh period were reset. Advance elapsed time separately."
-            )],
-        )
+        let facts = vec![format!(
+            "New {period}: only resources with this refresh period were reset. Advance elapsed time separately."
+        )];
+        if ledger_changed {
+            finish_with_ledger(state, ledger, true, facts)
+        } else {
+            finish(state, true, facts)
+        }
     }
 
     fn apply_spell_recovery_refresh(
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     ) -> EngineResult<()> {
         let mut recovery = d.clone();
         for loss in &mut recovery.class_play.divine.necromancy.timed_negative_levels {
@@ -566,7 +597,7 @@ impl Engine {
             .retain(|class, _| class.eq_ignore_ascii_case("Spirit Shaman"));
         state.scene.resources.prepared_spent.clear();
         state.divine.cleric_preparation_kinds.clear();
-        state.divine.cleric_domain_slots_spent.clear();
+        ledger.clear_cleric_domain_slots_spent();
         Ok(())
     }
 
@@ -627,7 +658,8 @@ impl Engine {
         fund_request(d, &mut request);
         let cast = self.cast_preview(d, &request)?;
         let mut state = d.class_play.clone();
-        record_cast_costs(d, &mut state, &request, &cast, false)?;
+        let mut ledger = d.encounter_ledger.clone();
+        record_cast_costs(d, &mut state, &mut ledger, &request, &cast, false)?;
         crate::feature_resolution::consume_spell_feints(&mut state);
         if self
             .pack()
@@ -731,7 +763,7 @@ impl Engine {
             .ok_or_else(|| EngineError::rule_failure("Tapestry unavailable"))?
             .stored
             .push(stored);
-        finish(state, true, facts)
+        finish_with_ledger(state, ledger, true, facts)
     }
 
     pub fn release_weaving(
@@ -929,13 +961,14 @@ pub(crate) fn fund_request(d: &CharacterDraft, request: &mut CastRequest) {
         .map(|t| t.stored.len() as u32)
         .unwrap_or(0);
     request.turning_spent = d.class_play.scene.resources.turning_spent;
-    request.instant_spent = d.class_play.scene.resources.instant_spent;
-    request.sudden_spent = d.class_play.scene.resources.sudden_spent.clone();
+    request.instant_spent = d.encounter_ledger.instant_metamagic_spent();
+    request.sudden_spent = d.encounter_ledger.sudden_metamagic_spent_map();
 }
 
 fn record_cast_costs(
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     request: &CastRequest,
     cast: &crate::magic::CastResolution,
     domain_slot: bool,
@@ -999,25 +1032,25 @@ fn record_cast_costs(
             .checked_add(*cost)
             .ok_or_else(|| EngineError::overflow("Feature resource overflow"))?;
     }
-    let slots = if domain_slot {
-        state
-            .divine
-            .cleric_domain_slots_spent
-            .entry(cast.paid_slot_level)
-            .or_default()
+    if domain_slot {
+        let next = ledger
+            .cleric_domain_slot_spent(cast.paid_slot_level)
+            .checked_add(cast.paid_slots)
+            .ok_or_else(|| EngineError::overflow("Slot expenditure overflow"))?;
+        ledger.set_cleric_domain_slot_spent(cast.paid_slot_level, next);
     } else {
-        state
+        let slots = state
             .scene
             .resources
             .slots_spent
             .entry(request.class_id.to_ascii_lowercase())
             .or_default()
             .entry(cast.paid_slot_level)
-            .or_default()
-    };
-    *slots = slots
-        .checked_add(cast.paid_slots)
-        .ok_or_else(|| EngineError::overflow("Slot expenditure overflow"))?;
+            .or_default();
+        *slots = slots
+            .checked_add(cast.paid_slots)
+            .ok_or_else(|| EngineError::overflow("Slot expenditure overflow"))?;
+    }
     if request.class_id.eq_ignore_ascii_case("Spirit Shaman") {
         let record = state.spirit.spirit_meditation.as_mut().ok_or_else(|| {
             EngineError::missing_evidence(
@@ -1039,11 +1072,15 @@ fn record_cast_costs(
         .checked_add(cast.turning_cost)
         .ok_or_else(|| EngineError::overflow("Turning expenditure overflow"))?;
     if request.instant_metamagic.is_some() {
-        state.scene.resources.instant_spent += 1;
+        let next = ledger
+            .instant_metamagic_spent()
+            .checked_add(1)
+            .ok_or_else(|| EngineError::overflow("Instant Metamagic overflow"))?;
+        ledger.set_instant_metamagic_spent(next);
     }
     for rule in &request.sudden {
-        let key = crate::magic::serde_rule_name(*rule).to_owned();
-        *state.scene.resources.sudden_spent.entry(key).or_default() += 1;
+        let key = crate::magic::serde_rule_name(*rule);
+        ledger.add_sudden_metamagic_spent(key, 1);
     }
     Ok(())
 }
@@ -1263,9 +1300,11 @@ impl Engine {
             },
         )?;
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         record_cast_costs(
             d,
             &mut state,
+            &mut ledger,
             &request,
             &cast,
             preparation_origin.is_some_and(|(domain, _)| domain),
@@ -1296,7 +1335,7 @@ impl Engine {
             domain_payment,
             &mut facts,
         )? {
-            return finish(state, false, facts);
+            return finish_with_ledger(state, ledger, false, facts);
         }
         let effect = self.record_spell_effect(
             d,
@@ -1345,7 +1384,7 @@ impl Engine {
                 ));
             }
         }
-        finish(state, true, facts)
+        finish_with_ledger(state, ledger, true, facts)
     }
 
     /// Explicit perceived-foe classification for spells whose effects start now.

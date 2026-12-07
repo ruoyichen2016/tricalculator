@@ -612,6 +612,7 @@ pub(super) fn execute(
             )?;
             Ok(PlayResult {
                 state: d.class_play.clone(),
+                ledger: None,
                 success: result.can_converse,
                 facts: vec![format!(
                     "Can converse: {}; Tongue of the Sun and Moon: {}; mutual hearing: {}; shared languages: {}. Attitude and control remain unchanged.",

@@ -92,8 +92,8 @@ fn compute_anchors(
             .any(|track| engine.spell_catalog(d, track).is_ok())
             || !d.class_play.scene.native_illumination.is_empty()
             || !d.class_play.scene.resources.slots_spent.is_empty()
-            || !d.class_play.scene.resources.sudden_spent.is_empty()
-            || d.class_play.scene.resources.instant_spent > 0
+            || !d.encounter_ledger.sudden_metamagic_spent_map().is_empty()
+            || d.encounter_ledger.instant_metamagic_spent() > 0
             || !vis.show_all;
         if has_cast {
             anchors.push(("cast", "Cast a spell"));

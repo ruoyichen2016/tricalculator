@@ -464,10 +464,12 @@ impl SlotTree {
     pub fn insert_node(&mut self, node: SlotNode) -> Result<(), SlotConflictError> {
         let partition = match validate_slot_path(&node.path) {
             Ok(p) => p,
-            Err(detail) => {
+            Err(err) => {
                 return Err(SlotConflictError::single(
                     node.path,
-                    SlotConflictReason::InvalidPath { detail },
+                    SlotConflictReason::InvalidPath {
+                        detail: err.to_string(),
+                    },
                     BTreeSet::new(),
                 ));
             }
@@ -738,9 +740,11 @@ impl SlotTree {
                 });
             }
             match validate_slot_path(key) {
-                Err(detail) => conflicts.push(SlotConflict {
+                Err(err) => conflicts.push(SlotConflict {
                     path: key.clone(),
-                    reason: SlotConflictReason::InvalidPath { detail },
+                    reason: SlotConflictReason::InvalidPath {
+                        detail: err.to_string(),
+                    },
                     involved_sources: BTreeSet::new(),
                 }),
                 Ok(SlotPartition::Chassis) => {

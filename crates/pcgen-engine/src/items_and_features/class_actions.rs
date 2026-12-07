@@ -266,8 +266,7 @@ impl Engine {
         }
         let prepared_key = format!("{}|{}", track_key, selected.spell.to_ascii_lowercase());
         if class.casting_type == pcgen_core::CastingType::Prepared
-            && d.prepared_copies(&class.id, &selected.spell)
-                .map_err(EngineError::from_legacy)?
+            && d.prepared_copies(&class.id, &selected.spell)?
                 <= d.class_play
                     .scene
                     .resources
@@ -295,8 +294,8 @@ impl Engine {
         track: &str,
         spell: &str,
     ) -> EngineResult<crate::class_play::PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         if !self.selected_class_pair_feat(d, "Ascetic Mage") {
             return Err(EngineError::rule_failure("Acquire Ascetic Mage first"));
         }
@@ -332,7 +331,7 @@ impl Engine {
         let track_key = class_id.to_ascii_lowercase();
         let prepared_key = format!("{}|{}", track_key, spell_name.to_ascii_lowercase());
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut state).map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_swift(&mut state)?;
         state
             .scene
             .resources
@@ -390,10 +389,9 @@ impl Engine {
             ));
         }
         let target = d
-            .class_play
-            .divine
-            .pending_smite_target
-            .as_ref()
+            .encounter_ledger
+            .pending_smite_target()
+            .map(str::to_string)
             .ok_or_else(|| EngineError::rule_failure("Declare the Smite Evil target first"))?;
         let mut state = d.class_play.clone();
         state.combat.tactics.devoted_inquisitor_save =
@@ -485,7 +483,7 @@ impl Engine {
     }
     /// Class-specific standing for a genuinely added level, not old history.
     pub fn require_class_advancement(&self, d: &CharacterDraft, class: &str) -> EngineResult<()> {
-        let current = d.materialized().map_err(EngineError::from_legacy)?;
+        let current = d.materialized()?;
         if class.eq_ignore_ascii_case("Cleric") {
             crate::cleric_faith::require(&current)?;
         }
@@ -528,9 +526,7 @@ impl Engine {
             }
         }
         if class.eq_ignore_ascii_case("Druid") {
-            return self
-                .require_druid_advancement(&current, class)
-                .map_err(EngineError::from_legacy);
+            return self.require_druid_advancement(&current, class);
         }
         if class.eq_ignore_ascii_case("Bard") || class.eq_ignore_ascii_case("Barbarian") {
             crate::spontaneous_domain::cleric_alignment_axes(&current.alignment).map_err(|_| {
@@ -767,9 +763,8 @@ impl Engine {
             ));
         }
         let allies = members.len();
-        let check = self
-            .skill_check_total(draft, "Craft (Weaving)", *roll, *threatened || *distracted)
-            .map_err(EngineError::from_legacy)?;
+        let check =
+            self.skill_check_total(draft, "Craft (Weaving)", *roll, *threatened || *distracted)?;
         let die = (*roll).unwrap_or(10);
         let skill = check - i64::from(die);
         result.feature = "Eldritch Tapestry".into();
@@ -1045,8 +1040,8 @@ impl Engine {
         draft: &CharacterDraft,
         request: &ClassActionRequest,
     ) -> EngineResult<ClassActionResolution> {
-        crate::monk_actions::require_action_available(draft).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(draft).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(draft)?;
+        crate::combat::require_attention(draft)?;
         let snapshot = self.evaluate(draft);
         if !snapshot.is_available() {
             return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));

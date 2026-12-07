@@ -329,7 +329,7 @@ fn spell_defenses_ledger_tracks_absorption_pools_and_active_wards() {
     // Syncing a ClassPlay with active Aura of Unluck projects wards onto ledger.
     let mut play = ClassPlay::default();
     play.scene.encounter.seconds = 12;
-    play.arcane.hexblade_unluck_until = Some(24);
+    ward_ledger.set_hexblade_unluck_until(Some(24));
     assert!(sync_spell_defenses_to_ledger(&play, &mut ward_ledger).is_ok());
     assert!(is_spell_ward_active_in_ledger(
         &ward_ledger,

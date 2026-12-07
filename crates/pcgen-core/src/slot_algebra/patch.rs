@@ -481,10 +481,12 @@ pub(crate) fn collect_patch_validation_errors(
     for (path, op) in &patch.ops {
         let partition = match validate_slot_path(path) {
             Ok(p) => Some(p),
-            Err(detail) => {
+            Err(err) => {
                 conflicts.push(SlotConflict {
                     path: path.clone(),
-                    reason: SlotConflictReason::InvalidPath { detail },
+                    reason: SlotConflictReason::InvalidPath {
+                        detail: err.to_string(),
+                    },
                     involved_sources: patch.sources.clone(),
                 });
                 None

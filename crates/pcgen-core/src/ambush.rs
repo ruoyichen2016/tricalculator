@@ -1,5 +1,6 @@
 //! Source-specific ambush declarations and effects; Dragon #344 is not merged
 //! with later similarly named feats from other publications.
+use crate::{CoreError, CoreResult};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,7 +36,7 @@ pub struct ShurikenUse {
 impl ShurikenStock {
     /// Call only at the actual throw event, not declaration or planning. A
     /// surviving miss is on the ground, not automatically back in inventory.
-    pub fn record_throw(&mut self, event: ShurikenUse) -> Result<(), String> {
+    pub fn record_throw(&mut self, event: ShurikenUse) -> CoreResult<()> {
         if self.available == 0
             || event.event.trim().is_empty()
             || event.event.len() > 200
@@ -46,49 +47,58 @@ impl ShurikenStock {
             || event.recovered
             || self.uses.iter().any(|old| old.event == event.event)
         {
-            return Err("Record a unique actual sourced throw from nonempty shuriken stock without automatic recovery".into());
+            return Err(CoreError::invalid_input("Record a unique actual sourced throw from nonempty shuriken stock without automatic recovery"));
         }
         let lost = if event.hit {
             if event.loss_die.is_some() {
-                return Err("A hit destroys shuriken without a recovery chance roll".into());
+                return Err(CoreError::rule_violation(
+                    "A hit destroys shuriken without a recovery chance roll",
+                ));
             }
             true
         } else {
             let die = event
                 .loss_die
                 .filter(|die| (1..=100).contains(die))
-                .ok_or("Supply the actual miss loss d100; 1-50 is destroyed or lost")?;
+                .ok_or_else(|| {
+                    CoreError::invalid_input(
+                        "Supply the actual miss loss d100; 1-50 is destroyed or lost",
+                    )
+                })?;
             die <= 50
         };
         if event.destroyed_or_lost != lost {
-            return Err(
-                "Shuriken disposition contradicts its actual hit or fifty-percent miss loss roll"
-                    .into(),
-            );
+            return Err(CoreError::rule_violation(
+                "Shuriken disposition contradicts its actual hit or fifty-percent miss loss roll",
+            ));
         }
         self.available -= 1;
         self.uses.push(event);
         Ok(())
     }
-    pub fn recover_miss(&mut self, event: &str, source: &str) -> Result<(), String> {
+    pub fn recover_miss(&mut self, event: &str, source: &str) -> CoreResult<()> {
         if source.trim().is_empty() || source.len() > 4000 {
-            return Err(
-                "Record the actual retrieval source after reaching the surviving shuriken".into(),
-            );
+            return Err(CoreError::invalid_input(
+                "Record the actual retrieval source after reaching the surviving shuriken",
+            ));
         }
         let index = self
             .uses
             .iter()
             .position(|record| record.event == event)
-            .ok_or("No recorded shuriken throw with that event identity")?;
+            .ok_or_else(|| {
+                CoreError::invalid_input("No recorded shuriken throw with that event identity")
+            })?;
         let record = &self.uses[index];
         if record.hit || record.destroyed_or_lost || record.recovered {
-            return Err("Only an unrecovered surviving missed shuriken can return to stock".into());
+            return Err(CoreError::rule_violation(
+                "Only an unrecovered surviving missed shuriken can return to stock",
+            ));
         }
         let available = self
             .available
             .checked_add(1)
-            .ok_or("Shuriken quantity overflow")?;
+            .ok_or_else(|| CoreError::overflow("Shuriken quantity overflow"))?;
         self.available = available;
         self.uses[index].recovered = true;
         self.uses[index]
@@ -186,7 +196,7 @@ pub fn throws_precision_packet(
     target: &str,
     dice: &[u32],
     sacrificed: u32,
-) -> Result<ThrowsPrecisionPacket, String> {
+) -> CoreResult<ThrowsPrecisionPacket> {
     if target.trim().is_empty()
         || target.len() > 200
         || !(1..=3).contains(&sacrificed)
@@ -195,7 +205,7 @@ pub fn throws_precision_packet(
         || sacrificed as usize >= dice.len()
         || dice.iter().any(|die| !(1..=6).contains(die))
     {
-        return Err("Supply a bounded actual target and individual Sudden Strike d6 rolls, sacrificing one to three dice while retaining damage".into());
+        return Err(CoreError::invalid_input("Supply a bounded actual target and individual Sudden Strike d6 rolls, sacrificing one to three dice while retaining damage"));
     }
     let (forgone, retained) = dice.split_at(sacrificed as usize);
     Ok(ThrowsPrecisionPacket {
@@ -213,13 +223,13 @@ pub fn flurry_of_throws_schedule(
     sudden_strike_dice: u32,
     sacrificed: u32,
     reading: ThrowsPenaltyReading,
-) -> Result<Vec<ThrowsAttackSlot>, String> {
+) -> CoreResult<Vec<ThrowsAttackSlot>> {
     if !(1..=1000).contains(&base_attack_bonus)
         || sudden_strike_dice < 4
         || !(1..=3).contains(&sacrificed)
         || sacrificed >= sudden_strike_dice
     {
-        return Err("Flurry of Throws scheduling requires positive BAB, at least four Sudden Strike dice and one to three sacrificed dice while retaining one".into());
+        return Err(CoreError::invalid_input("Flurry of Throws scheduling requires positive BAB, at least four Sudden Strike dice and one to three sacrificed dice while retaining one"));
     }
     let penalty = match reading {
         ThrowsPenaltyReading::AdditionalToRapidShot => 4,

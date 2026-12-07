@@ -76,17 +76,10 @@ fn validate_sla_transfer_actors<'a>(
 
 fn spend_stolen_sla_action(state: &mut ClassPlay, action: &SpellCastingTime) -> EngineResult<()> {
     match action {
-        SpellCastingTime::Swift => {
-            crate::reactive_actions::spend_swift(state).map_err(EngineError::from_legacy)
-        }
-        SpellCastingTime::Immediate => {
-            crate::reactive_actions::spend_immediate(state).map_err(EngineError::from_legacy)
-        }
-        SpellCastingTime::FullRound => crate::reactive_actions::spend_full_round_action(state)
-            .map_err(EngineError::from_legacy),
-        SpellCastingTime::Standard => {
-            crate::reactive_actions::spend_standard_action(state).map_err(EngineError::from_legacy)
-        }
+        SpellCastingTime::Swift => crate::reactive_actions::spend_swift(state),
+        SpellCastingTime::Immediate => crate::reactive_actions::spend_immediate(state),
+        SpellCastingTime::FullRound => crate::reactive_actions::spend_full_round_action(state),
+        SpellCastingTime::Standard => crate::reactive_actions::spend_standard_action(state),
         SpellCastingTime::Longer => Err(EngineError::not_implemented(
             "Longer SLA activation needs an uninterrupted workflow",
         )),
@@ -186,10 +179,7 @@ impl Engine {
         let plane = crate::monk_actions::actor_plane(&state, target);
         let mut source_context = d.clone();
         source_context.class_play = state.clone();
-        let magical_creature_type = Some(
-            self.magical_creature_type(&source_context, target)
-                .map_err(EngineError::from_legacy)?,
-        );
+        let magical_creature_type = Some(self.magical_creature_type(&source_context, target)?);
         state.psionics.corruption_sla_attempts.insert(
             attempt.into(),
             pcgen_core::corruption_aura::CorruptionSlaAttempt {
@@ -304,7 +294,7 @@ impl Engine {
         standard_available: bool,
         consume: Option<&pcgen_core::spelltheft::SpelleaterConsumption>,
     ) -> EngineResult<PlayResult> {
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::native_charge::require_ordinary_action(d)?;
         let mut result = self.transfer_spell_like(
             d,
             SpellLikeTransfer {
@@ -316,8 +306,7 @@ impl Engine {
                 consume,
             },
         )?;
-        crate::reactive_actions::spend_standard_action(&mut result.state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut result.state)?;
         result.facts.push("Willing SLA theft spends one standard action even when the executed attempt finds no available ability; actual own-turn tracking records the expenditure.".into());
         Ok(result)
     }
@@ -469,9 +458,9 @@ impl Engine {
                 "Hamper Magic replaces Steal Spell-Like Ability",
             ));
         }
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
         let level = d.level_in_class("Spellthief");
         let now = d.class_play.scene.encounter.seconds;
         if level < 5
@@ -682,9 +671,9 @@ impl Engine {
             ..
         } = req;
         crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
         if d.class_play.scene.encounter.rage.is_some() {
             return Err(EngineError::rule_failure(
                 "Rage prevents the concentration required to activate a stolen spell-like ability",
@@ -705,7 +694,7 @@ impl Engine {
             stored.ability.action,
             SpellCastingTime::Swift | SpellCastingTime::Immediate
         ) {
-            crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+            crate::native_charge::require_ordinary_action(d)?;
         }
         if stored.expires <= d.class_play.scene.encounter.seconds || !action_available || suppressed
         {

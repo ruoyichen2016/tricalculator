@@ -431,9 +431,9 @@ fn sync_druid_to_ledger(
             .map_err(ledger_error_to_engine_error)?;
     }
 
-    if let Some(until) = state
-        .divine
-        .druid_equipment_lockout_until
+    if let Some(until) = d
+        .encounter_ledger
+        .druid_equipment_lockout_until()
         .filter(|until| *until > now)
     {
         let key = LockoutKey::self_only(self_actor.clone(), DRUID_PROHIBITED_ARMOR_LOCKOUT_KIND);
@@ -704,10 +704,14 @@ pub fn sync_paladin_to_ledger(
     let level = d.level_in_class("Paladin");
     sync_paladin_pools(engine, d, state, ledger, &self_actor, level);
 
+    let pending_smite = d
+        .encounter_ledger
+        .pending_smite_target()
+        .map(str::to_string);
     ledger
         .relational_marks
         .retain(|key, _| !(key.source == self_actor && key.kind == SMITE_EVIL_MARK_KIND));
-    if let Some(target) = &state.divine.pending_smite_target {
+    if let Some(target) = pending_smite {
         let snapshot = engine.evaluate(d);
         let cha = snapshot
             .stats
@@ -1246,6 +1250,9 @@ impl Engine {
             *entry = (*entry).max(spent);
         }
         let play = self.declare_smite_evil(&staged, target)?;
+        if let Some(updated) = &play.ledger {
+            staged.encounter_ledger = updated.clone();
+        }
         sync_paladin_to_ledger(self, &staged, &play.state, &mut next_ledger)?;
         let pool = Some(ledger_pool_counter(
             &next_ledger,
@@ -1634,7 +1641,7 @@ mod tests {
             Ok(res) => res,
             Err(err) => panic!("record prohibited armor off failed: {err}"),
         };
-        druid.class_play = removed.state;
+        removed.apply_to(&mut druid);
         let locked_ledger = match engine.sync_divine_encounter_ledger(&druid) {
             Ok(l) => l,
             Err(err) => panic!("sync_divine_encounter_ledger failed: {err}"),
@@ -1646,9 +1653,8 @@ mod tests {
 
         let mut cleared_lockout_mirror = druid.clone();
         cleared_lockout_mirror
-            .class_play
-            .divine
-            .druid_equipment_lockout_until = None;
+            .encounter_ledger
+            .set_druid_equipment_lockout_until(None);
         assert!(matches!(
             engine.start_wild_shape_with_ledger(
                 &cleared_lockout_mirror,

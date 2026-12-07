@@ -456,6 +456,7 @@ impl Engine {
         ];
         let mut indices = [0i32; 2];
         let mut any_hit = false;
+        let mut ledger_changed = false;
         for attack in strikes {
             let hand = usize::from(attack.off_hand);
             let penalty = 2 + 5 * indices[hand];
@@ -465,7 +466,7 @@ impl Engine {
             } else {
                 (&katana, main)
             };
-            let (state, hit, events) = self.weapon_hit_with_delivery(
+            let outcome = self.weapon_hit_with_delivery(
                 &working,
                 &crate::combat::WeaponDeliveryContext {
                     strike: &attack.strike,
@@ -478,8 +479,12 @@ impl Engine {
                     ranged: None,
                 },
             )?;
-            working.class_play = state;
-            any_hit |= hit;
+            working.class_play = outcome.state;
+            if let Some(ledger) = outcome.ledger {
+                working.encounter_ledger = ledger;
+                ledger_changed = true;
+            }
+            any_hit |= outcome.hit;
             facts.push(format!(
                 "Daisho {} attack {}: total attack penalty -{penalty}; positive Strength damage {}.",
                 if attack.off_hand {
@@ -490,12 +495,16 @@ impl Engine {
                 indices[hand],
                 if attack.off_hand { "halved" } else { "full" }
             ));
-            facts.extend(events);
+            facts.extend(outcome.facts);
         }
         for weapon in [&katana.equipment, &wakizashi.equipment] {
             crate::weapon_finesse::close_sequence(&mut working.class_play, weapon, &mut facts);
         }
-        crate::feature_resolution::finish(working.class_play, any_hit, facts)
+        let mut res = crate::feature_resolution::finish(working.class_play, any_hit, facts)?;
+        if ledger_changed {
+            res.ledger = Some(working.encounter_ledger);
+        }
+        Ok(res)
     }
     pub fn record_samurai_prestige_permission(
         &self,

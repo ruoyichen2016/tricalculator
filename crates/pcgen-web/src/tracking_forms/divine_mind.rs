@@ -213,7 +213,7 @@ fn render_basic_auras_and_meditations(ui: &mut FormCtx, d: &CharacterDraft) {
             "Basic auras: {:?}; changed at {}; suppressed {}. {}",
             state.active,
             state.seconds,
-            d.class_play.psionics.divine_mind_aura_suppression.is_some(),
+            d.encounter_ledger.divine_mind_aura_suppression().is_some(),
             state.source
         ));
     }

@@ -169,10 +169,9 @@ impl Engine {
         d: &CharacterDraft,
         req: StealWillingSpellEffect<'_>,
     ) -> EngineResult<PlayResult> {
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::native_charge::require_ordinary_action(d)?;
         let mut result = self.transfer_spell_effect(d, req, false)?;
-        crate::reactive_actions::spend_standard_action(&mut result.state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut result.state)?;
         result.facts.push("Willing spell-effect theft spends one standard action even when the executed attempt transfers no effect; actual own-turn tracking records the expenditure.".into());
         Ok(result)
     }
@@ -294,7 +293,7 @@ impl Engine {
             standard_available,
         } = req;
         crate::spellthief::require_supernatural_use(d, "self")?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
         let level = d.level_in_class("Spellthief");
         let now = d.class_play.scene.encounter.seconds;
         if level < 2
@@ -427,9 +426,7 @@ impl Engine {
             })
             .ok_or_else(|| EngineError::rule_data("Source spell definition unavailable"))?;
         let personal = definition.profile.range == pcgen_core::magic::SpellRange::Personal;
-        let magical_type = self
-            .magical_creature_type(d, "self")
-            .map_err(EngineError::from_legacy)?;
+        let magical_type = self.magical_creature_type(d, "self")?;
         let oversized =
             self.exceeds_spell_target_size(d, "self", definition.profile.targeting.as_ref())?;
         let incompatible = definition.profile.targeting.as_ref().is_some_and(|rule| {

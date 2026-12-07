@@ -321,7 +321,7 @@ fn render_suppression_and_defenses(ui: &mut FormCtx, d: &CharacterDraft) {
         FormSpec::new("warlock_suppression", "Record Warlock suppression").checked(
             "Supernatural features suppressed",
             "suppressed",
-            d.class_play.combat.tactics.warlock_supernatural_suppressed,
+            d.encounter_ledger.is_warlock_supernatural_suppressed(),
         ),
     );
     if d.level_in_class("Warlock") >= 8 {

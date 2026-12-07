@@ -73,7 +73,6 @@ define_play_section! {
         pub divine_mind_perception_checks: BTreeMap<String, crate::magic::DivineMindPerceptionOutcome>,
         pub divine_mind_time_save_baselines: BTreeMap<String, crate::magic::DivineMindTimeSaveBaseline>,
         pub divine_mind_aura_meditations: Vec<crate::magic::DivineMindAuraMeditation>,
-        pub divine_mind_aura_suppression: Option<(u64, String)>,
         pub consumption_wound_uses: Vec<crate::consumption_mantle::ConsumptionWoundUse>,
         pub corruption_aura_check: Option<crate::corruption_aura::CorruptionAuraCheck>,
         pub corruption_aura_outcomes: BTreeMap<String, crate::corruption_aura::CorruptionAuraOutcome>,

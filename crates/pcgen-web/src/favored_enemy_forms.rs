@@ -150,6 +150,7 @@ pub(super) fn subtypes(d: &CharacterDraft, f: &BTreeMap<String, String>) -> Form
         .ok_or_else(|| FormError::rule_data("Revision overflow"))?;
     Ok(PlayResult {
         state,
+        ledger: None,
         success: true,
         facts: vec!["Scene creature subtypes recorded".into()],
     })
@@ -173,6 +174,7 @@ pub(super) fn skill(
         .ok_or_else(|| FormError::rule_data("Revision overflow"))?;
     Ok(PlayResult {
         state,
+        ledger: None,
         success: true,
         facts: vec![format!(
             "Skill check total {total}, including favored enemy {bonus:+}. Compare against the task DC or opposing check."

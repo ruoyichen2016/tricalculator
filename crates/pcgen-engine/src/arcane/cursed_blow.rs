@@ -137,9 +137,7 @@ impl Engine {
                     "Prepared sacrifice level must match its ordinary class-list level",
                 ));
             }
-            let copies = d
-                .prepared_copies(&class.id, &definition.name)
-                .map_err(EngineError::from_legacy)?;
+            let copies = d.prepared_copies(&class.id, &definition.name)?;
             let key = format!(
                 "{}|{}",
                 class.id.to_ascii_lowercase(),
@@ -256,7 +254,7 @@ impl Engine {
         will_die: u32,
         adjudication: &str,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
         let level = d.level_in_class("Spellthief");
         if level < 5
             || !d

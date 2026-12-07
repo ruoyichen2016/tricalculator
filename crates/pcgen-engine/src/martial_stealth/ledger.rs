@@ -170,20 +170,6 @@ fn remaining_rounds(expires: u64, now: u64) -> u32 {
         .max(1)
 }
 
-fn normalize_slug(raw: &str) -> String {
-    raw.trim()
-        .to_ascii_lowercase()
-        .chars()
-        .map(|ch| {
-            if ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' {
-                ch
-            } else {
-                '_'
-            }
-        })
-        .collect()
-}
-
 fn cease_prefixed_clocks(
     ledger: &mut EncounterLedger,
     actor: &ActorId,
@@ -210,7 +196,7 @@ fn clear_martial_conditions_and_masks(ledger: &mut EncounterLedger) {
             .retain(|entry| !entry.instance_id.starts_with(MARTIAL_CONDITION_PREFIX));
         state
             .suppression_masks
-            .retain(|mask| !mask.mask_id.starts_with(MARTIAL_SUPPRESSION_MASK_PREFIX));
+            .retain(|mask| mask.mask_id != NINJA_KI_SUPPRESSION_MASK_ID);
     }
 }
 
@@ -552,6 +538,7 @@ fn sync_martial_clocks(
 }
 
 fn sync_martial_vibrations_stuns_and_suppression(
+    d: &CharacterDraft,
     state: &ClassPlay,
     ledger: &mut EncounterLedger,
     self_actor: &ActorId,
@@ -619,28 +606,12 @@ fn sync_martial_vibrations_stuns_and_suppression(
         }
     }
 
-    for source in &state.martial_stealth.monk_ki_strike_suppressions {
-        ledger
-            .add_suppression_mask(
-                self_actor.clone(),
-                format!("{MONK_KI_STRIKE_MASK_PREFIX}{}", normalize_slug(source)),
-                BTreeSet::from([ConditionId::new("monk_ki_strike")]),
-                source.clone(),
-                None,
-            )
-            .map_err(ledger_error_to_engine_error)?;
+    for source in d.encounter_ledger.monk_ki_strike_suppressions() {
+        ledger.add_monk_ki_strike_suppression(&source);
     }
 
-    for source in &state.martial_stealth.monk_diamond_body_suppressions {
-        ledger
-            .add_suppression_mask(
-                self_actor.clone(),
-                format!("{MONK_DIAMOND_BODY_MASK_PREFIX}{}", normalize_slug(source)),
-                BTreeSet::from([ConditionId::new("monk_diamond_body")]),
-                source.clone(),
-                None,
-            )
-            .map_err(ledger_error_to_engine_error)?;
+    for source in d.encounter_ledger.monk_diamond_body_suppressions() {
+        ledger.add_monk_diamond_body_suppression(&source);
     }
 
     if state.combat.tactics.ninja_ki_suppressed {
@@ -758,22 +729,26 @@ fn sync_martial_marks_and_lockouts(
         }
     }
 
-    if let Some(targets) = state.scene.frightful_presence_save_immunity.get("self") {
-        for (target, &until) in targets {
-            let key = LockoutKey::per_target(
-                self_actor.clone(),
-                SAMURAI_FRIGHTFUL_PRESENCE_LOCKOUT_KIND,
-                target.as_str(),
-            );
-            if until > now {
-                let _ = record_lockout_seconds(
-                    ledger,
-                    key,
-                    until.saturating_sub(now),
-                    "Samurai Frightful Presence 24-hour save immunity",
-                )?;
-            } else {
-                ledger.cooldown_lockouts.remove(&key);
+    for (key, lockout) in &d.encounter_ledger.cooldown_lockouts {
+        if key.source.as_str() == "self"
+            && key.kind == pcgen_core::encounter_ledger_mirrors::FRIGHTFUL_PRESENCE_LOCKOUT_KIND
+        {
+            if let Some(target) = &key.target {
+                let samurai_key = LockoutKey::per_target(
+                    self_actor.clone(),
+                    SAMURAI_FRIGHTFUL_PRESENCE_LOCKOUT_KIND,
+                    target.as_str(),
+                );
+                if lockout.expires_seconds > now {
+                    let _ = record_lockout_seconds(
+                        ledger,
+                        samurai_key,
+                        lockout.expires_seconds.saturating_sub(now),
+                        "Samurai Frightful Presence 24-hour save immunity",
+                    )?;
+                } else {
+                    ledger.cooldown_lockouts.remove(&samurai_key);
+                }
             }
         }
     }
@@ -814,7 +789,7 @@ pub fn sync_martial_stealth_to_ledger(
     sync_martial_stealth_pools(engine, d, state, ledger, &self_actor);
     clear_martial_conditions_and_masks(ledger);
     sync_martial_clocks(state, ledger, &self_actor, now)?;
-    sync_martial_vibrations_stuns_and_suppression(state, ledger, &self_actor, now)?;
+    sync_martial_vibrations_stuns_and_suppression(d, state, ledger, &self_actor, now)?;
     sync_martial_marks_and_lockouts(engine, d, state, ledger, &self_actor, now)?;
     Ok(())
 }

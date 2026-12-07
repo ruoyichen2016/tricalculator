@@ -5,7 +5,7 @@ use super::reconstruct::{has_class_level_at_frame, has_class_through_level, Repl
 use crate::magic::{
     ExtraWuJenSpellSecret, SpellRule, WuJenBookAcquisition, WuJenElement, WuJenSpellSecret,
 };
-use crate::DraftSpell;
+use crate::{CoreError, CoreResult, DraftSpell};
 use std::collections::BTreeSet;
 
 fn is_wu_jen_spell(spell: &DraftSpell) -> bool {
@@ -33,12 +33,12 @@ pub(super) fn apply_elemental_mastery(
     ctx: &mut ReplayCtx<'_>,
     level: u32,
     element: WuJenElement,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     let acquired = has_class_level_at_frame(&ctx.source.advancement, level, "Wu Jen", 6);
     if !acquired || ctx.draft.wu_jen_elemental_mastery.is_some() {
-        return Err(
-            "Record one Elemental Mastery acquisition in the actual Wu Jen level-6 frame".into(),
-        );
+        return Err(CoreError::rule_violation(
+            "Record one Elemental Mastery acquisition in the actual Wu Jen level-6 frame",
+        ));
     }
     ctx.draft.wu_jen_elemental_mastery = Some(element);
     Ok(())
@@ -50,7 +50,7 @@ pub(super) fn apply_spell_secret(
     class_level: u32,
     secret: &WuJenSpellSecret,
     taboo: &str,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     let acquired = [3, 9, 12, 15, 18].contains(&class_level)
         && has_class_level_at_frame(&ctx.source.advancement, level, "Wu Jen", class_level);
     let known = is_known_for_secret(&ctx.draft.spells, &secret.spell);
@@ -69,7 +69,7 @@ pub(super) fn apply_spell_secret(
             old.spell.eq_ignore_ascii_case(&secret.spell) && old.modification == secret.modification
         })
     {
-        return Err("Spell Secret requires its actual class acquisition frame, a previously known Wu Jen spell, an unused modification and an additional taboo".into());
+        return Err(CoreError::rule_violation("Spell Secret requires its actual class acquisition frame, a previously known Wu Jen spell, an unused modification and an additional taboo"));
     }
     ctx.draft
         .wu_jen_spell_secrets
@@ -84,7 +84,7 @@ pub(super) fn apply_initial_taboo(
     ctx: &mut ReplayCtx<'_>,
     level: u32,
     taboo: &str,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     let acquired = has_class_level_at_frame(&ctx.source.advancement, level, "Wu Jen", 1);
     if !acquired
         || ctx.draft.wu_jen_taboos.contains_key(&1)
@@ -96,10 +96,9 @@ pub(super) fn apply_initial_taboo(
             .values()
             .any(|old| old.trim().eq_ignore_ascii_case(taboo.trim()))
     {
-        return Err(
-            "Record one distinct initial taboo in the actual Wu Jen level-1 acquisition frame"
-                .into(),
-        );
+        return Err(CoreError::rule_violation(
+            "Record one distinct initial taboo in the actual Wu Jen level-1 acquisition frame",
+        ));
     }
     ctx.draft.wu_jen_taboos.insert(1, taboo.trim().into());
     Ok(())
@@ -109,7 +108,7 @@ pub(super) fn apply_bonus_metamagic(
     ctx: &mut ReplayCtx<'_>,
     level: u32,
     feat: &str,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     let acquired = has_class_level_at_frame(&ctx.source.advancement, level, "Wu Jen", 1);
     if !acquired
         || feat.trim().is_empty()
@@ -120,9 +119,9 @@ pub(super) fn apply_bonus_metamagic(
             .iter()
             .any(|(pool, _)| pool.eq_ignore_ascii_case("wu_jen_bonus_metamagic_1"))
     {
-        return Err(
-            "Record one Wu Jen bonus metamagic feat in the actual first Wu Jen frame".into(),
-        );
+        return Err(CoreError::rule_violation(
+            "Record one Wu Jen bonus metamagic feat in the actual first Wu Jen frame",
+        ));
     }
     ctx.draft
         .abilities
@@ -139,7 +138,7 @@ pub(super) fn apply_extra_spell_secret(
     level: u32,
     slot: u32,
     record: &ExtraWuJenSpellSecret,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     let wu_level = ctx
         .source
         .advancement
@@ -186,7 +185,7 @@ pub(super) fn apply_extra_spell_secret(
             )
             .any(|old| old.trim().eq_ignore_ascii_case(record.taboo.trim()))
     {
-        return Err("Extra Spell Secret requires its historical Wu Jen ability, known spell, unique modification, additional taboo and unused feat ordinal".into());
+        return Err(CoreError::rule_violation("Extra Spell Secret requires its historical Wu Jen ability, known spell, unique modification, additional taboo and unused feat ordinal"));
     }
     ctx.draft
         .extra_wu_jen_spell_secrets
@@ -200,7 +199,7 @@ pub(super) fn apply_book_acquisition(
     class_level: u32,
     record: &WuJenBookAcquisition,
     spells: &[DraftSpell],
-) -> Result<(), String> {
+) -> CoreResult<()> {
     let acquired = has_class_level_at_frame(&ctx.source.advancement, level, "Wu Jen", class_level);
     let names = record
         .spells
@@ -240,7 +239,7 @@ pub(super) fn apply_book_acquisition(
                     .any(|old| old.name.eq_ignore_ascii_case(&spell.name) && is_wu_jen_spell(old))
         })
     {
-        return Err("Wu Jen free book acquisition requires its actual class frame, a matching spell/book record and distinct unprepared spell entries".into());
+        return Err(CoreError::rule_violation("Wu Jen free book acquisition requires its actual class frame, a matching spell/book record and distinct unprepared spell entries"));
     }
     ctx.draft.spells.extend(spells.iter().cloned());
     ctx.draft
@@ -254,7 +253,7 @@ pub(super) fn apply_copied_spell(
     level: u32,
     writing: &str,
     spell: &DraftSpell,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     let acquired = has_class_through_level(&ctx.source.advancement, level, "Wu Jen");
     if !acquired
         || writing.trim().is_empty()
@@ -272,7 +271,7 @@ pub(super) fn apply_copied_spell(
             .iter()
             .any(|old| old.name.eq_ignore_ascii_case(&spell.name) && is_wu_jen_spell(old))
     {
-        return Err("Historical new-spell copying requires an acquired Wu Jen track and a distinct unprepared book entry".into());
+        return Err(CoreError::rule_violation("Historical new-spell copying requires an acquired Wu Jen track and a distinct unprepared book entry"));
     }
     ctx.draft.spells.push(spell.clone());
     Ok(())
@@ -284,7 +283,7 @@ pub(super) fn apply_reconstructed_spell(
     operation: &str,
     spell: &DraftSpell,
     source_book: Option<&str>,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     let target = spell
         .book
         .as_deref()
@@ -327,7 +326,7 @@ pub(super) fn apply_reconstructed_spell(
                     .is_some_and(|(old, new)| old.trim().eq_ignore_ascii_case(new.trim()))
         })
     {
-        return Err("Book reconstruction requires a previously known Wu Jen spell, valid source and distinct physical receiving book".into());
+        return Err(CoreError::rule_violation("Book reconstruction requires a previously known Wu Jen spell, valid source and distinct physical receiving book"));
     }
     ctx.draft.spells.push(spell.clone());
     Ok(())

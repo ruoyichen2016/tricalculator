@@ -1,6 +1,6 @@
 //! Monk martial arts, Rogue/Scout/Tracking stealth state, ambush feats, and Spellthief precision strikes.
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 define_play_section! {
     /// Monk martial arts, Rogue/Scout/Tracking stealth state, ambush feats, and Spellthief precision strikes.
@@ -9,8 +9,6 @@ define_play_section! {
         pub stunned_held_drops: Vec<StunnedHeldDrop>,
         pub stunning_fist_used_turn: Option<u64>,
         pub devoted_inquisitor_dazes: Vec<DevotedInquisitorDaze>,
-        pub monk_ki_strike_suppressions: BTreeSet<String>,
-        pub monk_diamond_body_suppressions: BTreeSet<String>,
         pub ascetic_mage_empowerment: Option<AsceticMageEmpowerment>,
         pub empty_body: Option<EmptyBodyState>,
         /// Dimension Door action lock in the encounter's six-second turn model.

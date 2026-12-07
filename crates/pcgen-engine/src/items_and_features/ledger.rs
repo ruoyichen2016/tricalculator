@@ -728,23 +728,9 @@ pub fn sync_fear_effects_to_ledger(
     sync_ledger_clock_from_seconds(ledger, state.scene.encounter.seconds)?;
     let now = ledger.clock.elapsed_seconds;
 
-    for (origin, targets) in &state.scene.frightful_presence_save_immunity {
-        for (target, &until) in targets {
-            if until > now {
-                let key = LockoutKey::per_target(
-                    ActorId::new(origin.as_str()),
-                    FRIGHTFUL_PRESENCE_LOCKOUT_KIND,
-                    ActorId::new(target.as_str()),
-                );
-                record_lockout_seconds(
-                    ledger,
-                    key,
-                    until - now,
-                    format!("Frightful Presence 24h save immunity from {origin}"),
-                )?;
-            }
-        }
-    }
+    ledger.cooldown_lockouts.retain(|key, lockout| {
+        !(key.kind == FRIGHTFUL_PRESENCE_LOCKOUT_KIND && lockout.expires_seconds <= now)
+    });
 
     for (target, &until) in &state.scene.encounter.fear_immunity {
         if until > now {
@@ -1364,18 +1350,31 @@ impl Engine {
             FRIGHTFUL_PRESENCE_LOCKOUT_KIND,
             target,
         )) {
+            let current = merged_draft
+                .encounter_ledger
+                .frightful_presence_immunity_until(&request.origin, &request.target)
+                .unwrap_or(0);
             merged_draft
-                .class_play
-                .scene
-                .frightful_presence_save_immunity
-                .entry(request.origin.clone())
-                .or_default()
-                .entry(request.target.clone())
-                .and_modify(|until| *until = (*until).max(lockout.expires_seconds))
-                .or_insert(lockout.expires_seconds);
+                .encounter_ledger
+                .set_frightful_presence_immunity(
+                    &request.origin,
+                    &request.target,
+                    current.max(lockout.expires_seconds),
+                );
         }
         let play = self.resolve_external_frightful_presence(&merged_draft, request)?;
         let mut next_ledger = ledger.clone();
+        if let Some(updated) = &play.ledger {
+            if let Some(until) =
+                updated.frightful_presence_immunity_until(&request.origin, &request.target)
+            {
+                next_ledger.set_frightful_presence_immunity(
+                    &request.origin,
+                    &request.target,
+                    until,
+                );
+            }
+        }
         sync_fear_effects_to_ledger(&play.state, &mut next_ledger)?;
         Ok(ItemsFeaturesLedgerOutcome {
             play,
@@ -1847,11 +1846,6 @@ mod tests {
     fn fear_lockouts_clocks_and_non_destructive_suppression_reemerge() {
         let mut play = ClassPlay::default();
         play.scene.encounter.seconds = 12;
-        play.scene
-            .frightful_presence_save_immunity
-            .entry("red_dragon".to_string())
-            .or_default()
-            .insert("ally".to_string(), 12 + 86_400);
         play.scene.encounter.conditions.push(EncounterCondition {
             aura_radius_feet: None,
             source: "Frightful Presence (red_dragon)".to_string(),
@@ -1861,6 +1855,7 @@ mod tests {
         });
 
         let mut ledger = EncounterLedger::new();
+        ledger.set_frightful_presence_immunity("red_dragon", "ally", 12 + 86_400);
         if let Err(err) = sync_fear_effects_to_ledger(&play, &mut ledger) {
             panic!("sync_fear_effects_to_ledger failed: {err}");
         }

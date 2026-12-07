@@ -533,8 +533,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         let mut facts = vec![];
         let checks = self.resolve_invocation_checks(d, r, &plan, &mut state, &mut facts)?;
-        crate::reactive_actions::spend_standard_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         facts.push("The invocation attempt spends one standard action on the tracked actual own turn, including ASF or Concentration failure; later blast delivery does not spend it again.".into());
         crate::concentration::end_detection_concentration(&mut state);
         crate::touch_charges::discharge(&mut state, "A Warlock invocation was activated");
@@ -591,10 +590,10 @@ impl Engine {
         r: &SkillInvocationActivation,
     ) -> EngineResult<ResolvedInvocationPlan> {
         crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
+        crate::native_charge::require_ordinary_action(d)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
         let name =
             if r.name.eq_ignore_ascii_case("Eldritch Blast") && d.level_in_class("Warlock") >= 1 {
                 "Eldritch Blast".into()
@@ -923,10 +922,10 @@ impl Engine {
         name: &str,
         standard_available: bool,
     ) -> EngineResult<PlayResult> {
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
+        crate::native_charge::require_ordinary_action(d)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
         let actor = d
             .class_play
             .scene
@@ -952,8 +951,7 @@ impl Engine {
             .cloned()
             .ok_or_else(|| EngineError::rule_failure("No matching invocation effect"))?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         state.combat.tactics.warlock_skill_invocations.remove(&key);
         crate::primitives::sla::finish_checked(
             state,

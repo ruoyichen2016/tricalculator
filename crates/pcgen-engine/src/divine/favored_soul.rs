@@ -1063,14 +1063,12 @@ impl Engine {
                 "Record the actual supernatural suppression or resumption cause",
             ));
         }
-        let mut state = d.class_play.clone();
-        state.divine.favored_soul_suppression = if suppressed {
-            Some(source.trim().into())
-        } else {
-            None
-        };
-        crate::feature_resolution::finish(
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_favored_soul_suppression(suppressed.then_some(source.trim()));
+        crate::feature_resolution::finish_with_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Favored Soul supernatural DR suppression {suppressed}. Extraordinary resistance choices remain. No automatic antimagic detection or resource recovery. Source: {source}"
@@ -1150,8 +1148,8 @@ impl Engine {
                 != after.class_play.divine.favored_soul_wing_choice
             || before.class_play.divine.favored_soul_dr_choice
                 != after.class_play.divine.favored_soul_dr_choice
-            || before.class_play.divine.favored_soul_suppression
-                != after.class_play.divine.favored_soul_suppression
+            || before.encounter_ledger.favored_soul_suppression()
+                != after.encounter_ledger.favored_soul_suppression()
         {
             return Err(EngineError::rule_failure(
                 "Use native Favored Soul resistance acquisition; ordinary editing cannot rewrite permanent choices",

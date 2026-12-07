@@ -181,8 +181,7 @@ impl Engine {
                     n
                 }
             } else if r.target == "self" && cast.hit_point_damage != Some(false) {
-                self.spirit_form_spell_damage(d, casting, cast, n, facts)
-                    .map_err(EngineError::from_legacy)?
+                self.spirit_form_spell_damage(d, casting, cast, n, facts)?
             } else {
                 n
             };
@@ -334,6 +333,7 @@ impl Engine {
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(PlayResult {
             state,
+            ledger: None,
             success: true,
             facts,
         })
@@ -367,8 +367,7 @@ impl Engine {
                     damage: n,
                 },
                 facts,
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
         }
         let injury_start = state.combat.native_damage_events.len();
         let knight_hp = if r.target == "self" {
@@ -422,8 +421,7 @@ impl Engine {
                     after,
                 },
                 facts,
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
         }
         if r.target == "self" && n > 0 {
             let incapacitated = state

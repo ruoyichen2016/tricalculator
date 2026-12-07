@@ -520,6 +520,7 @@ fn execute_knight_movement_and_tumble(
     let query = |success: bool, facts: Vec<String>| {
         Ok(PlayResult {
             state: d.class_play.clone(),
+            ledger: None,
             success,
             facts,
         })

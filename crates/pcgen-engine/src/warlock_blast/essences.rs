@@ -359,8 +359,7 @@ impl Engine {
                     seconds: 3600,
                 },
                 facts,
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
         }
         record_essence_save(state, casting, target_id, saved);
         facts.push(format!(

@@ -378,14 +378,12 @@ impl Engine {
             .checked_mul(modified)
             .and_then(|x| x.checked_add(feature.dc_base))
             .ok_or_else(|| EngineError::overflow("Spellcraft DC overflow"))?;
-        let actual_total = self
-            .skill_check_total(
-                draft,
-                "Spellcraft",
-                request.roll,
-                request.threatened || request.distracted,
-            )
-            .map_err(EngineError::from_legacy)?;
+        let actual_total = self.skill_check_total(
+            draft,
+            "Spellcraft",
+            request.roll,
+            request.threatened || request.distracted,
+        )?;
         let total = i32::try_from(actual_total)
             .map_err(|_| EngineError::overflow("Spellcraft total overflow"))?;
         let modifier = total

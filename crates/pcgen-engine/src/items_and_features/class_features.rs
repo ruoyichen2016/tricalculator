@@ -375,9 +375,7 @@ impl Engine {
         let index = history
             .events
             .partition_point(|event| event.level <= acquired);
-        let mut historical = draft
-            .build_at(acquired, index)
-            .map_err(EngineError::from_legacy)?;
+        let mut historical = draft.build_at(acquired, index)?;
         historical
             .wu_jen_book_acquisitions
             .retain(|class_level, _| *class_level < level);
@@ -419,9 +417,7 @@ impl Engine {
                     },
                 },
             );
-        updated
-            .refresh_build_projection()
-            .map_err(EngineError::from_legacy)?;
+        updated.refresh_build_projection()?;
         self.require_wu_jen_native_acquisitions(&updated)?;
         updated.class_play.revision = updated
             .class_play
@@ -702,9 +698,7 @@ impl Engine {
         let index = history
             .events
             .partition_point(|event| event.level <= acquired);
-        let mut historical = draft
-            .build_at(acquired, index)
-            .map_err(EngineError::from_legacy)?;
+        let mut historical = draft.build_at(acquired, index)?;
         let wu_level = historical.level_in_class("Wu Jen");
         historical
             .wu_jen_spell_secrets
@@ -738,9 +732,7 @@ impl Engine {
                     action: pcgen_core::build::Acquisition::WuJenExtraSpellSecret { slot, record },
                 },
             );
-        updated
-            .refresh_build_projection()
-            .map_err(EngineError::from_legacy)?;
+        updated.refresh_build_projection()?;
         self.require_wu_jen_native_acquisitions(&updated)?;
         self.wu_jen_secret_modifications(&updated, "Wu Jen", spell)?;
         updated.class_play.revision = updated
@@ -1062,9 +1054,7 @@ impl Engine {
             let index = history
                 .events
                 .partition_point(|event| event.level <= acquired);
-            let historical = draft
-                .build_at(acquired, index)
-                .map_err(EngineError::from_legacy)?;
+            let historical = draft.build_at(acquired, index)?;
             let selected = self.select_wu_jen_bonus_metamagic(&historical, name)?;
             let feat = selected
                 .abilities
@@ -1100,9 +1090,7 @@ impl Engine {
                         action: pcgen_core::build::Acquisition::WuJenBonusMetamagic { feat },
                     },
                 );
-            updated
-                .refresh_build_projection()
-                .map_err(EngineError::from_legacy)?;
+            updated.refresh_build_projection()?;
             self.require_wu_jen_native_acquisitions(&updated)?;
             updated.class_play.revision = updated
                 .class_play
@@ -1259,9 +1247,7 @@ impl Engine {
                     action: pcgen_core::build::Acquisition::WuJenElementalMastery { element },
                 },
             );
-            updated
-                .refresh_build_projection()
-                .map_err(EngineError::from_legacy)?;
+            updated.refresh_build_projection()?;
             self.require_wu_jen_native_acquisitions(&updated)?;
         } else {
             updated.wu_jen_elemental_mastery = Some(element);
@@ -1417,9 +1403,7 @@ impl Engine {
                     },
                 },
             );
-            updated
-                .refresh_build_projection()
-                .map_err(EngineError::from_legacy)?;
+            updated.refresh_build_projection()?;
             self.require_wu_jen_native_acquisitions(&updated)?;
         } else {
             updated.wu_jen_taboos.insert(1, taboo.into());
@@ -1670,9 +1654,7 @@ impl Engine {
         let index = history
             .events
             .partition_point(|event| event.level <= acquired);
-        let mut historical = draft
-            .build_at(acquired, index)
-            .map_err(EngineError::from_legacy)?;
+        let mut historical = draft.build_at(acquired, index)?;
         historical
             .wu_jen_spell_secrets
             .retain(|level, _| *level < class_level);
@@ -1714,9 +1696,7 @@ impl Engine {
                     },
                 },
             );
-        updated
-            .refresh_build_projection()
-            .map_err(EngineError::from_legacy)?;
+        updated.refresh_build_projection()?;
         self.require_wu_jen_native_acquisitions(&updated)?;
         self.wu_jen_secret_modifications(&updated, "Wu Jen", spell)?;
         updated.class_play.revision = updated
@@ -2059,9 +2039,7 @@ impl Engine {
             {
                 return Err(EngineError::rule_failure(format!("Wu Jen acquisition requires the actual class-level-{required} advancement frame")));
             }
-            let mut before = draft
-                .build_at(event.level, index)
-                .map_err(EngineError::from_legacy)?;
+            let mut before = draft.build_at(event.level, index)?;
             let wu_level = before.level_in_class("Wu Jen");
             before
                 .wu_jen_spell_secrets
@@ -2722,9 +2700,7 @@ impl Engine {
             .ok_or_else(|| {
                 EngineError::invalid_input("Choose a native spell with current Cleric preparations")
             })?;
-        let copies = d
-            .prepared_copies("Cleric", &definition.name)
-            .map_err(EngineError::from_legacy)?;
+        let copies = d.prepared_copies("Cleric", &definition.name)?;
         if copies == 0 || ordinary.checked_add(domain) != Some(copies) || copies > 10000 {
             return Err(EngineError::invalid_input("Ordinary and domain copies must exactly partition the current positive prepared count"));
         }

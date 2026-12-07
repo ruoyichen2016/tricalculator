@@ -101,8 +101,7 @@ impl RuleStore {
             return Ok(engine);
         }
 
-        let loaded = load_or_compile_rule_source(&canonical, self.cache_dir.as_deref())
-            .map_err(FormError::rule_data)?;
+        let loaded = load_or_compile_rule_source(&canonical, self.cache_dir.as_deref())?;
         let engine = Arc::new(Engine::new(loaded.pack));
         engine.warm_index();
 

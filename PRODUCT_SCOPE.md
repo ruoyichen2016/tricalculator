@@ -7,8 +7,9 @@
 - 玩家角色 1–20 级。
 - 属性、种族、职业、专长、技能、豁免、BAB、AC、HP、多模态武器与握持拓扑、装备、法术（含奥术师混合施法与非 Vancian 五大子系统）、灵能、三层随从与遭遇状态机。
 - Gestalt、双进阶职业、可交换变体组合（`SlotTree`）、archetype/substitution、faith/divine lanes。
-- 仓内自包含的模块化 RAW TOML 规则库（`data/books/` + `data/lenses/` + `data/profiles/*.toml`，含 `pf1_crb` 与 `pf1_core`/`pf1_unchained`/`pf35_hybrid`），以及 PCGen `.pcc/.lst/.pcg` 导入与导出。
-- CLI + 零 JS Web 工作台 + Snapshot JSON + 文本/Markdown/HTML/Statblock/FoundryVTT + 外部只读 LuaLaTeX 四页矢量人物卡（`pcgen-tex`，Neo-Arcane / Ink-Saver）。
+- 仓内自包含的模块化 RAW TOML 规则库（`data/books/` + `data/lenses/` + `data/profiles/*.toml`，共 127 目录 / 115 书目 / 6 Profile，含纯桌面 `pf1_crb`〔含 8 个 CRB 进阶职业〕、`pf1_advanced`〔15 个 APG/ACG/UM/UC 职业 + Evangelist + 6 个变体，严格隔离 WotC〕与 `pf1_core`/`pf1_unchained`/`pf35_hybrid`，以及 11 个 PF1/混版黄金构筑验证），兼容 PCGen `.pcc/.lst/.pcg` 导入与导出。
+- 交互式构筑与遭遇体验：Web（`/build` + `/editor`）与 CLI（`--fcb`、`--archetype` / `level-up --preview`）一致支持分数 FCB 累计与 `SlotTree ⊗` 变体冲突预览；Web 零 JS 遭遇/决策台（`/play-cards` 与 `/decisions` / `/build`）提供交互式 `WieldTopology` 握持模式切换、Martial Flexibility 专长链选择、Shaman 每日灵魂重绑与 Skald `AuraConsent` 同意矩阵。
+- CLI + 零 JS Web 工作台（全站统一 `DecisionStatus` 状态徽章）+ 透镜感知 `pcgen-output`（7 种格式，含 Foundry VTT D35E 与 PF1 JSON）+ 外部只读 LuaLaTeX 四页矢量人物卡（`pcgen-tex::build_sheet_extras`，Neo-Arcane / Ink-Saver）。
 
 ## 明确包含
 

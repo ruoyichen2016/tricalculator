@@ -36,8 +36,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, e: &pcgen_e
 
 fn render_courage(ui: &mut FormCtx, d: &CharacterDraft) {
     ui.details("Aura of Courage suppression", |ui| {
-        let mut sources = d.class_play.divine.paladin_courage_suppressions.clone();
-        sources.extend(d.class_play.divine.paladin_courage_suppression.iter().cloned());
+        let sources = d.encounter_ledger.paladin_courage_suppressions();
         for source in sources {
             ui.form(
                 FormSpec::new("paladin_courage_suppression", "Remove this suppression source")
@@ -159,7 +158,7 @@ fn render_standing_and_smite(ui: &mut FormCtx, d: &CharacterDraft, e: &pcgen_eng
             }
         },
     );
-    if d.class_play.divine.pending_smite_target.is_some() && e.devoted_inquisitor_available(d) {
+    if d.encounter_ledger.pending_smite_target().is_some() && e.devoted_inquisitor_available(d) {
         ui.status_items(d.class_play.martial_stealth.devoted_inquisitor_dazes.iter().map(|fx| {
             format!(
                 "Devoted Inquisitor daze on {}: Will {} + {} vs DC {}, ends before own turn {}, ended {:?}; source {}.",

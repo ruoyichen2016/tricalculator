@@ -171,12 +171,9 @@ impl Engine {
             && crate::dragon_aura::compatible_totem(self.pack(), d)
             && origin.creature_type.eq_ignore_ascii_case("dragon");
         let previous_save = d
-            .class_play
-            .scene
-            .frightful_presence_save_immunity
-            .get(&r.origin)
-            .and_then(|targets| targets.get(&r.target))
-            .is_some_and(|until| *until > d.class_play.scene.encounter.seconds);
+            .encounter_ledger
+            .frightful_presence_immunity_until(&r.origin, &r.target)
+            .is_some_and(|until| until > d.class_play.scene.encounter.seconds);
         let dragon_recipient = origin.creature_type.eq_ignore_ascii_case("dragon")
             && target.creature_type.eq_ignore_ascii_case("dragon");
         let immune = dragon_resolve
@@ -205,6 +202,7 @@ impl Engine {
             )?)
         };
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         state
             .scene
             .frightful_presence_events
@@ -222,12 +220,7 @@ impl Engine {
                 .seconds
                 .checked_add(86400)
                 .ok_or_else(|| EngineError::overflow("Fear immunity time overflow"))?;
-            state
-                .scene
-                .frightful_presence_save_immunity
-                .entry(r.origin.clone())
-                .or_default()
-                .insert(r.target.clone(), until);
+            ledger.set_frightful_presence_immunity(&r.origin, &r.target, until);
             facts.push(format!("Successful Will save: immune to this source's Frightful Presence until second {until}; other sources remain independent."));
         } else if saved == Some(false) {
             apply_cumulative_fear(
@@ -268,6 +261,11 @@ impl Engine {
             facts.push(format!("Effective cumulative fear severity {} (1 shaken, 2 frightened, 3 panicked). Same-source repetition does not escalate; the worst combined stage persists while any participating effect remains.",effective_severity(&state,&r.target)));
             facts.push(format!("{} for {} rounds; leaving the initial radius does not invent an early duration end.",r.failed_condition,r.duration_rounds));
         }
-        crate::primitives::sla::finish_checked(state, immune || saved == Some(true), facts)
+        crate::primitives::sla::finish_checked_with_ledger(
+            state,
+            ledger,
+            immune || saved == Some(true),
+            facts,
+        )
     }
 }

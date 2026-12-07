@@ -71,8 +71,7 @@ impl Engine {
         power: SpellPowerType,
         rule: SpellRule,
     ) -> EngineResult<()> {
-        crate::spellthief::require_supernatural_use(draft, "self")
-            .map_err(EngineError::rule_failure)?;
+        crate::spellthief::require_supernatural_use(draft, "self")?;
         self.require_spell_rule_feat(draft, state, SpellRule::DivineMetamagic)?;
         if power != SpellPowerType::Divine {
             return Err(EngineError::rule_failure(
@@ -167,8 +166,7 @@ impl Engine {
                     range: accum.range,
                     multiplier: accum.range_multiplier,
                 },
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
             let per_feat = crate::metamagic::per_feat_metamagic_adjustment(
                 self.pack(),
                 draft,
@@ -256,8 +254,7 @@ impl Engine {
                 .ok_or_else(|| EngineError::overflow("Elemental Mastery caster level overflow"))?;
         }
         caster_level =
-            crate::spellthief::hampered_caster_level(&draft.class_play, "self", caster_level)
-                .map_err(EngineError::from_legacy)?;
+            crate::spellthief::hampered_caster_level(&draft.class_play, "self", caster_level)?;
         let mut duration = ctx.spell.profile.duration.clone();
         let mut range = ctx.spell.profile.range;
         if request.spellguard_touch {
@@ -289,8 +286,7 @@ impl Engine {
                     range,
                     multiplier: &mut range_multiplier,
                 },
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
             applied.push(*rule);
         }
         self.apply_request_metamagic_rules(
@@ -451,8 +447,7 @@ impl Engine {
                     "Instant Metamagic is unavailable or exhausted",
                 ));
             }
-            let metamagic_cost =
-                crate::metamagic::cost(self.pack(), rule).map_err(EngineError::rule_data)?;
+            let metamagic_cost = crate::metamagic::cost(self.pack(), rule)?;
             let adjusted = slot
                 + crate::class_features::improved_cost(
                     self.pack(),
@@ -543,12 +538,8 @@ impl Engine {
                 || paid_slot_level == 0
                 || base == 0
                 || draft
-                    .class_play
-                    .divine
-                    .cleric_domain_slots_spent
-                    .get(&paid_slot_level)
-                    .copied()
-                    .unwrap_or(0)
+                    .encounter_ledger
+                    .cleric_domain_slot_spent(paid_slot_level)
                     >= 1
             {
                 return Err(EngineError::rule_failure(
@@ -596,9 +587,7 @@ impl Engine {
         let payment_spell = domain_payment
             .map(|payment| payment.preparation.spell.as_str())
             .unwrap_or(&ctx.spell.name);
-        let copies = draft
-            .prepared_copies(&ctx.class.id, payment_spell)
-            .map_err(EngineError::from_legacy)?;
+        let copies = draft.prepared_copies(&ctx.class.id, payment_spell)?;
         let key = format!(
             "{}|{}",
             ctx.class.id.to_ascii_lowercase(),

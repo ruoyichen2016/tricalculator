@@ -28,18 +28,14 @@ impl Engine {
         request: &CastRequest,
     ) -> EngineResult<Option<pcgen_core::spirit_shaman::RetrievedSpiritSpell>> {
         let spirit_retrieved = if request.class_id.eq_ignore_ascii_case("Spirit Shaman") {
-            Some(
-                crate::spirit_shaman::retrieved_cast(draft, request)
-                    .map_err(EngineError::from_legacy)?,
-            )
+            Some(crate::spirit_shaman::retrieved_cast(draft, request)?)
         } else {
             None
         };
         if request.class_id.eq_ignore_ascii_case("Druid") {
-            crate::druid_actions::require_druid_power(draft).map_err(EngineError::rule_failure)?;
+            crate::druid_actions::require_druid_power(draft)?;
         }
-        self.require_wu_jen_taboo_spellcasting(draft)
-            .map_err(EngineError::rule_failure)?;
+        self.require_wu_jen_taboo_spellcasting(draft)?;
         if draft
             .class_play
             .arcane
@@ -143,23 +139,17 @@ impl Engine {
         }
         let base_class = find_class(self.pack(), &request.class_id)
             .ok_or_else(|| EngineError::invalid_input("Unknown casting class"))?;
-        let class = match self
-            .spellthief_casting_projection(draft, base_class)
-            .map_err(EngineError::from_legacy)?
-        {
+        let class = match self.spellthief_casting_projection(draft, base_class)? {
             Some(projected) => Cow::Owned(projected),
             None => Cow::Borrowed(base_class),
         };
         if class.id.eq_ignore_ascii_case("Cleric") {
-            self.require_cleric_spell_alignment(draft, &spell.descriptors)
-                .map_err(EngineError::rule_failure)?;
+            self.require_cleric_spell_alignment(draft, &spell.descriptors)?;
         }
-        let permanent_modifications = self
-            .wu_jen_secret_modifications(draft, &class.id, &spell.name)
-            .map_err(EngineError::from_legacy)?;
+        let permanent_modifications =
+            self.wu_jen_secret_modifications(draft, &class.id, &spell.name)?;
         if let Some(target) = request.target.as_deref() {
-            self.require_familiar_spell_target(draft, &spell.name, "self", target)
-                .map_err(EngineError::rule_failure)?;
+            self.require_familiar_spell_target(draft, &spell.name, "self", target)?;
         }
         let mut component_modifications = request.metamagic.clone();
         for rule in &permanent_modifications {
@@ -208,15 +198,13 @@ impl Engine {
             draft,
             &component_profile,
             component_modifications,
-        )
-        .map_err(EngineError::rule_failure)?;
+        )?;
         self.require_shape_spell_components(
             draft,
             &component_profile,
             component_modifications,
             &state.active_abilities,
-        )
-        .map_err(EngineError::rule_failure)?;
+        )?;
         if crate::concentration::grappled(&draft.class_play) {
             if !component_modifications.contains(&SpellRule::Still)
                 && component_profile.somatic != Some(false)

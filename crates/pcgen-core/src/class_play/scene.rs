@@ -36,7 +36,6 @@ define_play_section! {
         pub fear_escalations: BTreeMap<String, crate::fear::FearEscalation>,
         pub fear_save_sources: BTreeMap<String, crate::fear::FearSaveSource>,
         pub frightful_presence_events: BTreeMap<String, crate::fear::FrightfulPresenceEvent>,
-        pub frightful_presence_save_immunity: BTreeMap<String, BTreeMap<String, u64>>,
         pub native_illumination: BTreeMap<String, crate::magic::NativeIllumination>,
         pub light_dispels: BTreeMap<String, crate::magic::LightDispelOutcome>,
         pub native_initiative_checks: BTreeMap<String, NativeInitiativeCheck>,
@@ -173,15 +172,12 @@ pub struct ClassResources {
     pub prepared_spent: BTreeMap<String, u32>,
     pub daily: BTreeMap<String, u32>,
     pub weekly: BTreeMap<String, u32>,
-    pub wings_seconds: u32,
     /// Victim IDs protected from the same possessor; seconds remaining.
     pub exorcised: BTreeMap<String, BTreeMap<String, u32>>,
     pub tapestry: Option<TapestryState>,
     pub slots_spent: BTreeMap<String, BTreeMap<u32, u32>>,
     pub turning_spent: u32,
-    pub instant_spent: u32,
     pub trigger_items: BTreeMap<String, TriggerItem>,
-    pub sudden_spent: BTreeMap<String, u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

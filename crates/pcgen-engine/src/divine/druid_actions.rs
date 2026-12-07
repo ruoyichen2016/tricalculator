@@ -50,9 +50,8 @@ pub(crate) fn require_druid_power(d: &CharacterDraft) -> EngineResult<()> {
         ));
     }
     if let Some(until) = d
-        .class_play
-        .divine
-        .druid_equipment_lockout_until
+        .encounter_ledger
+        .druid_equipment_lockout_until()
         .filter(|until| *until > d.class_play.scene.encounter.seconds)
     {
         return Err(EngineError::rule_failure(format!(
@@ -169,7 +168,7 @@ impl Engine {
         if !class.eq_ignore_ascii_case("Druid") {
             return Ok(());
         }
-        let current = d.materialized().map_err(EngineError::from_legacy)?;
+        let current = d.materialized()?;
         if !druid_abilities_available(&current) {
             return Err(EngineError::rule_failure(
                 "Cannot gain a Druid level while standing is lost or alignment is prohibited; record appropriate atonement first",
@@ -291,6 +290,7 @@ impl Engine {
             .values()
             .any(|item| item.prohibited());
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         state.divine.druid_equipment_uses.insert(key, evidence);
         let after = state
             .divine
@@ -304,16 +304,15 @@ impl Engine {
                 .seconds
                 .checked_add(86400)
                 .ok_or_else(|| EngineError::overflow("Druid equipment lockout time overflow"))?;
-            state.divine.druid_equipment_lockout_until = Some(
-                state
-                    .divine
-                    .druid_equipment_lockout_until
-                    .unwrap_or(0)
-                    .max(until),
-            );
+            let next_until = ledger
+                .druid_equipment_lockout_until()
+                .unwrap_or(0)
+                .max(until);
+            ledger.set_druid_equipment_lockout_until(Some(next_until));
         }
-        crate::feature_resolution::finish(
+        crate::feature_resolution::finish_with_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Druid equipment evidence updated for {item}; prohibited use from recorded items {after}. Metal worn armor and nonwood shields trigger the core restriction. Ending the last recorded violation starts its 24-hour aftermath; any independent aggregate violation remains active. Inventory and don/doff actions are not changed."
@@ -337,6 +336,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         state.divine.druid_prohibited_equipment_worn = worn;
         if !worn {
             let until = state
@@ -345,16 +345,15 @@ impl Engine {
                 .seconds
                 .checked_add(86400)
                 .ok_or_else(|| EngineError::overflow("Druid equipment lockout time overflow"))?;
-            state.divine.druid_equipment_lockout_until = Some(
-                state
-                    .divine
-                    .druid_equipment_lockout_until
-                    .unwrap_or(0)
-                    .max(until),
-            );
+            let next_until = ledger
+                .druid_equipment_lockout_until()
+                .unwrap_or(0)
+                .max(until);
+            ledger.set_druid_equipment_lockout_until(Some(next_until));
         }
-        crate::feature_resolution::finish(
+        crate::feature_resolution::finish_with_ledger(
             state,
+            ledger,
             true,
             vec![if worn {
                 "Prohibited armor/shield use recorded: Druid casting and supernatural/spell-like class ability activation are blocked while it continues and for 24 hours after removal. This records an externally resolved equipment event; it does not equip an item or grant a free action.".into()
@@ -556,7 +555,7 @@ impl Engine {
             } else {
                 5
             };
-            let (state, hit, events) = self.weapon_hit_with_delivery(
+            let outcome = self.weapon_hit_with_delivery(
                 &working,
                 &crate::combat::WeaponDeliveryContext {
                     strike: &attack.strike,
@@ -569,11 +568,19 @@ impl Engine {
                     ranged: None,
                 },
             )?;
-            working.class_play = state;
-            any_hit |= hit;
-            facts.extend(events);
+            working.class_play = outcome.state;
+            if let Some(ledger) = outcome.ledger {
+                working.encounter_ledger = ledger;
+            }
+            any_hit |= outcome.hit;
+            facts.extend(outcome.facts);
         }
-        crate::feature_resolution::finish(working.class_play, any_hit, facts)
+        crate::feature_resolution::finish_with_ledger(
+            working.class_play,
+            working.encounter_ledger,
+            any_hit,
+            facts,
+        )
     }
 
     /// Natural Spell replaces components, not ordinary speech or item use.

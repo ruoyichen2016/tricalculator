@@ -23,6 +23,13 @@ pub(crate) struct WeaponDeliveryContext<'a> {
     pub ranged: Option<&'a RangedWeaponTerms>,
 }
 
+pub(crate) struct WeaponHitOutcome {
+    pub state: ClassPlay,
+    pub ledger: Option<pcgen_core::encounter_ledger::EncounterLedger>,
+    pub hit: bool,
+    pub facts: Vec<String>,
+}
+
 pub(super) struct PreparedWeaponAttack {
     pub granted_fate: i32,
     pub snap: CharacterSnapshot,
@@ -314,7 +321,7 @@ impl Engine {
         d: &CharacterDraft,
         strike: &MeleeStrike,
         iterative: i32,
-    ) -> EngineResult<(ClassPlay, bool, Vec<String>)> {
+    ) -> EngineResult<WeaponHitOutcome> {
         self.weapon_hit_in_routine(d, strike, iterative, false)
     }
 
@@ -324,7 +331,7 @@ impl Engine {
         strike: &MeleeStrike,
         iterative: i32,
         flurry_attack: bool,
-    ) -> EngineResult<(ClassPlay, bool, Vec<String>)> {
+    ) -> EngineResult<WeaponHitOutcome> {
         let setup = d
             .class_play
             .combat
@@ -363,7 +370,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         ctx: &WeaponDeliveryContext<'_>,
-    ) -> EngineResult<(ClassPlay, bool, Vec<String>)> {
+    ) -> EngineResult<WeaponHitOutcome> {
         // Phase 1: Validate request, consume Fate mantle melee declaration, evaluate snapshot & geometry.
         let (fate_context, prepared) = self.prepare_weapon_attack(d, ctx)?;
         let d = &fate_context;
@@ -394,7 +401,12 @@ impl Engine {
                 &mut commit.facts,
             )?;
             commit.facts.push("Weapon missed; no spell delivery".into());
-            return Ok((commit.state, false, commit.facts));
+            return Ok(WeaponHitOutcome {
+                state: commit.state,
+                ledger: commit.ledger,
+                hit: false,
+                facts: commit.facts,
+            });
         }
 
         // Phase 4: Critical confirmation, Strength damage, DR-bypass weapon traits, favored enemy.
@@ -423,7 +435,12 @@ impl Engine {
         commit
             .facts
             .push("Weapon hit; touch-spell resolution is independent of physical DR".into());
-        Ok((commit.state, true, commit.facts))
+        Ok(WeaponHitOutcome {
+            state: commit.state,
+            ledger: commit.ledger,
+            hit: true,
+            facts: commit.facts,
+        })
     }
 
     /// One ordinary melee weapon attack. No spell is cast or delivered by this
@@ -459,9 +476,13 @@ impl Engine {
                 "A conscious, unfascinated attacker is required",
             ));
         }
-        let (state, hit, mut facts) = self.weapon_hit(d, strike, 0)?;
-        facts.push("One melee attack resolved; no spell delivered.".into());
-        crate::feature_resolution::finish(state, hit, facts)
+        let mut outcome = self.weapon_hit(d, strike, 0)?;
+        outcome
+            .facts
+            .push("One melee attack resolved; no spell delivered.".into());
+        let mut res = crate::feature_resolution::finish(outcome.state, outcome.hit, outcome.facts)?;
+        res.ledger = outcome.ledger;
+        Ok(res)
     }
 }
 

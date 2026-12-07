@@ -345,12 +345,7 @@ impl Engine {
             )?
         };
         if included_scroll_synergy
-            && (!writing.scroll
-                || automatic.is_some()
-                || self
-                    .scroll_decipher_synergy(d)
-                    .map_err(EngineError::from_legacy)?
-                    == 0)
+            && (!writing.scroll || automatic.is_some() || self.scroll_decipher_synergy(d)? == 0)
         {
             return Err(EngineError::rule_failure(
                 "Previously included scroll synergy requires a scroll Spellcraft check and five actual Use Magic Device ranks",
@@ -382,14 +377,9 @@ impl Engine {
                     .reactive_actions
                     .as_ref()
                     .is_some_and(|turn| turn.own_turn_open);
-            let total = self
-                .skill_check_total(d, "Spellcraft", die, distracted)
-                .map_err(EngineError::from_legacy)?
+            let total = self.skill_check_total(d, "Spellcraft", die, distracted)?
                 + if writing.scroll && !included_scroll_synergy {
-                    i64::from(
-                        self.scroll_decipher_synergy(d)
-                            .map_err(EngineError::from_legacy)?,
-                    )
+                    i64::from(self.scroll_decipher_synergy(d)?)
                 } else {
                     0
                 }
@@ -424,8 +414,7 @@ impl Engine {
             );
         }
         if automatic.is_none() {
-            crate::reactive_actions::spend_full_round_action(&mut state)
-                .map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_full_round_action(&mut state)?;
         }
         crate::primitives::sla::finish_checked(state,passed,vec![format!("Writing {id}: deciphered {passed}, method {method}, Spellcraft total {total:?}. Automatic methods record an externally resolved actual effect/assistance; no Read Magic casting or cost is invented. A deciphered writing never needs this check again. Source: {source}")])
     }
@@ -544,8 +533,7 @@ impl Engine {
             ));
         }
         let copies = d
-            .prepared_copies("Wu Jen", &writing.spell)
-            .map_err(EngineError::from_legacy)?
+            .prepared_copies("Wu Jen", &writing.spell)?
             .checked_add(1)
             .ok_or_else(|| EngineError::overflow("Preparation count overflow"))?;
         // Check capacity, ability and expenditure before rolling; failure must not
@@ -565,10 +553,8 @@ impl Engine {
                 .reactive_actions
                 .as_ref()
                 .is_some_and(|turn| turn.own_turn_open);
-        let total = self
-            .skill_check_total(d, "Spellcraft", die, distracted)
-            .map_err(EngineError::from_legacy)?
-            + i64::from(school_modifier);
+        let total =
+            self.skill_check_total(d, "Spellcraft", die, distracted)? + i64::from(school_modifier);
         let dc = 15 + writing.level;
         let passed = total >= i64::from(dc);
         let mut updated = if passed { candidate } else { d.clone() };
@@ -636,9 +622,7 @@ impl Engine {
                 "Finish or abandon ongoing study/inscription before beginning another study day",
             ));
         }
-        let current = self
-            .actual_skill_ranks(d, "Spellcraft")
-            .map_err(EngineError::from_legacy)?;
+        let current = self.actual_skill_ranks(d, "Spellcraft")?;
         let failed = d
             .class_play
             .arcane
@@ -744,9 +728,7 @@ impl Engine {
                 "Complete the actual study day before supplying one valid comprehension Spellcraft d20",
             ));
         }
-        let current = self
-            .actual_skill_ranks(d, "Spellcraft")
-            .map_err(EngineError::from_legacy)?;
+        let current = self.actual_skill_ranks(d, "Spellcraft")?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
             return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
@@ -801,10 +783,8 @@ impl Engine {
                 .as_ref()
                 .is_some_and(|turn| turn.own_turn_open);
         let dc = 15 + writing.level;
-        let total = self
-            .skill_check_total(d, "Spellcraft", die, distracted)
-            .map_err(EngineError::from_legacy)?
-            + i64::from(school_modifier);
+        let total =
+            self.skill_check_total(d, "Spellcraft", die, distracted)? + i64::from(school_modifier);
         let understood = total >= i64::from(dc);
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
@@ -1412,9 +1392,7 @@ impl Engine {
                     },
                 },
             );
-            updated
-                .refresh_build_projection()
-                .map_err(EngineError::from_legacy)?;
+            updated.refresh_build_projection()?;
             self.require_wu_jen_native_acquisitions(&updated)?;
         } else {
             updated.spells.push(entry);

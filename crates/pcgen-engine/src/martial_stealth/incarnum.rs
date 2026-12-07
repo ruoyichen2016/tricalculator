@@ -505,9 +505,7 @@ fn execute_incarnum_attack_action(
         }
     }
     ctx.out.attacks.extend(attacks);
-    ctx.budget
-        .spend(ActionCost::FullRound)
-        .map_err(EngineError::from_legacy)?;
+    ctx.budget.spend(ActionCost::FullRound)?;
     if !ctx.p.soulchilling_used_this_round && ctx.snapshot.effects.soulchilling_strength > 0 {
         ctx.out.soulchilling_triggers_max = 1;
     }
@@ -586,9 +584,7 @@ fn execute_incarnum_action(
             }
             ctx.loadout = next;
             ctx.snapshot = check;
-            ctx.budget
-                .spend(ActionCost::Swift)
-                .map_err(EngineError::from_legacy)?;
+            ctx.budget.spend(ActionCost::Swift)?;
         }
         IncarnumAction::Blink { feet } => {
             if ctx.snapshot.effects.blink_distance_feet == 0
@@ -606,7 +602,7 @@ fn execute_incarnum_action(
             if !ctx.budget.available(cost) {
                 return Err(EngineError::rule_failure(err_msg));
             }
-            ctx.budget.spend(cost).map_err(EngineError::from_legacy)?;
+            ctx.budget.spend(cost)?;
             ctx.ended = true;
         }
         IncarnumAction::FullAttack | IncarnumAction::PouncingCharge { .. } => {
@@ -626,9 +622,7 @@ fn execute_incarnum_action(
                     "Sudden Leap distance exceeds supplied Jump check (double DC without running start)",
                 ));
             }
-            ctx.budget
-                .spend(ActionCost::Swift)
-                .map_err(EngineError::from_legacy)?;
+            ctx.budget.spend(ActionCost::Swift)?;
             ctx.out.log.push(
                 "Sudden Leap supplies movement, not an extra action; movement can provoke attacks of opportunity"
                     .into(),
@@ -641,9 +635,7 @@ fn execute_incarnum_action(
                 ));
             }
             ctx.mongoose = true;
-            ctx.budget
-                .spend(ActionCost::Swift)
-                .map_err(EngineError::from_legacy)?;
+            ctx.budget.spend(ActionCost::Swift)?;
         }
         IncarnumAction::WhiteRavenTactics {
             target_is_self,
@@ -677,9 +669,7 @@ fn execute_incarnum_action(
                         .into(),
                 );
             }
-            ctx.budget
-                .spend(ActionCost::Swift)
-                .map_err(EngineError::from_legacy)?;
+            ctx.budget.spend(ActionCost::Swift)?;
         }
         IncarnumAction::FastHealingTick => {
             execute_incarnum_fast_healing(ctx, index)?;

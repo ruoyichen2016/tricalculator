@@ -1,4 +1,5 @@
 //! Shared turn economy for deterministic replays; spell effect resolution is separate.
+use crate::{CoreError, CoreResult};
 use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReactiveActions {
@@ -42,9 +43,11 @@ impl TurnBudget {
             ActionCost::FullRound => self.full > 0 || (self.standard > 0 && self.movement > 0),
         }
     }
-    pub fn spend(&mut self, action: ActionCost) -> Result<(), String> {
+    pub fn spend(&mut self, action: ActionCost) -> CoreResult<()> {
         if !self.available(action) {
-            return Err(format!("No {action:?} action available"));
+            return Err(CoreError::rule_violation(format!(
+                "No {action:?} action available"
+            )));
         }
         match action {
             ActionCost::Standard => self.standard -= 1,
@@ -67,14 +70,16 @@ impl TurnBudget {
         }
         Ok(())
     }
-    pub fn grant(&mut self, action: ActionCost) -> Result<(), String> {
+    pub fn grant(&mut self, action: ActionCost) -> CoreResult<()> {
         let value = match action {
             ActionCost::Standard => &mut self.standard,
             ActionCost::Move => &mut self.movement,
             ActionCost::Swift => &mut self.swift,
             ActionCost::FullRound => &mut self.full,
         };
-        *value = value.checked_add(1).ok_or("Action budget overflow")?;
+        *value = value
+            .checked_add(1)
+            .ok_or_else(|| CoreError::overflow("Action budget overflow"))?;
         Ok(())
     }
 }

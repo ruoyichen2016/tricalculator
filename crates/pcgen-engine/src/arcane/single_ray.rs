@@ -127,10 +127,9 @@ impl Engine {
         visual: u32,
         nonvisual: u32,
     ) -> EngineResult<ValidatedRayDelivery<'a>> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confused_spell_target(d, &r.defense.target)
-            .map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confused_spell_target(d, &r.defense.target)?;
         let cast = d
             .class_play
             .scene
@@ -226,8 +225,7 @@ impl Engine {
                 "The ray requires an accessible target within its frozen {range}-foot range"
             )));
         }
-        crate::monk_actions::require_same_plane(&d.class_play, "self", &r.defense.target)
-            .map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_same_plane(&d.class_play, "self", &r.defense.target)?;
         let snapshot = self.evaluate(d);
         if !snapshot.is_available() {
             return Err(EngineError::missing_evidence(
@@ -249,8 +247,7 @@ impl Engine {
         snapshot: &CharacterSnapshot,
     ) -> EngineResult<RayAttackTerms> {
         let (invisible_attack, invisible_ac, _) =
-            crate::ninja_ghost::invisible_ranged_terms(d, &r.defense.target)
-                .map_err(EngineError::from_legacy)?;
+            crate::ninja_ghost::invisible_ranged_terms(d, &r.defense.target)?;
         let precise = self.pack().entities.iter().any(|entity| {
             entity.name.eq_ignore_ascii_case("Precise Shot")
                 && crate::effects::ability_matches_draft(self.pack(), d, entity)
@@ -282,19 +279,13 @@ impl Engine {
             .ok_or_else(|| EngineError::missing_evidence("Record target touch AC"))?
             .touch_ac
             - crate::dark_companion::penalty(d, &r.defense.target)
-            + self
-                .spirit_circle_recipient_ac_delta(d, &r.defense.target, cast.caster_spirit)
-                .map_err(EngineError::from_legacy)?
+            + self.spirit_circle_recipient_ac_delta(d, &r.defense.target, cast.caster_spirit)?
             + invisible_ac
-            + crate::combat::stunned_ac_delta(&d.class_play, &r.defense.target)
-                .map_err(EngineError::from_legacy)?
-            + crate::combat::helpless_ac_delta(&d.class_play, &r.defense.target)
-                .map_err(EngineError::from_legacy)?
-            + crate::combat::blinded_ac_delta(&d.class_play, &r.defense.target)
-                .map_err(EngineError::from_legacy)?
+            + crate::combat::stunned_ac_delta(&d.class_play, &r.defense.target)?
+            + crate::combat::helpless_ac_delta(&d.class_play, &r.defense.target)?
+            + crate::combat::blinded_ac_delta(&d.class_play, &r.defense.target)?
             + crate::combat::prone_ac_delta(&d.class_play, &r.defense.target, false)
-            + crate::necromancy::ability_delta(&d.class_play, &r.defense.target, "DEX")
-                .map_err(EngineError::from_legacy)?;
+            + crate::necromancy::ability_delta(&d.class_play, &r.defense.target, "DEX")?;
         Ok(RayAttackTerms {
             attack,
             ac,
@@ -342,8 +333,7 @@ impl Engine {
             visual,
             nonvisual,
             &mut facts,
-        )
-        .map_err(EngineError::from_legacy)?;
+        )?;
         let concealed = if hit && concealment > 0 {
             r.concealment_die
                 .filter(|die| (1..=100).contains(die))

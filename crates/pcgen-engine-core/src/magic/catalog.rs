@@ -236,7 +236,7 @@ impl Engine {
         track: &str,
     ) -> EngineResult<Vec<AccessibleSpell>> {
         if draft.build_history.is_some() {
-            let materialized = draft.materialized().map_err(EngineError::from_legacy)?;
+            let materialized = draft.materialized()?;
             return self.spell_catalog_checked(&materialized, track);
         }
         let mut errors = Vec::new();
@@ -347,7 +347,7 @@ impl Engine {
         &self,
         draft: &CharacterDraft,
         track: &str,
-    ) -> Result<Vec<AccessibleSpell>, String> {
-        self.spell_catalog_checked(draft, track).map_err(Into::into)
+    ) -> EngineResult<Vec<AccessibleSpell>> {
+        self.spell_catalog_checked(draft, track)
     }
 }

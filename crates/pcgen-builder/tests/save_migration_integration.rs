@@ -430,3 +430,292 @@ fn unpinned_mounted_extension_emits_no_false_hash_drift_and_nested_subordinate_s
         "missing extension in nested subordinate master_grants must suppress Companions"
     );
 }
+
+const RETIRED_TOP_LEVEL_CLASS_PLAY_KEYS: &[&str] = &[
+    "cleric_domain_slots_spent",
+    "air_spent",
+    "pending_smite_target",
+    "hexblade_curse_save_immunity",
+    "hexblade_unluck_until",
+    "druid_equipment_lockout_until",
+    "draconic_vigor_last_turn",
+    "fascinate_immunity",
+    "spirit_possession_bans",
+    "frightful_presence_save_immunity",
+    "hexblade_supernatural_suppressed",
+    "paladin_courage_suppression",
+    "paladin_courage_suppressions",
+    "favored_soul_suppression",
+    "divine_mind_aura_suppression",
+    "bard_suggestion_suppressions",
+    "monk_ki_strike_suppressions",
+    "monk_diamond_body_suppressions",
+];
+
+const RETIRED_RESOURCE_KEYS: &[&str] = &["instant_spent", "sudden_spent", "wings_seconds"];
+const RETIRED_TACTICS_KEYS: &[&str] = &["spellthief_next_swift", "warlock_supernatural_suppressed"];
+
+fn legacy_save_with_all_retired_mirrors(schema: u32) -> serde_json::Value {
+    let mut base_cp = pcgen_core::class_play::ClassPlay {
+        revision: 7,
+        ..Default::default()
+    };
+    base_cp.scene.encounter.seconds = 120;
+    let mut cp_val = match serde_json::to_value(&base_cp) {
+        Ok(v) => v,
+        Err(err) => panic!("failed serializing base ClassPlay: {err}"),
+    };
+    let Some(cp_obj) = cp_val.as_object_mut() else {
+        panic!("serialized ClassPlay must be a JSON object");
+    };
+    if let Some(res) = cp_obj
+        .get_mut("resources")
+        .and_then(serde_json::Value::as_object_mut)
+    {
+        res.insert("instant_spent".into(), serde_json::json!(2));
+        res.insert("sudden_spent".into(), serde_json::json!({ "empower": 1 }));
+        res.insert("wings_seconds".into(), serde_json::json!(180));
+    }
+    if let Some(tactics) = cp_obj
+        .get_mut("tactics")
+        .and_then(serde_json::Value::as_object_mut)
+    {
+        tactics.insert("spellthief_next_swift".into(), serde_json::json!(126));
+        tactics.insert(
+            "warlock_supernatural_suppressed".into(),
+            serde_json::json!(true),
+        );
+    }
+    for (k, v) in [
+        (
+            "cleric_domain_slots_spent",
+            serde_json::json!({ "1": 1, "3": 1 }),
+        ),
+        ("air_spent", serde_json::json!(2)),
+        ("pending_smite_target", serde_json::json!("balor")),
+        (
+            "hexblade_curse_save_immunity",
+            serde_json::json!({ "bandit": 86520 }),
+        ),
+        ("hexblade_unluck_until", serde_json::json!(156)),
+        ("druid_equipment_lockout_until", serde_json::json!(86520)),
+        ("draconic_vigor_last_turn", serde_json::json!(4)),
+        ("fascinate_immunity", serde_json::json!({ "guard": 86520 })),
+        (
+            "spirit_possession_bans",
+            serde_json::json!({ "host_a": { "ghost_x": 86520 } }),
+        ),
+        (
+            "frightful_presence_save_immunity",
+            serde_json::json!({ "red_dragon": { "ally_1": 86520 } }),
+        ),
+        ("hexblade_supernatural_suppressed", serde_json::json!(true)),
+        (
+            "paladin_courage_suppression",
+            serde_json::json!("legacy_antimagic"),
+        ),
+        (
+            "paladin_courage_suppressions",
+            serde_json::json!(["curse_zone"]),
+        ),
+        (
+            "favored_soul_suppression",
+            serde_json::json!("antimagic_field"),
+        ),
+        (
+            "divine_mind_aura_suppression",
+            serde_json::json!([120, "null_psionics_field"]),
+        ),
+        (
+            "bard_suggestion_suppressions",
+            serde_json::json!({ "sug_1": ["antimagic_cone"] }),
+        ),
+        (
+            "monk_ki_strike_suppressions",
+            serde_json::json!(["dead_magic_zone"]),
+        ),
+        (
+            "monk_diamond_body_suppressions",
+            serde_json::json!(["suppressed_temple"]),
+        ),
+    ] {
+        cp_obj.insert(k.into(), v);
+    }
+    serde_json::json!({
+        "schema": schema,
+        "application_version": "0.1.0",
+        "rules_fingerprint": "fnv1a64:mirrorupcast",
+        "data_ref": "mirror-upcast-ref",
+        "pcc": null,
+        "character": {
+            "id": format!("mirror-hero-s{schema}"),
+            "name": "Mirrored Veteran",
+            "race_id": "Human",
+            "campaign": "35e",
+            "alignment": "LG",
+            "stats": { "STR": 14, "DEX": 12, "CON": 14, "INT": 12, "WIS": 14, "CHA": 16 },
+            "class_play": cp_val
+        }
+    })
+}
+
+fn assert_all_23_mirrors_hydrated(ledger: &pcgen_core::encounter_ledger::EncounterLedger) {
+    assert_eq!(ledger.cleric_domain_slot_spent(1), 1);
+    assert_eq!(ledger.cleric_domain_slot_spent(3), 1);
+    assert_eq!(ledger.air_domain_spent(), 2);
+    assert_eq!(ledger.pending_smite_target(), Some("balor"));
+    assert_eq!(
+        ledger.hexblade_curse_save_immunity_until("bandit"),
+        Some(86_520)
+    );
+    assert_eq!(ledger.hexblade_unluck_until(), Some(156));
+    assert_eq!(ledger.druid_equipment_lockout_until(), Some(86_520));
+    assert_eq!(ledger.draconic_vigor_last_turn(), Some(4));
+    assert_eq!(ledger.bard_fascinate_immunity_until("guard"), Some(86_520));
+    assert_eq!(
+        ledger.spirit_possession_ban_until("host_a", "ghost_x"),
+        Some(86_520)
+    );
+    assert_eq!(
+        ledger.frightful_presence_immunity_until("red_dragon", "ally_1"),
+        Some(86_520)
+    );
+    assert!(ledger.is_hexblade_supernatural_suppressed());
+    let courage = ledger.paladin_courage_suppressions();
+    assert!(courage.contains("legacy_antimagic"));
+    assert!(courage.contains("curse_zone"));
+    assert_eq!(ledger.favored_soul_suppression(), Some("antimagic_field"));
+    assert_eq!(
+        ledger.divine_mind_aura_suppression(),
+        Some((120, "null_psionics_field"))
+    );
+    assert!(ledger
+        .bard_suggestion_suppressions("sug_1")
+        .contains("antimagic_cone"));
+    assert!(ledger
+        .monk_ki_strike_suppressions()
+        .contains("dead_magic_zone"));
+    assert!(ledger
+        .monk_diamond_body_suppressions()
+        .contains("suppressed_temple"));
+    assert_eq!(ledger.instant_metamagic_spent(), 2);
+    assert_eq!(ledger.sudden_metamagic_spent("empower"), 1);
+    assert_eq!(ledger.favored_soul_wings_seconds_spent(), 180);
+    assert_eq!(ledger.spellthief_next_swift(), 126);
+    assert!(ledger.is_warlock_supernatural_suppressed());
+}
+
+#[test]
+fn upcasts_all_23_retired_class_play_mirrors_into_encounter_ledger_and_reserializes_cleanly() {
+    for schema in [LEGACY_SAVE_SCHEMA, SAVE_SCHEMA] {
+        let payload = legacy_save_with_all_retired_mirrors(schema);
+        let raw_bytes = match serde_json::to_vec(&payload) {
+            Ok(b) => b,
+            Err(err) => panic!("failed serializing legacy mirror payload (schema {schema}): {err}"),
+        };
+        let loaded = match load_and_verify_bytes(&raw_bytes, &[]) {
+            Ok(o) => o,
+            Err(err) => panic!("failed upcasting legacy mirrors (schema {schema}): {err}"),
+        };
+        assert_eq!(loaded.envelope.schema, SAVE_SCHEMA);
+        assert_eq!(loaded.envelope.character.class_play.revision, 7);
+        assert_eq!(
+            loaded.envelope.character.class_play.scene.encounter.seconds,
+            120
+        );
+        assert_all_23_mirrors_hydrated(&loaded.envelope.character.encounter_ledger);
+
+        // Re-serialization must emit clean SAVE_SCHEMA = 3 JSON with ZERO retired ClassPlay keys.
+        let reencoded_val = match serde_json::to_value(&loaded.envelope) {
+            Ok(v) => v,
+            Err(err) => panic!("failed re-serializing upcasted envelope: {err}"),
+        };
+        let cp = match reencoded_val
+            .pointer("/character/class_play")
+            .and_then(serde_json::Value::as_object)
+        {
+            Some(obj) => obj,
+            None => panic!("re-serialized envelope missing /character/class_play object"),
+        };
+        for key in RETIRED_TOP_LEVEL_CLASS_PLAY_KEYS {
+            assert!(
+                !cp.contains_key(*key),
+                "re-serialized class_play must not contain retired mirror key `{key}`"
+            );
+        }
+        if let Some(res) = cp.get("resources").and_then(serde_json::Value::as_object) {
+            for key in RETIRED_RESOURCE_KEYS {
+                assert!(
+                    !res.contains_key(*key),
+                    "re-serialized class_play.resources must not contain retired key `{key}`"
+                );
+            }
+        }
+        if let Some(tactics) = cp.get("tactics").and_then(serde_json::Value::as_object) {
+            for key in RETIRED_TACTICS_KEYS {
+                assert!(
+                    !tactics.contains_key(*key),
+                    "re-serialized class_play.tactics must not contain retired key `{key}`"
+                );
+            }
+        }
+
+        // Second round-trip from clean JSON preserves every EncounterLedger value identically.
+        let reencoded_bytes = match serde_json::to_vec(&reencoded_val) {
+            Ok(b) => b,
+            Err(err) => panic!("failed encoding clean envelope bytes: {err}"),
+        };
+        let reloaded = match load_and_verify_bytes(&reencoded_bytes, &[]) {
+            Ok(o) => o,
+            Err(err) => panic!("failed second round-trip load: {err}"),
+        };
+        assert_eq!(
+            reloaded.envelope.character.encounter_ledger,
+            loaded.envelope.character.encounter_ledger
+        );
+        assert_all_23_mirrors_hydrated(&reloaded.envelope.character.encounter_ledger);
+    }
+}
+
+#[test]
+fn authoritative_encounter_ledger_takes_precedence_and_malformed_retired_mirror_fails_closed() {
+    let mut existing = pcgen_core::encounter_ledger::EncounterLedger::default();
+    existing.set_air_domain_spent(5);
+    existing.set_pending_smite_target(Some("lich"));
+    existing.set_druid_equipment_lockout_until(Some(99_999));
+
+    let mut payload = legacy_save_with_all_retired_mirrors(SAVE_SCHEMA);
+    let existing_val = match serde_json::to_value(&existing) {
+        Ok(v) => v,
+        Err(err) => panic!("serialize existing ledger failed: {err}"),
+    };
+    payload["character"]["encounter_ledger"] = existing_val;
+
+    let bytes = match serde_json::to_vec(&payload) {
+        Ok(b) => b,
+        Err(err) => panic!("serialize precedence payload failed: {err}"),
+    };
+    let loaded = match load_and_verify_bytes(&bytes, &[]) {
+        Ok(o) => o,
+        Err(err) => panic!("load precedence payload failed: {err}"),
+    };
+    let ledger = &loaded.envelope.character.encounter_ledger;
+    assert_eq!(ledger.air_domain_spent(), 5);
+    assert_eq!(ledger.pending_smite_target(), Some("lich"));
+    assert_eq!(ledger.druid_equipment_lockout_until(), Some(99_999));
+    // Non-conflicting retired fields still hydrate cleanly alongside existing entries.
+    assert_eq!(ledger.cleric_domain_slot_spent(1), 1);
+    assert!(ledger.is_warlock_supernatural_suppressed());
+
+    // Malformed retired mirror values fail closed with BuilderError::Json rather than silently dropping data.
+    let mut malformed = legacy_save_with_all_retired_mirrors(SAVE_SCHEMA);
+    malformed["character"]["class_play"]["air_spent"] = serde_json::json!("not_a_number");
+    let bad_bytes = match serde_json::to_vec(&malformed) {
+        Ok(b) => b,
+        Err(err) => panic!("serialize malformed payload failed: {err}"),
+    };
+    assert!(matches!(
+        load_and_verify_bytes(&bad_bytes, &[]),
+        Err(BuilderError::Json(_))
+    ));
+}

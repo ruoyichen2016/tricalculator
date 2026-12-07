@@ -140,8 +140,8 @@ pub struct PortableDepStamp {
 
 impl PortableDepStamp {
     /// Captures a portable content-addressed stamp for `target` relative to `anchor_dir`.
-    pub fn capture(anchor_dir: &Path, target: &Path) -> Result<Self, String> {
-        Self::capture_typed(anchor_dir, target).map_err(|e| e.to_string())
+    pub fn capture(anchor_dir: &Path, target: &Path) -> Result<Self, ImportError> {
+        Self::capture_typed(anchor_dir, target)
     }
 
     fn capture_typed(anchor_dir: &Path, target: &Path) -> Result<Self, ImportError> {
@@ -853,8 +853,11 @@ fn collect_toml_dependencies(canonical_toml: &Path) -> Result<Vec<DepStamp>, Imp
 /// The emitted snapshot contains no absolute host paths and no filesystem mtimes, allowing
 /// release archives to ship precompiled sibling `.gladpack` snapshots that hit cleanly after
 /// extraction on any machine or OS while invalidating immediately on any source edit.
-pub fn precompile_portable_snapshot(entry: &Path, out_path: &Path) -> Result<CachedLoad, String> {
-    precompile_portable_snapshot_typed(entry, out_path).map_err(|e| e.to_string())
+pub fn precompile_portable_snapshot(
+    entry: &Path,
+    out_path: &Path,
+) -> Result<CachedLoad, ImportError> {
+    precompile_portable_snapshot_typed(entry, out_path)
 }
 
 fn precompile_portable_snapshot_typed(
@@ -959,8 +962,8 @@ fn precompile_portable_snapshot_typed(
 pub fn load_or_compile_rule_source(
     path: &Path,
     cache_dir: Option<&Path>,
-) -> Result<CachedLoad, String> {
-    load_or_compile_rule_source_typed(path, cache_dir).map_err(|e| e.to_string())
+) -> Result<CachedLoad, ImportError> {
+    load_or_compile_rule_source_typed(path, cache_dir)
 }
 
 fn load_or_compile_rule_source_typed(

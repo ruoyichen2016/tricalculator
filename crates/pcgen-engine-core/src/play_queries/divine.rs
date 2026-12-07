@@ -244,7 +244,7 @@ pub mod favored_soul {
             }
         }
         if d.level_in_class("Favored Soul") < 20
-            || d.class_play.divine.favored_soul_suppression.is_some()
+            || d.encounter_ledger.favored_soul_suppression().is_some()
         {
             return Ok(None);
         }

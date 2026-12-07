@@ -1,12 +1,12 @@
 //! Structured error hierarchy for `pcgen-engine`.
 //!
-//! [`EngineError`] replaces ad-hoc `String` errors incrementally across the
-//! runtime engine while providing an explicit, exhaustive mapping to
-//! [`pcgen_core::build::DecisionStatus`] and zero-friction bridges for
-//! callers that still return `Result<_, String>`.
+//! [`EngineError`] provides a fully typed error vocabulary across the runtime
+//! engine with an explicit, exhaustive mapping to
+//! [`pcgen_core::build::DecisionStatus`] and direct `From` conversions from
+//! `pcgen-core` and `pcgen-formula` errors.
 
 use pcgen_core::build::{DecisionStatus, RuleDecision};
-use pcgen_core::RationalError;
+use pcgen_core::{CoreError, RationalError};
 use pcgen_formula::FormulaError;
 
 /// Convenience result alias for typed engine operations.
@@ -116,15 +116,6 @@ impl EngineError {
         Self::RuleFailure(message.into())
     }
 
-    /// Explicit migration bridge for unmigrated `Result<_, String>` errors.
-    ///
-    /// Prefer a more specific constructor (`invalid_input`, `missing_evidence`,
-    /// `needs_ruling`, `not_implemented`, `rule_data`, `overflow`, etc.) when
-    /// the error category is known.
-    pub fn from_legacy(message: impl Into<String>) -> Self {
-        Self::RuleFailure(message.into())
-    }
-
     /// Inner error detail without the category prefix added by `Display`.
     pub fn message(&self) -> &str {
         match self {
@@ -185,20 +176,23 @@ impl From<FormulaError> for EngineError {
     }
 }
 
+impl From<CoreError> for EngineError {
+    fn from(error: CoreError) -> Self {
+        match error {
+            CoreError::InvalidInput(msg) => Self::InvalidInput(msg),
+            CoreError::MissingEvidence(msg) => Self::MissingEvidence(msg),
+            CoreError::ArithmeticOverflow(msg) => Self::ArithmeticOverflow(msg),
+            CoreError::RuleViolation(msg) => Self::RuleFailure(msg),
+        }
+    }
+}
+
 impl From<RationalError> for EngineError {
     fn from(error: RationalError) -> Self {
         match error {
             RationalError::ZeroDenominator => Self::InvalidInput(error.to_string()),
             RationalError::Overflow => Self::ArithmeticOverflow(error.to_string()),
         }
-    }
-}
-
-/// Seamless bridge so functions still returning `Result<_, String>` can use `?`
-/// directly on any [`EngineResult`].
-impl From<EngineError> for String {
-    fn from(error: EngineError) -> Self {
-        error.to_string()
     }
 }
 
@@ -303,14 +297,31 @@ mod tests {
     }
 
     #[test]
-    fn from_legacy_wraps_string_as_rule_failure() {
-        let error = EngineError::from_legacy("legacy engine failure");
+    fn core_error_converts_to_matching_engine_variants() {
+        let invalid = EngineError::from(CoreError::invalid_input("bad slot path"));
+        assert_eq!(invalid, EngineError::InvalidInput("bad slot path".into()));
+        assert_eq!(invalid.decision_status(), DecisionStatus::Failed);
+
+        let missing = EngineError::from(CoreError::missing_evidence("history absent"));
         assert_eq!(
-            error,
-            EngineError::RuleFailure("legacy engine failure".to_string())
+            missing,
+            EngineError::MissingEvidence("history absent".into())
         );
-        assert_eq!(error.decision_status(), DecisionStatus::Failed);
-        assert_eq!(error.to_string(), "rule failure: legacy engine failure");
+        assert_eq!(missing.decision_status(), DecisionStatus::MissingEvidence);
+
+        let overflow = EngineError::from(CoreError::overflow("preparation count"));
+        assert_eq!(
+            overflow,
+            EngineError::ArithmeticOverflow("preparation count".into())
+        );
+        assert_eq!(overflow.decision_status(), DecisionStatus::Failed);
+
+        let violation = EngineError::from(CoreError::rule_violation("no standard action"));
+        assert_eq!(
+            violation,
+            EngineError::RuleFailure("no standard action".into())
+        );
+        assert_eq!(violation.decision_status(), DecisionStatus::Failed);
     }
 
     #[test]
@@ -320,7 +331,9 @@ mod tests {
             Ok(parsed)
         }
 
-        let err = parse_bad_formula().expect_err("malformed formula must fail");
+        let Err(err) = parse_bad_formula() else {
+            panic!("malformed formula must fail");
+        };
         assert!(matches!(err, EngineError::Formula(_)));
         assert_eq!(err.decision_status(), DecisionStatus::Failed);
         assert!(err.to_string().starts_with("formula error: "));
@@ -335,20 +348,5 @@ mod tests {
         let overflow = EngineError::from(RationalError::Overflow);
         assert!(matches!(overflow, EngineError::ArithmeticOverflow(_)));
         assert_eq!(overflow.decision_status(), DecisionStatus::Failed);
-    }
-
-    #[test]
-    fn engine_error_bridges_seamlessly_into_legacy_string_results() {
-        fn typed_helper() -> EngineResult<i32> {
-            Err(EngineError::missing_evidence("recorded level-1 choices"))
-        }
-
-        fn legacy_caller() -> Result<i32, String> {
-            let value = typed_helper()?;
-            Ok(value + 1)
-        }
-
-        let err = legacy_caller().expect_err("legacy caller should propagate EngineError");
-        assert_eq!(err, "missing evidence: recorded level-1 choices");
     }
 }

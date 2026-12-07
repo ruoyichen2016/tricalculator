@@ -54,7 +54,10 @@ pub fn apply_effects_with_index(
             Ok(d) => apply_effects_with_index(pack, &d, pack_index),
             Err(error) => {
                 let mut state = EffectState::default();
-                state.push_diagnostic(crate::snapshot::SnapshotDomain::CoreStats, error);
+                state.push_diagnostic(
+                    crate::snapshot::SnapshotDomain::CoreStats,
+                    error.to_string(),
+                );
                 state
             }
         };

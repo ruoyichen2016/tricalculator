@@ -137,14 +137,12 @@ pub mod animal_companion {
             self.companion_statistics_at_hd(d, selection, None)
         }
 
-        /// Compatibility bridge returning `Result<_, String>` for UI/legacy callers.
         pub fn animal_companion_statistics(
             &self,
             d: &CharacterDraft,
             selection: &AnimalCompanionSelection,
-        ) -> Result<Option<pcgen_core::druid::AnimalCompanionStatistics>, String> {
+        ) -> crate::EngineResult<Option<pcgen_core::druid::AnimalCompanionStatistics>> {
             self.animal_companion_statistics_checked(d, selection)
-                .map_err(Into::into)
         }
 
         fn validate_companion_base_profile(
@@ -498,9 +496,8 @@ pub mod animal_companion {
             &self,
             d: &CharacterDraft,
             selection: &AnimalCompanionSelection,
-        ) -> Result<AnimalCompanionGrowth, String> {
+        ) -> crate::EngineResult<AnimalCompanionGrowth> {
             self.animal_companion_growth_checked(d, selection)
-                .map_err(Into::into)
         }
     }
 }

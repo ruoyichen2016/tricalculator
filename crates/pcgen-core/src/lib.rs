@@ -20,6 +20,8 @@ pub mod decisions;
 pub mod dragon_aura;
 pub mod druid;
 pub mod encounter_ledger;
+pub mod encounter_ledger_mirrors;
+pub mod error;
 pub mod extensions;
 pub mod facet_mask;
 pub mod fate_granted;
@@ -94,6 +96,7 @@ pub use domain::{
     RacePlayability, SaveProgression, SizeDefinition, SkillDefinition, SpellDefinition,
     SpellPowerType, StatDefinition, TemplateDefinition, TemplateKind, TypedDefinitions,
 };
+pub use error::{CoreError, CoreResult};
 pub use faith::{evaluate_faith, FaithDecision};
 pub use fingerprint::{
     hash_parts, rules_fingerprint, stable_fingerprint, BuildProvenance, RuleFingerprintInput,

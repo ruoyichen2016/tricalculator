@@ -616,7 +616,7 @@ fn render_rules_section(out: &mut String, state: &AppState, engine: &Engine, pcc
                         }
                     });
                 }
-                Err(e) => ui::notice_form_error(out, &forms::FormError::rule_data(e)),
+                Err(e) => ui::notice_form_error(out, &forms::FormError::from(e)),
             }
         } else {
             out.push_str("<p>This character uses an imported PCC rule pack.</p>");

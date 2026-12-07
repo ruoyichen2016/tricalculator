@@ -167,10 +167,10 @@ impl Engine {
             source,
             trail,
         } = request;
-        crate::five_foot_step::require_no_step(&d.class_play).map_err(EngineError::from_legacy)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::five_foot_step::require_no_step(&d.class_play)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::native_charge::require_ordinary_action(d)?;
         if event.trim().is_empty()
             || event.len() > 200
             || d.class_play
@@ -302,7 +302,7 @@ impl Engine {
             }
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state).map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_move_action(&mut state)?;
         crate::five_foot_step::note_movement(&mut state);
         let lost_feints =
             crate::feature_resolution::break_feints_on_route(&mut state, "self", steps);
@@ -340,7 +340,7 @@ impl Engine {
             spot_bonus,
             movement_penalty,
         } = request;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
         if observer == "self"
             || !d.class_play.scene.actors.contains_key(observer)
             || !(1..=20).contains(&hide_die)
@@ -367,8 +367,7 @@ impl Engine {
             .actors
             .get(observer)
             .ok_or_else(|| EngineError::missing_evidence("Register observer"))?;
-        crate::necromancy::require_actor(&d.class_play, observer)
-            .map_err(EngineError::from_legacy)?;
+        crate::necromancy::require_actor(&d.class_play, observer)?;
         if watcher.dead
             || watcher.unconscious
             || crate::combat::condition(&d.class_play, observer, "unconscious")
@@ -400,16 +399,15 @@ impl Engine {
                     .unwrap_or_else(|| "Hiding is not permitted".into()),
             ));
         }
-        let hide = self
-            .skill_check_total(d, "Hide", Some(hide_die), true)
-            .map_err(EngineError::from_legacy)?
+        let hide = self.skill_check_total(d, "Hide", Some(hide_die), true)?
             + i64::from(eligibility.diversion_penalty)
             + i64::from(movement_penalty);
         let spot_adjustment =
-            i64::from(
-                crate::necromancy::ability_delta(&d.class_play, observer, "WIS")
-                    .map_err(EngineError::from_legacy)?,
-            ) - i64::from(crate::necromancy::negative_levels(&d.class_play, observer))
+            i64::from(crate::necromancy::ability_delta(
+                &d.class_play,
+                observer,
+                "WIS",
+            )?) - i64::from(crate::necromancy::negative_levels(&d.class_play, observer))
                 - i64::from(crate::combat::ability_check_condition_penalty(
                     &d.class_play,
                     observer,
@@ -522,7 +520,7 @@ impl Engine {
             source,
         } = attempt;
         require_visual_tracking(d)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_attention(d)?;
         let actor = d
             .class_play
             .scene
@@ -555,8 +553,7 @@ impl Engine {
         }
         // Validate current skill-use capability before any submitted long work
         // could expire the condition that originally prevented starting it.
-        self.skill_check_total(d, "Survival", Some(r.die), true)
-            .map_err(EngineError::from_legacy)?;
+        self.skill_check_total(d, "Survival", Some(r.die), true)?;
         let previous = d
             .class_play
             .martial_stealth
@@ -577,17 +574,15 @@ impl Engine {
         let mut context = d.clone();
         let mut facts = Vec::new();
         if required > 0 {
-            crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-            crate::reactive_actions::spend_full_round_action(&mut context.class_play)
-                .map_err(EngineError::from_legacy)?;
+            crate::monk_actions::require_action_available(d)?;
+            crate::reactive_actions::spend_full_round_action(&mut context.class_play)?;
             let elapsed = self.advance_ability_time(&context, required)?;
             context.class_play = elapsed.state;
             facts.extend(elapsed.facts);
             facts.push(format!("Completed {required} seconds of active retry search for trail {trail_id}; initial full-round work action spent. Intervening turns and uninterrupted work were confirmed by source {source}."));
         } else if !r.following {
-            crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-            crate::reactive_actions::spend_full_round_action(&mut context.class_play)
-                .map_err(EngineError::from_legacy)?;
+            crate::monk_actions::require_action_available(d)?;
+            crate::reactive_actions::spend_full_round_action(&mut context.class_play)?;
             facts.push("Finding tracks: initial full-round action spent. Followed-mile travel, where selected, remains an actual external task fact.".into());
         }
         let result = if let Some(event) = recorded_event {
@@ -657,7 +652,7 @@ impl Engine {
         r: &TrackingRequest,
     ) -> EngineResult<TrackingResult> {
         require_visual_tracking(d)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
         if !(1..=20).contains(&r.die) {
             return Err(EngineError::invalid_input("Supply a d20 roll from 1 to 20"));
         }
@@ -731,18 +726,13 @@ impl Engine {
             + i64::from(t.rain_hours)
             + if t.fresh_snow { 10 } else { 0 }
             + if t.hidden_trail { 5 } else { 0 };
-        let skill_total = self
-            .skill_check_total(&evaluated, "Survival", Some(r.die), true)
-            .map_err(EngineError::from_legacy)?;
+        let skill_total = self.skill_check_total(&evaluated, "Survival", Some(r.die), true)?;
         let survival_bonus = i32::try_from(skill_total - i64::from(r.die))
             .map_err(|_| EngineError::overflow("Tracking Survival modifier overflow"))?;
         let favored_enemy_bonus = r
             .tracked_enemy
             .as_ref()
-            .map(|target| {
-                self.favored_enemy_skill_bonus(d, target, "Survival")
-                    .map_err(EngineError::from_legacy)
-            })
+            .map(|target| self.favored_enemy_skill_bonus(d, target, "Survival"))
             .transpose()?
             .unwrap_or(0);
         let total = i64::from(favored_enemy_bonus) + skill_total + i64::from(pace_penalty);

@@ -49,18 +49,15 @@ pub(super) fn apply_commit_op(
         }
         ClassPlayRoute::Direct(ClassPlayOp::AirControl(op)) => {
             let result = air_control::execute(op, engine, character, fields)?;
-            character.class_play = result.state;
-            Ok(result.facts)
+            Ok(result.apply_to(character))
         }
         ClassPlayRoute::Direct(ClassPlayOp::NonVancian(op)) => {
             let result = crate::non_vancian_forms::execute(op, engine, character, fields)?;
-            character.class_play = result.state;
-            Ok(result.facts)
+            Ok(result.apply_to(character))
         }
         ClassPlayRoute::ClassResourceDelegate => {
             let result = crate::class_resource_forms::execute(engine, character, fields)?;
-            character.class_play = result.state;
-            Ok(result.facts)
+            Ok(result.apply_to(character))
         }
     }
 }

@@ -96,8 +96,8 @@ impl crate::Engine {
             }
         }
         if let Some(rolls) = care {
-            crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-            crate::combat::require_patient_attention(d).map_err(EngineError::from_legacy)?;
+            crate::monk_actions::require_action_available(d)?;
+            crate::combat::require_patient_attention(d)?;
             let healer = d
                 .class_play
                 .scene
@@ -120,8 +120,7 @@ impl crate::Engine {
                 crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
             }
             for die in rolls.values() {
-                self.skill_check_total(d, "Heal", Some(*die), false)
-                    .map_err(EngineError::from_legacy)?;
+                self.skill_check_total(d, "Heal", Some(*die), false)?;
             }
         }
         Ok(())
@@ -157,8 +156,7 @@ impl crate::Engine {
                     .is_some_and(|actor| actor.living() && !actor.unconscious)
                     && !crate::combat::condition(&result.state, "self", "unconscious");
                 let total = if capable {
-                    self.skill_check_total(&context, "Heal", Some(die), false)
-                        .map_err(EngineError::from_legacy)?
+                    self.skill_check_total(&context, "Heal", Some(die), false)?
                 } else {
                     0
                 };
@@ -253,8 +251,7 @@ fn restore_loss(
     if amounts.is_empty() {
         return Ok(());
     }
-    let before_con =
-        crate::necromancy::score(state, target, "CON").map_err(EngineError::from_legacy)?;
+    let before_con = crate::necromancy::score(state, target, "CON")?;
     let was_comatose = ["INT", "WIS", "CHA"]
         .iter()
         .any(|key| crate::necromancy::score(state, target, key) == Ok(0));
@@ -288,8 +285,7 @@ fn restore_loss(
             }
         ));
     }
-    let after_con =
-        crate::necromancy::score(state, target, "CON").map_err(EngineError::from_legacy)?;
+    let after_con = crate::necromancy::score(state, target, "CON")?;
     if after_con != before_con {
         let hd = i64::from(
             state
@@ -432,7 +428,7 @@ fn apply_zero_score_and_hp_transitions(
     target: &str,
     key: &str,
 ) -> EngineResult<()> {
-    if crate::necromancy::score(state, target, key).map_err(EngineError::from_legacy)? == 0 {
+    if crate::necromancy::score(state, target, key)? == 0 {
         let actor = state
             .scene
             .actors
@@ -517,16 +513,13 @@ fn apply_loss(
         facts.push(format!("{target}: immune to physical ability damage"));
         return Ok(());
     }
-    let old_con =
-        crate::necromancy::score(state, target, "CON").map_err(EngineError::from_legacy)?;
+    let old_con = crate::necromancy::score(state, target, "CON")?;
     let was_dead = state
         .scene
         .actors
         .get(target)
         .is_some_and(|actor| actor.dead);
-    let current = crate::necromancy::score(state, target, key)
-        .map_err(EngineError::from_legacy)?
-        .max(0) as u32;
+    let current = crate::necromancy::score(state, target, key)?.max(0) as u32;
     let amount = amount.min(current);
     let actor = state
         .divine
@@ -550,8 +543,7 @@ fn apply_loss(
             "ability damage"
         }
     ));
-    let new_con =
-        crate::necromancy::score(state, target, "CON").map_err(EngineError::from_legacy)?;
+    let new_con = crate::necromancy::score(state, target, "CON")?;
     if new_con != old_con {
         apply_constitution_hp_loss(state, target, old_con, new_con, facts)?;
     }
@@ -565,8 +557,7 @@ fn apply_loss(
             "Native ability damage/Constitution HP loss"
         },
         facts,
-    )
-    .map_err(EngineError::from_legacy)?;
+    )?;
     apply_zero_score_and_hp_transitions(state, target, key)?;
     crate::paladin::capture_mount_death(
         d,

@@ -45,9 +45,7 @@ impl Engine {
                 "Existing legacy Skill Mastery records need original-event reconciliation before mixing historical selections",
             ));
         }
-        let original = draft
-            .build_at(level, usize::MAX)
-            .map_err(EngineError::from_legacy)?;
+        let original = draft.build_at(level, usize::MAX)?;
         let selected = self.select_rogue_skill_mastery(&original, selection, skills)?;
         let record = selected
             .skill_mastery
@@ -69,9 +67,7 @@ impl Engine {
                 action: pcgen_core::build::Acquisition::RogueSkillMastery { selection, record },
             },
         );
-        updated
-            .refresh_build_projection()
-            .map_err(EngineError::from_legacy)?;
+        updated.refresh_build_projection()?;
         Ok(updated)
     }
     pub fn require_skill_mastery_edit(

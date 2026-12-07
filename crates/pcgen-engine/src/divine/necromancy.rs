@@ -106,6 +106,7 @@ fn finish(mut state: ClassPlay, facts: Vec<String>) -> EngineResult<PlayResult> 
         .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
     Ok(PlayResult {
         state,
+        ledger: None,
         success: true,
         facts,
     })
@@ -651,9 +652,8 @@ impl Engine {
             BodyImmunity::Poison => {
                 crate::druid_actions::druid_abilities_available(d) && has("druid_~_venom_immunity")
                     || has("monk_~_diamond_body")
-                        && d.class_play
-                            .martial_stealth
-                            .monk_diamond_body_suppressions
+                        && d.encounter_ledger
+                            .monk_diamond_body_suppressions()
                             .is_empty()
                         && !crate::spellthief::supernatural_use_blocked(&d.class_play, "self")
             }

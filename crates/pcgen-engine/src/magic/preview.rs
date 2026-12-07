@@ -1,4 +1,4 @@
-use crate::{CharacterDraft, Engine, EngineError, EngineResult};
+use crate::{CharacterDraft, Engine, EngineResult};
 use pcgen_core::magic::{CastRequest, SpellRange, SpellRule};
 use pcgen_core::SpellPowerType;
 use serde::Serialize;
@@ -106,12 +106,12 @@ impl Engine {
             domain_slot,
             ..
         } = options;
-        crate::monk_actions::require_action_available(draft).map_err(EngineError::rule_failure)?;
+        crate::monk_actions::require_action_available(draft)?;
         crate::rogue_strike::require_synaptic_access(&draft.class_play, "self")?;
-        crate::combat::require_attention(draft).map_err(EngineError::rule_failure)?;
-        crate::combat::require_confusion_spell_allowed(draft).map_err(EngineError::rule_failure)?;
+        crate::combat::require_attention(draft)?;
+        crate::combat::require_confusion_spell_allowed(draft)?;
         if draft.build_history.is_some() {
-            let materialized = draft.materialized().map_err(EngineError::from_legacy)?;
+            let materialized = draft.materialized()?;
             return self.cast_preview_domain_payment(&materialized, request, options);
         }
 

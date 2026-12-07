@@ -44,7 +44,7 @@ impl Engine {
             || d.class_play.combat.tactics.reactive_actions.is_none()
                 && (d.class_play.combat.tactics.ninja_next_swift
                     > d.class_play.scene.encounter.seconds
-                    || d.class_play.combat.tactics.spellthief_next_swift
+                    || d.encounter_ledger.spellthief_next_swift()
                         > d.class_play.scene.encounter.seconds)
         {
             return Err(EngineError::rule_failure(

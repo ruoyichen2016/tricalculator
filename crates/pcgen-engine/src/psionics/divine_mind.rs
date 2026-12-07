@@ -145,7 +145,7 @@ pub(crate) fn require_repose_focus(d: &CharacterDraft) -> EngineResult<()> {
 }
 pub(crate) fn force_attack_available(d: &CharacterDraft, actor: &str) -> bool {
     active(d)
-        && d.class_play.psionics.divine_mind_aura_suppression.is_none()
+        && d.encounter_ledger.divine_mind_aura_suppression().is_none()
         && d.class_play
             .combat
             .tactics
@@ -2078,13 +2078,12 @@ impl Engine {
         let req_msg = "Record actual aura suppression/restoration and its source";
         let trimmed_source = MantleGate::require_source(source, true, 4000, req_msg)?;
         reject_rule(!active(d), req_msg)?;
-        let mut state = d.class_play.clone();
-        state.psionics.divine_mind_aura_suppression = if suppressed {
-            Some((state.scene.encounter.seconds, trimmed_source.into()))
-        } else {
-            None
-        };
-        MantleAuraEngine::finish(state, true, vec![format!("Divine Mind psychic aura suppression {suppressed}. Selected auras are retained; other supernatural abilities require their own suppression provenance. Source: {source}")])
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_divine_mind_aura_suppression(
+            suppressed.then_some((state.scene.encounter.seconds, trimmed_source)),
+        );
+        crate::feature_resolution::finish_with_ledger(state, ledger, true, vec![format!("Divine Mind psychic aura suppression {suppressed}. Selected auras are retained; other supernatural abilities require their own suppression provenance. Source: {source}")])
     }
     pub fn select_divine_mind_patron(
         &self,

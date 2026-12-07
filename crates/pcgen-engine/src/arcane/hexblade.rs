@@ -5,8 +5,7 @@ use crate::{
         ledger_error_to_engine_error,
         pool::{spend_daily_use, sync_ledger_pool, DailyCounter},
         timed::{
-            is_lockout_active, record_lockout_seconds, sync_ledger_clock_from_seconds,
-            SECONDS_PER_HOUR, SECONDS_PER_ROUND,
+            is_lockout_active, sync_ledger_clock_from_seconds, SECONDS_PER_HOUR, SECONDS_PER_ROUND,
         },
     },
     CharacterDraft, Engine, EngineError, EngineResult,
@@ -98,13 +97,12 @@ pub(crate) fn sync_hexblade_to_ledger(
         );
     }
 
-    if !state.arcane.hexblade_supernatural_suppressed
-        && state
-            .arcane
-            .hexblade_unluck_until
+    if !ledger.is_hexblade_supernatural_suppressed()
+        && ledger
+            .hexblade_unluck_until()
             .is_some_and(|until| until > now)
     {
-        if let Some(until) = state.arcane.hexblade_unluck_until {
+        if let Some(until) = ledger.hexblade_unluck_until() {
             let rem_rounds = u32::try_from(until.saturating_sub(now).div_ceil(SECONDS_PER_ROUND))
                 .unwrap_or(u32::MAX)
                 .max(1);
@@ -128,22 +126,14 @@ pub(crate) fn sync_hexblade_to_ledger(
             .map_err(ledger_error_to_engine_error)?;
     }
 
-    // Sync Table 7 24h save immunity lockouts before applying marks.
-    for (target, &until) in &state.arcane.hexblade_curse_save_immunity {
+    // Prune expired Table 7 24h Hexblade save immunity lockouts while preserving active ones.
+    for (target, until) in ledger.hexblade_curse_save_immunities() {
         let lockout_key = LockoutKey::per_target(
             self_actor.clone(),
             HEXBLADE_CURSE_MARK_KIND,
             target.as_str(),
         );
-        if until > now {
-            let remaining = until.saturating_sub(now);
-            let _ = record_lockout_seconds(
-                ledger,
-                lockout_key,
-                remaining,
-                "Hexblade's Curse 24-hour successful-save immunity",
-            )?;
-        } else {
+        if until <= now {
             ledger.cooldown_lockouts.remove(&lockout_key);
         }
     }
@@ -267,10 +257,9 @@ pub(crate) fn remove_curses(
 
 pub(crate) fn unluck_active(d: &CharacterDraft) -> bool {
     active(d)
-        && !d.class_play.arcane.hexblade_supernatural_suppressed
-        && d.class_play
-            .arcane
-            .hexblade_unluck_until
+        && !d.encounter_ledger.is_hexblade_supernatural_suppressed()
+        && d.encounter_ledger
+            .hexblade_unluck_until()
             .is_some_and(|until| until > d.class_play.scene.encounter.seconds)
 }
 
@@ -605,18 +594,17 @@ impl Engine {
     }
 
     pub fn activate_hexblade_unluck(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         crate::spellthief::require_supernatural_use(d, "self")?;
         let level = d.level_in_class("Hexblade");
-        if level < 12 || !active(d) || d.class_play.arcane.hexblade_supernatural_suppressed {
+        if level < 12 || !active(d) || d.encounter_ledger.is_hexblade_supernatural_suppressed() {
             return Err(EngineError::rule_failure(
                 "Aura of Unluck requires active unsuppressed Hexblade 12",
             ));
         }
-        if d.class_play
-            .arcane
-            .hexblade_unluck_until
+        if d.encounter_ledger
+            .hexblade_unluck_until()
             .is_some_and(|until| until > d.class_play.scene.encounter.seconds)
         {
             return Err(EngineError::rule_failure(
@@ -679,9 +667,11 @@ impl Engine {
             1,
             "No Aura of Unluck uses remain",
         )?;
-        state.arcane.hexblade_unluck_until = Some(expires);
-        crate::primitives::sla::finish_checked(
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_hexblade_unluck_until(Some(expires));
+        crate::primitives::sla::finish_checked_with_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Aura of Unluck: free action, use {}/{capacity}; 20% miss chance against melee/ranged attack rolls until second {expires}. No armor bonus, concealment qualification or protection against effects without attack rolls.",
@@ -710,8 +700,13 @@ impl Engine {
         {
             return Err(EngineError::rule_failure("No Aura of Unluck uses remain"));
         }
-        let play = self.activate_hexblade_unluck(d)?;
-        sync_hexblade_to_ledger(d, &play.state, &mut synced)?;
+        let mut draft = d.clone();
+        draft.encounter_ledger = synced.clone();
+        let play = self.activate_hexblade_unluck(&draft)?;
+        if let Some(updated) = play.ledger.clone() {
+            synced = updated;
+        }
+        sync_hexblade_to_ledger(&draft, &play.state, &mut synced)?;
         Ok((play, synced))
     }
 
@@ -722,11 +717,11 @@ impl Engine {
         will_die: u32,
         visible: bool,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         crate::spellthief::require_supernatural_use(d, "self")?;
         let level = d.level_in_class("Hexblade");
-        if !active(d) || d.class_play.arcane.hexblade_supernatural_suppressed {
+        if !active(d) || d.encounter_ledger.is_hexblade_supernatural_suppressed() {
             return Err(EngineError::rule_failure(
                 "Require an active unsuppressed Hexblade and actual Will d20",
             ));
@@ -790,11 +785,9 @@ impl Engine {
             ));
         }
         crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
-        if d.class_play
-            .arcane
-            .hexblade_curse_save_immunity
-            .get(target)
-            .is_some_and(|until| *until > d.class_play.scene.encounter.seconds)
+        if d.encounter_ledger
+            .hexblade_curse_save_immunity_until(target)
+            .is_some_and(|until| until > d.class_play.scene.encounter.seconds)
         {
             return Err(EngineError::rule_failure(
                 "This foe's successful save grants immunity to this Hexblade's curse for 24 hours",
@@ -837,16 +830,15 @@ impl Engine {
             "No Hexblade curse daily uses remain",
         )?;
         state.arcane.hexblade_curse_turn = Some(curse_turn);
+        let mut ledger = d.encounter_ledger.clone();
         if saved {
-            state.arcane.hexblade_curse_save_immunity.insert(
-                target.into(),
-                state
-                    .scene
-                    .encounter
-                    .seconds
-                    .checked_add(24 * SECONDS_PER_HOUR)
-                    .ok_or_else(|| EngineError::overflow("Curse immunity expiry overflow"))?,
-            );
+            let until = state
+                .scene
+                .encounter
+                .seconds
+                .checked_add(24 * SECONDS_PER_HOUR)
+                .ok_or_else(|| EngineError::overflow("Curse immunity expiry overflow"))?;
+            ledger.set_hexblade_curse_save_immunity(target, until);
         } else {
             let expires = state
                 .scene
@@ -864,8 +856,9 @@ impl Engine {
                     expires,
                 });
         }
-        crate::primitives::sla::finish_checked(
+        crate::primitives::sla::finish_checked_with_ledger(
             state,
+            ledger,
             !saved,
             vec![format!(
                 "Hexblade curse on {target}: free action, use {}/{capacity} spent; Will {will_die}+{bonus} vs DC {dc}, saved {saved}. Failure gives -{penalty} on attacks, saves, ability/skill checks and weapon damage for one hour; curse copies do not stack. Successful save grants this source's 24-hour immunity. No spell slot or SR check.",
@@ -907,8 +900,13 @@ impl Engine {
                 "No Hexblade curse daily uses remain",
             ));
         }
-        let play = self.use_hexblade_curse(d, target, will_die, visible)?;
-        sync_hexblade_to_ledger(d, &play.state, &mut synced)?;
+        let mut draft = d.clone();
+        draft.encounter_ledger = synced.clone();
+        let play = self.use_hexblade_curse(&draft, target, will_die, visible)?;
+        if let Some(updated) = play.ledger.clone() {
+            synced = updated;
+        }
+        sync_hexblade_to_ledger(&draft, &play.state, &mut synced)?;
         Ok((play, synced))
     }
 
@@ -922,7 +920,7 @@ impl Engine {
             || save == pcgen_core::magic::SaveKind::None
             || d.level_in_class("Hexblade") < 2
             || !active(d)
-            || d.class_play.arcane.hexblade_supernatural_suppressed
+            || d.encounter_ledger.is_hexblade_supernatural_suppressed()
         {
             return Ok(0);
         }

@@ -11,10 +11,10 @@ impl Engine {
         standard_available: bool,
         gesture_available: bool,
     ) -> EngineResult<PlayResult> {
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
+        crate::native_charge::require_ordinary_action(d)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
         let actor = d
             .class_play
             .scene
@@ -73,8 +73,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         crate::spellthief_effect::end_source_target_effects(&mut state, casting, "self");
         crate::primitives::sla::finish_checked(
             state,

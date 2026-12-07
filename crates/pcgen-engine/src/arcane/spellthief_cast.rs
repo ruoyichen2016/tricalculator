@@ -234,8 +234,7 @@ impl Engine {
                 &component_profile,
                 &metamagic,
                 &effects.active_abilities,
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
         }
         let somatic = if metamagic.contains(&SpellRule::Still) {
             false
@@ -276,9 +275,9 @@ impl Engine {
         own_level: Option<(i32, i32)>,
     ) -> EngineResult<ValidatedStolenSpellCast<'a>> {
         self.require_wu_jen_taboo_spellcasting(d)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
         let stored = d
             .class_play
             .combat
@@ -376,14 +375,14 @@ impl Engine {
             ));
         }
         if !swift {
-            crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+            crate::native_charge::require_ordinary_action(d)?;
         }
         if swift
             && d.class_play.combat.tactics.reactive_actions.is_none()
             && !request.immediate_absorption
             && !matches!(time, SpellCastingTime::Immediate)
             && (d.class_play.combat.tactics.ninja_next_swift > d.class_play.scene.encounter.seconds
-                || d.class_play.combat.tactics.spellthief_next_swift
+                || d.encounter_ledger.spellthief_next_swift()
                     > d.class_play.scene.encounter.seconds)
         {
             return Err(EngineError::rule_failure(
@@ -491,6 +490,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         plan: &ValidatedStolenSpellCast<'_>,
         initial_success: bool,
         facts: &mut Vec<String>,
@@ -508,23 +508,22 @@ impl Engine {
         if plan.swift {
             if plan.request.immediate_absorption || matches!(plan.time, SpellCastingTime::Immediate)
             {
-                crate::reactive_actions::spend_immediate(state)
-                    .map_err(EngineError::from_legacy)?;
+                crate::reactive_actions::spend_immediate(state)?;
             } else if state.combat.tactics.reactive_actions.is_some() {
-                crate::reactive_actions::spend_swift(state).map_err(EngineError::from_legacy)?;
+                crate::reactive_actions::spend_swift(state)?;
             }
-            state.combat.tactics.spellthief_next_swift = state
-                .scene
-                .encounter
-                .seconds
-                .checked_add(6)
-                .ok_or_else(|| EngineError::overflow("Time overflow"))?;
+            ledger.set_spellthief_next_swift(
+                state
+                    .scene
+                    .encounter
+                    .seconds
+                    .checked_add(6)
+                    .ok_or_else(|| EngineError::overflow("Time overflow"))?,
+            );
         } else if matches!(plan.time, SpellCastingTime::FullRound) {
-            crate::reactive_actions::spend_full_round_action(state)
-                .map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_full_round_action(state)?;
         } else {
-            crate::reactive_actions::spend_standard_action(state)
-                .map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_standard_action(state)?;
         }
         state.combat.tactics.stolen_spell_components_gp_spent = state
             .combat
@@ -631,10 +630,17 @@ impl Engine {
         let plan = self.validate_stolen_spell_cast(d, id, request, own_level)?;
         let mut facts = vec![];
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let initial_success =
             self.resolve_stolen_spell_failure_checks(d, &mut state, &plan, &mut facts)?;
-        let success =
-            self.commit_stolen_spell_casting(d, &mut state, &plan, initial_success, &mut facts)?;
-        crate::primitives::sla::finish_checked(state, success, facts)
+        let success = self.commit_stolen_spell_casting(
+            d,
+            &mut state,
+            &mut ledger,
+            &plan,
+            initial_success,
+            &mut facts,
+        )?;
+        crate::primitives::sla::finish_checked_with_ledger(state, ledger, success, facts)
     }
 }

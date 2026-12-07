@@ -197,8 +197,8 @@ impl Engine {
         poison: WeaponPoison,
         percentile: Option<u32>,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         if !d
             .class_play
             .combat
@@ -284,11 +284,9 @@ impl Engine {
         };
         let mut state = d.class_play.clone();
         if d.level_in_class("Ninja") >= 9 {
-            crate::reactive_actions::spend_move_action(&mut state)
-                .map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_move_action(&mut state)?;
         } else {
-            crate::reactive_actions::spend_standard_action(&mut state)
-                .map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_standard_action(&mut state)?;
         }
         state
             .combat

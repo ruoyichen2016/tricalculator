@@ -455,6 +455,7 @@ fn execute_confusion_and_spells(
             )?;
             Ok(PlayResult {
                 state: d.class_play.clone(),
+                ledger: None,
                 success: true,
                 facts: vec![format!(
                     "Confusion behavior {behavior:?}. If the indicated action is impossible, babble instead. Being attacked overrides the next-turn roll with attacking the attackers while still confused. This query does not execute movement or attacks."

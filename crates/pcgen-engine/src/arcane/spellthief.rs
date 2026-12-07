@@ -294,10 +294,10 @@ impl Engine {
                 ));
             }
         }
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let mut available = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut available).map_err(EngineError::from_legacy)
+        crate::reactive_actions::spend_swift(&mut available)
     }
 
     /// Shared by stored energy and an atomic successful theft/consumption.
@@ -412,8 +412,8 @@ impl Engine {
         spell_like: bool,
         advanced: bool,
     ) -> EngineResult<(pcgen_core::class_play::ClassPlay, u32)> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         if !self.spelleater_available(d) {
             return Err(EngineError::rule_failure(
                 "Select the level-7 Spelleater substitution first",
@@ -472,7 +472,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut state).map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_swift(&mut state)?;
         if spell_like {
             state.combat.tactics.stolen_spell_like.remove(id);
         } else {
@@ -616,8 +616,7 @@ impl Engine {
         facts.push("Bestow Curse, Mark of Justice and Geas-family penalty sources retain their own removal requirements; Restoration does not remove those sources.".into());
         crate::ability_damage::restore(&mut state, "self", &damage, &mut facts)?;
         crate::ability_damage::restore_drain(&mut state, "self", &drain, &mut facts)?;
-        crate::necromancy::restore_negative_levels(&mut state, "self", &mut facts)
-            .map_err(EngineError::from_legacy)?;
+        crate::necromancy::restore_negative_levels(&mut state, "self", &mut facts)?;
         state.scene.encounter.fatigued = false;
         state.combat.combat_state.effects.retain(|_, effect| {
             effect.target != "self"

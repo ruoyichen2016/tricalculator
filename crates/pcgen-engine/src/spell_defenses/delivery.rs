@@ -228,9 +228,7 @@ impl Engine {
         let already_attached =
             cast.round > 0 && cast.bound_target.as_deref() == Some(r.target.as_str());
         if !already_attached
-            && !self
-                .spell_reaches_between_planes(source_plane, target_plane, &cast.spell)
-                .map_err(EngineError::from_legacy)?
+            && !self.spell_reaches_between_planes(source_plane, target_plane, &cast.spell)?
         {
             return Err(EngineError::rule_failure(
                 "This spell cannot affect the target across the Material/Ethereal boundary",

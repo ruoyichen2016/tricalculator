@@ -59,8 +59,7 @@ pub(crate) fn draconic_sla_cl_and_dc_checked(
     }
     let raw_level = i32::try_from(d.level_in_class("Dragon Shaman"))
         .map_err(|_| EngineError::overflow("Caster level overflow"))?;
-    let cl = crate::spellthief::hampered_caster_level(&d.class_play, "self", raw_level)
-        .map_err(EngineError::from_legacy)?;
+    let cl = crate::spellthief::hampered_caster_level(&d.class_play, "self", raw_level)?;
     let cha = *snapshot
         .stats
         .get("CHA")
@@ -78,44 +77,55 @@ pub(crate) fn resolve_draconic_sla_checks_checked(
     facts: &mut Vec<String>,
 ) -> EngineResult<bool> {
     let mut passed = if let Some(die) = timing.defensive_die {
-        engine
-            .actual_concentration_total(
-                d,
-                state,
-                crate::concentration::ConcentrationRoll {
-                    die,
-                    event: &timing.defensive_event,
-                    source: &timing.defensive_source,
-                    combat_casting: true,
-                },
-                facts,
-            )
-            .map_err(EngineError::from_legacy)?
-            >= 15 + i64::from(timing.spell_level)
+        engine.actual_concentration_total(
+            d,
+            state,
+            crate::concentration::ConcentrationRoll {
+                die,
+                event: &timing.defensive_event,
+                source: &timing.defensive_source,
+                combat_casting: true,
+            },
+            facts,
+        )? >= 15 + i64::from(timing.spell_level)
     } else {
         true
     };
     if let Some(fact) = after_defensive_fact {
         facts.push(fact.replace("{passed}", &passed.to_string()));
     }
-    passed &= engine
-        .resolve_sla_activation_injuries(d, state, timing.spell_level, timing.injuries, facts)
-        .map_err(EngineError::from_legacy)?;
-    passed &= engine
-        .resolve_sla_environment_checks(d, state, timing.spell_level, timing.environment, facts)
-        .map_err(EngineError::from_legacy)?;
+    passed &= engine.resolve_sla_activation_injuries(
+        d,
+        state,
+        timing.spell_level,
+        timing.injuries,
+        facts,
+    )?;
+    passed &= engine.resolve_sla_environment_checks(
+        d,
+        state,
+        timing.spell_level,
+        timing.environment,
+        facts,
+    )?;
     if timing.immediate_action {
-        passed &= engine
-            .resolve_grappled_casting_check(d, state, i64::from(timing.spell_level), facts)
-            .map_err(EngineError::from_legacy)?;
-        crate::reactive_actions::spend_immediate(state).map_err(EngineError::from_legacy)?;
+        passed &= engine.resolve_grappled_casting_check(
+            d,
+            state,
+            i64::from(timing.spell_level),
+            facts,
+        )?;
+        crate::reactive_actions::spend_immediate(state)?;
     } else {
-        crate::reactive_actions::spend_standard_action(state).map_err(EngineError::from_legacy)?;
-        passed &= engine
-            .resolve_grappled_casting_check(d, state, i64::from(timing.spell_level), facts)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(state)?;
+        passed &= engine.resolve_grappled_casting_check(
+            d,
+            state,
+            i64::from(timing.spell_level),
+            facts,
+        )?;
         if timing.has_recipients {
-            crate::reactive_actions::spend_swift(state).map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_swift(state)?;
         }
     }
     crate::touch_charges::discharge(state, timing.discharge_reason);
@@ -132,23 +142,19 @@ pub(crate) fn record_draconic_sla_base_casting_checked(
     dc: i32,
     missing_err: &'static str,
 ) -> EngineResult<String> {
-    let key = engine
-        .record_spell_effect(
-            d,
-            state,
-            crate::spell_defenses::recording::SpellEffectRecord {
-                spell,
-                cl,
-                dc,
-                damage: None,
-                use_feats: false,
-                metamagic: &[],
-            },
-        )
-        .map_err(EngineError::from_legacy)?;
-    let creature_type = engine
-        .magical_creature_type(d, "self")
-        .map_err(EngineError::from_legacy)?;
+    let key = engine.record_spell_effect(
+        d,
+        state,
+        crate::spell_defenses::recording::SpellEffectRecord {
+            spell,
+            cl,
+            dc,
+            damage: None,
+            use_feats: false,
+            metamagic: &[],
+        },
+    )?;
+    let creature_type = engine.magical_creature_type(d, "self")?;
     let cast = state
         .scene
         .cast_effects
@@ -497,9 +503,7 @@ impl Engine {
         let mut shadow = d.clone();
         shadow.class_play.draconic.draconic_feather_descents[index].ended =
             Some("Internal descent clock advancement".into());
-        let mut result = self
-            .advance_ability_time(&shadow, seconds)
-            .map_err(EngineError::from_legacy)?;
+        let mut result = self.advance_ability_time(&shadow, seconds)?;
         let mut settled = descent.clone();
         settled.settled_at = next;
         settled.remaining_feet = settled.remaining_feet.saturating_sub(
@@ -612,9 +616,9 @@ impl Engine {
             movement_interruptions_resolved,
         } = request;
         use pcgen_core::movement::{SpiderClimbSource, SpiderClimbTraversal};
-        crate::five_foot_step::require_no_step(&d.class_play).map_err(EngineError::from_legacy)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::five_foot_step::require_no_step(&d.class_play)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let source_active = match source {
             SpiderClimbSource::DraconicAdaptation => active(d, DraconicAdaptation::SpiderClimb),
             SpiderClimbSource::WarlockSpiderwalk => {
@@ -686,7 +690,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state).map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_move_action(&mut state)?;
         state
             .combat
             .spider_climb_traversals
@@ -766,10 +770,10 @@ impl Engine {
         recipients: &BTreeSet<String>,
         environment: &[pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
+        crate::native_charge::require_ordinary_action(d)?;
         let adaptation = crate::dragon_aura::adaptation(self.pack(), d)
             .ok_or_else(|| EngineError::rule_failure("Acquire a compatible Draconic Adaptation"))?;
         let (spell, spell_level) = match adaptation {
@@ -905,9 +909,9 @@ impl Engine {
             injuries,
             environment,
         } = request;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
         if crate::dragon_aura::adaptation(self.pack(), d) != Some(DraconicAdaptation::FeatherFall)
             || magic_suppressed(&d.class_play, "self")
             || d.class_play.scene.encounter.rage.is_some()

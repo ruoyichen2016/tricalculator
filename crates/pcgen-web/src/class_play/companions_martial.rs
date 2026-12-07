@@ -134,8 +134,7 @@ pub(super) fn execute(
                 .is_some_and(|mode| mode == "ceremony")
             {
                 let result = engine.begin_companion_ceremony(character, selection)?;
-                character.class_play = result.state;
-                Ok(result.facts)
+                Ok(result.apply_to(character))
             } else {
                 *character = engine.configure_animal_companion(character, selection)?;
                 Ok(vec!["Animal companion configuration saved".into()])

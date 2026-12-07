@@ -1,5 +1,5 @@
 //! Bardic music performances, Bardic Knack/Knowledge, and tracked morale/competence inclusions.
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 define_play_section! {
     /// Bardic music performances, Bardic Knack/Knowledge, and tracked morale/competence inclusions.
@@ -14,10 +14,8 @@ define_play_section! {
         pub heroics: Vec<crate::bard::HeroicsPerformance>,
         pub bard_suggestions: BTreeMap<String, crate::bard::BardSuggestion>,
         pub bard_suggestion_sources: BTreeMap<String, crate::bard::BardSuggestionSource>,
-        pub bard_suggestion_suppressions: BTreeMap<String, BTreeSet<String>>,
         pub performance_injuries: Vec<crate::bard::PerformanceInjury>,
         pub fascinate: Option<crate::bard::FascinatePerformance>,
-        pub fascinate_immunity: BTreeMap<String, u64>,
         /// Casting -> listener -> countersong round expiration already retried.
         pub countersong_retries: BTreeMap<String, BTreeMap<String, u64>>,
         pub countersong: Option<crate::bard::CountersongPerformance>,

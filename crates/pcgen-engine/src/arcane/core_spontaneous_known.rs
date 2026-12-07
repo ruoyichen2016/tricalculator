@@ -36,9 +36,7 @@ fn append_spontaneous_acquisition_history(
                 action: pcgen_core::build::Acquisition::CoreSpontaneousSpell { index, record },
             },
         );
-        result
-            .refresh_build_projection()
-            .map_err(EngineError::from_legacy)?;
+        result.refresh_build_projection()?;
     }
     result.class_play.revision = result
         .class_play
@@ -137,7 +135,7 @@ impl Engine {
         source: &str,
         at_acquisition: bool,
     ) -> EngineResult<CharacterDraft> {
-        let mut current = d.materialized().map_err(EngineError::from_legacy)?;
+        let mut current = d.materialized()?;
         current.build_history = d.build_history.clone();
         let d = &current;
         let class = if class.eq_ignore_ascii_case("Bard") {
@@ -316,8 +314,8 @@ impl Engine {
                 entries.sort();
                 entries
             };
-            let before_mat = before.materialized().map_err(EngineError::from_legacy)?;
-            let after_mat = after.materialized().map_err(EngineError::from_legacy)?;
+            let before_mat = before.materialized()?;
+            let after_mat = after.materialized()?;
             if known(&before_mat) != known(&after_mat) {
                 return Err(EngineError::rule_failure(
                     "Use the native Bard/Sorcerer known-spell operation for additions and milestone exchanges; ordinary editing cannot grant, remove or replace these known spells",

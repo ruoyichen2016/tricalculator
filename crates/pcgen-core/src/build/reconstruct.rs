@@ -4,7 +4,7 @@ use super::{arcane, wu_jen, Acquisition, BuildEvent, BuildHistory};
 use crate::character::SkillMasterySelection;
 use crate::favored_enemy::{FavoredEnemyAcquisition, RangerCombatStyle};
 use crate::magic_mantle::MagicSkillReconciliation;
-use crate::{AdvancementFrame, CharacterDraft};
+use crate::{AdvancementFrame, CharacterDraft, CoreError, CoreResult};
 use std::collections::BTreeSet;
 
 #[derive(Default)]
@@ -125,7 +125,7 @@ fn apply_rogue_skill_mastery(
     level: u32,
     selection: u32,
     record: &SkillMasterySelection,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     let acquired = ctx.source.advancement.iter().any(|frame| {
         frame.character_level == level
             && frame.lanes.iter().any(|lane| {
@@ -148,7 +148,7 @@ fn apply_rogue_skill_mastery(
         || record.skills.len() != required
         || unique.len() != required
     {
-        return Err("Record one distinct correctly sized Skill Mastery selection in its actual Rogue special-ability acquisition frame".into());
+        return Err(CoreError::rule_violation("Record one distinct correctly sized Skill Mastery selection in its actual Rogue special-ability acquisition frame"));
     }
     ctx.draft.skill_mastery.insert(selection, record.clone());
     Ok(())
@@ -158,7 +158,7 @@ fn apply_ranger_favored_enemy(
     ctx: &mut ReplayCtx<'_>,
     level: u32,
     record: &FavoredEnemyAcquisition,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     let acquired = has_class_level_at_frame(
         &ctx.source.advancement,
         level,
@@ -171,9 +171,9 @@ fn apply_ranger_favored_enemy(
             .copied()
             != Some(record.ranger_level)
     {
-        return Err(
-            "Acquire favored enemies in order in their actual Ranger milestone frames".into(),
-        );
+        return Err(CoreError::rule_violation(
+            "Acquire favored enemies in order in their actual Ranger milestone frames",
+        ));
     }
     ctx.draft.favored_enemies.push(record.clone());
     Ok(())
@@ -183,7 +183,7 @@ fn apply_ranger_combat_style(
     ctx: &mut ReplayCtx<'_>,
     level: u32,
     style: RangerCombatStyle,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     let acquired = has_class_level_at_frame(&ctx.source.advancement, level, "Ranger", 2);
     if !acquired
         || ctx.draft.abilities.iter().any(|(_, name)| {
@@ -191,9 +191,9 @@ fn apply_ranger_combat_style(
                 || name.eq_ignore_ascii_case("Two-Weapon Fighting Combat Style")
         })
     {
-        return Err(
-            "Record one core combat style in the actual Ranger level-2 acquisition frame".into(),
-        );
+        return Err(CoreError::rule_violation(
+            "Record one core combat style in the actual Ranger level-2 acquisition frame",
+        ));
     }
     ctx.draft
         .abilities
@@ -205,7 +205,7 @@ fn apply_magic_mantle_skill_ranks(
     ctx: &mut ReplayCtx<'_>,
     level: u32,
     record: &MagicSkillReconciliation,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     let d = &mut *ctx.draft;
     let original = d.skills.get(&record.skill).copied().unwrap_or(0.0);
     let additional = f64::from(record.prior_cross_class_points) / 2.0;
@@ -244,7 +244,7 @@ fn apply_magic_mantle_skill_ranks(
         || record.resulting_ranks.fract() != 0.0
         || record.resulting_ranks > f64::from(level.saturating_add(3))
     {
-        return Err("Magic mantle rank acquisition requires original ordered UMD ranks, matching acquired source evidence and one bounded nonspending adjustment".into());
+        return Err(CoreError::rule_violation("Magic mantle rank acquisition requires original ordered UMD ranks, matching acquired source evidence and one bounded nonspending adjustment"));
     }
     d.skills
         .insert(record.skill.clone(), record.resulting_ranks);
@@ -252,14 +252,16 @@ fn apply_magic_mantle_skill_ranks(
     Ok(())
 }
 
-fn apply_skill(draft: &mut CharacterDraft, name: &str, ranks: f64) -> Result<(), String> {
+fn apply_skill(draft: &mut CharacterDraft, name: &str, ranks: f64) -> CoreResult<()> {
     if !ranks.is_finite() || ranks <= 0.0 {
-        return Err("Skill rank increments must be finite and positive".into());
+        return Err(CoreError::invalid_input(
+            "Skill rank increments must be finite and positive",
+        ));
     }
     let total = draft.skills.entry(name.to_owned()).or_default();
     *total += ranks;
     if !total.is_finite() {
-        return Err("Skill rank total overflow".into());
+        return Err(CoreError::overflow("Skill rank total overflow"));
     }
     Ok(())
 }
@@ -269,28 +271,30 @@ fn apply_retrain_feat(
     level: u32,
     old: &str,
     new: &str,
-) -> Result<(), String> {
+) -> CoreResult<()> {
     let i = draft
         .abilities
         .iter()
         .position(|(c, n)| c == "FEAT" && n == old)
-        .ok_or("Retrained feat was not previously acquired")?;
+        .ok_or_else(|| CoreError::rule_violation("Retrained feat was not previously acquired"))?;
     draft.abilities[i].1 = new.to_owned();
     draft.feat_acquired_at.remove(old);
     draft.feat_acquired_at.insert(new.to_owned(), level);
     Ok(())
 }
 
-fn apply_ability_increase(draft: &mut CharacterDraft, ability: &str) -> Result<(), String> {
+fn apply_ability_increase(draft: &mut CharacterDraft, ability: &str) -> CoreResult<()> {
     let score = draft
         .stats
         .get_mut(ability)
-        .ok_or("Unknown ability score")?;
-    *score = score.checked_add(1).ok_or("Ability score overflow")?;
+        .ok_or_else(|| CoreError::invalid_input("Unknown ability score"))?;
+    *score = score
+        .checked_add(1)
+        .ok_or_else(|| CoreError::overflow("Ability score overflow"))?;
     Ok(())
 }
 
-fn apply_acquisition_event(ctx: &mut ReplayCtx<'_>, event: &BuildEvent) -> Result<(), String> {
+fn apply_acquisition_event(ctx: &mut ReplayCtx<'_>, event: &BuildEvent) -> CoreResult<()> {
     let level = event.level;
     match &event.action {
         Acquisition::RogueSkillMastery { selection, record } => {
@@ -375,11 +379,11 @@ fn apply_acquisition_event(ctx: &mut ReplayCtx<'_>, event: &BuildEvent) -> Resul
 
 impl CharacterDraft {
     /// Materialize only recorded acquisitions, never final-state skills/feats at an earlier level.
-    pub fn build_at(&self, level: u32, event_limit: usize) -> Result<Self, String> {
+    pub fn build_at(&self, level: u32, event_limit: usize) -> CoreResult<Self> {
         let history = self
             .build_history
             .as_ref()
-            .ok_or("Acquisition history is missing")?;
+            .ok_or_else(|| CoreError::missing_evidence("Acquisition history is missing"))?;
         let mut draft = prepare_draft_for_replay(self, history, level);
         let mut state = ReplayState::default();
         let mut ctx = ReplayCtx {
@@ -390,10 +394,9 @@ impl CharacterDraft {
         let mut previous = 0;
         for event in history.events.iter().take(event_limit) {
             if event.level == 0 || event.level < previous || event.level > self.total_level() {
-                return Err(
-                    "Acquisition events must be ordered and belong to recorded character levels"
-                        .into(),
-                );
+                return Err(CoreError::invalid_input(
+                    "Acquisition events must be ordered and belong to recorded character levels",
+                ));
             }
             previous = event.level;
             if event.level > level {
@@ -405,7 +408,7 @@ impl CharacterDraft {
     }
 
     /// Final projection preserves current equipment and encounter state, separately from acquisitions.
-    pub fn materialized(&self) -> Result<Self, String> {
+    pub fn materialized(&self) -> CoreResult<Self> {
         let mut d = match &self.build_history {
             Some(h) => self.build_at(self.total_level(), h.events.len())?,
             None => self.clone(),
@@ -421,7 +424,7 @@ impl CharacterDraft {
         Ok(d)
     }
 
-    pub fn refresh_build_projection(&mut self) -> Result<(), String> {
+    pub fn refresh_build_projection(&mut self) -> CoreResult<()> {
         let history = self.build_history.clone();
         let preparations = self.preparations.clone();
         let mut d = self.materialized()?;

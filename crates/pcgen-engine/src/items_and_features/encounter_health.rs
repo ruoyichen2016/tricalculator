@@ -420,7 +420,7 @@ pub(crate) fn apply_healing(
 ) -> EngineResult<()> {
     // Observe the old consciousness state before healing can remove its cause.
     crate::dragon_aura::refresh(state);
-    crate::necromancy::require_actor(state, target).map_err(EngineError::from_legacy)?;
+    crate::necromancy::require_actor(state, target)?;
     let loyal = crate::loyal_death::active(state, target);
     let scene = &mut *state.scene;
     let actor = scene
@@ -511,7 +511,7 @@ fn apply_damage_internal(
         fort,
     } = packet;
     if target == "self" {
-        crate::loyal_death::require_no_due(state).map_err(EngineError::from_legacy)?;
+        crate::loyal_death::require_no_due(state)?;
     }
     if let Some(maximum) = ordinary_familiar_maximum(state, target)? {
         if state
@@ -523,7 +523,7 @@ fn apply_damage_internal(
             return Err(EngineError::rule_failure("Synchronize ordinary familiar HP after the master's maximum changes before resolving damage"));
         }
     }
-    crate::necromancy::require_actor(state, target).map_err(EngineError::from_legacy)?;
+    crate::necromancy::require_actor(state, target)?;
     let absorbed = {
         let scene = &mut *state.scene;
         let actor = scene
@@ -556,8 +556,7 @@ fn apply_damage_internal(
         target,
         "Native incoming HP damage",
         facts,
-    )
-    .map_err(EngineError::from_legacy)?;
+    )?;
     let fort = if favored_triggered && damage >= 50 && frozen_massive.is_none() {
         let mut healed_context = draft.clone();
         healed_context.class_play = state.clone();
@@ -762,7 +761,7 @@ impl Engine {
             p.armor_blocks_evasion |= !crate::scout::light_armor(d, &snapshot.equipment);
         }
         crate::warlock::add_energy_resistance(d, &mut p);
-        crate::favored_soul::add_energy_resistance(d, &mut p).map_err(EngineError::from_legacy)?;
+        crate::favored_soul::add_energy_resistance(d, &mut p)?;
         Ok(p)
     }
 
@@ -840,6 +839,7 @@ impl Engine {
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(PlayResult {
             state,
+            ledger: None,
             success: true,
             facts,
         })
@@ -911,6 +911,7 @@ impl Engine {
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(PlayResult {
             state,
+            ledger: None,
             success: percentile <= 10,
             facts,
         })

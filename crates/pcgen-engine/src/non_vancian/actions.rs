@@ -210,6 +210,7 @@ impl Engine {
 
         Ok(PlayResult {
             state,
+            ledger: None,
             success: pact_quality == PactQuality::Good,
             facts,
         })
@@ -248,6 +249,7 @@ impl Engine {
         bump_revision(&mut state)?;
 
         Ok(PlayResult {
+            ledger: None,
             state,
             success: true,
             facts: vec![format!("Expelled bound vestige `{}`", removed.vestige_id)],
@@ -368,6 +370,7 @@ impl Engine {
         };
 
         Ok(PlayResult {
+            ledger: None,
             state,
             success: true,
             facts: vec![
@@ -397,6 +400,7 @@ impl Engine {
         bump_revision(&mut state)?;
 
         Ok(PlayResult {
+            ledger: None,
             state,
             success: true,
             facts: vec![format!(
@@ -510,6 +514,7 @@ impl Engine {
 
         Ok(PlayResult {
             state,
+            ledger: None,
             success: succeeded,
             facts,
         })
@@ -532,6 +537,7 @@ impl Engine {
         bump_revision(&mut state)?;
 
         Ok(PlayResult {
+            ledger: None,
             state,
             success: true,
             facts: vec![format!(
@@ -590,6 +596,7 @@ impl Engine {
         bump_revision(&mut state)?;
 
         Ok(PlayResult {
+            ledger: None,
             state,
             success: true,
             facts: vec![format!(
@@ -658,6 +665,7 @@ impl Engine {
         bump_revision(&mut state)?;
 
         Ok(PlayResult {
+            ledger: None,
             state,
             success: true,
             facts: vec![format!(
@@ -712,6 +720,7 @@ impl Engine {
 
         Ok(PlayResult {
             state,
+            ledger: None,
             success: true,
             facts: vec![fact],
         })
@@ -742,6 +751,7 @@ impl Engine {
         bump_revision(&mut state)?;
 
         Ok(PlayResult {
+            ledger: None,
             state,
             success: true,
             facts: vec![format!(
@@ -801,6 +811,7 @@ impl Engine {
         bump_revision(&mut state)?;
 
         Ok(PlayResult {
+            ledger: None,
             state,
             success: true,
             facts: vec![format!(
@@ -926,6 +937,7 @@ impl Engine {
 
         Ok(PlayResult {
             state,
+            ledger: None,
             success: true,
             facts,
         })
@@ -1001,6 +1013,7 @@ impl Engine {
 
         let remaining = u64::from(inc.essentia_pool).saturating_sub(new_total);
         Ok(PlayResult {
+            ledger: None,
             state,
             success: true,
             facts: vec![format!(
@@ -1034,6 +1047,7 @@ impl Engine {
         bump_revision(&mut state)?;
 
         Ok(PlayResult {
+            ledger: None,
             state,
             success: true,
             facts: vec![format!(

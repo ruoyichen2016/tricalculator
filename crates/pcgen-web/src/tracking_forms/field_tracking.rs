@@ -171,6 +171,7 @@ pub(super) fn execute_trail_presence(
     )?;
     Ok(PlayResult {
         state,
+        ledger: None,
         success: true,
         facts: vec![format!("Trail presence for this journey: {presence:?}")],
     })
@@ -250,6 +251,7 @@ pub(super) fn execute_tracking(
     }
     Ok(PlayResult {
         state,
+        ledger: None,
         success: r.success,
         facts,
     })

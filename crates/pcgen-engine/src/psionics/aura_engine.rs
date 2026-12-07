@@ -1300,9 +1300,8 @@ pub fn sync_psionics_to_ledger(
     cease_all_divine_mind_auras_in_ledger(ledger, &actor)?;
 
     let suppressed = draft
-        .class_play
-        .psionics
-        .divine_mind_aura_suppression
+        .encounter_ledger
+        .divine_mind_aura_suppression()
         .is_some();
     let mut synced_auras = Vec::new();
     if dm_cap > 0 && !suppressed {

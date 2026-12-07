@@ -119,9 +119,12 @@ impl Engine {
             natures_lure: self.resist_natures_lure_bonus(d, target, &cast.origin, save)?,
             courage: self.courage_spell_save_bonus(d, target, &cast.spell, save)?,
             devotion: self.companion_spell_save_bonus(d, target, &cast.spell, save)?,
-            spirit_resistance: self
-                .spirit_blessing_save_delta(d, target, save, cast.caster_spirit)
-                .map_err(EngineError::from_legacy)?,
+            spirit_resistance: self.spirit_blessing_save_delta(
+                d,
+                target,
+                save,
+                cast.caster_spirit,
+            )?,
             alignment_resistance: crate::divine_mind::alignment_save_delta(
                 d, target, source, save,
             )?,

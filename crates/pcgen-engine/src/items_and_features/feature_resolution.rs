@@ -60,9 +60,21 @@ pub(crate) fn finish(
         .retain(|curse| curse.expires > state.scene.encounter.seconds);
     Ok(PlayResult {
         state,
+        ledger: None,
         success,
         facts,
     })
+}
+
+pub(crate) fn finish_with_ledger(
+    state: ClassPlay,
+    ledger: pcgen_core::encounter_ledger::EncounterLedger,
+    success: bool,
+    facts: Vec<String>,
+) -> EngineResult<PlayResult> {
+    let mut res = finish(state, success, facts)?;
+    res.ledger = Some(ledger);
+    Ok(res)
 }
 pub(crate) fn choose_feint_action(
     best: &str,
@@ -285,9 +297,7 @@ pub(crate) fn feint_ac_delta(
     let dex = if already_denied {
         0
     } else {
-        (crate::necromancy::score(&d.class_play, target, "DEX")
-            .map_err(EngineError::from_legacy)?
-            - 10)
+        (crate::necromancy::score(&d.class_play, target, "DEX")? - 10)
             .div_euclid(2)
             .max(0)
     };
@@ -543,8 +553,7 @@ pub(crate) fn save_bonus(d: &CharacterDraft, target: &str, kind: SaveKind) -> En
             SaveKind::Reflex => "DEX",
             _ => "WIS",
         },
-    )
-    .map_err(EngineError::from_legacy)?;
+    )?;
     if crate::combat::condition(&d.class_play, target, "sickened") {
         n -= 2;
     }
@@ -708,12 +717,10 @@ impl Engine {
             lay_hands,
         };
         match resolution {
-            FeatureResolution::KnightChallenge { mode } => self
-                .resolve_knight_challenge(d, r, &feature, mode)
-                .map_err(EngineError::from_legacy),
-            FeatureResolution::BreathWeapon => self
-                .resolve_breath(d, r, &feature)
-                .map_err(EngineError::from_legacy),
+            FeatureResolution::KnightChallenge { mode } => {
+                self.resolve_knight_challenge(d, r, &feature, mode)
+            }
+            FeatureResolution::BreathWeapon => self.resolve_breath(d, r, &feature),
             FeatureResolution::QuickCast => Err(EngineError::invalid_input(
                 "Apply Quick Cast in the Cast & record form",
             )),
@@ -760,7 +767,7 @@ impl Engine {
         d: &CharacterDraft,
         r: &FeatureRequest,
     ) -> EngineResult<PreparedFeatureActivation> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
         let feature = self
             .class_feature_values(d)?
             .into_iter()
@@ -791,7 +798,7 @@ impl Engine {
             crate::dragon_aura::require_power(self.pack(), d)?;
         }
         if !matches!(&resolution, FeatureResolution::FearAura { .. }) {
-            crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+            crate::combat::require_attention(d)?;
         }
         let mut state = d.class_play.clone();
         let mut facts = vec![format!("{}: {}", feature.class_id, feature.name)];
@@ -845,24 +852,22 @@ impl Engine {
             crate::spellthief::require_supernatural_use(d, "self")?;
         }
         if touch_of_vitality {
-            crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
-            crate::reactive_actions::spend_standard_action(state)
-                .map_err(EngineError::from_legacy)?;
+            crate::native_charge::require_ordinary_action(d)?;
+            crate::reactive_actions::spend_standard_action(state)?;
             facts.push("Touch of Vitality spends one standard supernatural action and its shared daily healing points; undead receive no effect.".into());
         }
         if wholeness {
-            crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+            crate::native_charge::require_ordinary_action(d)?;
             if r.target != "self" {
                 return Err(EngineError::rule_failure(
                     "Wholeness of Body heals only the Monk",
                 ));
             }
-            crate::reactive_actions::spend_standard_action(state)
-                .map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_standard_action(state)?;
             facts.push("Wholeness of Body uses a standard supernatural action without provoking; the selected points come from its own daily healing pool. No armor/load restriction or extra spell slot is imposed.".into());
         }
         if lay_hands {
-            crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+            crate::native_charge::require_ordinary_action(d)?;
             let snapshot = self.evaluate(d);
             if !snapshot.is_available() {
                 return Err(EngineError::rule_failure(snapshot.diagnostics.join("; ")));
@@ -872,8 +877,7 @@ impl Engine {
                     "Lay on Hands requires current Charisma 12 or higher",
                 ));
             }
-            crate::reactive_actions::spend_standard_action(state)
-                .map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_standard_action(state)?;
             facts.push("Lay on Hands spends one standard action on the tracked actual own turn, including an unsuccessful undead touch; healing points are spent only after a successful touch.".into());
         }
         Ok(())
@@ -906,12 +910,9 @@ impl Engine {
             + crate::bard_greatness::attack_delta(&ctx.draft.class_play, "self")
             - crate::necromancy::negative_levels(state, "self");
         let ac = defense.touch_ac - crate::dark_companion::penalty(ctx.draft, target)
-            + crate::necromancy::ability_delta(&ctx.draft.class_play, target, "DEX")
-                .map_err(EngineError::from_legacy)?
-            + crate::combat::stunned_ac_delta(&ctx.draft.class_play, target)
-                .map_err(EngineError::from_legacy)?
-            + crate::combat::helpless_ac_delta(&ctx.draft.class_play, target)
-                .map_err(EngineError::from_legacy)?
+            + crate::necromancy::ability_delta(&ctx.draft.class_play, target, "DEX")?
+            + crate::combat::stunned_ac_delta(&ctx.draft.class_play, target)?
+            + crate::combat::helpless_ac_delta(&ctx.draft.class_play, target)?
             + self.inspire_heroics_ac_bonus(ctx.draft, target, feint_applies(ctx.draft, target));
         let hit = roll == 20 || roll != 1 && roll as i32 + bonus >= ac;
         facts.push(format!(
@@ -979,8 +980,7 @@ impl Engine {
                 target,
                 &ctx.request.affliction,
                 facts,
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
         }
         Ok(())
     }
@@ -1002,7 +1002,7 @@ impl Engine {
             if spec.touch {
                 in_range(&state, &target, ctx.origin.touch_reach_feet, false)?;
             }
-            crate::necromancy::require_actor(&state, &target).map_err(EngineError::from_legacy)?;
+            crate::necromancy::require_actor(&state, &target)?;
             let actor = state
                 .scene
                 .actors
@@ -1203,9 +1203,7 @@ impl Engine {
             ));
         }
         let roll = die(r.roll)?;
-        let (bluff_total, favored) = self
-            .favored_enemy_skill_check(d, &r.target, "Bluff", roll)
-            .map_err(EngineError::from_legacy)?;
+        let (bluff_total, favored) = self.favored_enemy_skill_check(d, &r.target, "Bluff", roll)?;
         let bluff = i32::try_from(bluff_total - i64::from(roll))
             .map_err(|_| EngineError::overflow("Feint Bluff modifier overflow"))?;
         facts.push(format!("Actual Bluff includes source-qualified Favored Enemy +{favored}; shared skill-use and condition rules applied."));
@@ -1252,14 +1250,11 @@ impl Engine {
             "standard"
         };
         let action = choose_feint_action(action, feint_action)?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::native_charge::require_ordinary_action(d)?;
         match action {
-            "swift" => crate::reactive_actions::spend_swift(&mut state)
-                .map_err(EngineError::from_legacy)?,
-            "move" => crate::reactive_actions::spend_move_action(&mut state)
-                .map_err(EngineError::from_legacy)?,
-            _ => crate::reactive_actions::spend_standard_action(&mut state)
-                .map_err(EngineError::from_legacy)?,
+            "swift" => crate::reactive_actions::spend_swift(&mut state)?,
+            "move" => crate::reactive_actions::spend_move_action(&mut state)?,
+            _ => crate::reactive_actions::spend_standard_action(&mut state)?,
         }
         facts.push(format!(
             "Bluff {total} vs Sense Motive + BAB {opposed}; {action} action; {}",
@@ -1272,7 +1267,7 @@ impl Engine {
         crate::primitives::sla::finish_checked(state, success, facts)
     }
     pub fn end_rage(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
         let mut state = d.class_play.clone();
         let mut facts = vec![];
         end_rage_state(&mut state, &mut facts)?;
@@ -1280,7 +1275,7 @@ impl Engine {
     }
     fn validate_ability_time_boundaries(state: &ClassPlay, next: u64) -> EngineResult<()> {
         crate::time_mantle::require_clock_boundary(state, next)?;
-        crate::loyal_death::require_clock(state, next).map_err(EngineError::from_legacy)?;
+        crate::loyal_death::require_clock(state, next)?;
         crate::dragon_adaptation::require_descent_clock(state, next)?;
         crate::rogue::require_slippery_retry_clock(state, next)?;
         if let Some(effect) = &state.martial_stealth.empty_body {

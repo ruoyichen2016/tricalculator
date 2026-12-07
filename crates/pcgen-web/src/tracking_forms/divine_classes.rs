@@ -490,7 +490,7 @@ fn render_favored_soul_wings_dr_resist(ui: &mut FormCtx, d: &CharacterDraft) {
                         F::CheckVal(
                             "Supernatural DR is actually suppressed",
                             "suppressed",
-                            d.class_play.divine.favored_soul_suppression.is_some(),
+                            d.encounter_ledger.favored_soul_suppression().is_some(),
                         ),
                         F::Text("Actual suppression or resumption source", "source"),
                     ],

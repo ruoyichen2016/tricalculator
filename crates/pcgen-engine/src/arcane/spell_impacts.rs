@@ -58,7 +58,7 @@ fn score_damage(
     amount: u32,
     facts: &mut Vec<String>,
 ) -> EngineResult<()> {
-    let current = crate::necromancy::score(s, target, key).map_err(EngineError::from_legacy)?;
+    let current = crate::necromancy::score(s, target, key)?;
     let n = amount.min(current as u32);
     *s.divine
         .necromancy
@@ -315,7 +315,7 @@ fn resolve_ray_strength_penalty(
 ) -> EngineResult<()> {
     let target = ctx.target();
     let cast = ctx.cast;
-    crate::necromancy::score(s, target, "STR").map_err(EngineError::from_legacy)?;
+    crate::necromancy::score(s, target, "STR")?;
     let flat = (cast.caster_level.max(0) as u32 / 2).min(5);
     let empower = cast
         .prepared_metamagic
@@ -373,7 +373,6 @@ fn resolve_vampiric(
         expires,
         facts,
     )
-    .map_err(EngineError::from_legacy)
 }
 
 fn resolve_chill(
@@ -417,7 +416,7 @@ fn resolve_fatigue(
     let target = ctx.target();
     if ctx.saved == Some(false) && !crate::combat::condition(s, target, "fatigued") {
         for key in ["STR", "DEX"] {
-            crate::necromancy::score(s, target, key).map_err(EngineError::from_legacy)?;
+            crate::necromancy::score(s, target, key)?;
         }
         let duration = ctx.formula_u64(seconds, "Negative fatigue duration")?;
         effect(
@@ -443,7 +442,7 @@ fn resolve_idiocy(
 ) -> EngineResult<()> {
     let target = ctx.target();
     for key in ["INT", "WIS", "CHA"] {
-        crate::necromancy::score(s, target, key).map_err(EngineError::from_legacy)?;
+        crate::necromancy::score(s, target, key)?;
     }
     let amount = ctx.effect_die(6)?;
     let duration = ctx.formula_u64(seconds, "Negative idiocy duration")?;
@@ -606,8 +605,7 @@ impl Engine {
                 5 * i64::from(count),
                 expires,
                 facts,
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
         } else if s.scene.actors[target].living()
             && !crate::combat::immune(s, target, BodyImmunity::EnergyDrain)
         {
@@ -623,8 +621,7 @@ impl Engine {
                     seconds,
                 },
                 facts,
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
         } else {
             facts.push(format!(
                 "{target}: Enervation drain immune or ineligible; no temporary negative levels"
@@ -650,8 +647,8 @@ impl Engine {
                 BodyImmunity::Paralysis,
             )
         {
-            crate::necromancy::score(s, target, "DEX").map_err(EngineError::from_legacy)?;
-            crate::necromancy::score(s, target, "STR").map_err(EngineError::from_legacy)?;
+            crate::necromancy::score(s, target, "DEX")?;
+            crate::necromancy::score(s, target, "STR")?;
             let seconds = u64::from(ctx.effect_die(6)? + 2) * 6;
             effect(
                 s,
@@ -805,7 +802,7 @@ impl Engine {
                 let level = u32::try_from(ctx.cast.caster_level).map_err(|_| {
                     EngineError::invalid_input("Invalid original Heal caster level")
                 })?;
-                crate::heal::apply(s, ctx.target(), level, facts).map_err(EngineError::from_legacy)
+                crate::heal::apply(s, ctx.target(), level, facts)
             }
             TouchImpact::AugmentFamiliar => resolve_augment_familiar(ctx, s, facts),
             TouchImpact::PhantomThreat { seconds } => {

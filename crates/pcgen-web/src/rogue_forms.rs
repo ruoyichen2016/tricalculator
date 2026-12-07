@@ -429,6 +429,7 @@ pub(super) fn skill_total(
         .ok_or_else(|| super::forms::FormError::rule_data("Revision overflow"))?;
     Ok(pcgen_engine::class_play::PlayResult {
         state,
+        ledger: None,
         success: true,
         facts: vec![format!(
             "Skill total: {total}. Resolve the specific task using its normal requirements."

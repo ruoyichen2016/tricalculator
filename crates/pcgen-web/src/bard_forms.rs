@@ -248,10 +248,11 @@ fn render_suggestion(ui: &mut FormCtx, d: &CharacterDraft) {
             .iter()
             .filter(|(_, s)| !s.completed && s.expires > d.class_play.scene.encounter.seconds)
         {
-            let suppressed = d.class_play.bard.bard_suggestion_suppressions.get(key).is_some_and(|s| !s.is_empty());
+            let sources = d.encounter_ledger.bard_suggestion_suppressions(key);
+            let suppressed = !sources.is_empty();
             ui.p(format!("{}: {} (expires at encounter second {})", fx.target, fx.instruction, fx.expires));
             ui.p(format!("Magic suppressed: {suppressed}. Suppressed instructions impose no current magical influence; original expiration continues."));
-            if let Some(sources) = d.class_play.bard.bard_suggestion_suppressions.get(key) {
+            if !sources.is_empty() {
                 ui.status_items(sources.iter().map(|s| format!("Suppression source: {s}")));
             }
             ui.form(FormSpec::new("bard_suggestion_suppression", "Record task suppression").hidden("suggestion", key).defs(&[
@@ -606,6 +607,7 @@ fn execute_save_morale_included(
         .ok_or_else(|| FormError::rule_data("Revision overflow"))?;
     Ok(PlayResult {
         state,
+        ledger: None,
         success: true,
         facts: vec![
             "Included morale save components recorded; defense totals are unchanged.".into(),
@@ -775,6 +777,7 @@ fn execute_fascinate_and_songs(
                 .ok_or_else(|| FormError::rule_data("Revision overflow"))?;
             Ok(PlayResult {
                 state,
+                ledger: None,
                 success: true,
                 facts: vec![format!("Inspired ally skill total: {total}")],
             })

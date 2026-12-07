@@ -532,7 +532,7 @@ fn collect_subordinate_external_symbols(
 }
 
 impl CharacterDraft {
-    pub fn prepared_copies(&self, track: &str, spell: &str) -> Result<u32, String> {
+    pub fn prepared_copies(&self, track: &str, spell: &str) -> crate::CoreResult<u32> {
         let matches = |s: &&DraftSpell| {
             s.name.eq_ignore_ascii_case(spell)
                 && s.class_id
@@ -545,7 +545,7 @@ impl CharacterDraft {
             explicit = true;
             copies = copies
                 .checked_add(prep.times_memorized)
-                .ok_or("Preparation count overflow")?;
+                .ok_or_else(|| crate::CoreError::overflow("Preparation count overflow"))?;
         }
         // Even zero explicit preparations override legacy knowledge entries.
         // Every matching row contributes; row order cannot change availability.
@@ -556,7 +556,7 @@ impl CharacterDraft {
             .iter()
             .filter(matches)
             .try_fold(0u32, |n, s| n.checked_add(s.times_memorized))
-            .ok_or("Preparation count overflow".into())
+            .ok_or_else(|| crate::CoreError::overflow("Preparation count overflow"))
     }
 }
 

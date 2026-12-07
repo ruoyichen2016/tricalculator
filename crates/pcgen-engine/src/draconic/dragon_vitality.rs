@@ -410,8 +410,8 @@ impl Engine {
     }
 
     pub fn maintain_dragon_commune_casting(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let mut session = d
             .class_play
             .draconic
@@ -457,8 +457,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_full_round_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_full_round_action(&mut state)?;
         // The shared action helper ends other casting. This is the same cast,
         // so restore the validated session after charging its continuation.
         session.casting_maintained_until =
@@ -572,12 +571,10 @@ impl Engine {
     pub fn begin_dragon_commune(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
         crate::dragon_aura::require_power(self.pack(), d)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
-        let features = self
-            .class_feature_values(d)
-            .map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::native_charge::require_ordinary_action(d)?;
+        let features = self.class_feature_values(d)?;
         let feature = features
             .iter()
             .find(|feature| {
@@ -635,8 +632,7 @@ impl Engine {
         )?;
         let maintained_until = round_expiry(now, 1, "Commune time overflow")?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_full_round_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_full_round_action(&mut state)?;
         state.scene.encounter.cooldowns.insert(key.into(), recovery);
         state.draconic.dragon_commune = Some(pcgen_core::class_play::DragonCommune {
             distractions: vec![],
@@ -666,8 +662,8 @@ impl Engine {
         source: &str,
         uninterrupted: bool,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let session = d
             .class_play
             .draconic
@@ -743,9 +739,7 @@ impl Engine {
         d: &CharacterDraft,
     ) -> EngineResult<pcgen_core::movement::DraconicFlight> {
         crate::dragon_aura::require_power(self.pack(), d)?;
-        let features = self
-            .class_feature_values(d)
-            .map_err(EngineError::from_legacy)?;
+        let features = self.class_feature_values(d)?;
         flight_from_features_checked(d, &features)
     }
 
@@ -805,14 +799,12 @@ impl Engine {
     ) -> EngineResult<ValidatedVitalityContext> {
         let target = request.target;
         crate::dragon_aura::require_power(self.pack(), d)?;
-        crate::spellthief::require_supernatural_use(d, "self").map_err(EngineError::from_legacy)?;
+        crate::spellthief::require_supernatural_use(d, "self")?;
         validate_negative_level_selection(d, target, request.negative_levels, request.selection)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
-        let features = self
-            .class_feature_values(d)
-            .map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::native_charge::require_ordinary_action(d)?;
+        let features = self.class_feature_values(d)?;
         let feature = features
             .iter()
             .find(|feature| {
@@ -911,8 +903,7 @@ impl Engine {
         };
         let outcome = resolve_touch_healing_pool(&d.class_play, &spec, &pool_req)?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         let counter = spend_daily_use(
             &mut state.scene.resources.daily,
             VITALITY_POOL_KEY,
@@ -937,8 +928,7 @@ impl Engine {
             request.target,
             request.ability_recovery,
             &mut facts,
-        )
-        .map_err(EngineError::from_legacy)?;
+        )?;
         if request.negative_levels > 0 {
             apply_vitality_negative_level_recovery(
                 &mut state,
@@ -955,8 +945,7 @@ impl Engine {
                 effective_hp,
                 false,
                 &mut facts,
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
         }
         finish_checked(state, true, facts)
     }

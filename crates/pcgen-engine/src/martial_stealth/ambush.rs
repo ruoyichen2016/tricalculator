@@ -228,8 +228,7 @@ impl Engine {
             count,
             request.sacrificed,
             request.penalty_reading,
-        )
-        .map_err(EngineError::from_legacy)?;
+        )?;
         if validate_source_text(&request.sequence, 200, "invalid sequence").is_err()
             || validate_source_text(&request.source, 4000, "invalid source").is_err()
             || request.attacks.len() != slots.len()
@@ -340,7 +339,7 @@ impl Engine {
                         .equipment
                         .get(&setup.equipment)
                         .or_input("Unknown ordinary iterative weapon")?;
-                    let (state, hit, events) = self.weapon_hit_with_delivery(
+                    let outcome = self.weapon_hit_with_delivery(
                         &working,
                         &crate::combat::WeaponDeliveryContext {
                             strike,
@@ -353,18 +352,25 @@ impl Engine {
                             ranged: None,
                         },
                     )?;
-                    working.class_play = state;
-                    any_hit |= hit;
-                    facts.extend(events);
+                    working.class_play = outcome.state;
+                    if let Some(ledger) = outcome.ledger {
+                        working.encounter_ledger = ledger;
+                    }
+                    any_hit |= outcome.hit;
+                    facts.extend(outcome.facts);
                 }
             }
         }
         if let Some(step) = request.steps.get(&slots.len()) {
             let result = self.five_foot_step(&working, step)?;
-            working.class_play = result.state;
-            facts.extend(result.facts);
+            facts.extend(result.apply_to(&mut working));
         }
-        finish_play(working.class_play, any_hit, facts)
+        crate::feature_resolution::finish_with_ledger(
+            working.class_play,
+            working.encounter_ledger,
+            any_hit,
+            facts,
+        )
     }
 
     pub fn throw_shuriken(
@@ -473,7 +479,7 @@ impl Engine {
                 "This ranged weapon path supports ordinary and native Sudden Strike delivery; queued melee riders, other precision pools, poison and finesse need their own ranged integration before this attack",
             ));
         }
-        let (mut state, hit, mut facts) = self.weapon_hit_with_delivery(
+        let outcome = self.weapon_hit_with_delivery(
             d,
             &crate::combat::WeaponDeliveryContext {
                 strike: &attack.strike,
@@ -486,6 +492,7 @@ impl Engine {
                 ranged: Some(&attack.terms),
             },
         )?;
+        let (mut state, hit, mut facts) = (outcome.state, outcome.hit, outcome.facts);
         let event = pcgen_core::ambush::ShurikenUse {
             event: attack.event.clone(),
             target: attack.strike.target.clone(),
@@ -501,14 +508,15 @@ impl Engine {
             .shuriken_stocks
             .get_mut(&attack.stock)
             .or_missing("Shuriken stock unavailable")?
-            .record_throw(event)
-            .map_err(EngineError::from_legacy)?;
+            .record_throw(event)?;
         crate::combat::note_confusion_attack(d, &mut state, "self", &attack.strike.target);
         facts.push(format!(
             "Native shuriken attack {} consumed exactly one projectile from {}; weapon damage and qualified Sudden Strike share physical DR. No spell is delivered.",
             attack.event, attack.stock
         ));
-        finish_play(state, hit, facts)
+        let mut res = finish_play(state, hit, facts)?;
+        res.ledger = outcome.ledger;
+        Ok(res)
     }
 
     pub fn register_shuriken_stock(
@@ -651,8 +659,7 @@ impl Engine {
             .shuriken_stocks
             .get_mut(stock)
             .or_missing("Shuriken stock unavailable")?
-            .record_throw(event)
-            .map_err(EngineError::from_legacy)?;
+            .record_throw(event)?;
         crate::object_sunder::note_attack_roll(&mut state);
         crate::combat::note_confusion_attack(d, &mut state, "self", &target);
         let mut facts = vec![format!(
@@ -692,8 +699,7 @@ impl Engine {
             .shuriken_stocks
             .get_mut(stock)
             .or_missing("No such shuriken stock")?
-            .recover_miss(event, source)
-            .map_err(EngineError::from_legacy)?;
+            .recover_miss(event, source)?;
         crate::reactive_actions::spend_move_action(&mut state)?;
         finish_play(
             state,
@@ -753,8 +759,7 @@ impl Engine {
                 "Supply one distinct actual target per extra feat attack and a source for the selected penalty interpretation",
             ));
         }
-        let slots = pcgen_core::ambush::flurry_of_throws_schedule(bab, count, sacrificed, reading)
-            .map_err(EngineError::from_legacy)?;
+        let slots = pcgen_core::ambush::flurry_of_throws_schedule(bab, count, sacrificed, reading)?;
         let origin = registered_actor(&d.class_play, "self", "Register the actual thrower")?;
         if origin.dead || origin.unconscious {
             return Err(EngineError::rule_failure(
@@ -771,10 +776,11 @@ impl Engine {
                     "Extra Flurry of Throws attacks require distinct targets qualified for actual ranged Sudden Strike within thirty feet; melee feint alone does not qualify",
                 ));
             }
-            precision_packets.push(
-                pcgen_core::ambush::throws_precision_packet(&facts.target, &facts.dice, sacrificed)
-                    .map_err(EngineError::from_legacy)?,
-            );
+            precision_packets.push(pcgen_core::ambush::throws_precision_packet(
+                &facts.target,
+                &facts.dice,
+                sacrificed,
+            )?);
         }
         Ok(pcgen_core::ambush::ThrowsAttackPlan {
             slots,
@@ -800,8 +806,7 @@ impl Engine {
             count,
             plan.sacrificed,
             plan.penalty_reading,
-        )
-        .map_err(EngineError::from_legacy)?;
+        )?;
         let distinct = plan
             .extra_targets
             .iter()
@@ -825,8 +830,11 @@ impl Engine {
                 "This extra target no longer qualifies for actual ranged Sudden Strike",
             ));
         }
-        pcgen_core::ambush::throws_precision_packet(&target.target, &target.dice, plan.sacrificed)
-            .map_err(EngineError::from_legacy)
+        Ok(pcgen_core::ambush::throws_precision_packet(
+            &target.target,
+            &target.dice,
+            plan.sacrificed,
+        )?)
     }
 
     pub fn burning_link_available(&self, d: &CharacterDraft) -> bool {

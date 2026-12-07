@@ -161,9 +161,7 @@ impl Engine {
             .ordinary_spent
             .checked_add(record.domain_spent)
             .ok_or_else(|| EngineError::overflow("Prior classified expenditure overflow"))?;
-        if d.prepared_copies("Cleric", &definition.name)
-            .map_err(EngineError::from_legacy)?
-            != record.copies
+        if d.prepared_copies("Cleric", &definition.name)? != record.copies
             || ordinary < record.ordinary_spent
             || domain < record.domain_spent
             || ordinary > record.ordinary
@@ -176,12 +174,10 @@ impl Engine {
             ));
         }
         let newly_classified_domain = domain - record.domain_spent;
+        let mut ledger = d.encounter_ledger.clone();
         if newly_classified_domain > 0 {
-            let domain_slots = divine
-                .cleric_domain_slots_spent
-                .entry(record.level)
-                .or_default();
-            let after = domain_slots
+            let current_domain = ledger.cleric_domain_slot_spent(record.level);
+            let after = current_domain
                 .checked_add(newly_classified_domain)
                 .filter(|count| record.level > 0 && *count <= 1)
                 .ok_or_else(|| {
@@ -189,7 +185,7 @@ impl Engine {
                         "Classifying this domain expenditure would exceed the additional domain slot",
                     )
                 })?;
-            *domain_slots = after;
+            ledger.set_cleric_domain_slot_spent(record.level, after);
         }
         record.ordinary_spent = ordinary;
         record.domain_spent = domain;
@@ -202,8 +198,9 @@ impl Engine {
                 aggregate,
                 source: source.trim().into(),
             });
-        crate::feature_resolution::finish(
+        crate::feature_resolution::finish_with_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Cleric {} cumulative spending classified: {ordinary} ordinary, {domain} domain, actual aggregate {aggregate}. No resource refunded or newly spent. Source: {source}",
@@ -246,9 +243,7 @@ impl Engine {
             .ok_or_else(|| {
                 EngineError::missing_evidence("Record current preparation origins before casting")
             })?;
-        let copies = d
-            .prepared_copies("Cleric", &spell.name)
-            .map_err(EngineError::from_legacy)?;
+        let copies = d.prepared_copies("Cleric", &spell.name)?;
         let aggregate = d
             .class_play
             .scene
@@ -544,17 +539,15 @@ impl Engine {
                 "Confirm actual prayer/preparation conditions and domain-slot source",
             ));
         }
-        let current = d.materialized().map_err(EngineError::from_legacy)?;
+        let current = d.materialized()?;
         crate::cleric_faith::require(&current)?;
         crate::monk_actions::require_action_available(&current)?;
         crate::combat::require_attention(&current)?;
         if current.level_in_class("Cleric") == 0
-            || current
-                .class_play
-                .divine
-                .cleric_domain_slots_spent
-                .values()
-                .any(|n| *n > 0)
+            || !current
+                .encounter_ledger
+                .cleric_domain_slots_spent()
+                .is_empty()
             || current
                 .class_play
                 .scene
@@ -586,9 +579,7 @@ impl Engine {
         let level = self.resolve_domain_preparation_level(&current, spell)?;
         let class_id = self.validate_cleric_domain_slot_access(&current, level)?;
         let key = format!("cleric|{}", spell.name.to_ascii_lowercase());
-        let copies = current
-            .prepared_copies("Cleric", &spell.name)
-            .map_err(EngineError::from_legacy)?;
+        let copies = current.prepared_copies("Cleric", &spell.name)?;
         let previous = current
             .class_play
             .divine
@@ -652,9 +643,7 @@ impl Engine {
             .divine
             .cleric_preparation_kinds
             .insert(key, record);
-        updated
-            .refresh_build_projection()
-            .map_err(EngineError::from_legacy)?;
+        updated.refresh_build_projection()?;
         updated.class_play.revision = updated
             .class_play
             .revision
@@ -967,9 +956,7 @@ impl Engine {
                     "Record this preparation's ordinary/domain origins before spending",
                 )
             })?;
-        let copies = d
-            .prepared_copies("Cleric", &original.name)
-            .map_err(EngineError::from_legacy)?;
+        let copies = d.prepared_copies("Cleric", &original.name)?;
         let spent = d
             .class_play
             .scene

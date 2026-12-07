@@ -149,7 +149,7 @@ fn render_druid_standing_and_taboo(ui: &mut FormCtx, d: &CharacterDraft) {
                 || d.class_play.divine.druid_equipment_uses.values().any(|i| i.prohibited());
             ui.p(format!(
                 "Prohibited use ongoing: {ongoing}. Recorded lockout end: {:?}; current encounter second {}.",
-                d.class_play.divine.druid_equipment_lockout_until, d.class_play.scene.encounter.seconds
+                d.encounter_ledger.druid_equipment_lockout_until(), d.class_play.scene.encounter.seconds
             ));
             ui.form_defs("druid_equipment_violation", "Record aggregate equipment transition", &[
                 F::CheckVal(
@@ -354,7 +354,7 @@ fn render_companion_growth(
                     ui.p(format!("Skill ranks: {skill_ranks}."));
                 }
                 Ok(None) => {}
-                Err(error) => ui.p(&error),
+                Err(error) => ui.p(error.to_string()),
             }
         },
     );

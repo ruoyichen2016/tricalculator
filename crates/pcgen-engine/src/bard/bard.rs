@@ -1196,11 +1196,9 @@ impl Engine {
                     "Fascinate targets must actually see and hear the bard within 90 feet and have valid save inputs",
                 ));
             }
-            if d.class_play
-                .bard
-                .fascinate_immunity
-                .get(id)
-                .is_some_and(|until| *until > now)
+            if d.encounter_ledger
+                .bard_fascinate_immunity_until(id)
+                .is_some_and(|until| until > now)
             {
                 return Err(EngineError::rule_failure(
                     "A selected target has successful-save Fascinate immunity",
@@ -1214,11 +1212,12 @@ impl Engine {
         &self,
         ctx: &FascinateResolveContext<'_>,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         id: &str,
         roll: u32,
-        targets: &mut Vec<String>,
-        facts: &mut Vec<String>,
+        out: (&mut Vec<String>, &mut Vec<String>),
     ) -> EngineResult<()> {
+        let (targets, facts) = out;
         if crate::combat::immune(state, id, BodyImmunity::MindAffecting) {
             facts.push(format!("{id}: immune to mind-affecting effects"));
             return Ok(());
@@ -1257,8 +1256,8 @@ impl Engine {
             ctx.perform_dc,
         );
         if saved {
-            state.bard.fascinate_immunity.insert(
-                id.into(),
+            ledger.set_bard_fascinate_immunity(
+                id,
                 checked_time_add(ctx.now, 86400, "Time overflow")?,
             );
         } else {
@@ -1335,14 +1334,15 @@ impl Engine {
             perform_dc: total,
             now: started.now,
         };
+        let mut ledger = d.encounter_ledger.clone();
         for (id, roll) in &r.will_rolls {
             self.resolve_fascinate_target_checked(
                 &ctx,
                 &mut state,
+                &mut ledger,
                 id,
                 *roll,
-                &mut targets,
-                &mut facts,
+                (&mut targets, &mut facts),
             )?;
         }
         state.bard.fascinate = Some(FascinatePerformance {
@@ -1354,7 +1354,7 @@ impl Engine {
             )?,
             concentration_until: checked_time_add(started.now, 6, "Time overflow")?,
         });
-        finish_checked(state, true, facts)
+        crate::primitives::sla::finish_checked_with_ledger(state, ledger, true, facts)
     }
 
     pub fn maintain_fascinate(
@@ -1499,6 +1499,7 @@ impl Engine {
         }
         let dc = self.skill_check_total(d, skill, Some(roll), false)?;
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut freed = Vec::new();
         let mut facts = Vec::new();
         for (target, die) in saves {
@@ -1510,8 +1511,8 @@ impl Engine {
                 crate::feature_resolution::saving_throw_succeeds(d, target, *die, bonus, dc);
             if saved {
                 freed.push(target.clone());
-                state.bard.fascinate_immunity.insert(
-                    target.clone(),
+                ledger.set_bard_fascinate_immunity(
+                    target,
                     checked_time_add(now, 86400, "Time overflow")?,
                 );
             }
@@ -1526,7 +1527,7 @@ impl Engine {
             .ok_rule("No active Fascinate performance")?
             .targets
             .retain(|id| !freed.contains(id));
-        finish_checked(state, true, facts)
+        crate::primitives::sla::finish_checked_with_ledger(state, ledger, true, facts)
     }
 }
 
@@ -1674,8 +1675,8 @@ impl Engine {
         before: &CharacterDraft,
         after: &CharacterDraft,
     ) -> EngineResult<()> {
-        if before.class_play.bard.bard_suggestion_suppressions
-            != after.class_play.bard.bard_suggestion_suppressions
+        if before.encounter_ledger.all_bard_suggestion_suppressions()
+            != after.encounter_ledger.all_bard_suggestion_suppressions()
         {
             return Err(EngineError::rule_failure(
                 "Use source-specific Bard Suggestion suppression operations instead of rewriting current suppression evidence",
@@ -1825,11 +1826,9 @@ impl Engine {
                         .actors
                         .get(&effect.target)
                         .is_some_and(|actor| !actor.dead)
-                    && d.class_play
-                        .bard
-                        .bard_suggestion_suppressions
-                        .get(key)
-                        .is_none_or(|sources| sources.is_empty())
+                    && d.encounter_ledger
+                        .bard_suggestion_suppressions(key)
+                        .is_empty()
             })
     }
 
@@ -1857,39 +1856,31 @@ impl Engine {
                 "Only an unended, unexpired Suggestion can acquire a new suppression source",
             ));
         }
-        let mut state = d.class_play.clone();
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         if present {
-            state
-                .bard
-                .bard_suggestion_suppressions
-                .entry(key.into())
-                .or_default()
-                .insert(source.into());
-        } else {
-            let sources = state
-                .bard
-                .bard_suggestion_suppressions
-                .get_mut(key)
-                .ok_rule("No suppression source is recorded for this task")?;
-            if !sources.remove(source) {
-                return Err(EngineError::invalid_input(
-                    "No matching actual suppression source on this task",
+            ledger.add_bard_suggestion_suppression(key, source);
+        } else if !ledger.remove_bard_suggestion_suppression(key, source) {
+            if d.encounter_ledger
+                .bard_suggestion_suppressions(key)
+                .is_empty()
+            {
+                return Err(EngineError::rule_failure(
+                    "No suppression source is recorded for this task",
                 ));
             }
-            if sources.is_empty() {
-                state.bard.bard_suggestion_suppressions.remove(key);
-            }
+            return Err(EngineError::invalid_input(
+                "No matching actual suppression source on this task",
+            ));
         }
-        let remaining = state
-            .bard
-            .bard_suggestion_suppressions
-            .get(key)
-            .map_or(0, |sources| sources.len());
+        let remaining = ledger.bard_suggestion_suppressions(key).len();
         let mut context = d.clone();
         context.class_play = state.clone();
+        context.encounter_ledger = ledger.clone();
         let active = self.bard_suggestion_active(&context, key);
-        finish_checked(
+        crate::primitives::sla::finish_checked_with_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Bard Suggestion {key}, recipient {}: suppression source {source}, present {present}; {remaining} independent sources remain, task influence currently active {active}. Original expiry {} and spent actions/resources remain. Suppression pauses influence, not duration; removing a source cannot revive a completed, resisted or expired task. Area geometry and actual arrival/departure were adjudicated externally.",

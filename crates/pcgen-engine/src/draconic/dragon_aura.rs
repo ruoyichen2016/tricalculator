@@ -133,8 +133,8 @@ impl Engine {
         d: &CharacterDraft,
         recipients: BTreeSet<String>,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let effect = adaptation(self.pack(), d)
             .ok_or_else(|| EngineError::rule_failure("Acquire a compatible Draconic Adaptation"))?;
         if d.level_in_class("Dragon Shaman") < 13 || effect.spell_like().is_some() {
@@ -162,7 +162,7 @@ impl Engine {
             "Select separate living allies within 30 feet when sharing begins",
         )?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut state).map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_swift(&mut state)?;
         state.draconic.shared_draconic_adaptation =
             Some(pcgen_core::dragon_aura::SharedDraconicAdaptation {
                 adaptation: effect,
@@ -178,8 +178,8 @@ impl Engine {
     }
 
     pub fn rescind_draconic_adaptation(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         if !d
             .class_play
             .combat
@@ -445,9 +445,7 @@ impl Engine {
             );
             return finish_checked(state, false, facts);
         }
-        let protections = self
-            .encounter_protections(d, &hit.attacker)
-            .map_err(EngineError::from_legacy)?;
+        let protections = self.encounter_protections(d, &hit.attacker)?;
         let protections =
             crate::spellthief_resistance::energy_protection(d, &hit.attacker, &protections);
         let amount = crate::encounter_health::energy_after_resistance(
@@ -468,8 +466,7 @@ impl Engine {
                 fort: 0,
             },
             &mut facts,
-        )
-        .map_err(EngineError::from_legacy)?;
+        )?;
         finish_checked(state, true, facts)
     }
 
@@ -487,9 +484,8 @@ impl Engine {
             .as_ref()
             .filter(|ledger| ledger.own_turn_open)
             .ok_or_else(|| EngineError::rule_failure("Begin the actual own turn first"))?;
-        if d.class_play
-            .draconic
-            .draconic_vigor_last_turn
+        if d.encounter_ledger
+            .draconic_vigor_last_turn()
             .is_some_and(|prior| prior >= turn.turn)
         {
             return Err(EngineError::rule_failure(
@@ -546,7 +542,8 @@ impl Engine {
             (rate - healed).min(eligible_hit_point_loss)
         };
         let mut state = d.class_play.clone();
-        state.draconic.draconic_vigor_last_turn = Some(turn.turn);
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_draconic_vigor_last_turn(Some(turn.turn));
         if let Some(wounds) = state.scene.nonlethal_wounds.get_mut("self") {
             wounds.amount -= healed;
             wounds.fast_healing_eligible = wounds.fast_healing_eligible.saturating_sub(healed);
@@ -565,10 +562,9 @@ impl Engine {
                 i64::from(lethal),
                 false,
                 &mut facts,
-            )
-            .map_err(EngineError::from_legacy)?;
+            )?;
         }
-        finish_checked(state, rate > 0, facts)
+        crate::primitives::sla::finish_checked_with_ledger(state, ledger, rate > 0, facts)
     }
 
     pub fn learn_draconic_aura(
@@ -609,9 +605,9 @@ impl Engine {
         d: &CharacterDraft,
         aura: DraconicAura,
     ) -> EngineResult<PlayResult> {
-        crate::spellthief::require_supernatural_use(d, "self").map_err(EngineError::from_legacy)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::spellthief::require_supernatural_use(d, "self")?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let actor = d
             .class_play
             .scene
@@ -633,7 +629,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut state).map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_swift(&mut state)?;
         state.draconic.draconic_aura = Some(aura);
         finish_checked(
             state,
@@ -645,8 +641,8 @@ impl Engine {
     }
 
     pub fn dismiss_draconic_aura(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         if !d
             .class_play
             .combat

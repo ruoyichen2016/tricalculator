@@ -7,23 +7,23 @@
 
 ## Gladius 多版本无坐标内核、PF1e、`pcgen-tex` 与单一内核收敛（滚动状态）
 
-- **14-crate 工作区、无坐标抽象内核与外部叶子隔离**：新增 `pcgen-tex` 只读 LuaLaTeX/PDF 叶子 crate（严格仅依赖 `pcgen-core` + `pcgen-engine-core`，4 页 Neo-Arcane / Ink-Saver 零 TikZ 沙盒渲染）、8 轴正交 `RuleLens`（3.0e / 3.5e / PF1e Core / PF1e Unchained / 混合）、`SAVE_SCHEMA = 3` 确定性升级与 `ext:<pack>:*` 隔离扩展包；`scripts/check_architecture.sh` 扩展至 **45/45** 条护栏；`pcgen-validate` 校验通过 **126 catalog / 114 authored books / 6 profiles**（含 `pf1_crb` 与 `pf1_core`/`pf1_unchained`/`pf35_hybrid`）。
-- **内核去重收敛（单一 `EncounterLedger` + `MechanismVM` 内核）**：
-  - `bard/`（`performance` + `concurrency_performance` + `skald_rage`）去重合并至单一 `EncounterLedger` 持续演出/余韵并发内核；
-  - `draconic/`（`dragon_aura` + `aura_concurrency`）去重合并至单一 `EncounterLedger` 龙脉灵气配置、并发、范围与授权核心；
-  - `psionics/`（`aura_engine` + `weighted_concurrency`）去重合并至单一 `EncounterLedger` 灵能灵气/斗篷/专注/资源池核心，并完成其余 7 个灵能模块的 `EngineResult` 收敛；
-  - `primitives/`（`timed`/`pool` → `EncounterLedger`，`sla` → `mechanism_vm::roll_pipeline`）统一 d20 检定、时钟与资源池原语，并统一 `DetectionScanEngine` 与 3 个侦测调用方。
-- **精准伤害、战术、伙伴与 Web 表单收口**：
-  - `martial_stealth/precision_pipeline.rs` 接入 `MechanismVM`（`roll_pipeline` 4 钩子检定与隐蔽门控、`damage_pipeline` 6 阶段伤害与精准免疫），统一 10 个 `martial_stealth/` 模块；`tactics/{dynamic_flex,maneuver_contest,teamwork}.rs` 全部清理为 `EngineResult`（`7 → 0`）；
-  - `companions/subordinates.rs` + `bond_lifecycle.rs` 将 6 个旧版伙伴/魔宠模块统一至 `SubordinateEntity` + `EncounterLedger`（`SubordinateBondLedger`）与 `EngineResult`。
-- **双轨兼容壳清零与类型化错误收敛**：
-  - 删除 `pcgen-engine/src` 全部 **487 → 0** 对双轨 `foo` / `foo_checked` 兼容壳（净减 **-5,092 LOC**）；`pcgen-engine/src` `EngineResult` 增长 **657 → 1,164**（`+77.2%`），`Result<_, String>` 下降 **1,354 → 795**（`-41.3%`）；
-  - `pcgen-web` 引入类型化 `FormError` / `FormResult`（**107** 处，生产 `Result<_, String>` `287 → 186`）与结构化 `DecisionStatus` UI 徽章；6 个灵能灵气/斗篷表单模块合并至 `class_resource_forms/psionic_aura_mantles.rs`，4 个侦测锥形调用方统一至 `detection_cone_forms.rs`。
-- **质量门禁与最新 `[profile.dist]` 滚动二进制**：
-  - 全工作区 **14** 个 crate **1,272/1,272** 测试通过（40 个测试二进制 + 13 个 doc-test 套件），**45/45** 架构护栏、fmt、零豁免 clippy（0 告警；生产代码 0 `.unwrap()` / 0 `.expect()` / 0 `unreachable!()`）全部通过；
-  - 最新 `[profile.dist]` 滚动二进制：`dist/bin/pcgen-web` **47.69 MiB**（50,007,888 字节，预算 ≤ 55.00 MiB，余量 +7.31 MiB），`dist/bin/pcgen-validate` **13.86 MiB**（14,538,024 字节，预算 ≤ 18.00 MiB，余量 +4.14 MiB）；`bench_baseline.py --smoke` 实测 `GLADPK03` 加载 **219.27 ms** vs 冷 RAW TOML **1,071.32 ms**（**4.89x** 加速，CLI `demo` **24.13 ms** / `wotc_official` **933.46 ms**）；`test_package.py` 通过。
+- **14-crate 工作区、无坐标抽象内核、PF1e 桌面语料与外部叶子隔离**：
+  - `pcgen-tex` 只读 LuaLaTeX/PDF 叶子 crate（严格仅依赖 `pcgen-core` + `pcgen-engine-core`，经 `pcgen-tex::build_sheet_extras` 实时渲染 4 页 Neo-Arcane / Ink-Saver 零 TikZ 沙盒矢量角色卡）、8 轴正交 `RuleLens`（3.0e / 3.5e / PF1e Core / PF1e Unchained / 混合）、`SAVE_SCHEMA = 3` 确定性升级与 `ext:<pack>:*` 隔离扩展包；
+  - `pcgen-validate` 校验通过 **127 catalog / 115 authored books / 6 profiles**，含纯桌面 `pf1_crb`（含 8 个 CRB 进阶职业）、`pf1_advanced`（15 个 APG/ACG/UM/UC 职业 + Evangelist + 6 个变体，严格隔离 WotC 书目）及 `pf1_core`/`pf1_unchained`/`pf35_hybrid`，并在 `pcgen-engine-cases` 中纳入 **11 个 PF1/混版黄金构筑**验证；
+  - `pcgen-output` 全部 7 种格式全面感知活跃 `RuleLens`（含 Foundry VTT D35E JSON 与 **Foundry VTT PF1 JSON**）；
+  - Web（`/build` + `/editor`）与 CLI（`--fcb`、`--archetype` / `level-up --preview`）同步支持交互式分数 FCB（`pcgen-builder::creation::fcb`）与 `SlotTree ⊗` 变体冲突预览（`creation::archetypes`）；Web 零 JS 面板（`/play-cards` 与 `/decisions` / `/build`）提供 `WieldTopology` 握持切换、Martial Flexibility 专长链选择、Shaman 每日重绑与 Skald `AuraConsent` 矩阵；
+  - `scripts/check_architecture.sh` 守卫 **45/45** 条护栏。
+- **内核去重与全领域 `EncounterLedger` 收敛**：
+  - 全部 15 个遭遇领域统一收敛至 `EncounterLedger` + `MechanismVM` 单一内核（`combat/ledger`、`divine/ledger`、`martial_stealth/ledger`、`spirit/ledger`、`arcane/{hexblade,duskblade_ledger,metamagic_ledger,spellthief_ledger}`、`items_and_features/ledger`、`spell_defenses/ledger`、`bard/`、`draconic/`、`psionics/`、`primitives/`、`companions/subordinates` + `bond_lifecycle`）；
+  - **`ClassPlay` → `EncounterLedger` 渐进镜像退役**：`ClassPlay` 的 **11** 个顶层 `PlaySection<T>` 保留非账本构建/法术表/场景几何/叙事载荷，已退役 **23** 项重复遭遇追踪镜像至 `EncounterLedger` 表 2/4/7/8（18 个顶层 JSON 键 `353 → 335` 跨 8 个分节 + 3 个 `ClassResources` 池字段 + 2 个 `TacticalState` 字段）；`PlayResult::apply_to(&mut draft)` 原子提交状态与账本，`pcgen-builder::class_play_upcast` 对历史 `SAVE_SCHEMA = 2/3` 存档 100% 无损上升迁移并在重序列化时彻底清除已退役键。
+- **全工作区 `Result<_, String>` 清零、兼容桥退役与全站 `DecisionStatus` 徽章**：
+  - 删除 `pcgen-engine/src` 全部 **487 → 0** 对双轨 `foo` / `foo_checked` 兼容壳；
+  - **全工作区 14 个 crate 生产代码 `Result<_, String>` 严格归零（0）**，彻底退役 `pcgen-engine-core` 中的 `impl From<EngineError> for String` 与 `EngineError::from_legacy`，由 `subsystems_suite::engine_error` 平衡括号扫描回归测试永久锁死；
+  - `pcgen-core` 引入 `CoreError`/`CoreResult`（32 处），`pcgen-import` 统一 `ImportError`，`pcgen-engine-core` + `pcgen-engine` 全量使用 `EngineError`/`EngineResult`（2,282 处，直连 `From<CoreError> for EngineError`），`pcgen-web` 全站收敛至 `FormError`/`FormResult`（325 处，0 生产 `Result<_, String>`）与统一全站 `DecisionStatus` UI 徽章。
+- **质量门禁与最新基线**：
+  - 全工作区 **14** 个 crate **1,344/1,344** 测试通过（41 个测试二进制 + 13 个 doc-test 套件），**45/45** 架构护栏、fmt、零豁免 clippy（0 告警；生产代码 0 `.unwrap()` / 0 `.expect()` / 0 `unreachable!()` / 0 `Result<_, String>`）、`pcgen-validate`、`test_package.py`、异地 `pf1_core.gladpack` 预编译往返与 `bench_baseline.py --smoke` 全部通过。
 
-## 架构收敛与质量闭环（P3/P4/P5，2026-12）
+## 架构收敛与质量闭环（2026-12）
 
 - **13-crate 工作区与架构护栏**：新增 `pcgen-engine-cases` 隔离三大极端案例与 78 个 MinMax 构筑断言（`EngineCasesExt`）；`scripts/check_architecture.sh` 扩展至 **28** 条护栏，严禁 `pcgen-engine`/`pcgen-engine-core`/`pcgen-builder`/`pcgen-cli`/`pcgen-output` 依赖 `pcgen-engine-cases`，并确保 `pcgen-engine-cases` 零 `pcgen-import`/`pcgen-ir` 依赖与零 PCGen 语法解析。
 - **`pcgen-core` 模块化与拆分**：`fingerprint/` 模块化（`CanonicalHash` + 宏，保持 `pcgen-rust/rules/v2` 逐字节稳定，净减 **1,372 LOC**）；`build/` 拆分（`CharacterDraft::build_at` 从 **765 → 28 LOC**）。
@@ -59,7 +59,7 @@
 - 职业/伙伴/STATMOD/SR 的公式错误统一进入角色诊断；移除导入期公式零值表，普通和 Gestalt 都在角色作用域求值。失败快照明确标记计算不完整。
 - 已统一快照有效性：未解决诊断令整份派生结果 unavailable；模型序列化置 null，Web 与导出显示不可用，升级差值不再伪造零。
 - 初始实体门禁收敛：`audit_build` 纳入初始身份实体（Race / Template）的 `requirements` 前置条件校验，避免身份实体前置失效被静默忽略。
-- 后续收敛状态：按真实依赖细分有效性粒度已在 2026-12 P3/P4/P5 闭环中通过 `SnapshotDomain` / `DomainValidity` 解决，HTML 变更表单亦已统一接入 `.history/` 撤销/重做。详见上节与 `ARCHITECTURE.md`。
+- 后续收敛状态：按真实依赖细分有效性粒度已在 2026-12 架构收敛闭环中通过 `SnapshotDomain` / `DomainValidity` 解决，HTML 变更表单亦已统一接入 `.history/` 撤销/重做。详见上节与 `ARCHITECTURE.md`。
 
 下方门禁记录是此前历史结果，不代表当前滚动版本执行过全量验证。
 
@@ -143,7 +143,7 @@
 - DS-PSI（灵能验收，`_rsrd_psionics.pcc`）：1,570 entities，
   lowered 1,195；legacy pending 0；unsupported pending 0；
   `psionic_effects` 50；**semantic completion 100.0%**。
-- P0 口径清偿：`CHOOSE` 已经 lowering，不再重复计入 legacy pending；
+- 历史口径清偿：`CHOOSE` 已经 lowering，不再重复计入 legacy pending；
   `XPCOST` 按 P4-DEC-2 移入 out-of-scope allowlist；三个数据集的
   `unsupported_pending` 均被门禁显式要求为 0。
 - 门禁 `scripts/coverage_gate.py`：**15 pass / 0 fail / 0 skip**（严格模式，含三数据集 coverage 基线、DS-35E 阈值与 primary cohort scope 守卫）。
@@ -376,7 +376,7 @@
 > 缺失（与数据结构无关，转写数据不能修好），而 BAB/豁免/领域法术表全对，
 > 说明 RSRD 数据在公式层面是可靠的。真正的缺口是**规则到测试的映射**。
 
-## P0：口径冻结（阶段 0，已完成）
+## 口径冻结（已完成）
 
 - [x] 验收数据集固定：DS-3E `srdbasic.pcc`（回归代理）、
       DS-35E `_rsrd_basics.pcc`（主验收）；全量 RSRD 仅作信息报告
@@ -395,9 +395,9 @@
 - [x] 工程硬化：恢复 `.pcgen-rust-testdata` data marker；`git init` +
       初始提交 + `.gitignore`；broad oracle `--write-baseline` Java 一致率
       下降时拒写（需 `--accept-diff` 才可显式接受）
-- [x] 清理已完成阶段的状态头（P1/P2/P3）
+- [x] 清理已完成里程碑的状态头
 
-### P0.4 阶段 3：能力池 / 选择语义闭环（已完成）
+### 能力池 / 选择语义闭环（已完成）
 
 - [x] `AbilityDefinition` / `AbilityCategoryDefinition` typed 模型。
 - [x] `ABILITYLIST` 成员关系进入 `CharacterSnapshot.ability_lists`。
@@ -411,7 +411,7 @@
 - [x] 选择类 pending 清零：DS-3E 1（`ATTACKCYCLE`）、DS-35E 2
       （`MOVECLONE` / `REACH`）、DS-PSI 0；completion 均为 100.0%。
 
-### P0.5 P4 全量关闭：residual / language / subclass / spell / decisions（已完成）
+### 语义迁移全量关闭：residual / language / subclass / spell / decisions（已完成）
 
 - [x] residual pending 清零：`ATTACKCYCLE` / `MOVECLONE` / `REACH` typed
       消费并进入 snapshot。
@@ -427,7 +427,7 @@
 - [x] 三数据集 pending 全部为 0，completion 100.0%；P4 closure matrix 已写入
       本文件顶部。
 
-### P0.3 阶段 2：剩余装备 / 法术 / 灵能 pending 清零（已完成）
+### 剩余装备 / 法术 / 灵能 pending 清零（已完成）
 
 - [x] P4-EQP-2：`ALTCRITMULT` / `ALTCRITRANGE` / `ALTDAMAGE` /
       `ALTEQMOD` / `ALTTYPE` / `ARMORTYPE` / `BASEQTY` / `CHANGEPROF` /
@@ -441,7 +441,7 @@
 - [x] 三数据集目标 tag pending 均为 0；baseline 重冻结为
       DS-3E 35 / 98.9%，DS-35E 100 / 98.8%，DS-PSI 11 / 99.1%。
 
-### P0.2 阶段 1：typed-but-unconsumed 运行时闭环（已完成）
+### typed-but-unconsumed 运行时闭环（已完成）
 
 - [x] P4-CLASS-2：`SKILLMULT` 进入首级技能点，`LEVELSPERFEAT` 进入
       `ClassProgression.feat_slots()` / snapshot `feat_slots`，`HITDIE`
@@ -459,7 +459,7 @@
 - [x] 真实数据指标与 broad oracle 不变：DS-3E 75 / 97.8%，DS-35E 192 /
       97.7%，DS-PSI 35 / 97.2%；broad 23/23，archive 0 regression。
 
-### P0.1 质量清偿 / 口径修正（已完成）
+### 质量清偿 / 口径修正（已完成）
 
 - [x] `CHOOSE` 不再同时计入 `lowered_effects` 与 `legacy_pending`；新增 lowering
       回归测试，pending 只保留真正未 lower 的 tag。
@@ -469,9 +469,9 @@
       被覆盖；带 `PRERACE`/`PRE*` 的条件行先保留、不在 runtime 盲目叠加。
 - [x] coverage gate 收紧：三个数据集 unsupported pending 必须为 0；
       DS-35E 的 unsupported allowlisted 精确允许为 2（`PRETEXT`）。
-- [x] `TAG_WORKLIST` 按 P0 后的 DS-3E 重新生成；`TAG_TRIAGE` 标记为历史快照。
+- [x] `TAG_WORKLIST` 按口径修正后的 DS-3E 重新生成；`TAG_TRIAGE` 标记为历史快照。
 
-## P1：可追溯性与门禁闭环（已完成）
+## 可追溯性与门禁闭环（已完成）
 
 - [x] 固定测试数据 lock（`scripts/testdata.lock.json`），升级只改一个文件
 - [x] `fetch_testdata.sh` / `check_testdata.sh` 读 lock，含 blob hash 校验
@@ -481,7 +481,7 @@
 - [x] `unsupported_by_tag` / `legacy_by_tag` 直方图 + `docs/archive/TAG_WORKLIST.md`
 - [x] 归档 README/ROADMAP/MIGRATION 进度数字（MIGRATION 明确标注为历史快照）
 
-## P2：架构收口（已完成）
+## 架构收口（已完成）
 
 - [x] 切断 `pcgen-engine → pcgen-import`（新增 `pcgen-ir`，含 `CompiledRulePack` + 降低 pass）
 - [x] `PcgDraft → CharacterDraft` 转换移出 engine（改到 CLI 适配层）
@@ -489,7 +489,7 @@
 - [x] engine 内字符串 tag 语义 typed 化（`EntityCategory` / `ChoiceKind`）
 - [x] `legacy` 分类：allowlist（展示字段）vs pending（语义字段），并给出 `semantic_completion`
 
-## P3：清账（已完成）
+## 清账（已完成）
 
 - [x] 文档数字口径收口（MIGRATION 标注为历史快照；当前值以本文件顶部为准）
 - [x] `unsupported_by_tag` 接入 tagclass：allowlisted / pending / unsupported 三位一体，
@@ -502,7 +502,7 @@
       java-compared / known-diverging；coverage gate 读结构化摘要；
       check.sh / CI 去重；`scripts/pcgen_cli.py` 直接调用构建好的 CLI
 
-### P3 派生发现（archive differential 暴露，已判定）
+### 派生发现（archive differential 暴露，已判定）
 
 archive differential 改为 **三方差分**（archive vs new vs Java），由 Java 裁决：
 

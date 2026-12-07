@@ -78,6 +78,7 @@ pub(super) struct QueuedHitDeclarations {
 
 pub(super) struct AttackCommitOutcome {
     pub state: ClassPlay,
+    pub ledger: Option<pcgen_core::encounter_ledger::EncounterLedger>,
     pub facts: Vec<String>,
     pub bonus: i32,
     pub fate_attack: i32,
@@ -319,8 +320,7 @@ impl Engine {
         prepared: &PreparedWeaponAttack,
     ) -> EngineResult<SmiteTerms> {
         let smiting = ctx.ranged.is_none()
-            && d.class_play.divine.pending_smite_target.as_deref()
-                == Some(ctx.strike.target.as_str());
+            && d.encounter_ledger.pending_smite_target() == Some(ctx.strike.target.as_str());
         let paladin_level = d.level_in_class("Paladin");
         let effective = if smiting {
             crate::spellthief::require_supernatural_use(d, "self")?;
@@ -880,6 +880,7 @@ impl Engine {
             &mut facts,
         )?;
         crate::bard::break_fascination(&mut state, target, &mut facts);
+        let mut updated_ledger = None;
         if modifiers.smite.smiting {
             queued.inquisitor_save = state.combat.tactics.devoted_inquisitor_save.take();
             *state
@@ -888,7 +889,9 @@ impl Engine {
                 .daily
                 .entry("paladin_smite_evil".into())
                 .or_default() += 1;
-            state.divine.pending_smite_target = None;
+            let mut ledger = d.encounter_ledger.clone();
+            ledger.set_pending_smite_target(None);
+            updated_ledger = Some(ledger);
             facts.push(format!(
                 "Smite Evil consumed: attack +{}, damage +{}",
                 modifiers.smite.attack, modifiers.smite.damage
@@ -897,6 +900,7 @@ impl Engine {
 
         Ok(AttackCommitOutcome {
             state,
+            ledger: updated_ledger,
             facts,
             bonus,
             fate_attack,

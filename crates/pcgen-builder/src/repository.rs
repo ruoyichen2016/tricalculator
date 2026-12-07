@@ -292,7 +292,7 @@ impl CharacterRepository {
         projected
             .character
             .refresh_build_projection()
-            .map_err(BuilderError::DerivedUnavailable)?;
+            .map_err(|e| BuilderError::DerivedUnavailable(e.to_string()))?;
         let id = sanitize_id(&projected.character.id)?;
         let bytes = serde_json::to_vec_pretty(&projected)?;
         self.with_exclusive_lock(|| {

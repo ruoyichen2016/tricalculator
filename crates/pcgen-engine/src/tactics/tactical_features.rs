@@ -799,7 +799,7 @@ impl Engine {
             return Err(EngineError::rule_failure("User cannot act"));
         }
         for strike in &r.strikes {
-            let (state, hit, weapon_facts) = self.weapon_hit(
+            let outcome = self.weapon_hit(
                 current,
                 strike,
                 if full && !r.opportunity {
@@ -811,9 +811,12 @@ impl Engine {
             if full && !r.opportunity {
                 channel.attacks_used += 1;
             }
-            current.class_play = state;
-            facts.extend(weapon_facts);
-            if !hit {
+            current.class_play = outcome.state;
+            if let Some(ledger) = outcome.ledger {
+                current.encounter_ledger = ledger;
+            }
+            facts.extend(outcome.facts);
+            if !outcome.hit {
                 continue;
             }
             if !channel.targets.insert(strike.target.clone()) {
@@ -828,8 +831,7 @@ impl Engine {
             defense.target = strike.target.clone();
             let result =
                 self.resolve_delivered_spell(current, &channel.casting, &defense, false)?;
-            current.class_play = result.state;
-            facts.extend(result.facts);
+            facts.extend(result.apply_to(current));
         }
         Ok(())
     }
@@ -970,6 +972,11 @@ impl Engine {
         } else if channel.expires.is_some() || channel.targets.is_empty() {
             current.class_play.combat.tactics.channel = Some(channel);
         }
-        crate::feature_resolution::finish(current.class_play, true, facts)
+        crate::feature_resolution::finish_with_ledger(
+            current.class_play,
+            current.encounter_ledger,
+            true,
+            facts,
+        )
     }
 }

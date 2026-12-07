@@ -527,7 +527,7 @@ impl Engine {
                         level,
                         class_id,
                         DecisionStatus::MissingEvidence,
-                        e,
+                        e.to_string(),
                         Some(&entity.source),
                     )),
                 }

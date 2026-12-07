@@ -69,10 +69,9 @@ impl Engine {
         d: &CharacterDraft,
         req: StealWillingEnergyResistance<'_>,
     ) -> EngineResult<PlayResult> {
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::native_charge::require_ordinary_action(d)?;
         let mut result = self.transfer_energy_resistance(d, req, false)?;
-        crate::reactive_actions::spend_standard_action(&mut result.state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut result.state)?;
         result.facts.push("Willing energy-resistance theft spends one standard action even when the executed attempt finds no protection; actual own-turn tracking records the expenditure.".into());
         Ok(result)
     }
@@ -179,7 +178,7 @@ impl Engine {
                 "Hamper Magic replaces Steal Energy Resistance",
             ));
         }
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
         let level = d.level_in_class("Spellthief");
         let now = d.class_play.scene.encounter.seconds;
         if level < 3

@@ -41,10 +41,7 @@ define_play_section! {
         pub hexblade_curse_turn: Option<u64>,
         pub hexblade_curse_endings: Vec<crate::hexblade::HexbladeCurseEnd>,
         pub hexblade_fall: Option<String>,
-        pub hexblade_supernatural_suppressed: bool,
         pub hexblade_curses: Vec<crate::hexblade::HexbladeCurse>,
-        pub hexblade_curse_save_immunity: BTreeMap<String, u64>,
-        pub hexblade_unluck_until: Option<u64>,
     }
 }
 

@@ -2,7 +2,7 @@
 use crate::{CharacterDraft, Engine, EngineError, EngineResult};
 impl Engine {
     pub fn ordinary_language_literacy(&self, d: &CharacterDraft) -> EngineResult<bool> {
-        let current = d.materialized().map_err(EngineError::from_legacy)?;
+        let current = d.materialized()?;
         if let Some(record) = &current.class_play.scene.barbarian_literacy {
             if record.skill_points != 2
                 || record.source.trim().is_empty()
@@ -75,7 +75,7 @@ impl Engine {
         source: &str,
         actual: bool,
     ) -> EngineResult<crate::class_play::PlayResult> {
-        crate::combat::require_patient_attention(d).map_err(EngineError::from_legacy)?;
+        crate::combat::require_patient_attention(d)?;
         if !actual
             || event.trim().is_empty()
             || event.len() > 200
@@ -128,14 +128,10 @@ impl Engine {
         {
             return Ok(());
         }
-        let old = before.materialized().map_err(EngineError::from_legacy)?;
-        let new = after.materialized().map_err(EngineError::from_legacy)?;
-        let previous = self
-            .actual_skill_ranks(&old, "Forgery")
-            .map_err(EngineError::from_legacy)?;
-        let next = self
-            .actual_skill_ranks(&new, "Forgery")
-            .map_err(EngineError::from_legacy)?;
+        let old = before.materialized()?;
+        let new = after.materialized()?;
+        let previous = self.actual_skill_ranks(&old, "Forgery")?;
+        let next = self.actual_skill_ranks(&new, "Forgery")?;
         if next > previous && !self.ordinary_language_literacy(&new)? {
             return Err(EngineError::rule_failure("An illiterate Barbarian cannot learn or increase Forgery; acquire literacy through an actual paid record or another class level first"));
         }

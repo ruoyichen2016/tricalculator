@@ -79,8 +79,8 @@ pub(super) fn read_book_manifest_with_modules_typed(
 
 pub fn read_book_manifest_with_modules(
     book_toml: &Path,
-) -> Result<(BookManifestFile, Vec<PathBuf>), String> {
-    read_book_manifest_with_modules_typed(book_toml).map_err(|e| e.to_string())
+) -> Result<(BookManifestFile, Vec<PathBuf>), ImportError> {
+    read_book_manifest_with_modules_typed(book_toml)
 }
 
 pub(super) fn discover_book_manifests_typed(books_dir: &Path) -> Result<Vec<PathBuf>, ImportError> {
@@ -100,8 +100,8 @@ pub(super) fn discover_book_manifests_typed(books_dir: &Path) -> Result<Vec<Path
     Ok(out)
 }
 
-pub fn discover_book_manifests(books_dir: &Path) -> Result<Vec<PathBuf>, String> {
-    discover_book_manifests_typed(books_dir).map_err(|e| e.to_string())
+pub fn discover_book_manifests(books_dir: &Path) -> Result<Vec<PathBuf>, ImportError> {
+    discover_book_manifests_typed(books_dir)
 }
 
 fn book_is_selected(
@@ -221,8 +221,8 @@ pub(crate) fn collect_toml_paths_typed(entry_toml: &Path) -> Result<Vec<PathBuf>
 
 /// Collects every transitive file participating in a `.toml` profile or book manifest
 /// so `.gladpack` snapshots invalidate accurately whenever any book or module changes.
-pub fn collect_toml_paths(entry_toml: &Path) -> Result<Vec<PathBuf>, String> {
-    collect_toml_paths_typed(entry_toml).map_err(|e| e.to_string())
+pub fn collect_toml_paths(entry_toml: &Path) -> Result<Vec<PathBuf>, ImportError> {
+    collect_toml_paths_typed(entry_toml)
 }
 
 fn load_conversion_table(
@@ -399,8 +399,8 @@ pub(crate) fn compile_toml_source_typed(path: &Path) -> Result<CompiledRulePack,
 }
 
 /// Compiles a `.toml` campaign profile or single book manifest into a [`CompiledRulePack`].
-pub fn compile_toml_source(path: &Path) -> Result<CompiledRulePack, String> {
-    compile_toml_source_typed(path).map_err(|e| e.to_string())
+pub fn compile_toml_source(path: &Path) -> Result<CompiledRulePack, ImportError> {
+    compile_toml_source_typed(path)
 }
 
 pub(crate) fn compile_toml_source_with_loader(

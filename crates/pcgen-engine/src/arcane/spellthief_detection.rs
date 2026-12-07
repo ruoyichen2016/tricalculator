@@ -529,8 +529,8 @@ impl Engine {
             grapple_die,
             environment,
         } = req;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::rule_failure)?;
-        crate::combat::require_attention(d).map_err(EngineError::rule_failure)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let context =
             DetectionScanEngine::validate_study_session(d, &DETECT_MAGIC, area, |guided| {
                 if (!guided && !standard_available)

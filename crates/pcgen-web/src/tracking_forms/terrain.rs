@@ -185,6 +185,7 @@ pub(super) fn execute_hide_eligibility(
     }
     Ok(PlayResult {
         state,
+        ledger: None,
         success: r.allowed,
         facts,
     })
@@ -240,6 +241,7 @@ pub(super) fn execute_undergrowth(
     )?;
     Ok(PlayResult {
         state,
+        ledger: None,
         success: true,
         facts: vec![format!(
             "Woodland stride applies: {}; movement cost multiplier {}; undergrowth damage {}. Apply movement and damage to the journey separately.",

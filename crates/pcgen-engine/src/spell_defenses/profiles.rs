@@ -137,6 +137,7 @@ impl Engine {
             .checked_add(1)
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(PlayResult {
+            ledger: None,
             state,
             success: true,
             facts: vec![format!("Saved defenses for {id}")],
@@ -243,9 +244,7 @@ impl Engine {
         if spell.ended.is_some() || spell.controller != SpellController::Incantatrix {
             return Err(EngineError::rule_failure("Concentration already ended"));
         }
-        let total = self
-            .skill_check_total(d, "Concentration", Some(roll), true)
-            .map_err(EngineError::from_legacy)?;
+        let total = self.skill_check_total(d, "Concentration", Some(roll), true)?;
         let bonus = total - i64::from(roll);
         let success = total >= check.dc;
         let mut state = if success {
@@ -277,6 +276,7 @@ impl Engine {
                 .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         }
         Ok(PlayResult {
+            ledger: None,
             state,
             success,
             facts: vec![fact],

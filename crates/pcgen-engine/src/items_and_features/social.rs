@@ -44,8 +44,8 @@ impl Engine {
         d: &CharacterDraft,
         r: &RushedDiplomacyRequest,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         if !crate::divine_mind::communication_rushed(d)
             || !r.actual_context
             || r.event.trim().is_empty()
@@ -75,12 +75,9 @@ impl Engine {
             ));
         }
         crate::monk_actions::require_same_plane(&d.class_play, "self", &r.target)?;
-        if crate::necromancy::score_for_character(d, &r.target, "INT")
-            .map_err(EngineError::from_legacy)?
-            < 3
+        if crate::necromancy::score_for_character(d, &r.target, "INT")? < 3
             || !self
-                .spoken_communication(d, &r.target, &r.target_languages, r.audible)
-                .map_err(EngineError::from_legacy)?
+                .spoken_communication(d, &r.target, &r.target_languages, r.audible)?
                 .can_converse
         {
             return Err(EngineError::rule_failure("Require an intelligent registered interlocutor and actual mutual spoken communication"));
@@ -95,14 +92,10 @@ impl Engine {
                 "Initial attitude disagrees with the saved current attitude",
             ));
         }
-        let total = self
-            .skill_check_total(d, "Diplomacy", Some(r.die), true)
-            .map_err(EngineError::from_legacy)?
-            - 5;
+        let total = self.skill_check_total(d, "Diplomacy", Some(r.die), true)? - 5;
         let result = attitude_after(r.initial, total);
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_full_round_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_full_round_action(&mut state)?;
         state
             .scene
             .social_attitudes
@@ -139,7 +132,7 @@ impl Engine {
         uninterrupted: bool,
         fate: Option<&pcgen_core::fate_granted::FateCheckChoice>,
     ) -> EngineResult<PlayResult> {
-        crate::combat::require_patient_attention(draft).map_err(EngineError::from_legacy)?;
+        crate::combat::require_patient_attention(draft)?;
         validate_empathy_time(r)?;
         if !uninterrupted || r.interaction_seconds < 6 {
             return Err(EngineError::invalid_input("Confirm uninterrupted Wild Empathy work lasting at least the initial full-round action; shorter completed work needs the separately adjudicated completed-interaction API"));
@@ -157,9 +150,8 @@ impl Engine {
             return Err(EngineError::rule_failure("This deliberate interaction while confused requires Act Normally; intervening behavior remains externally resolved"));
         }
         let mut working = draft.clone();
-        crate::monk_actions::require_action_available(draft).map_err(EngineError::from_legacy)?;
-        crate::reactive_actions::spend_full_round_action(&mut working.class_play)
-            .map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(draft)?;
+        crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
         let elapsed = self.advance_ability_time(&working, r.interaction_seconds)?;
         working.class_play = elapsed.state;
         let mut result = self.wild_empathy_with_fate(&working, r, fate)?;
@@ -302,7 +294,7 @@ impl Engine {
         r: &WildEmpathyRequest,
         fate: Option<&pcgen_core::fate_granted::FateCheckChoice>,
     ) -> EngineResult<PlayResult> {
-        crate::combat::require_patient_attention(draft).map_err(EngineError::from_legacy)?;
+        crate::combat::require_patient_attention(draft)?;
         let mut context = draft.clone();
         let fate_bonus = if let Some(choice) = fate {
             if !choice.before_roll || choice.event.trim().is_empty() || choice.event.len() > 200 {
@@ -322,8 +314,8 @@ impl Engine {
             0
         };
         let draft = &context;
-        crate::monk_actions::require_action_available(draft).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(draft).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(draft)?;
+        crate::combat::require_attention(draft)?;
         if ["dazed", "fascinated", "panicked"]
             .iter()
             .any(|name| crate::combat::condition(&draft.class_play, "self", name))
@@ -380,8 +372,7 @@ impl Engine {
             .values()
             .any(|skill| skill.name.eq_ignore_ascii_case("Handle Animal"))
         {
-            self.actual_skill_ranks(draft, "Handle Animal")
-                .map_err(EngineError::from_legacy)?
+            self.actual_skill_ranks(draft, "Handle Animal")?
         } else {
             0.0
         };
@@ -445,7 +436,7 @@ impl Engine {
             .revision
             .checked_add(1)
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
-        Ok(PlayResult { state, success: attitude > r.initial_attitude, facts: vec![
+        Ok(PlayResult { state, ledger: None, success: attitude > r.initial_attitude, facts: vec![
             format!("Wild empathy: {} + effective {class} Wild Empathy contribution {level} + Charisma {charisma} + target adjustment {penalty} + Handle Animal synergy {synergy} + companion Link {link} - condition/negative-level check penalty {condition_penalty} + Fate granted bonus {fate_bonus} = {total}", r.die),
             format!("{}: {:?} -> {:?}; attitude changes do not grant control or change allegiance", r.target, r.initial_attitude, attitude),
         ] })

@@ -96,8 +96,7 @@ impl Engine {
             } else {
                 0
             };
-        let constitution = crate::necromancy::score_for_character(&context, target, "CON")
-            .map_err(EngineError::from_legacy)?;
+        let constitution = crate::necromancy::score_for_character(&context, target, "CON")?;
         let penalty = crate::necromancy::negative_levels(&state, target)
             + crate::combat::ability_check_condition_penalty(&state, target);
         let bonus = (constitution - 10).div_euclid(2) - penalty + extra;
@@ -284,9 +283,7 @@ impl Engine {
                 .get("Fortitude")
                 .ok_or_else(|| EngineError::rule_data("Fortitude unavailable"))?
         } else if request.situation == EnduranceSituation::SwimmingNonlethal {
-            let total = self
-                .skill_check_total(d, "Swim", Some(request.die), false)
-                .map_err(EngineError::from_legacy)?;
+            let total = self.skill_check_total(d, "Swim", Some(request.die), false)?;
             i32::try_from(total - i64::from(request.die))
                 .map_err(|_| EngineError::overflow("Swim modifier overflow"))?
         } else {
@@ -388,7 +385,7 @@ impl Engine {
             .revision
             .checked_add(1)
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
-        Ok(PlayResult { state, success: true, facts: vec![
+        Ok(PlayResult { state, ledger: None, success: true, facts: vec![
             if causes_fatigue { "Sleeping in this armor causes fatigue, or exhaustion if already fatigued.".into() }
             else { "Sleeping in this armor causes no additional fatigue; existing fatigue is unchanged.".into() },
             "This resolves armor fatigue only, without advancing time or applying rest recovery.".into(),
@@ -438,7 +435,7 @@ impl Engine {
             .revision
             .checked_add(1)
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
-        Ok(PlayResult { state, success: true, facts: vec![
+        Ok(PlayResult { state, ledger: None, success: true, facts: vec![
             "Applied completed rest to armor-sleep fatigue only: exhaustion needs one hour to become fatigue, then fatigue needs eight hours. Other sources, time and HP are unchanged.".into()
         ] })
     }

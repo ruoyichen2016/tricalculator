@@ -294,7 +294,20 @@ impl From<pcgen_builder::BuilderError> for FormError {
             | B::SkillRankExceeded { .. }
             | B::EquipmentBudgetExceeded { .. }
             | B::ArchetypeConflict { .. } => Self::Rejected(err.to_string()),
+            B::Core(core_err) => Self::Engine(EngineError::from(core_err)),
         }
+    }
+}
+
+impl From<pcgen_core::CoreError> for FormError {
+    fn from(err: pcgen_core::CoreError) -> Self {
+        Self::Engine(EngineError::from(err))
+    }
+}
+
+impl From<pcgen_import::ImportError> for FormError {
+    fn from(err: pcgen_import::ImportError) -> Self {
+        Self::RuleData(err.to_string())
     }
 }
 

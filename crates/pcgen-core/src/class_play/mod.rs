@@ -1,10 +1,12 @@
 //! Persisted encounter inputs and class-specific transitions, separate from derived snapshots.
 //!
-//! `ClassPlay` partitions its 355 fields into 11 cohesive domain sub-structs plus top-level
-//! `revision`, wrapped in transparent Copy-on-Write [`PlaySection`] handles so cloning
-//! `ClassPlay` is O(1) and mutating one subsystem clones only that section while preserving
-//! 100% flat JSON wire compatibility and strict unknown-field rejection (`deny_unknown_fields`
-//! semantics).
+//! `ClassPlay` partitions its remaining non-ledger domain payloads into 11 cohesive
+//! domain sub-structs plus top-level `revision`, wrapped in transparent Copy-on-Write
+//! [`PlaySection`] handles so cloning `ClassPlay` is O(1) and mutating one subsystem
+//! clones only that section while preserving 100% flat JSON wire compatibility and strict
+//! unknown-field rejection (`deny_unknown_fields` semantics). Duplicate encounter-tracking
+//! pools, relational marks, lockouts, and suppression masks live canonically in
+//! [`crate::encounter_ledger::EncounterLedger`].
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -403,6 +405,6 @@ mod tests {
                 );
             }
         }
-        assert_eq!(seen.len(), 353, "expected exactly 353 serialized JSON keys");
+        assert_eq!(seen.len(), 335, "expected exactly 335 serialized JSON keys");
     }
 }

@@ -792,9 +792,9 @@ pub(super) async fn action(
                 let plan = e.plan_cast(&env.character, &r)?;
                 let message = if f.get("op").is_some_and(|s| s == "commit") {
                     let result = e.execute_cast(&env.character, &r, revision)?;
-                    env.character.class_play = result.state;
+                    let facts = result.apply_to(&mut env.character);
                     crate::save_with_history(&state_for_save.repository, &env)?;
-                    result.facts.join(" ")
+                    facts.join(" ")
                 } else {
                     "Preview only. No resources spent.".into()
                 };

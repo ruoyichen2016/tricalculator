@@ -954,7 +954,7 @@ fn build_metamagic_notes(
             ),
         );
     }
-    for (name, &spent) in &draft.class_play.scene.resources.sudden_spent {
+    for (name, spent) in draft.encounter_ledger.sudden_metamagic_spent_map() {
         if spent > 0 {
             push_unique_note(
                 &mut notes,
@@ -1176,52 +1176,28 @@ fn parse_load_category(raw: &str) -> Option<LoadCategory> {
 fn evaluate_slot_standing_guard(
     guard: &StandingGuard,
     ctx: &FeatureGuardContext,
-) -> Result<(), String> {
+) -> Option<String> {
     match guard {
         StandingGuard::MaxArmorCategory { max_category } => {
-            let Some(equip) = &ctx.equipment else {
-                return Ok(());
-            };
-            let Some(limit) = parse_armor_category(max_category) else {
-                return Ok(());
-            };
-            if equip.armor.category <= limit {
-                Ok(())
-            } else {
-                Err(format!(
+            let equip = ctx.equipment.as_ref()?;
+            let limit = parse_armor_category(max_category)?;
+            (equip.armor.category > limit).then(|| {
+                format!(
                     "Armor {:?} exceeds max {max_category}",
                     equip.armor.category
-                ))
-            }
+                )
+            })
         }
         StandingGuard::NoShield => {
-            let Some(equip) = &ctx.equipment else {
-                return Ok(());
-            };
-            if equip.shield.kind == ShieldKind::None {
-                Ok(())
-            } else {
-                Err(format!(
-                    "Requires no shield (wielding {:?})",
-                    equip.shield.kind
-                ))
-            }
+            let equip = ctx.equipment.as_ref()?;
+            (equip.shield.kind != ShieldKind::None)
+                .then(|| format!("Requires no shield (wielding {:?})", equip.shield.kind))
         }
         StandingGuard::MaxEncumbrance { max_load } => {
-            let Some(equip) = &ctx.equipment else {
-                return Ok(());
-            };
-            let Some(limit) = parse_load_category(max_load) else {
-                return Ok(());
-            };
-            if equip.load.category <= limit {
-                Ok(())
-            } else {
-                Err(format!(
-                    "Load {:?} exceeds max {max_load}",
-                    equip.load.category
-                ))
-            }
+            let equip = ctx.equipment.as_ref()?;
+            let limit = parse_load_category(max_load)?;
+            (equip.load.category > limit)
+                .then(|| format!("Load {:?} exceeds max {max_load}", equip.load.category))
         }
         StandingGuard::AlignmentIn { allowed } => {
             if ctx.alignment.is_empty()
@@ -1229,10 +1205,10 @@ fn evaluate_slot_standing_guard(
                     .iter()
                     .any(|a| a.eq_ignore_ascii_case(&ctx.alignment))
             {
-                Ok(())
+                None
             } else {
                 let list: Vec<&str> = allowed.iter().map(String::as_str).collect();
-                Err(format!("Requires alignment in [{}]", list.join(", ")))
+                Some(format!("Requires alignment in [{}]", list.join(", ")))
             }
         }
         StandingGuard::AbilityAtLeast { ability, min_score } => {
@@ -1241,62 +1217,38 @@ fn evaluate_slot_standing_guard(
                 .get(&ability.to_ascii_uppercase())
                 .copied()
                 .unwrap_or(10);
-            if score >= *min_score {
-                Ok(())
-            } else {
-                Err(format!("Requires {ability} >= {min_score} (has {score})"))
-            }
+            (score < *min_score).then(|| format!("Requires {ability} >= {min_score} (has {score})"))
         }
-        StandingGuard::RequiresFeature { feature_id } => {
-            if ctx
-                .active_features
-                .contains(&feature_id.to_ascii_lowercase())
-            {
-                Ok(())
-            } else {
-                Err(format!("Requires feature {feature_id}"))
-            }
-        }
-        StandingGuard::ChannelAtLeast { .. } => Ok(()),
-        StandingGuard::LacksCondition { condition } => {
-            if ctx
-                .effective_conditions
-                .contains(&condition.to_ascii_lowercase())
-            {
-                Err(format!("Suppressed while {condition}"))
-            } else {
-                Ok(())
-            }
-        }
+        StandingGuard::RequiresFeature { feature_id } => (!ctx
+            .active_features
+            .contains(&feature_id.to_ascii_lowercase()))
+        .then(|| format!("Requires feature {feature_id}")),
+        StandingGuard::ChannelAtLeast { .. } => None,
+        StandingGuard::LacksCondition { condition } => ctx
+            .effective_conditions
+            .contains(&condition.to_ascii_lowercase())
+            .then(|| format!("Suppressed while {condition}")),
         StandingGuard::ActiveFlag { flag } => {
-            if ctx.active_flags.contains(&flag.to_ascii_lowercase()) {
-                Ok(())
-            } else {
-                Err(format!("Requires active flag {flag}"))
-            }
+            (!ctx.active_flags.contains(&flag.to_ascii_lowercase()))
+                .then(|| format!("Requires active flag {flag}"))
         }
         StandingGuard::Not(inner) => match evaluate_slot_standing_guard(inner, ctx) {
-            Ok(()) => Err("Negated standing guard failed".to_string()),
-            Err(_) => Ok(()),
+            None => Some("Negated standing guard failed".to_string()),
+            Some(_) => None,
         },
-        StandingGuard::All(guards) => {
-            for g in guards {
-                evaluate_slot_standing_guard(g, ctx)?;
-            }
-            Ok(())
-        }
+        StandingGuard::All(guards) => guards
+            .iter()
+            .find_map(|g| evaluate_slot_standing_guard(g, ctx)),
         StandingGuard::Any(guards) => {
             if guards.is_empty() {
-                return Ok(());
+                return None;
             }
             let mut last_err = None;
             for g in guards {
-                match evaluate_slot_standing_guard(g, ctx) {
-                    Ok(()) => return Ok(()),
-                    Err(e) => last_err = Some(e),
-                }
+                let reason = evaluate_slot_standing_guard(g, ctx)?;
+                last_err = Some(reason);
             }
-            Err(last_err.unwrap_or_else(|| "Standing guard unsatisfied".to_string()))
+            Some(last_err.unwrap_or_else(|| "Standing guard unsatisfied".to_string()))
         }
     }
 }
@@ -1468,7 +1420,7 @@ fn project_slot_node_entry(
 
     let mut suppressed_reasons = Vec::new();
     for guard in guards {
-        if let Err(reason) = evaluate_slot_standing_guard(guard, guard_ctx) {
+        if let Some(reason) = evaluate_slot_standing_guard(guard, guard_ctx) {
             suppressed_reasons.push(reason);
         }
     }

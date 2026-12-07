@@ -6,7 +6,6 @@ define_play_section! {
     /// Dragon Shaman auras, draconic adaptations, ventriloquism, and Dragon Commune.
     pub struct DraconicPlay {
         pub draconic_aura: Option<crate::dragon_aura::DraconicAura>,
-        pub draconic_vigor_last_turn: Option<u64>,
         pub shared_draconic_adaptation: Option<crate::dragon_aura::SharedDraconicAdaptation>,
         pub draconic_adaptation_effects: BTreeMap<String, crate::dragon_aura::DraconicAdaptationEffect>,
         pub draconic_adaptation_activations: Vec<crate::dragon_aura::DraconicAdaptationActivation>,

@@ -558,8 +558,6 @@ pub struct TacticalState {
     #[serde(default)]
     pub spellthief_supernatural_suppressed: bool,
     #[serde(default)]
-    pub warlock_supernatural_suppressed: bool,
-    #[serde(default)]
     pub warlock_resilience: Option<WarlockResilience>,
     #[serde(default)]
     pub warlock_invocations_suppressed: bool,
@@ -611,8 +609,6 @@ pub struct TacticalState {
     pub stolen_spell_xp_spent: u64,
     #[serde(default)]
     pub spellthief_arcane_sight: Option<SpellthiefArcaneSight>,
-    #[serde(default)]
-    pub spellthief_next_swift: u64,
     #[serde(default)]
     pub reactive_actions: Option<crate::actions::ReactiveActions>,
     #[serde(default)]

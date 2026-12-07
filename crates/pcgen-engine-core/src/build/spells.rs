@@ -272,7 +272,7 @@ impl Engine {
                     level,
                     &spell.name,
                     DecisionStatus::Failed,
-                    e,
+                    e.to_string(),
                     None,
                 ));
                 return;

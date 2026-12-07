@@ -593,7 +593,7 @@ fn class_awards_air_resources_and_spell_control_transitions() {
         original_turning_check: None,
     };
     assert!(engine.air_attempt(&air, &req).is_err());
-    assert_eq!(air.class_play.divine.air_spent, 0);
+    assert_eq!(air.encounter_ledger.air_domain_spent(), 0);
     air.domain_level_rulings.insert(
         "Air".into(),
         DomainLevelRuling {
@@ -601,23 +601,38 @@ fn class_awards_air_resources_and_spell_control_transitions() {
             reason: "Explicit test table ruling".into(),
         },
     );
-    air.class_play = engine.air_attempt(&air, &req).unwrap().state;
-    assert_eq!(air.class_play.divine.air_spent, 1);
+    let Ok(res) = engine.air_attempt(&air, &req) else {
+        panic!("first air_attempt should succeed");
+    };
+    res.apply_to(&mut air);
+    assert_eq!(air.encounter_ledger.air_domain_spent(), 1);
     assert_eq!(air.class_play.divine.air_commands.len(), 2);
     let third = AirRequest {
         targets: vec![target("c", 2)],
         ..req.clone()
     };
-    air.class_play = engine.air_attempt(&air, &third).unwrap().state;
+    let Ok(res) = engine.air_attempt(&air, &third) else {
+        panic!("second air_attempt should succeed");
+    };
+    res.apply_to(&mut air);
     assert!(!air.class_play.divine.air_commands.contains_key("c"));
-    assert_eq!(air.class_play.divine.air_spent, 2);
-    air.class_play = engine.air_manage(&air, "release", "a", 0).unwrap().state;
-    air.class_play = engine.air_attempt(&air, &third).unwrap().state;
+    assert_eq!(air.encounter_ledger.air_domain_spent(), 2);
+    let Ok(res) = engine.air_manage(&air, "release", "a", 0) else {
+        panic!("air_manage release should succeed");
+    };
+    res.apply_to(&mut air);
+    let Ok(res) = engine.air_attempt(&air, &third) else {
+        panic!("third air_attempt should succeed");
+    };
+    res.apply_to(&mut air);
     assert!(air.class_play.divine.air_commands.contains_key("c"));
-    air.class_play = engine.air_manage(&air, "new_day", "", 0).unwrap().state;
-    assert_eq!(air.class_play.divine.air_spent, 0);
+    let Ok(res) = engine.air_manage(&air, "new_day", "", 0) else {
+        panic!("air_manage new_day should succeed");
+    };
+    res.apply_to(&mut air);
+    assert_eq!(air.encounter_ledger.air_domain_spent(), 0);
     assert_eq!(air.class_play.divine.air_commands.len(), 2);
-    air.class_play.divine.air_spent = 8;
+    air.encounter_ledger.set_air_domain_spent(8);
     assert!(engine.air_attempt(&air, &req).is_err());
 
     let mut inc = base(6, "Incantatrix", 8);
@@ -818,21 +833,24 @@ fn single_class_resource_lifecycles_and_high_level_spell_list() {
         sudden: vec![SpellRule::Empower],
         ..Default::default()
     };
-    casting.class_play = engine.cast_and_record(&casting, &sudden).unwrap().state;
+    let Ok(res) = engine.cast_and_record(&casting, &sudden) else {
+        panic!("initial sudden cast_and_record should succeed");
+    };
+    res.apply_to(&mut casting);
     assert_eq!(
         casting.class_play.scene.resources.slots_spent["warmage"][&3],
         1
     );
     assert!(engine.cast_and_record(&casting, &sudden).is_err());
-    casting.class_play = engine
-        .refresh_class_resources(&casting, "spells")
-        .unwrap()
-        .state;
+    let Ok(res) = engine.refresh_class_resources(&casting, "spells") else {
+        panic!("refresh_class_resources(spells) should succeed");
+    };
+    res.apply_to(&mut casting);
     assert!(engine.cast_and_record(&casting, &sudden).is_err());
-    casting.class_play = engine
-        .refresh_class_resources(&casting, "day")
-        .unwrap()
-        .state;
+    let Ok(res) = engine.refresh_class_resources(&casting, "day") else {
+        panic!("refresh_class_resources(day) should succeed");
+    };
+    res.apply_to(&mut casting);
     assert!(engine.cast_and_record(&casting, &sudden).is_ok());
     let mut trigger = prestige("Incantatrix", 10);
     trigger.abilities.extend([
@@ -934,10 +952,10 @@ fn single_class_resource_lifecycles_and_high_level_spell_list() {
         armor_or_restrictive_clothing: false,
         grappling: false,
     };
-    rainbow.class_play = engine
-        .use_class_ability(&rainbow, &wings, "", "")
-        .unwrap()
-        .state;
+    let Ok(res) = engine.use_class_ability(&rainbow, &wings, "", "") else {
+        panic!("GrowWings use_class_ability should succeed");
+    };
+    res.apply_to(&mut rainbow);
     assert!(engine.use_class_ability(&rainbow, &wings, "", "").is_err());
     let mut inc = prestige("Incantatrix", 3);
     inc.skills.insert("Spellcraft".into(), 1.0);

@@ -90,9 +90,7 @@ fn check_source(d: &CharacterDraft, work: &Work) -> EngineResult<()> {
 
 fn prepared(d: &CharacterDraft, spell: &str) -> EngineResult<(String, u32, u32)> {
     let key = format!("wu jen|{}", spell.to_ascii_lowercase());
-    let copies = d
-        .prepared_copies("Wu Jen", spell)
-        .map_err(EngineError::from_legacy)?;
+    let copies = d.prepared_copies("Wu Jen", spell)?;
     let spent = d
         .class_play
         .scene
@@ -457,9 +455,7 @@ impl Engine {
                     },
                 },
             );
-            updated
-                .refresh_build_projection()
-                .map_err(EngineError::from_legacy)?;
+            updated.refresh_build_projection()?;
             self.require_wu_jen_native_acquisitions(&updated)?;
         } else {
             updated.spells.push(work.spell.clone());

@@ -112,14 +112,14 @@ fn all_engine_error_variants_map_exhaustively_to_decision_status_and_display() {
 }
 
 #[test]
-fn formula_and_rational_errors_and_string_bridge_interoperate_with_question_mark() {
+fn formula_rational_and_core_errors_interoperate_with_question_mark() {
     fn eval_unknown_var() -> EngineResult<i32> {
         let vars = BTreeMap::new();
         let value = evaluate_class_formula("UndefinedVar + 1", "Wizard", 5, 5, &vars)?;
         Ok(value)
     }
 
-    let formula_err = eval_unknown_var().expect_err("unknown formula variable must fail");
+    let formula_err = require_err(eval_unknown_var(), "unknown formula variable must fail");
     assert!(matches!(formula_err, EngineError::Formula(_)));
     assert_eq!(formula_err.decision_status(), DecisionStatus::Failed);
     assert!(formula_err.to_string().contains("UndefinedVar"));
@@ -129,7 +129,7 @@ fn formula_and_rational_errors_and_string_bridge_interoperate_with_question_mark
         Ok(r)
     }
 
-    let rational_err = divide_by_zero().expect_err("zero denominator must fail");
+    let rational_err = require_err(divide_by_zero(), "zero denominator must fail");
     assert!(matches!(rational_err, EngineError::InvalidInput(_)));
     assert_eq!(rational_err.decision_status(), DecisionStatus::Failed);
 
@@ -137,30 +137,18 @@ fn formula_and_rational_errors_and_string_bridge_interoperate_with_question_mark
     assert!(matches!(overflow_err, EngineError::ArithmeticOverflow(_)));
     assert_eq!(overflow_err.decision_status(), DecisionStatus::Failed);
 
-    // Bridge EngineResult -> Result<_, String> seamlessly using `?`.
-    fn legacy_wrapper() -> Result<i32, String> {
-        let bonus = SpellSaveAdjustments {
-            class_spell: i32::MAX,
-            natures_lure: 1,
-            ..Default::default()
-        }
-        .over_save_bonus()?;
-        Ok(bonus)
+    fn missing_build_history() -> EngineResult<CharacterDraft> {
+        let draft = CharacterDraft::default();
+        Ok(draft.build_at(1, 0)?)
     }
 
-    let legacy_msg = legacy_wrapper().expect_err("legacy wrapper should capture overflow string");
-    assert_eq!(
-        legacy_msg,
-        "arithmetic overflow: conditional spell save bonus"
+    let core_err = require_err(
+        missing_build_history(),
+        "build_at without history must propagate CoreError -> EngineError::MissingEvidence",
     );
-
-    // Explicit bridge from legacy String into EngineError.
-    let bridged = EngineError::from_legacy("unmigrated rule violation");
-    assert_eq!(
-        bridged,
-        EngineError::RuleFailure("unmigrated rule violation".into())
-    );
-    assert_eq!(bridged.decision_status(), DecisionStatus::Failed);
+    assert!(matches!(core_err, EngineError::MissingEvidence(_)));
+    assert_eq!(core_err.decision_status(), DecisionStatus::MissingEvidence);
+    assert!(core_err.to_string().contains("Acquisition history"));
 }
 
 #[test]
@@ -1023,36 +1011,150 @@ fn collect_rs_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
     }
 }
 
-fn contains_string_result_signature(prod_src: &str) -> bool {
-    let mut rest = prod_src;
-    while let Some(idx) = rest.find("Result<") {
-        let after = &rest[idx + "Result<".len()..];
-        let mut depth: i32 = 1;
-        let mut end_idx = None;
-        for (i, ch) in after.char_indices() {
-            match ch {
-                '<' => depth += 1,
-                '>' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        end_idx = Some(i);
-                        break;
-                    }
-                }
-                '\n' if depth == 1 && after[..i].contains(';') => break,
-                _ => {}
+fn strip_cfg_test_items(src: &str) -> String {
+    let mut out = String::with_capacity(src.len());
+    let mut pending_cfg_test = false;
+    let mut skip_depth: i32 = 0;
+    let mut skipping_block = false;
+    for line in src.lines() {
+        let trimmed = line.trim();
+        if skipping_block {
+            skip_depth += line.chars().filter(|&c| c == '{').count() as i32;
+            skip_depth -= line.chars().filter(|&c| c == '}').count() as i32;
+            if skip_depth <= 0 {
+                skipping_block = false;
+                skip_depth = 0;
             }
+            out.push('\n');
+            continue;
         }
-        if let Some(end) = end_idx {
-            let inner = &after[..end];
-            let trimmed = inner.trim_end();
-            if let Some(prefix) = trimmed.strip_suffix("String") {
-                if prefix.trim_end().ends_with(',') {
+        if trimmed.starts_with("#[cfg(test)]") {
+            pending_cfg_test = true;
+            out.push('\n');
+            continue;
+        }
+        if pending_cfg_test {
+            if trimmed.is_empty() || trimmed.starts_with("#[") || trimmed.starts_with("//") {
+                out.push('\n');
+                continue;
+            }
+            let opens = line.chars().filter(|&c| c == '{').count() as i32;
+            let closes = line.chars().filter(|&c| c == '}').count() as i32;
+            if opens > closes {
+                skipping_block = true;
+                skip_depth = opens - closes;
+                pending_cfg_test = false;
+            } else if line.contains(';') {
+                pending_cfg_test = false;
+            }
+            out.push('\n');
+            continue;
+        }
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
+}
+
+fn strip_comments_and_strings(src: &str) -> String {
+    let bytes = src.as_bytes();
+    let mut out = String::with_capacity(src.len());
+    let mut i = 0usize;
+    let mut in_str = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if in_str {
+            out.push(if b == b'\n' { '\n' } else { ' ' });
+            if b == b'\\' && i + 1 < bytes.len() {
+                out.push(if bytes[i + 1] == b'\n' { '\n' } else { ' ' });
+                i += 2;
+                continue;
+            }
+            if b == b'"' {
+                in_str = false;
+            }
+            i += 1;
+        } else if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+            while i < bytes.len() && bytes[i] != b'\n' {
+                out.push(' ');
+                i += 1;
+            }
+        } else if b == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+            let mut depth = 1usize;
+            out.push_str("  ");
+            i += 2;
+            while i < bytes.len() && depth > 0 {
+                if bytes[i] == b'/' && i + 1 < bytes.len() && bytes[i + 1] == b'*' {
+                    depth += 1;
+                    out.push_str("  ");
+                    i += 2;
+                } else if bytes[i] == b'*' && i + 1 < bytes.len() && bytes[i + 1] == b'/' {
+                    depth -= 1;
+                    out.push_str("  ");
+                    i += 2;
+                } else {
+                    out.push(if bytes[i] == b'\n' { '\n' } else { ' ' });
+                    i += 1;
+                }
+            }
+        } else if b == b'"' {
+            in_str = true;
+            out.push(' ');
+            i += 1;
+        } else {
+            out.push(b as char);
+            i += 1;
+        }
+    }
+    out
+}
+
+fn contains_string_result_signature(prod_src: &str) -> bool {
+    let cleaned = strip_comments_and_strings(prod_src);
+    let bytes = cleaned.as_bytes();
+    let mut offset = 0usize;
+    while let Some(rel) = cleaned[offset..].find("Result") {
+        let pos = offset + rel;
+        let prev_ok =
+            pos == 0 || !(bytes[pos - 1].is_ascii_alphanumeric() || bytes[pos - 1] == b'_');
+        let mut cursor = pos + "Result".len();
+        while cursor < bytes.len() && bytes[cursor].is_ascii_whitespace() {
+            cursor += 1;
+        }
+        if prev_ok && cursor < bytes.len() && bytes[cursor] == b'<' {
+            let start = cursor + 1;
+            let mut angle: i32 = 1;
+            let mut paren: i32 = 0;
+            let mut bracket: i32 = 0;
+            let mut top_commas = Vec::new();
+            let mut i = start;
+            while i < bytes.len() && angle > 0 {
+                match bytes[i] {
+                    b'<' => angle += 1,
+                    b'>' => angle -= 1,
+                    b'(' => paren += 1,
+                    b')' => paren = (paren - 1).max(0),
+                    b'[' => bracket += 1,
+                    b']' => bracket = (bracket - 1).max(0),
+                    b',' if angle == 1 && paren == 0 && bracket == 0 => top_commas.push(i),
+                    _ => {}
+                }
+                i += 1;
+            }
+            if angle == 0 && top_commas.len() == 1 {
+                let err_type = cleaned[top_commas[0] + 1..i - 1]
+                    .trim()
+                    .trim_end_matches(',')
+                    .trim();
+                if matches!(
+                    err_type,
+                    "String" | "std::string::String" | "alloc::string::String"
+                ) {
                     return true;
                 }
             }
         }
-        rest = after;
+        offset = pos + "Result".len();
     }
     false
 }
@@ -1551,8 +1653,8 @@ fn encounter_ledger_is_authoritative_for_hexblade_duskblade_and_metamagic() {
             ActorId::new("bandit_b"),
         ),
     ));
-    // Even if ClassPlay mirror is cleared, EncounterLedger Table 7 still blocks re-cursing bandit_b.
-    hex.class_play.arcane.hexblade_curse_save_immunity.clear();
+    // Even if draft encounter_ledger lockouts are cleared, passed EncounterLedger Table 7 still blocks re-cursing bandit_b.
+    hex.encounter_ledger.cooldown_lockouts.clear();
     if let Some(turn) = hex.class_play.combat.tactics.reactive_actions.as_mut() {
         turn.turn = 3;
     }
@@ -2005,41 +2107,73 @@ fn encounter_ledger_is_authoritative_for_item_casting_and_spell_defenses() {
 }
 
 #[test]
-fn all_pcgen_engine_production_sources_have_zero_string_results() {
+fn all_workspace_production_sources_have_zero_string_results_and_retired_engine_string_bridge() {
     let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let workspace_root = match manifest.parent().and_then(|p| p.parent()) {
+        Some(root) => root,
+        None => panic!("expected workspace root two levels above pcgen-engine"),
+    };
+
     let mut files = Vec::new();
-    collect_rs_files(&manifest.join("src"), &mut files);
+    for container in ["crates", "extensions"] {
+        let container_dir = workspace_root.join(container);
+        if !container_dir.is_dir() {
+            continue;
+        }
+        let entries = require_ok(std::fs::read_dir(&container_dir), "read container dir");
+        for entry in entries {
+            let entry = require_ok(entry, "container entry");
+            let src_dir = entry.path().join("src");
+            if src_dir.is_dir() {
+                collect_rs_files(&src_dir, &mut files);
+            }
+        }
+    }
+    files.sort();
+
     let mut total_files = 0usize;
     let mut string_result_violations = Vec::new();
     let mut legacy_boilerplate_violations = Vec::new();
-    for path in files {
+    for path in &files {
         if path.file_name().and_then(|s| s.to_str()) == Some("tests.rs") {
             continue;
         }
         total_files += 1;
-        let text = require_ok(std::fs::read_to_string(&path), "read engine source file");
-        let prod = text.split("#[cfg(test)]").next().unwrap_or(&text);
-        if contains_string_result_signature(prod) {
+        let text = require_ok(std::fs::read_to_string(path), "read workspace source file");
+        let prod = strip_cfg_test_items(&text);
+        if contains_string_result_signature(&prod) {
             string_result_violations.push(path.display().to_string());
         }
         if prod.contains("trait LegacyExt")
             || prod.contains("trait LegacyResultExt")
             || prod.contains("fn map_legacy_check_error")
+            || prod.contains("EngineError::from_legacy")
         {
             legacy_boilerplate_violations.push(path.display().to_string());
         }
     }
     assert!(
-        total_files >= 140,
-        "expected >= 140 production source files in pcgen-engine/src, scanned {total_files}"
+        total_files >= 350,
+        "expected >= 350 workspace production source files across crates/*/src and extensions/*/src, scanned {total_files}"
     );
     assert!(
         string_result_violations.is_empty(),
-        "production Result<_, String> remaining in pcgen-engine/src: {string_result_violations:?}"
+        "production Result<_, String> remaining across workspace: {string_result_violations:?}"
     );
     assert!(
         legacy_boilerplate_violations.is_empty(),
-        "unused legacy bridge boilerplate remaining in pcgen-engine/src: {legacy_boilerplate_violations:?}"
+        "legacy string-error bridge boilerplate remaining across workspace: {legacy_boilerplate_violations:?}"
+    );
+
+    let error_rs_path = workspace_root.join("crates/pcgen-engine-core/src/error.rs");
+    let error_rs = require_ok(std::fs::read_to_string(&error_rs_path), "read error.rs");
+    assert!(
+        !error_rs.contains("impl From<EngineError> for String"),
+        "impl From<EngineError> for String must remain permanently retired from error.rs"
+    );
+    assert!(
+        !error_rs.contains("fn from_legacy"),
+        "EngineError::from_legacy must remain permanently retired from error.rs"
     );
 }
 

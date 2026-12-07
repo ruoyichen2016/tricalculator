@@ -127,8 +127,8 @@ pub(crate) fn database_paths_typed(path: &Path) -> Result<Vec<PathBuf>, ImportEr
         .collect())
 }
 
-pub fn database_paths(path: &Path) -> Result<Vec<PathBuf>, String> {
-    database_paths_typed(path).map_err(|e| e.to_string())
+pub fn database_paths(path: &Path) -> Result<Vec<PathBuf>, ImportError> {
+    database_paths_typed(path)
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -319,8 +319,8 @@ pub(crate) fn read_database_typed(path: &Path) -> Result<RuleDatabase, ImportErr
     Ok(db)
 }
 
-pub fn read_database(path: &Path) -> Result<RuleDatabase, String> {
-    read_database_typed(path).map_err(|e| e.to_string())
+pub fn read_database(path: &Path) -> Result<RuleDatabase, ImportError> {
+    read_database_typed(path)
 }
 
 pub fn base_path(path: &Path, db: &RuleDatabase) -> PathBuf {
@@ -333,8 +333,8 @@ pub(crate) fn compile_database_typed(path: &Path) -> Result<CompiledRulePack, Im
     compile_database_with_base_loader(path, |base| crate::compile_pcc(base).map(|(pack, _)| pack))
 }
 
-pub fn compile_database(path: &Path) -> Result<CompiledRulePack, String> {
-    compile_database_typed(path).map_err(|e| e.to_string())
+pub fn compile_database(path: &Path) -> Result<CompiledRulePack, ImportError> {
+    compile_database_typed(path)
 }
 
 pub(crate) fn compile_database_with_base_loader(

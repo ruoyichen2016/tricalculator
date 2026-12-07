@@ -62,9 +62,9 @@ impl Engine {
         standard_available: bool,
         gesture_available: bool,
     ) -> EngineResult<PlayResult> {
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::native_charge::require_ordinary_action(d)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let actor = d
             .class_play
             .scene
@@ -118,8 +118,7 @@ impl Engine {
                     "The invocation effect is outside its original range for dismissal",
                 ));
             }
-            crate::monk_actions::require_same_plane(&d.class_play, "self", target)
-                .map_err(EngineError::from_legacy)?;
+            crate::monk_actions::require_same_plane(&d.class_play, "self", target)?;
         }
         let mut state = d.class_play.clone();
         state
@@ -127,8 +126,7 @@ impl Engine {
             .combat_state
             .effects
             .retain(|_, effect| effect.casting != casting);
-        crate::reactive_actions::spend_standard_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         state.combat.tactics.brimstone_burns.remove(casting);
         state.combat.tactics.suppressed_brimstone.remove(casting);
         state.combat.tactics.vitriolic_acid.remove(casting);
@@ -309,8 +307,8 @@ impl Engine {
         full_round_available: bool,
     ) -> EngineResult<PlayResult> {
         if target == "self" {
-            crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
-            crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+            crate::native_charge::require_ordinary_action(d)?;
+            crate::monk_actions::require_action_available(d)?;
         }
         let actor =
             d.class_play.scene.actors.get(target).ok_or_else(|| {
@@ -348,8 +346,7 @@ impl Engine {
             ));
         }
         if target == "self" {
-            crate::reactive_actions::spend_full_round_action(&mut state)
-                .map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_full_round_action(&mut state)?;
         }
         state
             .combat

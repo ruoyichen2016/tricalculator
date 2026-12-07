@@ -6,6 +6,7 @@
 //! rule-pack-aware creation / level-up workflows.
 
 mod bundle;
+mod class_play_upcast;
 pub mod creation;
 mod error;
 mod history;
@@ -17,6 +18,7 @@ pub use bundle::{
     filter_by_fingerprint, group_by_fingerprint, validate_bundle, validate_bundle_fingerprint,
     BundleReport,
 };
+pub use class_play_upcast::upcast_legacy_class_play_into_ledger;
 pub use creation::{
     apply_level_up, collect_draft_archetypes_by_class, create_draft, create_draft_with_engine,
     effective_favored_class_lens, equipment_cost, evaluate_draft_fcbs, format_fcb_diagnostic,

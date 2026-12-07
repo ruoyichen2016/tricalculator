@@ -257,13 +257,12 @@ pub fn sync_spell_defenses_to_ledger(
     }
 
     let self_actor = ActorId::new("self");
-    if !state.arcane.hexblade_supernatural_suppressed
-        && state
-            .arcane
-            .hexblade_unluck_until
+    if !ledger.is_hexblade_supernatural_suppressed()
+        && ledger
+            .hexblade_unluck_until()
             .is_some_and(|until| until > now)
     {
-        if let Some(until) = state.arcane.hexblade_unluck_until {
+        if let Some(until) = ledger.hexblade_unluck_until() {
             let rem_rounds = u32::try_from(until.saturating_sub(now).div_ceil(SECONDS_PER_ROUND))
                 .unwrap_or(u32::MAX)
                 .max(1);

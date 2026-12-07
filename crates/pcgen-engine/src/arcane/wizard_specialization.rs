@@ -16,7 +16,7 @@ impl Engine {
         source: &str,
         actual: bool,
     ) -> EngineResult<CharacterDraft> {
-        let mut d = input.materialized().map_err(EngineError::from_legacy)?;
+        let mut d = input.materialized()?;
         d.build_history = input.build_history.clone();
         if !actual
             || d.level_in_class("Wizard") != 1
@@ -71,8 +71,7 @@ impl Engine {
                     action: pcgen_core::build::Acquisition::WizardSpecialization { record },
                 },
             );
-            d.refresh_build_projection()
-                .map_err(EngineError::from_legacy)?;
+            d.refresh_build_projection()?;
         }
         d.class_play.revision = d
             .class_play
@@ -257,8 +256,7 @@ impl Engine {
         legacy: i32,
         included: bool,
     ) -> EngineResult<i32> {
-        crate::magic_domain::require_specialist_check_modifier(d, legacy)
-            .map_err(EngineError::from_legacy)?;
+        crate::magic_domain::require_specialist_check_modifier(d, legacy)?;
         let modifier = if d.level_in_class("Wizard") > 0
             && (d.class_play.arcane.wizard_specialization.is_some()
                 || (self.is_pf1_casting_rules(d)

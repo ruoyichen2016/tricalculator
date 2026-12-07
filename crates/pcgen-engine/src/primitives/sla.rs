@@ -386,6 +386,17 @@ pub fn finish_checked(
     crate::feature_resolution::finish(state, success, facts)
 }
 
+/// Finalizes an encounter state transition along with an updated canonical
+/// [`pcgen_core::encounter_ledger::EncounterLedger`].
+pub fn finish_checked_with_ledger(
+    state: ClassPlay,
+    ledger: pcgen_core::encounter_ledger::EncounterLedger,
+    success: bool,
+    facts: Vec<String>,
+) -> EngineResult<PlayResult> {
+    crate::feature_resolution::finish_with_ledger(state, ledger, success, facts)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

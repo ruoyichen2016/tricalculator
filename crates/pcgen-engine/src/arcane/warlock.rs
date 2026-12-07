@@ -124,10 +124,10 @@ impl Engine {
         d: &CharacterDraft,
         request: &pcgen_core::warlock::ImbueSpellRequest,
     ) -> EngineResult<CharacterDraft> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         if d.level_in_class("Warlock") < 12
-            || d.class_play.combat.tactics.warlock_supernatural_suppressed
+            || d.encounter_ledger.is_warlock_supernatural_suppressed()
         {
             return Err(EngineError::rule_failure(
                 "Require unsuppressed Warlock 12 Imbue Item",
@@ -241,9 +241,7 @@ impl Engine {
                 "This project's spell prerequisite is already substituted",
             ));
         }
-        let total = self
-            .skill_check_total(d, "Use Magic Device", request.die, true)
-            .map_err(EngineError::from_legacy)?;
+        let total = self.skill_check_total(d, "Use Magic Device", request.die, true)?;
         let dc = (if request.divine { 25 } else { 15 }) + i64::from(request.spell_level);
         let succeeded = total >= dc;
         let mut result = d.clone();
@@ -276,10 +274,10 @@ impl Engine {
     }
 
     pub fn activate_warlock_resilience(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         let level = d.level_in_class("Warlock");
-        if level < 8 || d.class_play.combat.tactics.warlock_supernatural_suppressed {
+        if level < 8 || d.encounter_ledger.is_warlock_supernatural_suppressed() {
             return Err(EngineError::rule_failure(
                 "Require unsuppressed Warlock 8 Fiendish Resilience",
             ));
@@ -491,7 +489,7 @@ impl Engine {
             ));
         }
         let active = effect.expires > d.class_play.scene.encounter.seconds
-            && !d.class_play.combat.tactics.warlock_supernatural_suppressed
+            && !d.encounter_ledger.is_warlock_supernatural_suppressed()
             && d.level_in_class("Warlock") >= 8;
         let budget = if active { effect.fast_healing } else { 0 };
         let nonlethal = d
@@ -590,10 +588,12 @@ impl Engine {
                 "Acquire Warlock before recording its supernatural suppression",
             ));
         }
-        let mut state = d.class_play.clone();
-        state.combat.tactics.warlock_supernatural_suppressed = suppressed;
-        crate::primitives::sla::finish_checked(
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_warlock_supernatural_suppressed(suppressed);
+        crate::primitives::sla::finish_checked_with_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Warlock supernatural suppression recorded: {suppressed}. Native cold-iron damage reduction follows this state; extraordinary Deceive Item is unaffected. This is a supplied suppression fact, not automatic antimagic area detection."
@@ -606,7 +606,7 @@ pub(crate) fn add_energy_resistance(
     protections: &mut pcgen_core::class_play::Protections,
 ) {
     let level = d.level_in_class("Warlock");
-    if level < 10 || d.class_play.combat.tactics.warlock_supernatural_suppressed {
+    if level < 10 || d.encounter_ledger.is_warlock_supernatural_suppressed() {
         return;
     }
     if let Some(energies) = d.warlock_energy_resistance.filter(valid_energy_choices) {

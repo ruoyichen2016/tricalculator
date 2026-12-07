@@ -209,10 +209,7 @@ impl Engine {
             .get(projection_id)
             .copied()
             .unwrap_or_else(|| crate::monk_actions::actor_plane(&d.class_play, "self"));
-        if !self
-            .spell_reaches_between_planes(source_plane, effect_plane, &dispel.spell)
-            .map_err(EngineError::from_legacy)?
-        {
+        if !self.spell_reaches_between_planes(source_plane, effect_plane, &dispel.spell)? {
             return Err(EngineError::rule_failure(
                 "The dispel cannot reach the projected effect across these planes",
             ));
@@ -378,10 +375,10 @@ impl Engine {
         } = request;
         let empty_recipients = BTreeSet::new();
         let recipients = recipients.unwrap_or(&empty_recipients);
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
+        crate::native_charge::require_ordinary_action(d)?;
         if crate::dragon_aura::adaptation(self.pack(), d) != Some(DraconicAdaptation::Ventriloquism)
             || crate::dragon_adaptation::magic_suppressed(&d.class_play, "self")
             || d.class_play.scene.encounter.rage.is_some()
@@ -652,7 +649,7 @@ impl Engine {
             .map(|effect| effect.target.as_str())
             .unwrap_or("self");
         if speaker == "self" {
-            crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+            crate::monk_actions::require_action_available(d)?;
         }
         if speaker != "self" && crate::dragon_adaptation::magic_suppressed(&d.class_play, speaker) {
             return Err(EngineError::rule_failure(
@@ -795,8 +792,7 @@ impl Engine {
             .save_dc;
         let extra = if use_warning { 4 } else { 0 };
         let bonus =
-            crate::feature_resolution::save_bonus(d, listener, pcgen_core::magic::SaveKind::Will)
-                .map_err(EngineError::from_legacy)?
+            crate::feature_resolution::save_bonus(d, listener, pcgen_core::magic::SaveKind::Will)?
                 .checked_add(extra)
                 .ok_or_else(|| EngineError::overflow("Disbelief bonus overflow"))?;
         let saved = crate::feature_resolution::saving_throw_succeeds(
@@ -991,9 +987,9 @@ impl Engine {
         d: &CharacterDraft,
         key: &str,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::native_charge::require_ordinary_action(d)?;
         if d.class_play
             .draconic
             .draconic_ventriloquism
@@ -1010,8 +1006,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         state
             .scene
             .cast_effects

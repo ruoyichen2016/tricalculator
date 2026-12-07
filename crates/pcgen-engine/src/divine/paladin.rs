@@ -468,8 +468,7 @@ pub(crate) fn divine_grace_save_delta(d: &CharacterDraft, target: &str) -> Engin
 pub(crate) fn courage_active(d: &CharacterDraft) -> bool {
     active(d)
         && d.level_in_class("Paladin") >= 3
-        && d.class_play.divine.paladin_courage_suppression.is_none()
-        && d.class_play.divine.paladin_courage_suppressions.is_empty()
+        && !d.encounter_ledger.has_paladin_courage_suppression()
         && !crate::combat::condition(&d.class_play, "self", "unconscious")
         && d.class_play
             .scene
@@ -558,26 +557,18 @@ impl Engine {
                 "Identify the specific Aura of Courage suppression source to add or remove",
             ));
         }
-        let mut state = d.class_play.clone();
-        if let Some(legacy) = state.divine.paladin_courage_suppression.take() {
-            state.divine.paladin_courage_suppressions.insert(legacy);
-        }
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         if suppressed {
-            state
-                .divine
-                .paladin_courage_suppressions
-                .insert(source.trim().into());
-        } else if !state
-            .divine
-            .paladin_courage_suppressions
-            .remove(source.trim())
-        {
+            ledger.add_paladin_courage_suppression(source.trim());
+        } else if !ledger.remove_paladin_courage_suppression(source.trim()) {
             return Err(EngineError::rule_failure(
                 "That Aura of Courage suppression source is not recorded",
             ));
         }
-        finish_checked(
+        crate::primitives::sla::finish_checked_with_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Aura of Courage suppression {suppressed}: {source}. Only this suppression source changes; the aura remains suppressed while any other source remains. This does not erase independent fear immunity or existing fear effects."
@@ -1133,15 +1124,17 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         state.divine.paladin_fall = Some(pcgen_core::tactics::PaladinFall {
             reason,
             source_note: note.into(),
             recorded_at: state.scene.encounter.seconds,
         });
-        state.divine.pending_smite_target = None;
+        ledger.set_pending_smite_target(None);
         state.combat.tactics.devoted_inquisitor_save = None;
-        finish_checked(
+        crate::primitives::sla::finish_checked_with_ledger(
             state,
+            ledger,
             true,
             vec!["Paladin fall recorded. Returning to lawful-good alignment alone does not clear this record; record appropriate completed atonement. Pending Smite Evil declaration cancelled without refunding previously spent uses.".into()],
         )
@@ -2097,11 +2090,12 @@ impl Engine {
             total,
         )
         .require_available(1, "No Smite Evil uses remain")?;
-        if d.class_play.divine.pending_smite_target.is_some() {
+        if d.encounter_ledger.pending_smite_target().is_some() {
             return Err(EngineError::rule_failure("A smite is already declared"));
         }
         let mut state = d.class_play.clone();
-        state.divine.pending_smite_target = Some(target.into());
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_pending_smite_target(Some(target));
         state.combat.tactics.devoted_inquisitor_save = None;
         state.revision = state
             .revision
@@ -2109,6 +2103,7 @@ impl Engine {
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(PlayResult {
             state,
+            ledger: Some(ledger),
             success: true,
             facts: vec!["Smite Evil declared for the next melee attack against this target; that attack consumes the daily use even on a miss or a non-evil target.".into()],
         })

@@ -344,8 +344,8 @@ pub mod class_features {
         pack: &CompiledRulePack,
         pack_index: &crate::effects::PackEffectIndex,
         draft: &CharacterDraft,
-    ) -> Result<Vec<SuddenReplacement>, String> {
-        sudden_slots_checked(pack, pack_index, draft).map_err(Into::into)
+    ) -> crate::EngineResult<Vec<SuddenReplacement>> {
+        sudden_slots_checked(pack, pack_index, draft)
     }
 
     pub fn validate_replacements(
@@ -626,8 +626,8 @@ pub mod class_features {
         pack: &CompiledRulePack,
         d: &CharacterDraft,
         stats: &std::collections::BTreeMap<String, i32>,
-    ) -> Result<Vec<ResolvedClassFeature>, String> {
-        resolve_feature_values_checked(pack, d, stats).map_err(Into::into)
+    ) -> crate::EngineResult<Vec<ResolvedClassFeature>> {
+        resolve_feature_values_checked(pack, d, stats)
     }
 }
 

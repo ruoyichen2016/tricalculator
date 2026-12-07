@@ -1221,19 +1221,22 @@ impl Engine {
                 .into(),
         ];
         let mut any_hit = false;
+        let mut ledger_changed = false;
         for ((strike, weapon), penalty) in strikes.iter().zip(weapons).zip(penalties) {
             working.class_play.combat.combat_state.weapon = Some(weapon);
             if let Some(save) = strike.stunning_fist_save {
                 let declaration =
                     self.declare_stunning_fist(&working, &strike.attack.target, save)?;
-                working.class_play = declaration.state;
-                facts.extend(declaration.facts);
+                facts.extend(declaration.apply_to(&mut working));
             }
-            let (state, hit, events) =
-                self.weapon_hit_in_routine(&working, &strike.attack, penalty, true)?;
-            working.class_play = state;
-            any_hit |= hit;
-            facts.extend(events);
+            let outcome = self.weapon_hit_in_routine(&working, &strike.attack, penalty, true)?;
+            working.class_play = outcome.state;
+            if let Some(ledger) = outcome.ledger {
+                working.encounter_ledger = ledger;
+                ledger_changed = true;
+            }
+            any_hit |= outcome.hit;
+            facts.extend(outcome.facts);
         }
         for strike in strikes {
             crate::weapon_finesse::close_sequence(
@@ -1244,7 +1247,11 @@ impl Engine {
         }
         working.class_play.combat.combat_state.weapon =
             d.class_play.combat.combat_state.weapon.clone();
-        crate::feature_resolution::finish(working.class_play, any_hit, facts)
+        let mut res = crate::feature_resolution::finish(working.class_play, any_hit, facts)?;
+        if ledger_changed {
+            res.ledger = Some(working.encounter_ledger);
+        }
+        Ok(res)
     }
 
     /// SRD Monk tables: intrinsic dice, before effects that improve damage.
@@ -1288,11 +1295,7 @@ impl Engine {
         use pcgen_core::combat::WeaponTrait;
         let level = d.level_in_class("Monk");
         let mut traits = std::collections::BTreeSet::new();
-        if !d
-            .class_play
-            .martial_stealth
-            .monk_ki_strike_suppressions
-            .is_empty()
+        if !d.encounter_ledger.monk_ki_strike_suppressions().is_empty()
             || crate::spellthief::supernatural_use_blocked(&d.class_play, "self")
         {
             return traits;
@@ -1433,13 +1436,13 @@ impl Engine {
             "Retain completed Power Attack round history through ordinary editing",
         )?;
         reject_if_changed(
-            &b.martial_stealth.monk_diamond_body_suppressions,
-            &a.martial_stealth.monk_diamond_body_suppressions,
+            &before.encounter_ledger.monk_diamond_body_suppressions(),
+            &after.encounter_ledger.monk_diamond_body_suppressions(),
             "Use source-specific Diamond Body suppression operations instead of rewriting poison-immunity availability",
         )?;
         reject_if_changed(
-            &b.martial_stealth.monk_ki_strike_suppressions,
-            &a.martial_stealth.monk_ki_strike_suppressions,
+            &before.encounter_ledger.monk_ki_strike_suppressions(),
+            &after.encounter_ledger.monk_ki_strike_suppressions(),
             "Use actual source-specific Ki Strike suppression operations instead of rewriting current suppression facts",
         )?;
         reject_if_changed(
@@ -1460,24 +1463,19 @@ impl Engine {
                 "Identify the actual suppression source affecting acquired Ki Strike",
             ));
         }
-        let mut state = d.class_play.clone();
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         if present {
-            state
-                .martial_stealth
-                .monk_ki_strike_suppressions
-                .insert(source.into());
-        } else if !state
-            .martial_stealth
-            .monk_ki_strike_suppressions
-            .remove(source)
-        {
+            ledger.add_monk_ki_strike_suppression(source);
+        } else if !ledger.remove_monk_ki_strike_suppression(source) {
             return Err(EngineError::rule_failure(
                 "No matching Ki Strike suppression source is recorded",
             ));
         }
-        let remaining = state.martial_stealth.monk_ki_strike_suppressions.len();
-        crate::feature_resolution::finish(
+        let remaining = ledger.monk_ki_strike_suppressions().len();
+        crate::feature_resolution::finish_with_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Ki Strike suppression source {source}: present {present}, {remaining} independent sources remain. Future unarmed DR-bypass traits follow current supernatural availability; ordinary unarmed damage and other independent weapon enhancements remain separate. Actual area geometry is externally adjudicated."
@@ -1497,24 +1495,21 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         if present {
-            state
-                .martial_stealth
-                .monk_diamond_body_suppressions
-                .insert(source.into());
-        } else if !state
-            .martial_stealth
-            .monk_diamond_body_suppressions
-            .remove(source)
-        {
+            ledger.add_monk_diamond_body_suppression(source);
+        } else if !ledger.remove_monk_diamond_body_suppression(source) {
             return Err(EngineError::rule_failure(
                 "No matching Diamond Body suppression source is recorded",
             ));
         }
-        let remaining = state.martial_stealth.monk_diamond_body_suppressions.len();
-        self.reopen_class_immune_stench(d, &mut state)?;
-        crate::feature_resolution::finish(
+        let remaining = ledger.monk_diamond_body_suppressions().len();
+        let mut probe = d.clone();
+        probe.encounter_ledger = ledger.clone();
+        self.reopen_class_immune_stench(&probe, &mut state)?;
+        crate::feature_resolution::finish_with_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Diamond Body suppression source {source}: present {present}; {remaining} independent sources remain. Current class poison-immunity checks follow this source set and supernatural availability. Immunity-only Ghoul Touch stench closures reopen while actually exposed if no class poison immunity remains; independent immunities and rolled saves remain separate. Other area effects remain outside this operation."

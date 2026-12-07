@@ -113,7 +113,7 @@ impl Engine {
                 }
                 Err(error) => {
                     let mut snapshot = CharacterSnapshot::default();
-                    snapshot.record_diagnostic(SnapshotDomain::CoreStats, error);
+                    snapshot.record_diagnostic(SnapshotDomain::CoreStats, error.to_string());
                     snapshot
                 }
             };

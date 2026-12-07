@@ -162,10 +162,10 @@ impl Engine {
             actual_context,
         } = ctx;
         crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
+        crate::native_charge::require_ordinary_action(d)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
         if d.level_in_class("Duskblade") == 0
             || suppressed
             || !actual_context
@@ -241,8 +241,7 @@ impl Engine {
             &mut facts,
         )?;
         passed &= self.resolve_grappled_casting_check(d, &mut state, 0, &mut facts)?;
-        crate::reactive_actions::spend_standard_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         state.scene.resources.daily.insert(KEY.into(), used + 1);
         facts.push(format!(
             "Arcane Attunement activation passed {passed}: one standard action and shared use {}/{cap} spent; no spell slot, components or armor failure. Source: {source}",
@@ -412,8 +411,8 @@ impl Engine {
             source,
             actual_reading,
         } = req;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         if !actual_reading
             || event.trim().is_empty()
             || event.len() > 200
@@ -586,8 +585,8 @@ impl Engine {
             source,
             actual_context,
         } = req;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         if !actual_context
             || event.trim().is_empty()
             || event.len() > 200
@@ -657,9 +656,7 @@ impl Engine {
                 "This physical ward already has a different source-recorded kind or spell level; resolve that history before another check",
             ));
         }
-        let total = self
-            .skill_check_total(d, "Spellcraft", Some(die), false)
-            .map_err(EngineError::from_legacy)?;
+        let total = self.skill_check_total(d, "Spellcraft", Some(die), false)?;
         let passed = total >= i64::from(dc);
         let mut state = d.class_play.clone();
         state.arcane.read_magic_ward_checks.insert(
@@ -786,9 +783,9 @@ impl Engine {
             source,
             actual_routes,
         } = req;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confusion_nonattack_action(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confusion_nonattack_action(d)?;
         if !actual_routes
             || source.trim().is_empty()
             || source.len() > 1000
@@ -866,7 +863,7 @@ impl Engine {
                 ));
             }
         }
-        crate::reactive_actions::spend_move_action(&mut state).map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_move_action(&mut state)?;
         let lights = state
             .arcane
             .dancing_lights
@@ -901,8 +898,8 @@ impl Engine {
         source: &str,
         mental_sla_dismissal_confirmed: bool,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         if !mental_sla_dismissal_confirmed || source.trim().is_empty() || source.len() > 1000 {
             return Err(EngineError::invalid_input(
                 "Record the actual original caster's mental SLA dismissal and source",
@@ -922,8 +919,7 @@ impl Engine {
                 "No active Dancing Lights to dismiss",
             ));
         }
-        crate::reactive_actions::spend_standard_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         state
             .arcane
             .dancing_lights
@@ -1173,8 +1169,8 @@ impl Engine {
         source: &str,
         actual_context: bool,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
         if !actual_context
             || source.trim().is_empty()
             || source.len() > 1000
@@ -1192,8 +1188,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         state
             .arcane
             .ghost_sounds
@@ -1441,8 +1436,7 @@ impl Engine {
                     "Self Listen uses native skill totals, not an external replacement bonus",
                 ));
             }
-            self.skill_check_total(d, "Listen", Some(die), distracted)
-                .map_err(EngineError::from_legacy)?
+            self.skill_check_total(d, "Listen", Some(die), distracted)?
         } else {
             let bonus = external_bonus
                 .filter(|bonus| bonus.unsigned_abs() <= 1000)
@@ -1468,9 +1462,8 @@ impl Engine {
         let passed = total >= dc;
         let mut state = d.class_play.clone();
         if retry && listener == "self" {
-            crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-            crate::reactive_actions::spend_move_action(&mut state)
-                .map_err(EngineError::from_legacy)?;
+            crate::monk_actions::require_action_available(d)?;
+            crate::reactive_actions::spend_move_action(&mut state)?;
         }
         state.arcane.ghost_sound_listen_checks.insert(
             event.into(),

@@ -826,7 +826,7 @@ tier = "wotc_core"
     let parse_and_validate = |extra: &str, path: &str| -> Result<(), String> {
         let raw = format!("{base_manifest}\n{extra}");
         let book: BookManifestFile = toml::from_str(&raw).map_err(|e| e.to_string())?;
-        validate_book_integrity(&book, &[PathBuf::from(path)])
+        validate_book_integrity(&book, &[PathBuf::from(path)]).map_err(|e| e.to_string())
     };
 
     // 1. SOURCELONG / A Dummy Entry

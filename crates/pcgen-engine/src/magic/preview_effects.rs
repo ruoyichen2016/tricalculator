@@ -54,10 +54,13 @@ impl Engine {
             track_magic.and_then(|m| m.edge_ability.as_ref()),
             ctx.spell.profile.hit_point_damage,
         ) {
-            (Some(key), Some(true)) => Some(
-                crate::warmage::edge(self, draft, &stats.snapshot, &ctx.class.id, key)
-                    .map_err(EngineError::from_legacy)?,
-            ),
+            (Some(key), Some(true)) => Some(crate::warmage::edge(
+                self,
+                draft,
+                &stats.snapshot,
+                &ctx.class.id,
+                key,
+            )?),
             (Some(_), None) => None,
             _ => Some(0),
         };
@@ -167,7 +170,6 @@ impl Engine {
                     edge,
                     &transformed.applied,
                 )
-                .map_err(EngineError::from_legacy)
             })
             .transpose()?;
         let range_feet = crate::targeting::range_feet(
@@ -181,16 +183,14 @@ impl Engine {
                 .tapestry_targets
                 .as_ref()
                 .ok_or_else(|| EngineError::missing_evidence("Missing recipients"))?;
-            let resolved = self
-                .tapestry_targets(
-                    draft,
-                    &ctx.spell.name,
-                    recipients,
-                    range,
-                    range_feet,
-                    request.quiescent,
-                )
-                .map_err(EngineError::from_legacy)?;
+            let resolved = self.tapestry_targets(
+                draft,
+                &ctx.spell.name,
+                recipients,
+                range,
+                range_feet,
+                request.quiescent,
+            )?;
             if !resolved.rejected.is_empty() {
                 return Err(EngineError::rule_failure(resolved.rejected.join("; ")));
             }
@@ -344,8 +344,7 @@ impl Engine {
                 self.pack(),
                 draft,
                 &stats.snapshot.stats,
-            )
-            .map_err(EngineError::from_legacy)?
+            )?
             .into_iter()
             .find(|f| {
                 f.class_id.eq_ignore_ascii_case("Duskblade")
@@ -562,7 +561,7 @@ fn validate_cast_action_economy(
         ));
     }
     if !immediate_action && action_cost != Some(pcgen_core::actions::ActionCost::Swift) {
-        crate::native_charge::require_ordinary_action(draft).map_err(EngineError::rule_failure)?;
+        crate::native_charge::require_ordinary_action(draft)?;
     }
     if immediate_action
         || draft.class_play.combat.tactics.reactive_actions.is_some()
@@ -570,22 +569,19 @@ fn validate_cast_action_economy(
     {
         let mut check = draft.class_play.clone();
         if immediate_action {
-            crate::reactive_actions::spend_immediate(&mut check)
-                .map_err(EngineError::rule_failure)?;
+            crate::reactive_actions::spend_immediate(&mut check)?;
         } else {
-            crate::reactive_actions::spend_swift(&mut check).map_err(EngineError::rule_failure)?;
+            crate::reactive_actions::spend_swift(&mut check)?;
         }
     }
     if !immediate_action {
         let mut check = draft.class_play.clone();
         match action_cost {
             Some(pcgen_core::actions::ActionCost::Standard) => {
-                crate::reactive_actions::spend_standard_action(&mut check)
-                    .map_err(EngineError::rule_failure)?;
+                crate::reactive_actions::spend_standard_action(&mut check)?;
             }
             Some(pcgen_core::actions::ActionCost::FullRound) => {
-                crate::reactive_actions::spend_full_round_action(&mut check)
-                    .map_err(EngineError::rule_failure)?;
+                crate::reactive_actions::spend_full_round_action(&mut check)?;
             }
             _ => {}
         }

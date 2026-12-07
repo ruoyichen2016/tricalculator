@@ -223,6 +223,7 @@ impl Engine {
             .checked_add(1)
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(crate::class_play::PlayResult {
+            ledger: None,
             state,
             success: true,
             facts: vec![format!(
@@ -329,9 +330,7 @@ impl Engine {
                 continue;
             }
             let dist = distance(caster, a);
-            let magical_type = self
-                .magical_creature_type(d, id)
-                .map_err(EngineError::from_legacy)?;
+            let magical_type = self.magical_creature_type(d, id)?;
             let oversized = self.exceeds_spell_target_size(d, id, Some(rule))?;
             let reason = if a.body == TargetBody::Object || a.dead {
                 Some("objects cannot receive tapestry spells")

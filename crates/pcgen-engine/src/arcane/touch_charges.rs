@@ -182,10 +182,9 @@ impl Engine {
                 "Choosing touch Weapon Finesse requires bounded actual shield-check penalty and source evidence, including zero when no shield penalty applies",
             ));
         }
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::monk_actions::require_same_plane(&d.class_play, "self", &r.defense.target)
-            .map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::monk_actions::require_same_plane(&d.class_play, "self", &r.defense.target)?;
         let charge = d
             .class_play
             .combat
@@ -217,10 +216,8 @@ impl Engine {
         if casting.ended || charge.remaining == 0 {
             return Err(EngineError::rule_failure("Touch charge exhausted"));
         }
-        crate::necromancy::require_actor(&d.class_play, "self")
-            .map_err(EngineError::from_legacy)?;
-        crate::necromancy::require_actor(&d.class_play, &r.defense.target)
-            .map_err(EngineError::from_legacy)?;
+        crate::necromancy::require_actor(&d.class_play, "self")?;
+        crate::necromancy::require_actor(&d.class_play, &r.defense.target)?;
         let origin = d
             .class_play
             .scene
@@ -308,18 +305,12 @@ impl Engine {
         Ok(base_ac - crate::dark_companion::penalty(d, target)
             + invisible_ac
             + crate::feature_resolution::feint_ac_delta(d, target, invisible_denied)?
-            + self
-                .spirit_circle_recipient_ac_delta(d, target, caster_spirit)
-                .map_err(EngineError::from_legacy)?
-            + crate::combat::stunned_ac_delta(&d.class_play, target)
-                .map_err(EngineError::from_legacy)?
-            + crate::combat::helpless_ac_delta(&d.class_play, target)
-                .map_err(EngineError::from_legacy)?
-            + crate::combat::blinded_ac_delta(&d.class_play, target)
-                .map_err(EngineError::from_legacy)?
+            + self.spirit_circle_recipient_ac_delta(d, target, caster_spirit)?
+            + crate::combat::stunned_ac_delta(&d.class_play, target)?
+            + crate::combat::helpless_ac_delta(&d.class_play, target)?
+            + crate::combat::blinded_ac_delta(&d.class_play, target)?
             + crate::combat::prone_ac_delta(&d.class_play, target, true)
-            + crate::necromancy::ability_delta(&d.class_play, target, "DEX")
-                .map_err(EngineError::from_legacy)?
+            + crate::necromancy::ability_delta(&d.class_play, target, "DEX")?
             + self.inspire_heroics_ac_bonus(
                 d,
                 target,
@@ -339,11 +330,9 @@ impl Engine {
         let casting = validated.casting;
         let snap = &validated.snap;
         let force_aura = crate::divine_mind::force_attack_available(d, "self");
-        crate::combat::require_confused_spell_target(d, &r.defense.target)
-            .map_err(EngineError::from_legacy)?;
+        crate::combat::require_confused_spell_target(d, &r.defense.target)?;
         let (invisible_attack, invisible_ac, invisible_denied) =
-            crate::ninja_ghost::invisible_melee_terms(d, &r.defense.target)
-                .map_err(EngineError::from_legacy)?;
+            crate::ninja_ghost::invisible_melee_terms(d, &r.defense.target)?;
         let die = r
             .roll
             .filter(|n| (1..=20).contains(n))
@@ -422,8 +411,7 @@ impl Engine {
             &r.defense.target,
             attack_hit,
             facts,
-        )
-        .map_err(EngineError::from_legacy)?;
+        )?;
         if !attack_hit || blind_miss {
             facts.push("Touch missed; charge retained without spending another slot".into());
             return Ok(TouchAttackOutcome::Missed(Box::new(

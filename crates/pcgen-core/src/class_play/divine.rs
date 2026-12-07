@@ -1,6 +1,6 @@
 //! Cleric domains/faith/turning, Necromancy, Air domain turning, Favored Soul, Paladin, and Druid class play.
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 define_play_section! {
     /// Cleric domains/faith/turning, Necromancy, Air domain turning, Favored Soul, Paladin, and Druid class play.
@@ -13,9 +13,7 @@ define_play_section! {
         pub turning_focus_events: Vec<TurningFocusEvent>,
         pub cleric_polarity: Option<ClericPolarity>,
         pub cleric_preparation_kinds: BTreeMap<String, ClericPreparationKinds>,
-        pub cleric_domain_slots_spent: BTreeMap<u32, u32>,
         pub necromancy: crate::necromancy::NecromancyState,
-        pub air_spent: u32,
         pub air_commands: BTreeMap<String, u32>,
         pub air_effects: BTreeMap<String, AirEffect>,
         pub favored_soul_resistances: BTreeMap<u32, FavoredSoulResistanceChoice>,
@@ -25,11 +23,7 @@ define_play_section! {
         pub deity_favor_uses: BTreeMap<String, DeityFavorUse>,
         pub favored_soul_dr_choice: Option<FavoredSoulDrChoice>,
         pub favored_soul_wing_choice: Option<FavoredSoulWingChoice>,
-        pub favored_soul_suppression: Option<String>,
-        pub pending_smite_target: Option<String>,
         pub paladin_fall: Option<crate::tactics::PaladinFall>,
-        pub paladin_courage_suppression: Option<String>,
-        pub paladin_courage_suppressions: BTreeSet<String>,
         pub paladin_atonements: Vec<crate::tactics::PaladinAtonement>,
         pub thousand_faces: Option<crate::druid::ThousandFacesState>,
         pub wild_shape: Option<crate::druid::WildShapeState>,
@@ -37,7 +31,6 @@ define_play_section! {
         pub druid_fall: Option<crate::druid::DruidFall>,
         pub wild_shape_end_source: Option<String>,
         pub druid_atonements: Vec<crate::druid::DruidAtonement>,
-        pub druid_equipment_lockout_until: Option<u64>,
         pub druid_equipment_uses: BTreeMap<String, crate::druid::DruidEquipmentUse>,
     }
 }

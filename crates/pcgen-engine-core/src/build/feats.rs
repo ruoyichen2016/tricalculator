@@ -289,7 +289,13 @@ impl Engine {
         let after = match d.build_at(level, event_index + 1) {
             Ok(a) => a,
             Err(e) => {
-                out.push(decision(level, name, DecisionStatus::Failed, e, None));
+                out.push(decision(
+                    level,
+                    name,
+                    DecisionStatus::Failed,
+                    e.to_string(),
+                    None,
+                ));
                 return out;
             }
         };

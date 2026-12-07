@@ -39,7 +39,7 @@ impl Engine {
         source_expires: Option<u64>,
         standard_available: bool,
     ) -> EngineResult<PlayResult> {
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
+        crate::native_charge::require_ordinary_action(d)?;
         let mut result = self.transfer_spell_resistance(
             d,
             target,
@@ -48,8 +48,7 @@ impl Engine {
             standard_available,
             false,
         )?;
-        crate::reactive_actions::spend_standard_action(&mut result.state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut result.state)?;
         result.facts.push("Willing spell-resistance theft spends one standard action even when the executed attempt finds no SR; actual own-turn tracking records the expenditure.".into());
         Ok(result)
     }
@@ -163,7 +162,7 @@ impl Engine {
     ) -> EngineResult<PlayResult> {
         crate::ambush::require_sr_theft_compatible(d, target)?;
         crate::spellthief::require_supernatural_use(d, "self")?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
         let level = d.level_in_class("Spellthief");
         let now = d.class_play.scene.encounter.seconds;
         if level < 15

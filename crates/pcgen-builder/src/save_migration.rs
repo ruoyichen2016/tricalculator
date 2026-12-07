@@ -226,12 +226,16 @@ pub fn upcast_envelope_bytes(
         None
     };
 
+    if let Some(character_json) = raw.get_mut("character") {
+        crate::class_play_upcast::upcast_legacy_class_play_into_ledger(character_json)?;
+    }
+
     let mut envelope: NativeSaveEnvelope = serde_json::from_value(raw)?;
     synchronize_envelope_extension_pins(&mut envelope);
     envelope
         .character
         .refresh_build_projection()
-        .map_err(BuilderError::DerivedUnavailable)?;
+        .map_err(|e| BuilderError::DerivedUnavailable(e.to_string()))?;
     Ok((envelope, migrated_from))
 }
 

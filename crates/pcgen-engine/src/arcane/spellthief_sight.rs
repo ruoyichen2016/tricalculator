@@ -47,9 +47,9 @@ impl Engine {
         capabilities: &pcgen_core::tactics::ArcaneSightCreatureFacts,
     ) -> EngineResult<PlayResult> {
         require_sight(d, suppressed)?;
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::native_charge::require_ordinary_action(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::native_charge::require_ordinary_action(d)?;
+        crate::combat::require_attention(d)?;
         if d.class_play.scene.encounter.rage.is_some() {
             return Err(EngineError::rule_failure(
                 "Rage prevents the concentration required to focus Arcane Sight on a creature",
@@ -124,8 +124,7 @@ impl Engine {
             .map(crate::spellthief_detection::name)
             .unwrap_or("none currently available");
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)
-            .map_err(EngineError::from_legacy)?;
+        crate::reactive_actions::spend_standard_action(&mut state)?;
         crate::primitives::sla::finish_checked(
             state,
             true,
@@ -146,9 +145,9 @@ impl Engine {
         swift_available: bool,
         suppressed: bool,
     ) -> EngineResult<PlayResult> {
-        crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
-        crate::combat::require_confusion_spell_allowed(d).map_err(EngineError::from_legacy)?;
+        crate::monk_actions::require_action_available(d)?;
+        crate::combat::require_attention(d)?;
+        crate::combat::require_confusion_spell_allowed(d)?;
         if d.class_play.scene.encounter.rage.is_some() {
             return Err(EngineError::rule_failure(
                 "Rage prevents the concentration required to activate Arcane Sight",
@@ -161,7 +160,7 @@ impl Engine {
             || !swift_available
             || suppressed
             || d.class_play.combat.tactics.reactive_actions.is_none()
-                && (d.class_play.combat.tactics.spellthief_next_swift > now
+                && (d.encounter_ledger.spellthief_next_swift() > now
                     || d.class_play.combat.tactics.ninja_next_swift > now)
         {
             return Err(EngineError::rule_failure(
@@ -227,18 +226,20 @@ impl Engine {
             .daily
             .insert("spellthief_arcane_sight".into(), spent + 1);
         if state.combat.tactics.reactive_actions.is_some() {
-            crate::reactive_actions::spend_swift(&mut state).map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_swift(&mut state)?;
         }
-        state.combat.tactics.spellthief_next_swift = now
-            .checked_add(6)
-            .ok_or_else(|| EngineError::overflow("Time overflow"))?;
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_spellthief_next_swift(
+            now.checked_add(6)
+                .ok_or_else(|| EngineError::overflow("Time overflow"))?,
+        );
         crate::concentration::end_detection_concentration(&mut state);
         let mut facts = vec![format!(
             "Arcane Sight swift-action attempt: daily use {}/{cap} spent.",
             spent + 1
         )];
         if !self.resolve_grappled_casting_check(d, &mut state, 3, &mut facts)? {
-            return crate::primitives::sla::finish_checked(state, false, facts);
+            return crate::primitives::sla::finish_checked_with_ledger(state, ledger, false, facts);
         }
         state.combat.tactics.spellthief_arcane_sight = Some(SpellthiefArcaneSight {
             caster_level,
@@ -250,7 +251,7 @@ impl Engine {
         facts.push(format!(
             "Arcane Sight: caster level {caster_level} including Hamper Magic, duration {caster_level} minutes. Eyes glow blue; no continuing concentration and no spell slots/components."
         ));
-        crate::primitives::sla::finish_checked(state, true, facts)
+        crate::primitives::sla::finish_checked_with_ledger(state, ledger, true, facts)
     }
 
     pub fn scan_spellthief_arcane_sight(
@@ -315,9 +316,7 @@ impl Engine {
                             EngineError::missing_evidence("Aura caster level unavailable")
                         })?) / 2
                     };
-                let total = self
-                    .skill_check_total(d, "Spellcraft", Some(die), true)
-                    .map_err(EngineError::from_legacy)?;
+                let total = self.skill_check_total(d, "Spellcraft", Some(die), true)?;
                 effect.school_results.insert(
                     aura.id.clone(),
                     if total >= dc {
@@ -355,8 +354,8 @@ impl Engine {
             .ok_or_else(|| EngineError::rule_failure("No Arcane Sight"))?;
         let active = effect.expires > d.class_play.scene.encounter.seconds;
         if active {
-            crate::monk_actions::require_action_available(d).map_err(EngineError::from_legacy)?;
-            crate::combat::require_attention(d).map_err(EngineError::from_legacy)?;
+            crate::monk_actions::require_action_available(d)?;
+            crate::combat::require_attention(d)?;
             if !crate::dragon_aura::conscious_source(&d.class_play) {
                 return Err(EngineError::rule_failure(
                     "A conscious actor is required to dismiss Arcane Sight",
@@ -370,8 +369,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         if active {
-            crate::reactive_actions::spend_standard_action(&mut state)
-                .map_err(EngineError::from_legacy)?;
+            crate::reactive_actions::spend_standard_action(&mut state)?;
         }
         state.combat.tactics.spellthief_arcane_sight = None;
         crate::primitives::sla::finish_checked(

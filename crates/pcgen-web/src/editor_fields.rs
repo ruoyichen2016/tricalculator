@@ -138,7 +138,7 @@ fn render_sudden_replacements(out: &mut String, d: &CharacterDraft, engine: Opti
         let slots = match e.sudden_replacements(d) {
             Ok(slots) => slots,
             Err(error) => {
-                group = group.error_note(error);
+                group = group.error_note(error.to_string());
                 e.pack()
                     .entities
                     .iter()

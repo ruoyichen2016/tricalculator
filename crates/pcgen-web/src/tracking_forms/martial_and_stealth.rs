@@ -62,24 +62,13 @@ const CROSSBOW_TYPES: &[(&str, &str)] = &[("hand", "Hand"), ("light", "Light"), 
 
 pub(super) fn render_monk(out: &mut String, id: &str, d: &CharacterDraft) {
     let mut ui = FormCtx::new(out, id, d.class_play.revision);
-    if d.level_in_class("Monk") >= 11
-        || !d
-            .class_play
-            .martial_stealth
-            .monk_diamond_body_suppressions
-            .is_empty()
-    {
+    let diamond_suppressions = d.encounter_ledger.monk_diamond_body_suppressions();
+    if d.level_in_class("Monk") >= 11 || !diamond_suppressions.is_empty() {
         ui.details_intro(
             "Diamond Body poison-immunity suppression",
             "Record actual sources affecting this supernatural immunity. Independent poison immunity remains separate; prior resolved poison stages are not recreated.",
             |ui| {
-                ui.status_items(
-                    d.class_play
-                        .martial_stealth
-                        .monk_diamond_body_suppressions
-                        .iter()
-                        .cloned(),
-                );
+                ui.status_items(diamond_suppressions.iter().cloned());
                 ui.form_defs(
                     "monk_diamond_body_suppression",
                     "Record Diamond Body suppression",
@@ -95,24 +84,13 @@ pub(super) fn render_monk(out: &mut String, id: &str, d: &CharacterDraft) {
             },
         );
     }
-    if d.level_in_class("Monk") >= 4
-        || !d
-            .class_play
-            .martial_stealth
-            .monk_ki_strike_suppressions
-            .is_empty()
-    {
+    let ki_suppressions = d.encounter_ledger.monk_ki_strike_suppressions();
+    if d.level_in_class("Monk") >= 4 || !ki_suppressions.is_empty() {
         ui.details_intro(
             "Ki Strike suppression",
             "Record the actual source affecting this supernatural ability. Removing one preserves other sources. Ki Strike's magic/lawful traits are DR bypass, not a weapon enhancement or an independent incorporeal-contact grant.",
             |ui| {
-                ui.status_items(
-                    d.class_play
-                        .martial_stealth
-                        .monk_ki_strike_suppressions
-                        .iter()
-                        .cloned(),
-                );
+                ui.status_items(ki_suppressions.iter().cloned());
                 ui.form_defs(
                     "monk_ki_suppression",
                     "Record Ki Strike suppression",
