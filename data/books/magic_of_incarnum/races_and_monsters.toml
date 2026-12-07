@@ -118,277 +118,30 @@ effects = [
 summary = "Large mindless ooze (CR 5, LA —). Speed 15 ft.; Space/Reach 10 ft./5 ft. Slam 1d6 + 1d6 acid plus Dissolution (Su: Fort DC 22 or unshapes 1 random soulmeld, granting ooze +10 temp HP). Blindsight 60 ft., Incarnum Sense 60 ft., ooze traits."
 page = 172
 
-[[races]]
-id = "Dragon (Incarnum Wyrmling)"
-name = "Incarnum Dragon, Wyrmling"
-species_family = "Dragon"
-branch_axis = "monster_age_tier"
-counts_as = ["Dragon"]
-size = "T"
-speed_feet = 40
-creature_type = "Dragon"
+[[true_dragons]]
+species_id = "dragon_incarnum"
+species_name = "Incarnum Dragon"
+id_prefix = "Dragon (Incarnum "
 subtypes = ["Extraplanar", "Incarnum"]
-ability_adjustments = { CON = 2, INT = 4, CHA = 4 }
-vision = ["Blindsense (60 ft.)", "Darkvision (120 ft.)", "Low-Light"]
-playability = "playable"
-level_adjustment = 2
-racial_hd = 4
-racial_hit_die = 12
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resonating Breath (Su, 15-ft. cone, 1d8 + essentia drain)" }, source = { source = "Magic of Incarnum, p.173", reason = "Dragon breath" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Soulborn Meldshaping (1 soulmeld, ML 2)" }, source = { source = "Magic of Incarnum, p.173", reason = "Incarnum Dragon meldshaping" } },
-]
-summary = "CR 4, LA +2. Tiny Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 100 ft. (average). NA +2. Breath: 15-ft. cone, 1d8 resonant damage + essentia drain (Ref DC 13). Shapes 1 Soulborn soulmeld (ML 2). Immunities: paralysis, sleep, essentia/soulmeld unshaping."
-page = 173
-
-[[races]]
-id = "Dragon (Incarnum Very Young)"
-name = "Incarnum Dragon, Very Young"
-species_family = "Dragon"
-branch_axis = "monster_age_tier"
-counts_as = ["Dragon"]
-size = "S"
 speed_feet = 40
-creature_type = "Dragon"
-subtypes = ["Extraplanar", "Incarnum"]
-ability_adjustments = { STR = 2, CON = 2, INT = 4, CHA = 4 }
-vision = ["Blindsense (60 ft.)", "Darkvision (120 ft.)", "Low-Light"]
-playability = "playable"
-level_adjustment = 3
-racial_hd = 7
-racial_hit_die = 12
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resonating Breath (Su, 20-ft. cone, 2d8 + essentia drain)" }, source = { source = "Magic of Incarnum, p.173", reason = "Dragon breath" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Soulborn Meldshaping (1 soulmeld, ML 4)" }, source = { source = "Magic of Incarnum, p.173", reason = "Incarnum Dragon meldshaping" } },
-]
-summary = "CR 5, LA +3. Small Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +4. Breath: 20-ft. cone, 2d8 resonant damage + essentia drain (Ref DC 14). Shapes 1 Soulborn soulmeld (ML 4)."
+base_hd = 4
+emit_standard_dragon_traits = false
 page = 173
-
-[[races]]
-id = "Dragon (Incarnum Young)"
-name = "Incarnum Dragon, Young"
-species_family = "Dragon"
-branch_axis = "monster_age_tier"
-counts_as = ["Dragon"]
-size = "S"
-speed_feet = 40
-creature_type = "Dragon"
-subtypes = ["Extraplanar", "Incarnum"]
-ability_adjustments = { STR = 4, CON = 4, INT = 6, WIS = 2, CHA = 6 }
-vision = ["Blindsense (60 ft.)", "Darkvision (120 ft.)", "Low-Light"]
-playability = "playable"
-level_adjustment = 4
-racial_hd = 10
-racial_hit_die = 12
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 7, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resonating Breath (Su, 20-ft. cone, 3d8 + essentia drain)" }, source = { source = "Magic of Incarnum, p.173", reason = "Dragon breath" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Soulborn Meldshaping (2 soulmelds, ML 6)" }, source = { source = "Magic of Incarnum, p.173", reason = "Incarnum Dragon meldshaping" } },
+source_book = "Magic of Incarnum"
+tiers = [
+  { size = "T", natural_armor = 2, playability = "playable", level_adjustment = 2, ability_adjustments = { CON = 2, INT = 4, CHA = 4 }, extra_effects = [{ phase = "race", action = { action = "grant_special_ability", name = "Resonating Breath (Su, 15-ft. cone, 1d8 + essentia drain)" }, source = { source = "{source}", reason = "Dragon breath" } }, { phase = "race", action = { action = "grant_special_ability", name = "Soulborn Meldshaping (1 soulmeld, ML 2)" }, source = { source = "{source}", reason = "Incarnum Dragon meldshaping" } }], summary = "CR 4, LA +2. Tiny Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 100 ft. (average). NA +2. Breath: 15-ft. cone, 1d8 resonant damage + essentia drain (Ref DC 13). Shapes 1 Soulborn soulmeld (ML 2). Immunities: paralysis, sleep, essentia/soulmeld unshaping." },
+  { size = "S", natural_armor = 4, playability = "playable", level_adjustment = 3, ability_adjustments = { STR = 2, CON = 2, INT = 4, CHA = 4 }, extra_effects = [{ phase = "race", action = { action = "grant_special_ability", name = "Resonating Breath (Su, 20-ft. cone, 2d8 + essentia drain)" }, source = { source = "{source}", reason = "Dragon breath" } }, { phase = "race", action = { action = "grant_special_ability", name = "Soulborn Meldshaping (1 soulmeld, ML 4)" }, source = { source = "{source}", reason = "Incarnum Dragon meldshaping" } }], summary = "CR 5, LA +3. Small Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +4. Breath: 20-ft. cone, 2d8 resonant damage + essentia drain (Ref DC 14). Shapes 1 Soulborn soulmeld (ML 4)." },
+  { size = "S", natural_armor = 7, playability = "playable", level_adjustment = 4, ability_adjustments = { STR = 4, CON = 4, INT = 6, WIS = 2, CHA = 6 }, extra_effects = [{ phase = "race", action = { action = "grant_special_ability", name = "Resonating Breath (Su, 20-ft. cone, 3d8 + essentia drain)" }, source = { source = "{source}", reason = "Dragon breath" } }, { phase = "race", action = { action = "grant_special_ability", name = "Soulborn Meldshaping (2 soulmelds, ML 6)" }, source = { source = "{source}", reason = "Incarnum Dragon meldshaping" } }], summary = "CR 7, LA +4. Small Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +7. Breath: 20-ft. cone, 3d8 resonant damage + essentia drain (Ref DC 17). Shapes 2 Soulborn soulmelds (ML 6)." },
+  { size = "M", natural_armor = 9, playability = "playable", level_adjustment = 5, ability_adjustments = { STR = 6, CON = 4, INT = 6, WIS = 2, CHA = 6 }, extra_effects = [{ phase = "race", action = { action = "grant_special_ability", name = "Resonating Breath (Su, 30-ft. cone, 4d8 + essentia drain)" }, source = { source = "{source}", reason = "Dragon breath" } }, { phase = "race", action = { action = "grant_special_ability", name = "Soulborn Meldshaping (2 soulmelds, Crown bind, ML 8)" }, source = { source = "{source}", reason = "Incarnum Dragon meldshaping" } }], summary = "CR 9, LA +5. Medium Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +9. Breath: 30-ft. cone, 4d8 resonant damage + essentia drain (Ref DC 18). Shapes 2 Soulborn soulmelds and binds Crown chakra (ML 8)." },
+  { size = "M", natural_armor = 12, damage_reduction = ["5/magic"], ability_adjustments = { STR = 8, CON = 6, INT = 8, WIS = 4, CHA = 8 }, summary = "CR 11, LA —. Medium Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +12, DR 5/magic, SR 19, Frightful Presence. Breath: 30-ft. cone, 5d8 resonant + essentia drain. Shapes 3 Soulborn soulmelds, 1 bind (Crown, ML 10)." },
+  { size = "L", natural_armor = 14, damage_reduction = ["5/magic"], ability_adjustments = { STR = 8, CON = 8, INT = 10, WIS = 4, CHA = 10 }, summary = "CR 13, LA — (corrects printed +0 table misprint per standard True Dragon LA cutoff). Large Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +14, DR 5/magic, SR 21. Breath: 40-ft. cone, 6d8 resonant. Shapes 3 Soulborn soulmelds, Crown bind (ML 12)." },
+  { size = "L", natural_armor = 17, damage_reduction = ["10/magic"], ability_adjustments = { STR = 10, CON = 10, INT = 10, WIS = 6, CHA = 10 }, summary = "CR 16, LA —. Large Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +17, DR 10/magic, SR 23. Breath: 40-ft. cone, 7d8 resonant. Shapes 4 Soulborn soulmelds, Crown bind (ML 14)." },
+  { size = "H", natural_armor = 19, damage_reduction = ["10/magic"], ability_adjustments = { STR = 12, DEX = -2, CON = 10, INT = 12, WIS = 8, CHA = 12 }, summary = "CR 18, LA —. Huge Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +19, DR 10/magic, SR 25. Breath: 50-ft. cone, 8d8 resonant. Shapes 4 Soulborn soulmelds, 2 binds (Brow, Crown; ML 16)." },
+  { size = "H", natural_armor = 22, damage_reduction = ["15/magic"], ability_adjustments = { STR = 14, DEX = -2, CON = 12, INT = 12, WIS = 8, CHA = 12 }, summary = "CR 20, LA —. Huge Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +22, DR 15/magic, SR 27. Breath: 50-ft. cone, 9d8 resonant. Shapes 5 Soulborn soulmelds, 2 binds (Brow, Crown; ML 18)." },
+  { size = "H", natural_armor = 24, damage_reduction = ["15/magic"], ability_adjustments = { STR = 16, DEX = -2, CON = 12, INT = 14, WIS = 10, CHA = 14 }, summary = "CR 21, LA —. Huge Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +24, DR 15/magic, SR 29, Consume Soulmeld bite. Breath: 50-ft. cone, 10d8 resonant. Shapes 5 Soulborn soulmelds, 2 binds (Brow, Crown; ML 20)." },
+  { size = "G", natural_armor = 25, damage_reduction = ["20/magic"], ability_adjustments = { STR = 18, DEX = -2, CON = 14, INT = 14, WIS = 10, CHA = 14 }, summary = "CR 22, LA —. Gargantuan Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 200 ft. (clumsy). NA +25, DR 20/magic, SR 31, Consume Soulmeld bite. Breath: 60-ft. cone, 11d8 resonant. Shapes 6 Soulborn soulmelds, 2 binds (Brow, Crown; ML 22)." },
+  { size = "G", natural_armor = 28, damage_reduction = ["20/magic"], ability_adjustments = { STR = 20, DEX = -2, CON = 14, INT = 16, WIS = 12, CHA = 16 }, summary = "CR 24, LA —. Gargantuan Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 200 ft. (clumsy). NA +28, DR 20/magic, SR 33, Consume Soulmeld bite. Breath: 60-ft. cone, 12d8 resonant. Shapes 6 Soulborn soulmelds, 3 binds (Brow, Crown, Throat; ML 24)." },
 ]
-summary = "CR 7, LA +4. Small Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +7. Breath: 20-ft. cone, 3d8 resonant damage + essentia drain (Ref DC 17). Shapes 2 Soulborn soulmelds (ML 6)."
-page = 173
-
-[[races]]
-id = "Dragon (Incarnum Juvenile)"
-name = "Incarnum Dragon, Juvenile"
-species_family = "Dragon"
-branch_axis = "monster_age_tier"
-counts_as = ["Dragon"]
-size = "M"
-speed_feet = 40
-creature_type = "Dragon"
-subtypes = ["Extraplanar", "Incarnum"]
-ability_adjustments = { STR = 6, CON = 4, INT = 6, WIS = 2, CHA = 6 }
-vision = ["Blindsense (60 ft.)", "Darkvision (120 ft.)", "Low-Light"]
-playability = "playable"
-level_adjustment = 5
-racial_hd = 13
-racial_hit_die = 12
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 9, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resonating Breath (Su, 30-ft. cone, 4d8 + essentia drain)" }, source = { source = "Magic of Incarnum, p.173", reason = "Dragon breath" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Soulborn Meldshaping (2 soulmelds, Crown bind, ML 8)" }, source = { source = "Magic of Incarnum, p.173", reason = "Incarnum Dragon meldshaping" } },
-]
-summary = "CR 9, LA +5. Medium Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +9. Breath: 30-ft. cone, 4d8 resonant damage + essentia drain (Ref DC 18). Shapes 2 Soulborn soulmelds and binds Crown chakra (ML 8)."
-page = 173
-
-[[races]]
-id = "Dragon (Incarnum Young Adult)"
-name = "Incarnum Dragon, Young Adult"
-species_family = "Dragon"
-branch_axis = "monster_age_tier"
-counts_as = ["Dragon"]
-size = "M"
-speed_feet = 40
-creature_type = "Dragon"
-subtypes = ["Extraplanar", "Incarnum"]
-ability_adjustments = { STR = 8, CON = 6, INT = 8, WIS = 4, CHA = 8 }
-vision = ["Blindsense (60 ft.)", "Darkvision (120 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 16
-racial_hit_die = 12
-damage_reduction = ["5/magic"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 12, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } },
-]
-summary = "CR 11, LA —. Medium Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +12, DR 5/magic, SR 19, Frightful Presence. Breath: 30-ft. cone, 5d8 resonant + essentia drain. Shapes 3 Soulborn soulmelds, 1 bind (Crown, ML 10)."
-page = 173
-
-[[races]]
-id = "Dragon (Incarnum Adult)"
-name = "Incarnum Dragon, Adult"
-species_family = "Dragon"
-branch_axis = "monster_age_tier"
-counts_as = ["Dragon"]
-size = "L"
-speed_feet = 40
-creature_type = "Dragon"
-subtypes = ["Extraplanar", "Incarnum"]
-ability_adjustments = { STR = 8, CON = 8, INT = 10, WIS = 4, CHA = 10 }
-vision = ["Blindsense (60 ft.)", "Darkvision (120 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 19
-racial_hit_die = 12
-damage_reduction = ["5/magic"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 14, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } },
-]
-summary = "CR 13, LA — (corrects printed +0 table misprint per standard True Dragon LA cutoff). Large Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +14, DR 5/magic, SR 21. Breath: 40-ft. cone, 6d8 resonant. Shapes 3 Soulborn soulmelds, Crown bind (ML 12)."
-page = 173
-
-[[races]]
-id = "Dragon (Incarnum Mature Adult)"
-name = "Incarnum Dragon, Mature Adult"
-species_family = "Dragon"
-branch_axis = "monster_age_tier"
-counts_as = ["Dragon"]
-size = "L"
-speed_feet = 40
-creature_type = "Dragon"
-subtypes = ["Extraplanar", "Incarnum"]
-ability_adjustments = { STR = 10, CON = 10, INT = 10, WIS = 6, CHA = 10 }
-vision = ["Blindsense (60 ft.)", "Darkvision (120 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 22
-racial_hit_die = 12
-damage_reduction = ["10/magic"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 17, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } },
-]
-summary = "CR 16, LA —. Large Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +17, DR 10/magic, SR 23. Breath: 40-ft. cone, 7d8 resonant. Shapes 4 Soulborn soulmelds, Crown bind (ML 14)."
-page = 173
-
-[[races]]
-id = "Dragon (Incarnum Old)"
-name = "Incarnum Dragon, Old"
-species_family = "Dragon"
-branch_axis = "monster_age_tier"
-counts_as = ["Dragon"]
-size = "H"
-speed_feet = 40
-creature_type = "Dragon"
-subtypes = ["Extraplanar", "Incarnum"]
-ability_adjustments = { STR = 12, DEX = -2, CON = 10, INT = 12, WIS = 8, CHA = 12 }
-vision = ["Blindsense (60 ft.)", "Darkvision (120 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 25
-racial_hit_die = 12
-damage_reduction = ["10/magic"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 19, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } },
-]
-summary = "CR 18, LA —. Huge Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +19, DR 10/magic, SR 25. Breath: 50-ft. cone, 8d8 resonant. Shapes 4 Soulborn soulmelds, 2 binds (Brow, Crown; ML 16)."
-page = 173
-
-[[races]]
-id = "Dragon (Incarnum Very Old)"
-name = "Incarnum Dragon, Very Old"
-species_family = "Dragon"
-branch_axis = "monster_age_tier"
-counts_as = ["Dragon"]
-size = "H"
-speed_feet = 40
-creature_type = "Dragon"
-subtypes = ["Extraplanar", "Incarnum"]
-ability_adjustments = { STR = 14, DEX = -2, CON = 12, INT = 12, WIS = 8, CHA = 12 }
-vision = ["Blindsense (60 ft.)", "Darkvision (120 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 28
-racial_hit_die = 12
-damage_reduction = ["15/magic"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 22, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } },
-]
-summary = "CR 20, LA —. Huge Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +22, DR 15/magic, SR 27. Breath: 50-ft. cone, 9d8 resonant. Shapes 5 Soulborn soulmelds, 2 binds (Brow, Crown; ML 18)."
-page = 173
-
-[[races]]
-id = "Dragon (Incarnum Ancient)"
-name = "Incarnum Dragon, Ancient"
-species_family = "Dragon"
-branch_axis = "monster_age_tier"
-counts_as = ["Dragon"]
-size = "H"
-speed_feet = 40
-creature_type = "Dragon"
-subtypes = ["Extraplanar", "Incarnum"]
-ability_adjustments = { STR = 16, DEX = -2, CON = 12, INT = 14, WIS = 10, CHA = 14 }
-vision = ["Blindsense (60 ft.)", "Darkvision (120 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 31
-racial_hit_die = 12
-damage_reduction = ["15/magic"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 24, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } },
-]
-summary = "CR 21, LA —. Huge Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 150 ft. (poor). NA +24, DR 15/magic, SR 29, Consume Soulmeld bite. Breath: 50-ft. cone, 10d8 resonant. Shapes 5 Soulborn soulmelds, 2 binds (Brow, Crown; ML 20)."
-page = 173
-
-[[races]]
-id = "Dragon (Incarnum Wyrm)"
-name = "Incarnum Dragon, Wyrm"
-species_family = "Dragon"
-branch_axis = "monster_age_tier"
-counts_as = ["Dragon"]
-size = "G"
-speed_feet = 40
-creature_type = "Dragon"
-subtypes = ["Extraplanar", "Incarnum"]
-ability_adjustments = { STR = 18, DEX = -2, CON = 14, INT = 14, WIS = 10, CHA = 14 }
-vision = ["Blindsense (60 ft.)", "Darkvision (120 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 34
-racial_hit_die = 12
-damage_reduction = ["20/magic"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 25, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } },
-]
-summary = "CR 22, LA —. Gargantuan Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 200 ft. (clumsy). NA +25, DR 20/magic, SR 31, Consume Soulmeld bite. Breath: 60-ft. cone, 11d8 resonant. Shapes 6 Soulborn soulmelds, 2 binds (Brow, Crown; ML 22)."
-page = 173
-
-[[races]]
-id = "Dragon (Incarnum Great Wyrm)"
-name = "Incarnum Dragon, Great Wyrm"
-species_family = "Dragon"
-branch_axis = "monster_age_tier"
-counts_as = ["Dragon"]
-size = "G"
-speed_feet = 40
-creature_type = "Dragon"
-subtypes = ["Extraplanar", "Incarnum"]
-ability_adjustments = { STR = 20, DEX = -2, CON = 14, INT = 16, WIS = 12, CHA = 16 }
-vision = ["Blindsense (60 ft.)", "Darkvision (120 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 37
-racial_hit_die = 12
-damage_reduction = ["20/magic"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 28, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.173", reason = "Natural armor" } },
-]
-summary = "CR 24, LA —. Gargantuan Dragon (Extraplanar, Incarnum); Walk 40 ft., Fly 200 ft. (clumsy). NA +28, DR 20/magic, SR 33, Consume Soulmeld bite. Breath: 60-ft. cone, 12d8 resonant. Shapes 6 Soulborn soulmelds, 3 binds (Brow, Crown, Throat; ML 24)."
-page = 173
 
 [[races]]
 id = "Giant (Totem)"
@@ -461,28 +214,6 @@ summary = "Medium Undead (Incarnum, Incorporeal), CR 5, LA —. Fly 40 ft. (good
 page = 180
 
 [[races]]
-id = "Midnight Construct (Lesser)"
-name = "Midnight Construct, Lesser"
-species_family = "Midnight Construct"
-branch_axis = "monster_age_tier"
-counts_as = ["Midnight Construct"]
-size = "M"
-speed_feet = 40
-creature_type = "Construct"
-subtypes = ["Incarnum"]
-ability_adjustments = { STR = 10, DEX = 4 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 4
-racial_hit_die = 10
-damage_reduction = ["2/magic"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 6, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.184", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.184", reason = "Natural armor" } },
-]
-summary = "Medium Construct (Incarnum), CR 3, LA —. Speed 40 ft.; NA +6, DR 2/magic. 1 slam 1d6 (magic). +10 racial Hide in shadowy illumination or darkness; customizable via Conjure Lesser Midnight Construct essentia investments."
-page = 184
-
-[[races]]
 id = "Midnight Construct"
 name = "Midnight Construct"
 branch_axis = "base"
@@ -502,27 +233,22 @@ effects = [
 summary = "Large Construct (Incarnum), CR 7, LA —. Speed 40 ft.; Space/Reach 10 ft./10 ft.; NA +12, DR 5/magic. 2 slams 1d8 (magic). +10 racial Hide in darkness/shadow; customizable with Combat Power, DR, Land/Fly Speed, and Deadly Aura via Conjure Midnight Construct."
 page = 185
 
-[[races]]
-id = "Midnight Construct (Greater)"
-name = "Midnight Construct, Greater"
+[[tiered_species]]
+species_id = "midnight_construct"
 species_family = "Midnight Construct"
-branch_axis = "monster_age_tier"
-counts_as = ["Midnight Construct"]
-size = "H"
-speed_feet = 50
+chassis = "summon_tier"
 creature_type = "Construct"
 subtypes = ["Incarnum"]
-ability_adjustments = { STR = 30 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 16
+counts_as = ["Midnight Construct"]
+speed_feet = 40
 racial_hit_die = 10
-damage_reduction = ["10/magic"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 18, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.185", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.185", reason = "Natural armor" } },
+vision = ["Darkvision (60 ft.)", "Low-Light"]
+page = 184
+source_book = "Magic of Incarnum"
+tiers = [
+  { id = "Midnight Construct (Lesser)", name = "Midnight Construct, Lesser", tier_label = "Lesser", size = "M", racial_hd = 4, natural_armor = 6, damage_reduction = ["2/magic"], ability_adjustments = { STR = 10, DEX = 4 }, summary = "Medium Construct (Incarnum), CR 3, LA —. Speed 40 ft.; NA +6, DR 2/magic. 1 slam 1d6 (magic). +10 racial Hide in shadowy illumination or darkness; customizable via Conjure Lesser Midnight Construct essentia investments." },
+  { id = "Midnight Construct (Greater)", name = "Midnight Construct, Greater", tier_label = "Greater", size = "H", racial_hd = 16, speed_feet = 50, natural_armor = 18, page = 185, damage_reduction = ["10/magic"], ability_adjustments = { STR = 30 }, summary = "Huge Construct (Incarnum), CR 10, LA —. Speed 50 ft.; Space/Reach 15 ft./15 ft.; NA +18, DR 10/magic. 2 slams 2d6 (magic). +10 racial Hide in darkness/shadow; customizable with Teleportation and Soulburning Aura via Conjure Greater Midnight Construct." },
 ]
-summary = "Huge Construct (Incarnum), CR 10, LA —. Speed 50 ft.; Space/Reach 15 ft./15 ft.; NA +18, DR 10/magic. 2 slams 2d6 (magic). +10 racial Hide in darkness/shadow; customizable with Teleportation and Soulburning Aura via Conjure Greater Midnight Construct."
-page = 185
 
 [[races]]
 id = "Souleater"
@@ -547,50 +273,6 @@ summary = "Large Outsider (Evil, Extraplanar, Incarnum), CR 7, LA —. Speed 30 
 page = 194
 
 [[races]]
-id = "Soulspark (Least)"
-name = "Least Soulspark"
-species_family = "Soulspark"
-branch_axis = "monster_age_tier"
-counts_as = ["Soulspark"]
-size = "T"
-speed_feet = 20
-creature_type = "Outsider"
-subtypes = ["Incarnum", "Native"]
-ability_adjustments = { DEX = 2, CON = 4, INT = -4, WIS = 2, CHA = 2 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 2
-racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 1, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.197", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.197", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Amorphous (Ex) & Soul Blast (Su, 5 ft.)" }, source = { source = "Magic of Incarnum, p.197", reason = "Soulspark traits" } },
-]
-summary = "Tiny Outsider (Incarnum, Native + alignment subtype), CR 1, LA —. Walk 20 ft., Fly 30 ft. (perfect); NA +1, DR 1/opposed alignment, Amorphous (immune to critical hits and flanking). 5-ft. Soul Blast ranged attack (1d4 + Cha bonus); natural soulsparks have 2 essentia for Offense/Defense/Healing."
-page = 197
-
-[[races]]
-id = "Soulspark (Lesser)"
-name = "Lesser Soulspark"
-species_family = "Soulspark"
-branch_axis = "monster_age_tier"
-counts_as = ["Soulspark"]
-size = "T"
-speed_feet = 20
-creature_type = "Outsider"
-subtypes = ["Incarnum", "Native"]
-ability_adjustments = { DEX = 4, CON = 4, INT = -4, WIS = 2, CHA = 4 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 4
-racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.197", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.197", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Amorphous (Ex) & Soul Blast (Su, 5 ft.)" }, source = { source = "Magic of Incarnum, p.197", reason = "Soulspark traits" } },
-]
-summary = "Tiny Outsider (Incarnum, Native + alignment subtype), CR 3, LA —. Walk 20 ft., Fly 30 ft. (perfect); NA +2, DR 3/opposed alignment, Amorphous. 5-ft. Soul Blast ranged attack (1d6 + Cha bonus); natural soulsparks have 4 essentia."
-page = 197
-
-[[races]]
 id = "Soulspark"
 name = "Soulspark"
 branch_axis = "base"
@@ -610,27 +292,26 @@ effects = [
 summary = "Tiny Outsider (Incarnum, Native + alignment subtype), CR 5, LA —. Walk 20 ft., Fly 30 ft. (perfect); NA +3, DR 5/opposed alignment, Amorphous. 5-ft. Soul Blast ranged attack (1d8 + Cha bonus); natural soulsparks have 6 essentia."
 page = 197
 
-[[races]]
-id = "Soulspark (Greater)"
-name = "Greater Soulspark"
+[[tiered_species]]
+species_id = "soulspark"
 species_family = "Soulspark"
-branch_axis = "monster_age_tier"
-counts_as = ["Soulspark"]
-size = "T"
-speed_feet = 20
+chassis = "summon_tier"
 creature_type = "Outsider"
 subtypes = ["Incarnum", "Native"]
-ability_adjustments = { STR = 2, DEX = 10, CON = 4, INT = -4, WIS = 2, CHA = 10 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 8
+counts_as = ["Soulspark"]
+speed_feet = 20
 racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Magic of Incarnum, p.197", reason = "Natural armor" } } }, source = { source = "Magic of Incarnum, p.197", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Amorphous (Ex) & Soul Blast (Su, 5 ft.)" }, source = { source = "Magic of Incarnum, p.197", reason = "Soulspark traits" } },
-]
-summary = "Tiny Outsider (Incarnum, Native + alignment subtype), CR 7, LA —. Walk 20 ft., Fly 30 ft. (perfect); NA +4, DR 10/opposed alignment, Amorphous. 5-ft. Soul Blast ranged attack (2d6 + Cha bonus); natural soulsparks have 8 essentia."
+vision = ["Darkvision (60 ft.)"]
 page = 197
+source_book = "Magic of Incarnum"
+base_effects = [
+  { phase = "race", action = { action = "grant_special_ability", name = "Amorphous (Ex) & Soul Blast (Su, 5 ft.)" }, source = { source = "{source}", reason = "Soulspark traits" } },
+]
+tiers = [
+  { id = "Soulspark (Least)", name = "Least Soulspark", tier_label = "Least", size = "T", racial_hd = 2, natural_armor = 1, ability_adjustments = { DEX = 2, CON = 4, INT = -4, WIS = 2, CHA = 2 }, summary = "Tiny Outsider (Incarnum, Native + alignment subtype), CR 1, LA —. Walk 20 ft., Fly 30 ft. (perfect); NA +1, DR 1/opposed alignment, Amorphous (immune to critical hits and flanking). 5-ft. Soul Blast ranged attack (1d4 + Cha bonus); natural soulsparks have 2 essentia for Offense/Defense/Healing." },
+  { id = "Soulspark (Lesser)", name = "Lesser Soulspark", tier_label = "Lesser", size = "T", racial_hd = 4, natural_armor = 2, ability_adjustments = { DEX = 4, CON = 4, INT = -4, WIS = 2, CHA = 4 }, summary = "Tiny Outsider (Incarnum, Native + alignment subtype), CR 3, LA —. Walk 20 ft., Fly 30 ft. (perfect); NA +2, DR 3/opposed alignment, Amorphous. 5-ft. Soul Blast ranged attack (1d6 + Cha bonus); natural soulsparks have 4 essentia." },
+  { id = "Soulspark (Greater)", name = "Greater Soulspark", tier_label = "Greater", size = "T", racial_hd = 8, natural_armor = 4, ability_adjustments = { STR = 2, DEX = 10, CON = 4, INT = -4, WIS = 2, CHA = 10 }, summary = "Tiny Outsider (Incarnum, Native + alignment subtype), CR 7, LA —. Walk 20 ft., Fly 30 ft. (perfect); NA +4, DR 10/opposed alignment, Amorphous. 5-ft. Soul Blast ranged attack (2d6 + Cha bonus); natural soulsparks have 8 essentia." },
+]
 
 # ------------------------------------------------------------------------------
 # Chapter 7: Templates (3)

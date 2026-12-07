@@ -98,26 +98,35 @@ pub fn render_json(snapshot: &CharacterSnapshot) -> Result<String, serde_json::E
                         (row.code, val)
                     })
                     .collect();
-            obj.insert(
-                "ancestry_summary".to_string(),
-                json!({
-                    "species_family": body.species_family,
-                    "branch_axis": body.branch_axis,
-                    "creature_type": body.creature_type,
-                    "subtypes": body.subtypes,
-                    "augmented_subtypes": body.augmented_subtypes,
-                    "type_and_subtypes": body.type_and_subtypes,
-                    "counts_as": body.counts_as,
-                    "nonabilities": body.nonabilities,
-                    "active_racial_traits": body.active_racial_traits,
-                    "templates": body.templates_timeline,
-                    "hp_ability_override": body.hp_ability_override,
-                    "fort_ability_override": body.fort_ability_override,
-                    "hp_ability_note": body.hp_ability_note,
-                    "cost_summary": body.cost_summary,
-                    "abilities_display": abilities_display,
-                }),
-            );
+            let mut ancestry_summary = json!({
+                "species_family": body.species_family,
+                "branch_axis": body.branch_axis,
+                "creature_type": body.creature_type,
+                "subtypes": body.subtypes,
+                "augmented_subtypes": body.augmented_subtypes,
+                "type_and_subtypes": body.type_and_subtypes,
+                "counts_as": body.counts_as,
+                "nonabilities": body.nonabilities,
+                "active_racial_traits": body.active_racial_traits,
+                "templates": body.templates_timeline,
+                "hp_ability_override": body.hp_ability_override,
+                "fort_ability_override": body.fort_ability_override,
+                "hp_ability_note": body.hp_ability_note,
+                "cost_summary": body.cost_summary,
+                "abilities_display": abilities_display,
+            });
+            if let Some(anc_obj) = ancestry_summary.as_object_mut() {
+                if let Some(prog) = &body.progression_summary {
+                    anc_obj.insert("progression_summary".to_string(), json!(prog));
+                }
+                if let Some(pref) = &body.progression_ref {
+                    anc_obj.insert("progression_ref".to_string(), json!(pref));
+                }
+                if body.is_advanced_variant {
+                    anc_obj.insert("is_advanced_variant".to_string(), json!(true));
+                }
+            }
+            obj.insert("ancestry_summary".to_string(), ancestry_summary);
         }
     }
     serde_json::to_string_pretty(&value)

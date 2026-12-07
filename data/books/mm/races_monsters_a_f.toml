@@ -141,169 +141,34 @@ effects = [
 summary = "Large good angel outsider (CR 23, LA —). Fly 150 ft. (good). Natural attack: slam (2d8); +5 dancing greatsword, +2 composite longbow (slaying arrows); natural/wielded weapons count as good and epic for DR. Space/Reach: 10 ft./10 ft. DR 15/epic and evil; SR 32; Regeneration 15 (epic evil weapons/effects). Cleric spellcasting (CL 20th; two domains from Air, Destruction, Good, Law, War). SLAs (CL 20th): At will—aid, animate objects, commune, continual flame, dimensional anchor, greater dispel magic, holy smite, imprisonment, invisibility (self), lesser restoration, polymorph (self), power word stun, remove curse/disease/fear, resist energy, summon monster VII, speak with dead, waves of fatigue; 3/day—blade barrier, earthquake, heal, mass charm monster, permanency, resurrection, waves of exhaustion; 1/day—greater restoration, power word blind/kill/stun, prismatic spray, wish. Always active: detect evil, detect snares and pits, discern lies, see invisibility, true seeing. Angel traits: immunity to acid, cold, petrification; resistance to electricity 10, fire 10; +4 vs. poison; protective aura; tongues. Languages: Celestial, Draconic, Infernal."
 page = 12
 
-[[races]]
-id = "Animated Object (Tiny)"
-name = "Animated Object, Tiny"
+[[tiered_species]]
+species_id = "animated_object"
 species_family = "Animated Object"
-branch_axis = "monster_age_tier"
-counts_as = ["Animated Object"]
-size = "T"
-speed_feet = 40
+chassis = "size_tier"
 creature_type = "Construct"
 subtypes = ["Mindless"]
-ability_adjustments = { STR = -2, DEX = 4, WIS = -9, CHA = -9 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 1
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "grant_special_ability", name = "Construct Traits" }, source = { source = "Monster Manual, p.13", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Hardness (Ex)" }, source = { source = "Monster Manual, p.13", reason = "Racial trait" } },
-]
-summary = "Tiny mindless construct (CR 1/2, LA —). 1/2 d10 HD (5 hp). Con —, Int — (mindless construct). Base speed 40 ft. (50 ft. two legs, 60 ft. multiple legs, 80 ft. wheels; swim/climb/fly half speed if buoyant/flexible/sheetlike). Natural attack: slam (1d3). Space/Reach: 2-1/2 ft./0 ft. Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible, 1d3 + 1-1/2 Str). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision."
-page = 13
-
-[[races]]
-id = "Animated Object (Small)"
-name = "Animated Object, Small"
-species_family = "Animated Object"
-branch_axis = "monster_age_tier"
 counts_as = ["Animated Object"]
-size = "S"
 speed_feet = 30
-creature_type = "Construct"
-subtypes = ["Mindless"]
-ability_adjustments = { DEX = 2, WIS = -9, CHA = -9 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 1
 racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.13", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.13", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Construct Traits" }, source = { source = "Monster Manual, p.13", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Hardness (Ex)" }, source = { source = "Monster Manual, p.13", reason = "Racial trait" } },
-]
-summary = "Small mindless construct (CR 1, LA —). 1d10+10 HD (15 hp). Con —, Int — (mindless construct). Base speed 30 ft. (40 ft. two legs, 50 ft. multiple legs, 70 ft. wheels). Natural attack: slam (1d4). Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible, 1d4 + 1-1/2 Str). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision."
-page = 13
-
-[[races]]
-id = "Animated Object (Medium)"
-name = "Animated Object, Medium"
-species_family = "Animated Object"
-branch_axis = "monster_age_tier"
-counts_as = ["Animated Object"]
-size = "M"
-speed_feet = 30
-creature_type = "Construct"
-subtypes = ["Mindless"]
-ability_adjustments = { STR = 2, WIS = -9, CHA = -9 }
 vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 2
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.13", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.13", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Construct Traits" }, source = { source = "Monster Manual, p.13", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Hardness (Ex)" }, source = { source = "Monster Manual, p.13", reason = "Racial trait" } },
-]
-summary = "Medium mindless construct (CR 2, LA —). 2d10+20 HD (31 hp). Con —, Int — (mindless construct). Base speed 30 ft. (40 ft. two legs, 50 ft. multiple legs, 70 ft. wheels). Natural attack: slam (1d6+1). Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible, 1d6+1). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision."
-page = 13
-
-[[races]]
-id = "Animated Object (Large)"
-name = "Animated Object, Large"
-species_family = "Animated Object"
-branch_axis = "monster_age_tier"
-counts_as = ["Animated Object"]
-size = "L"
-speed_feet = 20
-creature_type = "Construct"
-subtypes = ["Mindless"]
-ability_adjustments = { STR = 6, WIS = -9, CHA = -9 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 4
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 5, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.14", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.14", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Construct Traits" }, source = { source = "Monster Manual, p.14", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Hardness (Ex)" }, source = { source = "Monster Manual, p.14", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Trample (Ex)" }, source = { source = "Monster Manual, p.14", reason = "Racial trait" } },
-]
-summary = "Large mindless construct (CR 3, LA —). 4d10+30 HD (52 hp). Con —, Int — (mindless construct). Base speed 20 ft. (30 ft. two legs, 40 ft. multiple legs, 60 ft. wheels). Natural attack: slam (1d8+4). Space/Reach: 10 ft./5 ft. Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible), Trample (Ex, if hardness 10+, 1d8+4, Reflex DC 15 half). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision."
 page = 14
-
-[[races]]
-id = "Animated Object (Huge)"
-name = "Animated Object, Huge"
-species_family = "Animated Object"
-branch_axis = "monster_age_tier"
-counts_as = ["Animated Object"]
-size = "H"
-speed_feet = 20
-creature_type = "Construct"
-subtypes = ["Mindless"]
-ability_adjustments = { STR = 10, DEX = -2, WIS = -9, CHA = -9 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 8
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 6, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.14", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.14", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Construct Traits" }, source = { source = "Monster Manual, p.14", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Hardness (Ex)" }, source = { source = "Monster Manual, p.14", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Trample (Ex)" }, source = { source = "Monster Manual, p.14", reason = "Racial trait" } },
+source_book = "Monster Manual"
+base_effects = [
+  { phase = "race", action = { action = "grant_special_ability", name = "Construct Traits" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Hardness (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
 ]
-summary = "Huge mindless construct (CR 5, LA —). 8d10+40 HD (84 hp). Con —, Int — (mindless construct). Base speed 20 ft. (30 ft. two legs, 40 ft. multiple legs, 60 ft. wheels). Natural attack: slam (2d6+7). Space/Reach: 15 ft./10 ft. Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible), Trample (Ex, if hardness 10+, 2d6+7, Reflex DC 19 half). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision."
-page = 14
-
-[[races]]
-id = "Animated Object (Gargantuan)"
-name = "Animated Object, Gargantuan"
-species_family = "Animated Object"
-branch_axis = "monster_age_tier"
-counts_as = ["Animated Object"]
-size = "G"
-speed_feet = 10
-creature_type = "Construct"
-subtypes = ["Mindless"]
-ability_adjustments = { STR = 14, DEX = -4, WIS = -9, CHA = -9 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 16
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.14", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.14", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Construct Traits" }, source = { source = "Monster Manual, p.14", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Hardness (Ex)" }, source = { source = "Monster Manual, p.14", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Trample (Ex)" }, source = { source = "Monster Manual, p.14", reason = "Racial trait" } },
+scoped_effects = [
+  { min_tier = 3, effect = { phase = "race", action = { action = "grant_special_ability", name = "Trample (Ex)" }, source = { source = "{source}", reason = "Racial trait" } } },
 ]
-summary = "Gargantuan mindless construct (CR 7, LA —). 16d10+60 HD (148 hp). Con —, Int — (mindless construct). Base speed 10 ft. (20 ft. two legs, 30 ft. multiple legs, 50 ft. wheels). Natural attack: slam (2d8+10). Space/Reach: 20 ft./15 ft. Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible), Trample (Ex, if hardness 10+, 2d8+10, Reflex DC 25 half). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision."
-page = 14
-
-[[races]]
-id = "Animated Object (Colossal)"
-name = "Animated Object, Colossal"
-species_family = "Animated Object"
-branch_axis = "monster_age_tier"
-counts_as = ["Animated Object"]
-size = "C"
-speed_feet = 10
-creature_type = "Construct"
-subtypes = ["Mindless"]
-ability_adjustments = { STR = 18, DEX = -6, WIS = -9, CHA = -9 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 32
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 12, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.14", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.14", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Construct Traits" }, source = { source = "Monster Manual, p.14", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Hardness (Ex)" }, source = { source = "Monster Manual, p.14", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Trample (Ex)" }, source = { source = "Monster Manual, p.14", reason = "Racial trait" } },
+tiers = [
+  { id = "Animated Object (Tiny)", name = "Animated Object, Tiny", tier_label = "Tiny", size = "T", racial_hd = 1, speed_feet = 40, page = 13, ability_adjustments = { STR = -2, DEX = 4, WIS = -9, CHA = -9 }, summary = "Tiny mindless construct (CR 1/2, LA —). 1/2 d10 HD (5 hp). Con —, Int — (mindless construct). Base speed 40 ft. (50 ft. two legs, 60 ft. multiple legs, 80 ft. wheels; swim/climb/fly half speed if buoyant/flexible/sheetlike). Natural attack: slam (1d3). Space/Reach: 2-1/2 ft./0 ft. Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible, 1d3 + 1-1/2 Str). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision." },
+  { id = "Animated Object (Small)", name = "Animated Object, Small", tier_label = "Small", size = "S", racial_hd = 1, natural_armor = 2, page = 13, ability_adjustments = { DEX = 2, WIS = -9, CHA = -9 }, summary = "Small mindless construct (CR 1, LA —). 1d10+10 HD (15 hp). Con —, Int — (mindless construct). Base speed 30 ft. (40 ft. two legs, 50 ft. multiple legs, 70 ft. wheels). Natural attack: slam (1d4). Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible, 1d4 + 1-1/2 Str). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision." },
+  { id = "Animated Object (Medium)", name = "Animated Object, Medium", tier_label = "Medium", size = "M", racial_hd = 2, natural_armor = 4, page = 13, ability_adjustments = { STR = 2, WIS = -9, CHA = -9 }, summary = "Medium mindless construct (CR 2, LA —). 2d10+20 HD (31 hp). Con —, Int — (mindless construct). Base speed 30 ft. (40 ft. two legs, 50 ft. multiple legs, 70 ft. wheels). Natural attack: slam (1d6+1). Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible, 1d6+1). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision." },
+  { id = "Animated Object (Large)", name = "Animated Object, Large", tier_label = "Large", size = "L", racial_hd = 4, speed_feet = 20, natural_armor = 5, ability_adjustments = { STR = 6, WIS = -9, CHA = -9 }, summary = "Large mindless construct (CR 3, LA —). 4d10+30 HD (52 hp). Con —, Int — (mindless construct). Base speed 20 ft. (30 ft. two legs, 40 ft. multiple legs, 60 ft. wheels). Natural attack: slam (1d8+4). Space/Reach: 10 ft./5 ft. Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible), Trample (Ex, if hardness 10+, 1d8+4, Reflex DC 15 half). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision." },
+  { id = "Animated Object (Huge)", name = "Animated Object, Huge", tier_label = "Huge", size = "H", racial_hd = 8, speed_feet = 20, natural_armor = 6, ability_adjustments = { STR = 10, DEX = -2, WIS = -9, CHA = -9 }, summary = "Huge mindless construct (CR 5, LA —). 8d10+40 HD (84 hp). Con —, Int — (mindless construct). Base speed 20 ft. (30 ft. two legs, 40 ft. multiple legs, 60 ft. wheels). Natural attack: slam (2d6+7). Space/Reach: 15 ft./10 ft. Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible), Trample (Ex, if hardness 10+, 2d6+7, Reflex DC 19 half). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision." },
+  { id = "Animated Object (Gargantuan)", name = "Animated Object, Gargantuan", tier_label = "Gargantuan", size = "G", racial_hd = 16, speed_feet = 10, natural_armor = 8, ability_adjustments = { STR = 14, DEX = -4, WIS = -9, CHA = -9 }, summary = "Gargantuan mindless construct (CR 7, LA —). 16d10+60 HD (148 hp). Con —, Int — (mindless construct). Base speed 10 ft. (20 ft. two legs, 30 ft. multiple legs, 50 ft. wheels). Natural attack: slam (2d8+10). Space/Reach: 20 ft./15 ft. Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible), Trample (Ex, if hardness 10+, 2d8+10, Reflex DC 25 half). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision." },
+  { id = "Animated Object (Colossal)", name = "Animated Object, Colossal", tier_label = "Colossal", size = "C", racial_hd = 32, speed_feet = 10, natural_armor = 12, ability_adjustments = { STR = 18, DEX = -6, WIS = -9, CHA = -9 }, summary = "Colossal mindless construct (CR 10, LA —). 32d10+80 HD (256 hp). Con —, Int — (mindless construct). Base speed 10 ft. (20 ft. two legs, 30 ft. multiple legs, 50 ft. wheels). Natural attack: slam (4d6+13). Space/Reach: 30 ft./20 ft. Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible), Trample (Ex, if hardness 10+, 4d6+13, Reflex DC 35 half). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision." },
 ]
-summary = "Colossal mindless construct (CR 10, LA —). 32d10+80 HD (256 hp). Con —, Int — (mindless construct). Base speed 10 ft. (20 ft. two legs, 30 ft. multiple legs, 50 ft. wheels). Natural attack: slam (4d6+13). Space/Reach: 30 ft./20 ft. Special attacks: Blind (Ex, sheetlike), Constrict (Ex, flexible), Trample (Ex, if hardness 10+, 4d6+13, Reflex DC 35 half). Special qualities: Construct traits, darkvision 60 ft., hardness (same as material), low-light vision."
-page = 14
 
 [[races]]
 id = "Ankheg"
@@ -358,90 +223,32 @@ effects = [
 summary = "Small lawful good archon outsider (CR 2, LA —). Fly 60 ft. (perfect). Natural attacks: 2 light rays (1d6 ranged touch, 30 ft., overcome DR of any type). DR 10/evil. SLAs (CL 3rd): At will—aid, detect evil, continual flame. Archon traits: aura of menace (Will DC 12), magic circle against evil, teleport (greater, self + 50 lb), tongues, immunity to electricity and petrification, +4 vs. poison. Languages: Celestial, Draconic, Infernal."
 page = 16
 
-[[races]]
-id = "Arrowhawk (Juvenile)"
-name = "Juvenile Arrowhawk"
+[[tiered_species]]
+species_id = "arrowhawk"
 species_family = "Arrowhawk"
-branch_axis = "monster_age_tier"
-counts_as = ["Arrowhawk"]
-size = "S"
-speed_feet = 0
+chassis = "age_tier"
 creature_type = "Outsider"
 subtypes = ["Air", "Extraplanar"]
-ability_adjustments = { STR = 2, DEX = 10, CON = 2, WIS = 2, CHA = 2 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 3
-racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.19", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.19", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Auran" }, source = { source = "Monster Manual, p.19", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Electricity Ray (Su)" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Acid" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Electricity" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Poison" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Cold 10" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Fire 10" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-]
-summary = "Small extraplanar air outsider (CR 3, LA —). Fly 60 ft. (perfect). Natural attacks: electricity ray (2d6 ranged touch, 50 ft.) or bite (1d6+1). Special qualities: Darkvision 60 ft., immunity to acid, electricity, and poison; resistance to cold 10 and fire 10. Languages: Auran."
-page = 19
-
-[[races]]
-id = "Arrowhawk (Adult)"
-name = "Adult Arrowhawk"
-species_family = "Arrowhawk"
-branch_axis = "monster_age_tier"
 counts_as = ["Arrowhawk"]
-size = "M"
 speed_feet = 0
-creature_type = "Outsider"
-subtypes = ["Air", "Extraplanar"]
-ability_adjustments = { STR = 4, DEX = 10, CON = 2, WIS = 2, CHA = 2 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 7
 racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 6, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.19", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.19", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Auran" }, source = { source = "Monster Manual, p.19", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Electricity Ray (Su)" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Acid" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Electricity" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Poison" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Cold 10" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Fire 10" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-]
-summary = "Medium extraplanar air outsider (CR 5, LA —). Fly 60 ft. (perfect). Natural attacks: electricity ray (2d8 ranged touch, 50 ft.) or bite (1d8+3). Special qualities: Darkvision 60 ft., immunity to acid, electricity, and poison; resistance to cold 10 and fire 10. Languages: Auran."
-page = 19
-
-[[races]]
-id = "Arrowhawk (Elder)"
-name = "Elder Arrowhawk"
-species_family = "Arrowhawk"
-branch_axis = "monster_age_tier"
-counts_as = ["Arrowhawk"]
-size = "L"
-speed_feet = 0
-creature_type = "Outsider"
-subtypes = ["Air", "Extraplanar"]
-ability_adjustments = { STR = 12, DEX = 10, CON = 6, WIS = 2, CHA = 2 }
 vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 15
-racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.19", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.19", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_focus_(bite)" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.19", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Auran" }, source = { source = "Monster Manual, p.19", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Electricity Ray (Su)" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Acid" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Electricity" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Poison" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Cold 10" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Fire 10" }, source = { source = "Monster Manual, p.19", reason = "Racial trait" } },
-]
-summary = "Large extraplanar air outsider (CR 8, LA —). Fly 60 ft. (perfect). Natural attacks: electricity ray (2d8 ranged touch, 50 ft.) or bite (2d6+9). Space/Reach: 10 ft./5 ft. Bonus feat: Weapon Focus (bite). Special qualities: Darkvision 60 ft., immunity to acid, electricity, and poison; resistance to cold 10 and fire 10. Languages: Auran."
 page = 19
+source_book = "Monster Manual"
+post_effects = [
+  { phase = "race", action = { action = "grant_tag", tag = "LANG|Auran" }, source = { source = "{source}", reason = "Automatic languages" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Electricity Ray (Su)" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Acid" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Electricity" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Poison" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Cold 10" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Fire 10" }, source = { source = "{source}", reason = "Racial trait" } },
+]
+tiers = [
+  { id = "Arrowhawk (Juvenile)", name = "Juvenile Arrowhawk", tier_label = "Juvenile", size = "S", racial_hd = 3, natural_armor = 4, ability_adjustments = { STR = 2, DEX = 10, CON = 2, WIS = 2, CHA = 2 }, summary = "Small extraplanar air outsider (CR 3, LA —). Fly 60 ft. (perfect). Natural attacks: electricity ray (2d6 ranged touch, 50 ft.) or bite (1d6+1). Special qualities: Darkvision 60 ft., immunity to acid, electricity, and poison; resistance to cold 10 and fire 10. Languages: Auran." },
+  { id = "Arrowhawk (Adult)", name = "Adult Arrowhawk", tier_label = "Adult", size = "M", racial_hd = 7, natural_armor = 6, ability_adjustments = { STR = 4, DEX = 10, CON = 2, WIS = 2, CHA = 2 }, summary = "Medium extraplanar air outsider (CR 5, LA —). Fly 60 ft. (perfect). Natural attacks: electricity ray (2d8 ranged touch, 50 ft.) or bite (1d8+3). Special qualities: Darkvision 60 ft., immunity to acid, electricity, and poison; resistance to cold 10 and fire 10. Languages: Auran." },
+  { id = "Arrowhawk (Elder)", name = "Elder Arrowhawk", tier_label = "Elder", size = "L", racial_hd = 15, natural_armor = 8, ability_adjustments = { STR = 12, DEX = 10, CON = 6, WIS = 2, CHA = 2 }, extra_effects = [{ phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_focus_(bite)" }, ignore_prerequisites = true }, source = { source = "{source}", reason = "Bonus feat" } }], summary = "Large extraplanar air outsider (CR 8, LA —). Fly 60 ft. (perfect). Natural attacks: electricity ray (2d8 ranged touch, 50 ft.) or bite (2d6+9). Space/Reach: 10 ft./5 ft. Bonus feat: Weapon Focus (bite). Special qualities: Darkvision 60 ft., immunity to acid, electricity, and poison; resistance to cold 10 and fire 10. Languages: Auran." },
+]
 
 [[races]]
 id = "Assassin Vine"
@@ -501,7 +308,7 @@ page = 22
 id = "Barghest (Greater)"
 name = "Greater Barghest"
 species_family = "Barghest"
-branch_axis = "monster_age_tier"
+branch_axis = "advanced_variant"
 counts_as = ["Barghest"]
 size = "L"
 speed_feet = 40
@@ -2081,669 +1888,121 @@ effects = [
 summary = "Medium chaotic good extraplanar outsider [eladrin] (CR 13, LA —). Speed 50 ft. (humanoid) or fly 150 ft. perfect (globe). Natural attacks: 2 light rays (2d12 ranged touch, 300 ft., overcome DR of any type) in globe form; +4 greatsword in humanoid form; natural/wielded weapons count as chaotic and good for DR. DR 10/evil and cold iron; SR 28. Cleric spellcasting (CL 14th; two domains from Air, Animal, Chaos, Good, Plant). Special attacks: Gaze (Su, slay evil 5 HD or less or fear, 60 ft., Will DC 18), SLAs (CL 12th: At will—aid, charm monster, color spray, comprehend languages, continual flame, cure light wounds, dancing lights, detect evil, detect thoughts, disguise self, dispel magic, hold monster, greater invisibility [self], major image, see invisibility, greater teleport [self + 50 lb]; 1/day—chain lightning, prismatic spray, wall of force). Special qualities: Alternate form (Su, humanoid or globe of light), darkvision 60 ft., immunity to electricity and petrification, low-light vision, protective aura (Su, +4 deflection AC and +4 resistance saves vs. evil), resistance to cold 10 and fire 10, tongues (Su). Languages: Celestial, Draconic, Infernal."
 page = 94
 
-[[races]]
-id = "Elemental (Air Small)"
-name = "Air Elemental, Small"
+[[tiered_species]]
+species_id = "elemental_air"
 species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "S"
-speed_feet = 0
+chassis = "elemental_tier"
 creature_type = "Elemental"
 subtypes = ["Air", "Extraplanar"]
-ability_adjustments = { DEX = 6, INT = -6 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 2
-racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 3, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.95", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.95", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.95", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.95", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Auran" }, source = { source = "Monster Manual, p.95", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Air Mastery (Ex)" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Whirlwind (Su)" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-]
-summary = "Small extraplanar air elemental (CR 1, LA —). Fly 100 ft. (perfect). Natural attack: slam (1d4). Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Air mastery (Ex, +1 attack/damage vs. airborne foes), whirlwind (Su, 1/10 min, 1 round, 10-20 ft. high, 1d4 damage, Ref DC 11). Special qualities: Darkvision 60 ft., elemental traits. Languages: Auran."
-page = 95
-
-[[races]]
-id = "Elemental (Air Medium)"
-name = "Air Elemental, Medium"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
 counts_as = ["Elemental"]
-size = "M"
 speed_feet = 0
-creature_type = "Elemental"
-subtypes = ["Air", "Extraplanar"]
-ability_adjustments = { STR = 2, DEX = 10, CON = 4, INT = -6 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 4
 racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 3, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.95", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.95", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.95", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.95", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Auran" }, source = { source = "Monster Manual, p.95", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Air Mastery (Ex)" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Whirlwind (Su)" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-]
-summary = "Medium extraplanar air elemental (CR 3, LA —). Fly 100 ft. (perfect). Natural attack: slam (1d6+1). Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Air mastery (Ex), whirlwind (Su, 1/10 min, 2 rounds, 10-30 ft. high, 1d6 damage, Ref DC 13). Special qualities: Darkvision 60 ft., elemental traits. Languages: Auran."
-page = 95
-
-[[races]]
-id = "Elemental (Air Large)"
-name = "Air Elemental, Large"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "L"
-speed_feet = 0
-creature_type = "Elemental"
-subtypes = ["Air", "Extraplanar"]
-ability_adjustments = { STR = 4, DEX = 14, CON = 6, INT = -4 }
 vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 8
-racial_hit_die = 8
-damage_reduction = ["5/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.95", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.95", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.95", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.95", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Auran" }, source = { source = "Monster Manual, p.95", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Air Mastery (Ex)" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Whirlwind (Su)" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-]
-summary = "Large extraplanar air elemental (CR 5, LA —). Fly 100 ft. (perfect). Natural attacks: 2 slams (2d6+2). Space/Reach: 10 ft./10 ft. DR 5/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Air mastery (Ex), whirlwind (Su, 1/10 min, 4 rounds, 10-40 ft. high, 2d6 damage, Ref DC 16). Special qualities: Darkvision 60 ft., elemental traits. Languages: Auran."
 page = 95
+source_book = "Monster Manual"
+base_effects = [
+  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "{source}", reason = "Bonus feat" } },
+  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "{source}", reason = "Bonus feat" } },
+  { phase = "race", action = { action = "grant_tag", tag = "LANG|Auran" }, source = { source = "{source}", reason = "Automatic languages" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Air Mastery (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Whirlwind (Su)" }, source = { source = "{source}", reason = "Racial trait" } },
+]
+tiers = [
+  { id = "Elemental (Air Small)", name = "Air Elemental, Small", tier_label = "Small", size = "S", racial_hd = 2, natural_armor = 3, ability_adjustments = { DEX = 6, INT = -6 }, summary = "Small extraplanar air elemental (CR 1, LA —). Fly 100 ft. (perfect). Natural attack: slam (1d4). Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Air mastery (Ex, +1 attack/damage vs. airborne foes), whirlwind (Su, 1/10 min, 1 round, 10-20 ft. high, 1d4 damage, Ref DC 11). Special qualities: Darkvision 60 ft., elemental traits. Languages: Auran." },
+  { id = "Elemental (Air Medium)", name = "Air Elemental, Medium", tier_label = "Medium", size = "M", racial_hd = 4, natural_armor = 3, ability_adjustments = { STR = 2, DEX = 10, CON = 4, INT = -6 }, summary = "Medium extraplanar air elemental (CR 3, LA —). Fly 100 ft. (perfect). Natural attack: slam (1d6+1). Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Air mastery (Ex), whirlwind (Su, 1/10 min, 2 rounds, 10-30 ft. high, 1d6 damage, Ref DC 13). Special qualities: Darkvision 60 ft., elemental traits. Languages: Auran." },
+  { id = "Elemental (Air Large)", name = "Air Elemental, Large", tier_label = "Large", size = "L", racial_hd = 8, natural_armor = 4, damage_reduction = ["5/-"], ability_adjustments = { STR = 4, DEX = 14, CON = 6, INT = -4 }, summary = "Large extraplanar air elemental (CR 5, LA —). Fly 100 ft. (perfect). Natural attacks: 2 slams (2d6+2). Space/Reach: 10 ft./10 ft. DR 5/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Air mastery (Ex), whirlwind (Su, 1/10 min, 4 rounds, 10-40 ft. high, 2d6 damage, Ref DC 16). Special qualities: Darkvision 60 ft., elemental traits. Languages: Auran." },
+  { id = "Elemental (Air Huge)", name = "Air Elemental, Huge", tier_label = "Huge", size = "H", racial_hd = 16, natural_armor = 4, damage_reduction = ["5/-"], ability_adjustments = { STR = 8, DEX = 18, CON = 8, INT = -4 }, summary = "Huge extraplanar air elemental (CR 7, LA —). Fly 100 ft. (perfect). Natural attacks: 2 slams (2d8+4). Space/Reach: 15 ft./15 ft. DR 5/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Air mastery (Ex), whirlwind (Su, 1/10 min, 8 rounds, 10-50 ft. high, 2d8 damage, Ref DC 22). Special qualities: Darkvision 60 ft., elemental traits. Languages: Auran." },
+  { id = "Elemental (Air Greater)", name = "Air Elemental, Greater", tier_label = "Greater", size = "H", racial_hd = 21, natural_armor = 8, damage_reduction = ["10/-"], ability_adjustments = { STR = 10, DEX = 20, CON = 8, INT = -2 }, summary = "Huge extraplanar air elemental (CR 9, LA —). Fly 100 ft. (perfect). Natural attacks: 2 slams (2d8+5). Space/Reach: 15 ft./15 ft. DR 10/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Air mastery (Ex), whirlwind (Su, 1/10 min, 10 rounds, 10-60 ft. high, 2d8 damage, Ref DC 25). Special qualities: Darkvision 60 ft., elemental traits. Languages: Auran." },
+  { id = "Elemental (Air Elder)", name = "Air Elemental, Elder", tier_label = "Elder", size = "H", racial_hd = 24, natural_armor = 8, damage_reduction = ["10/-"], ability_adjustments = { STR = 12, DEX = 22, CON = 8 }, summary = "Huge extraplanar air elemental (CR 11, LA —). Fly 100 ft. (perfect). Natural attacks: 2 slams (2d8+6). Space/Reach: 15 ft./15 ft. DR 10/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Air mastery (Ex), whirlwind (Su, 1/10 min, 12 rounds, 10-60 ft. high, 2d8 damage, Ref DC 28). Special qualities: Darkvision 60 ft., elemental traits. Languages: Auran." },
+]
 
-[[races]]
-id = "Elemental (Air Huge)"
-name = "Air Elemental, Huge"
+[[tiered_species]]
+species_id = "elemental_earth"
 species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "H"
-speed_feet = 0
+chassis = "elemental_tier"
 creature_type = "Elemental"
-subtypes = ["Air", "Extraplanar"]
-ability_adjustments = { STR = 8, DEX = 18, CON = 8, INT = -4 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 16
-racial_hit_die = 8
-damage_reduction = ["5/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.95", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.95", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.95", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.95", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Auran" }, source = { source = "Monster Manual, p.95", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Air Mastery (Ex)" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Whirlwind (Su)" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-]
-summary = "Huge extraplanar air elemental (CR 7, LA —). Fly 100 ft. (perfect). Natural attacks: 2 slams (2d8+4). Space/Reach: 15 ft./15 ft. DR 5/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Air mastery (Ex), whirlwind (Su, 1/10 min, 8 rounds, 10-50 ft. high, 2d8 damage, Ref DC 22). Special qualities: Darkvision 60 ft., elemental traits. Languages: Auran."
-page = 95
-
-[[races]]
-id = "Elemental (Air Greater)"
-name = "Air Elemental, Greater"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
+subtypes = ["Earth", "Extraplanar"]
 counts_as = ["Elemental"]
-size = "H"
-speed_feet = 0
-creature_type = "Elemental"
-subtypes = ["Air", "Extraplanar"]
-ability_adjustments = { STR = 10, DEX = 20, CON = 8, INT = -2 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 21
-racial_hit_die = 8
-damage_reduction = ["10/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.95", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.95", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.95", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.95", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Auran" }, source = { source = "Monster Manual, p.95", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Air Mastery (Ex)" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Whirlwind (Su)" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-]
-summary = "Huge extraplanar air elemental (CR 9, LA —). Fly 100 ft. (perfect). Natural attacks: 2 slams (2d8+5). Space/Reach: 15 ft./15 ft. DR 10/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Air mastery (Ex), whirlwind (Su, 1/10 min, 10 rounds, 10-60 ft. high, 2d8 damage, Ref DC 25). Special qualities: Darkvision 60 ft., elemental traits. Languages: Auran."
-page = 95
-
-[[races]]
-id = "Elemental (Air Elder)"
-name = "Air Elemental, Elder"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "H"
-speed_feet = 0
-creature_type = "Elemental"
-subtypes = ["Air", "Extraplanar"]
-ability_adjustments = { STR = 12, DEX = 22, CON = 8 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 24
-racial_hit_die = 8
-damage_reduction = ["10/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.95", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.95", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.95", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.95", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Auran" }, source = { source = "Monster Manual, p.95", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Air Mastery (Ex)" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Whirlwind (Su)" }, source = { source = "Monster Manual, p.95", reason = "Racial trait" } },
-]
-summary = "Huge extraplanar air elemental (CR 11, LA —). Fly 100 ft. (perfect). Natural attacks: 2 slams (2d8+6). Space/Reach: 15 ft./15 ft. DR 10/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Air mastery (Ex), whirlwind (Su, 1/10 min, 12 rounds, 10-60 ft. high, 2d8 damage, Ref DC 28). Special qualities: Darkvision 60 ft., elemental traits. Languages: Auran."
-page = 95
-
-[[races]]
-id = "Elemental (Earth Small)"
-name = "Earth Elemental, Small"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "S"
 speed_feet = 20
-creature_type = "Elemental"
-subtypes = ["Earth", "Extraplanar"]
-ability_adjustments = { STR = 6, DEX = -2, CON = 2, INT = -6 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 2
 racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 7, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Terran" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Glide (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Mastery (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Push (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Small extraplanar earth elemental (CR 1, LA —). Speed 20 ft. Natural attack: slam (1d6+4). Special attacks: Earth mastery (Ex, +1 attack/damage if both touch ground; -4 vs. airborne/waterborne), push (Ex). Special qualities: Darkvision 60 ft., earth glide (Ex), elemental traits. Languages: Terran."
-page = 98
-
-[[races]]
-id = "Elemental (Earth Medium)"
-name = "Earth Elemental, Medium"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "M"
-speed_feet = 20
-creature_type = "Elemental"
-subtypes = ["Earth", "Extraplanar"]
-ability_adjustments = { STR = 10, DEX = -2, CON = 6, INT = -6 }
 vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 4
-racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 9, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Terran" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Glide (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Mastery (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Push (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Medium extraplanar earth elemental (CR 3, LA —). Speed 20 ft. Natural attack: slam (1d8+7). Special attacks: Earth mastery (Ex), push (Ex). Special qualities: Darkvision 60 ft., earth glide (Ex), elemental traits. Languages: Terran."
 page = 98
+source_book = "Monster Manual"
+base_effects = [
+  { phase = "race", action = { action = "grant_tag", tag = "LANG|Terran" }, source = { source = "{source}", reason = "Automatic languages" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Earth Glide (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Earth Mastery (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Push (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
+]
+tiers = [
+  { id = "Elemental (Earth Small)", name = "Earth Elemental, Small", tier_label = "Small", size = "S", racial_hd = 2, natural_armor = 7, ability_adjustments = { STR = 6, DEX = -2, CON = 2, INT = -6 }, summary = "Small extraplanar earth elemental (CR 1, LA —). Speed 20 ft. Natural attack: slam (1d6+4). Special attacks: Earth mastery (Ex, +1 attack/damage if both touch ground; -4 vs. airborne/waterborne), push (Ex). Special qualities: Darkvision 60 ft., earth glide (Ex), elemental traits. Languages: Terran." },
+  { id = "Elemental (Earth Medium)", name = "Earth Elemental, Medium", tier_label = "Medium", size = "M", racial_hd = 4, natural_armor = 9, ability_adjustments = { STR = 10, DEX = -2, CON = 6, INT = -6 }, summary = "Medium extraplanar earth elemental (CR 3, LA —). Speed 20 ft. Natural attack: slam (1d8+7). Special attacks: Earth mastery (Ex), push (Ex). Special qualities: Darkvision 60 ft., earth glide (Ex), elemental traits. Languages: Terran." },
+  { id = "Elemental (Earth Large)", name = "Earth Elemental, Large", tier_label = "Large", size = "L", racial_hd = 8, natural_armor = 10, damage_reduction = ["5/-"], ability_adjustments = { STR = 14, DEX = -2, CON = 8, INT = -4 }, summary = "Large extraplanar earth elemental (CR 5, LA —). Speed 20 ft. Natural attacks: 2 slams (2d8+7). Space/Reach: 10 ft./10 ft. DR 5/-. Special attacks: Earth mastery (Ex), push (Ex). Special qualities: Darkvision 60 ft., earth glide (Ex), elemental traits. Languages: Terran." },
+  { id = "Elemental (Earth Huge)", name = "Earth Elemental, Huge", tier_label = "Huge", size = "H", racial_hd = 16, speed_feet = 30, natural_armor = 11, damage_reduction = ["5/-"], ability_adjustments = { STR = 18, DEX = -2, CON = 10, INT = -4 }, summary = "Huge extraplanar earth elemental (CR 7, LA —). Speed 30 ft. Natural attacks: 2 slams (2d10+9). Space/Reach: 15 ft./15 ft. DR 5/-. Special attacks: Earth mastery (Ex), push (Ex). Special qualities: Darkvision 60 ft., earth glide (Ex), elemental traits. Languages: Terran." },
+  { id = "Elemental (Earth Greater)", name = "Earth Elemental, Greater", tier_label = "Greater", size = "H", racial_hd = 21, speed_feet = 30, natural_armor = 13, damage_reduction = ["10/-"], ability_adjustments = { STR = 20, DEX = -2, CON = 10, INT = -2 }, summary = "Huge extraplanar earth elemental (CR 9, LA —). Speed 30 ft. Natural attacks: 2 slams (2d10+10). Space/Reach: 15 ft./15 ft. DR 10/-. Special attacks: Earth mastery (Ex), push (Ex). Special qualities: Darkvision 60 ft., earth glide (Ex), elemental traits. Languages: Terran." },
+  { id = "Elemental (Earth Elder)", name = "Earth Elemental, Elder", tier_label = "Elder", size = "H", racial_hd = 24, speed_feet = 30, natural_armor = 15, damage_reduction = ["10/-"], ability_adjustments = { STR = 22, DEX = -2, CON = 10 }, summary = "Huge extraplanar earth elemental (CR 11, LA —). Speed 30 ft. Natural attacks: 2 slams (2d10+11). Space/Reach: 15 ft./15 ft. DR 10/-. Special attacks: Earth mastery (Ex), push (Ex). Special qualities: Darkvision 60 ft., earth glide (Ex), elemental traits. Languages: Terran." },
+]
 
-[[races]]
-id = "Elemental (Earth Large)"
-name = "Earth Elemental, Large"
+[[tiered_species]]
+species_id = "elemental_fire"
 species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "L"
-speed_feet = 20
+chassis = "elemental_tier"
 creature_type = "Elemental"
-subtypes = ["Earth", "Extraplanar"]
-ability_adjustments = { STR = 14, DEX = -2, CON = 8, INT = -4 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 8
-racial_hit_die = 8
-damage_reduction = ["5/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 10, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Terran" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Glide (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Mastery (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Push (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Large extraplanar earth elemental (CR 5, LA —). Speed 20 ft. Natural attacks: 2 slams (2d8+7). Space/Reach: 10 ft./10 ft. DR 5/-. Special attacks: Earth mastery (Ex), push (Ex). Special qualities: Darkvision 60 ft., earth glide (Ex), elemental traits. Languages: Terran."
-page = 98
-
-[[races]]
-id = "Elemental (Earth Huge)"
-name = "Earth Elemental, Huge"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
+subtypes = ["Extraplanar", "Fire"]
 counts_as = ["Elemental"]
-size = "H"
-speed_feet = 30
-creature_type = "Elemental"
-subtypes = ["Earth", "Extraplanar"]
-ability_adjustments = { STR = 18, DEX = -2, CON = 10, INT = -4 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 16
-racial_hit_die = 8
-damage_reduction = ["5/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 11, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Terran" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Glide (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Mastery (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Push (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Huge extraplanar earth elemental (CR 7, LA —). Speed 30 ft. Natural attacks: 2 slams (2d10+9). Space/Reach: 15 ft./15 ft. DR 5/-. Special attacks: Earth mastery (Ex), push (Ex). Special qualities: Darkvision 60 ft., earth glide (Ex), elemental traits. Languages: Terran."
-page = 98
-
-[[races]]
-id = "Elemental (Earth Greater)"
-name = "Earth Elemental, Greater"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "H"
-speed_feet = 30
-creature_type = "Elemental"
-subtypes = ["Earth", "Extraplanar"]
-ability_adjustments = { STR = 20, DEX = -2, CON = 10, INT = -2 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 21
-racial_hit_die = 8
-damage_reduction = ["10/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 13, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Terran" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Glide (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Mastery (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Push (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Huge extraplanar earth elemental (CR 9, LA —). Speed 30 ft. Natural attacks: 2 slams (2d10+10). Space/Reach: 15 ft./15 ft. DR 10/-. Special attacks: Earth mastery (Ex), push (Ex). Special qualities: Darkvision 60 ft., earth glide (Ex), elemental traits. Languages: Terran."
-page = 98
-
-[[races]]
-id = "Elemental (Earth Elder)"
-name = "Earth Elemental, Elder"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "H"
-speed_feet = 30
-creature_type = "Elemental"
-subtypes = ["Earth", "Extraplanar"]
-ability_adjustments = { STR = 22, DEX = -2, CON = 10 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 24
-racial_hit_die = 8
-damage_reduction = ["10/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 15, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Terran" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Glide (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Mastery (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Push (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Huge extraplanar earth elemental (CR 11, LA —). Speed 30 ft. Natural attacks: 2 slams (2d10+11). Space/Reach: 15 ft./15 ft. DR 10/-. Special attacks: Earth mastery (Ex), push (Ex). Special qualities: Darkvision 60 ft., earth glide (Ex), elemental traits. Languages: Terran."
-page = 98
-
-[[races]]
-id = "Elemental (Fire Small)"
-name = "Fire Elemental, Small"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "S"
 speed_feet = 50
-creature_type = "Elemental"
-subtypes = ["Extraplanar", "Fire"]
-ability_adjustments = { DEX = 2, INT = -6 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 2
 racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 3, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.98", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.98", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Ignan" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Burn (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Fire" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Vulnerability to Cold (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Small extraplanar fire elemental (CR 1, LA —). Speed 50 ft. Natural attack: slam (1d4 plus 1d4 fire). Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Burn (Ex, Ref DC 11, 1d4 rounds). Special qualities: Darkvision 60 ft., elemental traits, immunity to fire, vulnerability to cold. Languages: Ignan."
-page = 98
-
-[[races]]
-id = "Elemental (Fire Medium)"
-name = "Fire Elemental, Medium"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "M"
-speed_feet = 50
-creature_type = "Elemental"
-subtypes = ["Extraplanar", "Fire"]
-ability_adjustments = { STR = 2, DEX = 6, CON = 4, INT = -6 }
 vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 4
-racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 3, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.98", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.98", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Ignan" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Burn (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Fire" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Vulnerability to Cold (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Medium extraplanar fire elemental (CR 3, LA —). Speed 50 ft. Natural attack: slam (1d6+1 plus 1d6 fire). Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Burn (Ex, Ref DC 14, 1d4 rounds). Special qualities: Darkvision 60 ft., elemental traits, immunity to fire, vulnerability to cold. Languages: Ignan."
 page = 98
+source_book = "Monster Manual"
+base_effects = [
+  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "{source}", reason = "Bonus feat" } },
+  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "{source}", reason = "Bonus feat" } },
+  { phase = "race", action = { action = "grant_tag", tag = "LANG|Ignan" }, source = { source = "{source}", reason = "Automatic languages" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Burn (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Fire" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Vulnerability to Cold (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
+]
+tiers = [
+  { id = "Elemental (Fire Small)", name = "Fire Elemental, Small", tier_label = "Small", size = "S", racial_hd = 2, natural_armor = 3, ability_adjustments = { DEX = 2, INT = -6 }, summary = "Small extraplanar fire elemental (CR 1, LA —). Speed 50 ft. Natural attack: slam (1d4 plus 1d4 fire). Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Burn (Ex, Ref DC 11, 1d4 rounds). Special qualities: Darkvision 60 ft., elemental traits, immunity to fire, vulnerability to cold. Languages: Ignan." },
+  { id = "Elemental (Fire Medium)", name = "Fire Elemental, Medium", tier_label = "Medium", size = "M", racial_hd = 4, natural_armor = 3, ability_adjustments = { STR = 2, DEX = 6, CON = 4, INT = -6 }, summary = "Medium extraplanar fire elemental (CR 3, LA —). Speed 50 ft. Natural attack: slam (1d6+1 plus 1d6 fire). Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Burn (Ex, Ref DC 14, 1d4 rounds). Special qualities: Darkvision 60 ft., elemental traits, immunity to fire, vulnerability to cold. Languages: Ignan." },
+  { id = "Elemental (Fire Large)", name = "Fire Elemental, Large", tier_label = "Large", size = "L", racial_hd = 8, natural_armor = 4, damage_reduction = ["5/-"], ability_adjustments = { STR = 4, DEX = 10, CON = 6, INT = -4 }, summary = "Large extraplanar fire elemental (CR 5, LA —). Speed 50 ft. Natural attacks: 2 slams (2d6+2 plus 2d6 fire). Space/Reach: 10 ft./10 ft. DR 5/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Burn (Ex, Ref DC 17, 1d4 rounds). Special qualities: Darkvision 60 ft., elemental traits, immunity to fire, vulnerability to cold. Languages: Ignan." },
+  { id = "Elemental (Fire Huge)", name = "Fire Elemental, Huge", tier_label = "Huge", size = "H", racial_hd = 16, speed_feet = 60, natural_armor = 4, damage_reduction = ["5/-"], ability_adjustments = { STR = 8, DEX = 14, CON = 8, INT = -4 }, summary = "Huge extraplanar fire elemental (CR 7, LA —). Speed 60 ft. Natural attacks: 2 slams (2d8+4 plus 2d8 fire). Space/Reach: 15 ft./15 ft. DR 5/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Burn (Ex, Ref DC 22, 1d4 rounds). Special qualities: Darkvision 60 ft., elemental traits, immunity to fire, vulnerability to cold. Languages: Ignan." },
+  { id = "Elemental (Fire Greater)", name = "Fire Elemental, Greater", tier_label = "Greater", size = "H", racial_hd = 21, speed_feet = 60, natural_armor = 8, damage_reduction = ["10/-"], ability_adjustments = { STR = 10, DEX = 16, CON = 8, INT = -4 }, summary = "Huge extraplanar fire elemental (CR 9, LA —). Speed 60 ft. Natural attacks: 2 slams (2d8+5 plus 2d8 fire). Space/Reach: 15 ft./15 ft. DR 10/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Burn (Ex, Ref DC 24, 1d4 rounds). Special qualities: Darkvision 60 ft., elemental traits, immunity to fire, vulnerability to cold. Languages: Ignan." },
+  { id = "Elemental (Fire Elder)", name = "Fire Elemental, Elder", tier_label = "Elder", size = "H", racial_hd = 24, speed_feet = 60, natural_armor = 8, damage_reduction = ["10/-"], ability_adjustments = { STR = 12, DEX = 18, CON = 8, INT = -4 }, summary = "Huge extraplanar fire elemental (CR 11, LA —). Speed 60 ft. Natural attacks: 2 slams (2d8+6 plus 2d8 fire). Space/Reach: 15 ft./15 ft. DR 10/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Burn (Ex, Ref DC 26, 1d4 rounds). Special qualities: Darkvision 60 ft., elemental traits, immunity to fire, vulnerability to cold. Languages: Ignan." },
+]
 
-[[races]]
-id = "Elemental (Fire Large)"
-name = "Fire Elemental, Large"
+[[tiered_species]]
+species_id = "elemental_water"
 species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "L"
-speed_feet = 50
+chassis = "elemental_tier"
 creature_type = "Elemental"
-subtypes = ["Extraplanar", "Fire"]
-ability_adjustments = { STR = 4, DEX = 10, CON = 6, INT = -4 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 8
-racial_hit_die = 8
-damage_reduction = ["5/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.98", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.98", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Ignan" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Burn (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Fire" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Vulnerability to Cold (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Large extraplanar fire elemental (CR 5, LA —). Speed 50 ft. Natural attacks: 2 slams (2d6+2 plus 2d6 fire). Space/Reach: 10 ft./10 ft. DR 5/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Burn (Ex, Ref DC 17, 1d4 rounds). Special qualities: Darkvision 60 ft., elemental traits, immunity to fire, vulnerability to cold. Languages: Ignan."
-page = 98
-
-[[races]]
-id = "Elemental (Fire Huge)"
-name = "Fire Elemental, Huge"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
+subtypes = ["Extraplanar", "Water"]
 counts_as = ["Elemental"]
-size = "H"
-speed_feet = 60
-creature_type = "Elemental"
-subtypes = ["Extraplanar", "Fire"]
-ability_adjustments = { STR = 8, DEX = 14, CON = 8, INT = -4 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 16
-racial_hit_die = 8
-damage_reduction = ["5/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.98", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.98", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Ignan" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Burn (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Fire" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Vulnerability to Cold (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Huge extraplanar fire elemental (CR 7, LA —). Speed 60 ft. Natural attacks: 2 slams (2d8+4 plus 2d8 fire). Space/Reach: 15 ft./15 ft. DR 5/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Burn (Ex, Ref DC 22, 1d4 rounds). Special qualities: Darkvision 60 ft., elemental traits, immunity to fire, vulnerability to cold. Languages: Ignan."
-page = 98
-
-[[races]]
-id = "Elemental (Fire Greater)"
-name = "Fire Elemental, Greater"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "H"
-speed_feet = 60
-creature_type = "Elemental"
-subtypes = ["Extraplanar", "Fire"]
-ability_adjustments = { STR = 10, DEX = 16, CON = 8, INT = -4 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 21
-racial_hit_die = 8
-damage_reduction = ["10/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.98", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.98", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Ignan" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Burn (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Fire" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Vulnerability to Cold (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Huge extraplanar fire elemental (CR 9, LA —). Speed 60 ft. Natural attacks: 2 slams (2d8+5 plus 2d8 fire). Space/Reach: 15 ft./15 ft. DR 10/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Burn (Ex, Ref DC 24, 1d4 rounds). Special qualities: Darkvision 60 ft., elemental traits, immunity to fire, vulnerability to cold. Languages: Ignan."
-page = 98
-
-[[races]]
-id = "Elemental (Fire Elder)"
-name = "Fire Elemental, Elder"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "H"
-speed_feet = 60
-creature_type = "Elemental"
-subtypes = ["Extraplanar", "Fire"]
-ability_adjustments = { STR = 12, DEX = 18, CON = 8, INT = -4 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 24
-racial_hit_die = 8
-damage_reduction = ["10/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "improved_initiative" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.98", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "weapon_finesse" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.98", reason = "Bonus feat" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Ignan" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Burn (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Fire" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Vulnerability to Cold (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Huge extraplanar fire elemental (CR 11, LA —). Speed 60 ft. Natural attacks: 2 slams (2d8+6 plus 2d8 fire). Space/Reach: 15 ft./15 ft. DR 10/-. Bonus feats: Improved Initiative, Weapon Finesse. Special attacks: Burn (Ex, Ref DC 26, 1d4 rounds). Special qualities: Darkvision 60 ft., elemental traits, immunity to fire, vulnerability to cold. Languages: Ignan."
-page = 98
-
-[[races]]
-id = "Elemental (Water Small)"
-name = "Water Elemental, Small"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "S"
 speed_feet = 20
-creature_type = "Elemental"
-subtypes = ["Extraplanar", "Water"]
-ability_adjustments = { STR = 4, CON = 2, INT = -6 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 2
 racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 6, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.98", reason = "Racial Swim bonus" } } }, source = { source = "Monster Manual, p.98", reason = "Racial Swim bonus" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Aquan" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Drench (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Vortex (Su)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Water Mastery (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Small extraplanar water elemental (CR 1, LA —). Speed 20 ft., swim 90 ft. Natural attack: slam (1d6+3). Special attacks: Drench (Ex), vortex (Su, 1/10 min, 1 round, 10-20 ft. high, 1d4 damage, Ref DC 13), water mastery (Ex, +1 attack/damage in water, -4 on land). Special qualities: Darkvision 60 ft., elemental traits. +8 racial Swim (take 10, run in straight line). Languages: Aquan."
-page = 98
-
-[[races]]
-id = "Elemental (Water Medium)"
-name = "Water Elemental, Medium"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "M"
-speed_feet = 20
-creature_type = "Elemental"
-subtypes = ["Extraplanar", "Water"]
-ability_adjustments = { STR = 6, DEX = 2, CON = 6, INT = -6 }
 vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 4
-racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.98", reason = "Racial Swim bonus" } } }, source = { source = "Monster Manual, p.98", reason = "Racial Swim bonus" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Aquan" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Drench (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Vortex (Su)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Water Mastery (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Medium extraplanar water elemental (CR 3, LA —). Speed 20 ft., swim 90 ft. Natural attack: slam (1d8+4). Special attacks: Drench (Ex), vortex (Su, 1/10 min, 2 rounds, 10-30 ft. high, 1d6 damage, Ref DC 15), water mastery (Ex). Special qualities: Darkvision 60 ft., elemental traits. +8 racial Swim (take 10, run in straight line). Languages: Aquan."
 page = 98
-
-[[races]]
-id = "Elemental (Water Large)"
-name = "Water Elemental, Large"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "L"
-speed_feet = 20
-creature_type = "Elemental"
-subtypes = ["Extraplanar", "Water"]
-ability_adjustments = { STR = 10, DEX = 4, CON = 8, INT = -4 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 8
-racial_hit_die = 8
-damage_reduction = ["5/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 9, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.98", reason = "Racial Swim bonus" } } }, source = { source = "Monster Manual, p.98", reason = "Racial Swim bonus" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Aquan" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Drench (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Vortex (Su)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Water Mastery (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
+source_book = "Monster Manual"
+base_effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "{source}", reason = "Racial Swim bonus" } } }, source = { source = "{source}", reason = "Racial Swim bonus" } },
+  { phase = "race", action = { action = "grant_tag", tag = "LANG|Aquan" }, source = { source = "{source}", reason = "Automatic languages" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Drench (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Vortex (Su)" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Water Mastery (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
 ]
-summary = "Large extraplanar water elemental (CR 5, LA —). Speed 20 ft., swim 90 ft. Natural attacks: 2 slams (2d8+5). Space/Reach: 10 ft./10 ft. DR 5/-. Special attacks: Drench (Ex), vortex (Su, 1/10 min, 4 rounds, 10-40 ft. high, 2d6 damage, Ref DC 19), water mastery (Ex). Special qualities: Darkvision 60 ft., elemental traits. +8 racial Swim (take 10, run in straight line). Languages: Aquan."
-page = 98
-
-[[races]]
-id = "Elemental (Water Huge)"
-name = "Water Elemental, Huge"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "H"
-speed_feet = 30
-creature_type = "Elemental"
-subtypes = ["Extraplanar", "Water"]
-ability_adjustments = { STR = 14, DEX = 8, CON = 10, INT = -4 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 16
-racial_hit_die = 8
-damage_reduction = ["5/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 9, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.98", reason = "Racial Swim bonus" } } }, source = { source = "Monster Manual, p.98", reason = "Racial Swim bonus" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Aquan" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Drench (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Vortex (Su)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Water Mastery (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
+tiers = [
+  { id = "Elemental (Water Small)", name = "Water Elemental, Small", tier_label = "Small", size = "S", racial_hd = 2, natural_armor = 6, ability_adjustments = { STR = 4, CON = 2, INT = -6 }, summary = "Small extraplanar water elemental (CR 1, LA —). Speed 20 ft., swim 90 ft. Natural attack: slam (1d6+3). Special attacks: Drench (Ex), vortex (Su, 1/10 min, 1 round, 10-20 ft. high, 1d4 damage, Ref DC 13), water mastery (Ex, +1 attack/damage in water, -4 on land). Special qualities: Darkvision 60 ft., elemental traits. +8 racial Swim (take 10, run in straight line). Languages: Aquan." },
+  { id = "Elemental (Water Medium)", name = "Water Elemental, Medium", tier_label = "Medium", size = "M", racial_hd = 4, natural_armor = 8, ability_adjustments = { STR = 6, DEX = 2, CON = 6, INT = -6 }, summary = "Medium extraplanar water elemental (CR 3, LA —). Speed 20 ft., swim 90 ft. Natural attack: slam (1d8+4). Special attacks: Drench (Ex), vortex (Su, 1/10 min, 2 rounds, 10-30 ft. high, 1d6 damage, Ref DC 15), water mastery (Ex). Special qualities: Darkvision 60 ft., elemental traits. +8 racial Swim (take 10, run in straight line). Languages: Aquan." },
+  { id = "Elemental (Water Large)", name = "Water Elemental, Large", tier_label = "Large", size = "L", racial_hd = 8, natural_armor = 9, damage_reduction = ["5/-"], ability_adjustments = { STR = 10, DEX = 4, CON = 8, INT = -4 }, summary = "Large extraplanar water elemental (CR 5, LA —). Speed 20 ft., swim 90 ft. Natural attacks: 2 slams (2d8+5). Space/Reach: 10 ft./10 ft. DR 5/-. Special attacks: Drench (Ex), vortex (Su, 1/10 min, 4 rounds, 10-40 ft. high, 2d6 damage, Ref DC 19), water mastery (Ex). Special qualities: Darkvision 60 ft., elemental traits. +8 racial Swim (take 10, run in straight line). Languages: Aquan." },
+  { id = "Elemental (Water Huge)", name = "Water Elemental, Huge", tier_label = "Huge", size = "H", racial_hd = 16, speed_feet = 30, natural_armor = 9, damage_reduction = ["5/-"], ability_adjustments = { STR = 14, DEX = 8, CON = 10, INT = -4 }, summary = "Huge extraplanar water elemental (CR 7, LA —). Speed 30 ft., swim 120 ft. Natural attacks: 2 slams (2d10+7). Space/Reach: 15 ft./15 ft. DR 5/-. Special attacks: Drench (Ex), vortex (Su, 1/10 min, 8 rounds, 10-50 ft. high, 2d8 damage, Ref DC 25), water mastery (Ex). Special qualities: Darkvision 60 ft., elemental traits. +8 racial Swim (take 10, run in straight line). Languages: Aquan." },
+  { id = "Elemental (Water Greater)", name = "Water Elemental, Greater", tier_label = "Greater", size = "H", racial_hd = 21, speed_feet = 30, natural_armor = 9, damage_reduction = ["10/-"], ability_adjustments = { STR = 16, DEX = 10, CON = 10, INT = -2 }, summary = "Huge extraplanar water elemental (CR 9, LA —). Speed 30 ft., swim 120 ft. Natural attacks: 2 slams (2d10+8). Space/Reach: 15 ft./15 ft. DR 10/-. Special attacks: Drench (Ex), vortex (Su, 1/10 min, 10 rounds, 10-60 ft. high, 2d8 damage, Ref DC 28), water mastery (Ex). Special qualities: Darkvision 60 ft., elemental traits. +8 racial Swim (take 10, run in straight line). Languages: Aquan." },
+  { id = "Elemental (Water Elder)", name = "Water Elemental, Elder", tier_label = "Elder", size = "H", racial_hd = 24, speed_feet = 30, natural_armor = 9, damage_reduction = ["10/-"], ability_adjustments = { STR = 18, DEX = 12, CON = 10 }, summary = "Huge extraplanar water elemental (CR 11, LA —). Speed 30 ft., swim 120 ft. Natural attacks: 2 slams (2d10+9). Space/Reach: 15 ft./15 ft. DR 10/-. Special attacks: Drench (Ex), vortex (Su, 1/10 min, 12 rounds, 10-60 ft. high, 2d8 damage, Ref DC 31), water mastery (Ex). Special qualities: Darkvision 60 ft., elemental traits. +8 racial Swim (take 10, run in straight line). Languages: Aquan." },
 ]
-summary = "Huge extraplanar water elemental (CR 7, LA —). Speed 30 ft., swim 120 ft. Natural attacks: 2 slams (2d10+7). Space/Reach: 15 ft./15 ft. DR 5/-. Special attacks: Drench (Ex), vortex (Su, 1/10 min, 8 rounds, 10-50 ft. high, 2d8 damage, Ref DC 25), water mastery (Ex). Special qualities: Darkvision 60 ft., elemental traits. +8 racial Swim (take 10, run in straight line). Languages: Aquan."
-page = 98
-
-[[races]]
-id = "Elemental (Water Greater)"
-name = "Water Elemental, Greater"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "H"
-speed_feet = 30
-creature_type = "Elemental"
-subtypes = ["Extraplanar", "Water"]
-ability_adjustments = { STR = 16, DEX = 10, CON = 10, INT = -2 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 21
-racial_hit_die = 8
-damage_reduction = ["10/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 9, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.98", reason = "Racial Swim bonus" } } }, source = { source = "Monster Manual, p.98", reason = "Racial Swim bonus" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Aquan" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Drench (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Vortex (Su)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Water Mastery (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Huge extraplanar water elemental (CR 9, LA —). Speed 30 ft., swim 120 ft. Natural attacks: 2 slams (2d10+8). Space/Reach: 15 ft./15 ft. DR 10/-. Special attacks: Drench (Ex), vortex (Su, 1/10 min, 10 rounds, 10-60 ft. high, 2d8 damage, Ref DC 28), water mastery (Ex). Special qualities: Darkvision 60 ft., elemental traits. +8 racial Swim (take 10, run in straight line). Languages: Aquan."
-page = 98
-
-[[races]]
-id = "Elemental (Water Elder)"
-name = "Water Elemental, Elder"
-species_family = "Elemental"
-branch_axis = "monster_age_tier"
-counts_as = ["Elemental"]
-size = "H"
-speed_feet = 30
-creature_type = "Elemental"
-subtypes = ["Extraplanar", "Water"]
-ability_adjustments = { STR = 18, DEX = 12, CON = 10 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 24
-racial_hit_die = 8
-damage_reduction = ["10/-"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 9, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.98", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.98", reason = "Natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.98", reason = "Racial Swim bonus" } } }, source = { source = "Monster Manual, p.98", reason = "Racial Swim bonus" } },
-  { phase = "race", action = { action = "grant_tag", tag = "LANG|Aquan" }, source = { source = "Monster Manual, p.98", reason = "Automatic languages" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Drench (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Elemental Traits" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Vortex (Su)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Water Mastery (Ex)" }, source = { source = "Monster Manual, p.98", reason = "Racial trait" } },
-]
-summary = "Huge extraplanar water elemental (CR 11, LA —). Speed 30 ft., swim 120 ft. Natural attacks: 2 slams (2d10+9). Space/Reach: 15 ft./15 ft. DR 10/-. Special attacks: Drench (Ex), vortex (Su, 1/10 min, 12 rounds, 10-60 ft. high, 2d8 damage, Ref DC 31), water mastery (Ex). Special qualities: Darkvision 60 ft., elemental traits. +8 racial Swim (take 10, run in straight line). Languages: Aquan."
-page = 98
 
 [[races]]
 id = "Ethereal Filcher"

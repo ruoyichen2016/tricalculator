@@ -10,11 +10,11 @@ mod preview;
 mod tests;
 
 pub use ancestry::{
-    effective_draft_rule_lens, group_races_by_family, is_playable_character_lineage,
-    parse_acquired_template_spec, preview_creature_body, preview_racial_art_stack,
-    validate_draft_creature_body, validate_racial_art_stack, CreatureBodyPreview, RaceBranchEntry,
-    RaceFamilyGroup, RaceFamilyTree, RacialArtConflictDetail, RacialArtEntry,
-    RacialArtStackPreview, ResolvedRacialTrait,
+    effective_draft_rule_lens, group_progression_tiers, group_races_by_family,
+    is_playable_character_lineage, parse_acquired_template_spec, preview_creature_body,
+    preview_racial_art_stack, validate_draft_creature_body, validate_racial_art_stack,
+    CreatureBodyPreview, MonsterProgressionGroup, RaceBranchEntry, RaceFamilyGroup, RaceFamilyTree,
+    RacialArtConflictDetail, RacialArtEntry, RacialArtStackPreview, ResolvedRacialTrait,
 };
 pub use archetypes::{
     collect_draft_archetypes_by_class, preview_archetype_stack, preview_draft_archetypes,

@@ -33,6 +33,17 @@ pub fn render_markdown(snapshot: &CharacterSnapshot) -> String {
             )
             .ok();
         }
+        if let Some(prog) = &body.progression_summary {
+            writeln!(out, "**Progression:** {prog}  ").ok();
+        }
+        if body.is_advanced_variant {
+            writeln!(
+                out,
+                "**Variant:** Advanced Variant (`{}`)  ",
+                body.branch_axis
+            )
+            .ok();
+        }
         writeln!(out, "**Type:** {}  ", body.type_and_subtypes).ok();
         if !body.counts_as.is_empty() {
             writeln!(out, "**Counts As:** {}  ", body.counts_as.join(", ")).ok();

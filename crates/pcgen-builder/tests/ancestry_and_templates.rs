@@ -3,9 +3,10 @@
 //! template validation, and `SAVE_SCHEMA = 3` persistence round-trips.
 
 use pcgen_builder::{
-    create_draft, group_races_by_family, level_up_draft, load_current_and_verify_bytes,
-    parse_acquired_template_spec, preview_creature_body, preview_racial_art_stack,
-    CharacterRepository, CreateRequest, LevelUpRequest, NativeSaveEnvelope, SAVE_SCHEMA,
+    create_draft, group_progression_tiers, group_races_by_family, level_up_draft,
+    load_current_and_verify_bytes, parse_acquired_template_spec, preview_creature_body,
+    preview_racial_art_stack, CharacterRepository, CreateRequest, LevelUpRequest,
+    NativeSaveEnvelope, SAVE_SCHEMA,
 };
 use pcgen_core::coords::LensId;
 use pcgen_core::creature_body::{
@@ -14,6 +15,7 @@ use pcgen_core::creature_body::{
 use pcgen_core::domain::{
     ClassDefinition, RaceDefinition, RacePlayability, TemplateDefinition, TemplateKind,
 };
+use pcgen_core::monster_progression::{MonsterChassisKind, MonsterProgressionRef};
 use pcgen_core::rule_lens::RuleLens;
 use pcgen_core::CompiledRulePack;
 use pcgen_import::compile_toml_source;
@@ -158,6 +160,21 @@ fn group_races_by_family_isolates_dragon_age_tiers_and_prebaked_undead() {
     });
     assert!(has_dragon_tiers);
     assert!(has_prebaked);
+    assert_eq!(with_monsters.advanced_variant_count, 7);
+    let prog_groups = with_monsters.progression_groups();
+    assert!(
+        prog_groups
+            .iter()
+            .any(|g| g.format_summary()
+                == "Black Dragon [true_dragon: 12 tiers, Wyrmling..Great Wyrm]"),
+        "expected live Black Dragon parametric progression group in wotc_canonical_35e"
+    );
+    assert!(
+        prog_groups
+            .iter()
+            .any(|g| g.format_summary() == "Hydra [hydra_heads: 8 tiers, 5-Headed..12-Headed]"),
+        "expected live Hydra parametric progression group in wotc_canonical_35e"
+    );
 }
 
 #[test]
@@ -522,4 +539,122 @@ fn group_races_by_family_synthetic_separates_non_playable_axes() {
     assert_eq!(playable.playable_families.len(), 1);
     assert_eq!(playable.playable_families[0].family, "Elf");
     assert_eq!(playable.playable_families[0].branches.len(), 2);
+}
+
+#[test]
+fn group_races_by_family_propagates_progression_ref_and_isolates_advanced_variant() {
+    let mut pack = CompiledRulePack::default();
+
+    let elf = RaceDefinition::new("Elf", "Elf");
+    pack.races.insert(elf.id.clone(), elf);
+
+    for (idx, label, hd, playability) in [
+        (0u32, "Wyrmling", 4u32, RacePlayability::Playable),
+        (5u32, "Adult", 19u32, RacePlayability::NonPlayable),
+        (11u32, "Great Wyrm", 37u32, RacePlayability::NonPlayable),
+    ] {
+        let mut dragon = RaceDefinition::new(
+            format!("Dragon (Black {label})"),
+            format!("Black Dragon, {label}"),
+        );
+        dragon.species_family = Some("Dragon".to_string());
+        dragon.branch_axis = RaceBranchAxis::MonsterAgeTier;
+        dragon.playability = playability;
+        dragon.racial_hd = hd;
+        dragon.progression_ref = Some(MonsterProgressionRef {
+            chassis: MonsterChassisKind::TrueDragon,
+            species_id: "dragon_black".to_string(),
+            tier_index: idx,
+            tier_label: label.to_string(),
+        });
+        pack.races.insert(dragon.id.clone(), dragon);
+    }
+
+    for (heads, word) in [(5u32, "Five"), (12u32, "Twelve")] {
+        let mut hydra = RaceDefinition::new(
+            format!("Hydra ({heads}-Headed)"),
+            format!("{word}-Headed Hydra"),
+        );
+        hydra.species_family = Some("Hydra".to_string());
+        hydra.branch_axis = RaceBranchAxis::MonsterAgeTier;
+        hydra.playability = RacePlayability::NonPlayable;
+        hydra.racial_hd = heads;
+        hydra.progression_ref = Some(MonsterProgressionRef {
+            chassis: MonsterChassisKind::HydraHeads,
+            species_id: "hydra".to_string(),
+            tier_index: heads,
+            tier_label: format!("{heads}-Headed"),
+        });
+        pack.races.insert(hydra.id.clone(), hydra);
+    }
+
+    let mut barghest = RaceDefinition::new("Greater Barghest", "Greater Barghest");
+    barghest.species_family = Some("Barghest".to_string());
+    barghest.branch_axis = RaceBranchAxis::AdvancedVariant;
+    barghest.playability = RacePlayability::Playable;
+    barghest.racial_hd = 9;
+    pack.races.insert(barghest.id.clone(), barghest);
+
+    let mut wraith = RaceDefinition::new("Dread Wraith", "Dread Wraith");
+    wraith.species_family = Some("Wraith".to_string());
+    wraith.branch_axis = RaceBranchAxis::AdvancedVariant;
+    wraith.playability = RacePlayability::NonPlayable;
+    wraith.racial_hd = 16;
+    pack.races.insert(wraith.id.clone(), wraith);
+
+    // Default playable tree isolates both MonsterAgeTier and AdvancedVariant.
+    let playable = group_races_by_family(&pack, false);
+    assert_eq!(playable.playable_race_count, 1);
+    assert_eq!(playable.non_playable_race_count, 7);
+    assert_eq!(playable.monster_age_tier_count, 5);
+    assert_eq!(playable.advanced_variant_count, 2);
+    assert!(playable.non_playable_families.is_empty());
+    assert!(playable.progression_groups().is_empty());
+    assert_eq!(playable.playable_families.len(), 1);
+    assert_eq!(playable.playable_families[0].family, "Elf");
+
+    // Opt-in monster view propagates progression_ref, orders tiers canonically, and surfaces AdvancedVariant.
+    let with_monsters = group_races_by_family(&pack, true);
+    assert_eq!(with_monsters.advanced_variant_count, 2);
+    let dragon_family = match with_monsters
+        .non_playable_families
+        .iter()
+        .find(|g| g.family == "Dragon")
+    {
+        Some(g) => g,
+        None => panic!("expected Dragon family in non_playable_families"),
+    };
+    let tier_labels: Vec<&str> = dragon_family
+        .branches
+        .iter()
+        .filter_map(|e| e.progression_ref.as_ref().map(|p| p.tier_label.as_str()))
+        .collect();
+    assert_eq!(tier_labels, vec!["Wyrmling", "Adult", "Great Wyrm"]);
+
+    let prog_groups = with_monsters.progression_groups();
+    assert_eq!(prog_groups.len(), 2);
+    assert_eq!(
+        prog_groups[0].format_summary(),
+        "Black Dragon [true_dragon: 3 tiers, Wyrmling..Great Wyrm]"
+    );
+    assert_eq!(prog_groups[0].min_racial_hd, 4);
+    assert_eq!(prog_groups[0].max_racial_hd, 37);
+    assert_eq!(
+        prog_groups[1].format_summary(),
+        "Hydra [hydra_heads: 2 tiers, 5-Headed..12-Headed]"
+    );
+    assert_eq!(
+        group_progression_tiers(dragon_family.all_entries()).len(),
+        1
+    );
+
+    let advanced_ids: Vec<&str> = with_monsters
+        .non_playable_families
+        .iter()
+        .flat_map(|g| g.all_entries())
+        .filter(|e| e.branch_axis == RaceBranchAxis::AdvancedVariant)
+        .map(|e| e.race_id.as_str())
+        .collect();
+    assert!(advanced_ids.contains(&"Greater Barghest"));
+    assert!(advanced_ids.contains(&"Dread Wraith"));
 }

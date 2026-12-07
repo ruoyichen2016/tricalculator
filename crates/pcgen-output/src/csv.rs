@@ -159,6 +159,22 @@ fn write_ancestry_csv(out: &mut String, snapshot: &CharacterSnapshot) {
         write_row(out, "ancestry", "species_family", family);
     }
     write_row(out, "ancestry", "branch_axis", &body.branch_axis);
+    if let Some(prog) = &body.progression_summary {
+        write_row(out, "ancestry", "progression", prog);
+    }
+    if let Some(pref) = &body.progression_ref {
+        write_row(
+            out,
+            "ancestry",
+            "progression_chassis",
+            pref.chassis.as_str(),
+        );
+        write_row(out, "ancestry", "progression_species", &pref.species_id);
+        write_row(out, "ancestry", "progression_tier", &pref.tier_label);
+    }
+    if body.is_advanced_variant {
+        write_row(out, "ancestry", "variant_badge", "Advanced Variant");
+    }
     write_row(out, "ancestry", "creature_type", &body.type_and_subtypes);
     if !body.augmented_subtypes.is_empty() {
         write_row(

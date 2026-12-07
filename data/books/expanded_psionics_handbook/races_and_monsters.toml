@@ -227,172 +227,28 @@ racial_hit_die = 8
 summary = "Huge Aberration (Aquatic, Psionic); CR 7, LA —; 8d8 HD; speed 10 ft., swim 60 ft.; +7 natural armor; 4 tentacles (1d6 + slime, Fort DC 19); Mucus Cloud (Fort DC 19); Psi-Like Abilities (ML 13th): at will Disable, False Sensory Input, Mental Disruption, Mindlink; 3/day Ego Whip, Id Insinuation, Psionic Dominate, Thought Shield; 1/day Psionic Modify Memory, Remote Viewing, Wall of Ectoplasm."
 page = 185
 
-[[races]]
-id = "Astral Construct (1st Level)"
-name = "1st-Level Astral Construct"
+[[tiered_species]]
+species_id = "astral_construct"
 species_family = "Astral Construct"
-branch_axis = "monster_age_tier"
-counts_as = ["Astral Construct"]
-size = "S"
-speed_feet = 30
+chassis = "summon_tier"
 creature_type = "Construct"
 subtypes = ["Extraplanar"]
-ability_adjustments = { STR = 4, DEX = 4 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 1
+counts_as = ["Astral Construct"]
+speed_feet = 40
 racial_hit_die = 10
-summary = "Small Construct (Extraplanar); CR 1/2, LA —; 1d10+10 hp (15 hp); speed 30 ft.; +5 natural armor (AC 18); slam 1d4+3; 1 Menu A special ability; summoned via Astral Construct."
+vision = ["Darkvision (60 ft.)", "Low-Light"]
 page = 186
-
-[[races]]
-id = "Astral Construct (2nd Level)"
-name = "2nd-Level Astral Construct"
-species_family = "Astral Construct"
-branch_axis = "monster_age_tier"
-counts_as = ["Astral Construct"]
-size = "M"
-speed_feet = 40
-creature_type = "Construct"
-subtypes = ["Extraplanar"]
-ability_adjustments = { STR = 6, DEX = 4 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 2
-racial_hit_die = 10
-summary = "Medium Construct (Extraplanar); CR 1, LA —; 2d10+20 hp (31 hp); speed 40 ft.; +6 natural armor (AC 18); slam 1d6+4; 1 Menu A special ability."
-page = 186
-
-[[races]]
-id = "Astral Construct (3rd Level)"
-name = "3rd-Level Astral Construct"
-species_family = "Astral Construct"
-branch_axis = "monster_age_tier"
-counts_as = ["Astral Construct"]
-size = "M"
-speed_feet = 40
-creature_type = "Construct"
-subtypes = ["Extraplanar"]
-ability_adjustments = { STR = 10, DEX = 4 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 3
-racial_hit_die = 10
-summary = "Medium Construct (Extraplanar); CR 2, LA —; 3d10+20 hp (36 hp); speed 40 ft.; +8 natural armor (AC 20); slam 1d6+7; 1 Menu A special ability."
-page = 186
-
-[[races]]
-id = "Astral Construct (4th Level)"
-name = "4th-Level Astral Construct"
-species_family = "Astral Construct"
-branch_axis = "monster_age_tier"
-counts_as = ["Astral Construct"]
-size = "M"
-speed_feet = 40
-creature_type = "Construct"
-subtypes = ["Extraplanar"]
-ability_adjustments = { STR = 14, DEX = 4 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 5
-racial_hit_die = 10
-summary = "Medium Construct (Extraplanar); CR 3, LA —; 5d10+20 hp (47 hp); speed 40 ft.; +10 natural armor (AC 22); slam 1d6+10; 1 Menu B ability (or 2 Menu A)."
-page = 186
-
-[[races]]
-id = "Astral Construct (5th Level)"
-name = "5th-Level Astral Construct"
-species_family = "Astral Construct"
-branch_axis = "monster_age_tier"
-counts_as = ["Astral Construct"]
-size = "L"
-speed_feet = 40
-creature_type = "Construct"
-subtypes = ["Extraplanar"]
-ability_adjustments = { STR = 18, DEX = 2 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 7
-racial_hit_die = 10
-damage_reduction = ["5/magic"]
-summary = "Large Construct (Extraplanar); CR 5, LA —; 7d10+30 hp (68 hp); speed 40 ft., 10-ft. reach; +13 natural armor (AC 23); 2 slams 1d8+9; DR 5/magic; 1 Menu B ability."
-page = 186
-
-[[races]]
-id = "Astral Construct (6th Level)"
-name = "6th-Level Astral Construct"
-species_family = "Astral Construct"
-branch_axis = "monster_age_tier"
-counts_as = ["Astral Construct"]
-size = "L"
-speed_feet = 40
-creature_type = "Construct"
-subtypes = ["Extraplanar"]
-ability_adjustments = { STR = 22, DEX = 2 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 10
-racial_hit_die = 10
-damage_reduction = ["10/magic"]
-summary = "Large Construct (Extraplanar); CR 7, LA —; 10d10+30 hp (85 hp); speed 40 ft., 10-ft. reach; +15 natural armor (AC 25); 2 slams 1d8+11; DR 10/magic; 1 Menu B ability."
-page = 187
-
-[[races]]
-id = "Astral Construct (7th Level)"
-name = "7th-Level Astral Construct"
-species_family = "Astral Construct"
-branch_axis = "monster_age_tier"
-counts_as = ["Astral Construct"]
-size = "L"
-speed_feet = 40
-creature_type = "Construct"
-subtypes = ["Extraplanar"]
-ability_adjustments = { STR = 24, DEX = 2 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 13
-racial_hit_die = 10
-damage_reduction = ["10/magic"]
-summary = "Large Construct (Extraplanar); CR 8, LA —; 13d10+30 hp (101 hp); speed 40 ft., 10-ft. reach; +17 natural armor (AC 27); 2 slams 1d8+12; DR 10/magic; 1 Menu C ability (or 2 Menu B)."
-page = 187
-
-[[races]]
-id = "Astral Construct (8th Level)"
-name = "8th-Level Astral Construct"
-species_family = "Astral Construct"
-branch_axis = "monster_age_tier"
-counts_as = ["Astral Construct"]
-size = "L"
-speed_feet = 40
-creature_type = "Construct"
-subtypes = ["Extraplanar"]
-ability_adjustments = { STR = 28, DEX = 2 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 16
-racial_hit_die = 10
-damage_reduction = ["15/magic"]
-summary = "Large Construct (Extraplanar); CR 9, LA —; 16d10+30 hp (118 hp); speed 40 ft., 10-ft. reach; +19 natural armor (AC 29); 2 slams 1d8+14; DR 15/magic; 1 Menu C ability."
-page = 187
-
-[[races]]
-id = "Astral Construct (9th Level)"
-name = "9th-Level Astral Construct"
-species_family = "Astral Construct"
-branch_axis = "monster_age_tier"
-counts_as = ["Astral Construct"]
-size = "H"
-speed_feet = 50
-creature_type = "Construct"
-subtypes = ["Extraplanar"]
-ability_adjustments = { STR = 32 }
-vision = ["Darkvision (60 ft.)", "Low-Light"]
-playability = "non_playable"
-racial_hd = 19
-racial_hit_die = 10
-damage_reduction = ["15/magic"]
-summary = "Huge Construct (Extraplanar); CR 10, LA —; 19d10+40 hp (144 hp); speed 50 ft., 15-ft. reach; +25 natural armor (AC 33); 2 slams 2d6+16; DR 15/magic; 2 Menu C abilities."
-page = 187
+tiers = [
+  { id = "Astral Construct (1st Level)", name = "1st-Level Astral Construct", tier_label = "1st Level", size = "S", racial_hd = 1, speed_feet = 30, ability_adjustments = { STR = 4, DEX = 4 }, summary = "Small Construct (Extraplanar); CR 1/2, LA —; 1d10+10 hp (15 hp); speed 30 ft.; +5 natural armor (AC 18); slam 1d4+3; 1 Menu A special ability; summoned via Astral Construct." },
+  { id = "Astral Construct (2nd Level)", name = "2nd-Level Astral Construct", tier_label = "2nd Level", size = "M", racial_hd = 2, ability_adjustments = { STR = 6, DEX = 4 }, summary = "Medium Construct (Extraplanar); CR 1, LA —; 2d10+20 hp (31 hp); speed 40 ft.; +6 natural armor (AC 18); slam 1d6+4; 1 Menu A special ability." },
+  { id = "Astral Construct (3rd Level)", name = "3rd-Level Astral Construct", tier_label = "3rd Level", size = "M", racial_hd = 3, ability_adjustments = { STR = 10, DEX = 4 }, summary = "Medium Construct (Extraplanar); CR 2, LA —; 3d10+20 hp (36 hp); speed 40 ft.; +8 natural armor (AC 20); slam 1d6+7; 1 Menu A special ability." },
+  { id = "Astral Construct (4th Level)", name = "4th-Level Astral Construct", tier_label = "4th Level", size = "M", racial_hd = 5, ability_adjustments = { STR = 14, DEX = 4 }, summary = "Medium Construct (Extraplanar); CR 3, LA —; 5d10+20 hp (47 hp); speed 40 ft.; +10 natural armor (AC 22); slam 1d6+10; 1 Menu B ability (or 2 Menu A)." },
+  { id = "Astral Construct (5th Level)", name = "5th-Level Astral Construct", tier_label = "5th Level", size = "L", racial_hd = 7, damage_reduction = ["5/magic"], ability_adjustments = { STR = 18, DEX = 2 }, summary = "Large Construct (Extraplanar); CR 5, LA —; 7d10+30 hp (68 hp); speed 40 ft., 10-ft. reach; +13 natural armor (AC 23); 2 slams 1d8+9; DR 5/magic; 1 Menu B ability." },
+  { id = "Astral Construct (6th Level)", name = "6th-Level Astral Construct", tier_label = "6th Level", size = "L", racial_hd = 10, page = 187, damage_reduction = ["10/magic"], ability_adjustments = { STR = 22, DEX = 2 }, summary = "Large Construct (Extraplanar); CR 7, LA —; 10d10+30 hp (85 hp); speed 40 ft., 10-ft. reach; +15 natural armor (AC 25); 2 slams 1d8+11; DR 10/magic; 1 Menu B ability." },
+  { id = "Astral Construct (7th Level)", name = "7th-Level Astral Construct", tier_label = "7th Level", size = "L", racial_hd = 13, page = 187, damage_reduction = ["10/magic"], ability_adjustments = { STR = 24, DEX = 2 }, summary = "Large Construct (Extraplanar); CR 8, LA —; 13d10+30 hp (101 hp); speed 40 ft., 10-ft. reach; +17 natural armor (AC 27); 2 slams 1d8+12; DR 10/magic; 1 Menu C ability (or 2 Menu B)." },
+  { id = "Astral Construct (8th Level)", name = "8th-Level Astral Construct", tier_label = "8th Level", size = "L", racial_hd = 16, page = 187, damage_reduction = ["15/magic"], ability_adjustments = { STR = 28, DEX = 2 }, summary = "Large Construct (Extraplanar); CR 9, LA —; 16d10+30 hp (118 hp); speed 40 ft., 10-ft. reach; +19 natural armor (AC 29); 2 slams 1d8+14; DR 15/magic; 1 Menu C ability." },
+  { id = "Astral Construct (9th Level)", name = "9th-Level Astral Construct", tier_label = "9th Level", size = "H", racial_hd = 19, speed_feet = 50, page = 187, damage_reduction = ["15/magic"], ability_adjustments = { STR = 32 }, summary = "Huge Construct (Extraplanar); CR 10, LA —; 19d10+40 hp (144 hp); speed 50 ft., 15-ft. reach; +25 natural armor (AC 33); 2 slams 2d6+16; DR 15/magic; 2 Menu C abilities." },
+]
 
 [[races]]
 id = "Brain Mole"

@@ -314,7 +314,7 @@ page = 221
 id = "Shadow (Greater)"
 name = "Greater Shadow"
 species_family = "Shadow"
-branch_axis = "monster_age_tier"
+branch_axis = "advanced_variant"
 counts_as = ["Shadow"]
 size = "M"
 speed_feet = 0
@@ -1119,95 +1119,34 @@ effects = [
 summary = "CR 21 · 20d8 HD · Size H · Speed 60 ft. (40 ft. in half-plate) · Space/Reach 15 ft./15 ft. · Natural armor +19 · Gargantuan +3 adamantine warhammer (4d6+27/x3) or 2 slams 1d8+16 · SA: Oversized weapon, SLAs (CL 20th: at will chain lightning, charm monster, cure critical wounds, fire storm, greater dispel magic, hold monster, invisibility, invisibility purge, levitate, persistent image, polymorph; 3/day etherealness, word of chaos, summon nature's ally IX; 1/day gate, maze, meteor swarm, plus alignment SLAs) · SQ: DR 15/lawful, SR 32, darkvision 60 ft., chaotic-aligned attacks · Languages: Abyssal, Celestial, Common, Draconic, Giant · Always Chaotic."
 page = 242
 
-[[races]]
-id = "Tojanida (Juvenile)"
-name = "Juvenile Tojanida"
+[[tiered_species]]
+species_id = "tojanida"
 species_family = "Tojanida"
-branch_axis = "monster_age_tier"
-counts_as = ["Tojanida"]
-size = "S"
-speed_feet = 10
+chassis = "age_tier"
 creature_type = "Outsider"
 subtypes = ["Extraplanar", "Water"]
-ability_adjustments = { STR = 4, DEX = 2, CON = 4, WIS = 2, CHA = -2 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 3
-racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 10, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.243", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.243", reason = "Natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Search", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.243", reason = "All-around vision" } } }, source = { source = "Monster Manual, p.243", reason = "All-around vision" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.243", reason = "All-around vision" } } }, source = { source = "Monster Manual, p.243", reason = "All-around vision" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.243", reason = "Racial skill bonus" } } }, source = { source = "Monster Manual, p.243", reason = "Racial skill bonus" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Swim 90 ft." }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Improved Grab (Ex)" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Ink Cloud (Ex)" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "All-Around Vision (Ex)" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Acid and Cold" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Electricity 10 and Fire 10" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-]
-summary = "CR 3 · 3d8 HD · Size S · Speed 10 ft., swim 90 ft. · Space/Reach 5 ft./5 ft. · Natural armor +10 · Bite 2d6 and 2 claws 1d4 · SA: Improved grab, ink cloud (30-ft. sphere/stream, Ref DC 13) · SQ: All-around vision (+4 Search/Spot, cannot be flanked), darkvision 60 ft., immunity to acid/cold, electricity/fire resistance 10 · Racial skills: +8 Swim · Languages: Aquan · Always N."
-page = 243
-
-[[races]]
-id = "Tojanida (Adult)"
-name = "Adult Tojanida"
-species_family = "Tojanida"
-branch_axis = "monster_age_tier"
 counts_as = ["Tojanida"]
-size = "M"
 speed_feet = 10
-creature_type = "Outsider"
-subtypes = ["Extraplanar", "Water"]
-ability_adjustments = { STR = 6, DEX = 2, CON = 4, WIS = 2, CHA = -2 }
-vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 7
 racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 12, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.243", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.243", reason = "Natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Search", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.243", reason = "All-around vision" } } }, source = { source = "Monster Manual, p.243", reason = "All-around vision" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.243", reason = "All-around vision" } } }, source = { source = "Monster Manual, p.243", reason = "All-around vision" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.243", reason = "Racial skill bonus" } } }, source = { source = "Monster Manual, p.243", reason = "Racial skill bonus" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Swim 90 ft." }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Improved Grab (Ex)" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Ink Cloud (Ex)" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "All-Around Vision (Ex)" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Acid and Cold" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Electricity 10 and Fire 10" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-]
-summary = "CR 5 · 7d8 HD · Size M · Speed 10 ft., swim 90 ft. · Space/Reach 5 ft./5 ft. · Natural armor +12 · Bite 2d8 and 2 claws 1d6 · SA: Improved grab, ink cloud (30-ft. sphere/stream, Ref DC 15) · SQ: All-around vision (+4 Search/Spot, cannot be flanked), darkvision 60 ft., immunity to acid/cold, electricity/fire resistance 10 · Racial skills: +8 Swim · Languages: Aquan · Always N."
-page = 243
-
-[[races]]
-id = "Tojanida (Elder)"
-name = "Elder Tojanida"
-species_family = "Tojanida"
-branch_axis = "monster_age_tier"
-counts_as = ["Tojanida"]
-size = "L"
-speed_feet = 10
-creature_type = "Outsider"
-subtypes = ["Extraplanar", "Water"]
-ability_adjustments = { STR = 12, DEX = 2, CON = 8, WIS = 2, CHA = -2 }
 vision = ["Darkvision (60 ft.)"]
-playability = "non_playable"
-racial_hd = 15
-racial_hit_die = 8
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 14, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.243", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.243", reason = "Natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Search", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.243", reason = "All-around vision" } } }, source = { source = "Monster Manual, p.243", reason = "All-around vision" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.243", reason = "All-around vision" } } }, source = { source = "Monster Manual, p.243", reason = "All-around vision" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.243", reason = "Racial skill bonus" } } }, source = { source = "Monster Manual, p.243", reason = "Racial skill bonus" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Swim 90 ft." }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Improved Grab (Ex)" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Ink Cloud (Ex)" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "All-Around Vision (Ex)" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Acid and Cold" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Electricity 10 and Fire 10" }, source = { source = "Monster Manual, p.243", reason = "Racial trait" } },
-]
-summary = "CR 9 · 15d8 HD · Size L · Speed 10 ft., swim 90 ft. · Space/Reach 10 ft./5 ft. · Natural armor +14 · Bite 4d6 and 2 claws 1d8 · SA: Improved grab, ink cloud (30-ft. sphere/stream, Ref DC 21) · SQ: All-around vision (+4 Search/Spot, cannot be flanked), darkvision 60 ft., immunity to acid/cold, electricity/fire resistance 10 · Racial skills: +8 Swim · Languages: Aquan · Always N."
 page = 243
+source_book = "Monster Manual"
+base_effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Search", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "{source}", reason = "All-around vision" } } }, source = { source = "{source}", reason = "All-around vision" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "{source}", reason = "All-around vision" } } }, source = { source = "{source}", reason = "All-around vision" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Swim", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "Racial", source = { source = "{source}", reason = "Racial skill bonus" } } }, source = { source = "{source}", reason = "Racial skill bonus" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Swim 90 ft." }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Improved Grab (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Ink Cloud (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "All-Around Vision (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Acid and Cold" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Electricity 10 and Fire 10" }, source = { source = "{source}", reason = "Racial trait" } },
+]
+tiers = [
+  { id = "Tojanida (Juvenile)", name = "Juvenile Tojanida", tier_label = "Juvenile", size = "S", racial_hd = 3, natural_armor = 10, ability_adjustments = { STR = 4, DEX = 2, CON = 4, WIS = 2, CHA = -2 }, summary = "CR 3 · 3d8 HD · Size S · Speed 10 ft., swim 90 ft. · Space/Reach 5 ft./5 ft. · Natural armor +10 · Bite 2d6 and 2 claws 1d4 · SA: Improved grab, ink cloud (30-ft. sphere/stream, Ref DC 13) · SQ: All-around vision (+4 Search/Spot, cannot be flanked), darkvision 60 ft., immunity to acid/cold, electricity/fire resistance 10 · Racial skills: +8 Swim · Languages: Aquan · Always N." },
+  { id = "Tojanida (Adult)", name = "Adult Tojanida", tier_label = "Adult", size = "M", racial_hd = 7, natural_armor = 12, ability_adjustments = { STR = 6, DEX = 2, CON = 4, WIS = 2, CHA = -2 }, summary = "CR 5 · 7d8 HD · Size M · Speed 10 ft., swim 90 ft. · Space/Reach 5 ft./5 ft. · Natural armor +12 · Bite 2d8 and 2 claws 1d6 · SA: Improved grab, ink cloud (30-ft. sphere/stream, Ref DC 15) · SQ: All-around vision (+4 Search/Spot, cannot be flanked), darkvision 60 ft., immunity to acid/cold, electricity/fire resistance 10 · Racial skills: +8 Swim · Languages: Aquan · Always N." },
+  { id = "Tojanida (Elder)", name = "Elder Tojanida", tier_label = "Elder", size = "L", racial_hd = 15, natural_armor = 14, ability_adjustments = { STR = 12, DEX = 2, CON = 8, WIS = 2, CHA = -2 }, summary = "CR 9 · 15d8 HD · Size L · Speed 10 ft., swim 90 ft. · Space/Reach 10 ft./5 ft. · Natural armor +14 · Bite 4d6 and 2 claws 1d8 · SA: Improved grab, ink cloud (30-ft. sphere/stream, Ref DC 21) · SQ: All-around vision (+4 Search/Spot, cannot be flanked), darkvision 60 ft., immunity to acid/cold, electricity/fire resistance 10 · Racial skills: +8 Swim · Languages: Aquan · Always N." },
+]
 
 [[races]]
 id = "Umber Hulk"
@@ -1233,7 +1172,7 @@ page = 248
 id = "Umber Hulk (Truly Horrid)"
 name = "Truly Horrid Umber Hulk"
 species_family = "Umber Hulk"
-branch_axis = "monster_age_tier"
+branch_axis = "advanced_variant"
 counts_as = ["Umber Hulk"]
 size = "H"
 speed_feet = 20
@@ -1391,7 +1330,7 @@ page = 257
 id = "Wraith (Dread)"
 name = "Dread Wraith"
 species_family = "Wraith"
-branch_axis = "monster_age_tier"
+branch_axis = "advanced_variant"
 counts_as = ["Wraith"]
 size = "L"
 speed_feet = 0
@@ -1442,94 +1381,37 @@ effects = [
 summary = "CR 6 · 7d12 HD · Size L · Speed 20 ft., fly 60 ft. (poor) · Space/Reach 10 ft./5 ft. · Natural armor +8 · Sting 1d6 + poison, bite 2d8, 2 wings 1d8, 2 talons 2d6 · SA: Improved grab, poison (Fort DC 17 [19 w/ Ability Focus], 2d6 Con/2d6 Con) · SQ: Darkvision 60 ft., low-light vision, scent, immunity to sleep/paralysis · Bonus feat: Multiattack · Racial skills: +3 Spot · Languages: Draconic · Usually N."
 page = 259
 
-[[races]]
-id = "Xorn (Minor)"
-name = "Minor Xorn"
+[[tiered_species]]
+species_id = "xorn"
 species_family = "Xorn"
-branch_axis = "monster_age_tier"
-counts_as = ["Xorn"]
-size = "S"
-speed_feet = 20
+chassis = "age_tier"
 creature_type = "Outsider"
 subtypes = ["Earth", "Extraplanar"]
-ability_adjustments = { STR = 4, CON = 4 }
-vision = ["Darkvision (60 ft.)", "Tremorsense (60 ft.)"]
-playability = "non_playable"
-racial_hd = 3
-racial_hit_die = 8
-damage_reduction = ["5/bludgeoning"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 12, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.260", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.260", reason = "Natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Search", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.260", reason = "All-around vision" } } }, source = { source = "Monster Manual, p.260", reason = "All-around vision" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.260", reason = "All-around vision" } } }, source = { source = "Monster Manual, p.260", reason = "All-around vision" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Burrow 20 ft." }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "All-Around Vision (Ex)" }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Glide (Ex)" }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Cold and Fire" }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Electricity 10" }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-]
-summary = "CR 3 · 3d8 HD · Size S · Speed 20 ft., burrow 20 ft. · Space/Reach 5 ft./5 ft. · Natural armor +12 · Bite 2d8 and 3 claws 1d3 · SQ: All-around vision (+4 Search/Spot, cannot be flanked), DR 5/bludgeoning, earth glide, darkvision 60 ft., tremorsense 60 ft., immunity to cold/fire, electricity resistance 10 · Languages: Common, Terran · Usually N."
-page = 260
-
-[[races]]
-id = "Xorn (Average)"
-name = "Average Xorn"
-species_family = "Xorn"
-branch_axis = "monster_age_tier"
 counts_as = ["Xorn"]
-size = "M"
 speed_feet = 20
-creature_type = "Outsider"
-subtypes = ["Earth", "Extraplanar"]
-ability_adjustments = { STR = 6, CON = 4 }
-vision = ["Darkvision (60 ft.)", "Tremorsense (60 ft.)"]
-playability = "non_playable"
-racial_hd = 7
 racial_hit_die = 8
-damage_reduction = ["5/bludgeoning"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 14, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.260", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.260", reason = "Natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Search", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.260", reason = "All-around vision" } } }, source = { source = "Monster Manual, p.260", reason = "All-around vision" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.260", reason = "All-around vision" } } }, source = { source = "Monster Manual, p.260", reason = "All-around vision" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "cleave" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.260", reason = "Average Xorn racial bonus feat" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Burrow 20 ft." }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "All-Around Vision (Ex)" }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Glide (Ex)" }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Cold and Fire" }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Electricity 10" }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-]
-summary = "CR 6 · 7d8 HD · Size M · Speed 20 ft., burrow 20 ft. · Space/Reach 5 ft./5 ft. · Natural armor +14 · Bite 4d6 and 3 claws 1d4 · SQ: All-around vision (+4 Search/Spot, cannot be flanked), DR 5/bludgeoning, earth glide, darkvision 60 ft., tremorsense 60 ft., immunity to cold/fire, electricity resistance 10 · Bonus feat: Cleave · Languages: Common, Terran · Usually N."
-page = 260
-
-[[races]]
-id = "Xorn (Elder)"
-name = "Elder Xorn"
-species_family = "Xorn"
-branch_axis = "monster_age_tier"
-counts_as = ["Xorn"]
-size = "L"
-speed_feet = 20
-creature_type = "Outsider"
-subtypes = ["Earth", "Extraplanar"]
-ability_adjustments = { STR = 14, CON = 8 }
 vision = ["Darkvision (60 ft.)", "Tremorsense (60 ft.)"]
-playability = "non_playable"
-racial_hd = 15
-racial_hit_die = 8
-damage_reduction = ["5/bludgeoning"]
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 16, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.260", reason = "Natural armor" } } }, source = { source = "Monster Manual, p.260", reason = "Natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Search", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.260", reason = "All-around vision" } } }, source = { source = "Monster Manual, p.260", reason = "All-around vision" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.260", reason = "All-around vision" } } }, source = { source = "Monster Manual, p.260", reason = "All-around vision" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "cleave" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.260", reason = "Elder Xorn racial bonus feat" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Burrow 20 ft." }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "All-Around Vision (Ex)" }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Earth Glide (Ex)" }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Cold and Fire" }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Electricity 10" }, source = { source = "Monster Manual, p.260", reason = "Racial trait" } },
-]
-summary = "CR 8 · 15d8 HD · Size L · Speed 20 ft., burrow 20 ft. · Space/Reach 10 ft./10 ft. · Natural armor +16 · Bite 4d8 and 3 claws 1d6 · SQ: All-around vision (+4 Search/Spot, cannot be flanked), DR 5/bludgeoning, earth glide, darkvision 60 ft., tremorsense 60 ft., immunity to cold/fire, electricity resistance 10 · Bonus feat: Cleave · Languages: Common, Terran · Usually N."
 page = 260
+source_book = "Monster Manual"
+base_effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Search", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "{source}", reason = "All-around vision" } } }, source = { source = "{source}", reason = "All-around vision" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 4, denominator = 1 }, bonus_type = "Racial", source = { source = "{source}", reason = "All-around vision" } } }, source = { source = "{source}", reason = "All-around vision" } },
+]
+scoped_effects = [
+  { min_tier = 1, effect = { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "cleave" }, ignore_prerequisites = true }, source = { source = "{source}", reason = "{name} racial bonus feat" } } },
+]
+post_effects = [
+  { phase = "race", action = { action = "grant_special_ability", name = "Burrow 20 ft." }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "All-Around Vision (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Earth Glide (Ex)" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Immunity to Cold and Fire" }, source = { source = "{source}", reason = "Racial trait" } },
+  { phase = "race", action = { action = "grant_special_ability", name = "Resistance to Electricity 10" }, source = { source = "{source}", reason = "Racial trait" } },
+]
+tiers = [
+  { id = "Xorn (Minor)", name = "Minor Xorn", tier_label = "Minor", size = "S", racial_hd = 3, natural_armor = 12, damage_reduction = ["5/bludgeoning"], ability_adjustments = { STR = 4, CON = 4 }, summary = "CR 3 · 3d8 HD · Size S · Speed 20 ft., burrow 20 ft. · Space/Reach 5 ft./5 ft. · Natural armor +12 · Bite 2d8 and 3 claws 1d3 · SQ: All-around vision (+4 Search/Spot, cannot be flanked), DR 5/bludgeoning, earth glide, darkvision 60 ft., tremorsense 60 ft., immunity to cold/fire, electricity resistance 10 · Languages: Common, Terran · Usually N." },
+  { id = "Xorn (Average)", name = "Average Xorn", tier_label = "Average", size = "M", racial_hd = 7, natural_armor = 14, damage_reduction = ["5/bludgeoning"], ability_adjustments = { STR = 6, CON = 4 }, summary = "CR 6 · 7d8 HD · Size M · Speed 20 ft., burrow 20 ft. · Space/Reach 5 ft./5 ft. · Natural armor +14 · Bite 4d6 and 3 claws 1d4 · SQ: All-around vision (+4 Search/Spot, cannot be flanked), DR 5/bludgeoning, earth glide, darkvision 60 ft., tremorsense 60 ft., immunity to cold/fire, electricity resistance 10 · Bonus feat: Cleave · Languages: Common, Terran · Usually N." },
+  { id = "Xorn (Elder)", name = "Elder Xorn", tier_label = "Elder", size = "L", racial_hd = 15, natural_armor = 16, damage_reduction = ["5/bludgeoning"], ability_adjustments = { STR = 14, CON = 8 }, summary = "CR 8 · 15d8 HD · Size L · Speed 20 ft., burrow 20 ft. · Space/Reach 10 ft./10 ft. · Natural armor +16 · Bite 4d8 and 3 claws 1d6 · SQ: All-around vision (+4 Search/Spot, cannot be flanked), DR 5/bludgeoning, earth glide, darkvision 60 ft., tremorsense 60 ft., immunity to cold/fire, electricity resistance 10 · Bonus feat: Cleave · Languages: Common, Terran · Usually N." },
+]
 
 [[races]]
 id = "Yrthak"

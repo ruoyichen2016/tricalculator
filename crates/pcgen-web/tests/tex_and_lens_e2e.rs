@@ -1513,3 +1513,120 @@ async fn web_pf1_art_slot_tree_preview_conflict_and_creature_body_lens_e2e() {
 
     let _ = std::fs::remove_dir_all(characters_root);
 }
+
+#[tokio::test]
+async fn web_progression_ref_and_advanced_variant_api_and_picker_e2e() {
+    let characters_root = temp_characters_root("monster-prog-web");
+    let repo = CharacterRepository::new(characters_root.clone());
+    save_d35_lich_wizard(&repo);
+    let router = app(web_config(characters_root.clone()));
+
+    // 1. /api/options/races surfaces progression_ref metadata and AdvancedVariant on live wotc_canonical_35e.
+    let (st_dragon, _, body_dragon) = send_get(
+        &router,
+        "/api/options/races?pcc=data%2Fprofiles%2Fwotc_canonical_35e.toml&search=Black+Dragon",
+    )
+    .await;
+    assert_eq!(st_dragon, StatusCode::OK);
+    let dragon_json: serde_json::Value = match serde_json::from_slice(&body_dragon) {
+        Ok(v) => v,
+        Err(err) => panic!("parse dragon /api/options/races failed: {err}"),
+    };
+    let adult = match dragon_json["items"]
+        .as_array()
+        .and_then(|arr| arr.iter().find(|it| it["id"] == "Dragon (Black Adult)"))
+    {
+        Some(it) => it,
+        None => panic!("expected Dragon (Black Adult) in /api/options/races: {dragon_json}"),
+    };
+    assert_eq!(adult["progression_ref"]["chassis"], "true_dragon");
+    assert_eq!(adult["progression_ref"]["species_id"], "dragon_black");
+    assert_eq!(adult["progression_ref"]["tier_index"], 5);
+    assert_eq!(adult["progression_ref"]["tier_label"], "Adult");
+
+    let (st_adv, _, body_adv) = send_get(
+        &router,
+        "/api/options/races?pcc=data%2Fprofiles%2Fwotc_canonical_35e.toml&search=Greater+Barghest",
+    )
+    .await;
+    assert_eq!(st_adv, StatusCode::OK);
+    let adv_json: serde_json::Value = match serde_json::from_slice(&body_adv) {
+        Ok(v) => v,
+        Err(err) => panic!("parse advanced /api/options/races failed: {err}"),
+    };
+    let barghest = match adv_json["items"]
+        .as_array()
+        .and_then(|arr| arr.iter().find(|it| it["id"] == "Barghest (Greater)"))
+    {
+        Some(it) => it,
+        None => panic!("expected Barghest (Greater) in /api/options/races: {adv_json}"),
+    };
+    assert_eq!(barghest["branch_axis"], "advanced_variant");
+    assert_eq!(barghest["is_character_lineage"], serde_json::json!(false));
+    assert!(barghest.get("progression_ref").is_none());
+
+    // 2. Default /build isolates parametric monsters and AdvancedVariant; opt-in reveals clean badges.
+    let (st_def, _, body_def) = send_get(&router, "/build?id=szass-web").await;
+    assert_eq!(st_def, StatusCode::OK);
+    let html_def = String::from_utf8_lossy(&body_def);
+    assert!(!html_def.contains("<script"));
+    assert!(html_def.contains("Species Family: Elf"));
+    assert!(!html_def.contains("[True Dragon · Adult]"));
+    assert!(!html_def.contains("[Advanced]"));
+
+    for route in [
+        "/build?id=szass-web&include_monsters=1",
+        "/editor?id=szass-web&include_monsters=1",
+    ] {
+        let (st, _, body) = send_get(&router, route).await;
+        assert_eq!(st, StatusCode::OK);
+        let html = String::from_utf8_lossy(&body);
+        assert!(!html.contains("<script"));
+        assert!(
+            html.contains("[True Dragon · Adult]"),
+            "{route} missing [True Dragon · Adult]"
+        );
+        assert!(
+            html.contains("[Hydra Heads · 8-Headed]"),
+            "{route} missing [Hydra Heads · 8-Headed]"
+        );
+        assert!(html.contains("[Advanced]"), "{route} missing [Advanced]");
+    }
+
+    // 3. Selecting a parametric monster and an AdvancedVariant renders badges on CreatureBody card.
+    let rev0 = match repo.load("szass-web") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("load szass-web rev0 failed: {err}"),
+    };
+    let (_, html_dragon_body) = post_form_follow(
+        &router,
+        "/build",
+        &format!(
+            "id=szass-web&revision={rev0}&level=11&op=set_race&race_id=Dragon+%28Black+Adult%29"
+        ),
+    )
+    .await;
+    assert!(
+        html_dragon_body.contains("True Dragon · Adult"),
+        "expected True Dragon · Adult badge in CreatureBody card"
+    );
+
+    let rev1 = match repo.load("szass-web") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("load szass-web rev1 failed: {err}"),
+    };
+    let (_, html_adv_body) = post_form_follow(
+        &router,
+        "/build",
+        &format!(
+            "id=szass-web&revision={rev1}&level=11&op=set_race&race_id=Barghest+%28Greater%29"
+        ),
+    )
+    .await;
+    assert!(
+        html_adv_body.contains("<span class=\"badge\">Advanced</span>"),
+        "expected Advanced badge in CreatureBody card"
+    );
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}

@@ -1632,6 +1632,178 @@ fn cli_list_races_groups_families_and_isolates_monsters_by_default() {
     assert!(monsters_text.contains("non_playable_and_monsters:"));
     assert!(monsters_text.contains("[monster_age_tier]"));
     assert!(monsters_text.contains("[prebaked_template]"));
+    assert!(monsters_text.contains("[advanced_variant]"));
+    assert!(monsters_text.contains("Black Dragon [true_dragon: 12 tiers, Wyrmling..Great Wyrm]"));
+    assert!(monsters_text.contains("Hydra [hydra_heads: 8 tiers, 5-Headed..12-Headed]"));
+}
+
+fn write_parametric_monster_fixture_book(dir: &Path) -> String {
+    let book_path = dir.join("book.toml");
+    let mod_path = dir.join("races.toml");
+    let book_toml = r#"format = "gladius.book"
+id = "monster_cli_fixture"
+title = "Monster CLI Fixture"
+publisher = "Test"
+edition = "3.5e"
+tier = "wotc_core"
+stage = "rewritten"
+ruleset = "dnd35"
+includes = ["races.toml"]
+"#;
+    let mod_toml = r#"format = "gladius.module"
+
+[[races]]
+id = "Elf"
+name = "Elf"
+size = "M"
+speed_feet = 30
+playability = "playable"
+
+[[races]]
+id = "Greater Barghest"
+name = "Greater Barghest"
+species_family = "Barghest"
+branch_axis = "advanced_variant"
+size = "L"
+speed_feet = 30
+racial_hd = 9
+racial_hit_die = 8
+playability = "non_playable"
+
+[[true_dragons]]
+species_id = "dragon_black"
+species_name = "Black Dragon"
+id_prefix = "Dragon (Black "
+subtypes = ["Water"]
+speed_feet = 60
+base_hd = 4
+tiers = [
+  { size = "T", playability = "playable", level_adjustment = 3 },
+  { size = "S", playability = "playable", level_adjustment = 3 },
+  { size = "M", playability = "playable", level_adjustment = 3 },
+  { size = "M", playability = "playable", level_adjustment = 4 },
+  { size = "L" },
+  { size = "L" },
+  { size = "H" },
+  { size = "H" },
+  { size = "H" },
+  { size = "H" },
+  { size = "G" },
+  { size = "G" },
+]
+
+[[parametric_species]]
+kind = "hydra"
+species_id = "hydra"
+min_heads = 5
+max_heads = 12
+"#;
+    if let Err(err) = std::fs::write(&book_path, book_toml) {
+        panic!("write fixture book failed: {err}");
+    }
+    if let Err(err) = std::fs::write(&mod_path, mod_toml) {
+        panic!("write fixture races failed: {err}");
+    }
+    book_path.to_string_lossy().into_owned()
+}
+
+#[test]
+fn cli_list_races_groups_parametric_progressions_and_labels_advanced_variants() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("cli-parametric-races");
+    let book_arg = write_parametric_monster_fixture_book(tmp.path());
+
+    // 1. Default list-races stays strictly playable species only.
+    let playable_json_bytes = run_pcgen_ok(
+        &root,
+        &[
+            "list-races",
+            "--rule-profile",
+            &book_arg,
+            "--format",
+            "json",
+        ],
+    );
+    let playable: Value = match serde_json::from_slice(&playable_json_bytes) {
+        Ok(v) => v,
+        Err(err) => panic!("parse default list-races json failed: {err}"),
+    };
+    assert_eq!(playable["playable_race_count"], serde_json::json!(1));
+    assert_eq!(playable["monster_age_tier_count"], serde_json::json!(20));
+    assert_eq!(playable["advanced_variant_count"], serde_json::json!(1));
+    assert_eq!(
+        playable["non_playable_families"].as_array().map(Vec::len),
+        Some(0)
+    );
+    assert_eq!(
+        playable["progression_groups"].as_array().map(Vec::len),
+        Some(0)
+    );
+
+    let default_text = String::from_utf8_lossy(&run_pcgen_ok(
+        &root,
+        &["list-races", "--rule-profile", &book_arg],
+    ))
+    .into_owned();
+    assert!(default_text.contains("[family] Elf"));
+    assert!(!default_text.contains("Black Dragon [true_dragon"));
+    assert!(!default_text.contains("Hydra [hydra_heads"));
+    assert!(!default_text.contains("Greater Barghest"));
+
+    // 2. `--include-monsters` groups parametric tiers cleanly and labels AdvancedVariant.
+    let monster_text = String::from_utf8_lossy(&run_pcgen_ok(
+        &root,
+        &[
+            "list-races",
+            "--rule-profile",
+            &book_arg,
+            "--include-monsters",
+        ],
+    ))
+    .into_owned();
+    assert!(
+        monster_text.contains("Black Dragon [true_dragon: 12 tiers, Wyrmling..Great Wyrm]"),
+        "expected grouped Black Dragon summary, got:\n{monster_text}"
+    );
+    assert!(
+        monster_text.contains("Hydra [hydra_heads: 8 tiers, 5-Headed..12-Headed]"),
+        "expected grouped Hydra summary, got:\n{monster_text}"
+    );
+    assert!(
+        monster_text.contains("Greater Barghest\t[advanced_variant]"),
+        "expected advanced_variant label, got:\n{monster_text}"
+    );
+
+    let monster_json_bytes = run_pcgen_ok(
+        &root,
+        &[
+            "list-races",
+            "--rule-profile",
+            &book_arg,
+            "--include-monsters",
+            "--format",
+            "json",
+        ],
+    );
+    let monster_json: Value = match serde_json::from_slice(&monster_json_bytes) {
+        Ok(v) => v,
+        Err(err) => panic!("parse monster list-races json failed: {err}"),
+    };
+    let groups = match monster_json["progression_groups"].as_array() {
+        Some(arr) => arr,
+        None => panic!("expected progression_groups array"),
+    };
+    assert_eq!(groups.len(), 2);
+    assert_eq!(groups[0]["chassis"], "true_dragon");
+    assert_eq!(groups[0]["species_id"], "dragon_black");
+    assert_eq!(groups[0]["tier_count"], 12);
+    assert_eq!(groups[0]["first_tier_label"], "Wyrmling");
+    assert_eq!(groups[0]["last_tier_label"], "Great Wyrm");
+    assert_eq!(groups[1]["chassis"], "hydra_heads");
+    assert_eq!(groups[1]["species_id"], "hydra");
+    assert_eq!(groups[1]["tier_count"], 8);
+    assert_eq!(groups[1]["first_tier_label"], "5-Headed");
+    assert_eq!(groups[1]["last_tier_label"], "12-Headed");
 }
 
 #[test]

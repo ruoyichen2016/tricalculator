@@ -18,6 +18,7 @@ use axum::{
 };
 use pcgen_builder::{is_playable_character_lineage, starting_gold_for_class, CreateRequest};
 use pcgen_core::creature_body::RaceBranchAxis;
+use pcgen_core::monster_progression::MonsterProgressionRef;
 use pcgen_core::CompiledRulePack;
 use serde::Serialize;
 
@@ -40,6 +41,8 @@ struct EnrichedRaceOptionDetail {
     is_character_lineage: bool,
     counts_as: Vec<String>,
     alternate_racial_traits: Vec<AlternateRacialTraitOption>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    progression_ref: Option<MonsterProgressionRef>,
 }
 
 #[derive(Debug, Serialize)]
@@ -534,6 +537,11 @@ pub(crate) async fn race_search_options(
                             .to_lowercase()
                             .contains(search)
                         && !race.branch_axis.as_str().contains(search)
+                        && !race.progression_ref.as_ref().is_some_and(|prog| {
+                            prog.chassis.as_str().contains(search)
+                                || prog.species_id.to_lowercase().contains(search)
+                                || prog.tier_label.to_lowercase().contains(search)
+                        })
                     {
                         return false;
                     }
@@ -623,6 +631,7 @@ fn build_enriched_race_option(
         is_character_lineage: is_playable_character_lineage(race),
         counts_as: counts_set.into_iter().collect(),
         alternate_racial_traits,
+        progression_ref: race.progression_ref.clone(),
     }
 }
 

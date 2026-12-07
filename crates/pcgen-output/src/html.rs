@@ -158,6 +158,22 @@ fn render_creature_body_html(out: &mut String, snapshot: &CharacterSnapshot) {
         )
         .ok();
     }
+    if let Some(prog) = &body.progression_summary {
+        writeln!(
+            out,
+            "<tr><th>Progression</th><td>{}</td></tr>",
+            escape_html(prog)
+        )
+        .ok();
+    }
+    if body.is_advanced_variant {
+        writeln!(
+            out,
+            "<tr><th>Variant</th><td>Advanced Variant ({})</td></tr>",
+            escape_html(&body.branch_axis)
+        )
+        .ok();
+    }
     writeln!(
         out,
         "<tr><th>Creature Type</th><td>{}</td></tr>",

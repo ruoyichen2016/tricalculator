@@ -10,6 +10,7 @@ use pcgen_core::creature_body::{
     CreatureBody, RaceBranchAxis, TemplateCostModel,
 };
 use pcgen_core::domain::{RaceDefinition, RacePlayability, TemplateDefinition, TemplateKind};
+use pcgen_core::monster_progression::{MonsterChassisKind, MonsterProgressionRef};
 use pcgen_core::rule_lens::RuleLens;
 use pcgen_core::slot_algebra::{AttrValue, SlotConflictError, SlotPayload};
 use pcgen_core::{CompiledRulePack, CoreError};
@@ -31,6 +32,45 @@ pub struct RaceBranchEntry {
     pub size: String,
     pub counts_as: Vec<String>,
     pub art_count: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progression_ref: Option<MonsterProgressionRef>,
+}
+
+/// Summary grouping parametric monster progression tiers by `(chassis, species_id)`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MonsterProgressionGroup {
+    pub chassis: MonsterChassisKind,
+    pub species_id: String,
+    pub display_name: String,
+    pub species_family: String,
+    pub tier_count: usize,
+    pub first_tier_label: String,
+    pub last_tier_label: String,
+    pub min_racial_hd: u32,
+    pub max_racial_hd: u32,
+    pub tiers: Vec<RaceBranchEntry>,
+}
+
+impl MonsterProgressionGroup {
+    /// Human-readable range summary (e.g. `"Black Dragon [true_dragon: 12 tiers, Wyrmling..Great Wyrm]"`).
+    pub fn format_summary(&self) -> String {
+        let unit = if self.tier_count == 1 {
+            "tier"
+        } else {
+            "tiers"
+        };
+        let range = if self.first_tier_label == self.last_tier_label {
+            self.first_tier_label.clone()
+        } else {
+            format!("{}..{}", self.first_tier_label, self.last_tier_label)
+        };
+        format!(
+            "{} [{}: {} {unit}, {range}]",
+            self.display_name,
+            self.chassis.as_str(),
+            self.tier_count,
+        )
+    }
 }
 
 /// One species family grouping its optional base species and derived branches.
@@ -56,10 +96,15 @@ impl RaceFamilyGroup {
     pub fn total_count(&self) -> usize {
         usize::from(self.base.is_some()) + self.branches.len()
     }
+
+    /// Group parametric monster progression tiers inside this family by `(chassis, species_id)`.
+    pub fn progression_groups(&self) -> Vec<MonsterProgressionGroup> {
+        group_progression_tiers(self.all_entries())
+    }
 }
 
 /// Structured 2-level race tree separating playable character lineages from
-/// monster age tiers, prebaked templates, and non-playable species.
+/// monster age tiers, prebaked templates, advanced variants, and non-playable species.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RaceFamilyTree {
     pub playable_families: Vec<RaceFamilyGroup>,
@@ -68,6 +113,8 @@ pub struct RaceFamilyTree {
     pub non_playable_race_count: usize,
     pub monster_age_tier_count: usize,
     pub prebaked_template_count: usize,
+    #[serde(default)]
+    pub advanced_variant_count: usize,
 }
 
 impl RaceFamilyTree {
@@ -77,6 +124,127 @@ impl RaceFamilyTree {
             .iter()
             .chain(self.non_playable_families.iter())
     }
+
+    /// Group all included parametric monster progression tiers by `(chassis, species_id)`.
+    pub fn progression_groups(&self) -> Vec<MonsterProgressionGroup> {
+        group_progression_tiers(self.all_families().flat_map(RaceFamilyGroup::all_entries))
+    }
+}
+
+/// Group parametric [`RaceBranchEntry`] records carrying [`MonsterProgressionRef`]
+/// into deterministic [`MonsterProgressionGroup`] summaries keyed by `(chassis, species_id)`.
+pub fn group_progression_tiers<'a>(
+    entries: impl IntoIterator<Item = &'a RaceBranchEntry>,
+) -> Vec<MonsterProgressionGroup> {
+    let mut buckets: BTreeMap<(MonsterChassisKind, String), (String, Vec<RaceBranchEntry>)> =
+        BTreeMap::new();
+    for entry in entries {
+        let Some(ref prog) = entry.progression_ref else {
+            continue;
+        };
+        let key = (prog.chassis, prog.species_id.trim().to_ascii_lowercase());
+        let bucket = buckets
+            .entry(key)
+            .or_insert_with(|| (prog.species_id.clone(), Vec::new()));
+        bucket.1.push(entry.clone());
+    }
+
+    let mut groups = Vec::with_capacity(buckets.len());
+    for ((chassis, _), (species_id, mut tiers)) in buckets {
+        tiers.sort_by(|left, right| {
+            let l_idx = left
+                .progression_ref
+                .as_ref()
+                .map_or(u32::MAX, |p| p.tier_index);
+            let r_idx = right
+                .progression_ref
+                .as_ref()
+                .map_or(u32::MAX, |p| p.tier_index);
+            l_idx
+                .cmp(&r_idx)
+                .then_with(|| {
+                    left.name
+                        .to_ascii_lowercase()
+                        .cmp(&right.name.to_ascii_lowercase())
+                })
+                .then_with(|| left.race_id.cmp(&right.race_id))
+        });
+
+        let species_family = tiers
+            .first()
+            .map(|t| t.species_family.clone())
+            .unwrap_or_default();
+        let display_name = derive_progression_display_name(&species_id, &species_family, &tiers);
+        let first_tier_label = tiers
+            .first()
+            .and_then(|t| t.progression_ref.as_ref().map(|p| p.tier_label.clone()))
+            .unwrap_or_default();
+        let last_tier_label = tiers
+            .last()
+            .and_then(|t| t.progression_ref.as_ref().map(|p| p.tier_label.clone()))
+            .unwrap_or_default();
+        let min_racial_hd = tiers.iter().map(|t| t.racial_hd).min().unwrap_or(0);
+        let max_racial_hd = tiers.iter().map(|t| t.racial_hd).max().unwrap_or(0);
+        let tier_count = tiers.len();
+
+        groups.push(MonsterProgressionGroup {
+            chassis,
+            species_id,
+            display_name,
+            species_family,
+            tier_count,
+            first_tier_label,
+            last_tier_label,
+            min_racial_hd,
+            max_racial_hd,
+            tiers,
+        });
+    }
+    groups.sort_by(|left, right| {
+        left.display_name
+            .to_ascii_lowercase()
+            .cmp(&right.display_name.to_ascii_lowercase())
+            .then_with(|| left.chassis.cmp(&right.chassis))
+            .then_with(|| left.species_id.cmp(&right.species_id))
+    });
+    groups
+}
+
+fn derive_progression_display_name(
+    species_id: &str,
+    species_family: &str,
+    tiers: &[RaceBranchEntry],
+) -> String {
+    for sep in [", ", " ("] {
+        let prefixes: Vec<&str> = tiers
+            .iter()
+            .filter_map(|t| t.name.split_once(sep).map(|(head, _)| head.trim()))
+            .filter(|head| !head.is_empty())
+            .collect();
+        if prefixes.len() == tiers.len() {
+            if let Some(&first) = prefixes.first() {
+                if prefixes.iter().all(|p| p.eq_ignore_ascii_case(first)) {
+                    return first.to_string();
+                }
+            }
+        }
+    }
+    let trimmed_family = species_family.trim();
+    if !trimmed_family.is_empty() && trimmed_family.eq_ignore_ascii_case(species_id.trim()) {
+        return trimmed_family.to_string();
+    }
+    species_id
+        .split(['_', '-', ' '])
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => format!("{}{}", first.to_ascii_uppercase(), chars.as_str()),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Resolved Alternate Racial Trait metadata included in [`RacialArtStackPreview`].
@@ -167,12 +335,14 @@ pub fn group_races_by_family(
     let mut non_playable_entries = Vec::new();
     let mut monster_age_tier_count = 0usize;
     let mut prebaked_template_count = 0usize;
+    let mut advanced_variant_count = 0usize;
 
     for (key, race) in &pack.races {
-        if race.branch_axis == RaceBranchAxis::MonsterAgeTier {
-            monster_age_tier_count += 1;
-        } else if race.branch_axis == RaceBranchAxis::PrebakedTemplate {
-            prebaked_template_count += 1;
+        match race.branch_axis {
+            RaceBranchAxis::MonsterAgeTier => monster_age_tier_count += 1,
+            RaceBranchAxis::PrebakedTemplate => prebaked_template_count += 1,
+            RaceBranchAxis::AdvancedVariant => advanced_variant_count += 1,
+            _ => {}
         }
         let entry = build_branch_entry(key, race);
         if is_playable_character_lineage(race) {
@@ -198,6 +368,7 @@ pub fn group_races_by_family(
         non_playable_race_count,
         monster_age_tier_count,
         prebaked_template_count,
+        advanced_variant_count,
     }
 }
 
@@ -581,6 +752,40 @@ fn build_branch_entry(key: &str, race: &RaceDefinition) -> RaceBranchEntry {
         size: race.size.clone(),
         counts_as: counts_set.into_iter().collect(),
         art_count: race.alternate_racial_traits.len(),
+        progression_ref: race.progression_ref.clone(),
+    }
+}
+
+fn branch_entry_sort_key(
+    entry: &RaceBranchEntry,
+) -> (
+    RaceBranchAxis,
+    bool,
+    Option<MonsterChassisKind>,
+    String,
+    u32,
+    String,
+    String,
+) {
+    match &entry.progression_ref {
+        Some(prog) => (
+            entry.branch_axis,
+            false,
+            Some(prog.chassis),
+            prog.species_id.to_ascii_lowercase(),
+            prog.tier_index,
+            entry.name.to_ascii_lowercase(),
+            entry.race_id.clone(),
+        ),
+        None => (
+            entry.branch_axis,
+            true,
+            None,
+            String::new(),
+            0,
+            entry.name.to_ascii_lowercase(),
+            entry.race_id.clone(),
+        ),
     }
 }
 
@@ -601,16 +806,7 @@ fn fold_family_groups(entries: Vec<RaceBranchEntry>) -> Vec<RaceFamilyGroup> {
 
     let mut families = Vec::with_capacity(grouped.len());
     for (_, (family, mut members)) in grouped {
-        members.sort_by(|left, right| {
-            left.branch_axis
-                .cmp(&right.branch_axis)
-                .then_with(|| {
-                    left.name
-                        .to_ascii_lowercase()
-                        .cmp(&right.name.to_ascii_lowercase())
-                })
-                .then_with(|| left.race_id.cmp(&right.race_id))
-        });
+        members.sort_by_key(branch_entry_sort_key);
 
         let base_idx = members
             .iter()

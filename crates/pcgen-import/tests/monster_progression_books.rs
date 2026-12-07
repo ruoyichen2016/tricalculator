@@ -3,10 +3,13 @@
 //! error guards and exact 1:1 field-by-field parity against real compiled Monster Manual entries.
 
 use pcgen_core::{
-    EntityCategory, EntityId, MonsterChassisKind, MonsterProgressionRef, RaceBranchAxis,
-    RaceDefinition,
+    CompiledEntity, CompiledRulePack, EffectAction, EntityCategory, EntityId, MonsterChassisKind,
+    MonsterProgressionRef, RaceBranchAxis, RaceDefinition, RacePlayability,
 };
-use pcgen_import::books::{compile_toml_source, read_book_manifest_with_modules};
+use pcgen_import::books::{
+    compile_toml_source, discover_book_manifests, read_book_manifest_with_modules,
+};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -340,4 +343,507 @@ tiers = [
         "expected tiered_species with true_dragon chassis to fail validation"
     );
     let _ = fs::remove_dir_all(&bad_chassis_dir);
+}
+
+const ADVANCED_VARIANT_SINGLETONS: [&str; 7] = [
+    "Barghest (Greater)",
+    "Hell Hound (Nessian Warhound)",
+    "Nightmare (Cauchemar)",
+    "Ooze (Elder Black Pudding)",
+    "Shadow (Greater)",
+    "Umber Hulk (Truly Horrid)",
+    "Wraith (Dread)",
+];
+
+fn compile_book_pack(book_id: &str) -> CompiledRulePack {
+    let path = repo_root()
+        .join("data/books")
+        .join(book_id)
+        .join("book.toml");
+    let Ok(pack) = compile_toml_source(&path) else {
+        panic!("failed to compile book '{book_id}' at {}", path.display());
+    };
+    pack
+}
+
+fn race_by_id<'a>(pack: &'a CompiledRulePack, race_id: &str) -> &'a RaceDefinition {
+    let Some(race) = pack.races.get(race_id) else {
+        panic!("pack missing expected race '{race_id}'");
+    };
+    race
+}
+
+fn race_entity_by_id<'a>(
+    pack: &'a CompiledRulePack,
+    book_id: &str,
+    race_id: &str,
+) -> &'a CompiledEntity {
+    let expected = EntityId::new("dnd35", book_id, "race", race_id);
+    let Some(entity) = pack
+        .entities
+        .iter()
+        .find(|e| e.category == EntityCategory::Race && e.id == expected)
+    else {
+        panic!("pack '{book_id}' missing Race CompiledEntity for '{race_id}'");
+    };
+    entity
+}
+
+fn has_special_ability(entity: &CompiledEntity, name: &str) -> bool {
+    entity.effects.iter().any(|eff| {
+        matches!(
+            &eff.action,
+            EffectAction::GrantSpecialAbility { name: sa } if sa == name
+        )
+    })
+}
+
+fn natural_armor_value(entity: &CompiledEntity) -> Option<i64> {
+    entity.effects.iter().find_map(|eff| match &eff.action {
+        EffectAction::Modify { modifier }
+            if modifier.target == "COMBAT.AC"
+                && modifier.bonus_type.as_deref() == Some("NaturalArmor")
+                && modifier.value.denominator() == 1 =>
+        {
+            Some(modifier.value.numerator())
+        }
+        _ => None,
+    })
+}
+
+fn has_granted_feat(entity: &CompiledEntity, feat_key: &str) -> bool {
+    entity.effects.iter().any(|eff| {
+        matches!(
+            &eff.action,
+            EffectAction::Grant { entity: granted, .. } if granted.key == feat_key
+        )
+    })
+}
+
+fn effect_index_by_feat(entity: &CompiledEntity, feat_key: &str) -> Option<usize> {
+    entity.effects.iter().position(|eff| {
+        matches!(
+            &eff.action,
+            EffectAction::Grant { entity: granted, .. } if granted.key == feat_key
+        )
+    })
+}
+
+fn effect_index_by_tag(entity: &CompiledEntity, tag: &str) -> Option<usize> {
+    entity
+        .effects
+        .iter()
+        .position(|eff| matches!(&eff.action, EffectAction::GrantTag { tag: t } if t == tag))
+}
+
+fn effect_index_by_special_ability(entity: &CompiledEntity, name: &str) -> Option<usize> {
+    entity.effects.iter().position(|eff| {
+        matches!(
+            &eff.action,
+            EffectAction::GrantSpecialAbility { name: sa } if sa == name
+        )
+    })
+}
+
+fn collect_races_toml_files(books_dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(books_dir) else {
+        panic!("failed to read {}", books_dir.display());
+    };
+    let mut files = Vec::new();
+    for entry in entries.flatten() {
+        let book_dir = entry.path();
+        if !book_dir.is_dir() {
+            continue;
+        }
+        let Ok(mod_entries) = fs::read_dir(&book_dir) else {
+            continue;
+        };
+        for mod_entry in mod_entries.flatten() {
+            let path = mod_entry.path();
+            if let Some(name) = path.file_name().and_then(|s| s.to_str()) {
+                if name.starts_with("races") && name.ends_with(".toml") {
+                    files.push(path);
+                }
+            }
+        }
+    }
+    files.sort();
+    files
+}
+
+#[test]
+fn all_compressed_books_have_224_parametric_tiers_7_advanced_variants_and_zero_flat_age_tiers() {
+    let books_dir = repo_root().join("data/books");
+    let races_files = collect_races_toml_files(&books_dir);
+    assert_eq!(
+        races_files.len(),
+        46,
+        "expected all 46 races*.toml files across data/books"
+    );
+    for path in &races_files {
+        let Ok(raw) = fs::read_to_string(path) else {
+            panic!("failed to read {}", path.display());
+        };
+        assert!(
+            !raw.contains("branch_axis = \"monster_age_tier\""),
+            "hand-written flat monster_age_tier row still present in {}",
+            path.display()
+        );
+    }
+
+    let Ok(manifests) = discover_book_manifests(&books_dir) else {
+        panic!(
+            "failed to discover book manifests in {}",
+            books_dir.display()
+        );
+    };
+    assert_eq!(manifests.len(), 115);
+    for manifest_path in &manifests {
+        let Ok((book, _)) = read_book_manifest_with_modules(manifest_path) else {
+            panic!("failed to read book manifest {}", manifest_path.display());
+        };
+        for race in &book.races {
+            assert_ne!(
+                race.branch_axis,
+                RaceBranchAxis::MonsterAgeTier,
+                "book '{}' [[races]] still contains flat MonsterAgeTier '{}'",
+                book.id,
+                race.id
+            );
+        }
+    }
+
+    let expected_books: [(&str, usize, usize, usize, usize, usize, usize); 4] = [
+        // (book_id, total_races, expanded_tiers, adv_variants, true_dragons, tiered_species, parametric_species)
+        ("mm", 570, 192, 7, 10, 12, 1),
+        ("magic_of_incarnum", 28, 17, 0, 1, 2, 0),
+        ("expanded_psionics_handbook", 43, 9, 0, 0, 1, 0),
+        ("the_minds_eye", 13, 6, 0, 0, 1, 0),
+    ];
+
+    let mut total_expanded = 0usize;
+    let mut total_advanced_variants = 0usize;
+    let mut found_singletons = BTreeSet::new();
+
+    for (book_id, total_races, exp_tiers, exp_adv, exp_dragons, exp_tiered, exp_param) in
+        expected_books
+    {
+        let book_path = books_dir.join(book_id).join("book.toml");
+        let Ok((manifest, _)) = read_book_manifest_with_modules(&book_path) else {
+            panic!("failed to read manifest for '{book_id}'");
+        };
+        assert_eq!(manifest.true_dragons.len(), exp_dragons);
+        assert_eq!(manifest.tiered_species.len(), exp_tiered);
+        assert_eq!(manifest.parametric_species.len(), exp_param);
+
+        let pack = compile_book_pack(book_id);
+        assert_eq!(pack.races.len(), total_races);
+
+        let mut book_expanded = 0usize;
+        let mut book_adv = 0usize;
+        for race in pack.races.values() {
+            match race.branch_axis {
+                RaceBranchAxis::MonsterAgeTier => {
+                    assert!(
+                        race.progression_ref.is_some(),
+                        "expanded MonsterAgeTier '{}' in '{book_id}' missing progression_ref",
+                        race.id
+                    );
+                    book_expanded += 1;
+                }
+                RaceBranchAxis::AdvancedVariant => {
+                    assert!(
+                        race.progression_ref.is_none(),
+                        "AdvancedVariant singleton '{}' should not carry progression_ref",
+                        race.id
+                    );
+                    assert!(!race.branch_axis.is_playable_tree_branch());
+                    assert!(!race.branch_axis.is_character_lineage());
+                    found_singletons.insert(race.id.clone());
+                    book_adv += 1;
+                }
+                _ => {
+                    assert!(
+                        race.progression_ref.is_none(),
+                        "non-tier race '{}' should not carry progression_ref",
+                        race.id
+                    );
+                }
+            }
+        }
+        assert_eq!(book_expanded, exp_tiers);
+        assert_eq!(book_adv, exp_adv);
+        total_expanded += book_expanded;
+        total_advanced_variants += book_adv;
+    }
+
+    assert_eq!(total_expanded, 224);
+    assert_eq!(total_advanced_variants, 7);
+    let expected_singletons: BTreeSet<String> = ADVANCED_VARIANT_SINGLETONS
+        .iter()
+        .map(|s| (*s).to_string())
+        .collect();
+    assert_eq!(found_singletons, expected_singletons);
+}
+
+#[test]
+fn compressed_monster_books_spot_check_dragons_elementals_and_hydras() {
+    let mm = compile_book_pack("mm");
+    let moi = compile_book_pack("magic_of_incarnum");
+
+    // MM True Dragons: playable wyrmling + high-age traits & age-gated abilities.
+    let black_w = race_by_id(&mm, "Dragon (Black Wyrmling)");
+    assert_eq!(black_w.playability, RacePlayability::Playable);
+    assert_eq!(black_w.level_adjustment, Some(3));
+    assert_eq!(black_w.racial_hd, 4);
+    assert_eq!(
+        black_w.progression_ref,
+        Some(MonsterProgressionRef {
+            chassis: MonsterChassisKind::TrueDragon,
+            species_id: "dragon_black".to_string(),
+            tier_index: 0,
+            tier_label: "Wyrmling".to_string(),
+        })
+    );
+    let black_w_ent = race_entity_by_id(&mm, "mm", "Dragon (Black Wyrmling)");
+    assert_eq!(natural_armor_value(black_w_ent), Some(3));
+    assert!(has_special_ability(black_w_ent, "Water Breathing"));
+    assert!(!has_special_ability(black_w_ent, "Frightful Presence"));
+
+    let gold_gw = race_by_id(&mm, "Dragon (Gold Great Wyrm)");
+    assert_eq!(gold_gw.playability, RacePlayability::NonPlayable);
+    assert_eq!(gold_gw.racial_hd, 41);
+    assert_eq!(gold_gw.traits.damage_reduction.len(), 1);
+    let gold_gw_ent = race_entity_by_id(&mm, "mm", "Dragon (Gold Great Wyrm)");
+    assert_eq!(natural_armor_value(gold_gw_ent), Some(40));
+    for sa in [
+        "Luck Bonus",
+        "Detect Gems",
+        "Frightful Presence",
+        "Crush",
+        "Tail Sweep",
+    ] {
+        assert!(has_special_ability(gold_gw_ent, sa), "missing {sa}");
+    }
+
+    let blue_juv_ent = race_entity_by_id(&mm, "mm", "Dragon (Blue Juvenile)");
+    assert!(has_special_ability(blue_juv_ent, "Sound Imitation"));
+    assert!(!has_special_ability(blue_juv_ent, "Frightful Presence"));
+
+    let white_old_ent = race_entity_by_id(&mm, "mm", "Dragon (White Old)");
+    assert!(has_special_ability(white_old_ent, "Freezing Fog"));
+    assert!(has_special_ability(white_old_ent, "Crush"));
+
+    let brass_gw_ent = race_entity_by_id(&mm, "mm", "Dragon (Brass Great Wyrm)");
+    assert!(has_special_ability(brass_gw_ent, "Summon Djinni"));
+    assert!(has_special_ability(brass_gw_ent, "Tail Sweep"));
+
+    // Magic of Incarnum True Dragon: custom NA curve & emit_standard_dragon_traits = false.
+    let inc_w = race_by_id(&moi, "Dragon (Incarnum Wyrmling)");
+    assert_eq!(inc_w.playability, RacePlayability::Playable);
+    assert_eq!(inc_w.level_adjustment, Some(2));
+    assert_eq!(inc_w.racial_hd, 4);
+    let inc_w_ent = race_entity_by_id(&moi, "magic_of_incarnum", "Dragon (Incarnum Wyrmling)");
+    assert_eq!(natural_armor_value(inc_w_ent), Some(2));
+    assert!(has_special_ability(
+        inc_w_ent,
+        "Resonating Breath (Su, 15-ft. cone, 1d8 + essentia drain)"
+    ));
+
+    let inc_gw = race_by_id(&moi, "Dragon (Incarnum Great Wyrm)");
+    assert_eq!(inc_gw.racial_hd, 37);
+    assert_eq!(
+        inc_gw.progression_ref,
+        Some(MonsterProgressionRef {
+            chassis: MonsterChassisKind::TrueDragon,
+            species_id: "dragon_incarnum".to_string(),
+            tier_index: 11,
+            tier_label: "Great Wyrm".to_string(),
+        })
+    );
+    let inc_gw_ent = race_entity_by_id(&moi, "magic_of_incarnum", "Dragon (Incarnum Great Wyrm)");
+    assert_eq!(natural_armor_value(inc_gw_ent), Some(28));
+    assert!(!has_special_ability(inc_gw_ent, "Frightful Presence"));
+    assert!(!has_special_ability(inc_gw_ent, "Crush"));
+    assert!(!has_special_ability(inc_gw_ent, "Tail Sweep"));
+
+    // Elementals (4 species x 6 tiers).
+    let fire_huge = race_by_id(&mm, "Elemental (Fire Huge)");
+    assert_eq!(fire_huge.racial_hd, 16);
+    assert_eq!(fire_huge.speed_feet, 60);
+    assert_eq!(
+        fire_huge.progression_ref,
+        Some(MonsterProgressionRef {
+            chassis: MonsterChassisKind::ElementalTier,
+            species_id: "elemental_fire".to_string(),
+            tier_index: 3,
+            tier_label: "Huge".to_string(),
+        })
+    );
+    let water_greater_ent = race_entity_by_id(&mm, "mm", "Elemental (Water Greater)");
+    assert_eq!(natural_armor_value(water_greater_ent), Some(9));
+    assert!(has_special_ability(water_greater_ent, "Vortex (Su)"));
+
+    // All 8 Hydras (5..=12 heads): closed-form HD, NA, Fast Healing, and page citations.
+    for heads in 5u32..=12 {
+        let id = format!("Hydra ({heads}-Headed)");
+        let hydra = race_by_id(&mm, &id);
+        assert_eq!(hydra.racial_hd, heads);
+        assert_eq!(
+            hydra.progression_ref,
+            Some(MonsterProgressionRef {
+                chassis: MonsterChassisKind::HydraHeads,
+                species_id: "hydra".to_string(),
+                tier_index: heads,
+                tier_label: format!("{heads}-Headed"),
+            })
+        );
+        let ent = race_entity_by_id(&mm, "mm", &id);
+        assert_eq!(natural_armor_value(ent), Some(i64::from(heads + 1)));
+        assert!(has_special_ability(
+            ent,
+            &format!("Fast Healing ({})", 10 + heads)
+        ));
+        let expected_page = if heads <= 7 { "p.155" } else { "p.156" };
+        assert!(
+            ent.source.contains(expected_page),
+            "{id} citation '{}' missing {expected_page}",
+            ent.source
+        );
+    }
+}
+
+#[test]
+fn compressed_monster_books_spot_check_size_age_summon_tiers_and_advanced_variants() {
+    let mm = compile_book_pack("mm");
+    let moi = compile_book_pack("magic_of_incarnum");
+    let xph = compile_book_pack("expanded_psionics_handbook");
+    let tme = compile_book_pack("the_minds_eye");
+
+    // Size-tiered: Animated Object, Centipede, Scorpion, Spider, Shark.
+    let anim_tiny_ent = race_entity_by_id(&mm, "mm", "Animated Object (Tiny)");
+    assert_eq!(natural_armor_value(anim_tiny_ent), None);
+    assert!(!has_special_ability(anim_tiny_ent, "Trample (Ex)"));
+    assert!(anim_tiny_ent.source.contains("p.13"));
+
+    let anim_col_ent = race_entity_by_id(&mm, "mm", "Animated Object (Colossal)");
+    assert_eq!(natural_armor_value(anim_col_ent), Some(12));
+    assert!(has_special_ability(anim_col_ent, "Trample (Ex)"));
+    assert!(anim_col_ent.source.contains("p.14"));
+
+    assert!(has_granted_feat(
+        race_entity_by_id(&mm, "mm", "Monstrous Centipede (Large)"),
+        "weapon_finesse"
+    ));
+    assert!(!has_granted_feat(
+        race_entity_by_id(&mm, "mm", "Monstrous Centipede (Huge)"),
+        "weapon_finesse"
+    ));
+    assert!(has_granted_feat(
+        race_entity_by_id(&mm, "mm", "Monstrous Scorpion (Small)"),
+        "weapon_finesse"
+    ));
+    assert!(!has_granted_feat(
+        race_entity_by_id(&mm, "mm", "Monstrous Scorpion (Medium)"),
+        "weapon_finesse"
+    ));
+    assert!(has_granted_feat(
+        race_entity_by_id(&mm, "mm", "Monstrous Spider (Medium)"),
+        "weapon_finesse"
+    ));
+    assert!(!has_granted_feat(
+        race_entity_by_id(&mm, "mm", "Monstrous Spider (Large)"),
+        "weapon_finesse"
+    ));
+    let shark_huge = race_by_id(&mm, "Shark (Huge)");
+    assert_eq!(shark_huge.racial_hd, 10);
+    assert_eq!(
+        shark_huge.progression_ref.as_ref().map(|p| p.chassis),
+        Some(MonsterChassisKind::SizeTier)
+    );
+
+    // Age-tiered: Arrowhawk, Tojanida, Xorn (including exact scoped/extra effect ordering).
+    let ah_elder_ent = race_entity_by_id(&mm, "mm", "Arrowhawk (Elder)");
+    assert!(
+        matches!(
+            (
+                effect_index_by_feat(ah_elder_ent, "weapon_focus_(bite)"),
+                effect_index_by_tag(ah_elder_ent, "LANG|Auran"),
+            ),
+            (Some(feat_idx), Some(lang_idx)) if feat_idx < lang_idx
+        ),
+        "Arrowhawk (Elder) Weapon Focus (Bite) must be present and precede LANG|Auran"
+    );
+    let toj_adult = race_by_id(&mm, "Tojanida (Adult)");
+    assert_eq!(toj_adult.racial_hd, 7);
+    assert_eq!(
+        toj_adult.progression_ref.as_ref().map(|p| p.chassis),
+        Some(MonsterChassisKind::AgeTier)
+    );
+    let xorn_minor_ent = race_entity_by_id(&mm, "mm", "Xorn (Minor)");
+    assert!(!has_granted_feat(xorn_minor_ent, "cleave"));
+    let xorn_elder_ent = race_entity_by_id(&mm, "mm", "Xorn (Elder)");
+    assert!(
+        matches!(
+            (
+                effect_index_by_feat(xorn_elder_ent, "cleave"),
+                effect_index_by_special_ability(xorn_elder_ent, "Burrow 20 ft."),
+            ),
+            (Some(feat_idx), Some(burrow_idx)) if feat_idx < burrow_idx
+        ),
+        "Xorn (Elder) Cleave must be present and precede Burrow 20 ft."
+    );
+
+    // Summon-tiered: Astral Construct, Ecto Fragment, Soulspark, Midnight Construct.
+    let ac9 = race_by_id(&xph, "Astral Construct (9th Level)");
+    assert_eq!(ac9.racial_hd, 19);
+    assert_eq!(ac9.speed_feet, 50);
+    assert_eq!(
+        ac9.progression_ref,
+        Some(MonsterProgressionRef {
+            chassis: MonsterChassisKind::SummonTier,
+            species_id: "astral_construct".to_string(),
+            tier_index: 8,
+            tier_label: "9th Level".to_string(),
+        })
+    );
+    let ef_mote = race_by_id(&tme, "Ecto Fragment (Mote)");
+    assert_eq!(ef_mote.racial_hd, 4);
+    assert_eq!(ef_mote.traits.damage_reduction.len(), 1);
+    assert_eq!(
+        ef_mote.progression_ref.as_ref().map(|p| p.chassis),
+        Some(MonsterChassisKind::SummonTier)
+    );
+    let ss_greater = race_by_id(&moi, "Soulspark (Greater)");
+    assert_eq!(ss_greater.racial_hd, 8);
+    assert_eq!(
+        natural_armor_value(race_entity_by_id(
+            &moi,
+            "magic_of_incarnum",
+            "Soulspark (Greater)"
+        )),
+        Some(4)
+    );
+    let mc_greater = race_by_id(&moi, "Midnight Construct (Greater)");
+    assert_eq!(mc_greater.racial_hd, 16);
+    assert_eq!(mc_greater.speed_feet, 50);
+    assert_eq!(
+        natural_armor_value(race_entity_by_id(
+            &moi,
+            "magic_of_incarnum",
+            "Midnight Construct (Greater)"
+        )),
+        Some(18)
+    );
+
+    // All 7 promoted AdvancedVariant singletons in MM.
+    for singleton_id in ADVANCED_VARIANT_SINGLETONS {
+        let race = race_by_id(&mm, singleton_id);
+        assert_eq!(race.branch_axis, RaceBranchAxis::AdvancedVariant);
+        assert!(race.progression_ref.is_none());
+        assert!(
+            race.species_family.is_some(),
+            "AdvancedVariant '{singleton_id}' must keep species_family"
+        );
+    }
 }

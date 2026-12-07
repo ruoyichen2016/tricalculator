@@ -2,8 +2,9 @@
 
 use pcgen_core::abstract_values::{CritProfile, D20Mult, DiceTerm, ManeuverMod};
 use pcgen_core::class_play::PactQuality;
-use pcgen_core::creature_body::{CreatureBody, TemplateCostModel};
+use pcgen_core::creature_body::{CreatureBody, RaceBranchAxis, TemplateCostModel};
 use pcgen_core::domain::TemplateKind;
+use pcgen_core::monster_progression::{MonsterChassisKind, MonsterProgressionRef};
 use pcgen_core::rule_lens::{ContestLens, FavoredClassLens};
 use pcgen_core::shadow_magic::MysteryGrade;
 use pcgen_core::slot_algebra::SlotPayload;
@@ -899,6 +900,9 @@ impl DisplayAbilityRow {
 pub(crate) struct CreatureBodyDisplay {
     pub species_family: Option<String>,
     pub branch_axis: String,
+    pub is_advanced_variant: bool,
+    pub progression_ref: Option<MonsterProgressionRef>,
+    pub progression_summary: Option<String>,
     pub creature_type: String,
     pub subtypes: Vec<String>,
     pub augmented_subtypes: Vec<String>,
@@ -911,6 +915,27 @@ pub(crate) struct CreatureBodyDisplay {
     pub fort_ability_override: Option<String>,
     pub hp_ability_note: Option<String>,
     pub cost_summary: Option<String>,
+}
+
+/// Human-readable display label for a [`MonsterChassisKind`].
+pub(crate) fn monster_chassis_label(chassis: MonsterChassisKind) -> &'static str {
+    match chassis {
+        MonsterChassisKind::TrueDragon => "True Dragon",
+        MonsterChassisKind::ElementalTier => "Elemental Tier",
+        MonsterChassisKind::SizeTier => "Size Tier",
+        MonsterChassisKind::SummonTier => "Summon Tier",
+        MonsterChassisKind::AgeTier => "Age Tier",
+        MonsterChassisKind::HydraHeads => "Hydra Heads",
+    }
+}
+
+/// Human-readable progression badge (`"True Dragon · Adult"`, `"Hydra Heads · 8-Headed"`).
+pub(crate) fn format_progression_summary(prog: &MonsterProgressionRef) -> String {
+    format!(
+        "{} · {}",
+        monster_chassis_label(prog.chassis),
+        prog.tier_label
+    )
 }
 
 /// True when `stat` is declared a nonability (`—`) on `snapshot.creature_body`.
@@ -1041,9 +1066,17 @@ pub(crate) fn creature_body_display(snapshot: &CharacterSnapshot) -> Option<Crea
         }),
     };
 
+    let progression_summary = body
+        .progression_ref
+        .as_ref()
+        .map(format_progression_summary);
+
     Some(CreatureBodyDisplay {
         species_family: body.species_family.clone(),
         branch_axis: body.branch_axis.as_str().to_string(),
+        is_advanced_variant: body.branch_axis == RaceBranchAxis::AdvancedVariant,
+        progression_ref: body.progression_ref.clone(),
+        progression_summary,
         creature_type: body.creature_type.clone(),
         subtypes: body.subtypes.clone(),
         augmented_subtypes: body.augmented_subtypes.clone(),

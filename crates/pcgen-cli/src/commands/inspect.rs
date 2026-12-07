@@ -2,7 +2,10 @@ use crate::args::{ListRacesArgs, ListTemplatesArgs, ListVariantsArgs, TextOrJson
 use crate::helpers::available_anchors;
 use crate::rules::load_pack_from_source_args;
 use anyhow::{Context, Result};
-use pcgen_builder::{group_races_by_family, RaceBranchEntry, RaceFamilyGroup};
+use pcgen_builder::{
+    group_progression_tiers, group_races_by_family, MonsterProgressionGroup, RaceBranchEntry,
+    RaceFamilyGroup,
+};
 use pcgen_import::compile_pcc_cached;
 use std::collections::HashMap;
 
@@ -24,6 +27,16 @@ pub(crate) fn run_list_races(args: ListRacesArgs) -> Result<()> {
     let non_playable_families =
         filter_race_families(&tree.non_playable_families, needle.as_deref());
 
+    let progression_groups = if include_monsters {
+        group_progression_tiers(
+            non_playable_families
+                .iter()
+                .flat_map(RaceFamilyGroup::all_entries),
+        )
+    } else {
+        Vec::new()
+    };
+
     match format {
         TextOrJsonFormat::Json => {
             let payload = serde_json::json!({
@@ -32,28 +45,32 @@ pub(crate) fn run_list_races(args: ListRacesArgs) -> Result<()> {
                 "non_playable_race_count": tree.non_playable_race_count,
                 "monster_age_tier_count": tree.monster_age_tier_count,
                 "prebaked_template_count": tree.prebaked_template_count,
+                "advanced_variant_count": tree.advanced_variant_count,
                 "playable_families": playable_families,
                 "non_playable_families": non_playable_families,
+                "progression_groups": progression_groups,
             });
             println!("{}", serde_json::to_string_pretty(&payload)?);
         }
         TextOrJsonFormat::Text => {
             println!(
-                "playable_races: {} (families: {}); isolated_monsters: {} (monster_age_tier={}, prebaked_template={})",
+                "playable_races: {} (families: {}); isolated_monsters: {} (monster_age_tier={}, prebaked_template={}, advanced_variant={})",
                 tree.playable_race_count,
                 playable_families.len(),
                 tree.non_playable_race_count,
                 tree.monster_age_tier_count,
                 tree.prebaked_template_count,
+                tree.advanced_variant_count,
             );
-            print_family_list(&playable_families);
+            print_family_list(&playable_families, false);
             if include_monsters && !non_playable_families.is_empty() {
                 println!(
-                    "non_playable_and_monsters: {} (families: {})",
+                    "non_playable_and_monsters: {} (families: {}, parametric_species: {})",
                     tree.non_playable_race_count,
-                    non_playable_families.len()
+                    non_playable_families.len(),
+                    progression_groups.len(),
                 );
-                print_family_list(&non_playable_families);
+                print_family_list(&non_playable_families, true);
             }
         }
     }
@@ -101,18 +118,53 @@ fn race_entry_matches(entry: &RaceBranchEntry, needle: &str) -> bool {
         || entry.name.to_ascii_lowercase().contains(needle)
         || entry.species_family.to_ascii_lowercase().contains(needle)
         || entry.branch_axis.as_str().contains(needle)
+        || entry.progression_ref.as_ref().is_some_and(|prog| {
+            prog.chassis.as_str().contains(needle)
+                || prog.species_id.to_ascii_lowercase().contains(needle)
+                || prog.tier_label.to_ascii_lowercase().contains(needle)
+        })
 }
 
-fn print_family_list(families: &[RaceFamilyGroup]) {
+fn print_family_list(families: &[RaceFamilyGroup], collapse_progressions: bool) {
     for group in families {
         println!("[family] {} ({})", group.family, group.total_count());
         if let Some(ref base) = group.base {
             print_race_branch_line("*", base);
         }
-        for branch in &group.branches {
-            print_race_branch_line("-", branch);
+        if collapse_progressions {
+            let mut parametric: Vec<&RaceBranchEntry> = Vec::new();
+            let mut plain: Vec<&RaceBranchEntry> = Vec::new();
+            for branch in &group.branches {
+                if branch.progression_ref.is_some() {
+                    parametric.push(branch);
+                } else {
+                    plain.push(branch);
+                }
+            }
+            for prog_group in group_progression_tiers(parametric) {
+                print_progression_group_line(&prog_group);
+            }
+            for branch in plain {
+                print_race_branch_line("-", branch);
+            }
+        } else {
+            for branch in &group.branches {
+                print_race_branch_line("-", branch);
+            }
         }
     }
+}
+
+fn print_progression_group_line(group: &MonsterProgressionGroup) {
+    let hd_label = if group.min_racial_hd == group.max_racial_hd {
+        format!("HD={}", group.min_racial_hd)
+    } else {
+        format!("HD={}..{}", group.min_racial_hd, group.max_racial_hd)
+    };
+    println!(
+        "  ~ {}\t[monster_age_tier]\t{hd_label}",
+        group.format_summary()
+    );
 }
 
 fn print_race_branch_line(marker: &str, entry: &RaceBranchEntry) {

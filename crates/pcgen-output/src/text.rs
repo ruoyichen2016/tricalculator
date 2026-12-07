@@ -31,6 +31,12 @@ pub fn render_text(snapshot: &CharacterSnapshot) -> String {
         if let Some(family) = &body.species_family {
             writeln!(out, "Family:     {family} [{}]", body.branch_axis).ok();
         }
+        if let Some(prog) = &body.progression_summary {
+            writeln!(out, "Progression: {prog}").ok();
+        }
+        if body.is_advanced_variant {
+            writeln!(out, "Variant:    Advanced Variant [{}]", body.branch_axis).ok();
+        }
         writeln!(out, "Type:       {}", body.type_and_subtypes).ok();
         if !body.counts_as.is_empty() {
             writeln!(out, "Counts As:  {}", body.counts_as.join(", ")).ok();

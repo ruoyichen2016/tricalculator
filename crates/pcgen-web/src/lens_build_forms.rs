@@ -50,6 +50,7 @@ use pcgen_core::mechanisms::{
     ActionEconomyCost, ActorId, AuraConsent, ChoiceItem, ConcurrencyGroupId, ConcurrencySlot,
     DecisionSlotSpec, MechanismId, PoolResetCadence, RebindCadence as FormCadence, ReplacePolicy,
 };
+use pcgen_core::monster_progression::{MonsterChassisKind, MonsterProgressionRef};
 use pcgen_core::rule_lens::{
     AggLens, ConcentrationLens, ContestLens, CritStackLens, DrClosureLens, FavoredClassLens,
     FeatCadence, HorizonLens, SkillCutLens,
@@ -2578,13 +2579,44 @@ pub(crate) fn race_branch_axis_label(axis: RaceBranchAxis) -> &'static str {
         RaceBranchAxis::LesserVariant => "Lesser Variant",
         RaceBranchAxis::MonsterAgeTier => "Monster Age Tier",
         RaceBranchAxis::PrebakedTemplate => "Prebaked Template",
-        RaceBranchAxis::AdvancedVariant => "Advanced Variant",
+        RaceBranchAxis::AdvancedVariant => "Advanced",
     }
+}
+
+/// Human-readable display name for a [`MonsterChassisKind`].
+pub(crate) fn monster_chassis_label(chassis: MonsterChassisKind) -> &'static str {
+    match chassis {
+        MonsterChassisKind::TrueDragon => "True Dragon",
+        MonsterChassisKind::ElementalTier => "Elemental Tier",
+        MonsterChassisKind::SizeTier => "Size Tier",
+        MonsterChassisKind::SummonTier => "Summon Tier",
+        MonsterChassisKind::AgeTier => "Age Tier",
+        MonsterChassisKind::HydraHeads => "Hydra Heads",
+    }
+}
+
+/// Human-readable chassis/tier label (e.g. `"True Dragon · Adult"`, `"Hydra Heads · 8-Headed"`).
+pub(crate) fn format_progression_label(prog: &MonsterProgressionRef) -> String {
+    format!(
+        "{} · {}",
+        monster_chassis_label(prog.chassis),
+        prog.tier_label
+    )
 }
 
 fn format_race_option_label(entry: &RaceBranchEntry, is_branch: bool) -> String {
     let prefix = if is_branch { "↳ " } else { "" };
     let axis = race_branch_axis_label(entry.branch_axis);
+    let prog_part = entry
+        .progression_ref
+        .as_ref()
+        .map(|prog| format!(" [{}]", format_progression_label(prog)))
+        .unwrap_or_default();
+    let hd_part = if entry.racial_hd > 0 {
+        format!(", {} HD", entry.racial_hd)
+    } else {
+        String::new()
+    };
     let la_part = match entry.level_adjustment {
         Some(la) if la > 0 => format!(", LA +{la}"),
         Some(0) => String::new(),
@@ -2597,7 +2629,7 @@ fn format_race_option_label(entry: &RaceBranchEntry, is_branch: bool) -> String 
         String::new()
     };
     format!(
-        "{prefix}{} [{axis}] ({}{la_part}{art_part})",
+        "{prefix}{} [{axis}]{prog_part} ({}{hd_part}{la_part}{art_part})",
         entry.display_name, entry.size
     )
 }
@@ -2681,11 +2713,12 @@ pub(crate) fn build_race_family_select_groups(
             .races
             .get(selected_race_id)
             .map(|r| {
-                format!(
-                    "{} [Current · {}]",
-                    r.display_name,
-                    race_branch_axis_label(r.branch_axis)
-                )
+                let detail = r
+                    .progression_ref
+                    .as_ref()
+                    .map(format_progression_label)
+                    .unwrap_or_else(|| race_branch_axis_label(r.branch_axis).to_string());
+                format!("{} [Current · {detail}]", r.display_name)
             })
             .unwrap_or_else(|| format!("{selected_race_id} [Current]"));
         leading.push(SelectOption::new(selected_race_id, label).selected(true));
@@ -2776,15 +2809,18 @@ pub(crate) fn render_species_family_filter_bar(
         );
         let toggle_label = if include_monsters {
             format!(
-                "Hide monsters & prebaked templates ({} age tiers, {} prebaked)",
-                tree.monster_age_tier_count, tree.prebaked_template_count
+                "Hide monsters & prebaked templates ({} age tiers, {} prebaked, {} advanced)",
+                tree.monster_age_tier_count,
+                tree.prebaked_template_count,
+                tree.advanced_variant_count
             )
         } else {
             format!(
-                "Show monsters & prebaked templates ({} isolated: {} dragon/age tiers, {} prebaked)",
+                "Show monsters & prebaked templates ({} isolated: {} dragon/age tiers, {} prebaked, {} advanced)",
                 tree.non_playable_race_count,
                 tree.monster_age_tier_count,
-                tree.prebaked_template_count
+                tree.prebaked_template_count,
+                tree.advanced_variant_count
             )
         };
         let _ = write!(
@@ -2948,11 +2984,19 @@ pub(crate) fn render_creature_body_card(
     out.push_str("<div class=\"creature-body-card\"><h4>Resolved CreatureBody</h4><dl>");
     let _ = write!(
         out,
-        "<dt>Species &amp; Branch</dt><dd><strong>{}</strong> · Family: {} · Axis: <span class=\"badge\">{}</span></dd>",
+        "<dt>Species &amp; Branch</dt><dd><strong>{}</strong> · Family: {} · Axis: <span class=\"badge\">{}</span>",
         escape(&body.race_name),
         escape(family_label),
         escape(race_branch_axis_label(body.branch_axis))
     );
+    if let Some(ref prog) = body.progression_ref {
+        let _ = write!(
+            out,
+            " · Progression: <span class=\"badge\">{}</span>",
+            escape(&format_progression_label(prog))
+        );
+    }
+    out.push_str("</dd>");
     let _ = write!(
         out,
         "<dt>Creature Type &amp; Subtypes</dt><dd><strong>{}</strong> · Size: {}</dd>",

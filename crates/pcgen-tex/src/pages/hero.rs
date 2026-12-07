@@ -355,6 +355,14 @@ fn render_defenses_panel(
                 encode_tex_clamped(species, 36)
             ));
         }
+        if let Some(prog) = &cs.progression_badge {
+            lines.push(format!(
+                "\\textbf{{Progression:}} \\gladiusBadge{{{}}}",
+                encode_tex_clamped(prog, 28)
+            ));
+        } else if cs.is_advanced_variant {
+            lines.push("\\textbf{Variant:} \\gladiusBadge{Advanced}".to_string());
+        }
         if !cs.active_racial_traits.is_empty() {
             lines.push(format!(
                 "\\textbf{{Racial Traits:}} {}",

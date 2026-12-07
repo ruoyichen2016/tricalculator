@@ -162,7 +162,7 @@ fn build_gladius_flags(
         None
     };
     let creature_body = creature_body_display(snapshot).map(|body| {
-        json!({
+        let mut body_val = json!({
             "speciesFamily": body.species_family,
             "branchAxis": body.branch_axis,
             "creatureType": body.creature_type,
@@ -174,7 +174,19 @@ fn build_gladius_flags(
             "templates": body.templates_timeline,
             "hpAbilityOverride": body.hp_ability_override,
             "fortAbilityOverride": body.fort_ability_override,
-        })
+        });
+        if let Some(body_obj) = body_val.as_object_mut() {
+            if let Some(prog) = &body.progression_summary {
+                body_obj.insert("progression".to_string(), json!(prog));
+            }
+            if let Some(pref) = &body.progression_ref {
+                body_obj.insert("progressionRef".to_string(), json!(pref));
+            }
+            if body.is_advanced_variant {
+                body_obj.insert("isAdvancedVariant".to_string(), json!(true));
+            }
+        }
+        body_val
     });
     json!({
         "gladius": {
@@ -371,6 +383,15 @@ fn build_details(
                 map.insert("speciesFamily".to_string(), json!(family));
             }
             map.insert("branchAxis".to_string(), json!(body.branch_axis));
+            if let Some(prog) = &body.progression_summary {
+                map.insert("progression".to_string(), json!(prog));
+            }
+            if let Some(pref) = &body.progression_ref {
+                map.insert("progressionRef".to_string(), json!(pref));
+            }
+            if body.is_advanced_variant {
+                map.insert("isAdvancedVariant".to_string(), json!(true));
+            }
             map.insert("subtypes".to_string(), json!(body.subtypes));
             if !body.augmented_subtypes.is_empty() {
                 map.insert(

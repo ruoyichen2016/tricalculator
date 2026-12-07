@@ -1489,3 +1489,157 @@ fn all_seven_formats_surface_creature_body_nonabilities_arts_and_augmented_subty
     assert!(d35_actor["system"]["abilities"]["con"]["value"].is_null());
     assert!(d35_actor["system"]["details"].get("hpAbility").is_none());
 }
+
+#[test]
+fn all_seven_formats_surface_progression_ref_and_advanced_variant_cleanly() {
+    use pcgen_core::creature_body::{resolve_creature_body, RaceBranchAxis};
+    use pcgen_core::domain::{RaceDefinition, RacePlayability};
+    use pcgen_core::monster_progression::{MonsterChassisKind, MonsterProgressionRef};
+
+    // 1. Parametric monster tier (True Dragon · Adult) surfaces across all 7 formats.
+    let mut dragon_race = RaceDefinition::new("Dragon (Black Adult)", "Black Dragon, Adult");
+    dragon_race.species_family = Some("Dragon".to_string());
+    dragon_race.branch_axis = RaceBranchAxis::MonsterAgeTier;
+    dragon_race.playability = RacePlayability::NonPlayable;
+    dragon_race.size = "L".to_string();
+    dragon_race.racial_hd = 19;
+    dragon_race.racial_hit_die = Some(12);
+    dragon_race.traits.race_type = Some("Dragon".to_string());
+    dragon_race.traits.subtypes = vec!["Water".to_string()];
+    dragon_race.progression_ref = Some(MonsterProgressionRef {
+        chassis: MonsterChassisKind::TrueDragon,
+        species_id: "dragon_black".to_string(),
+        tier_index: 5,
+        tier_label: "Adult".to_string(),
+    });
+    let dragon_body = match resolve_creature_body(&dragon_race, &[], &[], &[], &RuleLens::dnd35()) {
+        Ok(b) => b,
+        Err(err) => panic!("resolve_creature_body dragon failed: {err}"),
+    };
+    let mut dragon_snap = rich_character_snapshot();
+    dragon_snap.name = "Vorgath".to_string();
+    dragon_snap.race_id = "Dragon (Black Adult)".to_string();
+    dragon_snap.creature_type = Some("Dragon".to_string());
+    dragon_snap.creature_body = Some(dragon_body);
+
+    for &format in OutputFormat::ALL {
+        let rendered = match render(&dragon_snap, format) {
+            Ok(s) => s,
+            Err(err) => panic!("{format:?} render dragon failed: {err}"),
+        };
+        assert!(
+            rendered.contains("True Dragon · Adult"),
+            "{format:?} missing progression summary 'True Dragon · Adult':\n{rendered}"
+        );
+    }
+
+    let dragon_json_raw = match render_json(&dragon_snap) {
+        Ok(s) => s,
+        Err(err) => panic!("render_json dragon failed: {err}"),
+    };
+    let dragon_json: serde_json::Value = match serde_json::from_str(&dragon_json_raw) {
+        Ok(v) => v,
+        Err(err) => panic!("parse dragon json failed: {err}"),
+    };
+    assert_eq!(
+        dragon_json["ancestry_summary"]["progression_summary"],
+        "True Dragon · Adult"
+    );
+    assert_eq!(
+        dragon_json["ancestry_summary"]["progression_ref"]["chassis"],
+        "true_dragon"
+    );
+    assert_eq!(
+        dragon_json["ancestry_summary"]["progression_ref"]["species_id"],
+        "dragon_black"
+    );
+    assert_eq!(
+        dragon_json["ancestry_summary"]["progression_ref"]["tier_index"],
+        5
+    );
+    assert_eq!(
+        dragon_json["ancestry_summary"]["progression_ref"]["tier_label"],
+        "Adult"
+    );
+
+    let dragon_csv = render_csv(&dragon_snap);
+    assert!(dragon_csv.contains("ancestry,progression,True Dragon · Adult"));
+    assert!(dragon_csv.contains("ancestry,progression_chassis,true_dragon"));
+    assert!(dragon_csv.contains("ancestry,progression_species,dragon_black"));
+    assert!(dragon_csv.contains("ancestry,progression_tier,Adult"));
+
+    let dragon_actor = build_foundry_vtt_actor(&dragon_snap);
+    assert_eq!(
+        dragon_actor["flags"]["gladius"]["creatureBody"]["progression"],
+        "True Dragon · Adult"
+    );
+    assert_eq!(
+        dragon_actor["flags"]["gladius"]["creatureBody"]["progressionRef"]["chassis"],
+        "true_dragon"
+    );
+    assert_eq!(
+        dragon_actor["system"]["details"]["progression"],
+        "True Dragon · Adult"
+    );
+
+    // 2. Singleton AdvancedVariant surfaces cleanly across all 7 formats.
+    let mut barghest_race = RaceDefinition::new("Greater Barghest", "Greater Barghest");
+    barghest_race.species_family = Some("Barghest".to_string());
+    barghest_race.branch_axis = RaceBranchAxis::AdvancedVariant;
+    barghest_race.playability = RacePlayability::NonPlayable;
+    barghest_race.size = "L".to_string();
+    barghest_race.racial_hd = 9;
+    barghest_race.traits.race_type = Some("Outsider".to_string());
+    let barghest_body =
+        match resolve_creature_body(&barghest_race, &[], &[], &[], &RuleLens::dnd35()) {
+            Ok(b) => b,
+            Err(err) => panic!("resolve_creature_body barghest failed: {err}"),
+        };
+    let mut barghest_snap = rich_character_snapshot();
+    barghest_snap.name = "Maw".to_string();
+    barghest_snap.race_id = "Greater Barghest".to_string();
+    barghest_snap.creature_type = Some("Outsider".to_string());
+    barghest_snap.creature_body = Some(barghest_body);
+
+    for &format in OutputFormat::ALL {
+        let rendered = match render(&barghest_snap, format) {
+            Ok(s) => s,
+            Err(err) => panic!("{format:?} render barghest failed: {err}"),
+        };
+        assert!(
+            rendered.contains("advanced_variant"),
+            "{format:?} missing advanced_variant marker:\n{rendered}"
+        );
+    }
+    assert!(render_text(&barghest_snap).contains("Variant:    Advanced Variant [advanced_variant]"));
+    assert!(
+        render_statblock(&barghest_snap).contains("Variant: Advanced Variant [advanced_variant]")
+    );
+    assert!(render_html(&barghest_snap).contains("Advanced Variant (advanced_variant)"));
+    assert!(render_csv(&barghest_snap).contains("ancestry,variant_badge,Advanced Variant"));
+    let barghest_actor = build_foundry_vtt_actor(&barghest_snap);
+    assert_eq!(
+        barghest_actor["flags"]["gladius"]["creatureBody"]["branchAxis"],
+        "advanced_variant"
+    );
+    assert_eq!(
+        barghest_actor["flags"]["gladius"]["creatureBody"]["isAdvancedVariant"],
+        true
+    );
+
+    // 3. Normal playable character emits zero progression/advanced noise.
+    let base_elf = RaceDefinition::new("Elf", "Elf");
+    let elf_body = match resolve_creature_body(&base_elf, &[], &[], &[], &RuleLens::dnd35()) {
+        Ok(b) => b,
+        Err(err) => panic!("resolve_creature_body elf failed: {err}"),
+    };
+    let mut elf_snap = rich_character_snapshot();
+    elf_snap.creature_body = Some(elf_body);
+    assert!(!render_text(&elf_snap).contains("Progression:"));
+    assert!(!render_text(&elf_snap).contains("Advanced Variant"));
+    let elf_actor = build_foundry_vtt_actor(&elf_snap);
+    assert!(elf_actor["system"]["details"].get("progression").is_none());
+    assert!(elf_actor["system"]["details"]
+        .get("isAdvancedVariant")
+        .is_none());
+}

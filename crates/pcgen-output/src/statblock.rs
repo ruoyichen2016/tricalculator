@@ -71,6 +71,12 @@ fn render_header(out: &mut String, snapshot: &CharacterSnapshot) {
         if let Some(family) = &body.species_family {
             writeln!(out, "Species Family: {family} [{}]", body.branch_axis).ok();
         }
+        if let Some(prog) = &body.progression_summary {
+            writeln!(out, "Progression: {prog}").ok();
+        }
+        if body.is_advanced_variant {
+            writeln!(out, "Variant: Advanced Variant [{}]", body.branch_axis).ok();
+        }
         if !body.counts_as.is_empty() {
             writeln!(out, "Counts As: {}", body.counts_as.join(", ")).ok();
         }

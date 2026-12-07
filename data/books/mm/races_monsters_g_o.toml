@@ -536,7 +536,7 @@ page = 144
 id = "Hell Hound (Nessian Warhound)"
 name = "Nessian Warhound"
 species_family = "Hell Hound"
-branch_axis = "monster_age_tier"
+branch_axis = "advanced_variant"
 counts_as = ["Hell Hound"]
 size = "L"
 speed_feet = 40
@@ -599,205 +599,23 @@ effects = [
 summary = "Tiny Construct; 2d10 HD; Con —; CR 1; Space/Reach 2-1/2 ft./0 ft.; Speed 20 ft., fly 50 ft. (good); +0 natural armor (AC 14); Bite (1d4-1 plus poison); Poison (Fort DC 13, 1 min sleep initial / 5d6 min sleep secondary), Telepathic Link (1,500 ft. to creator; deals 2d10 damage to master on death), Darkvision 60 ft., Low-Light Vision, Construct traits; Languages: Understands Common (cannot speak); Alignment same as creator (N)."
 page = 154
 
-[[races]]
-id = "Hydra (5-Headed)"
-name = "Five-Headed Hydra"
-species_family = "Hydra"
-branch_axis = "monster_age_tier"
-counts_as = ["Hydra"]
-size = "H"
-speed_feet = 20
-creature_type = "Magical Beast"
-ability_adjustments = { STR = 6, DEX = 2, CON = 10, INT = -8, CHA = -2 }
-vision = ["Darkvision (60 ft.)", "Low-Light", "Scent"]
-playability = "non_playable"
-racial_hd = 5
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 6, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.155", reason = "Five-headed hydra natural armor" } } }, source = { source = "Monster Manual, p.155", reason = "Five-headed hydra natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Listen", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.155", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.155", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.155", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.155", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "combat_reflexes" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.155", reason = "Hydra racial bonus feat" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Fast Healing (15)" }, source = { source = "Monster Manual, p.155", reason = "Hydra special quality" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Scent" }, source = { source = "Monster Manual, p.155", reason = "Hydra special quality" } },
-]
-summary = "Huge Magical Beast; 5d10 HD; CR 4; Space/Reach 15 ft./10 ft.; Speed 20 ft., swim 20 ft. (+8 racial Swim, can take 10); +6 natural armor; 5 bites (1d10+3); Fast Healing 15 (10 + original heads), Combat Reflexes (B, up to 5 AoOs per foe action), +2 racial Listen/Spot, Darkvision 60 ft., Low-Light Vision, Scent. Variants (p.156-157, CR 6): Pyrohydra (Fire subtype, immune fire, vulnerable cold, 5x 3d6 fire breath every 1d4 rds Ref DC 17) and Cryohydra (Cold subtype, immune cold, vulnerable fire, 5x 3d6 cold breath every 1d4 rds Ref DC 17); Always N."
+[[parametric_species]]
+kind = "hydra"
+species_id = "hydra"
+min_heads = 5
+max_heads = 12
 page = 155
-
-[[races]]
-id = "Hydra (6-Headed)"
-name = "Six-Headed Hydra"
-species_family = "Hydra"
-branch_axis = "monster_age_tier"
-counts_as = ["Hydra"]
-size = "H"
-speed_feet = 20
-creature_type = "Magical Beast"
-ability_adjustments = { STR = 6, DEX = 2, CON = 10, INT = -8, CHA = -2 }
-vision = ["Darkvision (60 ft.)", "Low-Light", "Scent"]
-playability = "non_playable"
-racial_hd = 6
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 7, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.155", reason = "Six-headed hydra natural armor" } } }, source = { source = "Monster Manual, p.155", reason = "Six-headed hydra natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Listen", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.155", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.155", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.155", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.155", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "combat_reflexes" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.155", reason = "Hydra racial bonus feat" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Fast Healing (16)" }, source = { source = "Monster Manual, p.155", reason = "Hydra special quality" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Scent" }, source = { source = "Monster Manual, p.155", reason = "Hydra special quality" } },
+source_book = "Monster Manual"
+page_by_heads = { "8" = 156, "9" = 156, "10" = 156, "11" = 156, "12" = 156 }
+summary_overrides = { "5" = "Huge Magical Beast; 5d10 HD; CR 4; Space/Reach 15 ft./10 ft.; Speed 20 ft., swim 20 ft. (+8 racial Swim, can take 10); +6 natural armor; 5 bites (1d10+3); Fast Healing 15 (10 + original heads), Combat Reflexes (B, up to 5 AoOs per foe action), +2 racial Listen/Spot, Darkvision 60 ft., Low-Light Vision, Scent. Variants (p.156-157, CR 6): Pyrohydra (Fire subtype, immune fire, vulnerable cold, 5x 3d6 fire breath every 1d4 rds Ref DC 17) and Cryohydra (Cold subtype, immune cold, vulnerable fire, 5x 3d6 cold breath every 1d4 rds Ref DC 17); Always N.", "12" = "Huge Magical Beast; 12d10 HD; CR 11; Space/Reach 15 ft./10 ft.; Speed 20 ft., swim 20 ft. (+8 racial Swim, can take 10); +13 natural armor; 12 bites (1d10+6, or 2d8+6 with Improved Natural Attack); Fast Healing 22, Combat Reflexes (B), +2 racial Listen/Spot, Darkvision 60 ft., Low-Light Vision, Scent. Variants (p.156-157, CR 13): Pyrohydra (Fire subtype, 12x 3d6 fire breath Ref DC 21) and Cryohydra (Cold subtype, 12x 3d6 cold breath Ref DC 21); Always N." }
+base_effects = [
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Listen", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "{source}", reason = "Multiple heads racial bonus" } } }, source = { source = "{source}", reason = "Multiple heads racial bonus" } },
+  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "{source}", reason = "Multiple heads racial bonus" } } }, source = { source = "{source}", reason = "Multiple heads racial bonus" } },
+  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "combat_reflexes" }, ignore_prerequisites = true }, source = { source = "{source}", reason = "Hydra racial bonus feat" } },
 ]
-summary = "Huge Magical Beast; 6d10 HD; CR 5; Space/Reach 15 ft./10 ft.; Speed 20 ft., swim 20 ft. (+8 racial Swim, can take 10); +7 natural armor; 6 bites (1d10+3); Fast Healing 16, Combat Reflexes (B), +2 racial Listen/Spot, Darkvision 60 ft., Low-Light Vision, Scent. Variants (p.156-157, CR 7): Pyrohydra (Fire subtype, 6x 3d6 fire breath Ref DC 18) and Cryohydra (Cold subtype, 6x 3d6 cold breath Ref DC 18); Always N."
-page = 155
-
-[[races]]
-id = "Hydra (7-Headed)"
-name = "Seven-Headed Hydra"
-species_family = "Hydra"
-branch_axis = "monster_age_tier"
-counts_as = ["Hydra"]
-size = "H"
-speed_feet = 20
-creature_type = "Magical Beast"
-ability_adjustments = { STR = 8, DEX = 2, CON = 10, INT = -8, CHA = -2 }
-vision = ["Darkvision (60 ft.)", "Low-Light", "Scent"]
-playability = "non_playable"
-racial_hd = 7
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 8, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.155", reason = "Seven-headed hydra natural armor" } } }, source = { source = "Monster Manual, p.155", reason = "Seven-headed hydra natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Listen", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.155", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.155", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.155", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.155", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "combat_reflexes" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.155", reason = "Hydra racial bonus feat" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Fast Healing (17)" }, source = { source = "Monster Manual, p.155", reason = "Hydra special quality" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Scent" }, source = { source = "Monster Manual, p.155", reason = "Hydra special quality" } },
+post_effects = [
+  { phase = "race", action = { action = "grant_special_ability", name = "Scent" }, source = { source = "{source}", reason = "Hydra special quality" } },
 ]
-summary = "Huge Magical Beast; 7d10 HD; CR 6; Space/Reach 15 ft./10 ft.; Speed 20 ft., swim 20 ft. (+8 racial Swim, can take 10); +8 natural armor; 7 bites (1d10+4); Fast Healing 17, Combat Reflexes (B), +2 racial Listen/Spot, Darkvision 60 ft., Low-Light Vision, Scent. Variants (p.156-157, CR 8): Pyrohydra (Fire subtype, 7x 3d6 fire breath Ref DC 18) and Cryohydra (Cold subtype, 7x 3d6 cold breath Ref DC 18); Always N."
-page = 155
-
-[[races]]
-id = "Hydra (8-Headed)"
-name = "Eight-Headed Hydra"
-species_family = "Hydra"
-branch_axis = "monster_age_tier"
-counts_as = ["Hydra"]
-size = "H"
-speed_feet = 20
-creature_type = "Magical Beast"
-ability_adjustments = { STR = 8, DEX = 2, CON = 10, INT = -8, CHA = -2 }
-vision = ["Darkvision (60 ft.)", "Low-Light", "Scent"]
-playability = "non_playable"
-racial_hd = 8
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 9, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.156", reason = "Eight-headed hydra natural armor" } } }, source = { source = "Monster Manual, p.156", reason = "Eight-headed hydra natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Listen", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "combat_reflexes" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.156", reason = "Hydra racial bonus feat" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Fast Healing (18)" }, source = { source = "Monster Manual, p.156", reason = "Hydra special quality" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Scent" }, source = { source = "Monster Manual, p.156", reason = "Hydra special quality" } },
-]
-summary = "Huge Magical Beast; 8d10 HD; CR 7; Space/Reach 15 ft./10 ft.; Speed 20 ft., swim 20 ft. (+8 racial Swim, can take 10); +9 natural armor; 8 bites (1d10+4); Fast Healing 18, Combat Reflexes (B), +2 racial Listen/Spot, Darkvision 60 ft., Low-Light Vision, Scent. Variants (p.156-157, CR 9): Pyrohydra (Fire subtype, 8x 3d6 fire breath Ref DC 19) and Cryohydra (Cold subtype, 8x 3d6 cold breath Ref DC 19); Always N."
-page = 156
-
-[[races]]
-id = "Hydra (9-Headed)"
-name = "Nine-Headed Hydra"
-species_family = "Hydra"
-branch_axis = "monster_age_tier"
-counts_as = ["Hydra"]
-size = "H"
-speed_feet = 20
-creature_type = "Magical Beast"
-ability_adjustments = { STR = 10, DEX = 2, CON = 10, INT = -8, CHA = -2 }
-vision = ["Darkvision (60 ft.)", "Low-Light", "Scent"]
-playability = "non_playable"
-racial_hd = 9
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 10, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.156", reason = "Nine-headed hydra natural armor" } } }, source = { source = "Monster Manual, p.156", reason = "Nine-headed hydra natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Listen", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "combat_reflexes" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.156", reason = "Hydra racial bonus feat" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Fast Healing (19)" }, source = { source = "Monster Manual, p.156", reason = "Hydra special quality" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Scent" }, source = { source = "Monster Manual, p.156", reason = "Hydra special quality" } },
-]
-summary = "Huge Magical Beast; 9d10 HD; CR 8; Space/Reach 15 ft./10 ft.; Speed 20 ft., swim 20 ft. (+8 racial Swim, can take 10); +10 natural armor; 9 bites (1d10+5); Fast Healing 19, Combat Reflexes (B), +2 racial Listen/Spot, Darkvision 60 ft., Low-Light Vision, Scent. Variants (p.156-157, CR 10): Pyrohydra (Fire subtype, 9x 3d6 fire breath Ref DC 19) and Cryohydra (Cold subtype, 9x 3d6 cold breath Ref DC 19); Always N."
-page = 156
-
-[[races]]
-id = "Hydra (10-Headed)"
-name = "Ten-Headed Hydra"
-species_family = "Hydra"
-branch_axis = "monster_age_tier"
-counts_as = ["Hydra"]
-size = "H"
-speed_feet = 20
-creature_type = "Magical Beast"
-ability_adjustments = { STR = 10, DEX = 2, CON = 10, INT = -8, CHA = -2 }
-vision = ["Darkvision (60 ft.)", "Low-Light", "Scent"]
-playability = "non_playable"
-racial_hd = 10
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 11, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.156", reason = "Ten-headed hydra natural armor" } } }, source = { source = "Monster Manual, p.156", reason = "Ten-headed hydra natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Listen", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "combat_reflexes" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.156", reason = "Hydra racial bonus feat" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Fast Healing (20)" }, source = { source = "Monster Manual, p.156", reason = "Hydra special quality" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Scent" }, source = { source = "Monster Manual, p.156", reason = "Hydra special quality" } },
-]
-summary = "Huge Magical Beast; 10d10 HD; CR 9; Space/Reach 15 ft./10 ft.; Speed 20 ft., swim 20 ft. (+8 racial Swim, can take 10); +11 natural armor; 10 bites (1d10+5); Fast Healing 20, Combat Reflexes (B), +2 racial Listen/Spot, Darkvision 60 ft., Low-Light Vision, Scent. Variants (p.156-157, CR 11): Pyrohydra (Fire subtype, 10x 3d6 fire breath Ref DC 20) and Cryohydra (Cold subtype, 10x 3d6 cold breath Ref DC 20); Always N."
-page = 156
-
-[[races]]
-id = "Hydra (11-Headed)"
-name = "Eleven-Headed Hydra"
-species_family = "Hydra"
-branch_axis = "monster_age_tier"
-counts_as = ["Hydra"]
-size = "H"
-speed_feet = 20
-creature_type = "Magical Beast"
-ability_adjustments = { STR = 12, DEX = 2, CON = 10, INT = -8, CHA = -2 }
-vision = ["Darkvision (60 ft.)", "Low-Light", "Scent"]
-playability = "non_playable"
-racial_hd = 11
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 12, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.156", reason = "Eleven-headed hydra natural armor" } } }, source = { source = "Monster Manual, p.156", reason = "Eleven-headed hydra natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Listen", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "combat_reflexes" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.156", reason = "Hydra racial bonus feat" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Fast Healing (21)" }, source = { source = "Monster Manual, p.156", reason = "Hydra special quality" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Scent" }, source = { source = "Monster Manual, p.156", reason = "Hydra special quality" } },
-]
-summary = "Huge Magical Beast; 11d10 HD; CR 10; Space/Reach 15 ft./10 ft.; Speed 20 ft., swim 20 ft. (+8 racial Swim, can take 10); +12 natural armor; 11 bites (1d10+6); Fast Healing 21, Combat Reflexes (B), +2 racial Listen/Spot, Darkvision 60 ft., Low-Light Vision, Scent. Variants (p.156-157, CR 12): Pyrohydra (Fire subtype, 11x 3d6 fire breath Ref DC 20) and Cryohydra (Cold subtype, 11x 3d6 cold breath Ref DC 20); Always N."
-page = 156
-
-[[races]]
-id = "Hydra (12-Headed)"
-name = "Twelve-Headed Hydra"
-species_family = "Hydra"
-branch_axis = "monster_age_tier"
-counts_as = ["Hydra"]
-size = "H"
-speed_feet = 20
-creature_type = "Magical Beast"
-ability_adjustments = { STR = 12, DEX = 2, CON = 10, INT = -8, CHA = -2 }
-vision = ["Darkvision (60 ft.)", "Low-Light", "Scent"]
-playability = "non_playable"
-racial_hd = 12
-racial_hit_die = 10
-effects = [
-  { phase = "race", action = { action = "modify", modifier = { target = "COMBAT.AC", operation = "add", value = { numerator = 13, denominator = 1 }, bonus_type = "NaturalArmor", source = { source = "Monster Manual, p.156", reason = "Twelve-headed hydra natural armor" } } }, source = { source = "Monster Manual, p.156", reason = "Twelve-headed hydra natural armor" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Listen", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "modify", modifier = { target = "SKILL.Spot", operation = "add", value = { numerator = 2, denominator = 1 }, bonus_type = "Racial", source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } } }, source = { source = "Monster Manual, p.156", reason = "Multiple heads racial bonus" } },
-  { phase = "race", action = { action = "grant", entity = { ruleset = "dnd35", source = "phb", entity_type = "feat", key = "combat_reflexes" }, ignore_prerequisites = true }, source = { source = "Monster Manual, p.156", reason = "Hydra racial bonus feat" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Fast Healing (22)" }, source = { source = "Monster Manual, p.156", reason = "Hydra special quality" } },
-  { phase = "race", action = { action = "grant_special_ability", name = "Scent" }, source = { source = "Monster Manual, p.156", reason = "Hydra special quality" } },
-]
-summary = "Huge Magical Beast; 12d10 HD; CR 11; Space/Reach 15 ft./10 ft.; Speed 20 ft., swim 20 ft. (+8 racial Swim, can take 10); +13 natural armor; 12 bites (1d10+6, or 2d8+6 with Improved Natural Attack); Fast Healing 22, Combat Reflexes (B), +2 racial Listen/Spot, Darkvision 60 ft., Low-Light Vision, Scent. Variants (p.156-157, CR 13): Pyrohydra (Fire subtype, 12x 3d6 fire breath Ref DC 21) and Cryohydra (Cold subtype, 12x 3d6 cold breath Ref DC 21); Always N."
-page = 156
 
 [[races]]
 id = "Inevitable (Kolyarut)"
@@ -1169,7 +987,7 @@ page = 193
 id = "Nightmare (Cauchemar)"
 name = "Cauchemar"
 species_family = "Nightmare"
-branch_axis = "monster_age_tier"
+branch_axis = "advanced_variant"
 counts_as = ["Nightmare"]
 size = "H"
 speed_feet = 40
@@ -1314,7 +1132,7 @@ page = 201
 id = "Ooze (Elder Black Pudding)"
 name = "Elder Black Pudding"
 species_family = "Ooze"
-branch_axis = "monster_age_tier"
+branch_axis = "advanced_variant"
 counts_as = ["Ooze"]
 size = "G"
 speed_feet = 20

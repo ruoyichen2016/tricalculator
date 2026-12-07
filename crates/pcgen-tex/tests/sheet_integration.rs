@@ -1464,3 +1464,123 @@ fn creature_body_renders_species_arts_augmented_nonabilities_and_templates_with_
         assert_eq!(pdf1.bytes, pdf2.bytes);
     }
 }
+
+#[test]
+fn progression_ref_and_advanced_variant_render_page1_badges_with_4page_determinism() {
+    use pcgen_core::creature_body::{resolve_creature_body, RaceBranchAxis};
+    use pcgen_core::domain::{RaceDefinition, RacePlayability};
+    use pcgen_core::monster_progression::{MonsterChassisKind, MonsterProgressionRef};
+
+    // 1. Parametric monster tier (True Dragon · Adult) renders Page 1 subtitle + badge deterministically.
+    let mut dragon = RaceDefinition::new("Dragon (Black Adult)", "Black Dragon, Adult");
+    dragon.species_family = Some("Dragon".to_string());
+    dragon.branch_axis = RaceBranchAxis::MonsterAgeTier;
+    dragon.playability = RacePlayability::NonPlayable;
+    dragon.size = "L".to_string();
+    dragon.racial_hd = 19;
+    dragon.racial_hit_die = Some(12);
+    dragon.traits.race_type = Some("Dragon".to_string());
+    dragon.traits.subtypes = vec!["Water".to_string()];
+    dragon.progression_ref = Some(MonsterProgressionRef {
+        chassis: MonsterChassisKind::TrueDragon,
+        species_id: "dragon_black".to_string(),
+        tier_index: 5,
+        tier_label: "Adult".to_string(),
+    });
+    let dragon_body = match resolve_creature_body(&dragon, &[], &[], &[], &RuleLens::dnd35()) {
+        Ok(b) => b,
+        Err(err) => panic!("resolve_creature_body dragon failed: {err}"),
+    };
+    let mut dragon_snap = rich_hero_snapshot();
+    dragon_snap.name = "Vorgath".to_string();
+    dragon_snap.race_id = "Dragon (Black Adult)".to_string();
+    dragon_snap.creature_type = Some("Dragon".to_string());
+    dragon_snap.active_rule_lens = RuleLens::dnd35();
+    dragon_snap.creature_body = Some(dragon_body);
+
+    let cfg = TexExportConfig::default();
+    let dragon_doc = match render_sheet(&dragon_snap, &RuleLens::dnd35(), &cfg) {
+        Ok(d) => d,
+        Err(err) => panic!("render_sheet dragon failed: {err}"),
+    };
+    assert!(
+        dragon_doc
+            .source
+            .contains("Black Dragon, Adult (True Dragon · Adult)"),
+        "expected Page 1 subtitle with True Dragon · Adult:\n{}",
+        dragon_doc.source
+    );
+    assert!(
+        dragon_doc
+            .source
+            .contains("\\textbf{Progression:} \\gladiusBadge{True Dragon · Adult}"),
+        "expected Page 1 Progression badge:\n{}",
+        dragon_doc.source
+    );
+
+    // 2. Singleton AdvancedVariant renders Advanced subtitle + badge on Page 1.
+    let mut wraith = RaceDefinition::new("Dread Wraith", "Dread Wraith");
+    wraith.species_family = Some("Wraith".to_string());
+    wraith.branch_axis = RaceBranchAxis::AdvancedVariant;
+    wraith.playability = RacePlayability::NonPlayable;
+    wraith.size = "L".to_string();
+    wraith.racial_hd = 16;
+    wraith.traits.race_type = Some("Undead".to_string());
+    let wraith_body = match resolve_creature_body(&wraith, &[], &[], &[], &RuleLens::dnd35()) {
+        Ok(b) => b,
+        Err(err) => panic!("resolve_creature_body wraith failed: {err}"),
+    };
+    let mut wraith_snap = rich_hero_snapshot();
+    wraith_snap.name = "Umbra".to_string();
+    wraith_snap.race_id = "Dread Wraith".to_string();
+    wraith_snap.creature_type = Some("Undead".to_string());
+    wraith_snap.active_rule_lens = RuleLens::dnd35();
+    wraith_snap.creature_body = Some(wraith_body);
+
+    let wraith_doc = match render_sheet(&wraith_snap, &RuleLens::dnd35(), &cfg) {
+        Ok(d) => d,
+        Err(err) => panic!("render_sheet wraith failed: {err}"),
+    };
+    assert!(
+        wraith_doc
+            .source
+            .contains("Dread Wraith (Wraith · Advanced)"),
+        "expected Page 1 subtitle with Advanced label:\n{}",
+        wraith_doc.source
+    );
+    assert!(
+        wraith_doc
+            .source
+            .contains("\\textbf{Variant:} \\gladiusBadge{Advanced}"),
+        "expected Page 1 Variant Advanced badge:\n{}",
+        wraith_doc.source
+    );
+
+    if std::path::Path::new("/usr/bin/lualatex").is_file() {
+        let compile_cfg = CompileConfig::default();
+        let extras = SheetExtras::default();
+        let pdf1 = match compile_sheet_pdf_with_extras(
+            &dragon_snap,
+            &RuleLens::dnd35(),
+            &cfg,
+            &extras,
+            &compile_cfg,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("LuaLaTeX compile 1 dragon failed: {err}"),
+        };
+        let pdf2 = match compile_sheet_pdf_with_extras(
+            &dragon_snap,
+            &RuleLens::dnd35(),
+            &cfg,
+            &extras,
+            &compile_cfg,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("LuaLaTeX compile 2 dragon failed: {err}"),
+        };
+        assert_eq!(pdf1.page_count, 4, "must preserve strict 4-page layout");
+        assert_eq!(pdf1.sha256_hex, pdf2.sha256_hex);
+        assert_eq!(pdf1.bytes, pdf2.bytes);
+    }
+}

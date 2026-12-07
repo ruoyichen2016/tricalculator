@@ -11,6 +11,7 @@ use pcgen_core::creature_body::RaceBranchAxis;
 use pcgen_core::domain::TemplateKind;
 use pcgen_core::equipment::EquipSlot;
 use pcgen_core::facet_mask::{CutSpec, FacetMask, ModifierClassification};
+use pcgen_core::monster_progression::{MonsterChassisKind, MonsterProgressionRef};
 use pcgen_core::rule_lens::{ConcentrationLens, ContestLens, RuleLens};
 use pcgen_core::slot_algebra::SlotPayload;
 use pcgen_core::weapon_modes::{PostThrowState, WeaponSpec, WeaponUsageMode};
@@ -204,6 +205,8 @@ pub struct CoreStatsView {
     pub creature_type: String,
     pub subtypes: Vec<String>,
     pub species_branch_label: Option<String>,
+    pub progression_badge: Option<String>,
+    pub is_advanced_variant: bool,
     pub counts_as: Vec<String>,
     pub active_racial_traits: Vec<String>,
     pub template_badges: Vec<String>,
@@ -594,6 +597,11 @@ fn build_core_stats(snapshot: &CharacterSnapshot) -> DomainSection<CoreStatsView
             .unwrap_or_else(|| "Humanoid".to_string());
         let subtypes = body.map(|b| b.subtypes.clone()).unwrap_or_default();
         let species_branch_label = body.and_then(format_species_branch_label);
+        let progression_badge = body
+            .and_then(|b| b.progression_ref.as_ref())
+            .map(format_progression_badge);
+        let is_advanced_variant =
+            body.is_some_and(|b| b.branch_axis == RaceBranchAxis::AdvancedVariant);
         let counts_as = body
             .map(|b| b.counts_as.iter().cloned().collect())
             .unwrap_or_default();
@@ -611,6 +619,8 @@ fn build_core_stats(snapshot: &CharacterSnapshot) -> DomainSection<CoreStatsView
             creature_type,
             subtypes,
             species_branch_label,
+            progression_badge,
+            is_advanced_variant,
             counts_as,
             active_racial_traits,
             template_badges,
@@ -635,10 +645,32 @@ fn format_branch_axis_short(axis: RaceBranchAxis) -> &'static str {
     }
 }
 
+fn format_chassis_short(chassis: MonsterChassisKind) -> &'static str {
+    match chassis {
+        MonsterChassisKind::TrueDragon => "True Dragon",
+        MonsterChassisKind::ElementalTier => "Elemental Tier",
+        MonsterChassisKind::SizeTier => "Size Tier",
+        MonsterChassisKind::SummonTier => "Summon Tier",
+        MonsterChassisKind::AgeTier => "Age Tier",
+        MonsterChassisKind::HydraHeads => "Hydra Heads",
+    }
+}
+
+fn format_progression_badge(prog: &MonsterProgressionRef) -> String {
+    format!(
+        "{} · {}",
+        format_chassis_short(prog.chassis),
+        prog.tier_label
+    )
+}
+
 fn format_species_branch_label(body: &pcgen_core::creature_body::CreatureBody) -> Option<String> {
     let name = body.race_name.trim();
     if name.is_empty() {
         return None;
+    }
+    if let Some(ref prog) = body.progression_ref {
+        return Some(format!("{name} ({})", format_progression_badge(prog)));
     }
     match &body.species_family {
         Some(family) if !family.trim().is_empty() && !family.eq_ignore_ascii_case(name) => {
