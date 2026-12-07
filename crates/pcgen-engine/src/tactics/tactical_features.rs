@@ -269,11 +269,9 @@ impl Engine {
         let mut s = d.class_play.clone();
         let mut facts = vec!["Breath Weapon: standard action".into()];
         let key = format!("{}: {}", f.class_id, f.name);
-        if s.scene
-            .encounter
-            .cooldowns
-            .get(&key)
-            .is_some_and(|until| *until > s.scene.encounter.seconds)
+        if d.encounter_ledger
+            .encounter_cooldown_until(&key)
+            .is_some_and(|until| until > s.scene.encounter.seconds)
         {
             return Err(EngineError::rule_failure("Breath weapon is recharging"));
         }
@@ -339,7 +337,7 @@ impl Engine {
         let targets = breath_template_targets(&s, &origin, direction, range, rule.cone);
         // Commit this action only once for the entire template, including an
         // empty area or targets immune to its energy. Errors remain atomic.
-        crate::reactive_actions::spend_standard_action(&mut s)?;
+        crate::reactive_actions::spend_standard_action(&mut s, &d.encounter_ledger)?;
         for target in targets {
             crate::necromancy::require_actor(&s, &target)?;
             let actor = s.scene.actors[&target].clone();
@@ -395,14 +393,15 @@ impl Engine {
             .seconds
             .checked_add(u64::from(recharge) * 6)
             .ok_or_else(|| EngineError::overflow("Breath recharge time overflow"))?;
-        s.scene.encounter.cooldowns.insert(key, ready);
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_encounter_cooldown(&key, ready);
         facts.push(format!(
             "Shared {}d6 roll {amount}; {:?} {}; recharge {recharge} rounds",
             dice,
             rule.energy,
             if rule.cone { "cone" } else { "line" }
         ));
-        crate::feature_resolution::finish(s, true, facts)
+        crate::feature_resolution::finish_ledger(s, ledger, true, facts)
     }
 
     pub fn save_tactical_facts(
@@ -604,7 +603,7 @@ impl Engine {
         // All three challenge modes share the same actual-turn swift budget,
         // even when no creature is eligible or all targets resist the effect.
         if s.combat.tactics.reactive_actions.is_some() {
-            crate::reactive_actions::spend_swift(&mut s)?;
+            crate::reactive_actions::spend_swift(&mut s, &d.encounter_ledger)?;
         }
         let now = s.scene.encounter.seconds;
         let targets = knight_challenge_targets(&s, &origin, r, mode)?;
@@ -684,7 +683,10 @@ impl Engine {
                 return Err(EngineError::rule_failure("Channeling expired"));
             }
             if !full && !r.opportunity {
-                crate::reactive_actions::spend_standard_action(&mut current.class_play)?;
+                crate::reactive_actions::spend_standard_action(
+                    &mut current.class_play,
+                    &current.encounter_ledger,
+                )?;
             }
             return Ok((current, held));
         }

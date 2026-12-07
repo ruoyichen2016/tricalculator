@@ -472,7 +472,7 @@ impl Engine {
         let dc = 20 + scroll.spell_level;
         let success = total >= i64::from(dc);
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_full_round_action(&mut state)?;
+        crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?;
         state
             .arcane
             .scroll_decipher_attempts
@@ -553,7 +553,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_full_round_action(&mut state)?;
+        crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?;
         share_scroll_deciphering(&mut state, &scroll.document, "creator_assistance", source);
         state
             .arcane

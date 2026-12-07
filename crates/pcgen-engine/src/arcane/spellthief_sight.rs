@@ -124,7 +124,7 @@ impl Engine {
             .map(crate::spellthief_detection::name)
             .unwrap_or("none currently available");
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         crate::primitives::sla::finish_checked(
             state,
             true,
@@ -214,7 +214,7 @@ impl Engine {
             .daily
             .insert("spellthief_arcane_sight".into(), spent + 1);
         if state.combat.tactics.reactive_actions.is_some() {
-            crate::reactive_actions::spend_swift(&mut state)?;
+            crate::reactive_actions::spend_swift(&mut state, &d.encounter_ledger)?;
         }
         let mut ledger = d.encounter_ledger.clone();
         ledger.set_spellthief_next_swift(
@@ -226,7 +226,7 @@ impl Engine {
             "Arcane Sight swift-action attempt: daily use {}/{cap} spent.",
             spent + 1
         )];
-        if !self.resolve_grappled_casting_check(d, &mut state, 3, &mut facts)? {
+        if !self.resolve_grappled_casting_check(d, &mut state, &mut ledger, 3, &mut facts)? {
             crate::spellthief_theft::ledger::sync_spellthief_to_ledger(
                 self,
                 d,
@@ -364,7 +364,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         if active {
-            crate::reactive_actions::spend_standard_action(&mut state)?;
+            crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         }
         state.combat.tactics.spellthief_arcane_sight = None;
         let play = crate::primitives::sla::finish_checked(

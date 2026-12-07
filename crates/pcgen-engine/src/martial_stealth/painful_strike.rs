@@ -216,7 +216,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state)?;
+        crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
         state
             .martial_stealth
             .lacerate_hands

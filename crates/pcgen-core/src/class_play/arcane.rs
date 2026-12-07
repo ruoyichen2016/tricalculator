@@ -38,7 +38,6 @@ define_play_section! {
         pub guardian_spirit_save: Option<crate::magic::GuardianSpiritSave>,
         pub wu_jen_taboo_breaches: BTreeMap<String, crate::magic::WuJenTabooBreach>,
         pub watchful_spirit_initiative: BTreeMap<String, crate::magic::WatchfulSpiritInitiative>,
-        pub hexblade_curse_turn: Option<u64>,
         pub hexblade_curse_endings: Vec<crate::hexblade::HexbladeCurseEnd>,
         pub hexblade_fall: Option<String>,
         pub hexblade_curses: Vec<crate::hexblade::HexbladeCurse>,

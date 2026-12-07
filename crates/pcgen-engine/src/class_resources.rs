@@ -102,10 +102,17 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         cast: &crate::magic::CastResolution,
         facts: &mut Vec<String>,
     ) -> EngineResult<bool> {
-        self.resolve_grappled_casting_check(d, state, i64::from(cast.effective_level), facts)
+        self.resolve_grappled_casting_check(
+            d,
+            state,
+            ledger,
+            i64::from(cast.effective_level),
+            facts,
+        )
     }
 
     fn committed_arcane_failure_check(
@@ -265,17 +272,17 @@ impl Engine {
                     .filter(|t| t.level <= l.level)
                     .max_by_key(|t| t.level)
                 {
-                    let ledger = if f.period == "week" {
-                        &d.class_play.scene.resources.weekly
+                    let spent = if f.period == "week" {
+                        d.encounter_ledger.weekly_resource_spent(&f.spell)
                     } else {
-                        &d.class_play.scene.resources.daily
+                        *d.class_play
+                            .scene
+                            .resources
+                            .daily
+                            .get(&f.spell)
+                            .unwrap_or(&0)
                     };
-                    add(
-                        f.spell.clone(),
-                        &f.period,
-                        t.uses,
-                        *ledger.get(&f.spell).unwrap_or(&0),
-                    );
+                    add(f.spell.clone(), &f.period, t.uses, spent);
                 }
             }
             for f in m
@@ -343,13 +350,7 @@ impl Engine {
                         "Victim and possessor IDs are required",
                     ));
                 }
-                if state
-                    .scene
-                    .resources
-                    .exorcised
-                    .get(victim)
-                    .is_some_and(|p| p.contains_key(possessor))
-                {
+                if ledger.exorcised_remaining(victim, possessor).is_some() {
                     return Err(EngineError::rule_failure(
                         "This possessor is already barred from this victim for the recorded protection period",
                     ));
@@ -370,17 +371,19 @@ impl Engine {
                     .into_iter()
                     .find(|r| &r.key == spell)
                     .ok_or_else(|| EngineError::rule_failure("Ability unavailable"))?;
-                let ledger = if allowance.period == "week" {
-                    &mut state.scene.resources.weekly
+                let next_spent = spent
+                    .checked_add(1)
+                    .ok_or_else(|| EngineError::overflow("Resource overflow"))?;
+                if allowance.period == "week" {
+                    ledger.set_weekly_resource_spent(spell, next_spent);
+                    ledger_changed = true;
                 } else {
-                    &mut state.scene.resources.daily
-                };
-                ledger.insert(
-                    spell.clone(),
-                    spent
-                        .checked_add(1)
-                        .ok_or_else(|| EngineError::overflow("Resource overflow"))?,
-                );
+                    state
+                        .scene
+                        .resources
+                        .daily
+                        .insert(spell.clone(), next_spent);
+                }
             }
             ClassActionRequest::GrowWings { use_seconds, .. } => {
                 let next = ledger
@@ -391,13 +394,8 @@ impl Engine {
                 ledger_changed = true;
             }
             ClassActionRequest::Exorcism { .. } if result.success => {
-                state
-                    .scene
-                    .resources
-                    .exorcised
-                    .entry(victim.into())
-                    .or_default()
-                    .insert(possessor.into(), 86400);
+                ledger.set_exorcised_remaining(victim, possessor, 86400);
+                ledger_changed = true;
             }
             ClassActionRequest::WeaveTapestry {
                 class_id, members, ..
@@ -530,16 +528,7 @@ impl Engine {
                 ledger.reset_cadence(pcgen_core::mechanisms::PoolResetCadence::Daily);
             }
             "week" => {
-                state.scene.resources.weekly.clear();
-                for (pool_key, pool_state) in &mut ledger.pools {
-                    if matches!(
-                        pool_key.pool_id.as_str(),
-                        crate::necromancy::ledger::PALADIN_REMOVE_DISEASE_POOL_ID
-                            | crate::spirit_shaman::ledger::RECALL_SPIRIT_POOL_ID
-                    ) {
-                        pool_state.spent = 0;
-                    }
-                }
+                ledger.clear_weekly_resources_spent();
             }
             "spells" => {
                 self.apply_spell_recovery_refresh(d, &mut state, &mut ledger)?;
@@ -631,7 +620,7 @@ impl Engine {
             .resources
             .slots_spent
             .retain(|class, _| class.eq_ignore_ascii_case("Spirit Shaman"));
-        state.scene.resources.prepared_spent.clear();
+        ledger.clear_prepared_spells_spent();
         state.divine.cleric_preparation_kinds.clear();
         ledger.clear_cleric_domain_slots_spent();
         Ok(())
@@ -642,13 +631,6 @@ impl Engine {
             return Err(EngineError::invalid_input("Elapsed time must be positive"));
         }
         let mut state = d.class_play.clone();
-        for victims in state.scene.resources.exorcised.values_mut() {
-            for remaining in victims.values_mut() {
-                *remaining = remaining.saturating_sub(seconds);
-            }
-            victims.retain(|_, v| *v > 0);
-        }
-        state.scene.resources.exorcised.retain(|_, v| !v.is_empty());
         if let Some(t) = &mut state.scene.resources.tapestry {
             t.remaining_seconds = t.remaining_seconds.saturating_sub(seconds);
             if t.remaining_seconds == 0 {
@@ -656,6 +638,7 @@ impl Engine {
             }
         }
         let mut ledger = d.encounter_ledger.clone();
+        ledger.advance_exorcised_seconds(seconds);
         let now = ledger.clock.elapsed_seconds;
         let step = u64::from(seconds);
         ledger.cooldown_lockouts.retain(|key, lockout| {
@@ -708,7 +691,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         let mut ledger = d.encounter_ledger.clone();
         record_cast_costs(d, &mut state, &mut ledger, &request, &cast, false)?;
-        crate::feature_resolution::consume_spell_feints(&mut state);
+        crate::feature_resolution::consume_spell_feints(&mut state, &mut ledger);
         if self
             .pack()
             .classes
@@ -720,16 +703,11 @@ impl Engine {
                 request.class_id.to_ascii_lowercase(),
                 cast.spell.to_ascii_lowercase()
             );
-            let aggregate = state
-                .scene
-                .resources
-                .prepared_spent
-                .entry(key.clone())
-                .or_default();
-            *aggregate = aggregate
+            let aggregate = ledger
+                .prepared_spell_spent(&key)
                 .checked_add(1)
                 .ok_or_else(|| EngineError::overflow("Prepared expenditure overflow"))?;
-            let aggregate = *aggregate;
+            ledger.set_prepared_spell_spent(&key, aggregate);
             if let Some(record) = state.divine.cleric_preparation_kinds.get_mut(&key) {
                 record.ordinary_spent = record.ordinary_spent.checked_add(1).ok_or_else(|| {
                     EngineError::overflow("Ordinary preparation spending overflow")
@@ -748,18 +726,33 @@ impl Engine {
             }
         }
         let mut failure_facts = vec![];
-        let defensive_passed =
-            self.committed_ordinary_defensive_casting(d, &mut state, &cast, &mut failure_facts)?;
-        let injuries_passed =
-            self.committed_ordinary_casting_injuries(d, &mut state, &cast, &mut failure_facts)?;
-        let environment_passed =
-            self.committed_ordinary_distractions(d, &mut state, &cast, &mut failure_facts)?;
+        let defensive_passed = self.committed_ordinary_defensive_casting(
+            d,
+            &mut state,
+            &mut ledger,
+            &cast,
+            &mut failure_facts,
+        )?;
+        let injuries_passed = self.committed_ordinary_casting_injuries(
+            d,
+            &mut state,
+            &mut ledger,
+            &cast,
+            &mut failure_facts,
+        )?;
+        let environment_passed = self.committed_ordinary_distractions(
+            d,
+            &mut state,
+            &mut ledger,
+            &cast,
+            &mut failure_facts,
+        )?;
         let deafness_passed =
             self.committed_deafness_check(d, &mut state, &cast, &mut failure_facts)?;
         let armor_passed =
             self.committed_arcane_failure_check(&mut state, &cast, &mut failure_facts)?;
         let grapple_passed =
-            self.committed_grapple_check(d, &mut state, &cast, &mut failure_facts)?;
+            self.committed_grapple_check(d, &mut state, &mut ledger, &cast, &mut failure_facts)?;
         if !environment_passed
             || !injuries_passed
             || !defensive_passed
@@ -771,7 +764,7 @@ impl Engine {
                 "Quiescent casting {} failed; {} slot(s) of level {} and the committed casting costs remain spent. No stored weaving created; existing stored spells remain.",
                 cast.spell, cast.paid_slots, cast.paid_slot_level
             ));
-            return finish(state, false, failure_facts);
+            return finish_ledger(state, ledger, false, failure_facts);
         }
         let stored = StoredWeaving {
             source_class: Some(cast.class_id.clone()),
@@ -1040,15 +1033,15 @@ fn record_cast_costs(
         ));
     }
     if cast.immediate_action {
-        crate::reactive_actions::spend_immediate(state)?;
+        crate::reactive_actions::spend_immediate(state, &d.encounter_ledger)?;
     } else if cast.action_cost == Some(pcgen_core::actions::ActionCost::Swift)
         && state.combat.tactics.reactive_actions.is_some()
     {
-        crate::reactive_actions::spend_swift(state)?;
+        crate::reactive_actions::spend_swift(state, &d.encounter_ledger)?;
     } else if cast.action_cost == Some(pcgen_core::actions::ActionCost::Standard) {
-        crate::reactive_actions::spend_standard_action(state)?;
+        crate::reactive_actions::spend_standard_action(state, &d.encounter_ledger)?;
     } else if cast.action_cost == Some(pcgen_core::actions::ActionCost::FullRound) {
-        crate::reactive_actions::spend_full_round_action(state)?;
+        crate::reactive_actions::spend_full_round_action(state, &d.encounter_ledger)?;
     }
     if !crate::spirit_detection::detection_is_guided(state, "detect_magic") {
         state.combat.tactics.spellthief_detect_magic = None;
@@ -1173,6 +1166,7 @@ impl Engine {
     fn record_prepared_cast_expenditure(
         &self,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         request: &CastRequest,
         cast: &crate::magic::CastResolution,
         domain_payment: Option<&crate::spontaneous_domain::DomainConversionPayment>,
@@ -1194,16 +1188,11 @@ impl Engine {
                 .unwrap_or(&cast.spell)
                 .to_ascii_lowercase()
         );
-        let aggregate = state
-            .scene
-            .resources
-            .prepared_spent
-            .entry(key.clone())
-            .or_default();
-        *aggregate = aggregate
+        let aggregate = ledger
+            .prepared_spell_spent(&key)
             .checked_add(1)
             .ok_or_else(|| EngineError::overflow("Prepared expenditure overflow"))?;
-        let aggregate = *aggregate;
+        ledger.set_prepared_spell_spent(&key, aggregate);
         if let Some(payment) = domain_payment {
             let record = state
                 .divine
@@ -1275,11 +1264,15 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         cast: &crate::magic::CastResolution,
-        action_override: Option<pcgen_core::actions::ActionCost>,
-        domain_payment: Option<&crate::spontaneous_domain::DomainConversionPayment>,
+        options: (
+            Option<pcgen_core::actions::ActionCost>,
+            Option<&crate::spontaneous_domain::DomainConversionPayment>,
+        ),
         facts: &mut Vec<String>,
     ) -> EngineResult<bool> {
+        let (action_override, domain_payment) = options;
         let deafness_passed = self.committed_deafness_check(d, state, cast, facts)?;
         if let Some(payment) = domain_payment {
             facts.push(format!(
@@ -1291,10 +1284,12 @@ impl Engine {
                 payment.source
             ));
         }
-        let defensive_passed = self.committed_ordinary_defensive_casting(d, state, cast, facts)?;
-        let injuries_passed = self.committed_ordinary_casting_injuries(d, state, cast, facts)?;
+        let defensive_passed =
+            self.committed_ordinary_defensive_casting(d, state, ledger, cast, facts)?;
+        let injuries_passed =
+            self.committed_ordinary_casting_injuries(d, state, ledger, cast, facts)?;
         let environment_passed = if action_override.is_none() {
-            self.committed_ordinary_distractions(d, state, cast, facts)?
+            self.committed_ordinary_distractions(d, state, ledger, cast, facts)?
         } else {
             true
         };
@@ -1303,7 +1298,7 @@ impl Engine {
         } else {
             true
         };
-        let grapple_passed = self.committed_grapple_check(d, state, cast, facts)?;
+        let grapple_passed = self.committed_grapple_check(d, state, ledger, cast, facts)?;
         Ok(environment_passed
             && injuries_passed
             && defensive_passed
@@ -1357,9 +1352,10 @@ impl Engine {
             &cast,
             preparation_origin.is_some_and(|(domain, _)| domain),
         )?;
-        crate::feature_resolution::consume_spell_feints(&mut state);
+        crate::feature_resolution::consume_spell_feints(&mut state, &mut ledger);
         self.record_prepared_cast_expenditure(
             &mut state,
+            &mut ledger,
             &request,
             &cast,
             domain_payment,
@@ -1378,9 +1374,9 @@ impl Engine {
         if !self.run_committed_cast_checks(
             d,
             &mut state,
+            &mut ledger,
             &cast,
-            action_override,
-            domain_payment,
+            (action_override, domain_payment),
             &mut facts,
         )? {
             return finish_ledger(state, ledger, false, facts);

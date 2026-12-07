@@ -127,7 +127,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
         refresh(&mut state, &mut facts)?;
-        MantleGate::spend_focus_and_action(&mut state, ActionCost::Immediate)?;
+        MantleGate::spend_focus_and_action(&mut state, &d.encounter_ledger, ActionCost::Immediate)?;
         let expires = AuraContext::checked_expiry(
             state.scene.encounter.seconds,
             60,

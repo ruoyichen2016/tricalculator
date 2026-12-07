@@ -294,9 +294,9 @@ impl Engine {
         };
         let mut state = d.class_play.clone();
         if d.level_in_class("Ninja") >= 9 {
-            crate::reactive_actions::spend_move_action(&mut state)?;
+            crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
         } else {
-            crate::reactive_actions::spend_standard_action(&mut state)?;
+            crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         }
         state
             .combat

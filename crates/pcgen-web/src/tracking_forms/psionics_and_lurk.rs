@@ -200,8 +200,9 @@ fn render_lurk_stygian(ui: &mut FormCtx, d: &CharacterDraft) {
 }
 
 fn render_lurk_power_drain(ui: &mut FormCtx, d: &CharacterDraft) {
+    let pending_drain = d.encounter_ledger.lurk_power_drain();
     if d.level_in_class("Lurk") < 9
-        && d.class_play.psionics.lurk_power_drain.is_none()
+        && pending_drain.is_none()
         && d.class_play.psionics.lurk_drained_points.is_empty()
     {
         return;
@@ -221,7 +222,7 @@ fn render_lurk_power_drain(ui: &mut FormCtx, d: &CharacterDraft) {
                     F::Text("Activation source", "source"),
                 ],
             );
-            if let Some(pending) = &d.class_play.psionics.lurk_power_drain {
+            if let Some(pending) = pending_drain.as_ref() {
                 ui.p(format!(
                     "Pending greater {} through second {}. Source: {}",
                     pending.greater, pending.expires, pending.source
@@ -276,12 +277,13 @@ fn render_lurk_weapon_augments(ui: &mut FormCtx, d: &CharacterDraft) {
                 .text("Actual reason the pending effect ends", "lurk_reason", ""),
         );
     }
-    if d.level_in_class("Lurk") >= 11 || d.class_play.psionics.lurk_ghost_touch.is_some() {
+    let ghost_touch = d.encounter_ledger.lurk_ghost_touch();
+    if d.level_in_class("Lurk") >= 11 || ghost_touch.is_some() {
         ui.details_intro(
             "Lurk Ghost Touch augment",
             "One swift action and daily augment use, no PP. The next supported melee weapon attack gains ghost touch. Concealment and precision/critical immunity remain separate; no weapon enhancement or unrelated DR bypass is granted.",
             |ui| {
-                if let Some(augment) = &d.class_play.psionics.lurk_ghost_touch {
+                if let Some(augment) = ghost_touch.as_ref() {
                     ui.p(format!(
                         "Pending through second {}; activation turn {:?}. Source: {}",
                         augment.expires, augment.activated_turn, augment.source
@@ -304,20 +306,16 @@ fn render_lurk_weapon_augments(ui: &mut FormCtx, d: &CharacterDraft) {
         (
             "Sneak Attack Undead",
             "lurk_undead_end",
-            d.class_play
-                .psionics
-                .lurk_sneak_undead
-                .as_ref()
-                .map(|a| (a.expires, a.activated_turn, a.source.as_str())),
+            d.encounter_ledger
+                .lurk_sneak_undead()
+                .map(|a| (a.expires, a.activated_turn, a.source)),
         ),
         (
             "Sneak Attack Constructs",
             "lurk_constructs_end",
-            d.class_play
-                .psionics
-                .lurk_sneak_constructs
-                .as_ref()
-                .map(|a| (a.expires, a.activated_turn, a.source.as_str())),
+            d.encounter_ledger
+                .lurk_sneak_constructs()
+                .map(|a| (a.expires, a.activated_turn, a.source)),
         ),
     ] {
         if let Some((expires, turn, source)) = pending {
@@ -334,7 +332,7 @@ fn render_lurk_weapon_augments(ui: &mut FormCtx, d: &CharacterDraft) {
             );
         }
     }
-    if let Some(augment) = &d.class_play.psionics.lurk_ignore_concealment {
+    if let Some(augment) = d.encounter_ledger.lurk_ignore_concealment() {
         ui.details("Lurk Ignore Concealment", |ui| {
             ui.p(format!(
                 "Expiry {}, activation turn {:?}; expired records provide no benefit. Source: {}",
@@ -348,12 +346,13 @@ fn render_lurk_weapon_augments(ui: &mut FormCtx, d: &CharacterDraft) {
             );
         });
     }
-    if d.level_in_class("Lurk") >= 8 || d.class_play.psionics.lurk_deceptive_strike.is_some() {
+    let deceptive_strike = d.encounter_ledger.lurk_deceptive_strike();
+    if d.level_in_class("Lurk") >= 8 || deceptive_strike.is_some() {
         ui.details_intro(
             "Lurk Deceptive Strike",
             "Record current defenses before the attack. Uncanny Dodge requires Lurk level at least four higher than the target's effective Rogue level. This augment grants no automatic hit or precision dice.",
             |ui| {
-                if let Some(a) = &d.class_play.psionics.lurk_deceptive_strike {
+                if let Some(a) = deceptive_strike.as_ref() {
                     ui.p(format!(
                         "Expiry {}, activation turn {:?}. Source: {}",
                         a.expires, a.activated_turn, a.source
@@ -500,7 +499,8 @@ fn render_lurk_focus_and_status(ui: &mut FormCtx, d: &CharacterDraft) {
             );
         });
     }
-    if !d.class_play.psionics.synaptic_blocks.is_empty() {
+    let synaptic_blocks = d.encounter_ledger.synaptic_blocks();
+    if !synaptic_blocks.is_empty() {
         ui.details_intro(
             "Synaptic Disconnect target effects",
             "Active effects block hooked spell, power, spell-like and psi-like activations. They do not suppress existing effects or supernatural abilities. Expired source records remain as history.",
@@ -512,7 +512,7 @@ fn render_lurk_focus_and_status(ui: &mut FormCtx, d: &CharacterDraft) {
                     .reactive_actions
                     .as_ref()
                     .map(|turn| turn.turn);
-                ui.status_items(d.class_play.psionics.synaptic_blocks.iter().map(|effect| {
+                ui.status_items(synaptic_blocks.iter().map(|effect| {
                     let active =
                         effect.active(d.class_play.scene.encounter.seconds, current_turn);
                     format!(

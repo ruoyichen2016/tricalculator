@@ -640,13 +640,7 @@ fn sync_paladin_pools(
     }
 
     let disease_cap = paladin_remove_disease_weekly_capacity(level);
-    let disease_spent = state
-        .scene
-        .resources
-        .weekly
-        .get(PALADIN_REMOVE_DISEASE_MIRROR_KEY)
-        .copied()
-        .unwrap_or(0);
+    let disease_spent = ledger.weekly_resource_spent(PALADIN_REMOVE_DISEASE_MIRROR_KEY);
     if disease_cap > 0 || disease_spent > 0 {
         sync_ledger_pool(
             ledger,
@@ -1217,15 +1211,14 @@ mod tests {
         let mut cleared_lockout_mirror = druid.clone();
         cleared_lockout_mirror
             .class_play
-            .divine
-            .druid_prohibited_equipment_worn = false;
-        cleared_lockout_mirror
-            .class_play
             .scene
             .resources
             .daily
             .clear();
         cleared_lockout_mirror.encounter_ledger = locked_ledger;
+        cleared_lockout_mirror
+            .encounter_ledger
+            .set_druid_prohibited_equipment_worn(false);
         assert!(matches!(
             engine.start_wild_shape(&cleared_lockout_mirror, wolf_form()),
             Err(EngineError::RuleFailure(_))
@@ -1398,17 +1391,17 @@ mod tests {
         );
         assert_eq!((disease_pool.spent, disease_pool.capacity), (1, 1));
         assert_eq!(
-            remove_draft.class_play.scene.resources.weekly["paladin_remove_disease"],
+            remove_draft
+                .encounter_ledger
+                .weekly_resource_spent("paladin_remove_disease"),
             1
         );
         assert!(!remove_draft
             .encounter_ledger
             .has_effective_condition(&ActorId::new("ally"), &ConditionId::new("diseased")));
-        let mut cleared_weekly = remove_draft.clone();
-        cleared_weekly.class_play.scene.resources.weekly.clear();
         assert!(matches!(
             engine.paladin_remove_disease_with_environment(
-                &cleared_weekly,
+                &remove_draft,
                 PaladinRemoveDiseaseRequest {
                     target: "ally",
                     threats_resolved: true,

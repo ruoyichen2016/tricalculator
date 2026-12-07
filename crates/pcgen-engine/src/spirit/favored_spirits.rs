@@ -93,7 +93,7 @@ pub(crate) fn try_trigger(
         zero_scores: zero.clone(),
         source: source.into(),
     });
-    crate::heal::apply(state, target, level, facts)?;
+    crate::heal::apply(state, &d.encounter_ledger, target, level, facts)?;
     let after = state
         .scene
         .health
@@ -119,7 +119,7 @@ impl Engine {
         threats_resolved: bool,
         suppressed: bool,
     ) -> EngineResult<PlayResult> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+        crate::rogue_strike::require_synaptic_access(d, "self")?;
         capable(d)?;
         crate::native_charge::require_ordinary_action(d)?;
         crate::combat::require_confusion_spell_allowed(d)?;
@@ -152,12 +152,14 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let passed = defensive_die
             .map(|die| {
                 self.actual_concentration_total(
                     d,
                     &mut state,
+                    &mut ledger,
                     crate::concentration::ConcentrationRoll {
                         die,
                         event: &format!("favored-spirit-defensive:{}", d.class_play.revision),
@@ -183,7 +185,7 @@ impl Engine {
             &event,
             "Favored of the Spirits explicit rite cost",
         )?;
-        crate::reactive_actions::spend_full_round_action(&mut state)?;
+        crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?;
         state.spirit.favored_spirit_rites.push(FavoredSpiritRite {
             xp_event: event,
             rite: SpiritBlessingRite {
@@ -203,7 +205,7 @@ impl Engine {
             },
         });
         facts.push(format!("Favored rite begun {passed}: 1,000 actual XP and initial full-round action spent, no level-floor violation. Eight uninterrupted hours and resolved injuries are required; no protective trigger exists before completion. Executed failure or later interruption does not refund the XP component."));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
     pub fn complete_favored_spirits(
         &self,
@@ -314,10 +316,12 @@ impl Engine {
             return Err(EngineError::rule_failure("Resolve the injury at its actual time; historical Concentration requires ordered replay"));
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let total = self.actual_concentration_total(
             d,
             &mut state,
+            &mut ledger,
             crate::concentration::ConcentrationRoll {
                 die,
                 event: &format!("favored-rite-injury:{}:{index}", d.class_play.revision),
@@ -354,7 +358,7 @@ impl Engine {
             ));
         }
         facts.push(format!("Favored rite Concentration {total} vs DC {dc}, maintained {passed}; no Combat Casting injury bonus, XP refund or replayed damage."));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
     pub fn manage_favored_spirits(
         &self,
@@ -413,7 +417,7 @@ impl Engine {
                         "A dead/unconscious caster cannot dismiss protection",
                     ));
                 }
-                crate::reactive_actions::spend_standard_action(&mut state)?;
+                crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
             }
             let protection = state
                 .spirit

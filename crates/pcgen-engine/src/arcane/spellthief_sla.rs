@@ -74,12 +74,18 @@ fn validate_sla_transfer_actors<'a>(
     Ok(actor)
 }
 
-fn spend_stolen_sla_action(state: &mut ClassPlay, action: &SpellCastingTime) -> EngineResult<()> {
+fn spend_stolen_sla_action(
+    state: &mut ClassPlay,
+    ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+    action: &SpellCastingTime,
+) -> EngineResult<()> {
     match action {
-        SpellCastingTime::Swift => crate::reactive_actions::spend_swift(state),
-        SpellCastingTime::Immediate => crate::reactive_actions::spend_immediate(state),
-        SpellCastingTime::FullRound => crate::reactive_actions::spend_full_round_action(state),
-        SpellCastingTime::Standard => crate::reactive_actions::spend_standard_action(state),
+        SpellCastingTime::Swift => crate::reactive_actions::spend_swift(state, ledger),
+        SpellCastingTime::Immediate => crate::reactive_actions::spend_immediate(state, ledger),
+        SpellCastingTime::FullRound => {
+            crate::reactive_actions::spend_full_round_action(state, ledger)
+        }
+        SpellCastingTime::Standard => crate::reactive_actions::spend_standard_action(state, ledger),
         SpellCastingTime::Longer => Err(EngineError::not_implemented(
             "Longer SLA activation needs an uninterrupted workflow",
         )),
@@ -95,7 +101,7 @@ impl Engine {
         attempt: &str,
         committed: bool,
     ) -> EngineResult<PlayResult> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, target)?;
+        crate::rogue_strike::require_synaptic_access(d, target)?;
         let original = d
             .class_play
             .combat
@@ -306,7 +312,7 @@ impl Engine {
                 consume,
             },
         )?;
-        crate::reactive_actions::spend_standard_action(&mut result.state)?;
+        crate::reactive_actions::spend_standard_action(&mut result.state, &d.encounter_ledger)?;
         result.facts.push("Willing SLA theft spends one standard action even when the executed attempt finds no available ability; actual own-turn tracking records the expenditure.".into());
         crate::spellthief_theft::ledger::attach_spellthief_ledger(self, d, result)
     }
@@ -632,6 +638,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         req: StolenSpellLikeUse<'_>,
         spell_level: u32,
         facts: &mut Vec<String>,
@@ -640,6 +647,7 @@ impl Engine {
             self.actual_concentration_total(
                 d,
                 state,
+                ledger,
                 crate::concentration::ConcentrationRoll {
                     die,
                     event: &format!("stolen-sla-defensive:{}:{}", d.class_play.revision, req.id),
@@ -651,11 +659,24 @@ impl Engine {
         } else {
             true
         };
+        passed &= self.resolve_sla_environment_checks(
+            d,
+            state,
+            ledger,
+            spell_level,
+            req.environment,
+            facts,
+        )?;
         passed &=
-            self.resolve_sla_environment_checks(d, state, spell_level, req.environment, facts)?;
-        passed &= self.resolve_grappled_casting_check(d, state, i64::from(spell_level), facts)?;
-        passed &=
-            self.resolve_sla_activation_injuries(d, state, spell_level, req.injuries, facts)?;
+            self.resolve_grappled_casting_check(d, state, ledger, i64::from(spell_level), facts)?;
+        passed &= self.resolve_sla_activation_injuries(
+            d,
+            state,
+            ledger,
+            spell_level,
+            req.injuries,
+            facts,
+        )?;
         Ok(passed)
     }
 
@@ -670,7 +691,7 @@ impl Engine {
             suppressed,
             ..
         } = req;
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+        crate::rogue_strike::require_synaptic_access(d, "self")?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         crate::combat::require_confusion_spell_allowed(d)?;
@@ -760,11 +781,13 @@ impl Engine {
             .map(|profile| crate::class_actions::damage_range(profile, caster_level, 0, &[]))
             .transpose()?;
         let mut state = d.class_play.clone();
-        spend_stolen_sla_action(&mut state, &stored.ability.action)?;
+        spend_stolen_sla_action(&mut state, &d.encounter_ledger, &stored.ability.action)?;
         let mut injury_facts = vec![];
+        let mut ledger = d.encounter_ledger.clone();
         let passed = self.resolve_stolen_sla_activation_checks(
             d,
             &mut state,
+            &mut ledger,
             req,
             stored.ability.spell_level,
             &mut injury_facts,
@@ -791,8 +814,8 @@ impl Engine {
                 &mut facts,
             )?;
         }
-        let play = crate::primitives::sla::finish_checked(state, passed, facts)?;
-        crate::spellthief_theft::ledger::attach_spellthief_ledger(self, d, play)
+        crate::spellthief_theft::ledger::sync_spellthief_to_ledger(self, d, &state, &mut ledger)?;
+        crate::primitives::sla::finish_ledger_checked(state, ledger, passed, facts)
     }
 
     fn record_activated_stolen_sla(

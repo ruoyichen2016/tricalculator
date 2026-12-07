@@ -577,19 +577,14 @@ pub fn resolve_touch_healing_pool<'a>(
 }
 
 /// Returns `true` when `target` has any active disease case blocked by a
-/// special cure restriction in `state.scene.disease_cure_blocks`.
-pub fn has_blocked_disease(state: &ClassPlay, target: &str) -> bool {
+/// special cure restriction in `ledger`.
+pub fn has_blocked_disease(state: &ClassPlay, ledger: &EncounterLedger, target: &str) -> bool {
+    let blocked = ledger.disease_cure_blocks_for(target);
     state.divine.necromancy.diseases.iter().any(|case| {
         case.target == target
-            && state
-                .scene
-                .disease_cure_blocks
-                .get(target)
-                .is_some_and(|blocked| {
-                    blocked
-                        .iter()
-                        .any(|name| name.eq_ignore_ascii_case(&case.rule.name))
-                })
+            && blocked
+                .iter()
+                .any(|name| name.eq_ignore_ascii_case(&case.rule.name))
     })
 }
 
@@ -598,15 +593,11 @@ pub fn has_blocked_disease(state: &ClassPlay, target: &str) -> bool {
 /// Returns `(removed_count, remaining_count)`.
 pub fn cure_unblocked_diseases(
     state: &mut ClassPlay,
+    ledger: &EncounterLedger,
     target: &str,
     min_caster_level: Option<i32>,
 ) -> (usize, usize) {
-    let blocked = state
-        .scene
-        .disease_cure_blocks
-        .get(target)
-        .cloned()
-        .unwrap_or_default();
+    let blocked = ledger.disease_cure_blocks_for(target);
     let before = state.divine.necromancy.diseases.len();
     state.divine.necromancy.diseases.retain(|case| {
         case.target != target
@@ -1128,25 +1119,29 @@ mod tests {
         };
         state.divine.necromancy.diseases.push(restricted.clone());
         state.divine.necromancy.diseases.push(ordinary);
-        state
-            .scene
-            .disease_cure_blocks
-            .insert("ally".into(), vec!["Mummy Rot".into()]);
-        assert!(has_blocked_disease(&state, "ally"));
+        let mut ledger = EncounterLedger::default();
+        ledger.set_disease_cure_blocks("ally", vec!["Mummy Rot".into()]);
+        assert!(has_blocked_disease(&state, &ledger, "ally"));
         assert!(condition_present_for_cure(&state, "ally", "diseased"));
-        let (removed, remaining) = cure_unblocked_diseases(&mut state, "ally", Some(8));
+        let (removed, remaining) = cure_unblocked_diseases(&mut state, &ledger, "ally", Some(8));
         assert_eq!((removed, remaining), (1, 1));
-        state.scene.disease_cure_blocks.clear();
-        assert!(!has_blocked_disease(&state, "ally"));
+        ledger.clear_disease_cure_blocks();
+        assert!(!has_blocked_disease(&state, &ledger, "ally"));
         // Still blocked by CL 10 minimum at CL 8, cured at CL 10.
-        assert_eq!(cure_unblocked_diseases(&mut state, "ally", Some(8)), (0, 1));
         assert_eq!(
-            cure_unblocked_diseases(&mut state, "ally", Some(10)),
+            cure_unblocked_diseases(&mut state, &ledger, "ally", Some(8)),
+            (0, 1)
+        );
+        assert_eq!(
+            cure_unblocked_diseases(&mut state, &ledger, "ally", Some(10)),
             (1, 0)
         );
         restricted.remove_disease_minimum = None;
         state.divine.necromancy.diseases.push(restricted);
-        assert_eq!(cure_unblocked_diseases(&mut state, "ally", None), (1, 0));
+        assert_eq!(
+            cure_unblocked_diseases(&mut state, &ledger, "ally", None),
+            (1, 0)
+        );
 
         // Poison closure, timers, and spell condition matcher.
         state

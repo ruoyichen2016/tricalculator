@@ -38,7 +38,7 @@ pub(crate) fn require_druid_power(d: &CharacterDraft) -> EngineResult<()> {
             "Druid class abilities require an allowed neutral alignment; resolve ex-Druid standing and atonement before using them",
         ));
     }
-    if d.class_play.divine.druid_prohibited_equipment_worn
+    if d.encounter_ledger.is_druid_prohibited_equipment_worn()
         || d.class_play
             .divine
             .druid_equipment_uses
@@ -330,14 +330,14 @@ impl Engine {
                 "This equipment restriction requires Druid levels",
             ));
         }
-        if worn == d.class_play.divine.druid_prohibited_equipment_worn {
+        if worn == d.encounter_ledger.is_druid_prohibited_equipment_worn() {
             return Err(EngineError::rule_failure(
                 "Record an actual change in prohibited armor/shield use",
             ));
         }
-        let mut state = d.class_play.clone();
+        let state = d.class_play.clone();
         let mut ledger = d.encounter_ledger.clone();
-        state.divine.druid_prohibited_equipment_worn = worn;
+        ledger.set_druid_prohibited_equipment_worn(worn);
         if !worn {
             let until = state
                 .scene
@@ -418,7 +418,7 @@ impl Engine {
             .checked_add(u64::from(d.total_level()) * 600)
             .ok_or_else(|| EngineError::overflow("Time overflow"))?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state.divine.thousand_faces = Some(pcgen_core::druid::ThousandFacesState {
             appearance,
             expires,
@@ -483,7 +483,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state.divine.thousand_faces.take().ok_or_else(|| {
             EngineError::rule_failure("No A Thousand Faces alteration is recorded")
         })?;
@@ -543,9 +543,15 @@ impl Engine {
         let mut used = std::collections::BTreeMap::<usize, u32>::new();
         let mut working = d.clone();
         if full_attack {
-            crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
+            crate::reactive_actions::spend_full_round_action(
+                &mut working.class_play,
+                &working.encounter_ledger,
+            )?;
         } else {
-            crate::reactive_actions::spend_standard_action(&mut working.class_play)?;
+            crate::reactive_actions::spend_standard_action(
+                &mut working.class_play,
+                &working.encounter_ledger,
+            )?;
         }
         let mut facts = vec![if full_attack {
             "Natural weapons: full attack; unused attacks are forfeited.".into()
@@ -758,7 +764,7 @@ impl Engine {
         let aquatic_form = anatomy.aquatic;
         let reach_feet = anatomy.reach_feet;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         let spent = state
             .scene
             .resources
@@ -839,7 +845,7 @@ impl Engine {
                 melded_equipment.push(item.clone());
             }
         }
-        state.divine.wild_shape_end_source = None;
+        next_ledger.set_wild_shape_end_source(None);
         state.divine.wild_shape = Some(WildShapeState {
             form,
             started,
@@ -871,20 +877,24 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
+        let mut next_ledger = d.encounter_ledger.clone();
         let shape = state
             .divine
             .wild_shape
             .take()
             .ok_or_else(|| EngineError::rule_failure("No Wild Shape is recorded"))?;
         restore_geometry(&mut state, &shape);
-        state.divine.wild_shape_end_source = Some(source.trim().into());
-        crate::feature_resolution::finish(
+        next_ledger.set_wild_shape_end_source(Some(source.trim()));
+        let mut play = crate::feature_resolution::finish(
             state,
             true,
             vec![format!(
                 "Forced Wild Shape return recorded: {source}. Natural geometry and previously melded equipment become available; no action, healing or use refund is granted. New equipment worn in the assumed form still requires its existing handling path."
             )],
-        )
+        )?;
+        crate::necromancy::ledger::sync_divine_to_ledger(self, d, &play.state, &mut next_ledger)?;
+        play.ledger = Some(next_ledger);
+        Ok(play)
     }
     pub fn end_wild_shape(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut next_ledger = d.encounter_ledger.clone();
@@ -921,7 +931,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         let shape = state
             .divine
             .wild_shape

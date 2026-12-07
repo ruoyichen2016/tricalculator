@@ -1,5 +1,8 @@
 //! Character level-up application and multi-lane advancement validation.
 
+use super::ancestry::{
+    resolve_acquired_templates, resolve_and_validate_arts, validate_draft_creature_body,
+};
 use super::archetypes::{
     collect_draft_archetypes_by_class, slugify_segment, validate_archetype_stack,
     validate_draft_archetypes,
@@ -77,6 +80,7 @@ fn apply_level_up_inner(
     apply_level_up_abilities(pack, draft, &request.abilities)?;
     apply_level_up_spells(pack, draft, &request.spells, &primary_class_id)?;
     apply_level_up_templates(pack, draft, &request.templates, request.replace_templates)?;
+    apply_level_up_ancestry(pack, draft, request)?;
 
     if !request.additional_archetypes.is_empty() {
         let mut combined = collect_draft_archetypes_by_class(
@@ -355,6 +359,43 @@ fn apply_level_up_templates(
                 draft.templates.push(template_id);
             }
         }
+    }
+    Ok(())
+}
+
+fn apply_level_up_ancestry(
+    pack: &CompiledRulePack,
+    draft: &mut CharacterDraft,
+    request: &LevelUpRequest,
+) -> Result<(), BuilderError> {
+    if !request.racial_trait_patches.is_empty() {
+        let mut combined = draft.racial_trait_patches.clone();
+        combined.extend(request.racial_trait_patches.iter().cloned());
+        draft.racial_trait_patches = resolve_and_validate_arts(pack, &draft.race_id, &combined)?;
+    }
+    if !request.acquired_templates.is_empty() {
+        let resolved =
+            resolve_acquired_templates(pack, &request.acquired_templates, draft.total_level())?;
+        for step in resolved {
+            if !draft.acquired_templates.iter().any(|existing| {
+                existing.template_id.eq_ignore_ascii_case(&step.template_id)
+                    && existing.acquired_at_level == step.acquired_at_level
+            }) {
+                draft.acquired_templates.push(step);
+            }
+        }
+        draft.acquired_templates.sort_by(|left, right| {
+            left.acquired_at_level
+                .cmp(&right.acquired_at_level)
+                .then_with(|| left.template_id.cmp(&right.template_id))
+        });
+    }
+    if !draft.racial_trait_patches.is_empty()
+        || !draft.acquired_templates.is_empty()
+        || !request.templates.is_empty()
+        || request.replace_templates
+    {
+        validate_draft_creature_body(pack, draft)?;
     }
     Ok(())
 }

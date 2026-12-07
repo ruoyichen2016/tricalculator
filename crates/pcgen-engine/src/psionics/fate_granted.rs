@@ -1,7 +1,6 @@
 //! CPsi p.68: class-level bonus, actual focus expenditure, one use per day.
 use crate::divine_mind::aura_engine::{
     reject_input, reject_rule, AuraContext, MantleAuraEngine, MantleGate, OptionExt,
-    QueuedTriggerLedger,
 };
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::{class_play::ClassPlay, fate_granted::FateMantleUse};
@@ -196,26 +195,35 @@ impl Engine {
         let msg = "Declare one actual next Concentration check before rolling; clear existing Fate/Repose declarations first";
         let trimmed_source = MantleGate::require_source(source, before_roll, 4000, msg)?;
         reject_rule(
-            d.class_play.psionics.fate_mantle_concentration.is_some()
-                || d.class_play.psionics.repose_declaration.is_some(),
+            d.encounter_ledger.fate_mantle_concentration().is_some()
+                || d.encounter_ledger.repose_declaration().is_some(),
             msg,
         )?;
         available_checked(d, &d.class_play, class, None)?;
-        let mut state = d.class_play.clone();
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let entry = pcgen_core::fate_granted::FateConcentrationDeclaration {
             class_id: class.into(),
             seconds: state.scene.encounter.seconds,
             source: trimmed_source.into(),
         };
-        QueuedTriggerLedger::queue_slot(&mut state.psionics.fate_mantle_concentration, entry, msg)?;
-        MantleAuraEngine::finish(state, true, vec!["Fate declared for the next supported actual Concentration check at this scene time. No focus, action, die or daily use spent until that check executes.".into()])
+        ledger.set_fate_mantle_concentration(Some(entry));
+        crate::feature_resolution::finish_ledger(state, ledger, true, vec!["Fate declared for the next supported actual Concentration check at this scene time. No focus, action, die or daily use spent until that check executes.".into()])
     }
     pub fn clear_fate_concentration(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        MantleAuraEngine::clear_slot_play(
-            d,
-            |state| &mut state.psionics.fate_mantle_concentration,
-            Some("No unused Fate Concentration declaration"),
-            "Unused Fate Concentration choice cleared; actual prior expenditures remain.",
+        let mut ledger = d.encounter_ledger.clone();
+        reject_rule(
+            ledger.take_fate_mantle_concentration().is_none(),
+            "No unused Fate Concentration declaration",
+        )?;
+        crate::feature_resolution::finish_ledger(
+            d.class_play.clone(),
+            ledger,
+            true,
+            vec![
+                "Unused Fate Concentration choice cleared; actual prior expenditures remain."
+                    .into(),
+            ],
         )
     }
     pub fn queue_fate_mantle_melee(
@@ -231,26 +239,32 @@ impl Engine {
         reject_rule(
             target == "self"
                 || !d.class_play.scene.actors.contains_key(target)
-                || d.class_play.psionics.fate_mantle_melee.is_some(),
+                || d.encounter_ledger.fate_mantle_melee().is_some(),
             msg,
         )?;
         available_checked(d, &d.class_play, class, None)?;
-        let mut state = d.class_play.clone();
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let entry = pcgen_core::fate_granted::FateMeleeDeclaration {
             target: target.into(),
             class_id: class.into(),
             seconds: state.scene.encounter.seconds,
             source: trimmed_source.into(),
         };
-        QueuedTriggerLedger::queue_slot(&mut state.psionics.fate_mantle_melee, entry, msg)?;
-        MantleAuraEngine::finish(state, true, vec!["Fate granted ability declared for the next matching actual melee attack roll at this scene time. No action, focus, daily use or die spent by declaration; a miss still consumes them when the attack executes.".into()])
+        ledger.set_fate_mantle_melee(Some(entry));
+        crate::feature_resolution::finish_ledger(state, ledger, true, vec!["Fate granted ability declared for the next matching actual melee attack roll at this scene time. No action, focus, daily use or die spent by declaration; a miss still consumes them when the attack executes.".into()])
     }
     pub fn clear_fate_mantle_melee(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        MantleAuraEngine::clear_slot_play(
-            d,
-            |state| &mut state.psionics.fate_mantle_melee,
-            Some("No unused Fate granted melee declaration"),
-            "Unused Fate granted melee declaration cleared; previous daily expenditures remain.",
+        let mut ledger = d.encounter_ledger.clone();
+        reject_rule(
+            ledger.take_fate_mantle_melee().is_none(),
+            "No unused Fate granted melee declaration",
+        )?;
+        crate::feature_resolution::finish_ledger(
+            d.class_play.clone(),
+            ledger,
+            true,
+            vec!["Unused Fate granted melee declaration cleared; previous daily expenditures remain.".into()],
         )
     }
     pub fn require_fate_mantle_edit(
@@ -292,11 +306,13 @@ impl Engine {
                 "Use actual Fate granted checks instead of rewriting daily expenditures or source evidence",
             ),
             (
-                bp.fate_mantle_melee == ap.fate_mantle_melee,
+                before.encounter_ledger.fate_mantle_melee()
+                    == after.encounter_ledger.fate_mantle_melee(),
                 "Use sourced Fate melee declaration/clear operations instead of editing its next-roll choice",
             ),
             (
-                bp.fate_mantle_concentration == ap.fate_mantle_concentration,
+                before.encounter_ledger.fate_mantle_concentration()
+                    == after.encounter_ledger.fate_mantle_concentration(),
                 "Use Fate Concentration declaration/clear operations instead of editing its next-check choice",
             ),
         ])
@@ -306,20 +322,21 @@ impl Engine {
 pub(crate) fn consume_concentration(
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     event: &str,
     die: u32,
     facts: &mut Vec<String>,
 ) -> EngineResult<i32> {
-    if state.psionics.fate_mantle_concentration.is_none() {
+    let Some(declaration) = ledger.fate_mantle_concentration() else {
         return Ok(0);
-    }
+    };
     let now = state.scene.encounter.seconds;
-    let repose_pending = state.psionics.repose_declaration.is_some();
-    let declaration = QueuedTriggerLedger::take_slot_matching(
-        &mut state.psionics.fate_mantle_concentration,
-        |queued| queued.seconds == now && !repose_pending,
+    let repose_pending = ledger.repose_declaration().is_some();
+    reject_rule(
+        declaration.seconds != now || repose_pending,
         "Renew or clear stale/conflicting Fate Concentration declarations before the actual check",
     )?;
+    ledger.set_fate_mantle_concentration(None);
     let bonus = consume(
         d,
         state,

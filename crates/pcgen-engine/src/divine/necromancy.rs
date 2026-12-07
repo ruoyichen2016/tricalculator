@@ -1295,7 +1295,7 @@ impl Engine {
         }
         let mut s = d.class_play.clone();
         s.scene.resources.turning_spent = spent_before;
-        crate::reactive_actions::spend_standard_action(&mut s)?;
+        crate::reactive_actions::spend_standard_action(&mut s, &d.encounter_ledger)?;
         let eligible = Self::collect_turning_targets(&s, rebuke)?;
         let cha = (snap
             .stats
@@ -1426,7 +1426,7 @@ impl Engine {
             }
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state.scene.resources.turning_spent = spent_before + 1;
         let expires = state
             .scene
@@ -1678,7 +1678,7 @@ impl Engine {
         }
         candidates.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state.scene.resources.turning_spent = spent_before + 1;
         let mut facts = vec![format!(
             "Dispel turning: standard action and one rebuking use spent; check {total}, HD budget {budget}, religion synergy {synergy}, ability-check/negative-level penalty -{check_penalty}."
@@ -2852,7 +2852,7 @@ impl Engine {
                     "The commanded recipient must be an active undead creature",
                 ));
             }
-            crate::reactive_actions::spend_standard_action(&mut s)?;
+            crate::reactive_actions::spend_standard_action(&mut s, &d.encounter_ledger)?;
             s.divine.necromancy.mental_orders.insert(
                 target.into(),
                 UndeadMentalOrder {
@@ -3030,6 +3030,7 @@ fn drain_self_spell_slot(
     engine: &Engine,
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     source: &str,
     prepared_choices: &mut std::vec::IntoIter<String>,
 ) -> EngineResult<Option<String>> {
@@ -3066,13 +3067,7 @@ fn drain_self_spell_slot(
                 let Some((class, name)) = key.split_once('|') else {
                     continue;
                 };
-                let used = state
-                    .scene
-                    .resources
-                    .prepared_spent
-                    .get(&key.to_ascii_lowercase())
-                    .copied()
-                    .unwrap_or(0);
+                let used = ledger.prepared_spell_spent(&key.to_ascii_lowercase());
                 if !class.eq_ignore_ascii_case(track) || *copies <= used {
                     continue;
                 }
@@ -3136,12 +3131,7 @@ fn drain_self_spell_slot(
         .entry(level)
         .or_default() += 1;
     if let Some(key) = &prepared {
-        *state
-            .scene
-            .resources
-            .prepared_spent
-            .entry(key.clone())
-            .or_default() += 1;
+        ledger.add_prepared_spell_spent(key, 1);
     }
     state
         .divine
@@ -3161,6 +3151,7 @@ pub(crate) fn apply_timed_negative_levels(
     engine: &Engine,
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     req: TimedNegativeLevels<'_>,
     facts: &mut Vec<String>,
 ) -> EngineResult<()> {
@@ -3208,7 +3199,7 @@ pub(crate) fn apply_timed_negative_levels(
             drain_external_caster_slot(state, target, source, &mut prepared_choices, facts)?;
         }
         let lost_slot = if target == "self" {
-            drain_self_spell_slot(engine, d, state, source, &mut prepared_choices)?
+            drain_self_spell_slot(engine, d, state, ledger, source, &mut prepared_choices)?
         } else {
             None
         };

@@ -2,8 +2,11 @@
 
 use pcgen_core::abstract_values::{CritProfile, D20Mult, DiceTerm, ManeuverMod};
 use pcgen_core::class_play::PactQuality;
+use pcgen_core::creature_body::{CreatureBody, TemplateCostModel};
+use pcgen_core::domain::TemplateKind;
 use pcgen_core::rule_lens::{ContestLens, FavoredClassLens};
 use pcgen_core::shadow_magic::MysteryGrade;
+use pcgen_core::slot_algebra::SlotPayload;
 use pcgen_core::truenaming::UtteranceLexicon;
 use pcgen_core::weapon_modes::{CreatureSize, PostThrowState, WeaponSpec, WeaponUsageMode};
 use pcgen_engine_core::lens_eval::{
@@ -862,4 +865,196 @@ pub(crate) fn format_weapon_mode_summary(line: &WeaponAttackModeLine) -> String 
             line.notes.join(", ")
         )
     }
+}
+
+/// Ability score row aware of `CreatureBody.nonabilities` (`CON = —` for Undead).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct DisplayAbilityRow {
+    pub code: String,
+    pub score: Option<i32>,
+    pub modifier: Option<i32>,
+    pub is_nonability: bool,
+}
+
+impl DisplayAbilityRow {
+    pub(crate) fn score_text(&self) -> String {
+        match self.score {
+            Some(score) if !self.is_nonability => score.to_string(),
+            _ => "—".to_string(),
+        }
+    }
+
+    pub(crate) fn score_and_mod_text(&self) -> String {
+        match (self.score, self.modifier) {
+            (Some(score), Some(modifier)) if !self.is_nonability => {
+                format!("{score} ({modifier:+})")
+            }
+            _ => "—".to_string(),
+        }
+    }
+}
+
+/// Structured `CreatureBody` summary shared across all 7 output formats.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct CreatureBodyDisplay {
+    pub species_family: Option<String>,
+    pub branch_axis: String,
+    pub creature_type: String,
+    pub subtypes: Vec<String>,
+    pub augmented_subtypes: Vec<String>,
+    pub type_and_subtypes: String,
+    pub counts_as: Vec<String>,
+    pub nonabilities: Vec<String>,
+    pub active_racial_traits: Vec<String>,
+    pub templates_timeline: Vec<String>,
+    pub hp_ability_override: Option<String>,
+    pub fort_ability_override: Option<String>,
+    pub hp_ability_note: Option<String>,
+    pub cost_summary: Option<String>,
+}
+
+/// True when `stat` is declared a nonability (`—`) on `snapshot.creature_body`.
+pub(crate) fn is_nonability_stat(snapshot: &CharacterSnapshot, stat: &str) -> bool {
+    snapshot.is_domain_available(SnapshotDomain::CoreStats)
+        && snapshot.creature_body.as_ref().is_some_and(|body| {
+            body.nonabilities
+                .iter()
+                .any(|candidate| candidate.eq_ignore_ascii_case(stat))
+        })
+}
+
+/// Extract ordered ability score rows, replacing nonabilities with `—` (never `0` / `-5`).
+pub(crate) fn extract_display_abilities(snapshot: &CharacterSnapshot) -> Vec<DisplayAbilityRow> {
+    if !snapshot.is_domain_available(SnapshotDomain::CoreStats) {
+        return Vec::new();
+    }
+    let nonabilities = snapshot.creature_body.as_ref().map(|b| &b.nonabilities);
+    let mut emitted = std::collections::BTreeSet::new();
+    let mut rows = Vec::new();
+
+    for key in CORE_ABILITY_ORDER {
+        let nonab = nonabilities.is_some_and(|set| {
+            set.iter()
+                .any(|candidate| candidate.eq_ignore_ascii_case(key))
+        });
+        let found = snapshot
+            .stats
+            .iter()
+            .find(|(candidate, _)| candidate.eq_ignore_ascii_case(key));
+        if nonab {
+            if let Some((actual, _)) = found {
+                emitted.insert(actual.to_ascii_uppercase());
+            } else {
+                emitted.insert(key.to_string());
+            }
+            rows.push(DisplayAbilityRow {
+                code: key.to_string(),
+                score: None,
+                modifier: None,
+                is_nonability: true,
+            });
+        } else if let Some((actual, &score)) = found {
+            emitted.insert(actual.to_ascii_uppercase());
+            rows.push(DisplayAbilityRow {
+                code: key.to_string(),
+                score: Some(score),
+                modifier: Some(ability_modifier(score)),
+                is_nonability: false,
+            });
+        }
+    }
+
+    for (key, &score) in &snapshot.stats {
+        let upper = key.to_ascii_uppercase();
+        if emitted.insert(upper.clone()) {
+            let nonab = is_nonability_stat(snapshot, key);
+            rows.push(DisplayAbilityRow {
+                code: key.clone(),
+                score: (!nonab).then_some(score),
+                modifier: (!nonab).then_some(ability_modifier(score)),
+                is_nonability: nonab,
+            });
+        }
+    }
+    if let Some(set) = nonabilities {
+        for nonab in set {
+            let upper = nonab.to_ascii_uppercase();
+            if emitted.insert(upper) {
+                rows.push(DisplayAbilityRow {
+                    code: nonab.clone(),
+                    score: None,
+                    modifier: None,
+                    is_nonability: true,
+                });
+            }
+        }
+    }
+    rows
+}
+
+/// Extract structured `CreatureBody` display metadata when `CoreStats` is available.
+pub(crate) fn creature_body_display(snapshot: &CharacterSnapshot) -> Option<CreatureBodyDisplay> {
+    if !snapshot.is_domain_available(SnapshotDomain::CoreStats) {
+        return None;
+    }
+    let body: &CreatureBody = snapshot.creature_body.as_ref()?;
+    let type_and_subtypes = if body.subtypes.is_empty() {
+        body.creature_type.clone()
+    } else {
+        format!("{} ({})", body.creature_type, body.subtypes.join(", "))
+    };
+    let active_racial_traits: Vec<String> = body
+        .racial_slot_tree
+        .nodes
+        .values()
+        .filter_map(|node| match &node.payload {
+            SlotPayload::FeatureGrant(grant) => Some(grant.display_name.clone()),
+            _ => None,
+        })
+        .collect();
+    let templates_timeline: Vec<String> = body
+        .applied_templates
+        .iter()
+        .map(|rec| match (rec.kind, rec.acquired_at_level) {
+            (TemplateKind::Inherited, _) => format!("{} [Inherited]", rec.template_id),
+            (TemplateKind::Acquired, Some(lvl)) => {
+                format!("{} [Acquired @L{lvl}]", rec.template_id)
+            }
+            (TemplateKind::Acquired, None) => format!("{} [Acquired]", rec.template_id),
+        })
+        .collect();
+    let hp_ability_note = match (
+        body.hp_ability_override.as_deref(),
+        body.nonabilities.contains("CON"),
+    ) {
+        (Some(stat), true) => Some(format!("{stat} to HP/Fort (CON —)")),
+        (Some(stat), false) => Some(format!("{stat} to HP")),
+        (None, true) => Some("0 CON bonus HP (CON —)".to_string()),
+        (None, false) => None,
+    };
+    let cost_summary = match body.cost_model {
+        TemplateCostModel::LevelAdjustment => body.level_adjustment.and_then(|la| {
+            (la != 0 || !body.applied_templates.is_empty()).then(|| format!("LA {la:+}"))
+        }),
+        TemplateCostModel::CrAdjustment => body.cr_adjustment.and_then(|cr| {
+            (cr != 0 || !body.applied_templates.is_empty()).then(|| format!("CR {cr:+}"))
+        }),
+    };
+
+    Some(CreatureBodyDisplay {
+        species_family: body.species_family.clone(),
+        branch_axis: body.branch_axis.as_str().to_string(),
+        creature_type: body.creature_type.clone(),
+        subtypes: body.subtypes.clone(),
+        augmented_subtypes: body.augmented_subtypes.clone(),
+        type_and_subtypes,
+        counts_as: body.counts_as.iter().cloned().collect(),
+        nonabilities: body.nonabilities.iter().cloned().collect(),
+        active_racial_traits,
+        templates_timeline,
+        hp_ability_override: body.hp_ability_override.clone(),
+        fort_ability_override: body.fort_ability_override.clone(),
+        hp_ability_note,
+        cost_summary,
+    })
 }

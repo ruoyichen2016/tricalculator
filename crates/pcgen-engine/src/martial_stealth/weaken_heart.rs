@@ -357,9 +357,10 @@ impl Engine {
             crate::monk_actions::require_action_available(d)?;
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let fate = if let Some(class) = fate_class {
             if name.eq_ignore_ascii_case("Concentration")
-                && state.psionics.fate_mantle_concentration.is_some()
+                && ledger.fate_mantle_concentration().is_some()
             {
                 return Err(EngineError::rule_failure(
                     "Choose either the queued Fate Concentration declaration or this direct Fate option, not both",
@@ -370,9 +371,7 @@ impl Engine {
                     "This Fate granted-ability workflow resolves the actual mantle owner's check only",
                 ));
             }
-            if name.eq_ignore_ascii_case("Concentration")
-                && state.psionics.repose_declaration.is_some()
-            {
+            if name.eq_ignore_ascii_case("Concentration") && ledger.repose_declaration().is_some() {
                 return Err(EngineError::rule_failure(
                     "Clear the unused Repose declaration before choosing Fate for this Concentration check; the same actual focus cannot pay both abilities",
                 ));
@@ -383,7 +382,14 @@ impl Engine {
         };
         let mut fate_facts = Vec::new();
         let queued_fate = if target == "self" && name.eq_ignore_ascii_case("Concentration") {
-            crate::fate_granted::consume_concentration(d, &mut state, event, die, &mut fate_facts)?
+            crate::fate_granted::consume_concentration(
+                d,
+                &mut state,
+                &mut ledger,
+                event,
+                die,
+                &mut fate_facts,
+            )?
         } else {
             0
         };
@@ -442,6 +448,6 @@ impl Engine {
         facts.push(format!(
             "Actual {name} check {event}: {total} vs {difficulty}, passed {passed}. Task eligibility, action payment and consequences remain in the sourced task context; this transaction grants no movement or free action."
         ));
-        finish_play(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
 }

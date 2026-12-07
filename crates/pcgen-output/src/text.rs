@@ -1,9 +1,10 @@
 //! Plain-text character snapshot renderer with domain-granular availability.
 
 use crate::helpers::{
-    active_lens_badge, domain_unavailable_reasons, extract_display_skills,
-    extract_multi_modal_weapons, fcb_summary, format_weapon_mode_summary, is_globally_unavailable,
-    lexicon_label, maneuver_summary, mystery_grade_label, pact_quality_label, ManeuverSummary,
+    active_lens_badge, creature_body_display, domain_unavailable_reasons,
+    extract_display_abilities, extract_display_skills, extract_multi_modal_weapons, fcb_summary,
+    format_weapon_mode_summary, is_globally_unavailable, lexicon_label, maneuver_summary,
+    mystery_grade_label, pact_quality_label, ManeuverSummary,
 };
 use pcgen_core::shadow_magic::MysteryGrade;
 use pcgen_core::truenaming::UtteranceLexicon;
@@ -26,10 +27,37 @@ pub fn render_text(snapshot: &CharacterSnapshot) -> String {
     writeln!(out, "{}", snapshot.name).ok();
     writeln!(out, "{}", "=".repeat(snapshot.name.chars().count().max(8))).ok();
     writeln!(out, "Race:       {}", snapshot.race_id).ok();
+    if let Some(body) = creature_body_display(snapshot) {
+        if let Some(family) = &body.species_family {
+            writeln!(out, "Family:     {family} [{}]", body.branch_axis).ok();
+        }
+        writeln!(out, "Type:       {}", body.type_and_subtypes).ok();
+        if !body.counts_as.is_empty() {
+            writeln!(out, "Counts As:  {}", body.counts_as.join(", ")).ok();
+        }
+        if !body.templates_timeline.is_empty() {
+            writeln!(out, "Templates:  {}", body.templates_timeline.join(" -> ")).ok();
+        }
+        if !body.active_racial_traits.is_empty() {
+            writeln!(out, "Racial:     {}", body.active_racial_traits.join(", ")).ok();
+        }
+        if let Some(note) = &body.hp_ability_note {
+            writeln!(out, "Body Note:  {note}").ok();
+        }
+    }
     writeln!(out, "Level:      {}", snapshot.total_level).ok();
     writeln!(out, "Rule Lens:  {}", active_lens_badge(snapshot)).ok();
     if let Some(fcb) = fcb_summary(snapshot) {
         writeln!(out, "FCB:        {fcb}").ok();
+    }
+    let ability_rows = extract_display_abilities(snapshot);
+    if !ability_rows.is_empty() {
+        let joined = ability_rows
+            .iter()
+            .map(|row| format!("{} {}", row.code, row.score_and_mod_text()))
+            .collect::<Vec<_>>()
+            .join(", ");
+        writeln!(out, "Abilities:  {joined}").ok();
     }
 
     render_combat_text(&mut out, snapshot);

@@ -434,10 +434,12 @@ impl Engine {
             .collect::<Vec<_>>();
         let mut facts = vec![];
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let succeeded = DetectionScanEngine::run_activation_concentration(
             self,
             d,
             &mut state,
+            &mut ledger,
             &DETECT_MAGIC,
             ActivationChecks {
                 defensive_die: activation.defensive_die,
@@ -502,7 +504,7 @@ impl Engine {
         facts.push(format!(
             "Detect Magic activation success {succeeded}: {resource}, caster level {caster_level} including Hamper Magic, standard action. No components, armor failure or spell slots; successful concentration lasts up to {caster_level} minutes."
         ));
-        DetectionScanEngine::finish(state, succeeded, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, succeeded, facts)
     }
 
     fn detect_magic_daily_pool_checked(

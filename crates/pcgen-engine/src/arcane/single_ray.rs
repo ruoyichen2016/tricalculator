@@ -307,7 +307,7 @@ impl Engine {
         let definition = validated.definition;
         let mut current = d.clone();
         let mut facts = Vec::new();
-        crate::samurai::consume_kiai(&mut current.class_play, terms.kiai_bonus, &mut facts);
+        crate::samurai::consume_kiai(&mut current.encounter_ledger, terms.kiai_bonus, &mut facts);
         let lucky = current.class_play.combat.tactics.next_lucky_attack.take();
         let attack_die = crate::swashbuckler::lucky_attack_roll(
             d,
@@ -322,7 +322,10 @@ impl Engine {
             },
             &mut facts,
         )?;
-        crate::object_sunder::note_attack_roll(&mut current.class_play);
+        crate::object_sunder::note_attack_roll(
+            &mut current.class_play,
+            &mut current.encounter_ledger,
+        );
         let hit = attack_die == 20
             || attack_die != 1
                 && i64::from(attack_die) + i64::from(terms.attack) >= i64::from(terms.ac);
@@ -435,31 +438,13 @@ impl Engine {
         crate::combat::note_confusion_attack(d, &mut current.class_play, "self", &r.defense.target);
         crate::warlock_skill_invocations::break_walk_unseen(&mut current.class_play, &mut facts);
         if !hit || concealed || incorporeal_ignored {
-            let event = current
-                .class_play
-                .scene
-                .cast_effects
-                .get_mut(&r.casting)
-                .ok_or_else(|| EngineError::rule_failure("Blast event unavailable"))?;
-            event.ended = true;
-            event.resolved.insert(
-                format!("0:{}", r.defense.target),
-                DefenseOutcome {
-                    resisted: false,
-                    saved: None,
-                    damage: Some(0),
-                    effect: (if incorporeal_ignored {
-                        "incorporeal"
-                    } else {
-                        "missed"
-                    })
-                    .into(),
-                    facts: facts.clone(),
-                },
+            return record_missed_single_ray(
+                current,
+                &r.casting,
+                &r.defense.target,
+                incorporeal_ignored,
+                facts,
             );
-            return Ok(RayRollOutcome::Missed(Box::new(
-                crate::primitives::sla::finish_checked(current.class_play, false, facts)?,
-            )));
         }
         Ok(RayRollOutcome::Hit {
             current: Box::new(current),
@@ -468,4 +453,43 @@ impl Engine {
             critical,
         })
     }
+}
+
+fn record_missed_single_ray(
+    mut current: CharacterDraft,
+    casting: &str,
+    target: &str,
+    incorporeal_ignored: bool,
+    facts: Vec<String>,
+) -> EngineResult<RayRollOutcome> {
+    let event = current
+        .class_play
+        .scene
+        .cast_effects
+        .get_mut(casting)
+        .ok_or_else(|| EngineError::rule_failure("Blast event unavailable"))?;
+    event.ended = true;
+    event.resolved.insert(
+        format!("0:{target}"),
+        DefenseOutcome {
+            resisted: false,
+            saved: None,
+            damage: Some(0),
+            effect: (if incorporeal_ignored {
+                "incorporeal"
+            } else {
+                "missed"
+            })
+            .into(),
+            facts: facts.clone(),
+        },
+    );
+    Ok(RayRollOutcome::Missed(Box::new(
+        crate::primitives::sla::finish_ledger_checked(
+            current.class_play,
+            current.encounter_ledger,
+            false,
+            facts,
+        )?,
+    )))
 }

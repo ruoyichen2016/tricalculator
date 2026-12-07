@@ -1094,7 +1094,7 @@ pub(crate) fn spend_music_start_checked(
     crate::monk_actions::require_action_available(d)?;
     crate::combat::require_attention(d)?;
     crate::native_charge::require_ordinary_action(d)?;
-    crate::reactive_actions::spend_music_standard_action(state)
+    crate::reactive_actions::spend_music_standard_action(state, &d.encounter_ledger)
 }
 
 pub(crate) fn consume_daily_music_use(state: &mut ClassPlay, spent: u32) {

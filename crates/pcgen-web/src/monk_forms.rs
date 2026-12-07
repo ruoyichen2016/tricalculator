@@ -143,9 +143,8 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
         );
     }
     if let Some(until) = d
-        .class_play
-        .martial_stealth
-        .dimension_door_actions_until
+        .encounter_ledger
+        .dimension_door_actions_until()
         .filter(|u| *u > d.class_play.scene.encounter.seconds)
     {
         ui.p(format!("Dimension Door action restriction lasts until encounter second {until} in the current six-second turn model."));
@@ -250,7 +249,7 @@ fn render_abundant_step(ui: &mut FormCtx, d: &CharacterDraft) {
 
 fn render_quivering_palm(ui: &mut FormCtx, d: &CharacterDraft) {
     ui.details("Quivering Palm", |ui| {
-        if let Some(target) = &d.class_play.martial_stealth.pending_quivering_palm {
+        if let Some(target) = d.encounter_ledger.pending_quivering_palm() {
             ui.p(format!("Declared victim: {target}. Resolve the announced attack, then record its result here. This form does not apply attack damage."));
             ui.form_defs("palm_blow", "Resolve declared blow", &[
                 F::Check("The declared blow hit and dealt damage", "dealt_damage"),
@@ -259,8 +258,8 @@ fn render_quivering_palm(ui: &mut FormCtx, d: &CharacterDraft) {
         } else {
             ui.form_defs("palm_declare", "Declare before attack and spend weekly use", &[F::Text("Victim ID", "target")]);
         }
-        for (target, until) in &d.class_play.martial_stealth.quivering_palms {
-            if *until <= d.class_play.scene.encounter.seconds {
+        for (target, until) in d.encounter_ledger.quivering_palms() {
+            if until <= d.class_play.scene.encounter.seconds {
                 continue;
             }
             ui.p(format!("{target}: vibrations expire at encounter second {until}."));

@@ -606,7 +606,7 @@ fn class_awards_air_resources_and_spell_control_transitions() {
     };
     res.apply_to(&mut air);
     assert_eq!(air.encounter_ledger.air_domain_spent(), 1);
-    assert_eq!(air.class_play.divine.air_commands.len(), 2);
+    assert_eq!(air.encounter_ledger.air_commands().len(), 2);
     let third = AirRequest {
         targets: vec![target("c", 2)],
         ..req.clone()
@@ -615,7 +615,7 @@ fn class_awards_air_resources_and_spell_control_transitions() {
         panic!("second air_attempt should succeed");
     };
     res.apply_to(&mut air);
-    assert!(!air.class_play.divine.air_commands.contains_key("c"));
+    assert!(!air.encounter_ledger.air_commands().contains_key("c"));
     assert_eq!(air.encounter_ledger.air_domain_spent(), 2);
     let Ok(res) = engine.air_manage(&air, "release", "a", 0) else {
         panic!("air_manage release should succeed");
@@ -625,17 +625,24 @@ fn class_awards_air_resources_and_spell_control_transitions() {
         panic!("third air_attempt should succeed");
     };
     res.apply_to(&mut air);
-    assert!(air.class_play.divine.air_commands.contains_key("c"));
+    assert!(air.encounter_ledger.air_commands().contains_key("c"));
     let Ok(res) = engine.air_manage(&air, "new_day", "", 0) else {
         panic!("air_manage new_day should succeed");
     };
     res.apply_to(&mut air);
     assert_eq!(air.encounter_ledger.air_domain_spent(), 0);
-    assert_eq!(air.class_play.divine.air_commands.len(), 2);
+    assert_eq!(air.encounter_ledger.air_commands().len(), 2);
     air.encounter_ledger.set_air_domain_spent(8);
     assert!(engine.air_attempt(&air, &req).is_err());
 
-    let mut inc = base(6, "Incantatrix", 8);
+    assert_incantatrix_spell_control_transitions(engine, base(6, "Incantatrix", 8));
+}
+
+fn assert_incantatrix_spell_control_transitions(
+    engine: &pcgen_engine::Engine,
+    mut inc: CharacterDraft,
+) {
+    use pcgen_core::class_play::*;
     let spell = ControlledSpell {
         spell: "Major Image".into(),
         original_caster: "Original".into(),
@@ -914,37 +921,51 @@ fn single_class_resource_lifecycles_and_high_level_spell_list() {
         spent: 0,
     };
     for _ in 0..3 {
-        sacred.class_play = engine
-            .use_class_ability(&sacred, &spell, "", "")
-            .unwrap()
-            .state;
+        let Ok(res) = engine.use_class_ability(&sacred, &spell, "", "") else {
+            panic!("SacredSpell use_class_ability should succeed");
+        };
+        res.apply_to(&mut sacred);
     }
     assert!(engine.use_class_ability(&sacred, &spell, "", "").is_err());
-    sacred.class_play = engine
-        .refresh_class_resources(&sacred, "day")
-        .unwrap()
-        .state;
+    let Ok(res) = engine.refresh_class_resources(&sacred, "day") else {
+        panic!("refresh_class_resources(day) should succeed");
+    };
+    res.apply_to(&mut sacred);
     assert!(engine.use_class_ability(&sacred, &spell, "", "").is_err());
-    sacred.class_play = engine
-        .refresh_class_resources(&sacred, "week")
-        .unwrap()
-        .state;
+    let Ok(res) = engine.refresh_class_resources(&sacred, "week") else {
+        panic!("refresh_class_resources(week) should succeed");
+    };
+    res.apply_to(&mut sacred);
     assert!(engine.use_class_ability(&sacred, &spell, "", "").is_ok());
     let exorcism = ClassActionRequest::Exorcism {
         roll: 10,
         possessor_hit_dice: 1,
         possessor_charisma: 10,
     };
-    sacred.class_play = engine
-        .use_class_ability(&sacred, &exorcism, "victim", "ghost")
-        .unwrap()
-        .state;
+    let Ok(res) = engine.use_class_ability(&sacred, &exorcism, "victim", "ghost") else {
+        panic!("Exorcism use_class_ability should succeed");
+    };
+    res.apply_to(&mut sacred);
     assert_eq!(
-        sacred.class_play.scene.resources.exorcised["victim"]["ghost"],
-        86400
+        sacred
+            .encounter_ledger
+            .exorcised_remaining("victim", "ghost"),
+        Some(86400)
     );
-    sacred.class_play = engine.advance_class_time(&sacred, 86400).unwrap().state;
-    assert!(sacred.class_play.scene.resources.exorcised.is_empty());
+    let Ok(res) = engine.advance_class_time(&sacred, 86400) else {
+        panic!("advance_class_time should succeed");
+    };
+    res.apply_to(&mut sacred);
+    assert!(sacred.encounter_ledger.all_exorcised().is_empty());
+    assert_rainbow_incantatrix_and_weaver_lifecycles(engine, &base, &prestige);
+}
+
+fn assert_rainbow_incantatrix_and_weaver_lifecycles(
+    engine: &pcgen_engine::Engine,
+    base: &dyn Fn(&str, u32) -> CharacterDraft,
+    prestige: &dyn Fn(&str, u32) -> CharacterDraft,
+) {
+    use pcgen_core::magic::*;
     let mut rainbow = prestige("Rainbow Servant", 4);
     let wings = ClassActionRequest::GrowWings {
         spent_seconds: 0,

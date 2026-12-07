@@ -17,20 +17,19 @@ pub struct LurkStygianResistanceRequest<'a> {
     pub reference_policy_confirmed: bool,
 }
 
-pub(crate) fn active(state: &ClassPlay) -> bool {
-    state
-        .psionics
-        .lurk_power_drain
-        .as_ref()
-        .is_some_and(|pending| {
-            pending.expires > state.scene.encounter.seconds
-                && state
-                    .combat
-                    .tactics
-                    .reactive_actions
-                    .as_ref()
-                    .is_some_and(|turn| turn.turn == pending.activated_turn)
-        })
+pub(crate) fn active(
+    state: &ClassPlay,
+    ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+) -> bool {
+    ledger.lurk_power_drain().is_some_and(|pending| {
+        pending.expires > state.scene.encounter.seconds
+            && state
+                .combat
+                .tactics
+                .reactive_actions
+                .as_ref()
+                .is_some_and(|turn| turn.turn == pending.activated_turn)
+    })
 }
 
 pub(crate) fn spend(state: &mut ClassPlay, points: u32, purpose: &str) -> EngineResult<()> {
@@ -196,6 +195,7 @@ pub(crate) fn resolve_stygian(
     engine: &Engine,
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     target: &str,
     pending: &pcgen_core::class_play::LurkStygian,
     facts: &mut Vec<String>,
@@ -315,6 +315,7 @@ pub(crate) fn resolve_stygian(
                 engine,
                 d,
                 state,
+                ledger,
                 crate::necromancy::TimedNegativeLevels {
                     source: &format!("Lurk Stygian Weapon: {}", pending.source),
                     target,
@@ -469,7 +470,7 @@ impl Engine {
         greater: bool,
         source: &str,
     ) -> EngineResult<PlayResult> {
-        let mut state = self.pay_lurk_augment(d, 0, if greater { 20 } else { 11 }, 1, source)?;
+        let state = self.pay_lurk_augment(d, 0, if greater { 20 } else { 11 }, 1, source)?;
         let turn = state
             .combat
             .tactics
@@ -482,13 +483,14 @@ impl Engine {
             6,
             "Power Drain expiry overflow",
         )?;
-        state.psionics.lurk_power_drain = Some(LurkPowerDrain {
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_lurk_power_drain(Some(LurkPowerDrain {
             activated_turn: turn,
             expires,
             greater,
             source: source.trim().into(),
-        });
-        MantleAuraEngine::finish(state, true, vec![format!("{} activated: one swift action and daily augment use; next melee weapon attack, miss wastes it. No PP recovered or transferred yet.", if greater { "Greater Power Drain" } else { "Power Drain" })])
+        }));
+        crate::feature_resolution::finish_ledger(state, ledger, true, vec![format!("{} activated: one swift action and daily augment use; next melee weapon attack, miss wastes it. No PP recovered or transferred yet.", if greater { "Greater Power Drain" } else { "Power Drain" })])
     }
 
     pub fn end_lurk_power_drain(
@@ -497,13 +499,14 @@ impl Engine {
         source: &str,
     ) -> EngineResult<PlayResult> {
         MantleGate::require_source(source, true, 1000, "Record why Power Drain ends")?;
-        let mut state = d.class_play.clone();
-        QueuedTriggerLedger::clear_slot(
-            &mut state.psionics.lurk_power_drain,
-            Some("No pending Power Drain"),
-        )?;
-        MantleAuraEngine::finish(
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
+        ledger
+            .take_lurk_power_drain()
+            .or_rule("No pending Power Drain")?;
+        crate::feature_resolution::finish_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Power Drain ended; original action and daily use remain spent. Source: {source}"

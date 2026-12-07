@@ -156,9 +156,10 @@ impl Engine {
             return Err(EngineError::rule_failure("The escape route must increase distance without initially moving toward the caster"));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_full_round_action(&mut state)?;
+        let mut ledger = d.encounter_ledger.clone();
+        crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?;
         state.combat.tactics.running_defense = Some((turn.turn, run_feat));
-        crate::five_foot_step::note_movement(&mut state);
+        crate::five_foot_step::note_movement(&state, &mut ledger);
         state.combat.tactics.own_move_actions = Some((turn.turn, 2));
         crate::targeting::end_turning_on_approach(&mut state, "self", actor, &destination);
         let actor = state
@@ -169,7 +170,7 @@ impl Engine {
         actor.x = r.x;
         actor.y = r.y;
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(state,true,vec![format!("Confusion: fled caster {caster} by running {feet} feet (speed {speed} times {}), full-round action, no five-foot step. Run feat retains Dexterity to AC: {run_feat}; running defense lasts until the next tracked own turn. No withdrawal immunity is granted.",movement.run_multiplier)])
+        crate::feature_resolution::finish_ledger(state, ledger, true, vec![format!("Confusion: fled caster {caster} by running {feet} feet (speed {speed} times {}), full-round action, no five-foot step. Run feat retains Dexterity to AC: {run_feat}; running defense lasts until the next tracked own turn. No withdrawal immunity is granted.", movement.run_multiplier)])
     }
     pub fn approach_confusion_caster(
         &self,
@@ -284,8 +285,9 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state)?;
-        crate::five_foot_step::note_movement(&mut state);
+        let mut ledger = d.encounter_ledger.clone();
+        crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
+        crate::five_foot_step::note_movement(&state, &mut ledger);
         crate::targeting::end_turning_on_approach(&mut state, "self", actor, &destination);
         let actor = state
             .scene
@@ -295,6 +297,6 @@ impl Engine {
         actor.x = r.x;
         actor.y = r.y;
         crate::feature_resolution::refresh_aura_conditions(&mut state);
-        crate::feature_resolution::finish(state,true,vec![format!("Confusion: moved {} feet toward caster {caster} to ({},{}), using one move action and derived land speed {speed}. This is ordinary movement and grants no opportunity immunity or free weapon attack.",r.path_feet,r.x,r.y)])
+        crate::feature_resolution::finish_ledger(state, ledger, true, vec![format!("Confusion: moved {} feet toward caster {caster} to ({},{}), using one move action and derived land speed {speed}. This is ordinary movement and grants no opportunity immunity or free weapon attack.", r.path_feet, r.x, r.y)])
     }
 }

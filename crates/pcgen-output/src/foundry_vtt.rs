@@ -1,10 +1,10 @@
 //! Deterministic Foundry VTT actor JSON exporter supporting D35E and PF1 systems.
 
 use crate::helpers::{
-    ability_modifier, active_lens_badge, active_lens_id, canonical_skill_key, deterministic_id,
-    extract_class_levels, extract_display_skills, extract_multi_modal_weapons, fcb_summary,
-    foundry_size_code, is_globally_unavailable, is_pf1_contest, maneuver_summary,
-    pf1_foundry_skill_key, ManeuverSummary,
+    active_lens_badge, active_lens_id, canonical_skill_key, creature_body_display,
+    deterministic_id, extract_class_levels, extract_display_abilities, extract_display_skills,
+    extract_multi_modal_weapons, fcb_summary, foundry_size_code, is_globally_unavailable,
+    is_pf1_contest, maneuver_summary, pf1_foundry_skill_key, ManeuverSummary,
 };
 use pcgen_engine_core::{CharacterSnapshot, SnapshotDomain};
 use serde_json::{json, Map, Value};
@@ -161,6 +161,21 @@ fn build_gladius_flags(
     } else {
         None
     };
+    let creature_body = creature_body_display(snapshot).map(|body| {
+        json!({
+            "speciesFamily": body.species_family,
+            "branchAxis": body.branch_axis,
+            "creatureType": body.creature_type,
+            "subtypes": body.subtypes,
+            "augmentedSubtypes": body.augmented_subtypes,
+            "countsAs": body.counts_as,
+            "nonabilities": body.nonabilities,
+            "activeRacialTraits": body.active_racial_traits,
+            "templates": body.templates_timeline,
+            "hpAbilityOverride": body.hp_ability_override,
+            "fortAbilityOverride": body.fort_ability_override,
+        })
+    });
     json!({
         "gladius": {
             "schemaVersion": "1.0",
@@ -170,6 +185,7 @@ fn build_gladius_flags(
             "ruleLensBadge": active_lens_badge(snapshot),
             "skillCut": skill_cut,
             "fcbSummary": fcb,
+            "creatureBody": creature_body,
             "draftId": snapshot.draft_id,
             "validity": snapshot.validity(),
             "domain_validity": snapshot.domain_validity_map(),
@@ -194,16 +210,26 @@ fn canonical_ability_key(stat: &str) -> String {
 
 fn build_abilities(snapshot: &CharacterSnapshot) -> Value {
     let mut ordered: BTreeMap<String, Value> = BTreeMap::new();
-    for (stat, &score) in &snapshot.stats {
-        let key = canonical_ability_key(stat);
-        ordered.insert(
-            key,
+    for row in extract_display_abilities(snapshot) {
+        let key = canonical_ability_key(&row.code);
+        let entry = if row.is_nonability {
+            json!({
+                "value": Value::Null,
+                "total": Value::Null,
+                "mod": 0,
+                "nonability": true,
+                "display": "—",
+            })
+        } else {
+            let score = row.score.unwrap_or(10);
+            let modifier = row.modifier.unwrap_or(0);
             json!({
                 "value": score,
                 "total": score,
-                "mod": ability_modifier(score),
-            }),
-        );
+                "mod": modifier,
+            })
+        };
+        ordered.insert(key, entry);
     }
     Value::Object(ordered.into_iter().collect())
 }
@@ -300,10 +326,17 @@ fn build_pf1_traits(snapshot: &CharacterSnapshot, core_ok: bool, general_ok: boo
     } else {
         Value::Null
     };
-    json!({
-        "size": size,
-        "languages": languages,
-    })
+    let mut map = Map::new();
+    map.insert("size".to_string(), json!(size));
+    map.insert("languages".to_string(), languages);
+    if core_ok {
+        if let Some(body) = creature_body_display(snapshot) {
+            if !body.subtypes.is_empty() {
+                map.insert("subtypes".to_string(), json!(body.subtypes));
+            }
+        }
+    }
+    Value::Object(map)
 }
 
 fn build_details(
@@ -332,6 +365,40 @@ fn build_details(
     map.insert("size".to_string(), json!(size));
     map.insert("creatureType".to_string(), creature_type);
     map.insert("languages".to_string(), languages);
+    if core_ok {
+        if let Some(body) = creature_body_display(snapshot) {
+            if let Some(family) = &body.species_family {
+                map.insert("speciesFamily".to_string(), json!(family));
+            }
+            map.insert("branchAxis".to_string(), json!(body.branch_axis));
+            map.insert("subtypes".to_string(), json!(body.subtypes));
+            if !body.augmented_subtypes.is_empty() {
+                map.insert(
+                    "augmentedSubtypes".to_string(),
+                    json!(body.augmented_subtypes),
+                );
+            }
+            map.insert("countsAs".to_string(), json!(body.counts_as));
+            if !body.active_racial_traits.is_empty() {
+                map.insert(
+                    "activeRacialTraits".to_string(),
+                    json!(body.active_racial_traits),
+                );
+            }
+            if !body.templates_timeline.is_empty() {
+                map.insert("templates".to_string(), json!(body.templates_timeline));
+            }
+            if !body.nonabilities.is_empty() {
+                map.insert("nonabilities".to_string(), json!(body.nonabilities));
+            }
+            if let Some(hp_stat) = &body.hp_ability_override {
+                map.insert("hpAbility".to_string(), json!(hp_stat));
+            }
+            if let Some(fort_stat) = &body.fort_ability_override {
+                map.insert("fortAbility".to_string(), json!(fort_stat));
+            }
+        }
+    }
     if include_lens_details {
         map.insert("ruleLens".to_string(), json!(active_lens_id(snapshot)));
         if general_ok {

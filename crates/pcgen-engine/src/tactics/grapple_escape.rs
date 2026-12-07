@@ -313,7 +313,7 @@ impl Engine {
         };
         let mut state = summary.checked_state;
         let mut facts = summary.facts;
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         if r.spend_freedom_focus {
             state.psionics.psionic_focus = None;
         }

@@ -1,4 +1,4 @@
-//! Lossless upcaster hydrating all 23 retired `ClassPlay` encounter-tracking
+//! Lossless upcaster hydrating all 65 retired `ClassPlay` encounter-tracking
 //! mirror keys into canonical `CharacterDraft.encounter_ledger` Tables 2, 4, 7, and 8.
 //!
 //! Enforces fail-closed validation of malformed retired keys and preserves
@@ -6,7 +6,13 @@
 //! holds an explicit value.
 
 use crate::error::{MigrateError, MigrateResult};
+use pcgen_core::class_play::{
+    AirEffect, AsceticMageEmpowerment, LurkDeceptiveStrike, LurkGhostTouch, LurkIgnoreConcealment,
+    LurkPowerDrain, LurkSneakConstructs, LurkSneakUndead, PowerAttackRound, SynapticBlock,
+};
 use pcgen_core::encounter_ledger::EncounterLedger;
+use pcgen_core::fate_granted::{FateConcentrationDeclaration, FateMeleeDeclaration};
+use pcgen_core::repose::ReposeDeclaration;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -67,6 +73,52 @@ fn hydrate_top_level_pools_and_marks(
     )? {
         if ledger.pending_smite_target().is_none() {
             ledger.set_pending_smite_target(Some(&target));
+            touched = true;
+        }
+    }
+    if let Some(Some(bonus)) = take_retired_field::<Option<i32>>(
+        cp,
+        "samurai_kiai_bonus",
+        "class_play.samurai_kiai_bonus",
+        retired_fields,
+    )? {
+        if ledger.samurai_kiai_bonus().is_none() {
+            ledger.set_samurai_kiai_bonus(Some(bonus));
+            touched = true;
+        }
+    }
+    if let Some(commands) = take_retired_field::<BTreeMap<String, u32>>(
+        cp,
+        "air_commands",
+        "class_play.air_commands",
+        retired_fields,
+    )? {
+        for (target, hit_dice) in commands {
+            if !ledger.has_air_command(&target) {
+                ledger.set_air_command(&target, hit_dice);
+                touched = true;
+            }
+        }
+    }
+    if let Some(Some(target)) = take_retired_field::<Option<String>>(
+        cp,
+        "pending_quivering_palm",
+        "class_play.pending_quivering_palm",
+        retired_fields,
+    )? {
+        if ledger.pending_quivering_palm().is_none() {
+            ledger.set_pending_quivering_palm(Some(&target));
+            touched = true;
+        }
+    }
+    if let Some(Some((target, seconds, die))) = take_retired_field::<Option<(String, u64, u32)>>(
+        cp,
+        "next_incorporeal_melee",
+        "class_play.next_incorporeal_melee",
+        retired_fields,
+    )? {
+        if ledger.next_incorporeal_melee().is_none() {
+            ledger.set_next_incorporeal_melee(Some((&target, seconds, die)));
             touched = true;
         }
     }
@@ -177,6 +229,341 @@ fn hydrate_top_level_lockouts(
     Ok(touched)
 }
 
+fn hydrate_turn_and_combat_lockouts(
+    cp: &mut Map<String, Value>,
+    ledger: &mut EncounterLedger,
+    retired_fields: &mut Vec<String>,
+) -> MigrateResult<bool> {
+    let mut touched = false;
+    if let Some(Some(turn)) = take_retired_field::<Option<u64>>(
+        cp,
+        "hexblade_curse_turn",
+        "class_play.hexblade_curse_turn",
+        retired_fields,
+    )? {
+        if ledger.hexblade_curse_turn().is_none() {
+            ledger.set_hexblade_curse_turn(Some(turn));
+            touched = true;
+        }
+    }
+    if let Some(retries) = take_retired_field::<BTreeMap<String, BTreeMap<String, u64>>>(
+        cp,
+        "countersong_retries",
+        "class_play.countersong_retries",
+        retired_fields,
+    )? {
+        for (casting, listeners) in retries {
+            for (listener, until) in listeners {
+                if ledger
+                    .countersong_retry_until(&casting, &listener)
+                    .is_none()
+                {
+                    ledger.set_countersong_retry(&casting, &listener, until);
+                    touched = true;
+                }
+            }
+        }
+    }
+    if let Some(Some(turn)) = take_retired_field::<Option<u64>>(
+        cp,
+        "native_attack_roll_turn",
+        "class_play.native_attack_roll_turn",
+        retired_fields,
+    )? {
+        if ledger.native_attack_roll_turn().is_none() {
+            ledger.set_native_attack_roll_turn(Some(turn));
+            touched = true;
+        }
+    }
+    if let Some(Some(turn)) = take_retired_field::<Option<u64>>(
+        cp,
+        "mounted_combat_used_turn",
+        "class_play.mounted_combat_used_turn",
+        retired_fields,
+    )? {
+        if ledger.mounted_combat_used_turn().is_none() {
+            ledger.set_mounted_combat_used_turn(Some(turn));
+            touched = true;
+        }
+    }
+    if let Some(Some(turn)) = take_retired_field::<Option<u64>>(
+        cp,
+        "ordinary_movement_turn",
+        "class_play.ordinary_movement_turn",
+        retired_fields,
+    )? {
+        if ledger.ordinary_movement_turn().is_none() {
+            ledger.set_ordinary_movement_turn(Some(turn));
+            touched = true;
+        }
+    }
+    if let Some(history) = take_retired_field::<BTreeSet<(String, String)>>(
+        cp,
+        "knight_foe_turn_history",
+        "class_play.knight_foe_turn_history",
+        retired_fields,
+    )? {
+        for (foe, turn_id) in history {
+            if !ledger.has_knight_foe_turn(&foe, &turn_id) {
+                ledger.insert_knight_foe_turn(&foe, &turn_id);
+                touched = true;
+            }
+        }
+    }
+    if let Some(Some(turn)) = take_retired_field::<Option<u64>>(
+        cp,
+        "samurai_kiai_turn",
+        "class_play.samurai_kiai_turn",
+        retired_fields,
+    )? {
+        if ledger.samurai_kiai_turn().is_none() {
+            ledger.set_samurai_kiai_turn(Some(turn));
+            touched = true;
+        }
+    }
+    if let Some(events) = take_retired_field::<BTreeSet<String>>(
+        cp,
+        "samurai_native_draw_events",
+        "class_play.samurai_native_draw_events",
+        retired_fields,
+    )? {
+        for event in events {
+            if !ledger.has_samurai_native_draw_event(&event) {
+                ledger.insert_samurai_native_draw_event(&event);
+                touched = true;
+            }
+        }
+    }
+    if let Some(Some(round)) = take_retired_field::<Option<PowerAttackRound>>(
+        cp,
+        "power_attack_round",
+        "class_play.power_attack_round",
+        retired_fields,
+    )? {
+        if ledger.power_attack_round().is_none() {
+            ledger.set_power_attack_round(Some(round));
+            touched = true;
+        }
+    }
+    Ok(touched)
+}
+
+fn hydrate_martial_and_spell_lockouts(
+    cp: &mut Map<String, Value>,
+    ledger: &mut EncounterLedger,
+    retired_fields: &mut Vec<String>,
+) -> MigrateResult<bool> {
+    let mut touched = false;
+    if let Some(effects) = take_retired_field::<BTreeMap<String, AirEffect>>(
+        cp,
+        "air_effects",
+        "class_play.air_effects",
+        retired_fields,
+    )? {
+        for (target, effect) in effects {
+            if ledger.air_effect(&target).is_none() {
+                ledger.set_air_effect(&target, effect);
+                touched = true;
+            }
+        }
+    }
+    if let Some(Some(turn)) = take_retired_field::<Option<u64>>(
+        cp,
+        "stunning_fist_used_turn",
+        "class_play.stunning_fist_used_turn",
+        retired_fields,
+    )? {
+        if ledger.stunning_fist_used_turn().is_none() {
+            ledger.set_stunning_fist_used_turn(Some(turn));
+            touched = true;
+        }
+    }
+    if let Some(Some(until)) = take_retired_field::<Option<u64>>(
+        cp,
+        "dimension_door_actions_until",
+        "class_play.dimension_door_actions_until",
+        retired_fields,
+    )? {
+        if ledger.dimension_door_actions_until().is_none() {
+            ledger.set_dimension_door_actions_until(Some(until));
+            touched = true;
+        }
+    }
+    if let Some(Some(turn)) = take_retired_field::<Option<u64>>(
+        cp,
+        "dimension_door_action_turn",
+        "class_play.dimension_door_action_turn",
+        retired_fields,
+    )? {
+        if ledger.dimension_door_action_turn().is_none() {
+            ledger.set_dimension_door_action_turn(Some(turn));
+            touched = true;
+        }
+    }
+    if let Some(palms) = take_retired_field::<BTreeMap<String, u64>>(
+        cp,
+        "quivering_palms",
+        "class_play.quivering_palms",
+        retired_fields,
+    )? {
+        for (target, expires) in palms {
+            if ledger.quivering_palm_until(&target).is_none() {
+                ledger.set_quivering_palm(&target, expires);
+                touched = true;
+            }
+        }
+    }
+    if let Some(Some(emp)) = take_retired_field::<Option<AsceticMageEmpowerment>>(
+        cp,
+        "ascetic_mage_empowerment",
+        "class_play.ascetic_mage_empowerment",
+        retired_fields,
+    )? {
+        if ledger.ascetic_mage_empowerment().is_none() {
+            ledger.set_ascetic_mage_empowerment(Some(emp));
+            touched = true;
+        }
+    }
+    if let Some(times) = take_retired_field::<BTreeMap<String, BTreeMap<String, u64>>>(
+        cp,
+        "spell_defense_times",
+        "class_play.spell_defense_times",
+        retired_fields,
+    )? {
+        for (source_key, defenses) in times {
+            for (defense_key, seconds) in defenses {
+                if ledger
+                    .spell_defense_time(&source_key, &defense_key)
+                    .is_none()
+                {
+                    ledger.set_spell_defense_time(&source_key, &defense_key, seconds);
+                    touched = true;
+                }
+            }
+        }
+    }
+    Ok(touched)
+}
+
+fn hydrate_psionic_lockouts(
+    cp: &mut Map<String, Value>,
+    ledger: &mut EncounterLedger,
+    retired_fields: &mut Vec<String>,
+) -> MigrateResult<bool> {
+    let mut touched = false;
+    if let Some(Some(val)) = take_retired_field::<Option<LurkGhostTouch>>(
+        cp,
+        "lurk_ghost_touch",
+        "class_play.lurk_ghost_touch",
+        retired_fields,
+    )? {
+        if ledger.lurk_ghost_touch().is_none() {
+            ledger.set_lurk_ghost_touch(Some(val));
+            touched = true;
+        }
+    }
+    if let Some(Some(val)) = take_retired_field::<Option<LurkIgnoreConcealment>>(
+        cp,
+        "lurk_ignore_concealment",
+        "class_play.lurk_ignore_concealment",
+        retired_fields,
+    )? {
+        if ledger.lurk_ignore_concealment().is_none() {
+            ledger.set_lurk_ignore_concealment(Some(val));
+            touched = true;
+        }
+    }
+    if let Some(Some(val)) = take_retired_field::<Option<LurkDeceptiveStrike>>(
+        cp,
+        "lurk_deceptive_strike",
+        "class_play.lurk_deceptive_strike",
+        retired_fields,
+    )? {
+        if ledger.lurk_deceptive_strike().is_none() {
+            ledger.set_lurk_deceptive_strike(Some(val));
+            touched = true;
+        }
+    }
+    if let Some(Some(val)) = take_retired_field::<Option<LurkSneakUndead>>(
+        cp,
+        "lurk_sneak_undead",
+        "class_play.lurk_sneak_undead",
+        retired_fields,
+    )? {
+        if ledger.lurk_sneak_undead().is_none() {
+            ledger.set_lurk_sneak_undead(Some(val));
+            touched = true;
+        }
+    }
+    if let Some(Some(val)) = take_retired_field::<Option<LurkSneakConstructs>>(
+        cp,
+        "lurk_sneak_constructs",
+        "class_play.lurk_sneak_constructs",
+        retired_fields,
+    )? {
+        if ledger.lurk_sneak_constructs().is_none() {
+            ledger.set_lurk_sneak_constructs(Some(val));
+            touched = true;
+        }
+    }
+    if let Some(Some(val)) = take_retired_field::<Option<LurkPowerDrain>>(
+        cp,
+        "lurk_power_drain",
+        "class_play.lurk_power_drain",
+        retired_fields,
+    )? {
+        if ledger.lurk_power_drain().is_none() {
+            ledger.set_lurk_power_drain(Some(val));
+            touched = true;
+        }
+    }
+    if let Some(blocks) = take_retired_field::<Vec<SynapticBlock>>(
+        cp,
+        "synaptic_blocks",
+        "class_play.synaptic_blocks",
+        retired_fields,
+    )? {
+        if !blocks.is_empty() && ledger.synaptic_blocks().is_empty() {
+            ledger.set_synaptic_blocks(blocks);
+            touched = true;
+        }
+    }
+    if let Some(Some(decl)) = take_retired_field::<Option<ReposeDeclaration>>(
+        cp,
+        "repose_declaration",
+        "class_play.repose_declaration",
+        retired_fields,
+    )? {
+        if ledger.repose_declaration().is_none() {
+            ledger.set_repose_declaration(Some(decl));
+            touched = true;
+        }
+    }
+    if let Some(Some(decl)) = take_retired_field::<Option<FateMeleeDeclaration>>(
+        cp,
+        "fate_mantle_melee",
+        "class_play.fate_mantle_melee",
+        retired_fields,
+    )? {
+        if ledger.fate_mantle_melee().is_none() {
+            ledger.set_fate_mantle_melee(Some(decl));
+            touched = true;
+        }
+    }
+    if let Some(Some(decl)) = take_retired_field::<Option<FateConcentrationDeclaration>>(
+        cp,
+        "fate_mantle_concentration",
+        "class_play.fate_mantle_concentration",
+        retired_fields,
+    )? {
+        if ledger.fate_mantle_concentration().is_none() {
+            ledger.set_fate_mantle_concentration(Some(decl));
+            touched = true;
+        }
+    }
+    Ok(touched)
+}
+
 fn hydrate_top_level_suppressions(
     cp: &mut Map<String, Value>,
     ledger: &mut EncounterLedger,
@@ -281,6 +668,52 @@ fn hydrate_top_level_suppressions(
             }
         }
     }
+    if let Some(Some(src)) = take_retired_field::<Option<String>>(
+        cp,
+        "samurai_advancement_lock",
+        "class_play.samurai_advancement_lock",
+        retired_fields,
+    )? {
+        if ledger.samurai_advancement_lock().is_none() {
+            ledger.set_samurai_advancement_lock(Some(&src));
+            touched = true;
+        }
+    }
+    if let Some(true) = take_retired_field::<bool>(
+        cp,
+        "druid_prohibited_equipment_worn",
+        "class_play.druid_prohibited_equipment_worn",
+        retired_fields,
+    )? {
+        if !ledger.is_druid_prohibited_equipment_worn() {
+            ledger.set_druid_prohibited_equipment_worn(true);
+            touched = true;
+        }
+    }
+    if let Some(Some(src)) = take_retired_field::<Option<String>>(
+        cp,
+        "wild_shape_end_source",
+        "class_play.wild_shape_end_source",
+        retired_fields,
+    )? {
+        if ledger.wild_shape_end_source().is_none() {
+            ledger.set_wild_shape_end_source(Some(&src));
+            touched = true;
+        }
+    }
+    if let Some(blocks) = take_retired_field::<BTreeMap<String, Vec<String>>>(
+        cp,
+        "disease_cure_blocks",
+        "class_play.disease_cure_blocks",
+        retired_fields,
+    )? {
+        for (actor, diseases) in blocks {
+            if !diseases.is_empty() && ledger.disease_cure_blocks_for(&actor).is_empty() {
+                ledger.set_disease_cure_blocks(&actor, diseases);
+                touched = true;
+            }
+        }
+    }
     Ok(touched)
 }
 
@@ -326,6 +759,47 @@ fn hydrate_nested_resources_and_tactics(
                 touched = true;
             }
         }
+        if let Some(map) = take_retired_field::<BTreeMap<String, u32>>(
+            res,
+            "prepared_spent",
+            "class_play.resources.prepared_spent",
+            retired_fields,
+        )? {
+            for (spell_key, spent) in map {
+                if spent > 0 && ledger.prepared_spell_spent(&spell_key) == 0 {
+                    ledger.set_prepared_spell_spent(&spell_key, spent);
+                    touched = true;
+                }
+            }
+        }
+        if let Some(map) = take_retired_field::<BTreeMap<String, u32>>(
+            res,
+            "weekly",
+            "class_play.resources.weekly",
+            retired_fields,
+        )? {
+            for (resource_key, spent) in map {
+                if spent > 0 && ledger.weekly_resource_spent(&resource_key) == 0 {
+                    ledger.set_weekly_resource_spent(&resource_key, spent);
+                    touched = true;
+                }
+            }
+        }
+        if let Some(map) = take_retired_field::<BTreeMap<String, BTreeMap<String, u32>>>(
+            res,
+            "exorcised",
+            "class_play.resources.exorcised",
+            retired_fields,
+        )? {
+            for (victim, possessors) in map {
+                for (possessor, remaining) in possessors {
+                    if remaining > 0 && ledger.exorcised_remaining(&victim, &possessor).is_none() {
+                        ledger.set_exorcised_remaining(&victim, &possessor, remaining);
+                        touched = true;
+                    }
+                }
+            }
+        }
     }
     if let Some(tactics) = cp.get_mut("tactics").and_then(Value::as_object_mut) {
         if let Some(next_swift) = take_retired_field::<u64>(
@@ -347,6 +821,81 @@ fn hydrate_nested_resources_and_tactics(
         )? {
             if !ledger.is_warlock_supernatural_suppressed() {
                 ledger.set_warlock_supernatural_suppressed(true);
+                touched = true;
+            }
+        }
+    }
+    Ok(touched)
+}
+
+fn hydrate_nested_encounter(
+    cp: &mut Map<String, Value>,
+    ledger: &mut EncounterLedger,
+    retired_fields: &mut Vec<String>,
+) -> MigrateResult<bool> {
+    let mut touched = false;
+    let Some(enc) = cp.get_mut("encounter").and_then(Value::as_object_mut) else {
+        return Ok(false);
+    };
+    if let Some(map) = take_retired_field::<BTreeMap<String, u64>>(
+        enc,
+        "cooldowns",
+        "class_play.encounter.cooldowns",
+        retired_fields,
+    )? {
+        for (ability, ready_seconds) in map {
+            if ledger.encounter_cooldown_until(&ability).is_none() {
+                ledger.set_encounter_cooldown(&ability, ready_seconds);
+                touched = true;
+            }
+        }
+    }
+    if let Some(map) = take_retired_field::<BTreeMap<String, u64>>(
+        enc,
+        "last_used",
+        "class_play.encounter.last_used",
+        retired_fields,
+    )? {
+        for (ability, seconds) in map {
+            if ledger.encounter_last_used(&ability).is_none() {
+                ledger.set_encounter_last_used(&ability, seconds);
+                touched = true;
+            }
+        }
+    }
+    if let Some(true) = take_retired_field::<bool>(
+        enc,
+        "rage_used",
+        "class_play.encounter.rage_used",
+        retired_fields,
+    )? {
+        if !ledger.encounter_rage_used() {
+            ledger.set_encounter_rage_used(true);
+            touched = true;
+        }
+    }
+    if let Some(map) = take_retired_field::<BTreeMap<String, u64>>(
+        enc,
+        "feints",
+        "class_play.encounter.feints",
+        retired_fields,
+    )? {
+        for (target, expires) in map {
+            if ledger.encounter_feint_until(&target).is_none() {
+                ledger.set_encounter_feint(&target, expires);
+                touched = true;
+            }
+        }
+    }
+    if let Some(map) = take_retired_field::<BTreeMap<String, u64>>(
+        enc,
+        "fear_immunity",
+        "class_play.encounter.fear_immunity",
+        retired_fields,
+    )? {
+        for (source, expires) in map {
+            if ledger.encounter_fear_immunity_until(&source).is_none() {
+                ledger.set_encounter_fear_immunity(&source, expires);
                 touched = true;
             }
         }
@@ -382,8 +931,12 @@ pub fn upcast_legacy_class_play_into_ledger(
     {
         hydrated |= hydrate_top_level_pools_and_marks(cp, &mut ledger, &mut retired_fields)?;
         hydrated |= hydrate_top_level_lockouts(cp, &mut ledger, &mut retired_fields)?;
+        hydrated |= hydrate_turn_and_combat_lockouts(cp, &mut ledger, &mut retired_fields)?;
+        hydrated |= hydrate_martial_and_spell_lockouts(cp, &mut ledger, &mut retired_fields)?;
+        hydrated |= hydrate_psionic_lockouts(cp, &mut ledger, &mut retired_fields)?;
         hydrated |= hydrate_top_level_suppressions(cp, &mut ledger, &mut retired_fields)?;
         hydrated |= hydrate_nested_resources_and_tactics(cp, &mut ledger, &mut retired_fields)?;
+        hydrated |= hydrate_nested_encounter(cp, &mut ledger, &mut retired_fields)?;
     }
 
     if hydrated {

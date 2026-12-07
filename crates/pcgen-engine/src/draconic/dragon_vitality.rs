@@ -153,12 +153,13 @@ fn validate_negative_level_selection(
 
 fn apply_vitality_condition_cures(
     state: &mut pcgen_core::class_play::ClassPlay,
+    ledger: &pcgen_core::encounter_ledger::EncounterLedger,
     target: &str,
     selected: &std::collections::BTreeSet<&str>,
     living_construct: bool,
     facts: &mut Vec<String>,
 ) {
-    let restricted_disease = has_blocked_disease(state, target);
+    let restricted_disease = has_blocked_disease(state, ledger, target);
     state.scene.encounter.conditions.retain(|condition| {
         condition.target != target
             || condition.name == "diseased" && restricted_disease
@@ -203,7 +204,7 @@ fn apply_vitality_condition_cures(
         ));
     }
     if selected.contains("diseased") {
-        let (removed, remaining) = cure_unblocked_diseases(state, target, None);
+        let (removed, remaining) = cure_unblocked_diseases(state, ledger, target, None);
         facts.push(format!(
             "{target}: removed {removed} recorded diseases; {remaining} special cure-restricted diseases remain. Existing damage and drain are not cured."
         ));
@@ -363,12 +364,14 @@ impl Engine {
             }
         };
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let event = format!("dragon-commune-distraction:{}", d.class_play.revision);
         let check = resolve_concentration_check(
             self,
             d,
             &mut state,
+            &mut ledger,
             ConcentrationCheckRequest {
                 die,
                 dc: difficulty,
@@ -406,7 +409,7 @@ impl Engine {
             check.dc,
             check.passed
         ));
-        finish_checked(state, check.passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, check.passed, facts)
     }
 
     pub fn maintain_dragon_commune_casting(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
@@ -457,7 +460,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_full_round_action(&mut state)?;
+        crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?;
         // The shared action helper ends other casting. This is the same cast,
         // so restore the validated session after charging its continuation.
         session.casting_maintained_until =
@@ -505,12 +508,14 @@ impl Engine {
             "Commune Concentration DC overflow",
         )?;
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let event = format!("dragon-commune-injury:{}:{index}", d.class_play.revision);
         let check = resolve_concentration_check(
             self,
             d,
             &mut state,
+            &mut ledger,
             ConcentrationCheckRequest {
                 die,
                 dc,
@@ -539,7 +544,7 @@ impl Engine {
             "Dragon commune injury: Concentration {} vs DC {}; maintained {}. No extra action or use is spent by this check.",
             check.total, check.dc, check.passed
         ));
-        finish_checked(state, check.passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, check.passed, facts)
     }
 
     pub fn end_dragon_commune(&self, d: &CharacterDraft, reason: &str) -> EngineResult<PlayResult> {
@@ -569,7 +574,7 @@ impl Engine {
     }
 
     pub fn begin_dragon_commune(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+        crate::rogue_strike::require_synaptic_access(d, "self")?;
         crate::dragon_aura::require_power(self.pack(), d)?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
@@ -589,12 +594,9 @@ impl Engine {
         }
         let now = d.class_play.scene.encounter.seconds;
         let key = "Dragon Shaman: Commune with Dragon Spirit";
-        if d.class_play
-            .scene
-            .encounter
-            .cooldowns
-            .get(key)
-            .is_some_and(|until| is_active_at(*until, now, false, false))
+        if d.encounter_ledger
+            .encounter_cooldown_until(key)
+            .is_some_and(|until| is_active_at(until, now, false, false))
         {
             return Err(EngineError::rule_failure(
                 "Seven-day commune recovery has not elapsed",
@@ -632,8 +634,9 @@ impl Engine {
         )?;
         let maintained_until = round_expiry(now, 1, "Commune time overflow")?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_full_round_action(&mut state)?;
-        state.scene.encounter.cooldowns.insert(key.into(), recovery);
+        let mut ledger = d.encounter_ledger.clone();
+        crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?;
+        ledger.set_encounter_cooldown(key, recovery);
         state.draconic.dragon_commune = Some(pcgen_core::class_play::DragonCommune {
             distractions: vec![],
             casting_maintained_until: maintained_until,
@@ -645,8 +648,9 @@ impl Engine {
             ended: false,
             answers: vec![],
         });
-        finish_checked(
+        crate::primitives::sla::finish_ledger_checked(
             state,
+            ledger,
             true,
             vec![format!(
                 "Commune begun: maintain uninterrupted casting for 600 seconds, then ask up to {questions} questions before time {expires}. Recovery ends at {recovery}; no material, focus or XP cost. Continue with a full-round casting action at each six-second boundary; other distractions still require source-specific adjudication."
@@ -903,7 +907,7 @@ impl Engine {
         };
         let outcome = resolve_touch_healing_pool(&d.class_play, &spec, &pool_req)?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         let counter = spend_daily_use(
             &mut state.scene.resources.daily,
             VITALITY_POOL_KEY,
@@ -918,6 +922,7 @@ impl Engine {
         )];
         apply_vitality_condition_cures(
             &mut state,
+            &d.encounter_ledger,
             request.target,
             &outcome.selected_conditions,
             ctx.living_construct,

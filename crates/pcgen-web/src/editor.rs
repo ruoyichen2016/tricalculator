@@ -33,6 +33,10 @@ pub(super) struct EditorQuery {
     #[serde(default)]
     pcc: String,
     #[serde(default)]
+    species_family: String,
+    #[serde(default)]
+    include_monsters: Option<String>,
+    #[serde(default)]
     flash: Option<u64>,
 }
 
@@ -122,25 +126,61 @@ fn build_editor_values(
     values
 }
 
-fn render_identity_section(out: &mut String, state: &AppState, values: &BTreeMap<String, String>) {
+fn render_identity_section(
+    out: &mut String,
+    state: &AppState,
+    values: &BTreeMap<String, String>,
+    engine: Option<&Engine>,
+    family_filter: &str,
+    include_monsters: bool,
+) {
     SectionSpec::new("identity", "Identity & abilities").render(out, |out| {
         let get_val = |k: &str| values.get(k).map(String::as_str).unwrap_or("");
+        let selected_race = get_val("race_id");
+        let race_picker = engine.map(|e| {
+            crate::lens_build_forms::build_race_family_select_groups(
+                e.pack(),
+                selected_race,
+                family_filter,
+                include_monsters,
+            )
+        });
+        if let Some((_, _, ref tree)) = race_picker {
+            let id_val = get_val("id");
+            let pcc_val = get_val("pcc");
+            crate::lens_build_forms::render_species_family_filter_bar(
+                out,
+                "/editor",
+                &[("id", id_val), ("pcc", pcc_val)],
+                tree,
+                family_filter,
+                include_monsters,
+            );
+        }
         let identity_fields = FieldGroup::new().div("grid", |g| {
-            g.for_each(
-                [
-                    ("id", "Character ID"),
-                    ("name", "Name"),
-                    ("race_id", "Race"),
-                    ("alignment", "Alignment"),
-                    ("pcc", "Rule database"),
-                ],
-                |g, (key, label)| {
-                    let mut spec = InputSpec::new(label, key, get_val(key), "text").required(true);
-                    if key == "pcc" {
-                        spec = spec.list("rule_databases");
-                    }
-                    g.input(spec)
-                },
+            let g = g
+                .input(InputSpec::new("Character ID", "id", get_val("id"), "text").required(true))
+                .input(InputSpec::new("Name", "name", get_val("name"), "text").required(true));
+            let g = match race_picker {
+                Some((leading, groups, _)) => g.grouped_select(
+                    "Species Family → Subrace / Branch",
+                    "race_id",
+                    leading,
+                    groups,
+                    [],
+                ),
+                None => g.input(
+                    InputSpec::new("Race", "race_id", selected_race, "text").required(true),
+                ),
+            };
+            g.input(
+                InputSpec::new("Alignment", "alignment", get_val("alignment"), "text")
+                    .required(true),
+            )
+            .input(
+                InputSpec::new("Rule database", "pcc", get_val("pcc"), "text")
+                    .list("rule_databases")
+                    .required(true),
             )
         });
         render_group(out, identity_fields);
@@ -502,12 +542,11 @@ fn render_advanced_learning_details(out: &mut String, draft: &CharacterDraft, e:
     }
 }
 
-fn render(
-    state: &AppState,
-    id: &str,
-    pcc_hint: &str,
-    flash: Option<&super::flash::FlashEntry>,
-) -> String {
+fn render(state: &AppState, q: &EditorQuery, flash: Option<&super::flash::FlashEntry>) -> String {
+    let id = q.id.as_str();
+    let pcc_hint = q.pcc.as_str();
+    let include_monsters =
+        crate::lens_build_forms::parse_truthy_flag(q.include_monsters.as_deref());
     let (raw_html, submitted) = match flash {
         Some(fl) => (fl.raw_html.as_str(), fl.form_fields.as_ref()),
         None => ("", None),
@@ -562,7 +601,14 @@ fn render(
 
     FormSpec::plain("/editor", vec![])
         .custom(|buf| {
-            render_identity_section(buf, state, &values);
+            render_identity_section(
+                buf,
+                state,
+                &values,
+                engine.as_deref().ok(),
+                &q.species_family,
+                include_monsters,
+            );
             SectionSpec::new("choices", "Character choices").render(buf, |buf| {
                 buf.push_str("<p class=\"muted\">Edit your levels, feats and resources using ordinary forms. Rules are evaluated when you save.</p>");
                 if let Err(error) = &engine {
@@ -603,7 +649,7 @@ pub(super) async fn page(
         super::ui::Page::Secondary,
         id,
         "Character setup",
-        move || render(&state, &q.id, &q.pcc, flash.as_ref()),
+        move || render(&state, &q, flash.as_ref()),
     )
     .await
 }
@@ -1082,6 +1128,74 @@ async fn preview_editor_archetypes(
     ))
 }
 
+async fn preview_editor_racial_arts(
+    state: AppState,
+    id: String,
+    fields: BTreeMap<String, String>,
+    preloaded: Option<(PathBuf, Arc<Engine>)>,
+) -> axum::response::Response {
+    let state_for_preview = state.clone();
+    let id_for_preview = id.clone();
+    let joined = tokio::task::spawn_blocking(move || {
+        let res = (|| -> crate::forms::FormResult<(String, String)> {
+            let pcc = fields
+                .get("pcc")
+                .map(String::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or(super::DEFAULT_RULE_PROFILE_REL);
+            let resolved = super::resolve_rule_path(&state_for_preview.config, pcc);
+            let engine = match preloaded.as_ref() {
+                Some((preloaded_path, preloaded_engine)) if *preloaded_path == resolved => {
+                    preloaded_engine.clone()
+                }
+                _ => cached_engine(&state_for_preview, &resolved)?,
+            };
+            let mut draft = state_for_preview
+                .repository
+                .load(&id_for_preview)
+                .map(|e| e.character)
+                .unwrap_or_default();
+            if let Some(race) = fields
+                .get("race_id")
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+            {
+                draft.race_id = race.to_string();
+            }
+            let mut preview_fields = fields.clone();
+            preview_fields.insert("art_mode".to_string(), "preview".to_string());
+            let (msg, card_html, _) = crate::lens_build_forms::run_racial_art_stack_op(
+                &mut draft,
+                &engine,
+                &preview_fields,
+            )?;
+            Ok((msg, card_html))
+        })();
+        (res, fields)
+    })
+    .await;
+
+    let entry = match joined {
+        Ok((Ok((message, raw_html)), fields)) => {
+            let mut fl = super::flash::FlashEntry::ok(message);
+            fl.raw_html = raw_html;
+            fl.form_fields = Some(fields);
+            fl
+        }
+        Ok((Err(err), fields)) => {
+            let mut fl = super::flash::FlashEntry::from_form_error("Preview failed", &err);
+            fl.form_fields = Some(fields);
+            fl
+        }
+        Err(err) => super::flash::FlashEntry::blocking_failed("Preview failed", &err),
+    };
+    let tok_s = state.flash.put(entry).to_string();
+    super::flash::see_other(super::flash::redirect_url(
+        "/editor",
+        [("id", id.as_str()), ("flash", tok_s.as_str())],
+    ))
+}
+
 pub(super) async fn save(
     State(state): State<AppState>,
     Form(fields): Form<BTreeMap<String, String>>,
@@ -1096,6 +1210,12 @@ pub(super) async fn save(
         .is_some_and(|v| v.trim() == "1")
     {
         return preview_editor_archetypes(state, id, fields, preloaded).await;
+    }
+    if fields
+        .get("preview_racial_arts")
+        .is_some_and(|v| v.trim() == "1")
+    {
+        return preview_editor_racial_arts(state, id, fields, preloaded).await;
     }
     let joined = {
         let lock = state.mutation_lock.clone();

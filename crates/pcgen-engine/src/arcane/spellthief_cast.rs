@@ -179,7 +179,7 @@ impl Engine {
         id: &str,
         request: &StolenSpellCast,
     ) -> EngineResult<PlayResult> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+        crate::rogue_strike::require_synaptic_access(d, "self")?;
         self.cast_stolen_spell_with_prevalidated_level(d, id, request, None)
     }
 
@@ -430,6 +430,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         plan: &ValidatedStolenSpellCast<'_>,
         facts: &mut Vec<String>,
     ) -> EngineResult<bool> {
@@ -438,6 +439,7 @@ impl Engine {
             let total = self.actual_concentration_total(
                 d,
                 state,
+                ledger,
                 crate::concentration::ConcentrationRoll {
                     die,
                     event: &format!(
@@ -508,9 +510,9 @@ impl Engine {
         if plan.swift {
             if plan.request.immediate_absorption || matches!(plan.time, SpellCastingTime::Immediate)
             {
-                crate::reactive_actions::spend_immediate(state)?;
+                crate::reactive_actions::spend_immediate(state, ledger)?;
             } else if state.combat.tactics.reactive_actions.is_some() {
-                crate::reactive_actions::spend_swift(state)?;
+                crate::reactive_actions::spend_swift(state, ledger)?;
             }
             ledger.set_spellthief_next_swift(
                 state
@@ -521,9 +523,9 @@ impl Engine {
                     .ok_or_else(|| EngineError::overflow("Time overflow"))?,
             );
         } else if matches!(plan.time, SpellCastingTime::FullRound) {
-            crate::reactive_actions::spend_full_round_action(state)?;
+            crate::reactive_actions::spend_full_round_action(state, ledger)?;
         } else {
-            crate::reactive_actions::spend_standard_action(state)?;
+            crate::reactive_actions::spend_standard_action(state, ledger)?;
         }
         state.combat.tactics.stolen_spell_components_gp_spent = state
             .combat
@@ -548,6 +550,7 @@ impl Engine {
             & self.resolve_grappled_casting_check(
                 d,
                 state,
+                ledger,
                 i64::from(plan.stored.spell.level),
                 facts,
             )?;
@@ -631,8 +634,13 @@ impl Engine {
         let mut facts = vec![];
         let mut state = d.class_play.clone();
         let mut ledger = d.encounter_ledger.clone();
-        let initial_success =
-            self.resolve_stolen_spell_failure_checks(d, &mut state, &plan, &mut facts)?;
+        let initial_success = self.resolve_stolen_spell_failure_checks(
+            d,
+            &mut state,
+            &mut ledger,
+            &plan,
+            &mut facts,
+        )?;
         let success = self.commit_stolen_spell_casting(
             d,
             &mut state,

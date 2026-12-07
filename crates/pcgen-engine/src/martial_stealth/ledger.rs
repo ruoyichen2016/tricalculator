@@ -308,13 +308,7 @@ fn sync_martial_stealth_pools(
     }
 
     let qp_cap = u32::from(monk_level >= 15);
-    let qp_spent = state
-        .scene
-        .resources
-        .weekly
-        .get(QUIVERING_PALM_WEEKLY_MIRROR_KEY)
-        .copied()
-        .unwrap_or(0);
+    let qp_spent = ledger.weekly_resource_spent(QUIVERING_PALM_WEEKLY_MIRROR_KEY);
     if qp_cap > 0 || qp_spent > 0 {
         sync_ledger_pool(
             ledger,
@@ -544,7 +538,7 @@ fn sync_martial_vibrations_stuns_and_suppression(
     now: u64,
 ) -> EngineResult<()> {
     cease_prefixed_clocks(ledger, self_actor, QUIVERING_PALM_CLOCK_PREFIX)?;
-    for (target, &until) in &state.martial_stealth.quivering_palms {
+    for (target, until) in ledger.quivering_palms() {
         if until <= now {
             continue;
         }
@@ -552,7 +546,7 @@ fn sync_martial_vibrations_stuns_and_suppression(
         ledger
             .start_clock(StartClockRequest {
                 actor: self_actor.clone(),
-                clock_id: quivering_palm_clock_id(target),
+                clock_id: quivering_palm_clock_id(&target),
                 mechanism_id: MechanismId::new("martial:quivering_palm"),
                 display_name: format!("Quivering Palm vibration on {target}"),
                 concurrency: None,
@@ -752,7 +746,7 @@ fn sync_martial_marks_and_lockouts(
         }
     }
 
-    for (target, &until) in &state.martial_stealth.quivering_palms {
+    for (target, until) in ledger.quivering_palms() {
         let key = LockoutKey::per_target(
             self_actor.clone(),
             QUIVERING_PALM_LOCKOUT_KIND,
@@ -1313,11 +1307,7 @@ mod tests {
         // Swashbuckler Dodge relational mark + Quivering Palm lockout/clock + Lucky pool.
         let mut swash = draft_with_class("Swashbuckler", 11);
         swash.class_play.combat.tactics.swashbuckler_dodge_target = Some("foe".to_string());
-        swash
-            .class_play
-            .martial_stealth
-            .quivering_palms
-            .insert("foe".to_string(), 86_400);
+        swash.encounter_ledger.set_quivering_palm("foe", 86_400);
         let swash_ledger = match engine.sync_martial_stealth_encounter_ledger(&swash) {
             Ok(l) => l,
             Err(err) => panic!("sync swash ledger failed: {err}"),

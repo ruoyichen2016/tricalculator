@@ -260,7 +260,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state)?;
+        crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
         let actor = state
             .scene
             .actors
@@ -470,7 +470,7 @@ impl Engine {
         };
         if mode == NinjaGhostMode::GhostWalk {
             crate::native_charge::require_ordinary_action(d)?;
-            crate::reactive_actions::spend_standard_action(&mut state)?;
+            crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         }
         let expires = state
             .scene
@@ -483,7 +483,7 @@ impl Engine {
         state.combat.tactics.ninja_observers.clear();
         if mode != NinjaGhostMode::GhostWalk {
             if state.combat.tactics.reactive_actions.is_some() {
-                crate::reactive_actions::spend_swift(&mut state)?;
+                crate::reactive_actions::spend_swift(&mut state, &d.encounter_ledger)?;
             }
             state.combat.tactics.ninja_next_swift = expires;
         }
@@ -596,7 +596,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         state.combat.tactics.ninja_ghost_effect = None;
         if !due {
-            crate::reactive_actions::spend_standard_action(&mut state)?;
+            crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         }
         state.combat.tactics.ninja_observers.clear();
         let actor = state
@@ -747,7 +747,7 @@ impl Engine {
                 .checked_add(1)
                 .ok_or_else(|| EngineError::overflow("Ki use overflow"))?,
         );
-        crate::reactive_actions::spend_move_action(&mut state)?;
+        crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
         state.combat.tactics.ninja_ghost_strike = Some(pcgen_core::tactics::NinjaGhostStrike {
             last_turn: state
                 .combat

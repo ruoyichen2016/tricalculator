@@ -890,8 +890,8 @@ impl Engine {
                 != after.class_play.combat.knight_land_moves
             || before.class_play.combat.knight_tumble_checks
                 != after.class_play.combat.knight_tumble_checks
-            || before.class_play.combat.knight_foe_turn_history
-                != after.class_play.combat.knight_foe_turn_history
+            || before.encounter_ledger.knight_foe_turn_history()
+                != after.encounter_ledger.knight_foe_turn_history()
             || before.class_play.combat.tactics.knight_foe_turns
                 != after.class_play.combat.tactics.knight_foe_turns
         {

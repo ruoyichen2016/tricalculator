@@ -696,9 +696,10 @@ fn render_one_round_pending_controls(
         .iter()
         .filter(|(_, source)| source.hit_point_damage == Some(false))
     {
-        let Some(times) = d.class_play.scene.spell_defense_times.get(source_key) else {
+        let times = d.encounter_ledger.spell_defense_times_for(source_key);
+        if times.is_empty() {
             continue;
-        };
+        }
         for (outcome_key, _) in source.resolved.iter().filter(|(event, outcome)| {
             event.ends_with(":self") && outcome.effect == "full" && !outcome.resisted
         }) {

@@ -512,7 +512,7 @@ impl Engine {
         committed: bool,
         succeeded: bool,
     ) -> EngineResult<PlayResult> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, target)?;
+        crate::rogue_strike::require_synaptic_access(d, target)?;
         if !committed
             || attempt_id.trim().is_empty()
             || attempt_id.len() > 200
@@ -789,7 +789,7 @@ impl Engine {
     ) -> EngineResult<PlayResult> {
         crate::native_charge::require_ordinary_action(d)?;
         let mut result = self.transfer_stolen_spell(d, req, false)?;
-        crate::reactive_actions::spend_standard_action(&mut result.state)?;
+        crate::reactive_actions::spend_standard_action(&mut result.state, &d.encounter_ledger)?;
         result.facts.push("Willing spell theft spends one standard action, including an executed attempt with no transferable spell; actual own-turn tracking records the expenditure.".into());
         ledger::attach_spellthief_ledger(self, d, result)
     }

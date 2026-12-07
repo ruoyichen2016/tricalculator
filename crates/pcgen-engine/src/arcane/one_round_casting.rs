@@ -142,12 +142,8 @@ impl Engine {
             EngineError::missing_evidence("Resolve the distracting spell's effect on self first")
         })?;
         let seconds = d
-            .class_play
-            .scene
-            .spell_defense_times
-            .get(source_casting)
-            .and_then(|events| events.get(&outcome_key))
-            .copied()
+            .encounter_ledger
+            .spell_defense_time(source_casting, &outcome_key)
             .ok_or_else(|| {
                 EngineError::missing_evidence("Distracting spell resolution time is unavailable")
             })?;
@@ -169,10 +165,12 @@ impl Engine {
             .checked_add(i64::from(pending.spell_level))
             .ok_or_else(|| EngineError::overflow("Distraction DC overflow"))?;
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let total = self.actual_concentration_total(
             d,
             &mut state,
+            &mut ledger,
             crate::concentration::ConcentrationRoll {
                 die,
                 event: &format!("one-round-source:{}:{key}", d.class_play.revision),
@@ -205,7 +203,7 @@ impl Engine {
             casting.ended = Some(format!("Failed Concentration against {event}"));
         }
         facts.push(format!("Nondamaging spell distraction {source_casting}: Concentration {total} vs frozen source DC plus casting level {dc}, passed {passed}. Source spell effects and resources are not replayed."));
-        crate::primitives::sla::finish_checked(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
     pub fn resolve_one_round_distraction(
         &self,
@@ -265,10 +263,12 @@ impl Engine {
                 i64::from(casting.spell_level)
             };
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let total = self.actual_concentration_total(
             d,
             &mut state,
+            &mut ledger,
             crate::concentration::ConcentrationRoll {
                 die,
                 event: &format!("one-round-environment:{}:{key}", d.class_play.revision),
@@ -300,7 +300,7 @@ impl Engine {
             casting.ended = Some(format!("Failed Concentration against distraction {event}"));
         }
         facts.push(format!("Casting {key}: {kind:?}, Concentration {total} vs DC {dc}, passed {passed}. Failure permanently loses this casting; no extra action or refund. Source: {source}"));
-        crate::primitives::sla::finish_checked(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
     pub fn allocate_hail_of_stone_area(
         &self,
@@ -494,6 +494,7 @@ impl Engine {
             let total = self.actual_concentration_total(
                 d,
                 &mut attempt_context.class_play,
+                &mut attempt_context.encounter_ledger,
                 crate::concentration::ConcentrationRoll {
                     die: injury.die,
                     event: &format!(
@@ -537,6 +538,7 @@ impl Engine {
         let total = self.actual_concentration_total(
             d,
             &mut attempt_context.class_play,
+            &mut attempt_context.encounter_ledger,
             crate::concentration::ConcentrationRoll {
                 die,
                 event: &format!("one-round-start-defensive:{}", d.class_play.revision),
@@ -608,6 +610,9 @@ impl Engine {
             request,
             Some(pcgen_core::actions::ActionCost::FullRound),
         )?;
+        if result.ledger.is_none() {
+            result.ledger = Some(attempt_context.encounter_ledger);
+        }
         if !result.success {
             result.facts.extend(initial_facts);
             return Ok(result);
@@ -706,10 +711,12 @@ impl Engine {
             .checked_add(damage)
             .ok_or_else(|| EngineError::overflow("Concentration DC overflow"))?;
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let total = self.actual_concentration_total(
             d,
             &mut state,
+            &mut ledger,
             crate::concentration::ConcentrationRoll {
                 die,
                 event: &format!("one-round-injury:{}:{key}:{index}", d.class_play.revision),
@@ -735,7 +742,7 @@ impl Engine {
             casting.ended = Some("Failed injury Concentration check".into());
         }
         facts.push(format!("One-round casting {key}: Concentration {total} vs DC {dc}; passed {passed}. A failed casting loses its committed resources without creating an effect."));
-        crate::primitives::sla::finish_checked(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
     pub fn end_one_round_casting(
         &self,

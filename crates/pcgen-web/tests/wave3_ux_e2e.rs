@@ -1044,3 +1044,440 @@ async fn unified_decision_status_badges_render_across_html_routes_and_error_cate
 
     let _ = std::fs::remove_dir_all(characters_root);
 }
+
+fn live_encounter_draft(
+    id: &str,
+    class_name: &str,
+    level: u32,
+    alignment: &str,
+    foe_id: &str,
+) -> CharacterDraft {
+    use pcgen_core::actions::ReactiveActions;
+    use pcgen_core::class_play::{HitPoints, SceneActor, SpellDefenses, TargetBody, TargetPath};
+    let mut draft = CharacterDraft {
+        id: id.into(),
+        name: format!("Live {class_name}"),
+        race_id: "Human".into(),
+        alignment: alignment.into(),
+        stats: BTreeMap::from([
+            ("STR".into(), 16),
+            ("DEX".into(), 14),
+            ("CON".into(), 14),
+            ("INT".into(), 12),
+            ("WIS".into(), 14),
+            ("CHA".into(), 16),
+        ]),
+        advancement: (1..=level)
+            .map(|lvl| AdvancementFrame::single(lvl, class_name, lvl, 8, 0))
+            .collect(),
+        ..Default::default()
+    };
+    let actor = |allied: bool, x: i32| SceneActor {
+        body: TargetBody::Living,
+        creature_type: "Humanoid".into(),
+        dead: false,
+        allied,
+        willing: allied,
+        unconscious: false,
+        x,
+        y: 0,
+        space: 5,
+        touch_reach_feet: 5,
+        path: TargetPath::Clear,
+    };
+    draft
+        .class_play
+        .scene
+        .actors
+        .insert("self".into(), actor(true, 0));
+    draft
+        .class_play
+        .scene
+        .actors
+        .insert(foe_id.into(), actor(false, 1));
+    for name in ["self", foe_id] {
+        draft.class_play.scene.health.insert(
+            name.into(),
+            HitPoints {
+                current: 60,
+                maximum: 60,
+                temporary: 0,
+                stable: true,
+            },
+        );
+        draft.class_play.scene.defenses.insert(
+            name.into(),
+            SpellDefenses {
+                fortitude: 8,
+                reflex: 8,
+                will: 20,
+                spell_resistance: 0,
+            },
+        );
+    }
+    draft.class_play.combat.tactics.reactive_actions = Some(ReactiveActions {
+        turn: 1,
+        own_turn_open: true,
+        swift_used: false,
+        blocked_through_turn: None,
+        turn_ids: Default::default(),
+    });
+    draft
+}
+
+fn save_live_draft(repo: &CharacterRepository, draft: CharacterDraft) {
+    let env = NativeSaveEnvelope::new(draft, "test-fp", Some("test-ref".to_string()))
+        .with_pcc(Some("data/profiles/wotc_official.toml".into()));
+    if let Err(err) = repo.save(&env) {
+        panic!("failed saving test draft: {err}");
+    }
+}
+
+fn load_live_draft(repo: &CharacterRepository, id: &str) -> CharacterDraft {
+    match repo.load(id) {
+        Ok(env) => env.character,
+        Err(err) => panic!("failed reloading `{id}`: {err}"),
+    }
+}
+
+fn assert_disk_class_play_lacks_keys(
+    characters_root: &std::path::Path,
+    id: &str,
+    top_keys: &[&str],
+    encounter_keys: &[&str],
+    resource_keys: &[&str],
+) {
+    let raw = match std::fs::read_to_string(characters_root.join(format!("{id}.json"))) {
+        Ok(s) => s,
+        Err(err) => panic!("failed reading disk JSON for `{id}`: {err}"),
+    };
+    let val: serde_json::Value = match serde_json::from_str(&raw) {
+        Ok(v) => v,
+        Err(err) => panic!("failed parsing disk JSON for `{id}`: {err}"),
+    };
+    let Some(cp) = val
+        .pointer("/character/class_play")
+        .and_then(serde_json::Value::as_object)
+    else {
+        panic!("disk save for `{id}` missing /character/class_play object");
+    };
+    for key in top_keys {
+        assert!(
+            !cp.contains_key(*key),
+            "`{id}` disk class_play must not persist retired key `{key}`"
+        );
+    }
+    if let Some(enc) = cp.get("encounter").and_then(serde_json::Value::as_object) {
+        for key in encounter_keys {
+            assert!(
+                !enc.contains_key(*key),
+                "`{id}` disk class_play.encounter must not persist retired key `{key}`"
+            );
+        }
+    }
+    if let Some(res) = cp.get("resources").and_then(serde_json::Value::as_object) {
+        for key in resource_keys {
+            assert!(
+                !res.contains_key(*key),
+                "`{id}` disk class_play.resources must not persist retired key `{key}`"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn live_class_play_divine_and_arcane_ledger_surfaces_on_play_cards_and_tex() {
+    let characters_root = temp_characters_root("live-divine-arcane-ledger");
+    let repo = CharacterRepository::new(characters_root.clone());
+
+    save_live_draft(
+        &repo,
+        live_encounter_draft("live-paladin", "Paladin", 4, "LG", "balor"),
+    );
+    save_live_draft(
+        &repo,
+        live_encounter_draft("live-druid", "Druid", 5, "NG", "orc"),
+    );
+    save_live_draft(
+        &repo,
+        live_encounter_draft("live-hexblade", "Hexblade", 12, "LN", "bandit"),
+    );
+
+    let router = app(web_config(characters_root.clone()));
+
+    // 1. Divine — Paladin Smite Evil mutates Table 4 mark in EncounterLedger and surfaces in /tex.
+    let (_, pal_html) = post_form_follow(
+        &router,
+        "/class-play",
+        "id=live-paladin&revision=0&op=paladin_smite&target=balor&evil=on",
+    )
+    .await;
+    assert!(
+        pal_html.contains("Recorded."),
+        "paladin smite failed: {pal_html}"
+    );
+    let paladin = load_live_draft(&repo, "live-paladin");
+    assert_eq!(
+        paladin.encounter_ledger.pending_smite_target(),
+        Some("balor")
+    );
+    assert_disk_class_play_lacks_keys(
+        &characters_root,
+        "live-paladin",
+        &["pending_smite_target"],
+        &[],
+        &[],
+    );
+    let (pc_st, pc_html) = get_text(&router, "/play-cards?id=live-paladin").await;
+    assert_eq!(pc_st, StatusCode::OK);
+    assert!(!pc_html.contains("<script"));
+    let (tex_st, pal_tex) = get_text(&router, "/characters/live-paladin/export/tex").await;
+    assert_eq!(tex_st, StatusCode::OK);
+    assert!(
+        pal_tex.contains("Paladin Smite") && pal_tex.contains("attack.melee +3"),
+        "expected Paladin Smite mark with +3 attack delta in /tex"
+    );
+
+    // 2. Divine — Druid prohibited metal equipment sets Table 8 mask & Table 7 24h lockout.
+    let (_, druid_on_html) = post_form_follow(
+        &router,
+        "/class-play",
+        "id=live-druid&revision=0&op=druid_equipment_violation&prohibited_worn=on",
+    )
+    .await;
+    assert!(
+        druid_on_html.contains("Recorded."),
+        "druid violation on failed: {druid_on_html}"
+    );
+    let druid_worn = load_live_draft(&repo, "live-druid");
+    assert!(druid_worn
+        .encounter_ledger
+        .is_druid_prohibited_equipment_worn());
+    let (_, druid_off_html) = post_form_follow(
+        &router,
+        "/class-play",
+        "id=live-druid&revision=1&op=druid_equipment_violation",
+    )
+    .await;
+    assert!(
+        druid_off_html.contains("Recorded."),
+        "druid violation off failed: {druid_off_html}"
+    );
+    let druid_locked = load_live_draft(&repo, "live-druid");
+    assert!(!druid_locked
+        .encounter_ledger
+        .is_druid_prohibited_equipment_worn());
+    assert!(druid_locked
+        .encounter_ledger
+        .druid_equipment_lockout_until()
+        .is_some());
+    assert_disk_class_play_lacks_keys(
+        &characters_root,
+        "live-druid",
+        &[
+            "druid_prohibited_equipment_worn",
+            "druid_equipment_lockout_until",
+        ],
+        &[],
+        &[],
+    );
+
+    // 3. Arcane — Hexblade's Curse + Aura of Unluck persist Table 2/3/7 ledger entries -> /class-play & /tex.
+    let (_, curse_html) = post_form_follow(
+        &router,
+        "/class-play",
+        "id=live-hexblade&revision=0&op=hexblade_curse&target=bandit&will_die=20&visible=on",
+    )
+    .await;
+    assert!(
+        curse_html.contains("Recorded."),
+        "hexblade curse failed: {curse_html}"
+    );
+    let (_, unluck_html) = post_form_follow(
+        &router,
+        "/class-play",
+        "id=live-hexblade&revision=1&op=hexblade_unluck",
+    )
+    .await;
+    assert!(
+        unluck_html.contains("Recorded."),
+        "hexblade unluck failed: {unluck_html}"
+    );
+    assert!(unluck_html.contains("Curse already attempted in the current recorded round: true"));
+    assert!(unluck_html.contains("bandit: immune to this Hexblade"));
+    assert!(unluck_html.contains("Aura of Unluck expires at"));
+
+    let hexblade = load_live_draft(&repo, "live-hexblade");
+    assert_eq!(hexblade.encounter_ledger.hexblade_curse_turn(), Some(1));
+    assert!(hexblade
+        .encounter_ledger
+        .hexblade_curse_save_immunity_until("bandit")
+        .is_some());
+    assert!(hexblade.encounter_ledger.hexblade_unluck_until().is_some());
+    assert!(!hexblade.encounter_ledger.sustained_clocks.is_empty());
+    assert_disk_class_play_lacks_keys(
+        &characters_root,
+        "live-hexblade",
+        &[
+            "hexblade_curse_turn",
+            "hexblade_curse_save_immunity",
+            "hexblade_unluck_until",
+        ],
+        &[],
+        &[],
+    );
+    let (hex_pc_st, hex_pc_html) = get_text(&router, "/play-cards?id=live-hexblade").await;
+    assert_eq!(hex_pc_st, StatusCode::OK);
+    assert!(hex_pc_html.contains("Encounter Mechanisms"));
+    assert!(!hex_pc_html.contains("<script"));
+    let (hex_tex_st, hex_tex) = get_text(&router, "/characters/live-hexblade/export/tex").await;
+    assert_eq!(hex_tex_st, StatusCode::OK);
+    assert!(
+        hex_tex.contains("Aura of Unluck"),
+        "expected Aura of Unluck clock in /tex"
+    );
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}
+
+#[tokio::test]
+async fn live_class_play_martial_and_combat_ledger_surfaces_on_play_cards_and_tex() {
+    let characters_root = temp_characters_root("live-martial-combat-ledger");
+    let repo = CharacterRepository::new(characters_root.clone());
+
+    save_live_draft(
+        &repo,
+        live_encounter_draft("live-samurai", "Samurai", 4, "LG", "oni"),
+    );
+    save_live_draft(
+        &repo,
+        live_encounter_draft("live-monk", "Monk", 15, "LG", "ogre"),
+    );
+    let mut barb = live_encounter_draft("live-barbarian", "Barbarian", 4, "CG", "troll");
+    barb.abilities.push(("FEAT".into(), "Power Attack".into()));
+    save_live_draft(&repo, barb);
+
+    let router = app(web_config(characters_root.clone()));
+
+    // 1. Martial — Samurai Kiai Smite writes Table 2 pool + Table 4 mark + Table 7 turn stamp.
+    let (_, sam_html) = post_form_follow(
+        &router,
+        "/class-play",
+        "id=live-samurai&revision=0&op=samurai_kiai",
+    )
+    .await;
+    assert!(
+        sam_html.contains("Recorded."),
+        "samurai kiai failed: {sam_html}"
+    );
+    let samurai = load_live_draft(&repo, "live-samurai");
+    assert_eq!(samurai.encounter_ledger.samurai_kiai_turn(), Some(1));
+    assert_eq!(samurai.encounter_ledger.samurai_kiai_bonus(), Some(3));
+    assert_disk_class_play_lacks_keys(
+        &characters_root,
+        "live-samurai",
+        &["samurai_kiai_turn", "samurai_kiai_bonus"],
+        &[],
+        &[],
+    );
+    let (sam_tex_st, sam_tex) = get_text(&router, "/characters/live-samurai/export/tex").await;
+    assert_eq!(sam_tex_st, StatusCode::OK);
+    assert!(
+        sam_tex.contains("Combat:samurai") && sam_tex.contains(r#"kiai\_smite +3"#),
+        "expected Samurai Kiai Smite mark in /tex"
+    );
+
+    // 2. Martial — Monk Quivering Palm declaration writes Table 2 weekly pool + Table 4 pending mark.
+    let (_, monk_html) = post_form_follow(
+        &router,
+        "/class-play",
+        "id=live-monk&revision=0&op=palm_declare&target=ogre",
+    )
+    .await;
+    assert!(
+        monk_html.contains("Recorded."),
+        "monk palm_declare failed: {monk_html}"
+    );
+    assert!(monk_html.contains("ogre"));
+    let monk = load_live_draft(&repo, "live-monk");
+    assert_eq!(monk.encounter_ledger.pending_quivering_palm(), Some("ogre"));
+    assert_eq!(
+        monk.encounter_ledger
+            .weekly_resource_spent("monk_quivering_palm"),
+        1
+    );
+    assert_disk_class_play_lacks_keys(
+        &characters_root,
+        "live-monk",
+        &["pending_quivering_palm", "quivering_palms"],
+        &[],
+        &["weekly"],
+    );
+    let (monk_tex_st, monk_tex) = get_text(&router, "/characters/live-monk/export/tex").await;
+    assert_eq!(monk_tex_st, StatusCode::OK);
+    assert!(
+        monk_tex.contains("Martial:quivering") && monk_tex.contains("Active mark on ogre"),
+        "expected Monk Quivering Palm pool & mark in /tex"
+    );
+
+    // 3. Combat — Barbarian Rage + end_rage + Power Attack write Table 2/7 EncounterLedger entries.
+    let (_, rage_html) = post_form_follow(
+        &router,
+        "/class-play",
+        "id=live-barbarian&revision=0&op=resolve_feature&class=Barbarian&feature=Rage&during_own_action=on",
+    )
+    .await;
+    assert!(
+        rage_html.contains("Recorded."),
+        "barbarian rage failed: {rage_html}"
+    );
+    let (_, end_rage_html) = post_form_follow(
+        &router,
+        "/class-play",
+        "id=live-barbarian&revision=1&op=end_rage",
+    )
+    .await;
+    assert!(
+        end_rage_html.contains("Recorded."),
+        "barbarian end_rage failed: {end_rage_html}"
+    );
+    let (_, pa_html) = post_form_follow(
+        &router,
+        "/class-play",
+        "id=live-barbarian&revision=2&op=combat_power_attack&penalty=2&source=Table&before_attacks=on",
+    )
+    .await;
+    assert!(
+        pa_html.contains("Recorded."),
+        "power attack failed: {pa_html}"
+    );
+
+    let barbarian = load_live_draft(&repo, "live-barbarian");
+    assert!(barbarian.encounter_ledger.encounter_rage_used());
+    assert_eq!(
+        barbarian
+            .encounter_ledger
+            .power_attack_round()
+            .map(|r| r.penalty),
+        Some(2)
+    );
+    assert_disk_class_play_lacks_keys(
+        &characters_root,
+        "live-barbarian",
+        &["power_attack_round"],
+        &["rage_used"],
+        &[],
+    );
+    let (barb_pc_st, barb_pc_html) = get_text(&router, "/play-cards?id=live-barbarian").await;
+    assert_eq!(barb_pc_st, StatusCode::OK);
+    assert!(barb_pc_html.contains("Encounter Mechanisms"));
+    assert!(!barb_pc_html.contains("<script"));
+    let (barb_tex_st, barb_tex) = get_text(&router, "/characters/live-barbarian/export/tex").await;
+    assert_eq!(barb_tex_st, StatusCode::OK);
+    assert!(
+        barb_tex.contains("Encounter:rage Used"),
+        "expected Encounter:rage Used pool in /tex"
+    );
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}

@@ -166,7 +166,7 @@ fn render_day_and_skill_checks(ui: &mut FormCtx<'_>, d: &CharacterDraft) {
 }
 
 fn render_concentration_and_melee(ui: &mut FormCtx<'_>, d: &CharacterDraft) {
-    if let Some(declaration) = &d.class_play.psionics.fate_mantle_concentration {
+    if let Some(declaration) = d.encounter_ledger.fate_mantle_concentration() {
         ui.form(
             FormSpec::new(
                 "fate_concentration_clear",
@@ -196,7 +196,7 @@ fn render_concentration_and_melee(ui: &mut FormCtx<'_>, d: &CharacterDraft) {
         );
     }
     ui.p("The next connected actual Concentration check consumes the choice at this scene time. Clear Repose first. No focus, die or daily use is spent by declaring.");
-    if let Some(declaration) = &d.class_play.psionics.fate_mantle_melee {
+    if let Some(declaration) = d.encounter_ledger.fate_mantle_melee() {
         ui.form(
             FormSpec::new("fate_mantle_melee_clear", "Clear unused melee choice")
                 .heading("Melee attack choice")

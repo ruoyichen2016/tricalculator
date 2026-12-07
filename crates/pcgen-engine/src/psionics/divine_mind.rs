@@ -536,7 +536,7 @@ impl Engine {
             "Duration overflow",
         )?;
         let mut state = d.class_play.clone();
-        MantleGate::spend_focus_and_action(&mut state, ActionCost::Standard)?;
+        MantleGate::spend_focus_and_action(&mut state, &d.encounter_ledger, ActionCost::Standard)?;
         state
             .psionics
             .energy_mantle_resistance
@@ -652,7 +652,7 @@ impl Engine {
             .map(|a| (a.clone(), None))
             .collect();
         let mut state = d.class_play.clone();
-        MantleGate::spend_focus_and_action(&mut state, ActionCost::Move)?;
+        MantleGate::spend_focus_and_action(&mut state, &d.encounter_ledger, ActionCost::Move)?;
         state
             .psionics
             .divine_mind_force_grants
@@ -1436,23 +1436,27 @@ impl Engine {
                 "Deception's move-action alternative requires actual native focus",
             )?;
             gate.require_supernatural_self()?;
-            MantleGate::spend_focus_and_action(&mut state, ActionCost::Move)?;
+            MantleGate::spend_focus_and_action(&mut state, &d.encounter_ledger, ActionCost::Move)?;
         } else {
             let cost = match action {
                 "swift" => ActionCost::Swift,
                 "move" => ActionCost::Move,
                 _ => ActionCost::Standard,
             };
-            MantleGate::spend_action(&mut state, cost)?;
+            MantleGate::spend_action(&mut state, &d.encounter_ledger, cost)?;
         }
+        let mut ledger = d.encounter_ledger.clone();
         if passed {
             crate::feature_resolution::record_feint(
                 &mut state,
+                &mut ledger,
                 target,
                 d.level_in_class("Beguiler") >= 2,
             )?;
         }
-        MantleAuraEngine::finish(state, passed, vec![format!("Deception feint: Bluff {total} including +2 aura, source-qualified Favored Enemy +{favored} and -{penalty} creature penalty vs Sense Motive + BAB {opposed}, passed {passed}. {action} action spent; focus spent {spend_focus}. Success binds existing next-melee Dexterity denial, with Surprise Casting spell eligibility at actual Beguiler 2; no attack or damage is created. Source: {source}")])
+        let mut play = MantleAuraEngine::finish(state, passed, vec![format!("Deception feint: Bluff {total} including +2 aura, source-qualified Favored Enemy +{favored} and -{penalty} creature penalty vs Sense Motive + BAB {opposed}, passed {passed}. {action} action spent; focus spent {spend_focus}. Success binds existing next-melee Dexterity denial, with Surprise Casting spell eligibility at actual Beguiler 2; no attack or damage is created. Source: {source}")])?;
+        play.ledger = Some(ledger);
+        Ok(play)
     }
     fn validate_physical_power_request(
         d: &CharacterDraft,
@@ -1608,7 +1612,7 @@ impl Engine {
         )?;
         let passed = total > opposed || total == opposed && own_tie > other_tie;
         if r.execute_pin_escape {
-            MantleGate::spend_action(&mut state, ActionCost::Standard)?;
+            MantleGate::spend_action(&mut state, &d.encounter_ledger, ActionCost::Standard)?;
             if passed {
                 for condition in &mut state.scene.encounter.conditions {
                     if condition.target == r.actor
@@ -2054,7 +2058,7 @@ impl Engine {
             let cost = AuraContext::switch_action_cost_for_method(level, method).or_rule(
                 "Aura changes require an actual meditation hour, or standard/move/swift action at Divine Mind 8/14/18",
             )?;
-            MantleGate::spend_action(&mut state, cost)?;
+            MantleGate::spend_action(&mut state, &d.encounter_ledger, cost)?;
         }
         state.psionics.divine_mind_auras = Some(pcgen_core::magic::DivineMindAuraState {
             element: None,

@@ -414,7 +414,7 @@ impl Engine {
             );
         }
         if automatic.is_none() {
-            crate::reactive_actions::spend_full_round_action(&mut state)?;
+            crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?;
         }
         crate::primitives::sla::finish_checked(state,passed,vec![format!("Writing {id}: deciphered {passed}, method {method}, Spellcraft total {total:?}. Automatic methods record an externally resolved actual effect/assistance; no Read Magic casting or cost is invented. A deciphered writing never needs this check again. Source: {source}")])
     }

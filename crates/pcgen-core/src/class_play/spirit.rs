@@ -37,6 +37,5 @@ define_play_section! {
         pub recorded_deaths: BTreeMap<String, crate::spirit_shaman::RecordedDeath>,
         pub recall_spirit_uses: Vec<crate::spirit_shaman::RecallSpiritUse>,
         pub spirit_exorcisms: BTreeMap<String, crate::spirit_shaman::SpiritExorcism>,
-        pub next_incorporeal_melee: Option<(String, u64, u32)>,
     }
 }

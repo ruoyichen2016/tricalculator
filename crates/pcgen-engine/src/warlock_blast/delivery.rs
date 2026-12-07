@@ -250,6 +250,10 @@ impl Engine {
             &mut hit.facts,
         )?;
 
+        let mut ledger = result
+            .ledger
+            .take()
+            .unwrap_or_else(|| d.encounter_ledger.clone());
         self.apply_blast_essence(
             &super::essences::BlastEssenceContext {
                 draft: d,
@@ -260,8 +264,10 @@ impl Engine {
                 target: validated.target,
             },
             &mut result.state,
+            &mut ledger,
             &mut hit.facts,
         )?;
+        result.ledger = Some(ledger);
 
         result
             .state
@@ -430,7 +436,7 @@ impl Engine {
     ) -> EngineResult<BlastAttackOutcome> {
         let mut current = d.clone();
         let mut facts = Vec::new();
-        crate::samurai::consume_kiai(&mut current.class_play, terms.kiai_bonus, &mut facts);
+        crate::samurai::consume_kiai(&mut current.encounter_ledger, terms.kiai_bonus, &mut facts);
         let lucky = current.class_play.combat.tactics.next_lucky_attack.take();
         let attack_die = crate::swashbuckler::lucky_attack_roll(
             d,
@@ -445,7 +451,10 @@ impl Engine {
             },
             &mut facts,
         )?;
-        crate::object_sunder::note_attack_roll(&mut current.class_play);
+        crate::object_sunder::note_attack_roll(
+            &mut current.class_play,
+            &mut current.encounter_ledger,
+        );
         let hit = attack_die == 20
             || attack_die != 1
                 && i64::from(attack_die) + i64::from(terms.attack) >= i64::from(terms.ac);
@@ -611,5 +620,10 @@ fn record_blast_miss(
             facts: facts.clone(),
         },
     );
-    crate::primitives::sla::finish_checked(current.class_play, false, facts)
+    crate::primitives::sla::finish_ledger_checked(
+        current.class_play,
+        current.encounter_ledger,
+        false,
+        facts,
+    )
 }

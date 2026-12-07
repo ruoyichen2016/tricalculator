@@ -91,14 +91,7 @@ fn check_source(d: &CharacterDraft, work: &Work) -> EngineResult<()> {
 fn prepared(d: &CharacterDraft, spell: &str) -> EngineResult<(String, u32, u32)> {
     let key = format!("wu jen|{}", spell.to_ascii_lowercase());
     let copies = d.prepared_copies("Wu Jen", spell)?;
-    let spent = d
-        .class_play
-        .scene
-        .resources
-        .prepared_spent
-        .get(&key)
-        .copied()
-        .unwrap_or(0);
+    let spent = d.encounter_ledger.prepared_spell_spent(&key);
     if spent >= copies {
         return Err(EngineError::rule_failure(
             "Record an actual unspent ordinary prepared Wu Jen copy; spellbook knowledge alone is not prepared memory",
@@ -384,11 +377,8 @@ impl Engine {
             .ok_or_else(|| EngineError::overflow("Slot expenditure overflow"))?;
         let mut updated = d.clone();
         updated
-            .class_play
-            .scene
-            .resources
-            .prepared_spent
-            .insert(key, after);
+            .encounter_ledger
+            .set_prepared_spell_spent(&key, after);
         updated
             .class_play
             .scene

@@ -29,6 +29,7 @@ fn main() -> Result<()> {
         Command::Transpile { pcc, out } => commands::import::run_transpile(&pcc, &out),
         Command::PackInfo { pack, json } => commands::import::run_pack_info(&pack, json),
         Command::ImportReport(args) => commands::import::run_import_report(args),
+        Command::ListRaces(args) => commands::inspect::run_list_races(args),
         Command::ListTemplates(args) => commands::inspect::run_list_templates(args),
         Command::ListVariants(args) => commands::inspect::run_list_variants(args),
         Command::ParsePcg { pcg, format } => commands::evaluate::run_parse_pcg(&pcg, format),

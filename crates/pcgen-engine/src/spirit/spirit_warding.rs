@@ -242,7 +242,7 @@ impl Engine {
         threats_resolved: bool,
         suppressed: bool,
     ) -> EngineResult<PlayResult> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+        crate::rogue_strike::require_synaptic_access(d, "self")?;
         capable(d)?;
         crate::native_charge::require_ordinary_action(d)?;
         crate::combat::require_confusion_spell_allowed(d)?;
@@ -287,12 +287,14 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let passed = defensive_die
             .map(|die| {
                 self.actual_concentration_total(
                     d,
                     &mut state,
+                    &mut ledger,
                     crate::concentration::ConcentrationRoll {
                         die,
                         event: &format!("spirit-warding-defensive:{}", d.class_play.revision),
@@ -307,7 +309,7 @@ impl Engine {
             .unwrap_or(true);
         let cl = u32::try_from(crate::spirit_shaman::spirit_sla_caster_level(d)?)
             .map_err(|_| EngineError::rule_failure("Invalid Warding caster level"))?;
-        crate::reactive_actions::spend_full_round_action(&mut state)?;
+        crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?;
         state
             .scene
             .resources
@@ -331,7 +333,7 @@ impl Engine {
             });
         }
         facts.push(format!("Warding rite initial activation success {passed}; full-round action and one daily use spent. Complete one actual uninterrupted minute; center contact is checked at completion. No protection yet."));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
     pub fn complete_spirit_warding(
         &self,
@@ -438,10 +440,12 @@ impl Engine {
             return Err(EngineError::rule_failure("Resolve the injury at its actual time; historical modifiers require ordered replay"));
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let total = self.actual_concentration_total(
             d,
             &mut state,
+            &mut ledger,
             crate::concentration::ConcentrationRoll {
                 die,
                 event: &format!("warding-rite-injury:{}:{index}", d.class_play.revision),
@@ -478,7 +482,7 @@ impl Engine {
             ));
         }
         facts.push(format!("Warding injury Concentration {total} vs DC {dc}, maintained {passed}; spell level three, no Combat Casting injury bonus, damage not replayed."));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
     pub fn record_spirit_warding_path(
         &self,
@@ -659,7 +663,7 @@ impl Engine {
                 return Err(EngineError::rule_failure("Dismiss this touch-range circle only as a capable caster in actual touch range/line of effect of its center"));
             }
             crate::monk_actions::require_same_plane(&d.class_play, "self", &ward.center)?;
-            crate::reactive_actions::spend_standard_action(&mut state)?;
+            crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         }
         let now = state.scene.encounter.seconds;
         let ward = state

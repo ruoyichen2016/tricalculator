@@ -2,10 +2,11 @@
 //! `ClassPlay` after its Phase 1 subsystem decomposition.
 
 use pcgen_core::class_play::{
-    AirEffect, ArcanePlay, BardPlay, BoundVestige, ClassPlay, CombatPlay, CompanionsPlay,
-    ControlMode, DivinePlay, DraconicPlay, DragonCommuneDistractionKind, EffectOrigin,
-    EncounterPlane, Evasion, MagicalTypePriority, MartialStealthPlay, NonVancianPlay, PactQuality,
-    PlaySection, PsionicsPlay, ScenePlay, SpellController, SpiritPlay, TargetBody, TargetPath,
+    AbilityEncounter, ArcanePlay, BardPlay, BoundVestige, ClassPlay, ClassResources, CombatPlay,
+    CompanionsPlay, ControlMode, DivinePlay, DraconicPlay, DragonCommuneDistractionKind,
+    EffectOrigin, EncounterPlane, Evasion, MagicalTypePriority, MartialStealthPlay, NonVancianPlay,
+    PactQuality, PlaySection, PsionicsPlay, ScenePlay, SpellController, SpiritPlay, TargetBody,
+    TargetPath,
 };
 use pcgen_core::magic::Energy;
 use pcgen_core::CharacterDraft;
@@ -362,27 +363,61 @@ const BASELINE_49FC063_KEYS: &[&str] = &[
 ];
 
 /// Additional sorted JSON keys introduced by `NonVancianPlay` (9 keys; total 353).
-/// Pinned set of 18 top-level `ClassPlay` encounter-tracking mirror keys retired into
+/// Pinned set of 52 top-level `ClassPlay` encounter-tracking mirror keys retired into
 /// canonical `EncounterLedger` Tables 2, 4, 7, and 8.
 const RETIRED_LEDGER_MIRROR_KEYS: &[&str] = &[
+    "air_commands",
+    "air_effects",
     "air_spent",
+    "ascetic_mage_empowerment",
     "bard_suggestion_suppressions",
     "cleric_domain_slots_spent",
+    "countersong_retries",
+    "dimension_door_action_turn",
+    "dimension_door_actions_until",
+    "disease_cure_blocks",
     "divine_mind_aura_suppression",
     "draconic_vigor_last_turn",
     "druid_equipment_lockout_until",
+    "druid_prohibited_equipment_worn",
     "fascinate_immunity",
+    "fate_mantle_concentration",
+    "fate_mantle_melee",
     "favored_soul_suppression",
     "frightful_presence_save_immunity",
     "hexblade_curse_save_immunity",
+    "hexblade_curse_turn",
     "hexblade_supernatural_suppressed",
     "hexblade_unluck_until",
+    "knight_foe_turn_history",
+    "lurk_deceptive_strike",
+    "lurk_ghost_touch",
+    "lurk_ignore_concealment",
+    "lurk_power_drain",
+    "lurk_sneak_constructs",
+    "lurk_sneak_undead",
     "monk_diamond_body_suppressions",
     "monk_ki_strike_suppressions",
+    "mounted_combat_used_turn",
+    "native_attack_roll_turn",
+    "next_incorporeal_melee",
+    "ordinary_movement_turn",
     "paladin_courage_suppression",
     "paladin_courage_suppressions",
+    "pending_quivering_palm",
     "pending_smite_target",
+    "power_attack_round",
+    "quivering_palms",
+    "repose_declaration",
+    "samurai_advancement_lock",
+    "samurai_kiai_bonus",
+    "samurai_kiai_turn",
+    "samurai_native_draw_events",
+    "spell_defense_times",
     "spirit_possession_bans",
+    "stunning_fist_used_turn",
+    "synaptic_blocks",
+    "wild_shape_end_source",
 ];
 
 const NON_VANCIAN_KEYS: &[&str] = &[
@@ -411,21 +446,24 @@ const SUBSTRUCT_WRAPPER_KEYS: &[&str] = &[
     "non_vancian",
 ];
 
-fn legacy_flat_fixture() -> Value {
-    let raw = r#"{
+fn parse_fixture_chunk(raw: &str) -> serde_json::Map<String, Value> {
+    match serde_json::from_str::<Value>(raw) {
+        Ok(Value::Object(map)) => map,
+        Ok(_) => panic!("fixture chunk must be a JSON object"),
+        Err(err) => panic!("invalid fixture chunk JSON: {err}"),
+    }
+}
+
+fn legacy_flat_scene_fixture() -> &'static str {
+    r#"{
         "revision": 42,
 
         "encounter": {
-            "cooldowns": { "breath": 18 },
             "seconds": 36,
             "combat": {},
             "conditions": [],
-            "last_used": { "smite": 12 },
             "rage": null,
-            "rage_used": true,
-            "fatigued": false,
-            "feints": { "goblin": 30 },
-            "fear_immunity": {}
+            "fatigued": false
         },
         "actors": {
             "self": {
@@ -518,10 +556,7 @@ fn legacy_flat_fixture() -> Value {
             }
         },
         "resources": {
-            "prepared_spent": { "Wizard:1:Magic Missile": 1 },
             "daily": { "smite_evil": 2 },
-            "weekly": { "quivering_palm": 1 },
-            "exorcised": { "ally": { "ghost": 60 } },
             "tapestry": null,
             "slots_spent": {
                 "Wizard": { "1": 2, "3": 1 },
@@ -562,30 +597,17 @@ fn legacy_flat_fixture() -> Value {
                 "seconds": 12,
                 "source": "monk capstone"
             }
-        ],
+        ]
+    }"#
+}
 
-        "mounted_combat_used_turn": 7,
-        "ordinary_movement_turn": 5,
-        "native_attack_roll_turn": 6,
-        "power_attack_round": {
-            "own_turn": 6,
-            "penalty": 3,
-            "source": "Power Attack"
-        },
+fn legacy_flat_martial_and_magic_fixture() -> &'static str {
+    r#"{
         "power_attack_history": [
             { "own_turn": 5, "penalty": 2, "source": "Power Attack" }
         ],
-        "knight_foe_turn_history": [
-            ["ogre", "turn_5"],
-            ["troll", "turn_6"]
-        ],
         "samurai_dishonor": "unprovoked strike",
-        "samurai_advancement_lock": "dishonored",
-        "samurai_kiai_turn": 4,
-        "samurai_kiai_bonus": 3,
-        "samurai_native_draw_events": ["draw_katana_1"],
 
-        "stunning_fist_used_turn": 3,
         "stunning_fist_stuns": [
             {
                 "target": "bandit",
@@ -618,20 +640,11 @@ fn legacy_flat_fixture() -> Value {
                 "source": "Devoted Inquisitor"
             }
         ],
-        "ascetic_mage_empowerment": {
-            "bonus": 2,
-            "expires": 42,
-            "ends_at_turn": 7
-        },
         "empty_body": {
             "started": 12,
             "expires": 72,
             "reserved_rounds": 10
         },
-        "dimension_door_actions_until": 24,
-        "dimension_door_action_turn": 4,
-        "pending_quivering_palm": "boss",
-        "quivering_palms": { "boss": 604800 },
         "scout_battle_save_baseline": {
             "entered_fortitude": 7,
             "included_battle_fortitude": 1,
@@ -706,13 +719,11 @@ fn legacy_flat_fixture() -> Value {
                 "ended": null
             }
         },
-        "hexblade_curse_turn": 9,
         "hexblade_fall": "oath broken",
 
         "bardic_knack_source": "PHB II",
         "attack_competence_included": { "ally": 2 },
         "fortitude_competence_included": { "ally": 1 },
-        "countersong_retries": { "song_1": { "ally": 24 } },
         "save_morale_included": { "ally": { "fear": 2 } },
 
         "cleric_polarity": {
@@ -722,25 +733,23 @@ fn legacy_flat_fixture() -> Value {
             "seconds": 0,
             "source": "Cleric 1"
         },
-        "air_commands": { "air_elem_1": 4 },
-        "air_effects": {
-            "earth_elem_1": {
-                "outcome": "turned",
-                "rounds": 10,
-                "effective_hit_dice": 4
-            }
-        },
         "favored_soul_resistances": {
             "5": { "energy": "fire", "source": "Favored Soul 5" },
             "10": { "energy": "cold", "source": "Favored Soul 10" }
         },
         "favored_soul_deitys_favor": "active",
         "favored_soul_dr_choice": { "bypass": "cold iron", "source": "Favored Soul 20" },
-        "favored_soul_wing_choice": { "appearance": "feathered", "source": "Favored Soul 17" },
-        "druid_prohibited_equipment_worn": true,
-        "wild_shape_end_source": "voluntary",
+        "favored_soul_wing_choice": { "appearance": "feathered", "source": "Favored Soul 17" }
+    }"#
+}
 
-        "next_incorporeal_melee": ["ghost_king", 36, 2],
+fn legacy_flat_spirit_and_companions_fixture() -> &'static str {
+    r#"{
+        "spirit_ward_ac_baseline": {
+            "included": 2,
+            "totals": [18, 15],
+            "source": "Spirit Shaman 5"
+        },
 
         "lurk_powers": {
             "1": {
@@ -752,12 +761,6 @@ fn legacy_flat_fixture() -> Value {
                 "source": "Lurk 1"
             }
         },
-        "lurk_power_drain": {
-            "activated_turn": 5,
-            "expires": 42,
-            "greater": true,
-            "source": "Lurk 14"
-        },
         "lurk_solid_strike": {
             "activated_turn": 4,
             "started": 24,
@@ -766,14 +769,6 @@ fn legacy_flat_fixture() -> Value {
             "damage": 4,
             "source": "Lurk 3"
         },
-        "synaptic_blocks": [
-            {
-                "target": "psion",
-                "expires": 42,
-                "ends_on_turn": 7,
-                "source": "Synaptic Disconnect"
-            }
-        ],
         "external_psionic_focus": {
             "psion": {
                 "focused": true,
@@ -849,8 +844,21 @@ fn legacy_flat_fixture() -> Value {
         ],
         "companion_shared_end_reasons": { "barkskin_1": "moved out of 5ft" },
         "animal_companion_retired": true
-    }"#;
-    serde_json::from_str(raw).expect("valid legacy JSON fixture")
+    }"#
+}
+
+fn legacy_flat_fixture() -> Value {
+    let mut merged = serde_json::Map::new();
+    for chunk in [
+        legacy_flat_scene_fixture(),
+        legacy_flat_martial_and_magic_fixture(),
+        legacy_flat_spirit_and_companions_fixture(),
+    ] {
+        for (k, v) in parse_fixture_chunk(chunk) {
+            merged.insert(k, v);
+        }
+    }
+    Value::Object(merged)
 }
 
 fn assert_json_subset_eq(expected: &Value, actual: &Value, path: &str) {
@@ -900,8 +908,8 @@ fn default_class_play_matches_pinned_49fc063_flat_key_set() {
     );
     assert_eq!(
         retired_set.len(),
-        18,
-        "18 top-level ClassPlay mirror keys have been retired into EncounterLedger"
+        52,
+        "52 top-level ClassPlay mirror keys have been retired into EncounterLedger"
     );
     assert!(
         retired_set.is_subset(&legacy_set),
@@ -916,7 +924,7 @@ fn default_class_play_matches_pinned_49fc063_flat_key_set() {
         legacy_set.is_disjoint(&non_vancian_set),
         "NonVancianPlay keys must not collide with legacy 49fc063 keys"
     );
-    assert_eq!(expected_set.len(), 335);
+    assert_eq!(expected_set.len(), 301);
 
     // Every retired mirror key must be absent from serialized ClassPlay JSON.
     for &retired in RETIRED_LEDGER_MIRROR_KEYS {
@@ -970,25 +978,12 @@ fn empty_json_object_deserializes_to_default() {
     assert_eq!(from_val, ClassPlay::default());
 }
 
-#[test]
-fn legacy_flat_json_populates_every_substruct_and_round_trips_losslessly() {
-    let fixture = legacy_flat_fixture();
-    let fixture_str = serde_json::to_string(&fixture).expect("stringify legacy fixture");
-
-    let play_from_str: ClassPlay =
-        serde_json::from_str(&fixture_str).expect("deserialize legacy flat JSON via from_str");
-    let play_from_val: ClassPlay = serde_json::from_value(fixture.clone())
-        .expect("deserialize legacy flat JSON via from_value");
-    assert_eq!(play_from_str, play_from_val);
-
-    let play = play_from_str;
-
+fn assert_fixture_substructs_part_one(play: &ClassPlay) {
     // Top-level
     assert_eq!(play.revision, 42);
 
     // 1. scene
     assert_eq!(play.scene.encounter.seconds, 36);
-    assert!(play.scene.encounter.rage_used);
     assert_eq!(play.scene.actors["self"].body, TargetBody::Living);
     assert_eq!(play.scene.actors["self"].path, TargetPath::Clear);
     assert_eq!(play.scene.actor_planes["ghost"], EncounterPlane::Ethereal);
@@ -1021,61 +1016,29 @@ fn legacy_flat_json_populates_every_substruct_and_round_trips_losslessly() {
     );
 
     // 2. combat
-    assert_eq!(play.combat.mounted_combat_used_turn, Some(7));
-    assert_eq!(play.combat.ordinary_movement_turn, Some(5));
-    assert_eq!(play.combat.native_attack_roll_turn, Some(6));
-    assert_eq!(play.combat.power_attack_round.as_ref().unwrap().penalty, 3);
     assert_eq!(play.combat.power_attack_history.len(), 1);
-    assert!(play
-        .combat
-        .knight_foe_turn_history
-        .contains(&("ogre".into(), "turn_5".into())));
     assert_eq!(
         play.combat.samurai_dishonor.as_deref(),
         Some("unprovoked strike")
     );
-    assert_eq!(play.combat.samurai_kiai_turn, Some(4));
-    assert_eq!(play.combat.samurai_kiai_bonus, Some(3));
-    assert!(play
-        .combat
-        .samurai_native_draw_events
-        .contains("draw_katana_1"));
 
     // 3. martial_stealth (including skipped fields defaulting cleanly)
-    assert_eq!(play.martial_stealth.stunning_fist_used_turn, Some(3));
     assert_eq!(play.martial_stealth.stunning_fist_stuns[0].target, "bandit");
     assert_eq!(play.martial_stealth.stunned_held_drops[0].target, "bandit");
     assert_eq!(play.martial_stealth.devoted_inquisitor_dazes[0].dc, 16);
     assert_eq!(
         play.martial_stealth
-            .ascetic_mage_empowerment
-            .as_ref()
-            .unwrap()
-            .bonus,
-        2
-    );
-    assert_eq!(
-        play.martial_stealth
             .empty_body
             .as_ref()
-            .unwrap()
-            .reserved_rounds,
-        10
+            .map(|e| e.reserved_rounds),
+        Some(10)
     );
-    assert_eq!(play.martial_stealth.dimension_door_actions_until, Some(24));
-    assert_eq!(play.martial_stealth.dimension_door_action_turn, Some(4));
-    assert_eq!(
-        play.martial_stealth.pending_quivering_palm.as_deref(),
-        Some("boss")
-    );
-    assert_eq!(play.martial_stealth.quivering_palms["boss"], 604800);
     assert_eq!(
         play.martial_stealth
             .scout_battle_save_baseline
             .as_ref()
-            .unwrap()
-            .entered_fortitude,
-        7
+            .map(|b| b.entered_fortitude),
+        Some(7)
     );
     assert_eq!(play.martial_stealth.scout_battle_save_adjustment, 0);
     assert_eq!(play.martial_stealth.scout_battle_competence, None);
@@ -1095,33 +1058,23 @@ fn legacy_flat_json_populates_every_substruct_and_round_trips_losslessly() {
         play.arcane
             .wizard_specialization
             .as_ref()
-            .unwrap()
-            .school
-            .as_deref(),
+            .and_then(|s| s.school.as_deref()),
         Some("Conjuration")
     );
     assert_eq!(play.arcane.magic_domain_scrolls["scr_1"].spell, "Identify");
     assert_eq!(play.arcane.read_magic_sessions["rm_1"].caster_level, 5);
-    assert_eq!(play.arcane.hexblade_curse_turn, Some(9));
     assert_eq!(play.arcane.hexblade_fall.as_deref(), Some("oath broken"));
 
     // 5. bard
     assert_eq!(play.bard.bardic_knack_source.as_deref(), Some("PHB II"));
     assert_eq!(play.bard.attack_competence_included["ally"], 2);
     assert_eq!(play.bard.fortitude_competence_included["ally"], 1);
-    assert_eq!(play.bard.countersong_retries["song_1"]["ally"], 24);
     assert_eq!(play.bard.save_morale_included["ally"]["fear"], 2);
 
     // 6. divine (including u32-keyed favored_soul_resistances)
-    assert!(play.divine.cleric_polarity.as_ref().unwrap().cure);
-    assert_eq!(play.divine.air_commands["air_elem_1"], 4);
     assert_eq!(
-        play.divine.air_effects["earth_elem_1"],
-        AirEffect {
-            outcome: "turned".into(),
-            rounds: 10,
-            effective_hit_dice: Some(4),
-        }
+        play.divine.cleric_polarity.as_ref().map(|p| p.cure),
+        Some(true)
     );
     assert_eq!(
         play.divine.favored_soul_resistances[&5].energy,
@@ -1136,34 +1089,37 @@ fn legacy_flat_json_populates_every_substruct_and_round_trips_losslessly() {
         Some("active")
     );
     assert_eq!(
-        play.divine.favored_soul_dr_choice.as_ref().unwrap().bypass,
-        "cold iron"
+        play.divine
+            .favored_soul_dr_choice
+            .as_ref()
+            .map(|c| c.bypass.as_str()),
+        Some("cold iron")
     );
     assert_eq!(
         play.divine
             .favored_soul_wing_choice
             .as_ref()
-            .unwrap()
-            .appearance,
-        "feathered"
+            .map(|c| c.appearance.as_str()),
+        Some("feathered")
     );
-    assert!(play.divine.druid_prohibited_equipment_worn);
-    assert_eq!(
-        play.divine.wild_shape_end_source.as_deref(),
-        Some("voluntary")
-    );
+}
 
+fn assert_fixture_substructs_part_two(play: &ClassPlay) {
     // 7. spirit
     assert_eq!(
-        play.spirit.next_incorporeal_melee,
-        Some(("ghost_king".into(), 36, 2))
+        play.spirit
+            .spirit_ward_ac_baseline
+            .as_ref()
+            .map(|b| b.included),
+        Some(2)
     );
 
     // 8. psionics (including u32-keyed lurk_powers)
     assert_eq!(play.psionics.lurk_powers[&1].power, "Burst");
-    assert!(play.psionics.lurk_power_drain.as_ref().unwrap().greater);
-    assert_eq!(play.psionics.lurk_solid_strike.as_ref().unwrap().damage, 4);
-    assert_eq!(play.psionics.synaptic_blocks[0].target, "psion");
+    assert_eq!(
+        play.psionics.lurk_solid_strike.as_ref().map(|s| s.damage),
+        Some(4)
+    );
     assert!(play.psionics.external_psionic_focus["psion"].focused);
     assert_eq!(play.psionics.lurk_power_costs["Burst"].points, 1);
     assert_eq!(
@@ -1212,13 +1168,36 @@ fn legacy_flat_json_populates_every_substruct_and_round_trips_losslessly() {
         "legacy 344-key JSON must keep untouched non_vancian ptr_eq to ClassPlay::default()"
     );
     assert_eq!(*play.non_vancian, NonVancianPlay::default());
+}
+
+#[test]
+fn legacy_flat_json_populates_every_substruct_and_round_trips_losslessly() {
+    let fixture = legacy_flat_fixture();
+    let fixture_str = match serde_json::to_string(&fixture) {
+        Ok(s) => s,
+        Err(err) => panic!("stringify legacy fixture failed: {err}"),
+    };
+
+    let play_from_str: ClassPlay = match serde_json::from_str(&fixture_str) {
+        Ok(v) => v,
+        Err(err) => panic!("deserialize legacy flat JSON via from_str failed: {err}"),
+    };
+    let play_from_val: ClassPlay = match serde_json::from_value(fixture.clone()) {
+        Ok(v) => v,
+        Err(err) => panic!("deserialize legacy flat JSON via from_value failed: {err}"),
+    };
+    assert_eq!(play_from_str, play_from_val);
+
+    let play = play_from_str;
+    assert_fixture_substructs_part_one(&play);
+    assert_fixture_substructs_part_two(&play);
 
     // Re-serialize back to JSON and verify exact lossless flat Value equality on round-trip.
     let reserialized_val = serde_json::to_value(&play).expect("re-serialize populated ClassPlay");
     let reserialized_obj = reserialized_val
         .as_object()
         .expect("re-serialized ClassPlay must be a flat JSON object");
-    assert_eq!(reserialized_obj.len(), 335);
+    assert_eq!(reserialized_obj.len(), 301);
     for &wrapper in SUBSTRUCT_WRAPPER_KEYS {
         assert!(!reserialized_obj.contains_key(wrapper));
     }
@@ -1250,7 +1229,7 @@ fn unknown_fields_are_rejected_preserving_deny_unknown_fields() {
 
     // 2. Unknown key mixed with valid keys
     let err = serde_json::from_str::<ClassPlay>(
-        r#"{"revision": 5, "hexblade_curse_turn": 1, "bogus_extra_key": true}"#,
+        r#"{"revision": 5, "hexblade_fall": "broken", "bogus_extra_key": true}"#,
     )
     .expect_err("mixed unknown key must be rejected");
     let msg = err.to_string();
@@ -1295,6 +1274,42 @@ fn unknown_fields_are_rejected_preserving_deny_unknown_fields() {
     assert!(serde_json::from_str::<DraconicPlay>(r#"{"bogus": 1}"#).is_err());
     assert!(serde_json::from_str::<CompanionsPlay>(r#"{"bogus": 1}"#).is_err());
     assert!(serde_json::from_str::<NonVancianPlay>(r#"{"bogus": 1}"#).is_err());
+
+    // 6. Every retired mirror key is rejected by ClassPlay / AbilityEncounter / ClassResources.
+    for &retired in RETIRED_LEDGER_MIRROR_KEYS {
+        let payload = format!(r#"{{"{retired}": null}}"#);
+        assert!(
+            serde_json::from_str::<ClassPlay>(&payload).is_err(),
+            "retired ClassPlay key `{retired}` must be rejected under deny_unknown_fields"
+        );
+    }
+    for retired in [
+        "cooldowns",
+        "last_used",
+        "rage_used",
+        "feints",
+        "fear_immunity",
+    ] {
+        let payload = format!(r#"{{"{retired}": null}}"#);
+        assert!(
+            serde_json::from_str::<AbilityEncounter>(&payload).is_err(),
+            "retired AbilityEncounter key `{retired}` must be rejected under deny_unknown_fields"
+        );
+    }
+    for retired in [
+        "instant_spent",
+        "sudden_spent",
+        "wings_seconds",
+        "prepared_spent",
+        "weekly",
+        "exorcised",
+    ] {
+        let payload = format!(r#"{{"{retired}": null}}"#);
+        assert!(
+            serde_json::from_str::<ClassResources>(&payload).is_err(),
+            "retired ClassResources key `{retired}` must be rejected under deny_unknown_fields"
+        );
+    }
 }
 
 #[test]
@@ -1302,12 +1317,12 @@ fn duplicate_fields_are_rejected() {
     for (payload, field) in [
         (r#"{"revision": 1, "revision": 2}"#, "revision"),
         (
-            r#"{"hexblade_curse_turn": 1, "hexblade_curse_turn": 2}"#,
-            "hexblade_curse_turn",
+            r#"{"hexblade_fall": "a", "hexblade_fall": "b"}"#,
+            "hexblade_fall",
         ),
         (
-            r#"{"mounted_combat_used_turn": 1, "mounted_combat_used_turn": 2}"#,
-            "mounted_combat_used_turn",
+            r#"{"samurai_dishonor": "a", "samurai_dishonor": "b"}"#,
+            "samurai_dishonor",
         ),
         (
             r#"{"animal_companion_retired": false, "animal_companion_retired": true}"#,
@@ -1385,10 +1400,10 @@ fn character_draft_with_non_default_class_play_round_trips_cleanly() {
     let cp_obj = val["class_play"]
         .as_object()
         .expect("draft.class_play must serialize as flat JSON object");
-    assert_eq!(cp_obj.len(), 335);
+    assert_eq!(cp_obj.len(), 301);
     assert_eq!(cp_obj["revision"], json!(42));
-    assert_eq!(cp_obj["mounted_combat_used_turn"], json!(7));
-    assert_eq!(cp_obj["hexblade_curse_turn"], json!(9));
+    assert_eq!(cp_obj["samurai_dishonor"], json!("unprovoked strike"));
+    assert_eq!(cp_obj["hexblade_fall"], json!("oath broken"));
     assert_eq!(cp_obj["animal_companion_retired"], json!(true));
     for &wrapper in SUBSTRUCT_WRAPPER_KEYS {
         assert!(!cp_obj.contains_key(wrapper));
@@ -1631,7 +1646,7 @@ fn non_vancian_play_round_trips_flat_and_cow_detaches_only_non_vancian() {
 
     let json_val = serde_json::to_value(&play).expect("serialize NonVancianPlay in ClassPlay");
     let obj = json_val.as_object().expect("flat object");
-    assert_eq!(obj.len(), 335);
+    assert_eq!(obj.len(), 301);
     assert!(!obj.contains_key("non_vancian"));
     assert_eq!(obj["bound_vestiges"][0]["vestige_id"], json!("Amon"));
     assert_eq!(obj["bound_vestiges"][0]["pact_quality"], json!("good"));

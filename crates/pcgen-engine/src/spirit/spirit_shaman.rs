@@ -719,7 +719,7 @@ impl Engine {
         threats_resolved: bool,
         suppressed: bool,
     ) -> EngineResult<crate::class_play::PlayResult> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+        crate::rogue_strike::require_synaptic_access(d, "self")?;
         crate::combat::require_confusion_spell_allowed(d)?;
         crate::native_charge::require_ordinary_action(d)?;
         crate::monk_actions::require_action_available(d)?;
@@ -761,11 +761,13 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let mut passed = if let Some(die) = defensive_die {
             self.actual_concentration_total(
                 d,
                 &mut state,
+                &mut ledger,
                 crate::concentration::ConcentrationRoll {
                     die,
                     event: &format!("spirit-blessing-defensive:{}", d.class_play.revision),
@@ -779,8 +781,8 @@ impl Engine {
         };
         let caster_level = u32::try_from(spirit_sla_caster_level(d)?)
             .map_err(|_| EngineError::rule_failure("Invalid blessing caster level"))?;
-        crate::reactive_actions::spend_full_round_action(&mut state)?;
-        passed &= self.resolve_grappled_casting_check(d, &mut state, 1, &mut facts)?;
+        crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?;
+        passed &= self.resolve_grappled_casting_check(d, &mut state, &mut ledger, 1, &mut facts)?;
         if passed {
             let now = state.scene.encounter.seconds;
             state.spirit.spirit_blessing_rites.push(
@@ -800,7 +802,7 @@ impl Engine {
         } else {
             facts.push("Blessing rite activation failed Concentration; initial action spent, no rite or protection created.".into());
         }
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
     pub fn complete_spirit_blessing(
         &self,
@@ -900,10 +902,12 @@ impl Engine {
             return Err(EngineError::rule_failure("Resolve the injury at its actual event time; historical Concentration modifiers require ordered replay"));
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let total = self.actual_concentration_total(
             d,
             &mut state,
+            &mut ledger,
             crate::concentration::ConcentrationRoll {
                 die,
                 event: &format!("blessing-rite-injury:{}:{index}", d.class_play.revision),
@@ -939,7 +943,7 @@ impl Engine {
             ));
         }
         facts.push(format!("Blessing rite injury: Concentration {total} vs DC {dc}, continued {passed}; level-one effect included, no Combat Casting injury bonus or repeated damage."));
-        crate::feature_resolution::finish(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
     pub fn interrupt_spirit_blessing(
         &self,
@@ -1028,7 +1032,7 @@ impl Engine {
         if operation == "dismiss" {
             crate::monk_actions::require_action_available(d)?;
             crate::combat::require_attention(d)?;
-            crate::reactive_actions::spend_standard_action(&mut state)?;
+            crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         }
         let now = state.scene.encounter.seconds;
         let blessing = state
@@ -1112,7 +1116,7 @@ impl Engine {
         sr_die: Option<u32>,
         injuries: &[pcgen_core::spelltheft::SpellLikeActivationInjury],
     ) -> EngineResult<crate::class_play::PlayResult> {
-        let staged = ledger::prepare_staged_ledger(
+        let mut staged = ledger::prepare_staged_ledger(
             &d.encounter_ledger,
             d.class_play.scene.encounter.seconds,
         )?;
@@ -1133,14 +1137,7 @@ impl Engine {
         } = req;
         let ability_recovery = validate_recall_spirit_target(&working, req)?;
         let resistance = self.resolve_recall_spirit_sr(&working, target, sr_waived, sr_die)?;
-        let spent = working
-            .class_play
-            .scene
-            .resources
-            .weekly
-            .get("spirit_shaman_recall")
-            .copied()
-            .unwrap_or(0);
+        let spent = staged.weekly_resource_spent("spirit_shaman_recall");
         if spent >= 1 {
             return Err(EngineError::rule_failure(
                 "Recall Spirit's weekly use is already spent",
@@ -1158,6 +1155,7 @@ impl Engine {
             let total = self.actual_concentration_total(
                 &working,
                 &mut state,
+                &mut staged,
                 crate::concentration::ConcentrationRoll {
                     die,
                     event: &format!("recall-spirit-defensive:{}", working.class_play.revision),
@@ -1171,16 +1169,18 @@ impl Engine {
         } else {
             true
         };
-        let (injuries_ok, injury_checks) =
-            self.resolve_recall_spirit_injuries(&working, &mut state, injuries, &mut facts)?;
+        let (injuries_ok, injury_checks) = self.resolve_recall_spirit_injuries(
+            &working,
+            &mut state,
+            &mut staged,
+            injuries,
+            &mut facts,
+        )?;
         passed &= injuries_ok;
-        crate::reactive_actions::spend_standard_action(&mut state)?;
-        state
-            .scene
-            .resources
-            .weekly
-            .insert("spirit_shaman_recall".into(), spent + 1);
-        passed &= self.resolve_grappled_casting_check(&working, &mut state, 5, &mut facts)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
+        staged.set_weekly_resource_spent("spirit_shaman_recall", spent + 1);
+        passed &=
+            self.resolve_grappled_casting_check(&working, &mut state, &mut staged, 5, &mut facts)?;
         if !passed {
             state
                 .spirit
@@ -1273,6 +1273,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut pcgen_core::class_play::ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         injuries: &[pcgen_core::spelltheft::SpellLikeActivationInjury],
         facts: &mut Vec<String>,
     ) -> EngineResult<(bool, Vec<pcgen_core::spirit_shaman::RecallSpiritInjury>)> {
@@ -1349,6 +1350,7 @@ impl Engine {
             let total = self.actual_concentration_total(
                 d,
                 state,
+                ledger,
                 crate::concentration::ConcentrationRoll {
                     die: injury.die,
                     event: &format!(
@@ -1667,7 +1669,7 @@ impl Engine {
             &d.encounter_ledger,
             d.class_play.scene.encounter.seconds,
         )?;
-        crate::reactive_actions::spend_full_round_action(&mut state)?;
+        crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?;
         if expelled {
             state.spirit.spirit_possessions.remove(host);
             state.spirit.ended_spirit_possessions.push(
@@ -1878,7 +1880,7 @@ impl Engine {
     ) -> EngineResult<crate::class_play::PlayResult> {
         let die_invalid = !(1..=100).contains(&die);
         if die_invalid
-            || d.class_play.spirit.next_incorporeal_melee.is_some()
+            || d.encounter_ledger.next_incorporeal_melee().is_some()
             || !crate::spirit_form::incorporeal(&d.class_play, target)
         {
             let msg = "Queue one separate damage-ignore percentile for a current incorporeal target; clear an earlier queue first";
@@ -1888,19 +1890,21 @@ impl Engine {
                 EngineError::rule_failure(msg)
             });
         }
-        let mut state = d.class_play.clone();
-        state.spirit.next_incorporeal_melee =
-            Some((target.into(), state.scene.encounter.seconds, die));
-        crate::feature_resolution::finish(state,true,vec!["Queued one current melee incorporeal damage-ignore percentile. It is consumed by the next melee attack even if it misses or attacks another target, and is separate from concealment/Blind-Fight.".into()])
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_next_incorporeal_melee(Some((target, state.scene.encounter.seconds, die)));
+        crate::feature_resolution::finish_ledger(state, ledger, true, vec!["Queued one current melee incorporeal damage-ignore percentile. It is consumed by the next melee attack even if it misses or attacks another target, and is separate from concealment/Blind-Fight.".into()])
     }
     pub fn clear_incorporeal_melee(
         &self,
         d: &CharacterDraft,
     ) -> EngineResult<crate::class_play::PlayResult> {
-        let mut state = d.class_play.clone();
-        state.spirit.next_incorporeal_melee = None;
-        crate::feature_resolution::finish(
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_next_incorporeal_melee(None);
+        crate::feature_resolution::finish_ledger(
             state,
+            ledger,
             true,
             vec!["Pending incorporeal melee percentile cleared.".into()],
         )
@@ -2692,7 +2696,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state
             .scene
             .resources
@@ -2875,7 +2879,7 @@ fn validate_recall_spirit_target(
         source,
         ..
     } = req;
-    crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+    crate::rogue_strike::require_synaptic_access(d, "self")?;
     crate::combat::require_confusion_spell_allowed(d)?;
     crate::native_charge::require_ordinary_action(d)?;
     crate::monk_actions::require_action_available(d)?;
@@ -2986,15 +2990,10 @@ fn validate_recall_spirit_target(
     if d.class_play.divine.necromancy.diseases.iter().any(|case| {
         case.target == target
             && case.origin == pcgen_core::necromancy::AfflictionOrigin::Ordinary
-            && d.class_play
-                .scene
-                .disease_cure_blocks
-                .get(target)
-                .is_some_and(|names| {
-                    names
-                        .iter()
-                        .any(|name| name.eq_ignore_ascii_case(&case.rule.name))
-                })
+            && d.encounter_ledger
+                .disease_cure_blocks_for(target)
+                .iter()
+                .any(|name| name.eq_ignore_ascii_case(&case.rule.name))
     }) {
         return Err(EngineError::rule_failure("An ordinary-classified disease has a specific cure restriction; resolve its source exception before Recall Spirit"));
     }

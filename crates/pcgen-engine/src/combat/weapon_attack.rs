@@ -97,10 +97,8 @@ fn consume_fate_mantle_melee(
 ) -> EngineResult<(CharacterDraft, i32)> {
     let mut fate_context = d.clone();
     let granted_fate = if let Some(declaration) = d
-        .class_play
-        .psionics
-        .fate_mantle_melee
-        .as_ref()
+        .encounter_ledger
+        .fate_mantle_melee()
         .filter(|declaration| ranged.is_none() && declaration.target == strike.target)
     {
         if declaration.seconds != d.class_play.scene.encounter.seconds {
@@ -134,7 +132,7 @@ fn consume_fate_mantle_melee(
             strike.roll,
             &declaration.source,
         )?;
-        fate_context.class_play.psionics.fate_mantle_melee = None;
+        fate_context.encounter_ledger.set_fate_mantle_melee(None);
         bonus
     } else {
         0
@@ -217,7 +215,7 @@ impl Engine {
         } else {
             crate::ninja_ghost::require_attack_plane(&d.class_play, &ctx.strike.target)?;
         }
-        if crate::monk_actions::stunning_fist_declaration_active(&d.class_play)
+        if crate::monk_actions::stunning_fist_declaration_active(&d.class_play, &d.encounter_ledger)
             && d.class_play
                 .combat
                 .tactics
@@ -385,6 +383,7 @@ impl Engine {
             self.resolve_stunning_fist(
                 d,
                 &mut commit.state,
+                &commit.ledger,
                 crate::monk_actions::StunningFistHit {
                     target: &ctx.strike.target,
                     damaging_hit: false,
@@ -395,6 +394,7 @@ impl Engine {
             )?;
             crate::monk_actions::resolve_declared_blow(
                 &mut commit.state,
+                &mut commit.ledger,
                 d.level_in_class("Monk"),
                 &ctx.strike.target,
                 false,
@@ -403,7 +403,7 @@ impl Engine {
             commit.facts.push("Weapon missed; no spell delivery".into());
             return Ok(WeaponHitOutcome {
                 state: commit.state,
-                ledger: commit.ledger,
+                ledger: Some(commit.ledger),
                 hit: false,
                 facts: commit.facts,
             });
@@ -437,7 +437,7 @@ impl Engine {
             .push("Weapon hit; touch-spell resolution is independent of physical DR".into());
         Ok(WeaponHitOutcome {
             state: commit.state,
-            ledger: commit.ledger,
+            ledger: Some(commit.ledger),
             hit: true,
             facts: commit.facts,
         })
@@ -452,7 +452,10 @@ impl Engine {
     ) -> EngineResult<PlayResult> {
         crate::native_charge::require_attack_action(d)?;
         let mut working = d.clone();
-        crate::reactive_actions::spend_standard_action(&mut working.class_play)?;
+        crate::reactive_actions::spend_standard_action(
+            &mut working.class_play,
+            &working.encounter_ledger,
+        )?;
         let mut result = self.resolve_melee_attack_without_action(&working, strike)?;
         result.facts.push("One standard attack action recorded when actual-turn tracking is active, including a miss.".into());
         Ok(result)

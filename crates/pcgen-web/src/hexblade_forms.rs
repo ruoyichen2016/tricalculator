@@ -270,7 +270,7 @@ fn render_curse_and_unluck(ui: &mut FormCtx<'_>, d: &CharacterDraft, level: u32)
     let limit = 1 + (level.min(20) - 1) / 4;
     let turn = d.class_play.combat.tactics.reactive_actions.as_ref();
     let round_used =
-        turn.is_some_and(|turn| d.class_play.arcane.hexblade_curse_turn == Some(turn.turn));
+        turn.is_some_and(|turn| d.encounter_ledger.hexblade_curse_turn() == Some(turn.turn));
     let curse_available =
         turn.is_some_and(|turn| turn.own_turn_open) && !round_used && used < limit;
     ui.p(format!(

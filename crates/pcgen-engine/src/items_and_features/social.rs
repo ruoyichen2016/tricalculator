@@ -95,7 +95,7 @@ impl Engine {
         let total = self.skill_check_total(d, "Diplomacy", Some(r.die), true)? - 5;
         let result = attitude_after(r.initial, total);
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_full_round_action(&mut state)?;
+        crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?;
         state
             .scene
             .social_attitudes
@@ -151,7 +151,10 @@ impl Engine {
         }
         let mut working = draft.clone();
         crate::monk_actions::require_action_available(draft)?;
-        crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
+        crate::reactive_actions::spend_full_round_action(
+            &mut working.class_play,
+            &working.encounter_ledger,
+        )?;
         let elapsed = self.advance_ability_time(&working, r.interaction_seconds)?;
         working.class_play = elapsed.state;
         let mut result = self.wild_empathy_with_fate(&working, r, fate)?;

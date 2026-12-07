@@ -1334,3 +1334,133 @@ fn live_build_sheet_extras_respects_snapshot_domain_suppression_parity() {
     assert!(extras.subordinates.is_empty());
     assert!(extras.build_history.is_none());
 }
+
+#[test]
+fn creature_body_renders_species_arts_augmented_nonabilities_and_templates_with_4page_determinism()
+{
+    use pcgen_core::coords::SlotPath;
+    use pcgen_core::creature_body::{
+        resolve_creature_body, resolve_race_art_patches, AbilityRule, AlternateRacialTrait,
+        HitDieTransform, RaceBranchAxis, RacialTraitSlot,
+    };
+    use pcgen_core::domain::{RaceDefinition, TemplateDefinition, TemplateKind};
+
+    let mut race = RaceDefinition::new("Sun Elf", "Sun Elf");
+    race.species_family = Some("Elf".to_string());
+    race.branch_axis = RaceBranchAxis::Subrace;
+    race.counts_as = vec!["Elf".to_string(), "Sun Elf".to_string()];
+    race.racial_traits = vec![
+        RacialTraitSlot {
+            slot: SlotPath::new("traits.keen_senses"),
+            name: "Keen Senses".to_string(),
+            summary: "+2 Perception".to_string(),
+            ui_series_group: None,
+        },
+        RacialTraitSlot {
+            slot: SlotPath::new("traits.elven_magic"),
+            name: "Elven Magic".to_string(),
+            summary: "+2 vs SR".to_string(),
+            ui_series_group: None,
+        },
+    ];
+    race.alternate_racial_traits = vec![AlternateRacialTrait {
+        id: "envoy".to_string(),
+        name: "Envoy".to_string(),
+        replaces: vec![SlotPath::new("traits.elven_magic")],
+        target_slot: None,
+        summary: "1/day divination SLAs".to_string(),
+    }];
+
+    let mut half_dragon = TemplateDefinition::new("Half-Dragon (Red)", "Half-Dragon (Red)");
+    half_dragon.kind = TemplateKind::Inherited;
+    half_dragon.level_adjustment = Some(3);
+    half_dragon.cr_adjustment = Some(2);
+    half_dragon.type_rewrite = Some("Dragon".to_string());
+    half_dragon.requires_living = true;
+
+    let mut lich = TemplateDefinition::new("Lich", "Lich");
+    lich.kind = TemplateKind::Acquired;
+    lich.level_adjustment = Some(4);
+    lich.cr_adjustment = Some(2);
+    lich.type_rewrite = Some("Undead".to_string());
+    lich.requires_living = true;
+    lich.ability_rules
+        .insert("CON".to_string(), AbilityRule::Nonability);
+    lich.hit_die_transform = HitDieTransform::OverrideAll(12);
+
+    let art_patches = match resolve_race_art_patches(&race, &["envoy".to_string()]) {
+        Ok(p) => p,
+        Err(err) => panic!("resolve_race_art_patches failed: {err}"),
+    };
+    let pf1_body = match resolve_creature_body(
+        &race,
+        &[&half_dragon],
+        &[(&lich, 11)],
+        &art_patches,
+        &RuleLens::pf1_core(),
+    ) {
+        Ok(b) => b,
+        Err(err) => panic!("resolve_creature_body failed: {err}"),
+    };
+
+    let mut snapshot = rich_hero_snapshot();
+    snapshot.name = "Aelindra Lich".to_string();
+    snapshot.race_id = "Sun Elf".to_string();
+    snapshot.creature_type = Some("Undead".to_string());
+    snapshot.active_rule_lens = RuleLens::pf1_core();
+    snapshot.stats.insert("CON".to_string(), 0);
+    snapshot.stats.insert("CHA".to_string(), 20);
+    snapshot.creature_body = Some(pf1_body);
+
+    let cfg = TexExportConfig::default();
+    let doc = match render_sheet(&snapshot, &RuleLens::pf1_core(), &cfg) {
+        Ok(d) => d,
+        Err(err) => panic!("render_sheet failed: {err}"),
+    };
+
+    // Page 1: CON medallion shows — / —, PF1 CHA-to-HP annotation, Species/Branch, Augmented type, ART, templates.
+    assert!(
+        doc.source.contains("\\gladiusSetAbility{iii}{CON}{—}{—}"),
+        "expected nonability CON medallion in .tex:\n{}",
+        doc.source
+    );
+    assert!(doc.source.contains("PF1 Lens: CHA to HP/Fort (CON —)"));
+    assert!(doc.source.contains("Sun Elf (Elf · Subrace)"));
+    assert!(doc.source.contains("Undead (Augmented Humanoid"));
+    assert!(doc.source.contains("Envoy"));
+    assert!(doc.source.contains("Inherited: Half-Dragon (Red)"));
+    assert!(doc.source.contains("Acquired @L11: Lich"));
+
+    // Page 4: Creature Body line and Template Timeline badges appear on Page 4 too.
+    assert!(doc.source.contains("\\textbf{Creature Body:}"));
+    assert!(doc.source.contains("\\textbf{Template Timeline:}"));
+
+    // 4-page byte-exact SHA-256 determinism under 4-wall LuaLaTeX sandbox!
+    if std::path::Path::new("/usr/bin/lualatex").is_file() {
+        let compile_cfg = CompileConfig::default();
+        let extras = SheetExtras::default();
+        let pdf1 = match compile_sheet_pdf_with_extras(
+            &snapshot,
+            &RuleLens::pf1_core(),
+            &cfg,
+            &extras,
+            &compile_cfg,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("LuaLaTeX compile 1 failed: {err}"),
+        };
+        let pdf2 = match compile_sheet_pdf_with_extras(
+            &snapshot,
+            &RuleLens::pf1_core(),
+            &cfg,
+            &extras,
+            &compile_cfg,
+        ) {
+            Ok(p) => p,
+            Err(err) => panic!("LuaLaTeX compile 2 failed: {err}"),
+        };
+        assert_eq!(pdf1.page_count, 4, "must preserve strict 4-page layout");
+        assert_eq!(pdf1.sha256_hex, pdf2.sha256_hex);
+        assert_eq!(pdf1.bytes, pdf2.bytes);
+    }
+}

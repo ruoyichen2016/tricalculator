@@ -126,7 +126,7 @@ impl Engine {
             .combat_state
             .effects
             .retain(|_, effect| effect.casting != casting);
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state.combat.tactics.brimstone_burns.remove(casting);
         state.combat.tactics.suppressed_brimstone.remove(casting);
         state.combat.tactics.vitriolic_acid.remove(casting);
@@ -364,7 +364,7 @@ impl Engine {
             ));
         }
         if target == "self" {
-            crate::reactive_actions::spend_full_round_action(&mut state)?;
+            crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?;
         }
         state
             .combat

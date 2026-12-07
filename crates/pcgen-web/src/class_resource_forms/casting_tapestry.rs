@@ -654,7 +654,7 @@ fn render_sacred_exorcist(ui: &mut FormCtx, d: &CharacterDraft) {
         );
         ui.article("Protected victims", |ui| {
             let mut list = StatusList::new();
-            for (victim, possessors) in &d.class_play.scene.resources.exorcised {
+            for (victim, possessors) in d.encounter_ledger.all_exorcised() {
                 for (possessor, time) in possessors {
                     list.push_item(format!(
                         "{victim} protected from {possessor} for {time} seconds"

@@ -297,7 +297,7 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         let mut available = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut available)
+        crate::reactive_actions::spend_swift(&mut available, &d.encounter_ledger)
     }
 
     /// Shared by stored energy and an atomic successful theft/consumption.
@@ -473,7 +473,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut state)?;
+        crate::reactive_actions::spend_swift(&mut state, &d.encounter_ledger)?;
         if spell_like {
             state.combat.tactics.stolen_spell_like.remove(id);
         } else {
@@ -705,12 +705,7 @@ impl Engine {
                 ));
             }
             pcgen_core::spelltheft::SpelleaterRemedy::RemoveDisease => {
-                let blocked = state
-                    .scene
-                    .disease_cure_blocks
-                    .get("self")
-                    .cloned()
-                    .unwrap_or_default();
+                let blocked = d.encounter_ledger.disease_cure_blocks_for("self");
                 let before = state.divine.necromancy.diseases.len();
                 for case in state
                     .divine

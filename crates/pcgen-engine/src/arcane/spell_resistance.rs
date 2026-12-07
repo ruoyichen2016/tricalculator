@@ -439,7 +439,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state.combat.tactics.lowered_spell_resistance_turn = Some(turn.turn);
         Ok(state)
     }

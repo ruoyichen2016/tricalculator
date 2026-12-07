@@ -139,7 +139,7 @@ impl Engine {
             "Settle outstanding Time-mantle damage before activating feedback; combined delayed-damage ordering is not yet implemented",
         )?;
         let mut state = d.class_play.clone();
-        MantleGate::spend_focus_and_action(&mut state, ActionCost::Immediate)?;
+        MantleGate::spend_focus_and_action(&mut state, &d.encounter_ledger, ActionCost::Immediate)?;
         let entry = PainMantleUse {
             activated: state.scene.encounter.seconds,
             source: source.into(),

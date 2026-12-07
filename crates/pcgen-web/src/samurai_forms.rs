@@ -118,7 +118,7 @@ fn render_standing(ui: &mut FormCtx, d: &CharacterDraft) {
             )],
         );
     }
-    if let Some(source) = &d.class_play.combat.samurai_advancement_lock {
+    if let Some(source) = d.encounter_ledger.samurai_advancement_lock() {
         ui.p(format!(
             "Permanent Samurai multiclass advancement lock: {source}. Atonement does not remove this restriction."
         ));
@@ -179,15 +179,15 @@ fn render_kiai(ui: &mut FormCtx, d: &CharacterDraft, level: u32) {
         .copied()
         .unwrap_or(0);
     let turn = d.class_play.combat.tactics.reactive_actions.as_ref();
-    let round_used = turn.is_some_and(|t| d.class_play.combat.samurai_kiai_turn == Some(t.turn));
+    let round_used = turn.is_some_and(|t| d.encounter_ledger.samurai_kiai_turn() == Some(t.turn));
     let available = turn.is_some_and(|t| t.own_turn_open)
         && !round_used
         && used < capacity
-        && d.class_play.combat.samurai_kiai_bonus.is_none();
+        && d.encounter_ledger.samurai_kiai_bonus().is_none();
     ui.p(format!(
         "Kiai uses spent today: {used}/{capacity}; already used in the current recorded round: {round_used}. An open actual own turn is required. Consuming the pending attack benefit does not refresh the round limit."
     ));
-    if let Some(bonus) = d.class_play.combat.samurai_kiai_bonus {
+    if let Some(bonus) = d.encounter_ledger.samurai_kiai_bonus() {
         ui.p(format!(
             "Pending Kiai next attack: +{bonus} attack and HP damage; a miss consumes it."
         ));

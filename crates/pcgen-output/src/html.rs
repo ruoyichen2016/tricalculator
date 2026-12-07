@@ -1,9 +1,10 @@
 //! Print-ready HTML character sheet renderer with domain-granular availability.
 
 use crate::helpers::{
-    active_lens_badge, domain_unavailable_reasons, escape_html, extract_display_skills,
-    extract_multi_modal_weapons, fcb_summary, is_globally_unavailable, maneuver_summary,
-    mystery_grade_label, pact_quality_label, ManeuverSummary,
+    active_lens_badge, creature_body_display, domain_unavailable_reasons, escape_html,
+    extract_display_abilities, extract_display_skills, extract_multi_modal_weapons, fcb_summary,
+    is_globally_unavailable, maneuver_summary, mystery_grade_label, pact_quality_label,
+    ManeuverSummary,
 };
 use pcgen_engine_core::{
     CharacterSnapshot, IncarnumSnapshot, MartialAdeptSnapshot, PactBindingSnapshot,
@@ -90,6 +91,7 @@ pub fn render_html(snapshot: &CharacterSnapshot) -> String {
     }
 
     render_rule_gaps_html(&mut out, snapshot);
+    render_creature_body_html(&mut out, snapshot);
     render_stats_html(&mut out, snapshot);
     render_combat_and_saves_html(&mut out, snapshot);
     render_skills_html(&mut out, snapshot);
@@ -140,17 +142,76 @@ fn render_rule_gaps_html(out: &mut String, snapshot: &CharacterSnapshot) {
     out.push_str("</ul></section>");
 }
 
+fn render_creature_body_html(out: &mut String, snapshot: &CharacterSnapshot) {
+    let Some(body) = creature_body_display(snapshot) else {
+        return;
+    };
+    out.push_str(
+        "<section class=\"sheet-card stat-card\"><h2>Ancestry &amp; Creature Body</h2><table>",
+    );
+    if let Some(family) = &body.species_family {
+        writeln!(
+            out,
+            "<tr><th>Species Family</th><td>{} ({})</td></tr>",
+            escape_html(family),
+            escape_html(&body.branch_axis)
+        )
+        .ok();
+    }
+    writeln!(
+        out,
+        "<tr><th>Creature Type</th><td>{}</td></tr>",
+        escape_html(&body.type_and_subtypes)
+    )
+    .ok();
+    if !body.counts_as.is_empty() {
+        writeln!(
+            out,
+            "<tr><th>Counts As</th><td>{}</td></tr>",
+            escape_html(&body.counts_as.join(", "))
+        )
+        .ok();
+    }
+    if !body.templates_timeline.is_empty() {
+        writeln!(
+            out,
+            "<tr><th>Templates</th><td>{}</td></tr>",
+            escape_html(&body.templates_timeline.join(" → "))
+        )
+        .ok();
+    }
+    if !body.active_racial_traits.is_empty() {
+        writeln!(
+            out,
+            "<tr><th>Racial Traits</th><td>{}</td></tr>",
+            escape_html(&body.active_racial_traits.join(", "))
+        )
+        .ok();
+    }
+    if let Some(note) = &body.hp_ability_note {
+        writeln!(
+            out,
+            "<tr><th>Vitality / Saves</th><td>{}</td></tr>",
+            escape_html(note)
+        )
+        .ok();
+    }
+    out.push_str("</table></section>");
+}
+
 fn render_stats_html(out: &mut String, snapshot: &CharacterSnapshot) {
-    if snapshot.stats.is_empty() {
+    let ability_rows = extract_display_abilities(snapshot);
+    if ability_rows.is_empty() {
         return;
     }
     out.push_str("<section class=\"sheet-card stat-card\"><h2>Ability Scores</h2><table>");
     out.push_str("<tr><th>Ability</th><th>Score</th></tr>");
-    for (stat, value) in &snapshot.stats {
+    for row in &ability_rows {
         writeln!(
             out,
-            "<tr><td>{}</td><td>{value}</td></tr>",
-            escape_html(stat)
+            "<tr><td>{}</td><td>{}</td></tr>",
+            escape_html(&row.code),
+            escape_html(&row.score_text())
         )
         .ok();
     }

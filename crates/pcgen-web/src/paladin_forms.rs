@@ -181,7 +181,7 @@ fn render_remove_disease(ui: &mut FormCtx, d: &CharacterDraft, level: u32) {
         "Paladin: Remove Disease",
         "One willing creature touched; recorded diseases are cured unless their source has an unresolved cure restriction. Magical origin alone does not prevent removal. Existing ability damage and drain remain. A successful recorded cure clears the generic diseased marker only when no disease cases remain. Parasites, source-less condition flags, unregistered spell-caused distractions and source-specific save rerolls remain unsupported here. Use the weekly resource reset only after a new week begins.",
         |ui| {
-            let spent = d.class_play.scene.resources.weekly.get("paladin_remove_disease").copied().unwrap_or(0);
+            let spent = d.encounter_ledger.weekly_resource_spent("paladin_remove_disease");
             for (index, case) in d.class_play.divine.necromancy.diseases.iter().enumerate() {
                 ui.form(
                     FormSpec::new("disease_cure_minimum", "Record disease cure prerequisite")

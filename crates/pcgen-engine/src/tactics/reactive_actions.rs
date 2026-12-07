@@ -1,8 +1,11 @@
 //! SRD immediate/swift actions: off-turn use blocks through the next own turn.
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineError, EngineResult};
 use pcgen_core::class_play::ClassPlay;
-pub(crate) fn spend_swift(state: &mut ClassPlay) -> EngineResult<()> {
-    crate::monk_actions::require_teleport_action_available(state)?;
+pub(crate) fn spend_swift(
+    state: &mut ClassPlay,
+    enc_ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+) -> EngineResult<()> {
+    crate::monk_actions::require_teleport_action_available(state, enc_ledger)?;
     if crate::combat::condition(state, "self", "dazed") {
         return Err(EngineError::rule_failure(
             "A dazed actor cannot spend an action",
@@ -36,8 +39,11 @@ pub(crate) fn spend_swift(state: &mut ClassPlay) -> EngineResult<()> {
     );
     Ok(())
 }
-pub(crate) fn spend_immediate(state: &mut ClassPlay) -> EngineResult<()> {
-    crate::monk_actions::require_teleport_action_available(state)?;
+pub(crate) fn spend_immediate(
+    state: &mut ClassPlay,
+    enc_ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+) -> EngineResult<()> {
+    crate::monk_actions::require_teleport_action_available(state, enc_ledger)?;
     if crate::combat::condition(state, "self", "dazed") {
         return Err(EngineError::rule_failure(
             "A dazed actor cannot spend an action",
@@ -94,36 +100,44 @@ pub(crate) fn spend_immediate(state: &mut ClassPlay) -> EngineResult<()> {
 }
 /// Record a standard action on the actual turn. Legacy untracked encounters
 /// still rely on the caller's explicit available-action fact.
-pub(crate) fn spend_standard_action(state: &mut ClassPlay) -> EngineResult<()> {
-    spend_standard_action_with_music(state, false)
+pub(crate) fn spend_standard_action(
+    state: &mut ClassPlay,
+    enc_ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+) -> EngineResult<()> {
+    spend_standard_action_with_music(state, enc_ledger, false)
 }
 /// Only the actual detection-maintenance operation preserves its own session.
 /// Another detection or standard action cannot maintain this concentration.
 pub(crate) fn spend_detection_standard_action(
     state: &mut ClassPlay,
+    enc_ledger: &pcgen_core::encounter_ledger::EncounterLedger,
     magic: bool,
 ) -> EngineResult<()> {
     if magic {
         let session = state.combat.tactics.spellthief_detect_magic.take();
-        let result = spend_standard_action(state);
+        let result = spend_standard_action(state, enc_ledger);
         state.combat.tactics.spellthief_detect_magic = session;
         result
     } else {
         let session = state.combat.tactics.paladin_evil_detection.take();
-        let result = spend_standard_action(state);
+        let result = spend_standard_action(state, enc_ledger);
         state.combat.tactics.paladin_evil_detection = session;
         result
     }
 }
 /// Used only by native music maintenance and Suggestion's explicit exception.
-pub(crate) fn spend_music_standard_action(state: &mut ClassPlay) -> EngineResult<()> {
-    spend_standard_action_with_music(state, true)
+pub(crate) fn spend_music_standard_action(
+    state: &mut ClassPlay,
+    enc_ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+) -> EngineResult<()> {
+    spend_standard_action_with_music(state, enc_ledger, true)
 }
 fn spend_standard_action_with_music(
     state: &mut ClassPlay,
+    enc_ledger: &pcgen_core::encounter_ledger::EncounterLedger,
     preserve_music: bool,
 ) -> EngineResult<()> {
-    crate::monk_actions::require_teleport_action_available(state)?;
+    crate::monk_actions::require_teleport_action_available(state, enc_ledger)?;
     if crate::combat::condition(state, "self", "dazed") {
         return Err(EngineError::rule_failure(
             "A dazed actor cannot spend an action",
@@ -217,14 +231,17 @@ fn spend_standard_action_with_music(
 }
 /// Spend the standard and move portions together. This does not prohibit a
 /// legal five-foot step or consume a separate swift/immediate action.
-pub(crate) fn spend_full_round_action(state: &mut ClassPlay) -> EngineResult<()> {
+pub(crate) fn spend_full_round_action(
+    state: &mut ClassPlay,
+    enc_ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+) -> EngineResult<()> {
     if crate::combat::condition(state, "self", "staggered") {
         return Err(EngineError::rule_failure(
             "A staggered actor cannot take a full-round action",
         ));
     }
     let Some(ledger) = state.combat.tactics.reactive_actions.as_ref() else {
-        return spend_standard_action(state);
+        return spend_standard_action(state, enc_ledger);
     };
     let turn = ledger.turn;
     if state
@@ -237,12 +254,15 @@ pub(crate) fn spend_full_round_action(state: &mut ClassPlay) -> EngineResult<()>
             "A recorded move action prevents an ordinary full-round action on this own turn",
         ));
     }
-    spend_standard_action(state)?;
+    spend_standard_action(state, enc_ledger)?;
     state.combat.tactics.own_move_actions = Some((turn, 1));
     Ok(())
 }
-pub(crate) fn spend_move_action(state: &mut ClassPlay) -> EngineResult<()> {
-    crate::monk_actions::require_teleport_action_available(state)?;
+pub(crate) fn spend_move_action(
+    state: &mut ClassPlay,
+    enc_ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+) -> EngineResult<()> {
+    crate::monk_actions::require_teleport_action_available(state, enc_ledger)?;
     if crate::combat::condition(state, "self", "dazed") {
         return Err(EngineError::rule_failure(
             "A dazed actor cannot spend an action",
@@ -374,7 +394,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        spend_move_action(&mut state)?;
+        spend_move_action(&mut state, &d.encounter_ledger)?;
         crate::feature_resolution::finish(state,true,vec!["One externally resolved move action recorded for the actual own turn; nausea permits no second move action. This entry does not move positions or spend another native movement's action again.".into()])
     }
     pub fn initialize_reactive_actions(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
@@ -383,29 +403,26 @@ impl Engine {
                 "Reactive-action tracking already exists; do not reset spent actions or debt",
             ));
         }
-        if d.class_play.psionics.lurk_power_drain.is_some()
+        if d.encounter_ledger.lurk_power_drain().is_some()
             || !d.class_play.psionics.lurk_drained_points.is_empty()
         {
             return Err(EngineError::rule_failure("Restore the original turn ledger for pending Power Drain or recorded drained points"));
         }
-        if d.class_play.combat.power_attack_round.is_some()
-            || d.class_play.combat.native_attack_roll_turn.is_some()
+        if d.encounter_ledger.power_attack_round().is_some()
+            || d.encounter_ledger.native_attack_roll_turn().is_some()
             || !d.class_play.martial_stealth.throws_rounds.is_empty()
             || !d.class_play.combat.five_foot_steps.is_empty()
-            || d.class_play.combat.ordinary_movement_turn.is_some()
-            || d.class_play.combat.samurai_kiai_turn.is_some()
-            || d.class_play.arcane.hexblade_curse_turn.is_some()
-            || d.class_play
-                .martial_stealth
-                .stunning_fist_used_turn
-                .is_some()
+            || d.encounter_ledger.ordinary_movement_turn().is_some()
+            || d.encounter_ledger.samurai_kiai_turn().is_some()
+            || d.encounter_ledger.hexblade_curse_turn().is_some()
+            || d.encounter_ledger.stunning_fist_used_turn().is_some()
             || !d.class_play.martial_stealth.stunning_fist_stuns.is_empty()
             || !d
                 .class_play
                 .martial_stealth
                 .devoted_inquisitor_dazes
                 .is_empty()
-            || d.class_play.combat.mounted_combat_used_turn.is_some()
+            || d.encounter_ledger.mounted_combat_used_turn().is_some()
             || d.class_play.combat.tactics.shield_ally_full_turn.is_some()
             || d.class_play.combat.tactics.shield_ally.is_some()
         {
@@ -459,16 +476,17 @@ impl Engine {
         let mut facts = vec![format!(
             "Own turn {id} begins. Prior off-turn immediate debt remains until this turn ends."
         )];
-        if let Some(choice) = state.combat.power_attack_round.take() {
-            facts.push(format!("Prior Power Attack choice -{} expired at this own-turn boundary and was retained in history.",choice.penalty));
+        let mut enc_ledger = d.encounter_ledger.clone();
+        if let Some(choice) = enc_ledger.take_power_attack_round() {
+            facts.push(format!("Prior Power Attack choice -{} expired at this own-turn boundary and was retained in history.", choice.penalty));
             state.combat.power_attack_history.push(choice);
         }
         crate::dark_companion::begin_owner_turn(&mut state, &mut facts);
-        state.combat.native_attack_roll_turn = None;
+        enc_ledger.set_native_attack_roll_turn(None);
         crate::monk_actions::expire_stunning_fist_stuns(&mut state, &mut facts);
         crate::class_actions::expire_devoted_dazes(&mut state, &mut facts);
-        if state.martial_stealth.stunning_fist_used_turn.is_some()
-            && !crate::monk_actions::stunning_fist_declaration_active(&state)
+        if enc_ledger.stunning_fist_used_turn().is_some()
+            && !crate::monk_actions::stunning_fist_declaration_active(&state, &enc_ledger)
             && state.combat.tactics.stunning_fist.take().is_some()
         {
             facts.push("Unused prior-turn Stunning Fist declaration expired; its daily use remains spent. The new actual turn supplies the next round's allowance.".into());
@@ -479,11 +497,12 @@ impl Engine {
         if keep_sr_lowered {
             let mut context = d.clone();
             context.class_play = state;
+            context.encounter_ledger = enc_ledger.clone();
             state = self.lower_own_spell_resistance_state(&context, standard_available)?;
             facts.push("Spell resistance intentionally remains lowered across this turn boundary; this turn's standard action is spent, no opportunity is provoked and no restored-SR check is queued.".into());
         }
         self.queue_restored_self_sr(d, &mut state, &mut facts)?;
-        crate::feature_resolution::finish(state, true, facts)
+        crate::feature_resolution::finish_ledger(state, enc_ledger, true, facts)
     }
     pub fn end_reactive_turn(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
@@ -517,8 +536,9 @@ impl Engine {
             })
             .map(|(target, _)| target.clone())
             .collect::<Vec<_>>();
+        let mut enc_ledger = d.encounter_ledger.clone();
         for target in expired {
-            state.scene.encounter.feints.remove(&target);
+            enc_ledger.remove_encounter_feint(&target);
             state.combat.feint_timing.remove(&target);
         }
         for pool in &mut state.psionics.lurk_drained_points {
@@ -538,6 +558,6 @@ impl Engine {
         for weapon in weapons {
             crate::weapon_finesse::close_sequence(&mut state, &weapon, &mut facts);
         }
-        crate::feature_resolution::finish(state, true, facts)
+        crate::feature_resolution::finish_ledger(state, enc_ledger, true, facts)
     }
 }

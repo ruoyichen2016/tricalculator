@@ -153,10 +153,8 @@ impl Engine {
         if !self.selected_class_pair_feat(d, "Ascetic Mage") {
             return 0;
         }
-        d.class_play
-            .martial_stealth
-            .ascetic_mage_empowerment
-            .as_ref()
+        d.encounter_ledger
+            .ascetic_mage_empowerment()
             .filter(|effect| {
                 effect.expires > d.class_play.scene.encounter.seconds
                     && d.class_play
@@ -267,13 +265,7 @@ impl Engine {
         let prepared_key = format!("{}|{}", track_key, selected.spell.to_ascii_lowercase());
         if class.casting_type == pcgen_core::CastingType::Prepared
             && d.prepared_copies(&class.id, &selected.spell)?
-                <= d.class_play
-                    .scene
-                    .resources
-                    .prepared_spent
-                    .get(&prepared_key)
-                    .copied()
-                    .unwrap_or(0)
+                <= d.encounter_ledger.prepared_spell_spent(&prepared_key)
         {
             return Err(EngineError::rule_failure(
                 "No unspent prepared copy of this spell",
@@ -331,7 +323,8 @@ impl Engine {
         let track_key = class_id.to_ascii_lowercase();
         let prepared_key = format!("{}|{}", track_key, spell_name.to_ascii_lowercase());
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut state)?;
+        let mut ledger = d.encounter_ledger.clone();
+        crate::reactive_actions::spend_swift(&mut state, &d.encounter_ledger)?;
         state
             .scene
             .resources
@@ -345,30 +338,25 @@ impl Engine {
                     .ok_or_else(|| EngineError::overflow("Slot expenditure overflow"))?,
             );
         if casting_type == pcgen_core::CastingType::Prepared {
-            let used = state
-                .scene
-                .resources
-                .prepared_spent
-                .entry(prepared_key)
-                .or_default();
-            *used = used
+            let next_used = ledger
+                .prepared_spell_spent(&prepared_key)
                 .checked_add(1)
                 .ok_or_else(|| EngineError::overflow("Prepared expenditure overflow"))?;
+            ledger.set_prepared_spell_spent(&prepared_key, next_used);
         }
-        state.martial_stealth.ascetic_mage_empowerment =
-            Some(pcgen_core::class_play::AsceticMageEmpowerment {
-                bonus: level,
-                expires: state
-                    .scene
-                    .encounter
-                    .seconds
-                    .checked_add(6)
-                    .ok_or_else(|| EngineError::overflow("Empowerment expiry overflow"))?,
-                ends_at_turn: turn
-                    .checked_add(1)
-                    .ok_or_else(|| EngineError::overflow("Turn overflow"))?,
-            });
-        crate::primitives::sla::finish_checked(state,true,vec![format!("Ascetic Mage sacrificed {spell_name} from {class_id} at spell level {level}: one daily spell and swift action spent; unarmed attack and damage +{level} for one round. No spell is cast, component/XP cost charged, held charge discharged, or spell effect created.")])
+        ledger.set_ascetic_mage_empowerment(Some(pcgen_core::class_play::AsceticMageEmpowerment {
+            bonus: level,
+            expires: state
+                .scene
+                .encounter
+                .seconds
+                .checked_add(6)
+                .ok_or_else(|| EngineError::overflow("Empowerment expiry overflow"))?,
+            ends_at_turn: turn
+                .checked_add(1)
+                .ok_or_else(|| EngineError::overflow("Turn overflow"))?,
+        }));
+        crate::primitives::sla::finish_ledger_checked(state, ledger, true, vec![format!("Ascetic Mage sacrificed {spell_name} from {class_id} at spell level {level}: one daily spell and swift action spent; unarmed attack and damage +{level} for one round. No spell is cast, component/XP cost charged, held charge discharged, or spell effect created.")])
     }
     pub fn devoted_inquisitor_available(&self, d: &CharacterDraft) -> bool {
         self.selected_class_pair_feat(d, "Devoted Inquisitor")

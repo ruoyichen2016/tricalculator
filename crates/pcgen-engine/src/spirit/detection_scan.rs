@@ -187,13 +187,18 @@ impl DetectionSlot {
     pub(crate) fn spend_maintenance_standard_action(
         self,
         state: &mut ClassPlay,
+        ledger: &EncounterLedger,
     ) -> EngineResult<()> {
         match self {
-            Self::Evil => crate::reactive_actions::spend_detection_standard_action(state, false),
-            Self::Magic => crate::reactive_actions::spend_detection_standard_action(state, true),
+            Self::Evil => {
+                crate::reactive_actions::spend_detection_standard_action(state, ledger, false)
+            }
+            Self::Magic => {
+                crate::reactive_actions::spend_detection_standard_action(state, ledger, true)
+            }
             Self::Spirits => {
                 let saved = state.spirit.spirit_detection.take();
-                let spent = crate::reactive_actions::spend_standard_action(state);
+                let spent = crate::reactive_actions::spend_standard_action(state, ledger);
                 state.spirit.spirit_detection = saved;
                 spent
             }
@@ -549,7 +554,7 @@ impl DetectionScanEngine {
         require_ordinary: bool,
         require_confusion_spell: bool,
     ) -> EngineResult<()> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+        crate::rogue_strike::require_synaptic_access(d, "self")?;
         if require_ordinary {
             crate::native_charge::require_ordinary_action(d)?;
         }
@@ -589,6 +594,7 @@ impl DetectionScanEngine {
         engine: &Engine,
         d: &CharacterDraft,
         state: &mut ClassPlay,
+        ledger: &mut EncounterLedger,
         profile: &DetectionProfile,
         checks: ActivationChecks<'_>,
         facts: &mut Vec<String>,
@@ -603,6 +609,7 @@ impl DetectionScanEngine {
                 engine,
                 d,
                 state,
+                ledger,
                 ConcentrationCheckRequest {
                     die,
                     dc: defensive_dc,
@@ -626,12 +633,13 @@ impl DetectionScanEngine {
             true
         };
         if profile.spend_standard_first {
-            crate::reactive_actions::spend_standard_action(state)?;
+            crate::reactive_actions::spend_standard_action(state, ledger)?;
         }
         passed &= resolve_sla_activation_injuries_checked(
             engine,
             d,
             state,
+            ledger,
             spell_level,
             checks.injuries,
             facts,
@@ -640,12 +648,13 @@ impl DetectionScanEngine {
             engine,
             d,
             state,
+            ledger,
             spell_level,
             checks.environment,
             facts,
         )?;
         if !profile.spend_standard_first {
-            crate::reactive_actions::spend_standard_action(state)?;
+            crate::reactive_actions::spend_standard_action(state, ledger)?;
         }
         if let Some(other) = checks.clear_other_unguided {
             if !other.is_guided(state) {
@@ -656,6 +665,7 @@ impl DetectionScanEngine {
             engine,
             d,
             state,
+            ledger,
             i64::from(spell_level),
             facts,
         )?;
@@ -669,11 +679,13 @@ impl DetectionScanEngine {
         input: ImmediateRound1Input<'_>,
     ) -> EngineResult<PlayResult> {
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let passed = Self::run_activation_concentration(
             engine,
             d,
             &mut state,
+            &mut ledger,
             profile,
             input.checks,
             &mut facts,
@@ -724,7 +736,7 @@ impl DetectionScanEngine {
         } else {
             facts.push(input.failure_fact.into());
         }
-        Self::finish(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
 
     pub(crate) fn validate_study_session<F>(
@@ -809,6 +821,7 @@ impl DetectionScanEngine {
             ));
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut check_facts = Vec::new();
         let spell_level = profile.slot.spell_level();
         if !context.guided
@@ -816,30 +829,35 @@ impl DetectionScanEngine {
                 engine,
                 d,
                 &mut state,
+                &mut ledger,
                 spell_level,
                 environment,
                 &mut check_facts,
             )?
         {
-            profile.slot.spend_maintenance_standard_action(&mut state)?;
+            profile
+                .slot
+                .spend_maintenance_standard_action(&mut state, &ledger)?;
             profile.slot.clear(&mut state);
             check_facts.push(match profile.slot {
                 DetectionSlot::Evil => "Environmental distraction ended Detect Evil; maintenance action spent without new aura information.".into(),
                 DetectionSlot::Magic => "Environmental distraction broke Detect Magic maintenance. Standard action spent; no aura information or daily-use refund.".into(),
                 DetectionSlot::Spirits => "Environmental distraction ended Detect Spirits; maintenance action spent without new aura information.".into(),
             });
-            return Self::finish(state, false, check_facts);
+            return crate::feature_resolution::finish_ledger(state, ledger, false, check_facts);
         }
         let grapple_fact = match resolve_study_grapple(
             engine,
             d,
             &mut state,
+            &mut ledger,
             profile,
-            grappled,
-            grapple_die,
+            (grappled, grapple_die),
             &mut check_facts,
         )? {
-            GrappleStep::Failed => return Self::finish(state, false, check_facts),
+            GrappleStep::Failed => {
+                return crate::feature_resolution::finish_ledger(state, ledger, false, check_facts);
+            }
             GrappleStep::Passed(fact) => fact,
         };
         let mut round_facts = Vec::new();
@@ -856,7 +874,9 @@ impl DetectionScanEngine {
         }
         facts.extend(round_facts);
         if !context.guided {
-            profile.slot.spend_maintenance_standard_action(&mut state)?;
+            profile
+                .slot
+                .spend_maintenance_standard_action(&mut state, &ledger)?;
         }
         match outcome {
             StudyOutcome::OverwhelmingStun { source, fact } => {
@@ -869,7 +889,7 @@ impl DetectionScanEngine {
                     aura_radius_feet: None,
                 });
                 facts.push(fact.into());
-                Self::finish(state, false, facts)
+                crate::feature_resolution::finish_ledger(state, ledger, false, facts)
             }
             StudyOutcome::Continue => {
                 let next_study = round_expiry(context.now, 1, profile.deadline_overflow_msg())?;
@@ -891,7 +911,7 @@ impl DetectionScanEngine {
                         "Detection unavailable"
                     })
                 })?;
-                Self::finish(state, true, facts)
+                crate::feature_resolution::finish_ledger(state, ledger, true, facts)
             }
         }
     }
@@ -924,6 +944,7 @@ impl DetectionScanEngine {
             DetectionSlot::Spirits => "detect-spirits-injury",
         };
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let event = format!("{event_prefix}:{}:{index}", d.class_play.revision);
         let source = format!("Actual ongoing {} injury", profile.title);
@@ -931,6 +952,7 @@ impl DetectionScanEngine {
             engine,
             d,
             &mut state,
+            &mut ledger,
             ConcentrationCheckRequest {
                 die,
                 dc,
@@ -973,7 +995,7 @@ impl DetectionScanEngine {
             profile.slot.clear(&mut state);
         }
         facts.push(profile.injury_fact(index, outcome.total, outcome.dc, passed));
-        Self::finish(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
 
     pub(crate) fn assign_guide_checked(
@@ -1037,6 +1059,7 @@ impl DetectionScanEngine {
             });
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let level = slot.spell_level();
         let dc = 20 + i64::from(level);
@@ -1053,6 +1076,7 @@ impl DetectionScanEngine {
                     engine,
                     d,
                     &mut state,
+                    &mut ledger,
                     ConcentrationCheckRequest {
                         die,
                         dc,
@@ -1068,6 +1092,7 @@ impl DetectionScanEngine {
             engine,
             d,
             &mut state,
+            &mut ledger,
             level,
             req.environment,
             &mut facts,
@@ -1084,9 +1109,9 @@ impl DetectionScanEngine {
             },
         )?;
         if is_spirits {
-            slot.spend_maintenance_standard_action(&mut state)?;
+            slot.spend_maintenance_standard_action(&mut state, &ledger)?;
         } else {
-            crate::reactive_actions::spend_standard_action(&mut state)?;
+            crate::reactive_actions::spend_standard_action(&mut state, &ledger)?;
         }
         if passed {
             with_slot_mut!(slot, state, |s| {
@@ -1105,7 +1130,7 @@ impl DetectionScanEngine {
             slot.clear(&mut state);
         }
         facts.push(format_fact(passed, total, dc));
-        Self::finish(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
 
     pub(crate) fn end_session_checked(
@@ -1306,9 +1331,12 @@ impl DetectionScanEngine {
         prior_pool: Option<(PoolId, u32, u32)>,
     ) -> EngineResult<PlayResult> {
         if !play.success {
-            play.ledger = Some(ledger.clone());
+            if play.ledger.is_none() {
+                play.ledger = Some(ledger.clone());
+            }
             return Ok(play);
         }
+        let base_ledger = play.ledger.as_ref().unwrap_or(ledger);
         let daily_pool = prior_pool.as_ref().map(|(id, cap, _)| (id.clone(), *cap));
         let spec = Self::build_mechanism_spec(
             slot,
@@ -1317,7 +1345,7 @@ impl DetectionScanEngine {
             daily_pool,
         );
         let (mut next_ledger, _) = Self::start_ledger_session(
-            ledger,
+            base_ledger,
             spec,
             None,
             play.state.scene.encounter.seconds,
@@ -1403,8 +1431,9 @@ impl DetectionScanEngine {
         mut play: PlayResult,
         caster_level: u32,
     ) -> EngineResult<PlayResult> {
+        let base_ledger = play.ledger.as_ref().unwrap_or(ledger);
         let (next_ledger, _, _, _) =
-            Self::sync_study_outcome_to_ledger(ledger, slot, &play, caster_level)?;
+            Self::sync_study_outcome_to_ledger(base_ledger, slot, &play, caster_level)?;
         play.ledger = Some(next_ledger);
         Ok(play)
     }
@@ -1488,11 +1517,12 @@ fn resolve_study_grapple(
     engine: &Engine,
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut EncounterLedger,
     profile: &DetectionProfile,
-    grappled: bool,
-    grapple_die: Option<u32>,
+    grapple: (bool, Option<u32>),
     check_facts: &mut Vec<String>,
 ) -> EngineResult<GrappleStep> {
+    let (grappled, grapple_die) = grapple;
     if !grappled {
         if grapple_die.is_some() {
             return Err(EngineError::invalid_input(profile.unexpected_grapple_msg()));
@@ -1511,6 +1541,7 @@ fn resolve_study_grapple(
         engine,
         d,
         state,
+        ledger,
         ConcentrationCheckRequest {
             die,
             dc,
@@ -1521,7 +1552,7 @@ fn resolve_study_grapple(
         check_facts,
     )?;
     if !outcome.passed {
-        crate::reactive_actions::spend_standard_action(state)?;
+        crate::reactive_actions::spend_standard_action(state, ledger)?;
         profile.slot.clear(state);
         check_facts.extend(profile.grapple_facts(outcome.total, outcome.dc, false));
         return Ok(GrappleStep::Failed);

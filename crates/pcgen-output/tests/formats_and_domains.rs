@@ -1332,3 +1332,160 @@ fn pf1_domain_suppression_gates_cmb_cmd_projected_skills_weapons_and_fcb_without
     };
     assert!(!items.iter().any(|i| i["type"] == "weapon"));
 }
+
+#[test]
+fn all_seven_formats_surface_creature_body_nonabilities_arts_and_augmented_subtypes() {
+    use pcgen_core::coords::SlotPath;
+    use pcgen_core::creature_body::{
+        resolve_creature_body, resolve_race_art_patches, AbilityRule, AlternateRacialTrait,
+        HitDieTransform, RaceBranchAxis, RacialTraitSlot,
+    };
+    use pcgen_core::domain::{RaceDefinition, TemplateDefinition, TemplateKind};
+
+    let mut race = RaceDefinition::new("Sun Elf", "Sun Elf");
+    race.species_family = Some("Elf".to_string());
+    race.branch_axis = RaceBranchAxis::Subrace;
+    race.counts_as = vec!["Elf".to_string(), "Sun Elf".to_string()];
+    race.racial_traits = vec![
+        RacialTraitSlot {
+            slot: SlotPath::new("traits.keen_senses"),
+            name: "Keen Senses".to_string(),
+            summary: "+2 Perception".to_string(),
+            ui_series_group: None,
+        },
+        RacialTraitSlot {
+            slot: SlotPath::new("traits.elven_magic"),
+            name: "Elven Magic".to_string(),
+            summary: "+2 vs SR".to_string(),
+            ui_series_group: None,
+        },
+    ];
+    race.alternate_racial_traits = vec![AlternateRacialTrait {
+        id: "envoy".to_string(),
+        name: "Envoy".to_string(),
+        replaces: vec![SlotPath::new("traits.elven_magic")],
+        target_slot: None,
+        summary: "1/day divination SLAs".to_string(),
+    }];
+
+    let mut half_dragon = TemplateDefinition::new("Half-Dragon (Red)", "Half-Dragon (Red)");
+    half_dragon.kind = TemplateKind::Inherited;
+    half_dragon.level_adjustment = Some(3);
+    half_dragon.cr_adjustment = Some(2);
+    half_dragon.type_rewrite = Some("Dragon".to_string());
+    half_dragon.requires_living = true;
+
+    let mut lich = TemplateDefinition::new("Lich", "Lich");
+    lich.kind = TemplateKind::Acquired;
+    lich.level_adjustment = Some(4);
+    lich.cr_adjustment = Some(2);
+    lich.type_rewrite = Some("Undead".to_string());
+    lich.requires_living = true;
+    lich.ability_rules
+        .insert("CON".to_string(), AbilityRule::Nonability);
+    lich.hit_die_transform = HitDieTransform::OverrideAll(12);
+
+    let art_patches = match resolve_race_art_patches(&race, &["envoy".to_string()]) {
+        Ok(p) => p,
+        Err(err) => panic!("resolve_race_art_patches failed: {err}"),
+    };
+
+    // 1. PF1 lens Undead: CON = —, CHA-to-HP/Fort, Augmented subtypes, Envoy ART, Sun Elf (Elf family).
+    let pf1_body = match resolve_creature_body(
+        &race,
+        &[&half_dragon],
+        &[(&lich, 11)],
+        &art_patches,
+        &RuleLens::pf1_core(),
+    ) {
+        Ok(b) => b,
+        Err(err) => panic!("resolve_creature_body PF1 failed: {err}"),
+    };
+    let mut pf1_snap = rich_character_snapshot();
+    pf1_snap.name = "Aelindra Lich".to_string();
+    pf1_snap.race_id = "Sun Elf".to_string();
+    pf1_snap.creature_type = Some("Undead".to_string());
+    pf1_snap.active_rule_lens = RuleLens::pf1_core();
+    pf1_snap.stats.insert("CON".to_string(), 0);
+    pf1_snap.stats.insert("CHA".to_string(), 20);
+    pf1_snap.creature_body = Some(pf1_body);
+
+    for &format in OutputFormat::ALL {
+        let rendered = match render(&pf1_snap, format) {
+            Ok(s) => s,
+            Err(err) => panic!("{format:?} render failed: {err}"),
+        };
+        assert!(
+            rendered.contains("Augmented Humanoid") && rendered.contains("Augmented Dragon"),
+            "{format:?} missing Augmented subtypes:\n{rendered}"
+        );
+        assert!(
+            rendered.contains("Envoy"),
+            "{format:?} missing active ART 'Envoy':\n{rendered}"
+        );
+        assert!(
+            rendered.contains("Elf"),
+            "{format:?} missing species_family / counts_as 'Elf':\n{rendered}"
+        );
+        assert!(
+            rendered.contains("—"),
+            "{format:?} must render '—' for Undead CON nonability:\n{rendered}"
+        );
+        assert!(
+            !rendered.contains("CON 0 (-5)"),
+            "{format:?} must never render bogus numeric CON 0 (-5):\n{rendered}"
+        );
+    }
+
+    let pf1_text = render_text(&pf1_snap);
+    assert!(pf1_text.contains("Abilities:  STR 18 (+4), DEX 14 (+2), CON —"));
+    assert!(pf1_text.contains("CHA to HP/Fort (CON —)"));
+
+    let pf1_csv = render_csv(&pf1_snap);
+    assert!(pf1_csv.contains("ability,CON,—"));
+    assert!(pf1_csv.contains("ancestry,species_family,Elf"));
+
+    let pf1_sb = render_statblock(&pf1_snap);
+    assert!(pf1_sb.contains("Medium Undead (Augmented Humanoid, Augmented Dragon)"));
+    assert!(pf1_sb.contains("CON —"));
+    assert!(pf1_sb.contains("CHA to HP/Fort"));
+
+    // Verify Foundry VTT PF1 schema preserves nonability CON = null & mod = 0.
+    let pf1_actor = build_foundry_vtt_actor(&pf1_snap);
+    assert_eq!(
+        pf1_actor["flags"]["gladius"]["exporter"],
+        "pcgen-output/foundry-vtt-pf1"
+    );
+    assert!(pf1_actor["system"]["abilities"]["con"]["value"].is_null());
+    assert!(pf1_actor["system"]["abilities"]["con"]["total"].is_null());
+    assert_eq!(pf1_actor["system"]["abilities"]["con"]["mod"], 0);
+    assert_eq!(pf1_actor["system"]["abilities"]["con"]["nonability"], true);
+    assert_eq!(pf1_actor["system"]["abilities"]["con"]["display"], "—");
+    assert_eq!(pf1_actor["system"]["details"]["speciesFamily"], "Elf");
+    assert_eq!(pf1_actor["system"]["details"]["hpAbility"], "CHA");
+
+    // 2. 3.5e lens Undead: preserves D35E Foundry schema + 0 CON bonus HP (no CHA override).
+    let d35_body = match resolve_creature_body(
+        &race,
+        &[&half_dragon],
+        &[(&lich, 11)],
+        &art_patches,
+        &RuleLens::dnd35(),
+    ) {
+        Ok(b) => b,
+        Err(err) => panic!("resolve_creature_body 3.5e failed: {err}"),
+    };
+    let mut d35_snap = pf1_snap.clone();
+    d35_snap.active_rule_lens = RuleLens::dnd35();
+    d35_snap.creature_body = Some(d35_body);
+
+    let d35_text = render_text(&d35_snap);
+    assert!(d35_text.contains("0 CON bonus HP (CON —)"));
+    let d35_actor = build_foundry_vtt_actor(&d35_snap);
+    assert_eq!(
+        d35_actor["flags"]["gladius"]["exporter"],
+        "pcgen-output/foundry-vtt-d35e"
+    );
+    assert!(d35_actor["system"]["abilities"]["con"]["value"].is_null());
+    assert!(d35_actor["system"]["details"].get("hpAbility").is_none());
+}

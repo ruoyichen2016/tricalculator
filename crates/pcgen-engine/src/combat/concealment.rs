@@ -66,7 +66,8 @@ pub(crate) fn blind_melee_missed(
     if !hit {
         return Ok(false);
     }
-    let ignore = crate::rogue_strike::lurk_ignore_concealment_active(&d.class_play);
+    let ignore =
+        crate::rogue_strike::lurk_ignore_concealment_active(&d.class_play, &d.encounter_ledger);
     let visual = if !ignore
         && blinded(&d.class_play, "self")
         && !engine.scout_attack_blindsight(d, target)?

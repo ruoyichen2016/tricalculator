@@ -569,19 +569,25 @@ fn validate_cast_action_economy(
     {
         let mut check = draft.class_play.clone();
         if immediate_action {
-            crate::reactive_actions::spend_immediate(&mut check)?;
+            crate::reactive_actions::spend_immediate(&mut check, &draft.encounter_ledger)?;
         } else {
-            crate::reactive_actions::spend_swift(&mut check)?;
+            crate::reactive_actions::spend_swift(&mut check, &draft.encounter_ledger)?;
         }
     }
     if !immediate_action {
         let mut check = draft.class_play.clone();
         match action_cost {
             Some(pcgen_core::actions::ActionCost::Standard) => {
-                crate::reactive_actions::spend_standard_action(&mut check)?;
+                crate::reactive_actions::spend_standard_action(
+                    &mut check,
+                    &draft.encounter_ledger,
+                )?;
             }
             Some(pcgen_core::actions::ActionCost::FullRound) => {
-                crate::reactive_actions::spend_full_round_action(&mut check)?;
+                crate::reactive_actions::spend_full_round_action(
+                    &mut check,
+                    &draft.encounter_ledger,
+                )?;
             }
             _ => {}
         }

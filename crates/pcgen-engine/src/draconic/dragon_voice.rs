@@ -442,11 +442,13 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut injury_facts = Vec::new();
         let passed = resolve_draconic_sla_checks_checked(
             self,
             d,
             &mut state,
+            &mut ledger,
             &DraconicSlaTiming {
                 spell_level: 1,
                 defensive_die,
@@ -501,7 +503,7 @@ impl Engine {
                 facts: facts.clone(),
             },
         );
-        finish_checked(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
 
     fn record_ventriloquism_projections(
@@ -1006,7 +1008,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state
             .scene
             .cast_effects

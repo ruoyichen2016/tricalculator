@@ -517,7 +517,7 @@ impl Engine {
             "Invalid SLA caster level",
         )?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state)?;
+        crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
         // Focusing on one creature/item replaces an active unguided cone session.
         if !DetectionSlot::Evil.is_guided(&state) {
             DetectionSlot::Evil.clear(&mut state);

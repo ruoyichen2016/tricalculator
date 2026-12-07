@@ -192,7 +192,7 @@ impl Engine {
             return Err(EngineError::rule_failure("This one-move horizontal path exceeds current derived movement speed; flight/altitude and alternative speed rules need separate integration"));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state)?;
+        crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
         let from = [actor.x, actor.y];
         let mover = state
             .scene
@@ -468,12 +468,12 @@ impl Engine {
         d: &CharacterDraft,
         r: &SpiritFormTouch,
     ) -> EngineResult<PlayResult> {
-        validate_spirit_form_touch_augments(&d.class_play)?;
+        validate_spirit_form_touch_augments(d)?;
         validate_spirit_form_touch_request(d, r)?;
         let terms = self.spirit_form_touch_terms(d, r)?;
         let mut state = d.class_play.clone();
         let mut facts = Vec::new();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         let lucky = state.combat.tactics.next_lucky_attack.take();
         let die = crate::swashbuckler::lucky_attack_roll(
             d,
@@ -494,7 +494,8 @@ impl Engine {
         let aligned = crate::rogue_strike::lurk_aligned_attack_active(&state)
             .then(|| state.psionics.lurk_aligned_attack.clone())
             .flatten();
-        crate::object_sunder::note_attack_roll(&mut state);
+        let mut ledger = d.encounter_ledger.clone();
+        crate::object_sunder::note_attack_roll(&mut state, &mut ledger);
         if let Some(augment) = &solid {
             facts.push(format!("Solid Strike captured for this actual Spirit Form melee touch: +{} flat damage, originally {} PP, source {}. The next-attack effect is consumed even on a miss; no refund.",augment.damage,augment.power_points,augment.source));
         }
@@ -538,7 +539,7 @@ impl Engine {
                 damage: amount,
             });
         facts.push(format!("Spirit Form melee touch: d20 {die} + {} vs touch AC {}; hit {hit}, concealment miss {concealed}, critical {critical}, damage after DR {amount}. Dexterity replaces Strength; no Strength damage, save, SR, spell slot, held spell delivery or additional daily activation. Magic bypass applies only to DR; optional weapon/precision riders need separate integration.", terms.bonus, terms.ac));
-        crate::feature_resolution::finish(state, hit, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, hit, facts)
     }
     fn spirit_form_touch_terms(
         &self,
@@ -821,7 +822,7 @@ impl Engine {
             .checked_add(60)
             .ok_or_else(|| EngineError::overflow("Spirit Form expiry overflow"))?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state
             .scene
             .resources
@@ -944,13 +945,15 @@ struct SpiritFormTouchImpact<'a> {
     aligned: Option<&'a LurkAlignedAttack>,
 }
 
-fn validate_spirit_form_touch_augments(state: &ClassPlay) -> EngineResult<()> {
+fn validate_spirit_form_touch_augments(d: &CharacterDraft) -> EngineResult<()> {
+    let state = &d.class_play;
+    let ledger = &d.encounter_ledger;
     if crate::lurk_drain::stygian_active(state) {
         return Err(EngineError::not_implemented(
             "Stygian Weapon on Spirit Form touch requires dedicated impact integration",
         ));
     }
-    if crate::lurk_drain::active(state) {
+    if crate::lurk_drain::active(state, ledger) {
         return Err(EngineError::not_implemented("Power Drain on Spirit Form touch requires dedicated damage integration; resolve or end the pending augment first"));
     }
     if crate::rogue_strike::lurk_synaptic_active(state) {
@@ -965,14 +968,14 @@ fn validate_spirit_form_touch_augments(state: &ClassPlay) -> EngineResult<()> {
     if crate::rogue_strike::lurk_planar_active(state) {
         return Err(EngineError::not_implemented("Planar Attack on Spirit Form touch needs its own damage integration; resolve or end the pending augment first"));
     }
-    if crate::rogue_strike::lurk_deceptive_active(state) {
+    if crate::rogue_strike::lurk_deceptive_active(state, ledger) {
         return Err(EngineError::not_implemented("Deceptive Strike on Spirit Form touch requires its own AC and precision integration; resolve or end the pending augment first"));
     }
-    if crate::rogue_strike::lurk_ignore_concealment_active(state) {
+    if crate::rogue_strike::lurk_ignore_concealment_active(state, ledger) {
         return Err(EngineError::not_implemented("Ignore Concealment on Spirit Form touch requires its own visual miss-chance integration; resolve or end the pending augment first"));
     }
-    if crate::rogue_strike::lurk_sneak_undead_active(state)
-        || crate::rogue_strike::lurk_sneak_constructs_active(state)
+    if crate::rogue_strike::lurk_sneak_undead_active(state, ledger)
+        || crate::rogue_strike::lurk_sneak_constructs_active(state, ledger)
     {
         return Err(EngineError::not_implemented("Pending Lurk precision exceptions require ordinary melee weapon delivery; Spirit Form touch precision integration remains incomplete. Resolve or explicitly end the pending augment first"));
     }

@@ -434,13 +434,7 @@ impl Engine {
             .resolved
             .get(&key)
             .ok_evidence("Distracting spell outcome on self unavailable")?;
-        let when = d
-            .class_play
-            .scene
-            .spell_defense_times
-            .get(source_casting)
-            .and_then(|events| events.get(&key))
-            .copied();
+        let when = d.encounter_ledger.spell_defense_time(source_casting, &key);
         bond::reject_rule(
             source.hit_point_damage != Some(false)
                 || outcome.resisted
@@ -765,7 +759,7 @@ impl Engine {
         let expires =
             bond::checked_time_add(until, session.tail_seconds, "Duration tail overflow")?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         let session = state
             .companions
             .augment_familiar_sessions

@@ -51,9 +51,10 @@ impl Engine {
         snap: &CharacterSnapshot,
         target: &str,
         augment: LurkSynaptic,
-        state: &mut ClassPlay,
-        facts: &mut Vec<String>,
+        commit: &mut AttackCommitOutcome,
     ) -> EngineResult<()> {
+        let state = &mut commit.state;
+        let facts = &mut commit.facts;
         if !state
             .scene
             .actors
@@ -104,7 +105,7 @@ impl Engine {
                         .ok_or_else(|| EngineError::overflow("Synaptic turn overflow"))
                 })
                 .transpose()?;
-            state.psionics.synaptic_blocks.push(SynapticBlock {
+            commit.ledger.push_synaptic_block(SynapticBlock {
                 target: target.to_string(),
                 expires: state
                     .scene
@@ -329,6 +330,7 @@ impl Engine {
                 self,
                 d,
                 &mut commit.state,
+                &mut commit.ledger,
                 target,
                 &augment,
                 &mut commit.facts,
@@ -344,14 +346,7 @@ impl Engine {
             )?;
         }
         if let Some(augment) = commit.lurk.synaptic.take() {
-            self.resolve_lurk_synaptic_disconnect(
-                d,
-                &prepared.snap,
-                target,
-                augment,
-                &mut commit.state,
-                &mut commit.facts,
-            )?;
+            self.resolve_lurk_synaptic_disconnect(d, &prepared.snap, target, augment, commit)?;
         }
         if let Some(augment) = commit.lurk.stunning.take() {
             self.resolve_lurk_stunning_attack(
@@ -446,6 +441,7 @@ impl Engine {
         )?;
         crate::monk_actions::resolve_declared_blow(
             &mut commit.state,
+            &mut commit.ledger,
             d.level_in_class("Monk"),
             target,
             amount > 0,
@@ -454,6 +450,7 @@ impl Engine {
         self.resolve_stunning_fist(
             d,
             &mut commit.state,
+            &commit.ledger,
             crate::monk_actions::StunningFistHit {
                 target,
                 damaging_hit: amount > 0,

@@ -271,7 +271,7 @@ impl Engine {
         let damage =
             (die(r.damage_die_1, 6)? + die(r.damage_die_2, 6)? + level as i64 + cha).max(0) as u32;
         let mut state = draft.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &draft.encounter_ledger)?;
         let mut facts = vec![
             pool.basis,
             format!(
@@ -292,16 +292,15 @@ impl Engine {
         let mut ids = BTreeSet::new();
         let mut budget = damage;
         let mut success = false;
+        let mut ledger = draft.encounter_ledger.clone();
         for t in targets {
             if t.id.trim().is_empty() || !ids.insert(t.id.clone()) || t.hit_dice == 0 {
                 return Err(EngineError::invalid_input(
                     "Targets need unique IDs and positive Hit Dice",
                 ));
             }
-            let boosted = state
-                .divine
-                .air_effects
-                .get(&t.id)
+            let boosted = ledger
+                .air_effect(&t.id)
                 .and_then(|e| e.effective_hit_dice)
                 .unwrap_or(t.hit_dice)
                 .max(t.hit_dice);
@@ -322,8 +321,8 @@ impl Engine {
             }
             if r.mode == AirMode::BolsterAir {
                 if max_hd > t.hit_dice {
-                    state.divine.air_effects.insert(
-                        t.id.clone(),
+                    ledger.set_air_effect(
+                        &t.id,
                         AirEffect {
                             outcome: "Bolstered".into(),
                             rounds: 10,
@@ -364,9 +363,8 @@ impl Engine {
                 }
                 AirMode::RebukeAir => {
                     if level as u64 >= 2 * effective as u64 {
-                        let commanded: u64 = state
-                            .divine
-                            .air_commands
+                        let commanded: u64 = ledger
+                            .air_commands()
                             .iter()
                             .filter(|(id, _)| *id != &t.id)
                             .map(|(_, hd)| *hd as u64)
@@ -378,7 +376,7 @@ impl Engine {
                             ));
                             continue;
                         }
-                        state.divine.air_commands.insert(t.id.clone(), t.hit_dice);
+                        ledger.set_air_command(&t.id, t.hit_dice);
                         "Commanded"
                     } else {
                         "Rebuked"
@@ -390,8 +388,8 @@ impl Engine {
             success = true;
             facts.push(format!("{}: {outcome}", t.id));
             if ["Turned", "Rebuked"].contains(&outcome) {
-                state.divine.air_effects.insert(
-                    t.id,
+                ledger.set_air_effect(
+                    &t.id,
                     AirEffect {
                         outcome: outcome.into(),
                         rounds: 10,
@@ -399,13 +397,12 @@ impl Engine {
                     },
                 );
             } else {
-                state.divine.air_effects.remove(&t.id);
+                ledger.remove_air_effect(&t.id);
             }
         }
         facts.push(
             "Turned creatures flee or cower for 10 rounds; approaching within 10 feet breaks turning. Rebuked creatures cower for 10 rounds. Commands persist until relinquished; giving mental orders takes a standard action.".into(),
         );
-        let mut ledger = draft.encounter_ledger.clone();
         ledger.set_air_domain_spent(ledger.air_domain_spent().saturating_add(1));
         revision(&mut state)?;
         Ok(PlayResult {
@@ -434,27 +431,27 @@ impl Engine {
                 "Air daily uses renewed; commands and effects are not removed"
             }
             "release" => {
-                if state.divine.air_commands.remove(target).is_none() {
+                if ledger.remove_air_command(target).is_none() {
                     return Err(EngineError::rule_failure("That creature is not commanded"));
                 }
+                ledger_changed = true;
                 "Command relinquished"
             }
             "order" => {
-                if !state.divine.air_commands.contains_key(target) {
+                if !ledger.has_air_command(target) {
                     return Err(EngineError::rule_failure("That creature is not commanded"));
                 }
                 "Mental order issued as a standard action; no turning use spent"
             }
             "approach" => {
-                if !state
-                    .divine
-                    .air_effects
-                    .get(target)
+                if !ledger
+                    .air_effect(target)
                     .is_some_and(|e| e.outcome == "Turned")
                 {
                     return Err(EngineError::rule_failure("That creature is not turned"));
                 }
-                state.divine.air_effects.remove(target);
+                ledger.remove_air_effect(target);
+                ledger_changed = true;
                 "Turning broken by approaching within 10 feet"
             }
             "advance" => {
@@ -463,10 +460,8 @@ impl Engine {
                         "Advance a positive number of rounds",
                     ));
                 }
-                state.divine.air_effects.retain(|_, e| {
-                    e.rounds = e.rounds.saturating_sub(rounds);
-                    e.rounds > 0
-                });
+                ledger.advance_air_effects(rounds);
+                ledger_changed = true;
                 "Air effect durations advanced"
             }
             _ => {

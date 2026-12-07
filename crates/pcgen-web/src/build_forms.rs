@@ -25,6 +25,10 @@ pub(super) struct QueryForm {
     #[serde(default)]
     profile: String,
     #[serde(default)]
+    species_family: String,
+    #[serde(default)]
+    include_monsters: Option<String>,
+    #[serde(default)]
     flash: Option<u64>,
 }
 
@@ -133,12 +137,10 @@ fn build_form(op: &str, level: u32, submit: &str) -> FormSpec {
         .hidden("level", level.to_string())
 }
 
-fn render_create_form(
-    out: &mut String,
-    state: &AppState,
-    selected_profile: &str,
-    open_by_default: bool,
-) {
+fn render_create_form(out: &mut String, state: &AppState, q: &QueryForm, open_by_default: bool) {
+    let selected_profile = q.profile.as_str();
+    let include_monsters =
+        crate::lens_build_forms::parse_truthy_flag(q.include_monsters.as_deref());
     let profiles = super::available_rule_profiles(&state.config);
     let active_rel = if selected_profile.is_empty() {
         super::DEFAULT_RULE_PROFILE_REL
@@ -172,21 +174,49 @@ fn render_create_form(
     } else {
         Vec::new()
     };
+    let race_picker = engine.as_ref().map(|e| {
+        crate::lens_build_forms::build_race_family_select_groups(
+            e.pack(),
+            "Human",
+            &q.species_family,
+            include_monsters,
+        )
+    });
 
     DetailsSpec::new("Create a new character with acquisition history")
         .open(open_by_default)
         .intro("Start a character directly with level-1 origin scores and chronological acquisition tracking.")
         .render(out, |out| {
+            if let Some((_, _, ref tree)) = race_picker {
+                crate::lens_build_forms::render_species_family_filter_bar(
+                    out,
+                    "/build",
+                    &[("profile", selected_profile)],
+                    tree,
+                    &q.species_family,
+                    include_monsters,
+                );
+            }
             FormSpec::plain_post("/build", "Create character & start history")
                 .hidden("op", "create")
                 .hidden("level", "1")
                 .hidden("revision", "0")
                 .div("grid", |g| {
-                    g.select("Rule profile", "pcc", profile_options)
+                    let g = g
+                        .select("Rule profile", "pcc", profile_options)
                         .text("Character ID (slug)", "id", "")
-                        .text("Character name", "name", "")
-                        .datalist_input("Race", "race_id", "Human", "text", "create-races")
-                        .datalist_input(
+                        .text("Character name", "name", "");
+                    let g = match race_picker {
+                        Some((leading, groups, _)) => g.grouped_select(
+                            "Species Family → Subrace / Branch",
+                            "race_id",
+                            leading,
+                            groups,
+                            [],
+                        ),
+                        None => g.datalist_input("Race", "race_id", "Human", "text", "create-races"),
+                    };
+                    g.datalist_input(
                             "Initial alignment",
                             "alignment",
                             "NG",
@@ -209,25 +239,13 @@ fn render_create_form(
                 })
                 .render_plain(out);
 
-            if let Some(e) = &engine {
-                let mut races: Vec<&str> = e
-                    .pack()
-                    .races
-                    .values()
-                    .filter(|r| r.playability != pcgen_core::RacePlayability::NonPlayable)
-                    .map(|r| r.id.as_str())
-                    .collect();
-                races.sort_unstable();
-                races.dedup();
-                datalist(out, "create-races", races);
-            }
             datalist(out, "create-alignments", ALIGNMENT_CODES);
         });
 }
 
 fn render_empty_landing(out: &mut String, state: &AppState, q: &QueryForm) {
     out.push_str("<section><h2>Start or select a character</h2>");
-    render_create_form(out, state, &q.profile, true);
+    render_create_form(out, state, q, true);
     if let Ok(items) = state.repository.list() {
         if !items.is_empty() {
             let _ = write!(
@@ -778,6 +796,7 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
     } else {
         &[
             ("levels", "Levels"),
+            ("ancestry", "Ancestry & templates"),
             ("history", "Acquisitions"),
             ("lenses", "Lenses & extensions"),
             ("fcb", "Favored class bonuses"),
@@ -845,6 +864,17 @@ fn render(state: &AppState, q: &QueryForm, flash: Option<&super::flash::FlashEnt
             q.level
         };
         render_level_nav(&mut out, &q.id, d, &audit, n);
+        let include_monsters =
+            crate::lens_build_forms::parse_truthy_flag(q.include_monsters.as_deref());
+        crate::lens_build_forms::render_ancestry_section(
+            &mut out,
+            &q.id,
+            d,
+            &e,
+            n,
+            &q.species_family,
+            include_monsters,
+        );
         if let Some(h) = &d.build_history {
             render_history_section(&mut out, &q.id, d, &e, h, rev, n);
         } else {
@@ -1258,6 +1288,13 @@ fn apply_build_op(
         "bind_decision" => crate::lens_build_forms::apply_bind_decision_typed(d, f)?,
         "add_fcb" => crate::lens_build_forms::apply_add_fcb(d, engine, f, q_level)?,
         "remove_fcb" => crate::lens_build_forms::apply_remove_fcb(d, f)?,
+        ancestry_op @ ("set_race"
+        | "add_inherited_template"
+        | "remove_inherited_template"
+        | "add_acquired_template"
+        | "remove_acquired_template") => {
+            let _ = crate::lens_build_forms::apply_ancestry_op(d, engine, ancestry_op, f)?;
+        }
         op => {
             if q_level == 0 || q_level > d.total_level() {
                 return Err(forms::FormError::rejected(
@@ -1423,6 +1460,74 @@ async fn save_archetype_stack(
     ))
 }
 
+async fn save_racial_art_stack(
+    state: AppState,
+    f: BTreeMap<String, String>,
+    q: QueryForm,
+) -> axum::response::Response {
+    let preloaded = character_context::preload_engine(&state, &q.id).await.ok();
+    let joined = {
+        let lock = state.mutation_lock.clone();
+        let _lock = lock.lock().await;
+        let state_for_save = state.clone();
+        let q_id = q.id.clone();
+        tokio::task::spawn_blocking(move || -> forms::FormResult<(String, String, bool)> {
+            let (mut env, engine) =
+                character_context::load_with_preloaded(&state_for_save, &q_id, preloaded.as_ref())?;
+            let mode = f.get("art_mode").map(|s| s.trim()).unwrap_or("preview");
+            if mode == "apply" {
+                let revision = form_required(&f, "revision")?
+                    .parse::<u64>()
+                    .map_err(|_| forms::FormError::invalid_field("Invalid revision"))?;
+                if revision != env.character.class_play.revision {
+                    return Err(forms::FormError::conflict(
+                        "Character changed; reload before saving",
+                    ));
+                }
+            }
+            let (msg, card_html, mutated) =
+                crate::lens_build_forms::run_racial_art_stack_op(&mut env.character, &engine, &f)?;
+            if mutated {
+                env.character.refresh_build_projection()?;
+                env.character.class_play.revision = env
+                    .character
+                    .class_play
+                    .revision
+                    .checked_add(1)
+                    .ok_or_else(|| {
+                        forms::FormError::Engine(pcgen_engine::EngineError::overflow(
+                            "Revision overflow",
+                        ))
+                    })?;
+                let env =
+                    env.with_computed_extensions(&state_for_save.mounted_extension_manifests());
+                crate::save_with_history(&state_for_save.repository, &env)?;
+            }
+            Ok((msg, card_html, mutated))
+        })
+        .await
+    };
+    let entry = match joined {
+        Ok(Ok((message, raw_html, _))) => {
+            let mut fl = super::flash::FlashEntry::ok(message);
+            fl.raw_html = raw_html;
+            fl
+        }
+        Ok(Err(err)) => super::flash::FlashEntry::from_form_error("Not saved", &err),
+        Err(err) => super::flash::FlashEntry::blocking_failed("Not saved", &err),
+    };
+    let tok_s = state.flash.put(entry).to_string();
+    let level_s = q.level.to_string();
+    super::flash::see_other(super::flash::redirect_url(
+        "/build",
+        [
+            ("id", q.id.as_str()),
+            ("level", level_s.as_str()),
+            ("flash", tok_s.as_str()),
+        ],
+    ))
+}
+
 pub(super) async fn save(
     State(state): State<AppState>,
     Form(f): Form<BTreeMap<String, String>>,
@@ -1431,6 +1536,8 @@ pub(super) async fn save(
         id: f.get("id").cloned().unwrap_or_default(),
         level: f.get("level").and_then(|x| x.parse().ok()).unwrap_or(1),
         profile: f.get("pcc").cloned().unwrap_or_default(),
+        species_family: String::new(),
+        include_monsters: None,
         flash: None,
     };
     if f.get("op").is_some_and(|op| op == "create") {
@@ -1438,6 +1545,9 @@ pub(super) async fn save(
     }
     if f.get("op").is_some_and(|op| op == "archetype_stack") {
         return save_archetype_stack(state, f, q).await;
+    }
+    if f.get("op").is_some_and(|op| op == "racial_art_stack") {
+        return save_racial_art_stack(state, f, q).await;
     }
     if let Some(ext_op) = f
         .get("op")

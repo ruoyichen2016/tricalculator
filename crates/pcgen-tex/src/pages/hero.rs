@@ -31,7 +31,7 @@ pub fn render_hero_page(out: &mut String, vm: &SheetViewModel) {
     let _ = writeln!(out, "\\begin{{minipage}}[t]{{{CENTER_W}pt}}");
     render_orbital_ability_section(out, vm);
     out.push_str("\\vspace{3pt}\n");
-    render_triptych_and_vitality(out, &vm.combat);
+    render_triptych_and_vitality(out, &vm.combat, &vm.core_stats);
     out.push_str("\\end{minipage}\\hfill\n");
 
     // Right column: Multi-Modal Attacks & Mechanisms + Senses/Defenses
@@ -134,13 +134,18 @@ fn render_orbital_ability_section(out: &mut String, vm: &SheetViewModel) {
         }
         DomainSection::Available(core) => {
             for (idx, ab) in core.abilities.iter().enumerate() {
+                let (mod_str, score_str) = if ab.is_nonability {
+                    (encode_tex_text("—"), encode_tex_text("—"))
+                } else {
+                    (format_signed(ab.modifier), ab.score.to_string())
+                };
                 let _ = writeln!(
                     out,
                     "\\gladiusSetAbility{{{}}}{{{}}}{{{}}}{{{}}}",
                     ROMAN_SLOTS[idx],
                     encode_tex_text(&ab.code),
-                    format_signed(ab.modifier),
-                    ab.score
+                    mod_str,
+                    score_str
                 );
             }
             let _ = writeln!(
@@ -153,7 +158,11 @@ fn render_orbital_ability_section(out: &mut String, vm: &SheetViewModel) {
     }
 }
 
-fn render_triptych_and_vitality(out: &mut String, combat: &DomainSection<CombatView>) {
+fn render_triptych_and_vitality(
+    out: &mut String,
+    combat: &DomainSection<CombatView>,
+    core: &DomainSection<CoreStatsView>,
+) {
     match combat {
         DomainSection::Suppressed { domain, reasons } => {
             let _ = writeln!(
@@ -240,6 +249,15 @@ fn render_triptych_and_vitality(out: &mut String, combat: &DomainSection<CombatV
                 "\\vspace{{2pt}}{{\\gladiusFontMicro\\color{{GladiusMuted}}{}}}\n",
                 encode_tex_clamped(&c.maneuver_slot_note, 64)
             );
+            if let DomainSection::Available(cs) = core {
+                if let Some(note) = &cs.hp_ability_annotation {
+                    let _ = writeln!(
+                        out,
+                        "\\par\\vspace{{1pt}}{{\\gladiusFontMicro\\bfseries\\color{{GladiusGoldDark}}{}}}\n",
+                        encode_tex_clamped(note, 52)
+                    );
+                }
+            }
             out.push_str("\\end{gladiusPanel}\n");
         }
     }
@@ -321,11 +339,37 @@ fn render_defenses_panel(
     );
     let mut lines: Vec<String> = Vec::new();
     if let DomainSection::Available(cs) = core {
+        let type_display = if cs.subtypes.is_empty() {
+            cs.creature_type.clone()
+        } else {
+            format!("{} ({})", cs.creature_type, cs.subtypes.join(", "))
+        };
         lines.push(format!(
             "\\textbf{{Type:}} {} ({})",
-            encode_tex_clamped(&cs.creature_type, 20),
+            encode_tex_clamped(&type_display, 38),
             encode_tex_text(&cs.size_label)
         ));
+        if let Some(species) = &cs.species_branch_label {
+            lines.push(format!(
+                "\\textbf{{Ancestry:}} {}",
+                encode_tex_clamped(species, 36)
+            ));
+        }
+        if !cs.active_racial_traits.is_empty() {
+            lines.push(format!(
+                "\\textbf{{Racial Traits:}} {}",
+                encode_tex_clamped(&cs.active_racial_traits.join(", "), 44)
+            ));
+        }
+        if !cs.template_badges.is_empty() {
+            let badges: Vec<String> = cs
+                .template_badges
+                .iter()
+                .take(3)
+                .map(|b| format!("\\gladiusBadge{{{}}}", encode_tex_clamped(b, 26)))
+                .collect();
+            lines.push(format!("\\textbf{{Templates:}} {}", badges.join(" ")));
+        }
         if !cs.immunities.is_empty() {
             lines.push(format!(
                 "\\textbf{{Immunities:}} {}",

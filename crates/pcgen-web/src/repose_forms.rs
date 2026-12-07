@@ -35,7 +35,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
                     F::Check("Declared before rolling the actual check", "before_roll"),
                 ],
             );
-            if let Some(declaration) = &d.class_play.psionics.repose_declaration {
+            if let Some(declaration) = d.encounter_ledger.repose_declaration() {
                 ui.p(format!(
                     "Pending in own turn {}, second {}. {}",
                     declaration.turn, declaration.seconds, declaration.source

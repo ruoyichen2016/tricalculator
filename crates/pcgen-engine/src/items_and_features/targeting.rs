@@ -217,13 +217,14 @@ impl Engine {
             state.combat.tactics.actor_size_categories.remove(id);
         }
         state.scene.actors.insert(id.into(), actor);
-        crate::feature_resolution::refresh_aura_conditions(&mut state);
+        let mut ledger = d.encounter_ledger.clone();
+        crate::feature_resolution::refresh_ledger_aura_state(&mut state, &mut ledger);
         state.revision = state
             .revision
             .checked_add(1)
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(crate::class_play::PlayResult {
-            ledger: None,
+            ledger: Some(ledger),
             state,
             success: true,
             facts: vec![format!(

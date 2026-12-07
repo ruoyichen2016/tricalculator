@@ -1253,3 +1253,263 @@ async fn web_build_archetype_stack_clears_stale_lanes_and_validates_draft() {
 
     let _ = std::fs::remove_dir_all(characters_root);
 }
+
+fn save_pf1_art_hero(repo: &CharacterRepository) {
+    let pf1_hero = CharacterDraft {
+        id: "pf1-art-hero".into(),
+        name: "Valeros ART".into(),
+        race_id: "Human".into(),
+        alignment: "NG".into(),
+        stats: BTreeMap::from([
+            ("STR".into(), 16),
+            ("DEX".into(), 14),
+            ("CON".into(), 14),
+            ("INT".into(), 10),
+            ("WIS".into(), 12),
+            ("CHA".into(), 10),
+        ]),
+        advancement: vec![AdvancementFrame::single(1, "Fighter", 1, 10, 0)],
+        ..Default::default()
+    };
+    let pf1_env = NativeSaveEnvelope::new(pf1_hero, "pf1-fp", Some("pf1_core".into()))
+        .with_pcc(Some("data/profiles/pf1_core.toml".into()));
+    if let Err(err) = repo.save(&pf1_env) {
+        panic!("save pf1_hero failed: {err}");
+    }
+}
+
+fn save_d35_lich_wizard(repo: &CharacterRepository) {
+    let wiz_adv: Vec<AdvancementFrame> = (1..=11u32)
+        .map(|lvl| AdvancementFrame::single(lvl, "Wizard", lvl, 4, 0))
+        .collect();
+    let d35_wiz = CharacterDraft {
+        id: "szass-web".into(),
+        name: "Szass Web".into(),
+        race_id: "Elf".into(),
+        alignment: "NE".into(),
+        stats: BTreeMap::from([
+            ("STR".into(), 10),
+            ("DEX".into(), 14),
+            ("CON".into(), 12),
+            ("INT".into(), 18),
+            ("WIS".into(), 12),
+            ("CHA".into(), 16),
+        ]),
+        advancement: wiz_adv,
+        ..Default::default()
+    };
+    let d35_env = NativeSaveEnvelope::new(d35_wiz, "d35-fp", Some("wotc_canonical_35e".into()))
+        .with_pcc(Some("data/profiles/wotc_canonical_35e.toml".into()));
+    if let Err(err) = repo.save(&d35_env) {
+        panic!("save d35_wiz failed: {err}");
+    }
+}
+
+#[tokio::test]
+async fn web_ancestry_two_level_picker_and_enriched_race_options_api_e2e() {
+    let characters_root = temp_characters_root("ancestry-picker");
+    let repo = CharacterRepository::new(characters_root.clone());
+    save_pf1_art_hero(&repo);
+    save_d35_lich_wizard(&repo);
+    let router = app(web_config(characters_root.clone()));
+
+    // A. Enriched /api/options/races returns species_family, branch_axis, counts_as & alternate_racial_traits.
+    let (st_api, _, body_api) = send_get(
+        &router,
+        "/api/options/races?pcc=data%2Fprofiles%2Fpf1_core.toml&search=Human",
+    )
+    .await;
+    assert_eq!(st_api, StatusCode::OK);
+    let api_json: serde_json::Value = match serde_json::from_slice(&body_api) {
+        Ok(v) => v,
+        Err(err) => panic!("parse /api/options/races json failed: {err}"),
+    };
+    let human_item = match api_json["items"]
+        .as_array()
+        .and_then(|arr| arr.iter().find(|it| it["id"] == "Human"))
+    {
+        Some(it) => it,
+        None => panic!("expected Human entry in /api/options/races: {api_json}"),
+    };
+    assert_eq!(human_item["species_family"], "Human");
+    assert_eq!(human_item["branch_axis"], "base");
+    assert_eq!(human_item["is_character_lineage"], serde_json::json!(true));
+    assert!(human_item["counts_as"]
+        .as_array()
+        .is_some_and(|arr| arr.iter().any(|v| v == "Human")));
+    assert!(human_item["alternate_racial_traits"]
+        .as_array()
+        .is_some_and(|arr| arr.iter().any(|art| art["id"] == "focused_study")));
+
+    // B. /build & /editor 2-level Species Family -> Branch picker isolates MonsterAgeTier/PrebakedTemplate by default.
+    let (st_b, _, body_b) = send_get(&router, "/build?id=szass-web").await;
+    assert_eq!(st_b, StatusCode::OK);
+    let html_b = String::from_utf8_lossy(&body_b);
+    assert!(!html_b.contains("<script"));
+    assert!(html_b.contains("Species Family: Elf"));
+    assert!(html_b.contains("Show monsters &amp; prebaked templates"));
+    assert!(!html_b.contains("[Monster Age Tier]"));
+    assert!(!html_b.contains("[Prebaked Template]"));
+
+    let (st_bm, _, body_bm) = send_get(&router, "/build?id=szass-web&include_monsters=1").await;
+    assert_eq!(st_bm, StatusCode::OK);
+    let html_bm = String::from_utf8_lossy(&body_bm);
+    assert!(html_bm.contains("Monster / Prebaked:"));
+    assert!(html_bm.contains("[Monster Age Tier]"));
+    assert!(html_bm.contains("[Prebaked Template]"));
+
+    let (st_ed, _, body_ed) = send_get(&router, "/editor?id=pf1-art-hero").await;
+    assert_eq!(st_ed, StatusCode::OK);
+    let html_ed = String::from_utf8_lossy(&body_ed);
+    assert!(!html_ed.contains("<script"));
+    assert!(html_ed.contains("Species Family: Human"));
+    assert!(html_ed.contains("Alternate Racial Traits (PF1 SlotTree ⊗)"));
+    assert!(html_ed.contains("Focused Study"));
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}
+
+#[tokio::test]
+async fn web_pf1_art_slot_tree_preview_conflict_and_creature_body_lens_e2e() {
+    let characters_root = temp_characters_root("ancestry-art-body");
+    let repo = CharacterRepository::new(characters_root.clone());
+    save_pf1_art_hero(&repo);
+    save_d35_lich_wizard(&repo);
+    let router = app(web_config(characters_root.clone()));
+
+    // C. PF1 ART ⊗ conflict preview on /build shows collision without mutating; apply rejects; compatible stack saves!
+    let rev_pf1 = match repo.load("pf1-art-hero") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("load pf1-art-hero failed: {err}"),
+    };
+    let (_, html_art_conflict) = post_form_follow(
+        &router,
+        "/build",
+        &format!(
+            "id=pf1-art-hero&revision={rev_pf1}&level=1&op=racial_art_stack&art_patches_submitted=1&art_patch_heart_of_the_fields=1&art_patch_silver_tongued=1&art_mode=preview"
+        ),
+    )
+    .await;
+    assert!(
+        html_art_conflict.contains("Racial SlotTree ⊗ Conflict")
+            && html_art_conflict.contains("traits.skilled"),
+        "expected live traits.skilled conflict card, got: {html_art_conflict}"
+    );
+    let after_preview = match repo.load("pf1-art-hero") {
+        Ok(e) => e,
+        Err(err) => panic!("reload after preview failed: {err}"),
+    };
+    assert_eq!(after_preview.character.class_play.revision, rev_pf1);
+    assert!(after_preview.character.racial_trait_patches.is_empty());
+
+    // Apply colliding ARTs -> rejected cleanly with zero mutation.
+    let (_, html_art_reject) = post_form_follow(
+        &router,
+        "/build",
+        &format!(
+            "id=pf1-art-hero&revision={rev_pf1}&level=1&op=racial_art_stack&art_patches_submitted=1&art_patch_heart_of_the_fields=1&art_patch_silver_tongued=1&art_mode=apply"
+        ),
+    )
+    .await;
+    assert!(
+        html_art_reject.contains("Not saved") && html_art_reject.contains("traits.skilled"),
+        "expected apply conflict rejection, got: {html_art_reject}"
+    );
+
+    // Apply compatible PF1 ARTs (Focused Study ⊗ Silver Tongued) -> succeeds and persists!
+    let (_, html_art_ok) = post_form_follow(
+        &router,
+        "/build",
+        &format!(
+            "id=pf1-art-hero&revision={rev_pf1}&level=1&op=racial_art_stack&art_patches_submitted=1&art_patch_focused_study=1&art_patch_silver_tongued=1&art_mode=apply"
+        ),
+    )
+    .await;
+    assert!(
+        html_art_ok.contains("Racial SlotTree ⊗ Compatible")
+            && html_art_ok.contains("Focused Study")
+            && html_art_ok.contains("Silver Tongued"),
+        "expected compatible ART summary card, got: {html_art_ok}"
+    );
+    let saved_pf1 = match repo.load("pf1-art-hero") {
+        Ok(e) => e,
+        Err(err) => panic!("reload saved pf1-art-hero failed: {err}"),
+    };
+    assert_eq!(
+        saved_pf1.character.racial_trait_patches,
+        vec!["focused_study".to_string(), "silver_tongued".to_string()]
+    );
+
+    // D. Ordered Inherited -> Acquired templates + Undead CreatureBody RuleLens projection on /build!
+    let rev_w0 = match repo.load("szass-web") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("load szass-web failed: {err}"),
+    };
+    // Reject Inherited template scheduled as Acquired.
+    let (_, html_bad_order) = post_form_follow(
+        &router,
+        "/build",
+        &format!(
+            "id=szass-web&revision={rev_w0}&level=11&op=add_acquired_template&acquired_template_id=Half-Dragon+%28Red%29&acquired_at_level=5"
+        ),
+    )
+    .await;
+    assert!(
+        html_bad_order.contains("Not saved")
+            && html_bad_order.contains("cannot be scheduled as an acquired template"),
+        "expected Inherited-in-Acquired rejection, got: {html_bad_order}"
+    );
+
+    // Add Half-Dragon (Red) as Inherited, then Lich @L11 as Acquired.
+    let (_, html_inh) = post_form_follow(
+        &router,
+        "/build",
+        &format!(
+            "id=szass-web&revision={rev_w0}&level=11&op=add_inherited_template&inherited_template_id=Half-Dragon+%28Red%29"
+        ),
+    )
+    .await;
+    assert!(html_inh.contains("Dragon") && html_inh.contains("Augmented Humanoid"));
+
+    let rev_w1 = match repo.load("szass-web") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("load szass-web rev1 failed: {err}"),
+    };
+    let (_, html_lich_35) = post_form_follow(
+        &router,
+        "/build",
+        &format!(
+            "id=szass-web&revision={rev_w1}&level=11&op=add_acquired_template&acquired_template_id=Lich&acquired_at_level=11"
+        ),
+    )
+    .await;
+    assert!(
+        html_lich_35.contains("Undead")
+            && html_lich_35.contains("Augmented Humanoid")
+            && html_lich_35.contains("Augmented Dragon")
+            && html_lich_35.contains("CON = —")
+            && html_lich_35.contains("3.5e RuleLens active: 0 CON bonus HP"),
+        "expected 3.5e Undead CreatureBody projection, got: {html_lich_35}"
+    );
+
+    // Switch HorizonLens to PF1 Core on the same Undead character -> projects CHA-to-HP & CHA-to-Fortitude!
+    let rev_w2 = match repo.load("szass-web") {
+        Ok(e) => e.character.class_play.revision,
+        Err(err) => panic!("load szass-web rev2 failed: {err}"),
+    };
+    let (_, html_lich_pf1) = post_form_follow(
+        &router,
+        "/build",
+        &format!(
+            "id=szass-web&revision={rev_w2}&level=11&op=lens_settings&active_lens_id=&horizon_preset=pf1_core"
+        ),
+    )
+    .await;
+    assert!(
+        html_lich_pf1.contains("PF1 RuleLens active: CHA-to-HP &amp; CHA-to-Fortitude")
+            && html_lich_pf1.contains("CON = —"),
+        "expected PF1 Undead CHA-to-HP/Fort projection, got: {html_lich_pf1}"
+    );
+
+    let _ = std::fs::remove_dir_all(characters_root);
+}

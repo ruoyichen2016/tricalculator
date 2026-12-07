@@ -39,31 +39,32 @@ fn require_actual_held_object(
     }
     Ok(())
 }
-pub(crate) fn note_attack_roll(state: &mut pcgen_core::class_play::ClassPlay) {
+pub(crate) fn note_attack_roll(
+    state: &mut pcgen_core::class_play::ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
+) {
     if let Some(turn) = &state.combat.tactics.reactive_actions {
-        state.combat.native_attack_roll_turn = Some(turn.turn);
+        ledger.set_native_attack_roll_turn(Some(turn.turn));
     }
     state.psionics.lurk_solid_strike = None;
     state.psionics.lurk_mental_assault = None;
-    state.psionics.lurk_ghost_touch = None;
-    state.psionics.lurk_ignore_concealment = None;
-    state.psionics.lurk_deceptive_strike = None;
+    ledger.set_lurk_ghost_touch(None);
+    ledger.set_lurk_ignore_concealment(None);
+    ledger.set_lurk_deceptive_strike(None);
     state.psionics.lurk_planar_attack = None;
     state.psionics.lurk_stygian = None;
-    state.psionics.lurk_power_drain = None;
+    ledger.set_lurk_power_drain(None);
     state.psionics.lurk_unfocusing = None;
     state.psionics.lurk_stunning = None;
     state.psionics.lurk_synaptic = None;
     state.psionics.lurk_aligned_attack = None;
-    state.psionics.lurk_sneak_undead = None;
-    state.psionics.lurk_sneak_constructs = None;
+    ledger.set_lurk_sneak_undead(None);
+    ledger.set_lurk_sneak_constructs(None);
     state.psionics.lurk_extra_sneak = None;
 }
 pub(crate) fn power_attack_penalty(d: &CharacterDraft) -> i32 {
-    d.class_play
-        .combat
-        .power_attack_round
-        .as_ref()
+    d.encounter_ledger
+        .power_attack_round()
         .filter(|choice| {
             d.class_play
                 .combat
@@ -489,8 +490,9 @@ fn commit_sunder_outcome(input: SunderCommitInput<'_>) -> EngineResult<PlayResul
     let damage_d = &contexts.damage_context;
     let weapon = validated.weapon();
     let mut state = damage_d.class_play.clone();
-    note_attack_roll(&mut state);
-    crate::reactive_actions::spend_standard_action(&mut state)?;
+    let mut ledger = damage_d.encounter_ledger.clone();
+    note_attack_roll(&mut state, &mut ledger);
+    crate::reactive_actions::spend_standard_action(&mut state, &ledger)?;
     crate::divine_mind::consume_force_attack(&mut state, "self");
     if let Some(sequence) = state
         .combat
@@ -510,7 +512,7 @@ fn commit_sunder_outcome(input: SunderCommitInput<'_>) -> EngineResult<PlayResul
     } else {
         state.combat.tactics.next_weapon_finesse.remove(&weapon.id);
     }
-    state.combat.samurai_kiai_bonus = None;
+    ledger.set_samurai_kiai_bonus(None);
     state
         .combat
         .sunder_objects
@@ -587,7 +589,7 @@ fn commit_sunder_outcome(input: SunderCommitInput<'_>) -> EngineResult<PlayResul
             r.source
         ),
     ];
-    crate::feature_resolution::finish(state, attack.hit, facts)
+    crate::feature_resolution::finish_ledger(state, ledger, attack.hit, facts)
 }
 
 impl Engine {
@@ -622,22 +624,21 @@ impl Engine {
             || !before_attacks
             || !source(evidence)
             || penalty > snapshot.base_attack_bonus.max(0) as u32
-            || d.class_play.combat.native_attack_roll_turn == Some(turn.turn)
-            || d.class_play
-                .combat
-                .power_attack_round
-                .as_ref()
+            || d.encounter_ledger.native_attack_roll_turn() == Some(turn.turn)
+            || d.encounter_ledger
+                .power_attack_round()
                 .is_some_and(|choice| choice.own_turn == turn.turn)
         {
             return Err(EngineError::rule_failure("Acquire Power Attack and record one sourced choice before this turn's first attack, bounded by actual BAB; the choice cannot be revised this round"));
         }
-        let mut state = d.class_play.clone();
-        state.combat.power_attack_round = Some(pcgen_core::class_play::PowerAttackRound {
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_power_attack_round(Some(pcgen_core::class_play::PowerAttackRound {
             own_turn: turn.turn,
             penalty,
             source: evidence.trim().into(),
-        });
-        crate::feature_resolution::finish(state,true,vec![format!("Power Attack chosen before attacks: melee attack penalty {penalty}, until the next actual own turn. Unarmed/natural attacks retain the light-weapon exception; no action spent. Source: {evidence}")])
+        }));
+        crate::feature_resolution::finish_ledger(state, ledger, true, vec![format!("Power Attack chosen before attacks: melee attack penalty {penalty}, until the next actual own turn. Unarmed/natural attacks retain the light-weapon exception; no action spent. Source: {evidence}")])
     }
     fn validate_sunder_defending_weapon(&self, weapon: &SunderDefendingWeapon) -> EngineResult<()> {
         let definition = self

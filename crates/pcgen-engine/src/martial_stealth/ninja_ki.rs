@@ -127,7 +127,7 @@ impl Engine {
             miss_chance,
         });
         if state.combat.tactics.reactive_actions.is_some() {
-            crate::reactive_actions::spend_swift(&mut state)?;
+            crate::reactive_actions::spend_swift(&mut state, &d.encounter_ledger)?;
         }
         state.combat.tactics.ninja_next_swift = expires;
         let play = crate::feature_resolution::finish(

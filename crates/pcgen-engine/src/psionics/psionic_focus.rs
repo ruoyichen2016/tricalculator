@@ -198,23 +198,31 @@ impl Engine {
             req_msg,
         )?;
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         refresh(&mut state);
         let mut facts = Vec::new();
         let fate_event = format!("psionic-focus:{}", d.class_play.revision);
         let granted_fate = if let Some(class) = fate_class {
             reject_rule(
-                state.psionics.fate_mantle_concentration.is_some(),
+                ledger.fate_mantle_concentration().is_some(),
                 "Choose either the queued Fate Concentration declaration or this direct Fate option, not both",
             )?;
             reject_rule(
-                state.psionics.repose_declaration.is_some(),
+                ledger.repose_declaration().is_some(),
                 "Clear the unused Repose declaration before spending the same focus on Fate for meditation",
             )?;
             crate::fate_granted::consume(d, &mut state, class, &fate_event, die, source)?
         } else {
-            crate::fate_granted::consume_concentration(d, &mut state, &fate_event, die, &mut facts)?
+            crate::fate_granted::consume_concentration(
+                d,
+                &mut state,
+                &mut ledger,
+                &fate_event,
+                die,
+                &mut facts,
+            )?
         };
-        let repose = crate::repose::consume(d, &mut state, &fate_event, &mut facts)?;
+        let repose = crate::repose::consume(d, &mut state, &mut ledger, &fate_event, &mut facts)?;
         let temp_pp = crate::lurk_drain::temporary_available(&state)?;
         reject_rule(
             state.psionics.psionic_focus.is_some()
@@ -263,7 +271,7 @@ impl Engine {
         if granted_fate > 0 {
             facts.push(format!("Fate granted ability: +{granted_fate} from its selected granting class. The old focus and today's granted use were spent before deriving Concentration; only a successful meditation creates a new focus."));
         }
-        MantleGate::spend_action(&mut state, ActionCost::FullRound)?;
+        MantleGate::spend_action(&mut state, &ledger, ActionCost::FullRound)?;
         let passed = total >= 20;
         state
             .psionics
@@ -283,6 +291,6 @@ impl Engine {
             });
         }
         facts.push(format!("Psionic focus Concentration {total} vs DC 20, passed {passed}. One full-round action spent on success or failure; no power point paid. Actual opportunity attacks and distractions were resolved separately. Source: {source}"));
-        MantleAuraEngine::finish(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
 }

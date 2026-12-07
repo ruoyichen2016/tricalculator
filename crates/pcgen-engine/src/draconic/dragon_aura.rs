@@ -162,7 +162,7 @@ impl Engine {
             "Select separate living allies within 30 feet when sharing begins",
         )?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut state)?;
+        crate::reactive_actions::spend_swift(&mut state, &d.encounter_ledger)?;
         state.draconic.shared_draconic_adaptation =
             Some(pcgen_core::dragon_aura::SharedDraconicAdaptation {
                 adaptation: effect,
@@ -629,7 +629,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut state)?;
+        crate::reactive_actions::spend_swift(&mut state, &d.encounter_ledger)?;
         state.draconic.draconic_aura = Some(aura);
         finish_checked(
             state,

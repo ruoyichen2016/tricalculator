@@ -1,5 +1,6 @@
 use crate::args::{
-    parse_fcb_args, parse_key_value_pairs, parse_pairs, parse_skill_pairs, CreateArgs, LevelUpArgs,
+    parse_acquired_template_args, parse_fcb_args, parse_key_value_pairs, parse_pairs,
+    parse_skill_pairs, CreateArgs, LevelUpArgs,
 };
 use crate::commands::evaluate::emit_sheet_output;
 use crate::helpers::{build_lanes, read_envelope, save_envelope};
@@ -7,10 +8,11 @@ use crate::rules::load_pack_from_source_args;
 use anyhow::{bail, Result};
 use pcgen_builder::{
     create_draft_with_engine, evaluate_draft_fcbs, format_fcb_progress_label, level_up_draft,
-    preview_draft_archetypes, preview_level_up, starting_gold_for_class, CreateRequest,
-    LevelUpRequest, NativeSaveEnvelope,
+    preview_draft_archetypes, preview_level_up, preview_racial_art_stack, starting_gold_for_class,
+    CreateRequest, LevelUpRequest, NativeSaveEnvelope,
 };
 use pcgen_core::coords::LensId;
+use pcgen_core::creature_body::{CreatureBody, TemplateCostModel};
 use pcgen_engine_core::Engine;
 use pcgen_output::render_json;
 
@@ -23,6 +25,8 @@ pub(crate) fn run_create(args: CreateArgs) -> Result<()> {
         level,
         alignment,
         templates,
+        acquired_templates,
+        racial_traits,
         archetypes,
         fcbs,
         stats,
@@ -37,12 +41,14 @@ pub(crate) fn run_create(args: CreateArgs) -> Result<()> {
         domains,
         format,
         theme,
+        preview,
         out,
     } = args;
     let parsed_stats = parse_pairs(&stats)?;
     let parsed_skills = parse_skill_pairs(&skills)?;
     let parsed_abilities = parse_key_value_pairs(&abilities)?;
     let parsed_fcbs = parse_fcb_args(&fcbs, 1)?;
+    let parsed_acquired = parse_acquired_template_args(&acquired_templates)?;
     let (source_path, pack) = load_pack_from_source_args(&rules, false)?;
     let class_gold = starting_gold.then(|| starting_gold_for_class(&class_id));
     let active_lens_id = rules
@@ -51,6 +57,9 @@ pub(crate) fn run_create(args: CreateArgs) -> Result<()> {
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(LensId::new);
+    if preview && !racial_traits.is_empty() {
+        report_racial_art_preview(&pack, &race, &racial_traits)?;
+    }
     let request = CreateRequest {
         id: String::new(),
         name,
@@ -68,6 +77,8 @@ pub(crate) fn run_create(args: CreateArgs) -> Result<()> {
         equipment_budget: equipment_budget.or(class_gold),
         advancement: Vec::new(),
         templates,
+        acquired_templates: parsed_acquired,
+        racial_trait_patches: racial_traits,
         deity,
         domains,
         active_lens_id,
@@ -77,6 +88,12 @@ pub(crate) fn run_create(args: CreateArgs) -> Result<()> {
     };
     let engine = Engine::new(pack);
     let draft = create_draft_with_engine(&engine, &request)?;
+    if preview {
+        let snapshot = engine.evaluate(&draft);
+        emit_sheet_output(&engine, &draft, &snapshot, format, theme, None)?;
+        report_creature_body_summary(snapshot.creature_body.as_ref());
+        return Ok(());
+    }
     if let Some(path) = out {
         let envelope = NativeSaveEnvelope::new(
             draft,
@@ -105,6 +122,8 @@ pub(crate) fn run_level_up(args: LevelUpArgs) -> Result<()> {
         spells,
         templates,
         replace_templates,
+        acquired_templates,
+        racial_traits,
         archetypes,
         fcbs,
         substitution_level,
@@ -141,6 +160,7 @@ pub(crate) fn run_level_up(args: LevelUpArgs) -> Result<()> {
         .map(LensId::new);
     let next_level = envelope.character.total_level().saturating_add(1);
     let parsed_fcbs = parse_fcb_args(&fcbs, next_level)?;
+    let parsed_acquired = parse_acquired_template_args(&acquired_templates)?;
     let primary_archetype = archetypes.first().cloned();
     let additional_archetypes: Vec<String> = archetypes.iter().skip(1).cloned().collect();
     let request = LevelUpRequest {
@@ -151,6 +171,8 @@ pub(crate) fn run_level_up(args: LevelUpArgs) -> Result<()> {
         spells,
         templates,
         replace_templates,
+        acquired_templates: parsed_acquired,
+        racial_trait_patches: racial_traits.clone(),
         archetype: primary_archetype,
         substitution_level,
         subclass,
@@ -172,6 +194,11 @@ pub(crate) fn run_level_up(args: LevelUpArgs) -> Result<()> {
             &request.class_id,
             &archetypes,
         )?;
+        let mut combined_arts = envelope.character.racial_trait_patches.clone();
+        combined_arts.extend(racial_traits.iter().cloned());
+        if !combined_arts.is_empty() {
+            report_racial_art_preview(engine.pack(), &envelope.character.race_id, &combined_arts)?;
+        }
         let before = engine.evaluate(&envelope.character);
         let mut candidate = envelope.character.clone();
         if let Some(lens_id) = requested_lens {
@@ -187,6 +214,7 @@ pub(crate) fn run_level_up(args: LevelUpArgs) -> Result<()> {
             after.base_attack_bonus - before.base_attack_bonus,
             after.armor_class - before.armor_class
         );
+        report_creature_body_summary(after.creature_body.as_ref());
         if !preview_draft.fcb_choices.is_empty() {
             let fcb_eval = evaluate_draft_fcbs(engine.pack(), &preview_draft);
             for summary in fcb_eval.by_key.values() {
@@ -258,4 +286,80 @@ fn report_archetype_preview(
         bail!("{}", conflict_lines.join("; "));
     }
     Ok(())
+}
+
+fn report_racial_art_preview(
+    pack: &pcgen_core::CompiledRulePack,
+    race_id: &str,
+    art_ids: &[String],
+) -> Result<()> {
+    let preview = preview_racial_art_stack(pack, race_id, art_ids)?;
+    if preview.compatible {
+        let replaced = preview
+            .replaced_slots
+            .iter()
+            .map(|slot| slot.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        eprintln!(
+            "racial art stack ({}): {} compatible (replaced=[{}], final_traits={})",
+            preview.race_name,
+            preview.stack_expression(),
+            replaced,
+            preview.final_traits.len(),
+        );
+        return Ok(());
+    }
+    let mut lines = Vec::new();
+    for conflict in &preview.conflicts {
+        let line = format!(
+            "racial art conflict ({}) at {}: {} [{}]",
+            preview.race_name,
+            conflict.path,
+            conflict.reason,
+            conflict.arts.join(", ")
+        );
+        eprintln!("{line}");
+        lines.push(line);
+    }
+    bail!("{}", lines.join("; "))
+}
+
+fn report_creature_body_summary(body: Option<&CreatureBody>) {
+    let Some(body) = body else {
+        return;
+    };
+    let type_desc = if body.subtypes.is_empty() {
+        body.creature_type.clone()
+    } else {
+        format!("{} ({})", body.creature_type, body.subtypes.join(", "))
+    };
+    let counts_as: Vec<&str> = body.counts_as.iter().map(String::as_str).collect();
+    let nonabilities: Vec<&str> = body.nonabilities.iter().map(String::as_str).collect();
+    let hp_stat = body.effective_hp_ability().unwrap_or("none");
+    let fort_stat = body.effective_fort_ability().unwrap_or("none");
+    let cost = match body.cost_model {
+        TemplateCostModel::LevelAdjustment => format!(
+            "LA={}",
+            body.level_adjustment
+                .map(|v| format!("{v:+}"))
+                .unwrap_or_else(|| "-".to_string())
+        ),
+        TemplateCostModel::CrAdjustment => format!(
+            "CR={}",
+            body.cr_adjustment
+                .map(|v| format!("{v:+}"))
+                .unwrap_or_else(|| "0".to_string())
+        ),
+    };
+    eprintln!(
+        "creature_body: {} | size={} | counts_as=[{}] | nonabilities=[{}] | hp_ability={} | fort_ability={} | {}",
+        type_desc,
+        body.size,
+        counts_as.join(", "),
+        nonabilities.join(", "),
+        hp_stat,
+        fort_stat,
+        cost,
+    );
 }

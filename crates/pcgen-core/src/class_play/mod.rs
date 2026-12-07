@@ -405,6 +405,6 @@ mod tests {
                 );
             }
         }
-        assert_eq!(seen.len(), 335, "expected exactly 335 serialized JSON keys");
+        assert_eq!(seen.len(), 301, "expected exactly 301 serialized JSON keys");
     }
 }

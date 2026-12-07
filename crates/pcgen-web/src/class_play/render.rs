@@ -113,8 +113,8 @@ fn compute_anchors(
         anchors.push(("defenses", "Damage & defenses"));
         show_air_section = !vis.show_all
             || engine.air_pool(d).is_ok()
-            || !d.class_play.divine.air_commands.is_empty()
-            || !d.class_play.divine.air_effects.is_empty();
+            || !d.encounter_ledger.air_commands().is_empty()
+            || !d.encounter_ledger.air_effects().is_empty();
         show_control_section = !vis.show_all
             || !d.class_play.arcane.spells.is_empty()
             || d.level_in_class("Incantatrix") > 0;
@@ -309,13 +309,13 @@ pub(super) fn render_air_section(
                 ));
                 out.push_str("<h3>Commanded creatures</h3>");
                 let mut commanded = StatusList::new();
-                for (target_id, hd) in &d.class_play.divine.air_commands {
+                for (target_id, hd) in d.encounter_ledger.air_commands() {
                     commanded.push_item(format!("{target_id}: {hd} HD"));
                 }
                 commanded.render_list(out);
                 out.push_str("<h3>Timed effects</h3>");
                 let mut timed = StatusList::new();
-                for (target_id, effect) in &d.class_play.divine.air_effects {
+                for (target_id, effect) in d.encounter_ledger.air_effects() {
                     timed.push_item(format!(
                         "{target_id}: {}, {} rounds remain",
                         effect.outcome, effect.rounds

@@ -210,7 +210,7 @@ impl Engine {
             "Dismissal while this power is suppressed needs source-specific handling; suppression does not itself end its duration",
         )?;
         let mut state = d.class_play.clone();
-        MantleGate::spend_action(&mut state, ActionCost::Standard)?;
+        MantleGate::spend_action(&mut state, &d.encounter_ledger, ActionCost::Standard)?;
         state
             .psionics
             .native_power_effects
@@ -478,12 +478,25 @@ impl Engine {
         let plan = self.prepare_manifestation_plan(d, class_request, swift_augmentation)?;
         let request = &class_request.manifestation;
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         refresh(&mut state, &mut facts)?;
-        let (outcomes, passed) =
-            self.resolve_manifestation_checks(d, &mut state, request, &plan, &mut facts)?;
-        let effect_id =
-            commit_manifestation_effect(&mut state, class_request, &plan, passed, &mut facts)?;
+        let (outcomes, passed) = self.resolve_manifestation_checks(
+            d,
+            &mut state,
+            &mut ledger,
+            request,
+            &plan,
+            &mut facts,
+        )?;
+        let effect_id = commit_manifestation_effect(
+            &mut state,
+            &ledger,
+            class_request,
+            &plan,
+            passed,
+            &mut facts,
+        )?;
         let now = state.scene.encounter.seconds;
         let after = plan.reserve_before - plan.cost;
         let save_dc = 10 + plan.definition.level as i32 + (plan.wisdom - 10).div_euclid(2);
@@ -523,7 +536,7 @@ impl Engine {
             plan.acquisition.source,
             plan.definition.source
         ));
-        MantleAuraEngine::finish(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
 
     fn prepare_manifestation_plan(
@@ -620,6 +633,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         request: &PowerManifestRequest,
         plan: &ManifestationPlan<'_>,
         facts: &mut Vec<String>,
@@ -639,6 +653,7 @@ impl Engine {
             }
             let base = distraction_base_dc(
                 state,
+                &d.encounter_ledger,
                 &input.distraction,
                 plan.grappled,
                 plan.entangled,
@@ -668,9 +683,10 @@ impl Engine {
                 &event_tag,
                 &request.source,
             )?);
-            let repose = crate::repose::consume(d, state, &event_tag, facts)?;
-            let fate =
-                crate::fate_granted::consume_concentration(d, state, &event_tag, die, facts)?;
+            let repose = crate::repose::consume(d, state, ledger, &event_tag, facts)?;
+            let fate = crate::fate_granted::consume_concentration(
+                d, state, ledger, &event_tag, die, facts,
+            )?;
             let context = MantleAuraEngine::draft_with_state(d, state);
             let total = self.skill_check_total(&context, "Concentration", Some(die), true)?
                 + i64::from(combat_bonus)
@@ -715,7 +731,7 @@ fn validate_manifestation_context(
     class_request: &ClassPowerManifestRequest,
     swift_augmentation: bool,
 ) -> EngineResult<()> {
-    crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+    crate::rogue_strike::require_synaptic_access(d, "self")?;
     let request = &class_request.manifestation;
     if swift_augmentation && request.power != NativePower::OffensivePrecognition {
         return Err(EngineError::not_implemented(
@@ -968,6 +984,7 @@ fn validate_power_reserve_and_preconditions(
 
 fn distraction_base_dc(
     state: &ClassPlay,
+    ledger: &pcgen_core::encounter_ledger::EncounterLedger,
     distraction: &PowerDistraction,
     grappled: bool,
     entangled: bool,
@@ -1038,13 +1055,7 @@ fn distraction_base_dc(
             if cast.hit_point_damage != Some(false)
                 || outcome.resisted
                 || outcome.effect != "full"
-                || state
-                    .scene
-                    .spell_defense_times
-                    .get(casting)
-                    .and_then(|events| events.get(&key))
-                    .copied()
-                    != Some(state.scene.encounter.seconds)
+                || ledger.spell_defense_time(casting, &key) != Some(state.scene.encounter.seconds)
             {
                 return Err(EngineError::rule_failure(
                     "Only an actual current nonresisted nondamaging effect supplies this distraction DC",
@@ -1082,6 +1093,7 @@ fn resolve_concentration_die(
 
 fn commit_manifestation_effect(
     state: &mut ClassPlay,
+    ledger: &pcgen_core::encounter_ledger::EncounterLedger,
     class_request: &ClassPowerManifestRequest,
     plan: &ManifestationPlan<'_>,
     passed: bool,
@@ -1091,6 +1103,7 @@ fn commit_manifestation_effect(
     let request = &class_request.manifestation;
     MantleGate::spend_action(
         state,
+        ledger,
         if plan.swift_action {
             ActionCost::Swift
         } else {

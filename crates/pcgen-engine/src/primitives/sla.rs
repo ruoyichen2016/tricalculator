@@ -118,6 +118,7 @@ pub fn resolve_concentration_check(
     engine: &Engine,
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     request: ConcentrationCheckRequest<'_>,
     facts: &mut Vec<String>,
 ) -> EngineResult<ConcentrationOutcome> {
@@ -128,6 +129,7 @@ pub fn resolve_concentration_check(
     let total = engine.actual_concentration_total(
         d,
         state,
+        ledger,
         crate::concentration::ConcentrationRoll {
             die,
             event: request.event,
@@ -150,11 +152,12 @@ pub fn resolve_sla_activation_injuries_checked(
     engine: &Engine,
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     spell_level: u32,
     injuries: &[SpellLikeActivationInjury],
     facts: &mut Vec<String>,
 ) -> EngineResult<bool> {
-    engine.resolve_sla_activation_injuries(d, state, spell_level, injuries, facts)
+    engine.resolve_sla_activation_injuries(d, state, ledger, spell_level, injuries, facts)
 }
 
 /// Resolves environmental Concentration checks during SLA activation at `spell_level`.
@@ -162,11 +165,12 @@ pub fn resolve_sla_environment_checks_checked(
     engine: &Engine,
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     spell_level: u32,
     checks: &[SpellLikeEnvironmentCheck],
     facts: &mut Vec<String>,
 ) -> EngineResult<bool> {
-    engine.resolve_sla_environment_checks(d, state, spell_level, checks, facts)
+    engine.resolve_sla_environment_checks(d, state, ledger, spell_level, checks, facts)
 }
 
 /// Resolves ongoing environmental Concentration checks while maintaining a spell/SLA.
@@ -174,11 +178,12 @@ pub fn resolve_ongoing_environment_checks_checked(
     engine: &Engine,
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     spell_level: u32,
     checks: &[SpellLikeEnvironmentCheck],
     facts: &mut Vec<String>,
 ) -> EngineResult<bool> {
-    engine.resolve_ongoing_environment_checks(d, state, spell_level, checks, facts)
+    engine.resolve_ongoing_environment_checks(d, state, ledger, spell_level, checks, facts)
 }
 
 /// Resolves a queued grappled-casting Concentration check for an SLA at `spell_level`.
@@ -186,10 +191,11 @@ pub fn resolve_grappled_casting_check_checked(
     engine: &Engine,
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     spell_level: i64,
     facts: &mut Vec<String>,
 ) -> EngineResult<bool> {
-    engine.resolve_grappled_casting_check(d, state, spell_level, facts)
+    engine.resolve_grappled_casting_check(d, state, ledger, spell_level, facts)
 }
 
 /// Computes the Spell Penetration / Greater Spell Penetration feat bonus for `d`.
@@ -509,6 +515,7 @@ mod tests {
         let engine = empty_engine();
         let mut d = base_draft();
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
 
         // Concentration check: 5 ranks + 2 CON + die 11 = 18 vs DC 18.
@@ -516,6 +523,7 @@ mod tests {
             &engine,
             &d,
             &mut state,
+            &mut ledger,
             ConcentrationCheckRequest {
                 die: 11,
                 dc: 18,

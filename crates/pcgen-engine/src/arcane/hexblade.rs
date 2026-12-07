@@ -762,7 +762,7 @@ impl Engine {
             .as_ref()
             .ok_or_else(|| EngineError::missing_evidence("Restore actual own-turn tracking"))?
             .turn;
-        if d.class_play.arcane.hexblade_curse_turn == Some(curse_turn) {
+        if d.encounter_ledger.hexblade_curse_turn() == Some(curse_turn) {
             return Err(EngineError::rule_failure(
                 "Complete Warrior errata permits only one Hexblade's Curse per round, regardless of remaining daily uses or the prior target's save",
             ));
@@ -853,7 +853,7 @@ impl Engine {
             1,
             "No Hexblade curse daily uses remain",
         )?;
-        state.arcane.hexblade_curse_turn = Some(curse_turn);
+        ledger.set_hexblade_curse_turn(Some(curse_turn));
         if saved {
             let until = state
                 .scene

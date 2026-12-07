@@ -346,7 +346,7 @@ impl Engine {
         )?;
         let flank_delta = crate::swashbuckler::melee_flank_delta(d, &r.defense.target)?;
         let kiai_bonus = crate::samurai::kiai_bonus(d);
-        crate::samurai::consume_kiai(&mut current.class_play, kiai_bonus, facts);
+        crate::samurai::consume_kiai(&mut current.encounter_ledger, kiai_bonus, facts);
         let power_penalty = crate::object_sunder::power_attack_penalty(d);
         let generic_attack = [
             "ALL",
@@ -387,12 +387,20 @@ impl Engine {
             facts,
         )?;
         crate::rogue_strike::require_supported_lurk_delivery(d)?;
-        crate::object_sunder::note_attack_roll(&mut current.class_play);
+        crate::object_sunder::note_attack_roll(
+            &mut current.class_play,
+            &mut current.encounter_ledger,
+        );
         facts.push(format!(
             "Melee touch d20 {die} + {bonus} vs touch AC {ac}; includes current Power Attack penalty -{power_penalty}; no weapon damage or Power Attack spell-damage bonus"
         ));
-        crate::feature_resolution::consume_feint(&mut current.class_play, &r.defense.target, facts);
-        let incorporeal_percentile = current.class_play.spirit.next_incorporeal_melee.take();
+        crate::feature_resolution::consume_feint(
+            &mut current.class_play,
+            &mut current.encounter_ledger,
+            &r.defense.target,
+            facts,
+        );
+        let incorporeal_percentile = current.encounter_ledger.take_next_incorporeal_melee();
         crate::combat::note_confusion_attack(d, &mut current.class_play, "self", &r.defense.target);
         if let Some(flank) = current.class_play.combat.tactics.next_melee_flank.take() {
             facts.push(format!(
@@ -415,8 +423,9 @@ impl Engine {
         if !attack_hit || blind_miss {
             facts.push("Touch missed; charge retained without spending another slot".into());
             return Ok(TouchAttackOutcome::Missed(Box::new(
-                crate::primitives::sla::finish_checked(
+                crate::primitives::sla::finish_ledger_checked(
                     current.class_play.clone(),
+                    current.encounter_ledger.clone(),
                     true,
                     std::mem::take(facts),
                 )?,

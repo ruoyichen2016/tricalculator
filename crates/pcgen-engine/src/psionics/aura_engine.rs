@@ -375,13 +375,19 @@ impl<'a> MantleGate<'a> {
         Ok(snapshot)
     }
 
-    pub(crate) fn spend_action(state: &mut ClassPlay, cost: ActionCost) -> EngineResult<()> {
+    pub(crate) fn spend_action(
+        state: &mut ClassPlay,
+        ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+        cost: ActionCost,
+    ) -> EngineResult<()> {
         match cost {
-            ActionCost::FullRound => crate::reactive_actions::spend_full_round_action(state),
-            ActionCost::Standard => crate::reactive_actions::spend_standard_action(state),
-            ActionCost::Move => crate::reactive_actions::spend_move_action(state),
-            ActionCost::Swift => crate::reactive_actions::spend_swift(state),
-            ActionCost::Immediate => crate::reactive_actions::spend_immediate(state),
+            ActionCost::FullRound => {
+                crate::reactive_actions::spend_full_round_action(state, ledger)
+            }
+            ActionCost::Standard => crate::reactive_actions::spend_standard_action(state, ledger),
+            ActionCost::Move => crate::reactive_actions::spend_move_action(state, ledger),
+            ActionCost::Swift => crate::reactive_actions::spend_swift(state, ledger),
+            ActionCost::Immediate => crate::reactive_actions::spend_immediate(state, ledger),
         }
     }
 
@@ -396,9 +402,10 @@ impl<'a> MantleGate<'a> {
 
     pub(crate) fn spend_focus_and_action(
         state: &mut ClassPlay,
+        ledger: &pcgen_core::encounter_ledger::EncounterLedger,
         cost: ActionCost,
     ) -> EngineResult<()> {
-        Self::spend_action(state, cost)?;
+        Self::spend_action(state, ledger, cost)?;
         state.psionics.psionic_focus = None;
         Ok(())
     }

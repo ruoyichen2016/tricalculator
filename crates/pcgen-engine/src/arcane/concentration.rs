@@ -168,6 +168,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut pcgen_core::class_play::ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         level: u32,
         checks: &[pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
         facts: &mut Vec<String>,
@@ -175,6 +176,7 @@ impl Engine {
         self.resolve_concentration_environment_checks(
             d,
             state,
+            ledger,
             EnvironmentChecksRequest {
                 level,
                 checks,
@@ -187,6 +189,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut pcgen_core::class_play::ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         level: u32,
         checks: &[pcgen_core::spelltheft::SpellLikeEnvironmentCheck],
         facts: &mut Vec<String>,
@@ -194,6 +197,7 @@ impl Engine {
         self.resolve_concentration_environment_checks(
             d,
             state,
+            ledger,
             EnvironmentChecksRequest {
                 level,
                 checks,
@@ -206,6 +210,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut pcgen_core::class_play::ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         req: EnvironmentChecksRequest<'_>,
         facts: &mut Vec<String>,
     ) -> EngineResult<bool> {
@@ -285,13 +290,7 @@ impl Engine {
                     let outcome = source.resolved.get(&key).ok_or_else(|| {
                         EngineError::missing_evidence("Resolve the source spell on self first")
                     })?;
-                    let when = d
-                        .class_play
-                        .scene
-                        .spell_defense_times
-                        .get(&event.casting)
-                        .and_then(|events| events.get(&key))
-                        .copied();
+                    let when = d.encounter_ledger.spell_defense_time(&event.casting, &key);
                     if source.hit_point_damage != Some(false)
                         || outcome.resisted
                         || outcome.effect != "full"
@@ -316,6 +315,7 @@ impl Engine {
             let total = self.actual_concentration_total(
                 d,
                 state,
+                ledger,
                 crate::concentration::ConcentrationRoll {
                     die: check.die,
                     event: &format!("sla-environment:{}:{index}", d.class_play.revision),
@@ -339,6 +339,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut pcgen_core::class_play::ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         spell_level: u32,
         injuries: &[pcgen_core::spelltheft::SpellLikeActivationInjury],
         facts: &mut Vec<String>,
@@ -426,6 +427,7 @@ impl Engine {
             let total = self.actual_concentration_total(
                 d,
                 state,
+                ledger,
                 crate::concentration::ConcentrationRoll {
                     die: injury.die,
                     event: &format!("sla-injury:{}:{}", d.class_play.revision, injury.hit_id),
@@ -513,12 +515,8 @@ impl Engine {
             EngineError::missing_evidence("Resolve the source spell on self first")
         })?;
         let seconds = d
-            .class_play
-            .scene
-            .spell_defense_times
-            .get(casting)
-            .and_then(|events| events.get(&outcome_key))
-            .copied()
+            .encounter_ledger
+            .spell_defense_time(casting, &outcome_key)
             .ok_or_else(|| {
                 EngineError::missing_evidence("Source spell resolution time unavailable")
             })?;
@@ -542,10 +540,12 @@ impl Engine {
             .checked_add(level)
             .ok_or_else(|| EngineError::overflow("Distraction DC overflow"))?;
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let total = self.actual_concentration_total(
             d,
             &mut state,
+            &mut ledger,
             crate::concentration::ConcentrationRoll {
                 die,
                 event: &format!("detection:{event}"),
@@ -576,7 +576,7 @@ impl Engine {
             }
         }
         facts.push(format!("{detection} source-spell distraction {event}: Concentration {total} vs DC {dc}; maintained {passed}. Uses frozen source DC plus detection spell level; no source effects, damage or resources are replayed."));
-        crate::primitives::sla::finish_checked(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
     pub fn resolve_detection_environment(
         &self,
@@ -669,11 +669,13 @@ impl Engine {
             }
         };
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let dc = base + level;
         let total = self.actual_concentration_total(
             d,
             &mut state,
+            &mut ledger,
             crate::concentration::ConcentrationRoll {
                 die,
                 event: &format!("detection:{event}"),
@@ -704,12 +706,13 @@ impl Engine {
             }
         }
         facts.push(format!("{detection} environmental distraction {event}: Concentration {total} vs DC {dc}, maintained {passed}. Spell level included; no Combat Casting bonus, extra action, resource refund or repeated event check."));
-        crate::primitives::sla::finish_checked(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
     pub(crate) fn resolve_grappled_casting_check(
         &self,
         d: &CharacterDraft,
         state: &mut pcgen_core::class_play::ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         effective_level: i64,
         facts: &mut Vec<String>,
     ) -> EngineResult<bool> {
@@ -734,6 +737,7 @@ impl Engine {
         let total = self.actual_concentration_total(
             d,
             state,
+            ledger,
             crate::concentration::ConcentrationRoll {
                 die: check.die,
                 event: &format!("grapple-casting:{}", d.class_play.revision),
@@ -758,6 +762,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut pcgen_core::class_play::ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         roll: ConcentrationRoll<'_>,
         facts: &mut Vec<String>,
     ) -> EngineResult<i64> {
@@ -775,8 +780,8 @@ impl Engine {
         facts.extend(crate::weaken_heart::trigger_attempt(
             state, "self", event, source,
         )?);
-        let fate = crate::fate_granted::consume_concentration(d, state, event, die, facts)?;
-        let repose = crate::repose::consume(d, state, event, facts)?;
+        let fate = crate::fate_granted::consume_concentration(d, state, ledger, event, die, facts)?;
+        let repose = crate::repose::consume(d, state, ledger, event, facts)?;
         let mut context = d.clone();
         context.class_play = state.clone();
         let total = if combat_casting {

@@ -72,6 +72,7 @@ pub(crate) fn resolve_draconic_sla_checks_checked(
     engine: &Engine,
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     timing: &DraconicSlaTiming<'_>,
     after_defensive_fact: Option<String>,
     facts: &mut Vec<String>,
@@ -80,6 +81,7 @@ pub(crate) fn resolve_draconic_sla_checks_checked(
         engine.actual_concentration_total(
             d,
             state,
+            ledger,
             crate::concentration::ConcentrationRoll {
                 die,
                 event: &timing.defensive_event,
@@ -97,6 +99,7 @@ pub(crate) fn resolve_draconic_sla_checks_checked(
     passed &= engine.resolve_sla_activation_injuries(
         d,
         state,
+        ledger,
         timing.spell_level,
         timing.injuries,
         facts,
@@ -104,6 +107,7 @@ pub(crate) fn resolve_draconic_sla_checks_checked(
     passed &= engine.resolve_sla_environment_checks(
         d,
         state,
+        ledger,
         timing.spell_level,
         timing.environment,
         facts,
@@ -112,20 +116,22 @@ pub(crate) fn resolve_draconic_sla_checks_checked(
         passed &= engine.resolve_grappled_casting_check(
             d,
             state,
+            ledger,
             i64::from(timing.spell_level),
             facts,
         )?;
-        crate::reactive_actions::spend_immediate(state)?;
+        crate::reactive_actions::spend_immediate(state, ledger)?;
     } else {
-        crate::reactive_actions::spend_standard_action(state)?;
+        crate::reactive_actions::spend_standard_action(state, ledger)?;
         passed &= engine.resolve_grappled_casting_check(
             d,
             state,
+            ledger,
             i64::from(timing.spell_level),
             facts,
         )?;
         if timing.has_recipients {
-            crate::reactive_actions::spend_swift(state)?;
+            crate::reactive_actions::spend_swift(state, ledger)?;
         }
     }
     crate::touch_charges::discharge(state, timing.discharge_reason);
@@ -690,7 +696,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state)?;
+        crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
         state
             .combat
             .spider_climb_traversals
@@ -701,9 +707,11 @@ impl Engine {
                 own_turn: turn,
                 seconds: state.scene.encounter.seconds,
             });
-        crate::five_foot_step::note_movement(&mut state);
-        finish_checked(
+        let mut ledger = d.encounter_ledger.clone();
+        crate::five_foot_step::note_movement(&state, &mut ledger);
+        crate::primitives::sla::finish_ledger_checked(
             state,
+            ledger,
             true,
             vec![format!(
                 "{source:?}: traversed {distance_feet} feet along {surface:?}, one actual move action, no Climb check required. Both hands remain free; no running. Retains Dexterity to AC and grants opponents no special climbing attack bonus. This records traversed progress; update scene position/elevation separately. Independent hazards and interruptions are not negated."
@@ -829,11 +837,13 @@ impl Engine {
         }
         let (cl, dc, _) = draconic_sla_cl_and_dc_checked(self, d, spell_level)?;
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let passed = resolve_draconic_sla_checks_checked(
             self,
             d,
             &mut state,
+            &mut ledger,
             &DraconicSlaTiming {
                 spell_level,
                 defensive_die,
@@ -892,7 +902,7 @@ impl Engine {
                 facts: facts.clone(),
             },
         );
-        finish_checked(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
 
     /// PHB II p.13 and the equivalent Feather Fall spell; actual free fall only.
@@ -959,11 +969,13 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let passed = resolve_draconic_sla_checks_checked(
             self,
             d,
             &mut state,
+            &mut ledger,
             &DraconicSlaTiming {
                 spell_level: 1,
                 defensive_die,
@@ -1046,7 +1058,7 @@ impl Engine {
                 facts: facts.clone(),
             },
         );
-        finish_checked(state, passed, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, passed, facts)
     }
 
     pub fn draconic_endure_elements_protects(

@@ -379,7 +379,7 @@ impl Engine {
             "A dismissible touch-range illumination must be within its original caster's touch range",
         )?;
         let mut state = d.class_play.clone();
-        MantleGate::spend_action(&mut state, ActionCost::Standard)?;
+        MantleGate::spend_action(&mut state, &d.encounter_ledger, ActionCost::Standard)?;
         end_source_target(
             &mut state,
             casting,

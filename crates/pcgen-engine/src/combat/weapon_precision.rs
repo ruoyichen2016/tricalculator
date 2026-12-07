@@ -167,10 +167,16 @@ fn resolve_base_precision_damage(
 
     let mut precision_context = d.clone();
     precision_context.class_play = commit.state.clone();
-    precision_context.class_play.psionics.lurk_deceptive_strike = commit.lurk.deceptive.take();
-    precision_context.class_play.psionics.lurk_sneak_constructs =
-        commit.lurk.sneak_constructs.take();
-    precision_context.class_play.psionics.lurk_sneak_undead = commit.lurk.sneak_undead.take();
+    precision_context.encounter_ledger = commit.ledger.clone();
+    precision_context
+        .encounter_ledger
+        .set_lurk_deceptive_strike(commit.lurk.deceptive.take());
+    precision_context
+        .encounter_ledger
+        .set_lurk_sneak_constructs(commit.lurk.sneak_constructs.take());
+    precision_context
+        .encounter_ledger
+        .set_lurk_sneak_undead(commit.lurk.sneak_undead.take());
     precision_context.class_play.psionics.lurk_extra_sneak = commit.lurk.extra_sneak.take();
     if !crate::psionic_focus::focused(&commit.state) {
         if let Some(queued) = commit.queued.sneak_attack.as_mut() {

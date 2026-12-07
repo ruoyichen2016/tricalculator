@@ -7,17 +7,8 @@ define_play_section! {
     pub struct MartialStealthPlay {
         pub stunning_fist_stuns: Vec<StunningFistStun>,
         pub stunned_held_drops: Vec<StunnedHeldDrop>,
-        pub stunning_fist_used_turn: Option<u64>,
         pub devoted_inquisitor_dazes: Vec<DevotedInquisitorDaze>,
-        pub ascetic_mage_empowerment: Option<AsceticMageEmpowerment>,
         pub empty_body: Option<EmptyBodyState>,
-        /// Dimension Door action lock in the encounter's six-second turn model.
-        pub dimension_door_actions_until: Option<u64>,
-        /// Actual own-turn identity takes precedence over legacy elapsed seconds.
-        pub dimension_door_action_turn: Option<u64>,
-        pub pending_quivering_palm: Option<String>,
-        /// Victim -> absolute expiration; multiple weekly uses may overlap.
-        pub quivering_palms: BTreeMap<String, u64>,
         pub traps: BTreeMap<String, crate::rogue::TrapRecord>,
         pub trap_weapon_attacks: BTreeMap<String, crate::rogue::TrapWeaponAttack>,
         pub slippery_mind: BTreeMap<String, crate::rogue::SlipperyMindRetry>,

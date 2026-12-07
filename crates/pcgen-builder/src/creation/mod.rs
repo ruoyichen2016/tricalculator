@@ -1,5 +1,6 @@
 //! Rule-pack-aware character creation, level-up, and preview workflows.
 
+mod ancestry;
 mod archetypes;
 mod draft;
 mod fcb;
@@ -8,6 +9,13 @@ mod preview;
 #[cfg(test)]
 mod tests;
 
+pub use ancestry::{
+    effective_draft_rule_lens, group_races_by_family, is_playable_character_lineage,
+    parse_acquired_template_spec, preview_creature_body, preview_racial_art_stack,
+    validate_draft_creature_body, validate_racial_art_stack, CreatureBodyPreview, RaceBranchEntry,
+    RaceFamilyGroup, RaceFamilyTree, RacialArtConflictDetail, RacialArtEntry,
+    RacialArtStackPreview, ResolvedRacialTrait,
+};
 pub use archetypes::{
     collect_draft_archetypes_by_class, preview_archetype_stack, preview_draft_archetypes,
     validate_archetype_stack, validate_draft_archetypes, variant_to_slot_patch,
@@ -102,6 +110,12 @@ pub struct CreateRequest {
     /// Applied creature templates.
     #[serde(default)]
     pub templates: Vec<String>,
+    /// Chronologically ordered acquired templates with explicit acquisition character level.
+    #[serde(default)]
+    pub acquired_templates: Vec<pcgen_core::creature_body::AcquiredTemplateStep>,
+    /// Selected Alternate Racial Trait (ART) patch IDs applied to the race's `traits.*` `SlotTree`.
+    #[serde(default)]
+    pub racial_trait_patches: Vec<String>,
     /// Optional starting-gold budget; equipment cost is summed and checked.
     #[serde(default)]
     pub equipment_budget: Option<f64>,
@@ -141,6 +155,12 @@ pub struct LevelUpRequest {
     /// Replace the draft's template list instead of appending to it.
     #[serde(default)]
     pub replace_templates: bool,
+    /// Chronologically ordered acquired templates added during level-up.
+    #[serde(default)]
+    pub acquired_templates: Vec<pcgen_core::creature_body::AcquiredTemplateStep>,
+    /// Optional Alternate Racial Trait (ART) patch IDs validated and merged onto the draft.
+    #[serde(default)]
+    pub racial_trait_patches: Vec<String>,
     /// Optional archetype / alternate ability variant id for this level.
     #[serde(default)]
     pub archetype: Option<String>,

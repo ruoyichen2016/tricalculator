@@ -788,7 +788,10 @@ impl Engine {
             work.time_dice.iter().sum::<u32>()
         };
         let mut working = d.clone();
-        crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
+        crate::reactive_actions::spend_full_round_action(
+            &mut working.class_play,
+            &working.encounter_ledger,
+        )?;
         let elapsed = self.advance_ability_time(&working, rounds * 6)?;
         working.class_play = elapsed.state;
         let mut result =

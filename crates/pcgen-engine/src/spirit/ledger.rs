@@ -312,7 +312,6 @@ fn sync_spirit_pools(
 ) {
     let level = d.level_in_class("Spirit Shaman");
     let daily = &state.scene.resources.daily;
-    let weekly = &state.scene.resources.weekly;
 
     sync_max_pool(
         ledger,
@@ -338,11 +337,12 @@ fn sync_spirit_pools(
         spirit_warding_daily_capacity(level),
         PoolResetCadence::Daily,
     );
+    let recall_spent = ledger.weekly_resource_spent(RECALL_SPIRIT_WEEKLY_KEY);
     sync_max_pool(
         ledger,
         self_actor,
         RECALL_SPIRIT_POOL_ID,
-        weekly.get(RECALL_SPIRIT_WEEKLY_KEY).copied().unwrap_or(0),
+        recall_spent,
         recall_spirit_weekly_capacity(level),
         PoolResetCadence::Manual,
     );
@@ -817,20 +817,6 @@ fn mirror_ledger_into_play(state: &mut ClassPlay, ledger: &EncounterLedger) {
             }
         }
     }
-    if let Some(pool) = ledger.pools.get(&PoolKey::new(
-        self_actor,
-        PoolId::new(RECALL_SPIRIT_POOL_ID),
-    )) {
-        if pool.spent > 0 {
-            let entry = state
-                .scene
-                .resources
-                .weekly
-                .entry(RECALL_SPIRIT_WEEKLY_KEY.into())
-                .or_default();
-            *entry = (*entry).max(pool.spent);
-        }
-    }
     let _ = now;
 }
 
@@ -894,25 +880,12 @@ pub(crate) fn hydrate_weekly_pool_into_draft(
     exhausted_msg: &str,
 ) -> EngineResult<CharacterDraft> {
     let key = PoolKey::new(ActorId::new("self"), PoolId::new(pool_id));
-    let mut working = d.clone();
+    let _ = weekly_key;
+    let working = d.clone();
     if let Some(pool) = staged.pools.get(&key) {
         if pool.remaining() == 0 {
             return Err(EngineError::rule_failure(exhausted_msg));
         }
-        let mirror = working
-            .class_play
-            .scene
-            .resources
-            .weekly
-            .get(weekly_key)
-            .copied()
-            .unwrap_or(0);
-        working
-            .class_play
-            .scene
-            .resources
-            .weekly
-            .insert(weekly_key.into(), mirror.max(pool.spent));
     }
     Ok(working)
 }
@@ -1613,9 +1586,8 @@ mod tests {
         );
         assert_eq!((recall_pool.spent, recall_pool.remaining()), (1, 0));
 
-        // Clearing ClassPlay weekly mirror cannot bypass EncounterLedger's spent weekly pool.
+        // EncounterLedger's spent weekly pool blocks a second weekly use cleanly.
         retry_shaman.encounter_ledger = shaman.encounter_ledger.clone();
-        retry_shaman.class_play.scene.resources.weekly.clear();
         let blocked = engine.recall_spirit(&retry_shaman, req);
         assert!(matches!(blocked, Err(EngineError::RuleFailure(_))));
     }

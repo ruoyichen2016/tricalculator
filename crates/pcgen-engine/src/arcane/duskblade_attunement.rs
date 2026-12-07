@@ -162,7 +162,7 @@ impl Engine {
             suppressed,
             actual_context,
         } = ctx;
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+        crate::rogue_strike::require_synaptic_access(d, "self")?;
         crate::native_charge::require_ordinary_action(d)?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
@@ -204,6 +204,7 @@ impl Engine {
             let total = self.actual_concentration_total(
                 d,
                 &mut state,
+                &mut next_ledger,
                 crate::concentration::ConcentrationRoll {
                     die,
                     event: &format!("attunement-defensive:{}", d.class_play.revision),
@@ -222,16 +223,25 @@ impl Engine {
                 die: injury.die,
             })
             .collect::<Vec<_>>();
-        passed &= self.resolve_sla_activation_injuries(d, &mut state, 0, &injuries, &mut facts)?;
+        passed &= self.resolve_sla_activation_injuries(
+            d,
+            &mut state,
+            &mut next_ledger,
+            0,
+            &injuries,
+            &mut facts,
+        )?;
         passed &= self.resolve_sla_environment_checks(
             d,
             &mut state,
+            &mut next_ledger,
             0,
             &activation.environment,
             &mut facts,
         )?;
-        passed &= self.resolve_grappled_casting_check(d, &mut state, 0, &mut facts)?;
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        passed &=
+            self.resolve_grappled_casting_check(d, &mut state, &mut next_ledger, 0, &mut facts)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state.scene.resources.daily.insert(KEY.into(), used + 1);
         facts.push(format!(
             "Arcane Attunement activation passed {passed}: one standard action and shared use {}/{cap} spent; no spell slot, components or armor failure. Source: {source}",
@@ -874,7 +884,7 @@ impl Engine {
                 ));
             }
         }
-        crate::reactive_actions::spend_move_action(&mut state)?;
+        crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
         let lights = state
             .arcane
             .dancing_lights
@@ -930,7 +940,7 @@ impl Engine {
                 "No active Dancing Lights to dismiss",
             ));
         }
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state
             .arcane
             .dancing_lights
@@ -1200,7 +1210,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state
             .arcane
             .ghost_sounds
@@ -1475,7 +1485,7 @@ impl Engine {
         let mut state = d.class_play.clone();
         if retry && listener == "self" {
             crate::monk_actions::require_action_available(d)?;
-            crate::reactive_actions::spend_move_action(&mut state)?;
+            crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
         }
         state.arcane.ghost_sound_listen_checks.insert(
             event.into(),

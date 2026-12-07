@@ -179,10 +179,8 @@ impl Engine {
                 .cleric_domain_slots_spent()
                 .is_empty()
                 || current
-                    .class_play
-                    .scene
-                    .resources
-                    .prepared_spent
+                    .encounter_ledger
+                    .all_prepared_spells_spent()
                     .iter()
                     .any(|(key, spent)| key.starts_with("cleric|") && *spent > 0))
         {

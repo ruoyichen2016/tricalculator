@@ -250,6 +250,7 @@ impl Engine {
                 d, &mut state, prepared, r, n, &mut facts,
             )?;
         }
+        let mut ledger = d.encounter_ledger.clone();
         if !is_negated_effect(effect) {
             self.resolve_touch_impact(
                 &crate::spell_impacts::TouchImpactContext {
@@ -262,6 +263,7 @@ impl Engine {
                     victim_hp_before,
                 },
                 &mut state,
+                &mut ledger,
                 &mut facts,
             )?;
         }
@@ -315,12 +317,7 @@ impl Engine {
             &mut facts,
         );
         let seconds = state.scene.encounter.seconds;
-        state
-            .scene
-            .spell_defense_times
-            .entry(casting.into())
-            .or_default()
-            .insert(prepared.event_key.clone(), seconds);
+        ledger.set_spell_defense_time(casting, &prepared.event_key, seconds);
         if prepared.cast.spell.eq_ignore_ascii_case("Magic Missile") {
             crate::magic_missile::finish_if_resolved(&mut state, casting);
         }
@@ -333,7 +330,7 @@ impl Engine {
             .ok_or_else(|| EngineError::overflow("Revision overflow"))?;
         Ok(PlayResult {
             state,
-            ledger: None,
+            ledger: Some(ledger),
             success: true,
             facts,
         })

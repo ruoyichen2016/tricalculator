@@ -182,6 +182,33 @@ fn render_chronicle_section(
                     encode_tex_clamped(&init_line, 96)
                 );
             }
+            if let Some(ancestry) = &ch.ancestry_summary {
+                let _ = writeln!(
+                    out,
+                    "{{\\gladiusFontMicro\\color{{GladiusMuted}}\\textbf{{Creature Body:}} {}}}\\\\[2pt]",
+                    encode_tex_clamped(ancestry, 108)
+                );
+            }
+            if !ch.template_badges.is_empty() {
+                let badges: Vec<String> = ch
+                    .template_badges
+                    .iter()
+                    .take(6)
+                    .map(|b| format!("\\gladiusBadge{{{}}}", encode_tex_clamped(b, 32)))
+                    .collect();
+                let _ = writeln!(
+                    out,
+                    "{{\\gladiusFontMicro\\textbf{{Template Timeline:}} {}}}\\\\[2pt]",
+                    badges.join(" ")
+                );
+            }
+            if !ch.active_racial_traits.is_empty() {
+                let _ = writeln!(
+                    out,
+                    "{{\\gladiusFontMicro\\color{{GladiusMuted}}\\textbf{{Active Racial Traits:}} {}}}\\\\[3pt]",
+                    encode_tex_clamped(&ch.active_racial_traits.join(", "), 108)
+                );
+            }
 
             if !include_chronicle {
                 out.push_str("{\\gladiusFontCaption\\color{GladiusMuted}Detailed level-by-level chronicle collapsed by export configuration (enable include\\_chronicle to expand).}\\\\[3pt]\n");

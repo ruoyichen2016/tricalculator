@@ -144,9 +144,12 @@ pub(crate) fn refresh_stunned_held_objects(
         drop_stunned_objects(state, &target, &source, false, facts);
     }
 }
-pub(crate) fn stunning_fist_declaration_active(state: &pcgen_core::class_play::ClassPlay) -> bool {
+pub(crate) fn stunning_fist_declaration_active(
+    state: &pcgen_core::class_play::ClassPlay,
+    ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+) -> bool {
     match (
-        state.martial_stealth.stunning_fist_used_turn,
+        ledger.stunning_fist_used_turn(),
         state.combat.tactics.reactive_actions.as_ref(),
     ) {
         (Some(used), Some(turn)) => used == turn.turn,
@@ -208,6 +211,7 @@ pub(crate) fn step_distance(ax: i32, ay: i32, bx: i32, by: i32) -> u64 {
 
 pub(crate) fn require_teleport_action_available(
     state: &pcgen_core::class_play::ClassPlay,
+    enc_ledger: &pcgen_core::encounter_ledger::EncounterLedger,
 ) -> EngineResult<()> {
     crate::time_mantle::require_no_due_damage(state)?;
     crate::loyal_death::require_no_due(state)?;
@@ -217,13 +221,12 @@ pub(crate) fn require_teleport_action_available(
         ));
     }
     let locked = match (
-        state.martial_stealth.dimension_door_action_turn,
+        enc_ledger.dimension_door_action_turn(),
         state.combat.tactics.reactive_actions.as_ref(),
     ) {
         (Some(turn), Some(ledger)) => turn == ledger.turn,
-        _ => state
-            .martial_stealth
-            .dimension_door_actions_until
+        _ => enc_ledger
+            .dimension_door_actions_until()
             .is_some_and(|until| until > state.scene.encounter.seconds),
     };
     if locked {
@@ -310,7 +313,7 @@ pub(crate) fn require_action_available(d: &CharacterDraft) -> EngineResult<()> {
             "Resolve Empty Body materialization before taking another action",
         ));
     }
-    require_teleport_action_available(&d.class_play)
+    require_teleport_action_available(&d.class_play, &d.encounter_ledger)
 }
 
 pub(crate) fn material_space_occupied(
@@ -332,12 +335,13 @@ pub(crate) fn material_space_occupied(
 /// Commit the declared attack's physical result without another revision.
 pub(crate) fn resolve_declared_blow(
     state: &mut pcgen_core::class_play::ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     level: u32,
     target: &str,
     dealt_damage: bool,
     facts: &mut Vec<String>,
 ) -> EngineResult<bool> {
-    let Some(declared_target) = state.martial_stealth.pending_quivering_palm.take() else {
+    let Some(declared_target) = ledger.take_pending_quivering_palm() else {
         return Ok(false);
     };
     if crate::spellthief::supernatural_use_blocked(state, "self") {
@@ -372,10 +376,7 @@ pub(crate) fn resolve_declared_blow(
             .seconds
             .checked_add(u64::from(level) * 86400)
             .ok_or_else(|| EngineError::overflow("Time overflow"))?;
-        state
-            .martial_stealth
-            .quivering_palms
-            .insert(target.into(), until);
+        ledger.set_quivering_palm(target, until);
     }
     facts.push(format!(
         "{target}: declared Quivering Palm established {success}; weekly use spent"
@@ -471,7 +472,7 @@ impl Engine {
         d: &CharacterDraft,
         event: &pcgen_core::tactics::OpportunityEvent,
     ) -> EngineResult<pcgen_core::class_play::ClassPlay> {
-        require_teleport_action_available(&d.class_play)?;
+        require_teleport_action_available(&d.class_play, &d.encounter_ledger)?;
         if crate::combat::condition(&d.class_play, "self", "unconscious")
             || crate::combat::condition(&d.class_play, "self", "helpless")
         {
@@ -807,7 +808,7 @@ impl Engine {
         target: &str,
         fortitude_roll: u32,
     ) -> EngineResult<crate::class_play::PlayResult> {
-        let synced = ledger::prepare_martial_ledger(d)?;
+        let mut synced = ledger::prepare_martial_ledger(d)?;
         let mut working = d.clone();
         ledger::hydrate_daily_pool_from_ledger(
             &mut working,
@@ -849,10 +850,7 @@ impl Engine {
                 "Choose another registered target and a Fortitude d20 from 1 to 20",
             ));
         }
-        if d.class_play
-            .martial_stealth
-            .stunning_fist_used_turn
-            .is_some()
+        if synced.stunning_fist_used_turn().is_some()
             && d.class_play.combat.tactics.reactive_actions.is_none()
         {
             return Err(EngineError::missing_evidence(
@@ -861,11 +859,8 @@ impl Engine {
         }
         let used_this_round =
             if let Some(turn) = d.class_play.combat.tactics.reactive_actions.as_ref() {
-                d.class_play.martial_stealth.stunning_fist_used_turn == Some(turn.turn)
-                    || d.class_play
-                        .martial_stealth
-                        .stunning_fist_used_turn
-                        .is_none()
+                synced.stunning_fist_used_turn() == Some(turn.turn)
+                    || synced.stunning_fist_used_turn().is_none()
                         && d.class_play.combat.tactics.stunning_fist_next_use
                             > d.class_play.scene.encounter.seconds
             } else {
@@ -896,12 +891,14 @@ impl Engine {
             target: target.into(),
             fortitude_roll,
         });
-        state.martial_stealth.stunning_fist_used_turn = state
-            .combat
-            .tactics
-            .reactive_actions
-            .as_ref()
-            .map(|turn| turn.turn);
+        synced.set_stunning_fist_used_turn(
+            state
+                .combat
+                .tactics
+                .reactive_actions
+                .as_ref()
+                .map(|turn| turn.turn),
+        );
         state.combat.tactics.stunning_fist_next_use = state
             .scene
             .encounter
@@ -920,6 +917,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut pcgen_core::class_play::ClassPlay,
+        ledger: &pcgen_core::encounter_ledger::EncounterLedger,
         hit: StunningFistHit<'_>,
         facts: &mut Vec<String>,
     ) -> EngineResult<()> {
@@ -929,7 +927,7 @@ impl Engine {
             unarmed,
             qualifying_sneak,
         } = hit;
-        if !stunning_fist_declaration_active(state) {
+        if !stunning_fist_declaration_active(state, ledger) {
             state.combat.tactics.stunning_fist = None;
             return Ok(());
         }
@@ -1227,7 +1225,10 @@ impl Engine {
                 .checked_add(6)
                 .ok_or_else(|| EngineError::overflow("Time overflow"))?,
         });
-        crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
+        crate::reactive_actions::spend_full_round_action(
+            &mut working.class_play,
+            &working.encounter_ledger,
+        )?;
         let mut facts = vec![
             "Flurry consumes a full attack; remaining attacks omitted from this action are forfeited."
                 .into(),
@@ -1239,6 +1240,9 @@ impl Engine {
             if let Some(save) = strike.stunning_fist_save {
                 let declaration =
                     self.declare_stunning_fist(&working, &strike.attack.target, save)?;
+                if declaration.ledger.is_some() {
+                    ledger_changed = true;
+                }
                 facts.extend(declaration.apply_to(&mut working));
             }
             let outcome = self.weapon_hit_in_routine(&working, &strike.attack, penalty, true)?;
@@ -1336,13 +1340,13 @@ impl Engine {
             "Use source-bound external attack ward operations instead of ordinary editing",
         )?;
         reject_if_changed(
-            &b.combat.samurai_kiai_turn,
-            &a.combat.samurai_kiai_turn,
+            &before.encounter_ledger.samurai_kiai_turn(),
+            &after.encounter_ledger.samurai_kiai_turn(),
             "Use native Kiai Smite activation and actual turns instead of rewriting its per-round limit",
         )?;
         reject_if_changed(
-            &b.arcane.hexblade_curse_turn,
-            &a.arcane.hexblade_curse_turn,
+            &before.encounter_ledger.hexblade_curse_turn(),
+            &after.encounter_ledger.hexblade_curse_turn(),
             "Use native Hexblade's Curse and actual turns instead of rewriting its per-round limit",
         )?;
         reject_if_changed(
@@ -1351,8 +1355,8 @@ impl Engine {
             "Use source-bound curse removal instead of rewriting Hexblade curse termination history",
         )?;
         reject_if_changed(
-            &b.martial_stealth.stunning_fist_used_turn,
-            &a.martial_stealth.stunning_fist_used_turn,
+            &before.encounter_ledger.stunning_fist_used_turn(),
+            &after.encounter_ledger.stunning_fist_used_turn(),
             "Use native Stunning Fist declarations and actual turn boundaries instead of rewriting its round allowance",
         )?;
         reject_if_changed(
@@ -1371,8 +1375,8 @@ impl Engine {
             "Use native Devoted Inquisitor delivery, cures and actual turns instead of editing daze history",
         )?;
         reject_if_changed(
-            &b.combat.mounted_combat_used_turn,
-            &a.combat.mounted_combat_used_turn,
+            &before.encounter_ledger.mounted_combat_used_turn(),
+            &after.encounter_ledger.mounted_combat_used_turn(),
             "Use actual Mounted Combat reactions and turn boundaries instead of rewriting their round allowance",
         )?;
         reject_if_changed(
@@ -1394,8 +1398,14 @@ impl Engine {
             "Use native Shield Ally activation, absorption and actual turn boundaries instead of editing protection or its full-absorption allowance",
         )?;
         reject_if_changed(
-            &(&b.combat.five_foot_steps, &b.combat.ordinary_movement_turn),
-            &(&a.combat.five_foot_steps, &a.combat.ordinary_movement_turn),
+            &(
+                &b.combat.five_foot_steps,
+                before.encounter_ledger.ordinary_movement_turn(),
+            ),
+            &(
+                &a.combat.five_foot_steps,
+                after.encounter_ledger.ordinary_movement_turn(),
+            ),
             "Use actual five-foot-step movement instead of ordinary editing",
         )?;
         reject_if_changed(
@@ -1433,13 +1443,13 @@ impl Engine {
             "Use native Lacerate anatomy, declaration and effect operations instead of ordinary editing",
         )?;
         reject_if_changed(
-            &b.combat.power_attack_round,
-            &a.combat.power_attack_round,
+            &before.encounter_ledger.power_attack_round(),
+            &after.encounter_ledger.power_attack_round(),
             "Record Power Attack through its actual own-turn operation instead of ordinary editing",
         )?;
         reject_if_changed(
-            &b.combat.native_attack_roll_turn,
-            &a.combat.native_attack_roll_turn,
+            &before.encounter_ledger.native_attack_roll_turn(),
+            &after.encounter_ledger.native_attack_roll_turn(),
             "Native attack timing cannot be rewritten through ordinary editing",
         )?;
         reject_if_changed(
@@ -1760,7 +1770,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state
             .scene
             .resources
@@ -1828,7 +1838,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         if voluntary {
-            crate::reactive_actions::spend_standard_action(&mut state)?;
+            crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         }
         let effect = state
             .martial_stealth
@@ -2156,7 +2166,11 @@ impl Engine {
             &destinations,
         )?;
         self.record_group_passenger_outcomes(d, req, dice_count, &mut result)?;
-        crate::feature_resolution::refresh_aura_conditions(&mut result.state);
+        if let Some(ledger) = result.ledger.as_mut() {
+            crate::feature_resolution::refresh_ledger_aura_state(&mut result.state, ledger);
+        } else {
+            crate::feature_resolution::refresh_aura_conditions(&mut result.state);
+        }
         Ok(result)
     }
 
@@ -2284,7 +2298,7 @@ impl Engine {
         if origin.dead || origin.unconscious || crate::bard::fascinated(d, "self") {
             return Err(EngineError::rule_failure("The monk cannot act"));
         }
-        require_teleport_action_available(&d.class_play)?;
+        require_teleport_action_available(&d.class_play, &d.encounter_ledger)?;
         if !within_maximum_load {
             return Err(EngineError::rule_failure(
                 "Carried objects must be within maximum load",
@@ -2343,27 +2357,30 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        let mut ledger = d.encounter_ledger.clone();
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state
             .scene
             .resources
             .daily
             .insert("monk_abundant_step".into(), 1);
         let blocked = crate::combat::condition(&state, "self", "dimensional_anchor");
-        state.martial_stealth.dimension_door_actions_until = Some(
+        ledger.set_dimension_door_actions_until(Some(
             state
                 .scene
                 .encounter
                 .seconds
                 .checked_add(6)
                 .ok_or_else(|| EngineError::overflow("Time overflow"))?,
+        ));
+        ledger.set_dimension_door_action_turn(
+            state
+                .combat
+                .tactics
+                .reactive_actions
+                .as_ref()
+                .map(|ledger| ledger.turn),
         );
-        state.martial_stealth.dimension_door_action_turn = state
-            .combat
-            .tactics
-            .reactive_actions
-            .as_ref()
-            .map(|ledger| ledger.turn);
         if !blocked && arrived {
             destination.path = pcgen_core::class_play::TargetPath::Clear;
             state.scene.actors.insert("self".into(), destination);
@@ -2386,12 +2403,12 @@ impl Engine {
                 &mut facts,
             )?;
         }
-        crate::feature_resolution::refresh_aura_conditions(&mut state);
+        crate::feature_resolution::refresh_ledger_aura_state(&mut state, &mut ledger);
         facts.push(format!(
             "Abundant Step: standard action, caster level {caster_level}, range {range} feet; arrived {}; dimensional anchor blocked {blocked}; daily use and attempted action spent",
             arrived && !blocked
         ));
-        crate::feature_resolution::finish(state, !blocked && arrived, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, !blocked && arrived, facts)
     }
 
     pub fn declare_quivering_palm(
@@ -2416,37 +2433,26 @@ impl Engine {
         if !d.class_play.scene.actors.contains_key(target) || target == "self" {
             return Err(EngineError::invalid_input("Choose another creature"));
         }
-        if d.class_play
-            .martial_stealth
-            .pending_quivering_palm
-            .is_some()
-        {
+        if d.encounter_ledger.pending_quivering_palm().is_some() {
             return Err(EngineError::rule_failure(
                 "Resolve the previously declared strike first",
             ));
         }
-        if d.class_play
-            .scene
-            .resources
-            .weekly
-            .get("monk_quivering_palm")
-            .copied()
-            .unwrap_or(0)
+        if d.encounter_ledger
+            .weekly_resource_spent("monk_quivering_palm")
             > 0
         {
             return Err(EngineError::rule_failure(
                 "Quivering Palm's weekly use has been spent",
             ));
         }
-        let mut state = d.class_play.clone();
-        state
-            .scene
-            .resources
-            .weekly
-            .insert("monk_quivering_palm".into(), 1);
-        state.martial_stealth.pending_quivering_palm = Some(target.into());
-        crate::feature_resolution::finish(
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_weekly_resource_spent("monk_quivering_palm", 1);
+        ledger.set_pending_quivering_palm(Some(target));
+        crate::feature_resolution::finish_ledger(
             state,
+            ledger,
             true,
             vec!["Quivering Palm declared before the attack; weekly use spent.".into()],
         )
@@ -2461,23 +2467,24 @@ impl Engine {
         incorporeal: bool,
     ) -> EngineResult<crate::class_play::PlayResult> {
         let target = d
-            .class_play
-            .martial_stealth
-            .pending_quivering_palm
-            .as_ref()
+            .encounter_ledger
+            .pending_quivering_palm()
+            .map(str::to_string)
             .ok_or_else(|| {
                 EngineError::rule_failure("Declare Quivering Palm before rolling the attack")
             })?;
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let success = resolve_declared_blow(
             &mut state,
+            &mut ledger,
             d.level_in_class("Monk"),
-            target,
+            &target,
             dealt_damage && !incorporeal,
             &mut facts,
         )?;
-        crate::feature_resolution::finish(state, success, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, success, facts)
     }
 
     pub fn trigger_quivering_palm(
@@ -2489,12 +2496,10 @@ impl Engine {
         crate::spellthief::require_supernatural_use(d, "self")?;
         require_action_available(d)?;
         let until = d
-            .class_play
-            .martial_stealth
-            .quivering_palms
-            .get(target)
+            .encounter_ledger
+            .quivering_palm_until(target)
             .ok_or_else(|| EngineError::rule_failure("No Quivering Palm on this victim"))?;
-        if *until <= d.class_play.scene.encounter.seconds {
+        if until <= d.class_play.scene.encounter.seconds {
             return Err(EngineError::rule_failure("Quivering Palm expired"));
         }
         if !(1..=20).contains(&roll) {
@@ -2519,7 +2524,8 @@ impl Engine {
         let bonus = self.effective_save_bonus(d, target, SaveKind::Fortitude)?;
         let saved = crate::feature_resolution::saving_throw_succeeds(d, target, roll, bonus, dc);
         let mut state = d.class_play.clone();
-        state.martial_stealth.quivering_palms.remove(target);
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.remove_quivering_palm(target);
         let victim = state
             .scene
             .actors
@@ -2532,7 +2538,7 @@ impl Engine {
             victim.dead = true;
             victim.unconscious = true;
         }
-        crate::feature_resolution::refresh_aura_conditions(&mut state);
+        crate::feature_resolution::refresh_ledger_aura_state(&mut state, &mut ledger);
         let mut facts = vec![format!(
             "{target}: free-action Quivering Palm; Fortitude {roll} + {bonus} vs {dc}; saved {saved}; this vibration ends"
         )];
@@ -2544,6 +2550,6 @@ impl Engine {
             &mut facts,
         );
         crate::animal_companion::capture_companion_link_death(d, &mut state, target);
-        crate::feature_resolution::finish(state, !saved, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, !saved, facts)
     }
 }

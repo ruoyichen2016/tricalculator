@@ -142,6 +142,20 @@ pub(crate) struct ImportReportArgs {
 }
 
 #[derive(Debug, Args)]
+pub(crate) struct ListRacesArgs {
+    #[command(flatten)]
+    pub(crate) rules: PackSourceArgs,
+    /// Case-insensitive substring filter on race id, name, or species family.
+    #[arg(long)]
+    pub(crate) search: Option<String>,
+    /// Include MonsterAgeTier, PrebakedTemplate, and non-playable races.
+    #[arg(long = "include-monsters")]
+    pub(crate) include_monsters: bool,
+    #[arg(long, value_enum, ignore_case = true, default_value_t = TextOrJsonFormat::Text)]
+    pub(crate) format: TextOrJsonFormat,
+}
+
+#[derive(Debug, Args)]
 pub(crate) struct ListTemplatesArgs {
     #[arg(long)]
     pub(crate) pcc: PathBuf,
@@ -206,6 +220,12 @@ pub(crate) struct CreateArgs {
     /// Apply a creature template by id or name; repeat per template.
     #[arg(long = "template")]
     pub(crate) templates: Vec<String>,
+    /// Apply an acquired template at a character level (`<TEMPLATE_ID>@<LEVEL>`); repeatable.
+    #[arg(long = "acquired-template")]
+    pub(crate) acquired_templates: Vec<String>,
+    /// Apply an Alternate Racial Trait (ART) by id or name; repeatable.
+    #[arg(long = "racial-trait")]
+    pub(crate) racial_traits: Vec<String>,
     /// Archetype / alternate ability variant id applied to the class; repeatable for multi-archetype stacking.
     #[arg(long = "archetype")]
     pub(crate) archetypes: Vec<String>,
@@ -245,6 +265,9 @@ pub(crate) struct CreateArgs {
     /// Visual theme for `--format tex` / `--format pdf` (default: `neo-arcane`).
     #[arg(long, value_enum, ignore_case = true, default_value_t = CliSheetTheme::NeoArcane)]
     pub(crate) theme: CliSheetTheme,
+    /// Preview ART ⊗ conflict check and resolved CreatureBody without writing a save.
+    #[arg(long)]
+    pub(crate) preview: bool,
     /// Write a native save envelope instead of printing the snapshot.
     #[arg(long)]
     pub(crate) out: Option<PathBuf>,
@@ -273,6 +296,12 @@ pub(crate) struct LevelUpArgs {
     /// Replace the template list with `--template` instead of appending.
     #[arg(long)]
     pub(crate) replace_templates: bool,
+    /// Apply an acquired template at a character level (`<TEMPLATE_ID>@<LEVEL>`); repeatable.
+    #[arg(long = "acquired-template")]
+    pub(crate) acquired_templates: Vec<String>,
+    /// Apply an Alternate Racial Trait (ART) by id or name; repeatable.
+    #[arg(long = "racial-trait")]
+    pub(crate) racial_traits: Vec<String>,
     /// Archetype / alternate ability variant id applied to this level; repeatable for multi-archetype stacking.
     #[arg(long = "archetype")]
     pub(crate) archetypes: Vec<String>,
@@ -393,6 +422,8 @@ pub(crate) enum Command {
     },
     /// Load a real `.pcc` graph and print raw import coverage.
     ImportReport(ImportReportArgs),
+    /// List races grouped by species family and branch axis.
+    ListRaces(ListRacesArgs),
     /// List creature templates available in a `.pcc` campaign.
     ListTemplates(ListTemplatesArgs),
     /// List archetype / substitution variants and whether their `REPLACES`
@@ -572,6 +603,18 @@ pub(crate) fn parse_fcb_args(
         let choice = pcgen_builder::parse_fcb_spec(value, default_level)
             .with_context(|| format!("invalid --fcb specification {value:?}"))?;
         out.push(choice);
+    }
+    Ok(out)
+}
+
+pub(crate) fn parse_acquired_template_args(
+    values: &[String],
+) -> Result<Vec<pcgen_core::creature_body::AcquiredTemplateStep>> {
+    let mut out = Vec::with_capacity(values.len());
+    for value in values {
+        let step = pcgen_builder::parse_acquired_template_spec(value)
+            .with_context(|| format!("invalid --acquired-template specification {value:?}"))?;
+        out.push(step);
     }
     Ok(out)
 }

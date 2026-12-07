@@ -268,7 +268,7 @@ impl Engine {
             .or_rule("Actual focus unavailable")?
             .source
             .clone();
-        MantleGate::spend_focus_and_action(state, ActionCost::Immediate)?;
+        MantleGate::spend_focus_and_action(state, &d.encounter_ledger, ActionCost::Immediate)?;
         crate::divine_mind::interrupt_aura_meditation(
             state,
             "Consumption reaction interrupted aura meditation",
@@ -338,7 +338,7 @@ impl Engine {
         } = req;
         let trimmed_source = require_source(source, actual_context)?;
         external_actor(d, actor)?;
-        crate::rogue_strike::require_synaptic_access(&d.class_play, actor)?;
+        crate::rogue_strike::require_synaptic_access(d, actor)?;
         let attempt_msg = "Use one new actual committed manifestation identity; a paid, prevented or failed attempt cannot be replayed";
         MantleGate::require_bounded_text(attempt, 200, attempt_msg)?;
         reject_input(

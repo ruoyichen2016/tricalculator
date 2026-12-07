@@ -62,6 +62,7 @@ fn cured_condition(name: &str) -> bool {
 
 pub(crate) fn apply(
     state: &mut ClassPlay,
+    ledger: &EncounterLedger,
     target: &str,
     caster_level: u32,
     facts: &mut Vec<String>,
@@ -91,7 +92,7 @@ pub(crate) fn apply(
             "Heal's Feeblemind/Insanity restoration needs source-bound mental-score/control data; do not erase a condition flag while leaving its source modifications",
         ));
     }
-    if has_blocked_disease(state, target) {
+    if has_blocked_disease(state, ledger, target) {
         return Err(EngineError::rule_failure(
             "Resolve the disease's specific cure restriction before Heal; no partial cure/HP commit is allowed",
         ));
@@ -287,7 +288,7 @@ pub(crate) fn apply_heal_to_ledger(
     caster_level: u32,
     facts: &mut Vec<String>,
 ) -> EngineResult<Vec<ConditionId>> {
-    apply(state, target, caster_level, facts)?;
+    apply(state, ledger, target, caster_level, facts)?;
     let target_id = ActorId::new(target);
     let healing = i64::from(caster_level.min(15)) * 10;
     if !sync_ledger_hp_from_play(ledger, state, target) {
@@ -339,9 +340,10 @@ mod tests {
     #[test]
     fn heal_apply_checked_validates_recipient_blocks_and_heals_living() {
         let mut state = ClassPlay::default();
+        let ledger = EncounterLedger::new();
         let mut facts = Vec::new();
         assert!(matches!(
-            apply(&mut state, "ally", 11, &mut facts),
+            apply(&mut state, &ledger, "ally", 11, &mut facts),
             Err(EngineError::MissingEvidence(_))
         ));
 
@@ -378,11 +380,11 @@ mod tests {
             },
         );
         assert!(matches!(
-            apply(&mut state, "ally", 0, &mut facts),
+            apply(&mut state, &ledger, "ally", 0, &mut facts),
             Err(EngineError::InvalidInput(_))
         ));
 
-        assert!(apply(&mut state, "ally", 18, &mut facts).is_ok());
+        assert!(apply(&mut state, &ledger, "ally", 18, &mut facts).is_ok());
         // CL 18 capped at 15 -> 150 HP healed (15 -> 165).
         assert_eq!(state.scene.health["ally"].current, 165);
     }

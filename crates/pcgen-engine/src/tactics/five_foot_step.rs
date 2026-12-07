@@ -21,15 +21,18 @@ pub(crate) fn require_no_step(state: &pcgen_core::class_play::ClassPlay) -> Engi
     }
     Ok(())
 }
-pub(crate) fn note_movement(state: &mut pcgen_core::class_play::ClassPlay) {
-    if let Some(ledger) = state
+pub(crate) fn note_movement(
+    state: &pcgen_core::class_play::ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
+) {
+    if let Some(turn_ledger) = state
         .combat
         .tactics
         .reactive_actions
         .as_ref()
-        .filter(|ledger| ledger.own_turn_open)
+        .filter(|turn_ledger| turn_ledger.own_turn_open)
     {
-        state.combat.ordinary_movement_turn = Some(ledger.turn);
+        ledger.set_ordinary_movement_turn(Some(turn_ledger.turn));
     }
 }
 impl Engine {
@@ -80,7 +83,7 @@ impl Engine {
                 .iter()
                 .any(|step| step.request.event == request.event)
             || crate::native_charge::active(&d.class_play)
-            || d.class_play.combat.ordinary_movement_turn == Some(ledger.turn)
+            || d.encounter_ledger.ordinary_movement_turn() == Some(ledger.turn)
             || d.class_play
                 .combat
                 .spider_climb_traversals

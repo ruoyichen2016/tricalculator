@@ -972,6 +972,7 @@ pub fn resolve_concentration_with_roll_hooks(
     engine: &Engine,
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     request: ConcentrationCheckRequest<'_>,
     hooks: &HookedRollInput<'_>,
     facts: &mut Vec<String>,
@@ -990,6 +991,7 @@ pub fn resolve_concentration_with_roll_hooks(
     let actual_total = engine.actual_concentration_total(
         d,
         state,
+        ledger,
         crate::concentration::ConcentrationRoll {
             die: primary_die,
             event: request.event,
@@ -1448,11 +1450,13 @@ mod tests {
 
         // 3. Concentration check uses TotalOnly: nat 1 + 7 = 8 vs DC 8 -> passes!
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let (conc_out, conc_roll) = resolve_concentration_with_roll_hooks(
             &engine,
             &d,
             &mut state,
+            &mut ledger,
             ConcentrationCheckRequest {
                 die: 1,
                 dc: 8,

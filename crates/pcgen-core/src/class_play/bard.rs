@@ -16,8 +16,6 @@ define_play_section! {
         pub bard_suggestion_sources: BTreeMap<String, crate::bard::BardSuggestionSource>,
         pub performance_injuries: Vec<crate::bard::PerformanceInjury>,
         pub fascinate: Option<crate::bard::FascinatePerformance>,
-        /// Casting -> listener -> countersong round expiration already retried.
-        pub countersong_retries: BTreeMap<String, BTreeMap<String, u64>>,
         pub countersong: Option<crate::bard::CountersongPerformance>,
         pub competence: Option<crate::bard::CompetencePerformance>,
         /// Positive morale components already included in recorded save totals.

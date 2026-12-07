@@ -201,7 +201,10 @@ impl Engine {
             return Err(EngineError::rule_failure("Charge must end closer, outside the target's occupied space and within attack reach"));
         }
         let mut working = d.clone();
-        crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
+        crate::reactive_actions::spend_full_round_action(
+            &mut working.class_play,
+            &working.encounter_ledger,
+        )?;
         crate::targeting::end_turning_on_approach(
             &mut working.class_play,
             "self",
@@ -217,11 +220,14 @@ impl Engine {
         actor.x = r.x;
         actor.y = r.y;
         working.class_play.combat.tactics.native_charge_turn = Some(turn.turn);
-        crate::five_foot_step::note_movement(&mut working.class_play);
+        crate::five_foot_step::note_movement(&working.class_play, &mut working.encounter_ledger);
         working.class_play.combat.tactics.own_move_actions = Some((turn.turn, 2));
         working.class_play.combat.tactics.pending_charge_attack =
             Some((r.strike.target.clone(), turn.turn));
-        crate::feature_resolution::refresh_aura_conditions(&mut working.class_play);
+        crate::feature_resolution::refresh_ledger_aura_state(
+            &mut working.class_play,
+            &mut working.encounter_ledger,
+        );
         let mut outcome = self.weapon_hit(&working, &r.strike, 0)?;
         outcome.facts.insert(0,format!("Land charge moved {distance} feet before one melee attack: +2 attack/confirmation, -2 AC until the next actual own turn. Full-round action; no five-foot step, extra attack or opportunity immunity. Acrobatic exceptions: difficult terrain {}, blocking allies {}.",r.difficult_terrain,r.allies_blocking));
         let mut res = crate::feature_resolution::finish(outcome.state, outcome.hit, outcome.facts)?;

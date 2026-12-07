@@ -162,18 +162,12 @@ impl Engine {
         }
         if !end && c.recurring_damage && seconds > 0 {
             let prefix = format!("{}:", c.round);
-            let resolved_at = d
-                .class_play
-                .scene
-                .spell_defense_times
-                .get(casting)
-                .and_then(|times| {
-                    times
-                        .iter()
-                        .filter(|(key, _)| key.starts_with(&prefix))
-                        .map(|(_, seconds)| *seconds)
-                        .min()
-                })
+            let times = d.encounter_ledger.spell_defense_times_for(casting);
+            let resolved_at = times
+                .iter()
+                .filter(|(key, _)| key.starts_with(&prefix))
+                .map(|(_, seconds)| *seconds)
+                .min()
                 .ok_or_else(|| {
                     EngineError::missing_evidence(
                         "Resolve the current recurring damage round with an actual timestamp before advancing it",

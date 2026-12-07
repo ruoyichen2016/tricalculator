@@ -553,7 +553,121 @@ fn render_fcb_and_archetypes(out: &mut String, d: &CharacterDraft, engine: Optio
     });
 }
 
+fn render_ancestry_arts_and_templates(
+    out: &mut String,
+    d: &CharacterDraft,
+    engine: Option<&Engine>,
+) {
+    let Some(e) = engine else {
+        return;
+    };
+    let pack = e.pack();
+    let snapshot = e.evaluate(d);
+
+    DetailsSpec::new("Creature Body, Alternate Racial Traits (⊗) & Templates")
+        .open(
+            !d.racial_trait_patches.is_empty()
+                || !d.templates.is_empty()
+                || !d.acquired_templates.is_empty()
+                || crate::lens_build_forms::find_race_ci(pack, &d.race_id)
+                    .is_some_and(|r| !r.alternate_racial_traits.is_empty()),
+        )
+        .render(out, |out| {
+            crate::lens_build_forms::render_creature_body_card(
+                out,
+                pack,
+                d,
+                snapshot.creature_body.as_ref(),
+            );
+
+            if let Some(race) = crate::lens_build_forms::find_race_ci(pack, &d.race_id) {
+                if !race.alternate_racial_traits.is_empty() {
+                    if let Ok(preview) = pcgen_builder::preview_racial_art_stack(
+                        pack,
+                        &race.id,
+                        &d.racial_trait_patches,
+                    ) {
+                        crate::lens_build_forms::render_racial_art_preview_card(out, &preview);
+                    }
+                    let mut art_group =
+                        FieldGroup::new().hidden("art_patches_submitted", "1");
+                    art_group = art_group.fieldset("Alternate Racial Traits (PF1 SlotTree ⊗)", |mut fs| {
+                        for art in &race.alternate_racial_traits {
+                            let checked = d
+                                .racial_trait_patches
+                                .iter()
+                                .any(|p| p.eq_ignore_ascii_case(&art.id));
+                            let replaces: Vec<&str> = art
+                                .replaces
+                                .iter()
+                                .map(pcgen_core::coords::SlotPath::as_str)
+                                .collect();
+                            let label = format!(
+                                "{} — replaces [{}] · {}",
+                                art.name,
+                                replaces.join(", "),
+                                art.summary
+                            );
+                            fs = fs.field(FieldSpec::Check {
+                                label,
+                                name: format!("art_patch_{}", art.id),
+                                checked,
+                                value: Some("1".to_string()),
+                            });
+                        }
+                        fs.raw_html(
+                            r#"<div class="preview-bar"><button type="submit" name="preview_racial_arts" value="1">Preview racial traits (⊗)</button></div>"#,
+                        )
+                    });
+                    render_group(out, art_group);
+                }
+            }
+
+            let (inh_opts, acq_opts) = crate::lens_build_forms::template_select_options(pack);
+            let mut tmpl_group = FieldGroup::new()
+                .hidden("inherited_tmpl_count", d.templates.len().to_string())
+                .hidden(
+                    "acquired_tmpl_count",
+                    d.acquired_templates.len().to_string(),
+                );
+            tmpl_group = tmpl_group.fieldset("Inherited Templates (birth / creation)", |mut fs| {
+                for (i, tmpl) in d.templates.iter().enumerate() {
+                    fs = fs
+                        .hidden(format!("inherited_tmpl_{i}"), tmpl)
+                        .check(format!("Remove inherited: {tmpl}"), format!("remove_inherited_tmpl_{i}"));
+                }
+                fs.select("Add inherited template", "new_inherited_template", inh_opts)
+            });
+            tmpl_group = tmpl_group.fieldset("Acquired Templates (chronological @level)", |mut fs| {
+                for (i, step) in d.acquired_templates.iter().enumerate() {
+                    fs = fs
+                        .hidden(format!("acquired_tmpl_id_{i}"), &step.template_id)
+                        .hidden(
+                            format!("acquired_tmpl_lvl_{i}"),
+                            step.acquired_at_level.to_string(),
+                        )
+                        .check(
+                            format!(
+                                "Remove acquired: {} @L{}",
+                                step.template_id, step.acquired_at_level
+                            ),
+                            format!("remove_acquired_tmpl_{i}"),
+                        );
+                }
+                fs.select("Add acquired template", "new_acquired_template", acq_opts)
+                    .field(step_input(
+                        "Acquired at character level",
+                        "new_acquired_level",
+                        d.total_level().max(1).to_string(),
+                        "number",
+                    ))
+            });
+            render_group(out, tmpl_group);
+        });
+}
+
 pub(super) fn render(out: &mut String, d: &CharacterDraft, engine: Option<&Engine>) {
+    render_ancestry_arts_and_templates(out, d, engine);
     render_level_history(out, d);
     render_feats(out, d, engine);
     render_sudden_replacements(out, d, engine);
@@ -883,6 +997,187 @@ fn apply_fcb_and_archetypes(
     Ok(())
 }
 
+fn apply_editor_inherited_templates(
+    f: &BTreeMap<String, String>,
+    d: &mut CharacterDraft,
+    pack: &pcgen_core::CompiledRulePack,
+) -> crate::forms::FormResult<bool> {
+    let Some(raw_count) = f.get("inherited_tmpl_count") else {
+        return Ok(false);
+    };
+    let n = raw_count
+        .trim()
+        .parse::<usize>()
+        .map_err(|_| crate::forms::FormError::invalid_field("Invalid inherited_tmpl_count"))?;
+    if n > 200 {
+        return Err(crate::forms::FormError::invalid_field(
+            "Too many inherited template rows",
+        ));
+    }
+    let mut kept = Vec::new();
+    for i in 0..n {
+        if f.contains_key(&format!("remove_inherited_tmpl_{i}")) {
+            continue;
+        }
+        if let Some(name) = f
+            .get(&format!("inherited_tmpl_{i}"))
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+        {
+            kept.push(name.to_string());
+        }
+    }
+    if let Some(new_tmpl) = f
+        .get("new_inherited_template")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+    {
+        let (tmpl_id, def) =
+            crate::lens_build_forms::find_template_ci(pack, new_tmpl).ok_or_else(|| {
+                crate::forms::FormError::invalid_field(format!("Unknown template `{new_tmpl}`"))
+            })?;
+        if def.kind != pcgen_core::domain::TemplateKind::Inherited {
+            return Err(crate::forms::FormError::Engine(
+                pcgen_engine::EngineError::rule_failure(format!(
+                    "Template '{}' is acquired and must be scheduled under Acquired Templates",
+                    def.name
+                )),
+            ));
+        }
+        if !kept
+            .iter()
+            .any(|existing| existing.eq_ignore_ascii_case(&tmpl_id))
+        {
+            kept.push(tmpl_id);
+        }
+    }
+    d.templates = kept;
+    Ok(true)
+}
+
+fn apply_editor_acquired_templates(
+    f: &BTreeMap<String, String>,
+    d: &mut CharacterDraft,
+    pack: &pcgen_core::CompiledRulePack,
+) -> crate::forms::FormResult<bool> {
+    let Some(raw_count) = f.get("acquired_tmpl_count") else {
+        return Ok(false);
+    };
+    let n = raw_count
+        .trim()
+        .parse::<usize>()
+        .map_err(|_| crate::forms::FormError::invalid_field("Invalid acquired_tmpl_count"))?;
+    if n > 200 {
+        return Err(crate::forms::FormError::invalid_field(
+            "Too many acquired template rows",
+        ));
+    }
+    let mut kept = Vec::new();
+    for i in 0..n {
+        if f.contains_key(&format!("remove_acquired_tmpl_{i}")) {
+            continue;
+        }
+        let Some(tmpl_id) = f
+            .get(&format!("acquired_tmpl_id_{i}"))
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        let lvl = f
+            .get(&format!("acquired_tmpl_lvl_{i}"))
+            .and_then(|s| s.trim().parse::<u32>().ok())
+            .ok_or_else(|| {
+                crate::forms::FormError::invalid_field("Invalid acquired template level")
+            })?;
+        kept.push(pcgen_core::creature_body::AcquiredTemplateStep {
+            template_id: tmpl_id.to_string(),
+            acquired_at_level: lvl,
+        });
+    }
+    if let Some(new_tmpl) = f
+        .get("new_acquired_template")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+    {
+        let (tmpl_id, def) =
+            crate::lens_build_forms::find_template_ci(pack, new_tmpl).ok_or_else(|| {
+                crate::forms::FormError::invalid_field(format!("Unknown template `{new_tmpl}`"))
+            })?;
+        if def.kind != pcgen_core::domain::TemplateKind::Acquired {
+            return Err(crate::forms::FormError::Engine(
+                pcgen_engine::EngineError::rule_failure(format!(
+                    "Inherited template '{}' cannot be scheduled as an acquired template",
+                    def.name
+                )),
+            ));
+        }
+        let lvl = f
+            .get("new_acquired_level")
+            .and_then(|s| s.trim().parse::<u32>().ok())
+            .unwrap_or_else(|| d.total_level().max(1));
+        if lvl == 0 || lvl > d.total_level().max(1) {
+            return Err(crate::forms::FormError::invalid_field(
+                "Acquired template level must be between 1 and current total level",
+            ));
+        }
+        let step = pcgen_core::creature_body::AcquiredTemplateStep {
+            template_id: tmpl_id,
+            acquired_at_level: lvl,
+        };
+        if !kept.iter().any(|existing| {
+            existing.template_id.eq_ignore_ascii_case(&step.template_id)
+                && existing.acquired_at_level == step.acquired_at_level
+        }) {
+            kept.push(step);
+        }
+    }
+    kept.sort_by(|left, right| {
+        left.acquired_at_level
+            .cmp(&right.acquired_at_level)
+            .then_with(|| left.template_id.cmp(&right.template_id))
+    });
+    d.acquired_templates = kept;
+    Ok(true)
+}
+
+fn apply_ancestry_arts_and_templates(
+    f: &BTreeMap<String, String>,
+    d: &mut CharacterDraft,
+    e: &Engine,
+) -> crate::forms::FormResult<()> {
+    let pack = e.pack();
+    let mut touched_ancestry = false;
+
+    if f.contains_key("art_patches_submitted") {
+        touched_ancestry = true;
+        let selected = crate::lens_build_forms::extract_art_patches_from_form(f);
+        let preview = pcgen_builder::validate_racial_art_stack(pack, &d.race_id, &selected)
+            .map_err(|err| {
+                crate::forms::FormError::Engine(pcgen_engine::EngineError::rule_failure(
+                    err.to_string(),
+                ))
+            })?;
+        d.racial_trait_patches = preview
+            .selected_arts
+            .into_iter()
+            .map(|entry| entry.id)
+            .collect();
+    }
+
+    touched_ancestry |= apply_editor_inherited_templates(f, d, pack)?;
+    touched_ancestry |= apply_editor_acquired_templates(f, d, pack)?;
+
+    if touched_ancestry || !d.racial_trait_patches.is_empty() || !d.acquired_templates.is_empty() {
+        pcgen_builder::validate_draft_creature_body(pack, d).map_err(|err| {
+            crate::forms::FormError::Engine(pcgen_engine::EngineError::rule_failure(
+                err.to_string(),
+            ))
+        })?;
+    }
+    Ok(())
+}
+
 pub(super) fn apply(
     f: &BTreeMap<String, String>,
     d: &mut CharacterDraft,
@@ -892,5 +1187,6 @@ pub(super) fn apply(
     apply_skills_and_choices(f, d)?;
     apply_spells_equipment_and_rulings(f, d, e)?;
     apply_fcb_and_archetypes(f, d, e)?;
+    apply_ancestry_arts_and_templates(f, d, e)?;
     Ok(())
 }

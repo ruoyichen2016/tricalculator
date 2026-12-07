@@ -111,12 +111,7 @@ fn validate_deitys_favor_recipients(
             target_matches
                 && matches!(outcome.effect.as_str(), "full" | "half")
                 && !outcome.resisted
-                && d.class_play
-                    .scene
-                    .spell_defense_times
-                    .get(ctx.casting)
-                    .and_then(|times| times.get(event))
-                    == Some(&ctx.now)
+                && d.encounter_ledger.spell_defense_time(ctx.casting, event) == Some(ctx.now)
         });
         if !affected {
             return Err(EngineError::rule_failure(

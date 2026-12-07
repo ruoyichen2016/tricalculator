@@ -1,5 +1,8 @@
 //! Character draft creation and validation against a compiled rule pack.
 
+use super::ancestry::{
+    resolve_acquired_templates, resolve_and_validate_arts, validate_draft_creature_body,
+};
 use super::archetypes::{slugify_segment, validate_archetype_stack, validate_draft_archetypes};
 use super::fcb::{validate_and_merge_fcb_choices, FcbValidationContext};
 use super::{
@@ -52,6 +55,11 @@ fn create_draft_impl(
     let equipment = resolve_equipment(pack, &request.equipment, request.equipment_budget)?;
     let templates = resolve_templates(pack, &request.templates)?;
     let (class_ids, mut advancement) = build_advancement(pack, request)?;
+    let total_level = advancement.len().max(1) as u32;
+    let racial_trait_patches =
+        resolve_and_validate_arts(pack, &race_id, &request.racial_trait_patches)?;
+    let acquired_templates =
+        resolve_acquired_templates(pack, &request.acquired_templates, total_level)?;
     let mut decisions = Vec::new();
     if !request.archetypes.is_empty() {
         let primary_class = class_ids.first().cloned().unwrap_or_default();
@@ -96,6 +104,8 @@ fn create_draft_impl(
         spells,
         equipment,
         templates,
+        acquired_templates,
+        racial_trait_patches,
         abilities,
         deity: request.deity.clone(),
         domains: request.domains.clone(),
@@ -106,6 +116,7 @@ fn create_draft_impl(
         ..CharacterDraft::default()
     };
     validate_draft_archetypes(pack, &draft)?;
+    validate_draft_creature_body(pack, &draft)?;
     draft.required_extensions = crate::extension_quarantine::compute_minimal_extension_pins(
         &draft,
         &pack.mounted_extensions,

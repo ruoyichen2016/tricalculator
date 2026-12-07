@@ -460,13 +460,13 @@ fn sync_shield_and_mounted_clocks_and_marks(
             .map_err(ledger_error_to_engine_error)?;
     }
 
-    let mounted_turn_active = state.combat.mounted_combat_used_turn.is_some()
+    let mounted_turn_active = ledger.mounted_combat_used_turn().is_some()
         && state
             .combat
             .tactics
             .reactive_actions
             .as_ref()
-            .is_some_and(|ra| state.combat.mounted_combat_used_turn == Some(ra.turn));
+            .is_some_and(|ra| ledger.mounted_combat_used_turn() == Some(ra.turn));
     let mounted_next = state.combat.tactics.mounted_combat_next_use;
     if mounted_next > now || mounted_turn_active {
         let rem = if mounted_next > now {
@@ -610,13 +610,13 @@ fn sync_tactics_lockouts(
     }
 
     let mounted_key = LockoutKey::self_only(self_actor.clone(), MOUNTED_COMBAT_LOCKOUT_KIND);
-    let mounted_turn_active = state.combat.mounted_combat_used_turn.is_some()
+    let mounted_turn_active = ledger.mounted_combat_used_turn().is_some()
         && state
             .combat
             .tactics
             .reactive_actions
             .as_ref()
-            .is_some_and(|ra| state.combat.mounted_combat_used_turn == Some(ra.turn));
+            .is_some_and(|ra| ledger.mounted_combat_used_turn() == Some(ra.turn));
     if state.combat.tactics.mounted_combat_next_use > now {
         let _ = record_lockout_seconds(
             ledger,

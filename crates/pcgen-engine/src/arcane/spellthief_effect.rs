@@ -171,7 +171,7 @@ impl Engine {
     ) -> EngineResult<PlayResult> {
         crate::native_charge::require_ordinary_action(d)?;
         let mut result = self.transfer_spell_effect(d, req, false)?;
-        crate::reactive_actions::spend_standard_action(&mut result.state)?;
+        crate::reactive_actions::spend_standard_action(&mut result.state, &d.encounter_ledger)?;
         result.facts.push("Willing spell-effect theft spends one standard action even when the executed attempt transfers no effect; actual own-turn tracking records the expenditure.".into());
         crate::spellthief_theft::ledger::attach_spellthief_ledger(self, d, result)
     }

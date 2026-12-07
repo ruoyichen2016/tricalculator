@@ -302,10 +302,15 @@ impl Engine {
             }
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state)?;
-        crate::five_foot_step::note_movement(&mut state);
-        let lost_feints =
-            crate::feature_resolution::break_feints_on_route(&mut state, "self", steps);
+        let mut ledger = d.encounter_ledger.clone();
+        crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
+        crate::five_foot_step::note_movement(&state, &mut ledger);
+        let lost_feints = crate::feature_resolution::break_feints_on_route(
+            &mut state,
+            &mut ledger,
+            "self",
+            steps,
+        );
         let mut destination = actor.clone();
         destination.x = position[0];
         destination.y = position[1];
@@ -324,7 +329,7 @@ impl Engine {
                 source: source.trim().into(),
             },
         );
-        crate::primitives::sla::finish_checked(state,true,vec![format!("Woodland Stride move {event}: {lost_feints} feints ended by intermediate loss of melee reach; one actual move action, {cost} feet of current speed {speed}, ending at ({},{}). This undergrowth adds no movement cost, damage or impairment; other terrain/hazards are not waived. Diagonal parity retained within this tracked turn. Actual route/interruptions source: {source}.",position[0],position[1])])
+        crate::primitives::sla::finish_ledger_checked(state, ledger, true, vec![format!("Woodland Stride move {event}: {lost_feints} feints ended by intermediate loss of melee reach; one actual move action, {cost} feet of current speed {speed}, ending at ({},{}). This undergrowth adds no movement cost, damage or impairment; other terrain/hazards are not waived. Diagonal parity retained within this tracked turn. Actual route/interruptions source: {source}.", position[0], position[1])])
     }
     /// Resolve one observer's opposed check after the native terrain/class gate.
     pub fn resolve_hide_opposed(
@@ -575,14 +580,20 @@ impl Engine {
         let mut facts = Vec::new();
         if required > 0 {
             crate::monk_actions::require_action_available(d)?;
-            crate::reactive_actions::spend_full_round_action(&mut context.class_play)?;
+            crate::reactive_actions::spend_full_round_action(
+                &mut context.class_play,
+                &context.encounter_ledger,
+            )?;
             let elapsed = self.advance_ability_time(&context, required)?;
             context.class_play = elapsed.state;
             facts.extend(elapsed.facts);
             facts.push(format!("Completed {required} seconds of active retry search for trail {trail_id}; initial full-round work action spent. Intervening turns and uninterrupted work were confirmed by source {source}."));
         } else if !r.following {
             crate::monk_actions::require_action_available(d)?;
-            crate::reactive_actions::spend_full_round_action(&mut context.class_play)?;
+            crate::reactive_actions::spend_full_round_action(
+                &mut context.class_play,
+                &context.encounter_ledger,
+            )?;
             facts.push("Finding tracks: initial full-round action spent. Followed-mile travel, where selected, remains an actual external task fact.".into());
         }
         let result = if let Some(event) = recorded_event {

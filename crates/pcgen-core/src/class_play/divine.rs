@@ -14,8 +14,6 @@ define_play_section! {
         pub cleric_polarity: Option<ClericPolarity>,
         pub cleric_preparation_kinds: BTreeMap<String, ClericPreparationKinds>,
         pub necromancy: crate::necromancy::NecromancyState,
-        pub air_commands: BTreeMap<String, u32>,
-        pub air_effects: BTreeMap<String, AirEffect>,
         pub favored_soul_resistances: BTreeMap<u32, FavoredSoulResistanceChoice>,
         pub favored_soul_weapon_feats: BTreeMap<u32, FavoredSoulWeaponFeat>,
         pub favored_soul_alternative_feats: BTreeMap<u32, FavoredSoulAlternativeFeat>,
@@ -27,9 +25,7 @@ define_play_section! {
         pub paladin_atonements: Vec<crate::tactics::PaladinAtonement>,
         pub thousand_faces: Option<crate::druid::ThousandFacesState>,
         pub wild_shape: Option<crate::druid::WildShapeState>,
-        pub druid_prohibited_equipment_worn: bool,
         pub druid_fall: Option<crate::druid::DruidFall>,
-        pub wild_shape_end_source: Option<String>,
         pub druid_atonements: Vec<crate::druid::DruidAtonement>,
         pub druid_equipment_uses: BTreeMap<String, crate::druid::DruidEquipmentUse>,
     }

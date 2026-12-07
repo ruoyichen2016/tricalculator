@@ -105,18 +105,20 @@ impl Engine {
             .ok_or_else(|| EngineError::overflow("Spellskill duration overflow"))?;
         match action {
             SpellskillActivationAction::ExternallyResolved | SpellskillActivationAction::Free => {}
-            SpellskillActivationAction::Swift => crate::reactive_actions::spend_swift(&mut state)?,
+            SpellskillActivationAction::Swift => {
+                crate::reactive_actions::spend_swift(&mut state, &d.encounter_ledger)?
+            }
             SpellskillActivationAction::Immediate => {
-                crate::reactive_actions::spend_immediate(&mut state)?
+                crate::reactive_actions::spend_immediate(&mut state, &d.encounter_ledger)?
             }
             SpellskillActivationAction::Move => {
-                crate::reactive_actions::spend_move_action(&mut state)?
+                crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?
             }
             SpellskillActivationAction::Standard => {
-                crate::reactive_actions::spend_standard_action(&mut state)?
+                crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?
             }
             SpellskillActivationAction::FullRound => {
-                crate::reactive_actions::spend_full_round_action(&mut state)?
+                crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?
             }
         }
         crate::divine_mind::interrupt_aura_meditation(

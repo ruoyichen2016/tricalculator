@@ -1,8 +1,138 @@
-use crate::args::{ListTemplatesArgs, ListVariantsArgs, TextOrJsonFormat};
+use crate::args::{ListRacesArgs, ListTemplatesArgs, ListVariantsArgs, TextOrJsonFormat};
 use crate::helpers::available_anchors;
+use crate::rules::load_pack_from_source_args;
 use anyhow::{Context, Result};
+use pcgen_builder::{group_races_by_family, RaceBranchEntry, RaceFamilyGroup};
 use pcgen_import::compile_pcc_cached;
 use std::collections::HashMap;
+
+pub(crate) fn run_list_races(args: ListRacesArgs) -> Result<()> {
+    let ListRacesArgs {
+        rules,
+        search,
+        include_monsters,
+        format,
+    } = args;
+    let (_, pack) = load_pack_from_source_args(&rules, false)?;
+    let tree = group_races_by_family(&pack, include_monsters);
+    let needle = search
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_ascii_lowercase);
+    let playable_families = filter_race_families(&tree.playable_families, needle.as_deref());
+    let non_playable_families =
+        filter_race_families(&tree.non_playable_families, needle.as_deref());
+
+    match format {
+        TextOrJsonFormat::Json => {
+            let payload = serde_json::json!({
+                "include_monsters": include_monsters,
+                "playable_race_count": tree.playable_race_count,
+                "non_playable_race_count": tree.non_playable_race_count,
+                "monster_age_tier_count": tree.monster_age_tier_count,
+                "prebaked_template_count": tree.prebaked_template_count,
+                "playable_families": playable_families,
+                "non_playable_families": non_playable_families,
+            });
+            println!("{}", serde_json::to_string_pretty(&payload)?);
+        }
+        TextOrJsonFormat::Text => {
+            println!(
+                "playable_races: {} (families: {}); isolated_monsters: {} (monster_age_tier={}, prebaked_template={})",
+                tree.playable_race_count,
+                playable_families.len(),
+                tree.non_playable_race_count,
+                tree.monster_age_tier_count,
+                tree.prebaked_template_count,
+            );
+            print_family_list(&playable_families);
+            if include_monsters && !non_playable_families.is_empty() {
+                println!(
+                    "non_playable_and_monsters: {} (families: {})",
+                    tree.non_playable_race_count,
+                    non_playable_families.len()
+                );
+                print_family_list(&non_playable_families);
+            }
+        }
+    }
+    Ok(())
+}
+
+fn filter_race_families(
+    families: &[RaceFamilyGroup],
+    needle: Option<&str>,
+) -> Vec<RaceFamilyGroup> {
+    let Some(needle) = needle else {
+        return families.to_vec();
+    };
+    let mut out = Vec::new();
+    for group in families {
+        let family_matches = group.family.to_ascii_lowercase().contains(needle);
+        if family_matches {
+            out.push(group.clone());
+            continue;
+        }
+        let base = group
+            .base
+            .as_ref()
+            .filter(|entry| race_entry_matches(entry, needle))
+            .cloned();
+        let branches: Vec<RaceBranchEntry> = group
+            .branches
+            .iter()
+            .filter(|entry| race_entry_matches(entry, needle))
+            .cloned()
+            .collect();
+        if base.is_some() || !branches.is_empty() {
+            out.push(RaceFamilyGroup {
+                family: group.family.clone(),
+                base,
+                branches,
+            });
+        }
+    }
+    out
+}
+
+fn race_entry_matches(entry: &RaceBranchEntry, needle: &str) -> bool {
+    entry.race_id.to_ascii_lowercase().contains(needle)
+        || entry.name.to_ascii_lowercase().contains(needle)
+        || entry.species_family.to_ascii_lowercase().contains(needle)
+        || entry.branch_axis.as_str().contains(needle)
+}
+
+fn print_family_list(families: &[RaceFamilyGroup]) {
+    for group in families {
+        println!("[family] {} ({})", group.family, group.total_count());
+        if let Some(ref base) = group.base {
+            print_race_branch_line("*", base);
+        }
+        for branch in &group.branches {
+            print_race_branch_line("-", branch);
+        }
+    }
+}
+
+fn print_race_branch_line(marker: &str, entry: &RaceBranchEntry) {
+    let la_label = match entry.level_adjustment {
+        Some(la) if la > 0 => format!("LA=+{la}"),
+        Some(la) => format!("LA={la}"),
+        None => "LA=-".to_string(),
+    };
+    let art_label = if entry.art_count > 0 {
+        format!("\tARTs={}", entry.art_count)
+    } else {
+        String::new()
+    };
+    println!(
+        "  {marker} {}\t[{}]\tsize={}\t{la_label}{art_label}",
+        entry.race_id,
+        entry.branch_axis.as_str(),
+        entry.size,
+    );
+}
 
 pub(crate) fn run_list_variants(args: ListVariantsArgs) -> Result<()> {
     let ListVariantsArgs {

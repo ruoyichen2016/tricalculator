@@ -7,9 +7,12 @@
 //! and zero numeric values from that domain are copied into the view model.
 
 use pcgen_core::build::BuildHistory;
+use pcgen_core::creature_body::RaceBranchAxis;
+use pcgen_core::domain::TemplateKind;
 use pcgen_core::equipment::EquipSlot;
 use pcgen_core::facet_mask::{CutSpec, FacetMask, ModifierClassification};
 use pcgen_core::rule_lens::{ConcentrationLens, ContestLens, RuleLens};
+use pcgen_core::slot_algebra::SlotPayload;
 use pcgen_core::weapon_modes::{PostThrowState, WeaponSpec, WeaponUsageMode};
 use pcgen_core::EquipmentDefinition;
 use pcgen_engine_core::{
@@ -191,6 +194,7 @@ pub struct AbilityEntryView {
     pub code: String,
     pub score: i32,
     pub modifier: i32,
+    pub is_nonability: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -198,6 +202,12 @@ pub struct CoreStatsView {
     pub abilities: [AbilityEntryView; 6],
     pub size_label: String,
     pub creature_type: String,
+    pub subtypes: Vec<String>,
+    pub species_branch_label: Option<String>,
+    pub counts_as: Vec<String>,
+    pub active_racial_traits: Vec<String>,
+    pub template_badges: Vec<String>,
+    pub hp_ability_annotation: Option<String>,
     pub immunities: Vec<String>,
 }
 
@@ -359,6 +369,9 @@ pub struct ChronicleView {
     pub initial_stats: Vec<(String, i32)>,
     pub levels: Vec<ChronicleLevelGroup>,
     pub class_summary: Vec<(String, i32)>,
+    pub ancestry_summary: Option<String>,
+    pub active_racial_traits: Vec<String>,
+    pub template_badges: Vec<String>,
     pub provenance_line: String,
     pub rule_gaps: Vec<(String, String)>,
 }
@@ -380,7 +393,19 @@ pub fn build_view_model(
         .collect();
 
     let class_summary = extract_class_levels(snapshot);
-    let race_display = if snapshot.race_id.trim().is_empty() {
+    let race_display = if snapshot.is_domain_available(SnapshotDomain::CoreStats) {
+        snapshot
+            .creature_body
+            .as_ref()
+            .and_then(format_species_branch_label)
+            .unwrap_or_else(|| {
+                if snapshot.race_id.trim().is_empty() {
+                    "Adventurer".to_string()
+                } else {
+                    snapshot.race_id.trim().to_string()
+                }
+            })
+    } else if snapshot.race_id.trim().is_empty() {
         "Adventurer".to_string()
     } else {
         snapshot.race_id.trim().to_string()
@@ -533,20 +558,48 @@ fn derive_monogram(name: &str) -> String {
 
 fn build_core_stats(snapshot: &CharacterSnapshot) -> DomainSection<CoreStatsView> {
     check_domain(snapshot, SnapshotDomain::CoreStats, || {
+        let body = snapshot.creature_body.as_ref();
         let abilities = std::array::from_fn(|idx| {
             let code = CORE_ABILITIES[idx];
-            let score = stat_score(snapshot, code);
-            AbilityEntryView {
-                code: code.to_string(),
-                score,
-                modifier: ability_mod(score),
+            let is_nonability = body.is_some_and(|b| {
+                b.nonabilities
+                    .iter()
+                    .any(|stat| stat.eq_ignore_ascii_case(code))
+            });
+            if is_nonability {
+                AbilityEntryView {
+                    code: code.to_string(),
+                    score: 0,
+                    modifier: 0,
+                    is_nonability: true,
+                }
+            } else {
+                let score = stat_score(snapshot, code);
+                AbilityEntryView {
+                    code: code.to_string(),
+                    score,
+                    modifier: ability_mod(score),
+                    is_nonability: false,
+                }
             }
         });
-        let creature_type = snapshot
-            .creature_type
-            .clone()
-            .filter(|s| !s.trim().is_empty())
+        let creature_type = body
+            .map(|b| b.creature_type.clone())
+            .or_else(|| {
+                snapshot
+                    .creature_type
+                    .clone()
+                    .filter(|s| !s.trim().is_empty())
+            })
             .unwrap_or_else(|| "Humanoid".to_string());
+        let subtypes = body.map(|b| b.subtypes.clone()).unwrap_or_default();
+        let species_branch_label = body.and_then(format_species_branch_label);
+        let counts_as = body
+            .map(|b| b.counts_as.iter().cloned().collect())
+            .unwrap_or_default();
+        let active_racial_traits = body.map(extract_body_racial_traits).unwrap_or_default();
+        let template_badges = body.map(extract_body_template_badges).unwrap_or_default();
+        let hp_ability_annotation = body.and_then(format_hp_ability_annotation);
         let immunities = snapshot
             .body_immunities
             .iter()
@@ -556,9 +609,86 @@ fn build_core_stats(snapshot: &CharacterSnapshot) -> DomainSection<CoreStatsView
             abilities,
             size_label: size_rank_label(snapshot.size_rank).to_string(),
             creature_type,
+            subtypes,
+            species_branch_label,
+            counts_as,
+            active_racial_traits,
+            template_badges,
+            hp_ability_annotation,
             immunities,
         }
     })
+}
+
+fn format_branch_axis_short(axis: RaceBranchAxis) -> &'static str {
+    match axis {
+        RaceBranchAxis::Base => "Base",
+        RaceBranchAxis::Subrace => "Subrace",
+        RaceBranchAxis::Heritage => "Heritage",
+        RaceBranchAxis::Environmental => "Environmental",
+        RaceBranchAxis::Elemental => "Elemental",
+        RaceBranchAxis::Dragonblood => "Dragonblood",
+        RaceBranchAxis::LesserVariant => "Lesser",
+        RaceBranchAxis::MonsterAgeTier => "Age Tier",
+        RaceBranchAxis::PrebakedTemplate => "Prebaked",
+    }
+}
+
+fn format_species_branch_label(body: &pcgen_core::creature_body::CreatureBody) -> Option<String> {
+    let name = body.race_name.trim();
+    if name.is_empty() {
+        return None;
+    }
+    match &body.species_family {
+        Some(family) if !family.trim().is_empty() && !family.eq_ignore_ascii_case(name) => {
+            Some(format!(
+                "{name} ({} · {})",
+                family.trim(),
+                format_branch_axis_short(body.branch_axis)
+            ))
+        }
+        _ if body.branch_axis != RaceBranchAxis::Base => Some(format!(
+            "{name} ({})",
+            format_branch_axis_short(body.branch_axis)
+        )),
+        _ => Some(name.to_string()),
+    }
+}
+
+fn extract_body_racial_traits(body: &pcgen_core::creature_body::CreatureBody) -> Vec<String> {
+    body.racial_slot_tree
+        .nodes
+        .values()
+        .filter_map(|node| match &node.payload {
+            SlotPayload::FeatureGrant(grant) => Some(grant.display_name.clone()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn extract_body_template_badges(body: &pcgen_core::creature_body::CreatureBody) -> Vec<String> {
+    body.applied_templates
+        .iter()
+        .map(|rec| match (rec.kind, rec.acquired_at_level) {
+            (TemplateKind::Inherited, _) => format!("Inherited: {}", rec.template_id),
+            (TemplateKind::Acquired, Some(lvl)) => {
+                format!("Acquired @L{lvl}: {}", rec.template_id)
+            }
+            (TemplateKind::Acquired, None) => format!("Acquired: {}", rec.template_id),
+        })
+        .collect()
+}
+
+fn format_hp_ability_annotation(body: &pcgen_core::creature_body::CreatureBody) -> Option<String> {
+    match (
+        body.hp_ability_override.as_deref(),
+        body.nonabilities.contains("CON"),
+    ) {
+        (Some(stat), true) => Some(format!("PF1 Lens: {stat} to HP/Fort (CON —)")),
+        (Some(stat), false) => Some(format!("Lens: {stat} to HP")),
+        (None, true) => Some("3.5e Lens: 0 CON bonus HP (CON —)".to_string()),
+        (None, false) => None,
+    }
 }
 
 fn build_combat(
@@ -1589,6 +1719,28 @@ fn build_chronicle(
             .iter()
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect();
+        let (ancestry_summary, active_racial_traits, template_badges) =
+            if snapshot.is_domain_available(SnapshotDomain::CoreStats) {
+                if let Some(body) = snapshot.creature_body.as_ref() {
+                    let type_str = if body.subtypes.is_empty() {
+                        body.creature_type.clone()
+                    } else {
+                        format!("{} ({})", body.creature_type, body.subtypes.join(", "))
+                    };
+                    let species =
+                        format_species_branch_label(body).unwrap_or_else(|| body.race_name.clone());
+                    let summary = format!("{species} · {type_str}");
+                    (
+                        Some(summary),
+                        extract_body_racial_traits(body),
+                        extract_body_template_badges(body),
+                    )
+                } else {
+                    (None, Vec::new(), Vec::new())
+                }
+            } else {
+                (None, Vec::new(), Vec::new())
+            };
 
         ChronicleView {
             initial_alignment,
@@ -1596,6 +1748,9 @@ fn build_chronicle(
             initial_stats,
             levels,
             class_summary: class_summary.to_vec(),
+            ancestry_summary,
+            active_racial_traits,
+            template_badges,
             provenance_line,
             rule_gaps,
         }

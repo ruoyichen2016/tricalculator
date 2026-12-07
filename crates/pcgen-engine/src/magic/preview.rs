@@ -107,7 +107,7 @@ impl Engine {
             ..
         } = options;
         crate::monk_actions::require_action_available(draft)?;
-        crate::rogue_strike::require_synaptic_access(&draft.class_play, "self")?;
+        crate::rogue_strike::require_synaptic_access(draft, "self")?;
         crate::combat::require_attention(draft)?;
         crate::combat::require_confusion_spell_allowed(draft)?;
         if draft.build_history.is_some() {

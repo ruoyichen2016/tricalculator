@@ -18,17 +18,17 @@ pub(crate) fn daisho_one_handed(
 }
 pub(crate) fn kiai_bonus(d: &CharacterDraft) -> i32 {
     if charisma_features_active(d) {
-        d.class_play.combat.samurai_kiai_bonus.unwrap_or(0)
+        d.encounter_ledger.samurai_kiai_bonus().unwrap_or(0)
     } else {
         0
     }
 }
 pub(crate) fn consume_kiai(
-    state: &mut pcgen_core::class_play::ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     bonus: i32,
     facts: &mut Vec<String>,
 ) {
-    if state.combat.samurai_kiai_bonus.take().is_some() {
+    if ledger.take_samurai_kiai_bonus().is_some() {
         facts.push(format!("Kiai Smite next attack consumed: attack +{bonus}; HP-damage bonus applies only to this hit, not later touches or non-damage effects."));
     }
 }
@@ -113,10 +113,7 @@ impl Engine {
             || event.len() > 200
             || source.trim().is_empty()
             || source.len() > 2000
-            || d.class_play
-                .combat
-                .samurai_native_draw_events
-                .contains(event)
+            || d.encounter_ledger.has_samurai_native_draw_event(event)
         {
             return Err(EngineError::invalid_input(
                 "Identify a unique blade draw with an actual free hand and source",
@@ -208,7 +205,7 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         if !free_draw {
-            crate::reactive_actions::spend_move_action(&mut state)?;
+            crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
         }
         if crate::painful_strike::require_both_hands(&state, "self").is_err() {
             let hand = state
@@ -236,7 +233,6 @@ impl Engine {
                 .hands
                 .insert(hand, Some(equipment.into()));
         }
-        state.combat.samurai_native_draw_events.insert(event.into());
         state.combat.samurai_blade_readiness.insert(
             equipment.into(),
             pcgen_core::samurai::SamuraiBladeReadiness {
@@ -247,10 +243,22 @@ impl Engine {
         );
         let mut working = d.clone();
         working.class_play = state;
+        working
+            .encounter_ledger
+            .insert_samurai_native_draw_event(event);
         let mut result = if d.level_in_class("Samurai") >= 20 && charisma_features_active(d) {
-            self.record_samurai_blade_draw(&working, event, equipment, source, true)?
+            let mut r = self.record_samurai_blade_draw(&working, event, equipment, source, true)?;
+            if r.ledger.is_none() {
+                r.ledger = Some(working.encounter_ledger);
+            }
+            r
         } else {
-            crate::feature_resolution::finish(working.class_play, true, vec![])?
+            crate::feature_resolution::finish_ledger(
+                working.class_play,
+                working.encounter_ledger,
+                true,
+                vec![],
+            )?
         };
         result.facts.push(format!(
             "Native blade draw {event}: {equipment}; {} action. Readiness changed once; this does not waive actual hand occupancy. Iaijutsu Master remains available after dishonor because it is not Charisma-dependent.",
@@ -328,7 +336,7 @@ impl Engine {
             .get(equipment)
             .is_some_and(|blade| blade.daisho_confirmed);
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_move_action(&mut state)?;
+        crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
         state.combat.samurai_blade_readiness.insert(
             equipment.into(),
             pcgen_core::samurai::SamuraiBladeReadiness {
@@ -449,7 +457,10 @@ impl Engine {
             }
         }
         let mut working = d.clone();
-        crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
+        crate::reactive_actions::spend_full_round_action(
+            &mut working.class_play,
+            &working.encounter_ledger,
+        )?;
         let mut facts = vec![
             "Daisho full attack: one full-round action, -2 on both hands with the light wakizashi; conditional Two-Weapon Fighting tiers ignore feat prerequisites. Omitted attacks are forfeited. Drawing/hands were already resolved; no free draw or equipment swap is granted."
                 .into(),
@@ -622,7 +633,7 @@ impl Engine {
             .samurai_prestige_permissions
             .clone();
         if after.level_in_class("Samurai") > before.level_in_class("Samurai")
-            && (before.class_play.combat.samurai_advancement_lock.is_some()
+            && (before.encounter_ledger.samurai_advancement_lock().is_some()
                 || before.class_play.combat.samurai_dishonor.is_some()
                 || !crate::knight_defense::lawful(before)
                 || !crate::knight_defense::lawful(after))
@@ -631,9 +642,10 @@ impl Engine {
                 "Samurai advancement is unavailable while disgraced, nonlawful or permanently locked by multiclass advancement",
             ));
         }
-        if before.class_play.combat.samurai_advancement_lock.is_some() {
-            result.class_play.combat.samurai_advancement_lock =
-                before.class_play.combat.samurai_advancement_lock.clone();
+        if let Some(lock) = before.encounter_ledger.samurai_advancement_lock() {
+            result
+                .encounter_ledger
+                .set_samurai_advancement_lock(Some(lock));
         }
         if before.class_play.combat.samurai_dishonor.is_some() {
             result.class_play.combat.samurai_dishonor =
@@ -647,7 +659,7 @@ impl Engine {
                 .get_or_insert_with(|| {
                     "Samurai ceased to be lawful during a recorded character edit".into()
                 });
-            result.class_play.combat.samurai_kiai_bonus = None;
+            result.encounter_ledger.set_samurai_kiai_bonus(None);
         }
         for class in self.pack().classes.values() {
             if class.id.eq_ignore_ascii_case("Samurai")
@@ -673,13 +685,12 @@ impl Engine {
                         "Simultaneous Samurai and nonexempt multiclass advancement needs an explicit ordered acquisition path",
                     ));
                 }
-                result
-                    .class_play
-                    .combat
-                    .samurai_advancement_lock
-                    .get_or_insert_with(|| {
-                        format!("Advanced {} after acquiring Samurai", class.id)
-                    });
+                if result.encounter_ledger.samurai_advancement_lock().is_none() {
+                    let msg = format!("Advanced {} after acquiring Samurai", class.id);
+                    result
+                        .encounter_ledger
+                        .set_samurai_advancement_lock(Some(&msg));
+                }
             }
         }
         Ok(result)
@@ -1072,9 +1083,9 @@ impl Engine {
         }
         let mut state = d.class_play.clone();
         if use_move {
-            crate::reactive_actions::spend_move_action(&mut state)?;
+            crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
         } else {
-            crate::reactive_actions::spend_standard_action(&mut state)?;
+            crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         }
         for target in &affected {
             crate::fear::apply_cumulative_fear(
@@ -1097,7 +1108,7 @@ impl Engine {
         crate::feature_resolution::finish(state, !affected.is_empty(), facts)
     }
     pub fn activate_samurai_kiai(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        let synced = crate::monk_actions::ledger::prepare_martial_ledger(d)?;
+        let mut synced = crate::monk_actions::ledger::prepare_martial_ledger(d)?;
         let mut working = d.clone();
         crate::monk_actions::ledger::hydrate_daily_pool_from_ledger(
             &mut working,
@@ -1130,7 +1141,7 @@ impl Engine {
                 "A conscious Samurai must be able to give the great cry",
             ));
         }
-        if d.class_play.combat.samurai_kiai_bonus.is_some() {
+        if d.encounter_ledger.samurai_kiai_bonus().is_some() {
             return Err(EngineError::rule_failure(
                 "Resolve the existing Kiai-empowered next attack before shouting again",
             ));
@@ -1155,7 +1166,7 @@ impl Engine {
             .as_ref()
             .ok_or_else(|| EngineError::missing_evidence("Restore actual own-turn tracking"))?
             .turn;
-        if d.class_play.combat.samurai_kiai_turn == Some(turn) {
+        if d.encounter_ledger.samurai_kiai_turn() == Some(turn) {
             return Err(EngineError::rule_failure(
                 "Complete Warrior errata permits at most one Kiai Smite in any given round; consuming the next-attack bonus does not refresh that limit",
             ));
@@ -1193,8 +1204,8 @@ impl Engine {
             .div_euclid(2))
         .max(1);
         let mut state = d.class_play.clone();
-        state.combat.samurai_kiai_bonus = Some(bonus);
-        state.combat.samurai_kiai_turn = Some(turn);
+        synced.set_samurai_kiai_bonus(Some(bonus));
+        synced.set_samurai_kiai_turn(Some(turn));
         state
             .scene
             .resources

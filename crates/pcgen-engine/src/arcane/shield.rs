@@ -73,7 +73,7 @@ impl Engine {
             ));
         }
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         crate::spellthief_effect::end_source_target_effects(&mut state, casting, "self");
         crate::primitives::sla::finish_checked(
             state,

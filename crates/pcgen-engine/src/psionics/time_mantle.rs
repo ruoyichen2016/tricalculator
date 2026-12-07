@@ -400,7 +400,7 @@ impl Engine {
             "Acquire actual native psionic focus before expending it for Time",
         )?;
         gate.require_supernatural_self()?;
-        MantleGate::spend_focus_and_action(&mut state, ActionCost::Immediate)?;
+        MantleGate::spend_focus_and_action(&mut state, &d.encounter_ledger, ActionCost::Immediate)?;
         state
             .scene
             .resources

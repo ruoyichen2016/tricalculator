@@ -78,7 +78,7 @@ pub(super) struct QueuedHitDeclarations {
 
 pub(super) struct AttackCommitOutcome {
     pub state: ClassPlay,
-    pub ledger: Option<pcgen_core::encounter_ledger::EncounterLedger>,
+    pub ledger: pcgen_core::encounter_ledger::EncounterLedger,
     pub facts: Vec<String>,
     pub bonus: i32,
     pub fate_attack: i32,
@@ -97,6 +97,7 @@ pub(super) struct HitResolution {
 
 fn snapshot_lurk_augments(
     state: &ClassPlay,
+    ledger: &pcgen_core::encounter_ledger::EncounterLedger,
     lurk_delivery: bool,
     is_ranged: bool,
     target_body: TargetBody,
@@ -114,8 +115,8 @@ fn snapshot_lurk_augments(
         } else {
             None
         },
-        drain: if !is_ranged && creature && crate::lurk_drain::active(state) {
-            state.psionics.lurk_power_drain.clone()
+        drain: if !is_ranged && creature && crate::lurk_drain::active(state, ledger) {
+            ledger.lurk_power_drain()
         } else {
             None
         },
@@ -142,23 +143,25 @@ fn snapshot_lurk_augments(
         },
         solid_damage: 0,
         deceptive: if lurk_delivery {
-            state.psionics.lurk_deceptive_strike.clone()
+            ledger.lurk_deceptive_strike()
         } else {
             None
         },
         sneak_constructs: if lurk_delivery
-            && crate::rogue_strike::lurk_sneak_constructs_active(state)
+            && crate::rogue_strike::lurk_sneak_constructs_active(state, ledger)
         {
-            state.psionics.lurk_sneak_constructs.clone()
+            ledger.lurk_sneak_constructs()
         } else {
             None
         },
-        sneak_undead: if lurk_delivery && crate::rogue_strike::lurk_sneak_undead_active(state) {
-            state.psionics.lurk_sneak_undead.clone()
+        sneak_undead: if lurk_delivery
+            && crate::rogue_strike::lurk_sneak_undead_active(state, ledger)
+        {
+            ledger.lurk_sneak_undead()
         } else {
             None
         },
-        ghost_touch: lurk_delivery && crate::rogue_strike::lurk_ghost_touch_active(state),
+        ghost_touch: lurk_delivery && crate::rogue_strike::lurk_ghost_touch_active(state, ledger),
         aligned: if lurk_delivery && crate::rogue_strike::lurk_aligned_attack_active(state) {
             state.psionics.lurk_aligned_attack.clone()
         } else {
@@ -762,7 +765,10 @@ impl Engine {
         ));
         let event = self.record_challenge_attack(d, "self", target)?;
         let mut state = event.state;
-        if modifiers.lurk_delivery && crate::rogue_strike::lurk_deceptive_active(&d.class_play) {
+        let mut ledger = event.ledger.unwrap_or_else(|| d.encounter_ledger.clone());
+        if modifiers.lurk_delivery
+            && crate::rogue_strike::lurk_deceptive_active(&d.class_play, &d.encounter_ledger)
+        {
             facts.push(format!(
                 "Deceptive Strike on this attack: Dexterity denied {}, additional AC adjustment {}. Current sourced Uncanny Dodge/effective Rogue level applied; other denial sources are not charged twice. The next-attack activation is consumed even on a miss.",
                 modifiers.deceptive_denied, modifiers.deceptive_ac
@@ -793,7 +799,7 @@ impl Engine {
             ));
         }
         if !is_ranged {
-            crate::feature_resolution::consume_feint(&mut state, target, &mut facts);
+            crate::feature_resolution::consume_feint(&mut state, &mut ledger, target, &mut facts);
         }
         consume_weapon_finesse_declarations(
             &mut state,
@@ -801,7 +807,7 @@ impl Engine {
             modifiers.finesse_delta,
             &mut facts,
         );
-        if state.combat.samurai_kiai_bonus.take().is_some() {
+        if ledger.take_samurai_kiai_bonus().is_some() {
             facts.push(format!(
                 "Kiai Smite next attack consumed: +{} attack and damage; miss also consumes the benefit.",
                 modifiers.kiai_bonus
@@ -824,12 +830,13 @@ impl Engine {
         )?;
         let (mut lurk, lurk_solid_active) = snapshot_lurk_augments(
             &state,
+            &ledger,
             modifiers.lurk_delivery,
             is_ranged,
             prepared.target_body,
         );
         let lurk_solid = state.psionics.lurk_solid_strike.take();
-        crate::object_sunder::note_attack_roll(&mut state);
+        crate::object_sunder::note_attack_roll(&mut state, &mut ledger);
         if let Some(flank) = if !is_ranged {
             state.combat.tactics.next_melee_flank.take()
         } else {
@@ -863,7 +870,7 @@ impl Engine {
             ));
         }
         let incorporeal_percentile = if !is_ranged {
-            state.spirit.next_incorporeal_melee.take()
+            ledger.take_next_incorporeal_melee()
         } else {
             None
         };
@@ -880,7 +887,6 @@ impl Engine {
             &mut facts,
         )?;
         crate::bard::break_fascination(&mut state, target, &mut facts);
-        let mut updated_ledger = None;
         if modifiers.smite.smiting {
             queued.inquisitor_save = state.combat.tactics.devoted_inquisitor_save.take();
             *state
@@ -889,9 +895,7 @@ impl Engine {
                 .daily
                 .entry("paladin_smite_evil".into())
                 .or_default() += 1;
-            let mut ledger = d.encounter_ledger.clone();
             ledger.set_pending_smite_target(None);
-            updated_ledger = Some(ledger);
             facts.push(format!(
                 "Smite Evil consumed: attack +{}, damage +{}",
                 modifiers.smite.attack, modifiers.smite.damage
@@ -900,7 +904,7 @@ impl Engine {
 
         Ok(AttackCommitOutcome {
             state,
-            ledger: updated_ledger,
+            ledger,
             facts,
             bonus,
             fate_attack,
@@ -927,7 +931,10 @@ impl Engine {
                     >= i64::from(modifiers.ac));
         let blind_miss = if let Some(terms) = ctx.ranged {
             let ignore_visual = modifiers.lurk_delivery
-                && crate::rogue_strike::lurk_ignore_concealment_active(&d.class_play);
+                && crate::rogue_strike::lurk_ignore_concealment_active(
+                    &d.class_play,
+                    &d.encounter_ledger,
+                );
             let chance = ranged_concealment_with_lurk(
                 self,
                 d,

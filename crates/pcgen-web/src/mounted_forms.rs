@@ -52,7 +52,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft) {
                 ui.p(format!(
                     "Mounted Combat attempt already spent in recorded round {}: {}. A failed Ride check also spends that round's attempt; passing seconds does not refresh it.",
                     turn.turn,
-                    d.class_play.combat.mounted_combat_used_turn == Some(turn.turn)
+                    d.encounter_ledger.mounted_combat_used_turn() == Some(turn.turn)
                 ));
             }
             if d.level_in_class("Knight") >= 6 {

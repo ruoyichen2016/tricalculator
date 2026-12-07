@@ -1567,3 +1567,261 @@ fn cli_migrate_save_and_boundary_evaluate_upgrade_legacy_schema_2_saves() {
         .as_object()
         .is_some_and(|cp| !cp.contains_key("air_spent")));
 }
+
+#[test]
+fn cli_list_races_groups_families_and_isolates_monsters_by_default() {
+    let root = workspace_root();
+
+    // 1. Default playable species tree isolates MonsterAgeTier and PrebakedTemplate.
+    let playable_json_bytes = run_pcgen_ok(
+        &root,
+        &[
+            "list-races",
+            "--rule-profile",
+            "wotc_canonical_35e",
+            "--format",
+            "json",
+        ],
+    );
+    let playable: Value = match serde_json::from_slice(&playable_json_bytes) {
+        Ok(v) => v,
+        Err(err) => panic!("parse list-races json failed: {err}"),
+    };
+    assert_eq!(playable["include_monsters"], serde_json::json!(false));
+    assert!(playable["monster_age_tier_count"].as_u64().unwrap_or(0) >= 100);
+    assert!(playable["prebaked_template_count"].as_u64().unwrap_or(0) >= 10);
+    assert_eq!(
+        playable["non_playable_families"]
+            .as_array()
+            .map(Vec::len)
+            .unwrap_or(99),
+        0
+    );
+    let playable_families = match playable["playable_families"].as_array() {
+        Some(a) => a,
+        None => panic!("expected playable_families array"),
+    };
+    assert!(playable_families
+        .iter()
+        .any(|group| group["family"] == "Elf"));
+    for group in playable_families {
+        if let Some(base) = group["base"].as_object() {
+            assert_ne!(base["branch_axis"], "monster_age_tier");
+            assert_ne!(base["branch_axis"], "prebaked_template");
+        }
+        if let Some(branches) = group["branches"].as_array() {
+            for branch in branches {
+                assert_ne!(branch["branch_axis"], "monster_age_tier");
+                assert_ne!(branch["branch_axis"], "prebaked_template");
+            }
+        }
+    }
+
+    // 2. `--include-monsters` surfaces MonsterAgeTier and PrebakedTemplate in text & JSON.
+    let monsters_text_bytes = run_pcgen_ok(
+        &root,
+        &[
+            "list-races",
+            "--rule-profile",
+            "wotc_canonical_35e",
+            "--include-monsters",
+        ],
+    );
+    let monsters_text = String::from_utf8_lossy(&monsters_text_bytes);
+    assert!(monsters_text.contains("[family] Elf"));
+    assert!(monsters_text.contains("non_playable_and_monsters:"));
+    assert!(monsters_text.contains("[monster_age_tier]"));
+    assert!(monsters_text.contains("[prebaked_template]"));
+}
+
+#[test]
+fn cli_create_racial_traits_preview_conflict_rejection_and_schema3_save() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("cli-ancestry-art");
+    let art_save = tmp.path().join("valeros_art.json");
+    let art_arg = art_save.to_string_lossy().into_owned();
+
+    // 1. Compatible PF1 Human ARTs with --preview report SlotTree ⊗ stack & CreatureBody.
+    let preview_ok = match pcgen()
+        .current_dir(&root)
+        .args([
+            "create",
+            "--rule-profile",
+            "pf1_core",
+            "--name",
+            "Valeros",
+            "--race",
+            "Human",
+            "--class",
+            "Fighter",
+            "--level",
+            "1",
+            "--racial-trait",
+            "focused_study",
+            "--racial-trait",
+            "silver_tongued",
+            "--preview",
+        ])
+        .output()
+    {
+        Ok(o) => o,
+        Err(err) => panic!("spawn create --preview failed: {err}"),
+    };
+    assert!(
+        preview_ok.status.success(),
+        "create --preview failed: {}",
+        String::from_utf8_lossy(&preview_ok.stderr)
+    );
+    let preview_stderr = String::from_utf8_lossy(&preview_ok.stderr);
+    assert!(
+        preview_stderr.contains("Focused Study")
+            && preview_stderr.contains("Silver Tongued")
+            && preview_stderr.contains("creature_body: Humanoid"),
+        "expected ART stack & creature_body summary on stderr, got: {preview_stderr}"
+    );
+
+    // 2. Colliding PF1 Human ARTs fail closed with exact traits.skilled path.
+    let conflict = match pcgen()
+        .current_dir(&root)
+        .args([
+            "create",
+            "--rule-profile",
+            "pf1_core",
+            "--name",
+            "Bad Arts",
+            "--race",
+            "Human",
+            "--class",
+            "Fighter",
+            "--level",
+            "1",
+            "--racial-trait",
+            "heart_of_the_fields",
+            "--racial-trait",
+            "silver_tongued",
+            "--preview",
+        ])
+        .output()
+    {
+        Ok(o) => o,
+        Err(err) => panic!("spawn colliding ART create failed: {err}"),
+    };
+    assert!(!conflict.status.success());
+    let conflict_stderr = String::from_utf8_lossy(&conflict.stderr);
+    assert!(
+        conflict_stderr.contains("traits.skilled"),
+        "expected traits.skilled conflict on stderr, got: {conflict_stderr}"
+    );
+
+    // 3. Persist compatible ARTs into SAVE_SCHEMA = 3.
+    let _ = run_pcgen_ok(
+        &root,
+        &[
+            "create",
+            "--rule-profile",
+            "pf1_core",
+            "--name",
+            "Valeros",
+            "--race",
+            "Human",
+            "--class",
+            "Fighter",
+            "--level",
+            "1",
+            "--racial-trait",
+            "focused_study",
+            "--racial-trait",
+            "silver_tongued",
+            "--out",
+            &art_arg,
+        ],
+    );
+    let saved_art = read_json_file(&art_save);
+    assert_eq!(saved_art["schema"], serde_json::json!(3));
+    assert_eq!(
+        saved_art["character"]["racial_trait_patches"],
+        serde_json::json!(["focused_study", "silver_tongued"])
+    );
+}
+
+#[test]
+fn cli_level_up_acquired_template_preview_and_schema3_persistence() {
+    let root = workspace_root();
+    let tmp = TempDirGuard::new("cli-acquired-template");
+    let lich_save = tmp.path().join("szass.json");
+    let lich_arg = lich_save.to_string_lossy().into_owned();
+
+    // Create a level-10 Wizard in 3.5e and acquire Lich@11 via level-up + --preview.
+    let _ = run_pcgen_ok(
+        &root,
+        &[
+            "create",
+            "--rule-profile",
+            "wotc_canonical_35e",
+            "--name",
+            "Szass",
+            "--race",
+            "Human",
+            "--class",
+            "Wizard",
+            "--level",
+            "10",
+            "--stat",
+            "INT=18",
+            "--stat",
+            "CHA=16",
+            "--out",
+            &lich_arg,
+        ],
+    );
+    let lich_preview = match pcgen()
+        .current_dir(&root)
+        .args([
+            "level-up",
+            &lich_arg,
+            "--rule-profile",
+            "wotc_canonical_35e",
+            "--class",
+            "Wizard",
+            "--acquired-template",
+            "Lich@11",
+            "--preview",
+        ])
+        .output()
+    {
+        Ok(o) => o,
+        Err(err) => panic!("spawn lich level-up --preview failed: {err}"),
+    };
+    assert!(
+        lich_preview.status.success(),
+        "lich level-up --preview failed: {}",
+        String::from_utf8_lossy(&lich_preview.stderr)
+    );
+    let lich_stderr = String::from_utf8_lossy(&lich_preview.stderr);
+    assert!(
+        lich_stderr.contains("creature_body: Undead")
+            && lich_stderr.contains("Augmented Humanoid")
+            && lich_stderr.contains("nonabilities=[CON]"),
+        "expected Undead Augmented Humanoid CON nonability on stderr, got: {lich_stderr}"
+    );
+    let _ = run_pcgen_ok(
+        &root,
+        &[
+            "level-up",
+            &lich_arg,
+            "--rule-profile",
+            "wotc_canonical_35e",
+            "--class",
+            "Wizard",
+            "--acquired-template",
+            "Lich@11",
+            "--out",
+            &lich_arg,
+        ],
+    );
+    let saved_lich = read_json_file(&lich_save);
+    assert_eq!(
+        saved_lich["character"]["acquired_templates"],
+        serde_json::json!([{ "template_id": "Lich", "acquired_at_level": 11 }])
+    );
+}

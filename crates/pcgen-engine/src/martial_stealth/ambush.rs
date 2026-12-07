@@ -238,7 +238,7 @@ impl Engine {
                 .attacks
                 .iter()
                 .all(|attack| matches!(attack, ThrowsSequenceAttack::Forfeit))
-            || d.class_play.combat.native_attack_roll_turn == Some(ledger.turn)
+            || d.encounter_ledger.native_attack_roll_turn() == Some(ledger.turn)
             || d.class_play
                 .martial_stealth
                 .throws_rounds
@@ -261,7 +261,10 @@ impl Engine {
         validate_flurry_of_throws_slots(&slots, request)?;
 
         let mut working = d.clone();
-        crate::reactive_actions::spend_full_round_action(&mut working.class_play)?;
+        crate::reactive_actions::spend_full_round_action(
+            &mut working.class_play,
+            &working.encounter_ledger,
+        )?;
         working
             .class_play
             .martial_stealth
@@ -385,7 +388,10 @@ impl Engine {
         }
         crate::native_charge::require_attack_action(d)?;
         let mut working = d.clone();
-        crate::reactive_actions::spend_standard_action(&mut working.class_play)?;
+        crate::reactive_actions::spend_standard_action(
+            &mut working.class_play,
+            &working.encounter_ledger,
+        )?;
         self.throw_shuriken_in_routine_checked(&working, attack, 0)
     }
 
@@ -451,7 +457,7 @@ impl Engine {
         let cp = &d.class_play;
         if cp.combat.tactics.rogue_sneak_attack.is_some()
             || cp.combat.tactics.skirmish_strike.is_some()
-            || cp.martial_stealth.pending_quivering_palm.is_some()
+            || d.encounter_ledger.pending_quivering_palm().is_some()
             || cp.combat.tactics.pending_charge_attack.is_some()
             || cp.martial_stealth.eldritch_erosion_attack.is_some()
             || cp.martial_stealth.hinder_attack.is_some()
@@ -623,7 +629,7 @@ impl Engine {
                 "Record a unique actual externally resolved throw in the current scene, including its attack, action cost and consequences; this operation grants none of them",
             ));
         }
-        if d.class_play.combat.samurai_kiai_bonus.is_some()
+        if d.encounter_ledger.samurai_kiai_bonus().is_some()
             || d.class_play.combat.tactics.next_lucky_attack.is_some()
             || d.class_play.combat.tactics.sudden_strike.is_some()
             || d.class_play.combat.tactics.rogue_sneak_attack.is_some()
@@ -654,19 +660,22 @@ impl Engine {
         let target = event.target.clone();
         let identity = event.event.clone();
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         state
             .martial_stealth
             .shuriken_stocks
             .get_mut(stock)
             .or_missing("Shuriken stock unavailable")?
             .record_throw(event)?;
-        crate::object_sunder::note_attack_roll(&mut state);
+        crate::object_sunder::note_attack_roll(&mut state, &mut ledger);
         crate::combat::note_confusion_attack(d, &mut state, "self", &target);
         let mut facts = vec![format!(
             "External throw {identity} recorded once in stock {stock}; one projectile spent. Attack/action/damage remain the supplied external event and are not replayed."
         )];
         crate::warlock_skill_invocations::break_walk_unseen(&mut state, &mut facts);
-        finish_play(state, true, facts)
+        let mut play = finish_play(state, true, facts)?;
+        play.ledger = Some(ledger);
+        Ok(play)
     }
 
     pub fn recover_shuriken_miss(
@@ -700,7 +709,7 @@ impl Engine {
             .get_mut(stock)
             .or_missing("No such shuriken stock")?
             .recover_miss(event, source)?;
-        crate::reactive_actions::spend_move_action(&mut state)?;
+        crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?;
         finish_play(
             state,
             true,

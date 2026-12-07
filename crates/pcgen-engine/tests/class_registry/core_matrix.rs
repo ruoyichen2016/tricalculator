@@ -219,7 +219,10 @@ fn casting_modes_zero_base_slots_and_cloaked_casting() {
         prepared(&mut d, class, spell, 1);
         let r = e.cast_preview(&d, &request(class, spell)).unwrap();
         assert_eq!(r.caster_level, 2);
-        d.class_play = e.cast_and_record(&d, &request(class, spell)).unwrap().state;
+        let Ok(res) = e.cast_and_record(&d, &request(class, spell)) else {
+            panic!("first cast_and_record should succeed");
+        };
+        res.apply_to(&mut d);
         assert!(
             e.cast_and_record(&d, &request(class, spell)).is_err(),
             "prepared copy spent"

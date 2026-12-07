@@ -970,17 +970,19 @@ pub(crate) fn evaluate_class_play_sneak(
     let target = registered_actor(&d.class_play, &r.target, "Register the Sneak Attack target")?;
     let denied = target_denied_dex_from_play(d, &r.target, r.denied_dexterity, ranged, true)?;
 
-    let undead_exception = crate::rogue_strike::lurk_sneak_undead_active(&d.class_play)
-        && target.body == TargetBody::Undead
-        && target.creature_type.eq_ignore_ascii_case("undead")
-        && !target.dead;
-    let construct_exception = crate::rogue_strike::lurk_sneak_constructs_active(&d.class_play)
-        && matches!(
-            target.body,
-            TargetBody::Construct | TargetBody::LivingConstruct
-        )
-        && target.creature_type.eq_ignore_ascii_case("construct")
-        && !target.dead;
+    let undead_exception =
+        crate::rogue_strike::lurk_sneak_undead_active(&d.class_play, &d.encounter_ledger)
+            && target.body == TargetBody::Undead
+            && target.creature_type.eq_ignore_ascii_case("undead")
+            && !target.dead;
+    let construct_exception =
+        crate::rogue_strike::lurk_sneak_constructs_active(&d.class_play, &d.encounter_ledger)
+            && matches!(
+                target.body,
+                TargetBody::Construct | TargetBody::LivingConstruct
+            )
+            && target.creature_type.eq_ignore_ascii_case("construct")
+            && !target.dead;
     let incorporeal = crate::spirit_form::incorporeal(&d.class_play, &r.target);
     let ghost_strike = crate::ninja_ghost::strike_active(&d.class_play);
     let crit_or_precision_immune = if undead_exception || construct_exception {

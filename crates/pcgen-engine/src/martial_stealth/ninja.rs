@@ -283,9 +283,15 @@ impl Engine {
         let passed = total >= i64::from(r.dc);
         let falls = total + 5 <= i64::from(r.dc) || (passed && !r.ends_horizontal);
         let mut working = d.clone();
-        crate::reactive_actions::spend_move_action(&mut working.class_play)?;
+        crate::reactive_actions::spend_move_action(
+            &mut working.class_play,
+            &working.encounter_ledger,
+        )?;
         if passed {
-            crate::five_foot_step::note_movement(&mut working.class_play);
+            crate::five_foot_step::note_movement(
+                &working.class_play,
+                &mut working.encounter_ledger,
+            );
         }
         let mut result = if falls {
             if !r.fall_onto_hard_ground {
@@ -293,20 +299,26 @@ impl Engine {
                     "This integrated fall path covers accidental hard-ground falls; resolve water/soft-surface falls separately",
                 ));
             }
-            self.resolve_accidental_hard_surface_fall(
+            let mut fall_res = self.resolve_accidental_hard_surface_fall(
                 &working,
                 r.fall_height_feet,
                 r.fall_wall_within_reach,
                 &r.fall_dice,
                 r.massive_roll,
-            )?
+            )?;
+            if fall_res.ledger.is_none() {
+                fall_res.ledger = Some(working.encounter_ledger);
+            }
+            fall_res
         } else {
             if !r.fall_dice.is_empty() || r.massive_roll.is_some() {
                 return Err(EngineError::invalid_input(
                     "No falling damage dice are consumed when no fall occurs",
                 ));
             }
-            finish_play(working.class_play, passed, vec![])?
+            let mut play = finish_play(working.class_play, passed, vec![])?;
+            play.ledger = Some(working.encounter_ledger);
+            play
         };
         result.success = passed && !falls;
         result.facts.push(format!(

@@ -593,14 +593,7 @@ impl Engine {
             ctx.class.id.to_ascii_lowercase(),
             payment_spell.to_ascii_lowercase()
         );
-        let used = draft
-            .class_play
-            .scene
-            .resources
-            .prepared_spent
-            .get(&key)
-            .copied()
-            .unwrap_or(0);
+        let used = draft.encounter_ledger.prepared_spell_spent(&key);
         if unlimited_cantrip {
             if copies == 0 {
                 return Err(EngineError::rule_failure(
@@ -769,11 +762,8 @@ mod tests {
         pf1_wiz.spells.push(ray_entry.clone());
         pf1_wiz.preparations.push(ray_entry);
         pf1_wiz
-            .class_play
-            .scene
-            .resources
-            .prepared_spent
-            .insert("wizard|ray of frost".to_string(), 5);
+            .encounter_ledger
+            .set_prepared_spell_spent("wizard|ray of frost", 5);
 
         let req = CastRequest {
             class_id: "Wizard".to_string(),

@@ -970,7 +970,7 @@ impl Engine {
         y: i32,
         arrival_clear: bool,
     ) -> EngineResult<PlayResult> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+        crate::rogue_strike::require_synaptic_access(d, "self")?;
         require_mount_recall_eligibility_checked(d)?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
@@ -1018,7 +1018,7 @@ impl Engine {
         DailyCounter::from_map(&d.class_play.scene.resources.daily, call_key, 1)
             .require_available(1, "The special mount has already been called today")?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_full_round_action(&mut state)?;
+        crate::reactive_actions::spend_full_round_action(&mut state, &d.encounter_ledger)?;
         let hp = state
             .scene
             .health
@@ -1297,7 +1297,7 @@ impl Engine {
         request: PaladinRemoveDiseaseRequest<'_>,
     ) -> EngineResult<ValidatedRemoveDisease> {
         let target = request.target;
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+        crate::rogue_strike::require_synaptic_access(d, "self")?;
         crate::combat::require_confusion_spell_allowed(d)?;
         crate::native_charge::require_ordinary_action(d)?;
         crate::monk_actions::require_action_available(d)?;
@@ -1340,11 +1340,12 @@ impl Engine {
         }
         let caster_level = crate::concentration::default_sla_caster_level(d)?;
         let allowance = level / 3 - 1;
-        DailyCounter::from_map(
-            &d.class_play.scene.resources.weekly,
-            "paladin_remove_disease",
-            allowance,
-        )
+        DailyCounter {
+            spent: d
+                .encounter_ledger
+                .weekly_resource_spent("paladin_remove_disease"),
+            capacity: allowance,
+        }
         .require_available(1, "No weekly Remove Disease uses remain")?;
         if request.defensive_die.is_none() && !request.threats_resolved {
             return Err(EngineError::rule_failure(
@@ -1387,23 +1388,13 @@ impl Engine {
             &mut next_ledger,
             d.class_play.scene.encounter.seconds,
         )?;
-        let ledger_spent = crate::necromancy::ledger::require_ledger_pool_available(
+        let _ = crate::necromancy::ledger::require_ledger_pool_available(
             &next_ledger,
             &ActorId::new("self"),
             &PoolId::new(crate::necromancy::ledger::PALADIN_REMOVE_DISEASE_POOL_ID),
             "No weekly Remove Disease uses remain",
         )?;
-        let mut staged = d.clone();
-        if let Some(spent) = ledger_spent {
-            let entry = staged
-                .class_play
-                .scene
-                .resources
-                .weekly
-                .entry(crate::necromancy::ledger::PALADIN_REMOVE_DISEASE_MIRROR_KEY.to_string())
-                .or_default();
-            *entry = (*entry).max(spent);
-        }
+        let staged = d.clone();
         let target = request.target;
         let had_disease_before = staged
             .class_play
@@ -1426,6 +1417,7 @@ impl Engine {
                 self,
                 &staged,
                 &mut state,
+                &mut next_ledger,
                 ConcentrationCheckRequest {
                     die,
                     dc: 18,
@@ -1448,6 +1440,7 @@ impl Engine {
                 self,
                 &staged,
                 &mut state,
+                &mut next_ledger,
                 3,
                 request.injuries,
                 &mut facts,
@@ -1458,22 +1451,36 @@ impl Engine {
                 self,
                 &staged,
                 &mut state,
+                &mut next_ledger,
                 3,
                 request.environment,
                 &mut facts,
             )?;
         }
-        crate::reactive_actions::spend_standard_action(&mut state)?;
-        let weekly = spend_daily_use(
-            &mut state.scene.resources.weekly,
-            key,
-            allowance,
-            1,
-            "No weekly Remove Disease uses remain",
-        )?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
+        let prior_weekly = next_ledger.weekly_resource_spent(key);
+        if prior_weekly >= allowance {
+            return Err(EngineError::rule_failure(
+                "No weekly Remove Disease uses remain",
+            ));
+        }
+        let next_weekly = prior_weekly
+            .checked_add(1)
+            .ok_or_else(|| EngineError::overflow("Weekly Remove Disease expenditure overflow"))?;
+        next_ledger.set_weekly_resource_spent(key, next_weekly);
+        let weekly = DailyCounter {
+            spent: next_weekly,
+            capacity: allowance,
+        };
         if passed {
-            passed =
-                resolve_grappled_casting_check_checked(self, &staged, &mut state, 3, &mut facts)?;
+            passed = resolve_grappled_casting_check_checked(
+                self,
+                &staged,
+                &mut state,
+                &mut next_ledger,
+                3,
+                &mut facts,
+            )?;
         }
         if !passed {
             facts.push(format!(
@@ -1526,7 +1533,8 @@ impl Engine {
                 ));
             }
         }
-        let (removed, remaining) = cure_unblocked_diseases(&mut state, target, Some(caster_level));
+        let (removed, remaining) =
+            cure_unblocked_diseases(&mut state, &next_ledger, target, Some(caster_level));
         // Only a recorded successful cure establishes that the corresponding
         // generic disease marker can end. A source-less flag alone is not a
         // structured disease case and must not bypass special cure rules.
@@ -2020,7 +2028,7 @@ impl Engine {
             },
         )?;
         let mut state = staged.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         let mut facts = vec![
             "Lay on Hands spends one standard action on the tracked actual own turn, including an unsuccessful undead touch; healing points are spent only after a successful touch.".into(),
         ];

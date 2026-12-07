@@ -146,7 +146,10 @@ fn executable_single_class_actions_are_atomic() {
     assert_eq!(dn.class_play, before);
     burst.saves.insert("foe".into(), 1);
     burst.saves.insert("self".into(), 20);
-    dn.class_play = e.resolve_class_feature(&dn, &burst).unwrap().state;
+    let Ok(res) = e.resolve_class_feature(&dn, &burst) else {
+        panic!("Negative Energy Burst should succeed");
+    };
+    res.apply_to(&mut dn);
     assert_eq!(dn.class_play.scene.health["foe"].current, 51);
     assert_eq!(dn.class_play.scene.health["undead"].current, 69);
     assert_eq!(dn.class_play.scene.health["self"].current, 56);
@@ -159,14 +162,23 @@ fn executable_single_class_actions_are_atomic() {
         target: "undead".into(),
         ..Default::default()
     };
-    dn.class_play = e.resolve_class_feature(&dn, &touch).unwrap().state;
+    let Ok(res) = e.resolve_class_feature(&dn, &touch) else {
+        panic!("Charnel Touch on undead should succeed");
+    };
+    res.apply_to(&mut dn);
     assert_eq!(dn.class_play.scene.health["undead"].current, 62);
     assert!(e.resolve_class_feature(&dn, &touch).is_err());
-    dn.class_play = e.advance_ability_time(&dn, 6).unwrap().state;
+    let Ok(res) = e.advance_ability_time(&dn, 6) else {
+        panic!("advance_ability_time should succeed");
+    };
+    res.apply_to(&mut dn);
     touch.target = "foe".into();
     touch.roll = Some(20);
     touch.damage_roll = Some(9);
-    dn.class_play = e.resolve_class_feature(&dn, &touch).unwrap().state;
+    let Ok(res) = e.resolve_class_feature(&dn, &touch) else {
+        panic!("Charnel Touch on foe should succeed");
+    };
+    res.apply_to(&mut dn);
     assert_eq!(dn.class_play.scene.health["foe"].current, 51);
     let mut dn = character("Dread Necromancer", 5);
     scene(&mut dn);
@@ -176,12 +188,21 @@ fn executable_single_class_actions_are_atomic() {
         saves: std::collections::BTreeMap::from([("foe".into(), 20)]),
         ..Default::default()
     };
-    dn.class_play = e.resolve_class_feature(&dn, &aura).unwrap().state;
+    let Ok(res) = e.resolve_class_feature(&dn, &aura) else {
+        panic!("Fear Aura should succeed");
+    };
+    res.apply_to(&mut dn);
     aura.saves.clear();
     assert!(e.resolve_class_feature(&dn, &aura).is_ok());
-    dn.class_play = e.advance_ability_time(&dn, 86400).unwrap().state;
+    let Ok(res) = e.advance_ability_time(&dn, 86400) else {
+        panic!("advance_ability_time(86400) should succeed");
+    };
+    res.apply_to(&mut dn);
     aura.saves.insert("foe".into(), 1);
-    dn.class_play = e.resolve_class_feature(&dn, &aura).unwrap().state;
+    let Ok(res) = e.resolve_class_feature(&dn, &aura) else {
+        panic!("Fear Aura after 24h should succeed");
+    };
+    res.apply_to(&mut dn);
     assert!(dn
         .class_play
         .scene
@@ -223,7 +244,10 @@ fn executable_single_class_actions_are_atomic() {
         feature: "Rage".into(),
         ..Default::default()
     };
-    rage.class_play = e.resolve_class_feature(&rage, &r).unwrap().state;
+    let Ok(res) = e.resolve_class_feature(&rage, &r) else {
+        panic!("rage resolve_class_feature should succeed");
+    };
+    res.apply_to(&mut rage);
     let active = e.evaluate(&rage);
     assert!(active.is_available(), "{:?}", active.diagnostics);
     assert_eq!(active.stats["STR"], 26);
@@ -232,11 +256,17 @@ fn executable_single_class_actions_are_atomic() {
     assert_eq!(active.armor_class, base.armor_class - 2);
     assert_eq!(active.saves["Will"], base.saves["Will"] + 3);
     assert_eq!(rage.class_play.scene.health["self"].current, 93);
-    rage.class_play = e.end_rage(&rage).unwrap().state;
+    let Ok(res) = e.end_rage(&rage) else {
+        panic!("end_rage should succeed");
+    };
+    res.apply_to(&mut rage);
     assert_eq!(rage.class_play.scene.health["self"].current, 60);
     assert_eq!(e.evaluate(&rage).stats["STR"], 18);
     assert!(e.resolve_class_feature(&rage, &r).is_err());
-    rage.class_play = e.end_ability_encounter(&rage).unwrap().state;
+    let Ok(res) = e.end_ability_encounter(&rage) else {
+        panic!("end_ability_encounter should succeed");
+    };
+    res.apply_to(&mut rage);
     assert_eq!(e.evaluate(&rage).stats["STR"], 20);
     let mut beg = character("Beguiler", 2);
     scene(&mut beg);
@@ -248,12 +278,18 @@ fn executable_single_class_actions_are_atomic() {
         opposed_roll: Some(1),
         ..Default::default()
     };
-    beg.class_play = e.resolve_class_feature(&beg, &feint).unwrap().state;
+    let Ok(res) = e.resolve_class_feature(&beg, &feint) else {
+        panic!("feint resolve_class_feature should succeed");
+    };
+    res.apply_to(&mut beg);
     let mut cast = request("Beguiler", "Color Spray");
     cast.target = Some("foe".into());
     assert_eq!(e.cast_preview(&beg, &cast).unwrap().save_dc, 17);
-    beg.class_play = e.cast_and_record(&beg, &cast).unwrap().state;
-    assert!(beg.class_play.scene.encounter.feints.is_empty());
+    let Ok(res) = e.cast_and_record(&beg, &cast) else {
+        panic!("cast_and_record should succeed");
+    };
+    res.apply_to(&mut beg);
+    assert!(beg.encounter_ledger.encounter_feints().is_empty());
 }
 #[test]
 fn phb2_classes_and_prestige_entry_use_shared_rules() {
@@ -600,7 +636,10 @@ fn single_class_raw_breath_mitigation_and_negative_level_loss() {
         saves: [("foe".into(), 20)].into(),
         ..Default::default()
     };
-    d.class_play = e.resolve_class_feature(&d, &r).unwrap().state;
+    let Ok(res) = e.resolve_class_feature(&d, &r) else {
+        panic!("Breath Weapon should succeed");
+    };
+    res.apply_to(&mut d);
     assert_eq!(
         d.class_play.scene.health["foe"].current, 57,
         "Reflex half then fire resistance"
@@ -610,7 +649,10 @@ fn single_class_raw_breath_mitigation_and_negative_level_loss() {
         "behind origin"
     );
     assert!(e.resolve_class_feature(&d, &r).is_err());
-    d.class_play = e.advance_ability_time(&d, 12).unwrap().state;
+    let Ok(res) = e.advance_ability_time(&d, 12) else {
+        panic!("advance_ability_time(12) should succeed");
+    };
+    res.apply_to(&mut d);
     assert!(e.resolve_class_feature(&d, &r).is_ok());
     let mut d = character("Dread Necromancer", 12);
     scene(&mut d);

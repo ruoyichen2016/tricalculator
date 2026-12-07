@@ -531,16 +531,17 @@ impl Engine {
         let plan = self.resolve_invocation_plan(d, r)?;
         validate_somatic_invocation_eligibility(d, r)?;
         let mut state = d.class_play.clone();
+        let mut next_ledger = d.encounter_ledger.clone();
         let mut facts = vec![];
-        let checks = self.resolve_invocation_checks(d, r, &plan, &mut state, &mut facts)?;
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        let checks =
+            self.resolve_invocation_checks(d, r, &plan, &mut state, &mut next_ledger, &mut facts)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         facts.push("The invocation attempt spends one standard action on the tracked actual own turn, including ASF or Concentration failure; later blast delivery does not spend it again.".into());
         crate::concentration::end_detection_concentration(&mut state);
         crate::touch_charges::discharge(&mut state, "A Warlock invocation was activated");
         if checks.passed {
             if plan.name == "Eldritch Blast" {
                 self.record_eldritch_blast_activation(d, r, &plan, &mut state, &mut facts)?;
-                let mut next_ledger = d.encounter_ledger.clone();
                 crate::warlock_blast::sync_warlock_blast_to_ledger(&state, &mut next_ledger)?;
                 return crate::primitives::sla::finish_ledger_checked(
                     state,
@@ -571,7 +572,6 @@ impl Engine {
             );
         }
         facts.push(format!("{}: standard invocation attempt, armor failure {}%, armor passed {}, defensive Concentration passed {}, overall success {}. Success grants its native skill, selected luck-save or vision effect for 24 hours, replacing any previous activation of this invocation; failure leaves the prior choice and expiration unchanged. No spell slot, verbal component, material cost or daily use is charged. Ordinary provocation and the association of supplied injuries with activation remain scene facts.", plan.name, checks.failure, checks.armor_passed, checks.defensive_passed, checks.passed));
-        let mut next_ledger = d.encounter_ledger.clone();
         crate::warlock_blast::sync_warlock_blast_to_ledger(&state, &mut next_ledger)?;
         crate::primitives::sla::finish_ledger_checked(state, next_ledger, checks.passed, facts)
     }
@@ -581,7 +581,7 @@ impl Engine {
         d: &CharacterDraft,
         r: &SkillInvocationActivation,
     ) -> EngineResult<ResolvedInvocationPlan> {
-        crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+        crate::rogue_strike::require_synaptic_access(d, "self")?;
         crate::native_charge::require_ordinary_action(d)?;
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
@@ -674,6 +674,7 @@ impl Engine {
         r: &SkillInvocationActivation,
         plan: &ResolvedInvocationPlan,
         state: &mut pcgen_core::class_play::ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         facts: &mut Vec<String>,
     ) -> EngineResult<InvocationCheckOutcome> {
         // CAr pp.7,75: Battle Caster extends Warlock's light-armor
@@ -701,6 +702,7 @@ impl Engine {
             self.actual_concentration_total(
                 d,
                 state,
+                ledger,
                 crate::concentration::ConcentrationRoll {
                     die,
                     event: &format!("invocation-defensive:{}", d.class_play.revision),
@@ -758,6 +760,7 @@ impl Engine {
             let total = self.actual_concentration_total(
                 d,
                 state,
+                ledger,
                 crate::concentration::ConcentrationRoll {
                     die: injury.die,
                     event: &format!(
@@ -943,7 +946,7 @@ impl Engine {
             .cloned()
             .ok_or_else(|| EngineError::rule_failure("No matching invocation effect"))?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_standard_action(&mut state)?;
+        crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?;
         state.combat.tactics.warlock_skill_invocations.remove(&key);
         let mut next_ledger = d.encounter_ledger.clone();
         crate::primitives::timed::sync_ledger_clock_from_seconds(

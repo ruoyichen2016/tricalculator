@@ -1,8 +1,8 @@
 //! JSON character snapshot renderer.
 
 use crate::helpers::{
-    active_lens_badge, active_lens_id, extract_multi_modal_weapons, fcb_summary, is_pf1_contest,
-    maneuver_summary, ManeuverSummary,
+    active_lens_badge, active_lens_id, creature_body_display, extract_display_abilities,
+    extract_multi_modal_weapons, fcb_summary, is_pf1_contest, maneuver_summary, ManeuverSummary,
 };
 use pcgen_engine_core::{CharacterSnapshot, SnapshotDomain};
 use serde_json::{json, Value};
@@ -79,6 +79,45 @@ pub fn render_json(snapshot: &CharacterSnapshot) -> Result<String, serde_json::E
             if let Some(fcb) = fcb_summary(snapshot) {
                 obj.insert("fcb_summary".to_string(), Value::String(fcb));
             }
+        }
+        if let Some(body) = creature_body_display(snapshot) {
+            let abilities_display: serde_json::Map<String, Value> =
+                extract_display_abilities(snapshot)
+                    .into_iter()
+                    .map(|row| {
+                        let val = if row.is_nonability {
+                            json!({ "score": Value::Null, "modifier": Value::Null, "nonability": true, "display": "—" })
+                        } else {
+                            json!({
+                                "score": row.score,
+                                "modifier": row.modifier,
+                                "nonability": false,
+                                "display": row.score_text(),
+                            })
+                        };
+                        (row.code, val)
+                    })
+                    .collect();
+            obj.insert(
+                "ancestry_summary".to_string(),
+                json!({
+                    "species_family": body.species_family,
+                    "branch_axis": body.branch_axis,
+                    "creature_type": body.creature_type,
+                    "subtypes": body.subtypes,
+                    "augmented_subtypes": body.augmented_subtypes,
+                    "type_and_subtypes": body.type_and_subtypes,
+                    "counts_as": body.counts_as,
+                    "nonabilities": body.nonabilities,
+                    "active_racial_traits": body.active_racial_traits,
+                    "templates": body.templates_timeline,
+                    "hp_ability_override": body.hp_ability_override,
+                    "fort_ability_override": body.fort_ability_override,
+                    "hp_ability_note": body.hp_ability_note,
+                    "cost_summary": body.cost_summary,
+                    "abilities_display": abilities_display,
+                }),
+            );
         }
     }
     serde_json::to_string_pretty(&value)

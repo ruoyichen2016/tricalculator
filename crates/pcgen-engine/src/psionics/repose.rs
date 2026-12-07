@@ -1,17 +1,16 @@
 //! CPsi p.71: actual free-action focus expenditure for one Concentration check.
-use crate::divine_mind::aura_engine::{
-    reject_rule, MantleAuraEngine, MantleGate, QueuedTriggerLedger,
-};
+use crate::divine_mind::aura_engine::{reject_rule, MantleAuraEngine, MantleGate};
 use crate::{class_play::PlayResult, CharacterDraft, Engine, EngineResult};
-use pcgen_core::{class_play::ClassPlay, repose::*};
+use pcgen_core::{class_play::ClassPlay, encounter_ledger::EncounterLedger, repose::*};
 
 pub(crate) fn consume(
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut EncounterLedger,
     check: &str,
     facts: &mut Vec<String>,
 ) -> EngineResult<i32> {
-    let Some(declaration) = state.psionics.repose_declaration.clone() else {
+    let Some(declaration) = ledger.repose_declaration() else {
         return Ok(0);
     };
     reject_rule(
@@ -34,7 +33,7 @@ pub(crate) fn consume(
             acquisition_source: src.acquisition_source,
         })
         .collect();
-    state.psionics.repose_declaration = None;
+    ledger.set_repose_declaration(None);
     state.psionics.psionic_focus = None;
     state.psionics.repose_uses.push(ReposeUse {
         declaration,
@@ -56,7 +55,7 @@ impl Engine {
         before_roll: bool,
     ) -> EngineResult<PlayResult> {
         reject_rule(
-            d.class_play.psionics.fate_mantle_concentration.is_some(),
+            d.encounter_ledger.fate_mantle_concentration().is_some(),
             "Clear the unused Fate Concentration choice before declaring Repose; one focus cannot pay both",
         )?;
         crate::divine_mind::require_repose_focus(d)?;
@@ -65,25 +64,28 @@ impl Engine {
             MantleGate::require_source(source, actual_free_action && before_roll, 4000, req_msg)?;
         let turn = MantleAuraEngine::gate(d)
             .require_own_turn("This Repose free-action path requires a tracked actual own turn")?;
-        let mut state = d.class_play.clone();
-        QueuedTriggerLedger::queue_slot(
-            &mut state.psionics.repose_declaration,
-            ReposeDeclaration {
-                seconds: state.scene.encounter.seconds,
-                turn,
-                source: trimmed_source.into(),
-            },
-            req_msg,
-        )?;
-        MantleAuraEngine::finish(state, true, vec!["Repose declared for the immediately following supported actual Concentration check. The check transaction spends focus and applies +5 once; declaration and previews spend nothing. Clear or renew if time/turn changes.".into()])
+        reject_rule(d.encounter_ledger.repose_declaration().is_some(), req_msg)?;
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_repose_declaration(Some(ReposeDeclaration {
+            seconds: state.scene.encounter.seconds,
+            turn,
+            source: trimmed_source.into(),
+        }));
+        crate::feature_resolution::finish_ledger(state, ledger, true, vec!["Repose declared for the immediately following supported actual Concentration check. The check transaction spends focus and applies +5 once; declaration and previews spend nothing. Clear or renew if time/turn changes.".into()])
     }
 
     pub fn clear_repose_check(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
-        MantleAuraEngine::clear_slot_play(
-            d,
-            |s| &mut s.psionics.repose_declaration,
-            None,
-            "Unused Repose declaration cleared; actual past focus expenditures remain spent.",
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_repose_declaration(None);
+        crate::feature_resolution::finish_ledger(
+            d.class_play.clone(),
+            ledger,
+            true,
+            vec![
+                "Unused Repose declaration cleared; actual past focus expenditures remain spent."
+                    .into(),
+            ],
         )
     }
 }

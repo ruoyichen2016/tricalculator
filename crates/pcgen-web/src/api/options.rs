@@ -4,9 +4,9 @@ use super::blocking_api_response;
 use super::dto::{
     AbilityOptionDetail, AbilityOptionsQuery, AbilityOptionsResponse, EquipmentOption,
     EquipmentOptionsQuery, EquipmentOptionsResponse, NamedOption, PackOptions, PackOptionsQuery,
-    PageMeta, RaceOptionDetail, RaceOptionsQuery, RaceOptionsResponse, SpellOption,
-    SpellOptionsQuery, SpellOptionsResponse, TemplateOptionDetail, TemplateOptionsQuery,
-    TemplateOptionsResponse, VariantOption,
+    PageMeta, RaceOptionDetail, RaceOptionsQuery, SpellOption, SpellOptionsQuery,
+    SpellOptionsResponse, TemplateOptionDetail, TemplateOptionsQuery, TemplateOptionsResponse,
+    VariantOption,
 };
 use crate::security::resolve_path;
 use crate::{cached_engine, AppState};
@@ -16,8 +16,38 @@ use axum::{
     response::IntoResponse,
     Json,
 };
-use pcgen_builder::{starting_gold_for_class, CreateRequest};
+use pcgen_builder::{is_playable_character_lineage, starting_gold_for_class, CreateRequest};
+use pcgen_core::creature_body::RaceBranchAxis;
 use pcgen_core::CompiledRulePack;
+use serde::Serialize;
+
+#[derive(Debug, Clone, Serialize)]
+struct AlternateRacialTraitOption {
+    id: String,
+    name: String,
+    replaces: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    target_slot: Option<String>,
+    summary: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct EnrichedRaceOptionDetail {
+    #[serde(flatten)]
+    base: RaceOptionDetail,
+    species_family: String,
+    branch_axis: RaceBranchAxis,
+    is_character_lineage: bool,
+    counts_as: Vec<String>,
+    alternate_racial_traits: Vec<AlternateRacialTraitOption>,
+}
+
+#[derive(Debug, Serialize)]
+struct EnrichedRaceOptionsResponse {
+    categories: Vec<String>,
+    items: Vec<EnrichedRaceOptionDetail>,
+    meta: PageMeta,
+}
 
 fn named_options<T>(
     values: impl Iterator<Item = T>,
@@ -482,7 +512,7 @@ pub(crate) async fn race_search_options(
                 categories.insert(tag.clone());
             }
         }
-        let mut items: Vec<RaceOptionDetail> = pack
+        let mut items: Vec<EnrichedRaceOptionDetail> = pack
             .races
             .values()
             .filter(|race| {
@@ -499,33 +529,24 @@ pub(crate) async fn race_search_options(
                     if !race.name.to_lowercase().contains(search)
                         && !race.display_name.to_lowercase().contains(search)
                         && !race.id.to_lowercase().contains(search)
+                        && !race
+                            .effective_species_family()
+                            .to_lowercase()
+                            .contains(search)
+                        && !race.branch_axis.as_str().contains(search)
                     {
                         return false;
                     }
                 }
                 true
             })
-            .map(|race| RaceOptionDetail {
-                uuid: stable_id("race", &race.id),
-                id: race.id.clone(),
-                name: race.name.clone(),
-                display_name: race.display_name.clone(),
-                serves_as: race.serves_as.clone(),
-                type_tags: race.type_tags.clone(),
-                size: race.size.clone(),
-                speed: race.movement.clone(),
-                ability_adjustments: race.ability_adjustments.clone(),
-                favored_class: race.favored_class.clone(),
-                playability: race.playability,
-                level_adjustment: race.level_adjustment,
-                racial_hd: race.racial_hd,
-            })
+            .map(build_enriched_race_option)
             .collect();
-        items.sort_by(|left, right| left.display_name.cmp(&right.display_name));
+        items.sort_by(|left, right| left.base.display_name.cmp(&right.base.display_name));
         let total = items.len();
         let start = ((page - 1) as usize * page_size as usize).min(total);
         let end = (start + page_size as usize).min(total);
-        Ok(Json(RaceOptionsResponse {
+        Ok(Json(EnrichedRaceOptionsResponse {
             categories: categories.into_iter().collect(),
             meta: PageMeta {
                 page,
@@ -539,6 +560,70 @@ pub(crate) async fn race_search_options(
     })
     .await;
     blocking_api_response(result)
+}
+
+fn build_enriched_race_option(
+    race: &pcgen_core::domain::RaceDefinition,
+) -> EnrichedRaceOptionDetail {
+    let mut counts_set = std::collections::BTreeSet::new();
+    for tag in &race.counts_as {
+        let trimmed = tag.trim();
+        if !trimmed.is_empty() {
+            counts_set.insert(trimmed.to_string());
+        }
+    }
+    if let Some(ref serves_as) = race.serves_as {
+        let trimmed = serves_as.trim();
+        if !trimmed.is_empty() {
+            counts_set.insert(trimmed.to_string());
+        }
+    }
+    if let Some(ref family) = race.species_family {
+        let trimmed = family.trim();
+        if !trimmed.is_empty() {
+            counts_set.insert(trimmed.to_string());
+        }
+    }
+    if counts_set.is_empty() {
+        counts_set.insert(race.name.clone());
+    }
+    let alternate_racial_traits = race
+        .alternate_racial_traits
+        .iter()
+        .map(|art| AlternateRacialTraitOption {
+            id: art.id.clone(),
+            name: art.name.clone(),
+            replaces: art
+                .replaces
+                .iter()
+                .map(|p| p.as_str().to_string())
+                .collect(),
+            target_slot: art.target_slot.as_ref().map(|p| p.as_str().to_string()),
+            summary: art.summary.clone(),
+        })
+        .collect();
+    EnrichedRaceOptionDetail {
+        base: RaceOptionDetail {
+            uuid: stable_id("race", &race.id),
+            id: race.id.clone(),
+            name: race.name.clone(),
+            display_name: race.display_name.clone(),
+            serves_as: race.serves_as.clone(),
+            type_tags: race.type_tags.clone(),
+            size: race.size.clone(),
+            speed: race.movement.clone(),
+            ability_adjustments: race.ability_adjustments.clone(),
+            favored_class: race.favored_class.clone(),
+            playability: race.playability,
+            level_adjustment: race.level_adjustment,
+            racial_hd: race.racial_hd,
+        },
+        species_family: race.effective_species_family().to_string(),
+        branch_axis: race.branch_axis,
+        is_character_lineage: is_playable_character_lineage(race),
+        counts_as: counts_set.into_iter().collect(),
+        alternate_racial_traits,
+    }
 }
 
 pub(crate) async fn template_search_options(

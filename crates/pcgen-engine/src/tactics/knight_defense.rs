@@ -448,10 +448,7 @@ impl Engine {
                 "Record a distinct opponent turn for a Knight of level 3 or higher",
             ));
         }
-        if d.class_play
-            .combat
-            .knight_foe_turn_history
-            .contains(&(opponent.into(), turn_id.into()))
+        if d.encounter_ledger.has_knight_foe_turn(opponent, turn_id)
             || d.class_play
                 .combat
                 .tactics
@@ -462,14 +459,10 @@ impl Engine {
             return Err(EngineError::rule_failure("End this opponent's current turn before recording another, and never reuse an earlier actual turn identity"));
         }
         let mut state = d.class_play.clone();
-        let combat = &mut *state.combat;
-        combat
-            .knight_foe_turn_history
-            .insert((opponent.into(), turn_id.into()));
-        if let Some(previous) = combat.tactics.knight_foe_turns.get(opponent) {
-            combat
-                .knight_foe_turn_history
-                .insert((opponent.into(), previous.turn_id.clone()));
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.insert_knight_foe_turn(opponent, turn_id);
+        if let Some(previous) = state.combat.tactics.knight_foe_turns.get(opponent) {
+            ledger.insert_knight_foe_turn(opponent, &previous.turn_id);
         }
         state.combat.tactics.knight_foe_turns.insert(
             opponent.into(),
@@ -480,7 +473,7 @@ impl Engine {
                 started_threatened,
             },
         );
-        crate::feature_resolution::finish(state,true,vec![format!("{opponent} turn {turn_id}: started in knight's threatened area: {started_threatened}.")])
+        crate::feature_resolution::finish_ledger(state, ledger, true, vec![format!("{opponent} turn {turn_id}: started in knight's threatened area: {started_threatened}.")])
     }
 
     pub fn knight_terrain_cost(
@@ -1071,11 +1064,17 @@ impl Engine {
             .take(eval.executed_steps as usize)
             .map(|step| [step.x, step.y])
             .collect::<Vec<_>>();
+        let mut ledger = result
+            .ledger
+            .take()
+            .unwrap_or_else(|| d.encounter_ledger.clone());
         let lost_feints = crate::feature_resolution::break_feints_on_route(
             &mut result.state,
+            &mut ledger,
             opponent,
             &executed_route,
         );
+        result.ledger = Some(ledger);
         if lost_feints > 0 {
             result.facts.push(format!("{lost_feints} feints ended when an executed intermediate route square left melee reach; unexecuted planned squares do not affect continuity"));
         }

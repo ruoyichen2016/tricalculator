@@ -73,7 +73,7 @@ impl Engine {
             .checked_add(6)
             .ok_or_else(|| EngineError::overflow("Time overflow"))?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_immediate(&mut state)?;
+        crate::reactive_actions::spend_immediate(&mut state, &d.encounter_ledger)?;
         let ends_on_own_turn = state
             .combat
             .tactics

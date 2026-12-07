@@ -166,11 +166,12 @@ fn render_cast_effect(ui: &mut FormCtx, d: &CharacterDraft, key: &str, c: &CastE
                 ui.p("Recurring damage can advance only after six actual encounter seconds from the current round's first resolution. An attached recurring ray uses the original target and requires no new attack for later damage; initial-hit critical damage and attack-only riders are not repeated. Current energy immunity/resistance is applied to each tick; zero damage alone does not neutralize the effect.");
                 let prefix = format!("{}:", c.round);
                 let due = d
-                    .class_play
-                    .scene
-                    .spell_defense_times
-                    .get(key)
-                    .and_then(|t| t.iter().filter(|(e, _)| e.starts_with(&prefix)).map(|(_, s)| *s).min())
+                    .encounter_ledger
+                    .spell_defense_times_for(key)
+                    .into_iter()
+                    .filter(|(e, _)| e.starts_with(&prefix))
+                    .map(|(_, s)| s)
+                    .min()
                     .and_then(|s| s.checked_add(6));
                 if let Some(due) = due {
                     ui.p(format!("Next damage round due at encounter second {due}; current second {}.", d.class_play.scene.encounter.seconds));

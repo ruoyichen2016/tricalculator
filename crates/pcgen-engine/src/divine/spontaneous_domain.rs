@@ -175,13 +175,7 @@ impl Engine {
         let key = format!("cleric|{}", definition.name.to_ascii_lowercase());
         let mut state = d.class_play.clone();
         let now = state.scene.encounter.seconds;
-        let aggregate = state
-            .scene
-            .resources
-            .prepared_spent
-            .get(&key)
-            .copied()
-            .unwrap_or(0);
+        let aggregate = d.encounter_ledger.prepared_spell_spent(&key);
         let divine = &mut *state.divine;
         let record = divine
             .cleric_preparation_kinds
@@ -279,14 +273,7 @@ impl Engine {
                 EngineError::missing_evidence("Record current preparation origins before casting")
             })?;
         let copies = d.prepared_copies("Cleric", &spell.name)?;
-        let aggregate = d
-            .class_play
-            .scene
-            .resources
-            .prepared_spent
-            .get(&key)
-            .copied()
-            .unwrap_or(0);
+        let aggregate = d.encounter_ledger.prepared_spell_spent(&key);
         let classified = record
             .ordinary_spent
             .checked_add(record.domain_spent)
@@ -591,10 +578,8 @@ impl Engine {
                 .get("cleric")
                 .is_some_and(|levels| levels.values().any(|n| *n > 0))
             || current
-                .class_play
-                .scene
-                .resources
-                .prepared_spent
+                .encounter_ledger
+                .all_prepared_spells_spent()
                 .iter()
                 .any(|(key, n)| key.starts_with("cleric|") && *n > 0)
         {
@@ -992,14 +977,7 @@ impl Engine {
                 )
             })?;
         let copies = d.prepared_copies("Cleric", &original.name)?;
-        let spent = d
-            .class_play
-            .scene
-            .resources
-            .prepared_spent
-            .get(&key)
-            .copied()
-            .unwrap_or(0);
+        let spent = d.encounter_ledger.prepared_spell_spent(&key);
         let classified = preparation
             .ordinary_spent
             .checked_add(preparation.domain_spent)

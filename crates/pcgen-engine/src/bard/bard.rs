@@ -349,6 +349,7 @@ impl Engine {
         }
         check_pending_injury_dc(&d.class_play, difficulty)?;
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let mut facts = Vec::new();
         let event_key = format!("performance-concentration:{}", d.class_play.revision);
         facts.extend(crate::weaken_heart::trigger_attempt(
@@ -357,9 +358,14 @@ impl Engine {
             &event_key,
             distraction,
         )?);
-        let repose = crate::repose::consume(d, &mut state, &event_key, &mut facts)?;
+        let repose = crate::repose::consume(d, &mut state, &mut ledger, &event_key, &mut facts)?;
         let granted_fate = crate::fate_granted::consume_concentration(
-            d, &mut state, &event_key, roll, &mut facts,
+            d,
+            &mut state,
+            &mut ledger,
+            &event_key,
+            roll,
+            &mut facts,
         )?;
         let mut context = d.clone();
         context.class_play = state.clone();
@@ -397,7 +403,7 @@ impl Engine {
                     .into()
             },
         ]);
-        finish_checked(state, success, facts)
+        crate::feature_resolution::finish_ledger(state, ledger, success, facts)
     }
 
     pub fn start_inspire_courage(
@@ -1093,26 +1099,15 @@ impl Engine {
             .as_ref()
             .ok_rule("No countersong")?
             .round_until;
-        if d.class_play
-            .bard
-            .countersong_retries
-            .get(casting)
-            .and_then(|m| m.get(target))
-            .copied()
-            == Some(round_until)
-        {
+        if d.encounter_ledger.countersong_retry_until(casting, target) == Some(round_until) {
             return Err(EngineError::rule_failure(
                 "This listener already retried this effect during the current countersong round",
             ));
         }
         let saved = total >= i64::from(cast.save_dc);
         let mut state = d.class_play.clone();
-        state
-            .bard
-            .countersong_retries
-            .entry(casting.into())
-            .or_default()
-            .insert(target.into(), round_until);
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_countersong_retry(casting, target, round_until);
         if saved {
             crate::spellthief_effect::end_source_target_effects(&mut state, casting, target);
         }
@@ -1143,7 +1138,9 @@ impl Engine {
                     facts: facts.clone(),
                 },
             );
-        finish_checked(state, saved, facts)
+        let mut play = finish_checked(state, saved, facts)?;
+        play.ledger = Some(ledger);
+        Ok(play)
     }
 
     pub fn stop_countersong(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {

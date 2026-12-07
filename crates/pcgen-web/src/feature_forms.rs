@@ -112,7 +112,7 @@ pub(super) fn render(out: &mut String, id: &str, d: &CharacterDraft, engine: &En
             for c in &d.class_play.scene.encounter.conditions {
                 status.push_labeled(&c.target, format!("{} ({})", c.name, c.source));
             }
-            for (target, until) in &d.class_play.scene.encounter.feints {
+            for (target, until) in d.encounter_ledger.encounter_feints() {
                 status.push_item(format!("{target}: Surprise Casting until ability clock {until}; remain in melee."));
             }
             status.render_paragraphs(ui.out);

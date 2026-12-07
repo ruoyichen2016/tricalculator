@@ -703,7 +703,7 @@ impl Engine {
             &mut facts,
         )?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut state)?;
+        crate::reactive_actions::spend_swift(&mut state, &d.encounter_ledger)?;
         state
             .scene
             .resources
@@ -809,7 +809,7 @@ impl Engine {
             &mut facts,
         )?;
         let mut state = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut state)?;
+        crate::reactive_actions::spend_swift(&mut state, &d.encounter_ledger)?;
         state
             .scene
             .resources

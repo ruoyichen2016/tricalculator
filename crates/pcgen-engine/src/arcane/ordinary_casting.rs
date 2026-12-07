@@ -80,6 +80,7 @@ impl Engine {
     fn ordinary_distraction_base(
         &self,
         state: &ClassPlay,
+        ledger: &pcgen_core::encounter_ledger::EncounterLedger,
         input: &OrdinaryDistraction,
     ) -> EngineResult<i64> {
         use OrdinaryDistractionKind::*;
@@ -121,12 +122,7 @@ impl Engine {
                 if source.hit_point_damage != Some(false)
                     || outcome.effect != "full"
                     || outcome.resisted
-                    || state
-                        .scene
-                        .spell_defense_times
-                        .get(casting)
-                        .and_then(|times| times.get(&key))
-                        .copied()
+                    || ledger.spell_defense_time(casting, &key)
                         != Some(state.scene.encounter.seconds)
                 {
                     return Err(EngineError::rule_failure(
@@ -179,7 +175,7 @@ impl Engine {
         input.class_id = class.id.clone();
         input.spell = spell.name.clone();
         input.seconds = d.class_play.scene.encounter.seconds;
-        self.ordinary_distraction_base(&d.class_play, &input)?;
+        self.ordinary_distraction_base(&d.class_play, &d.encounter_ledger, &input)?;
         for prior in &d.class_play.arcane.ordinary_distractions {
             if prior.class_id != input.class_id
                 || prior.spell != input.spell
@@ -222,6 +218,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         cast: &crate::magic::CastResolution,
         facts: &mut Vec<String>,
     ) -> EngineResult<bool> {
@@ -247,7 +244,7 @@ impl Engine {
                     "Distractions must describe this actual class/spell casting in the current second",
                 ));
             }
-            let base = self.ordinary_distraction_base(state, &input)?;
+            let base = self.ordinary_distraction_base(state, ledger, &input)?;
             let dc = base
                 .checked_add(if input.kind == OrdinaryDistractionKind::Entangled {
                     0
@@ -258,6 +255,7 @@ impl Engine {
             let total = self.actual_concentration_total(
                 d,
                 state,
+                ledger,
                 crate::concentration::ConcentrationRoll {
                     die: input.die,
                     event: &format!("ordinary-distraction:{}", input.event),
@@ -371,6 +369,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         cast: &crate::magic::CastResolution,
         facts: &mut Vec<String>,
     ) -> EngineResult<bool> {
@@ -395,6 +394,7 @@ impl Engine {
             let total = self.actual_concentration_total(
                 d,
                 state,
+                ledger,
                 crate::concentration::ConcentrationRoll {
                     die: injury.die,
                     event: &format!("ordinary-injury:{}:{index}", d.class_play.revision),
@@ -496,6 +496,7 @@ impl Engine {
         &self,
         d: &CharacterDraft,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         cast: &crate::magic::CastResolution,
         facts: &mut Vec<String>,
     ) -> EngineResult<bool> {
@@ -513,6 +514,7 @@ impl Engine {
         let total = self.actual_concentration_total(
             d,
             state,
+            ledger,
             crate::concentration::ConcentrationRoll {
                 die: declaration.die,
                 event: &format!("ordinary-defensive:{}", d.class_play.revision),

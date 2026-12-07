@@ -514,8 +514,8 @@ pub(super) fn render_reactive_actions(out: &mut String, id: &str, d: &CharacterD
                 ));
                 ui.p(format!(
                     "Native Dimension Door/Abundant Step post-use action lock: {}. Stored own-turn identity {:?}; beginning the next actual own turn releases a tracked lock, advancing seconds alone does not.",
-                    d.class_play.martial_stealth.dimension_door_action_turn == Some(ledger.turn),
-                    d.class_play.martial_stealth.dimension_door_action_turn
+                    d.encounter_ledger.dimension_door_action_turn() == Some(ledger.turn),
+                    d.encounter_ledger.dimension_door_action_turn()
                 ));
                 let moves = d
                     .class_play

@@ -143,14 +143,7 @@ impl Engine {
                 class.id.to_ascii_lowercase(),
                 definition.name.to_ascii_lowercase()
             );
-            let used = d
-                .class_play
-                .scene
-                .resources
-                .prepared_spent
-                .get(&key)
-                .copied()
-                .unwrap_or(0);
+            let used = d.encounter_ledger.prepared_spell_spent(&key);
             if copies <= used {
                 return Err(EngineError::rule_failure(
                     "No unspent prepared copy remains",
@@ -342,13 +335,13 @@ impl Engine {
             .checked_add(u64::from(level) * SECONDS_PER_ROUND)
             .ok_or_else(|| EngineError::overflow("Curse duration overflow"))?;
         let mut state = d.class_play.clone();
+        let mut next_ledger = d.encounter_ledger.clone();
         state.martial_stealth.cursed_blow_opportunity = None;
         if let Some((key, used)) = payment.prepared_key {
-            state.scene.resources.prepared_spent.insert(
-                key,
-                used.checked_add(1)
-                    .ok_or_else(|| EngineError::overflow("Prepared expenditure overflow"))?,
-            );
+            let next_used = used
+                .checked_add(1)
+                .ok_or_else(|| EngineError::overflow("Prepared expenditure overflow"))?;
+            next_ledger.set_prepared_spell_spent(&key, next_used);
         }
         state
             .scene
@@ -378,7 +371,6 @@ impl Engine {
                 dc,
                 adjudication: adjudication.into(),
             });
-        let mut next_ledger = d.encounter_ledger.clone();
         sync_cursed_blow_to_ledger(&state, &mut next_ledger)?;
         crate::primitives::sla::finish_ledger_checked(
             state,

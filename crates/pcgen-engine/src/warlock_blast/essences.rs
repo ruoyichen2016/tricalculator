@@ -196,6 +196,7 @@ impl Engine {
         &self,
         ctx: &BlastEssenceContext<'_>,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         facts: &mut Vec<String>,
     ) -> EngineResult<()> {
         let Some(essence) = ctx
@@ -208,7 +209,7 @@ impl Engine {
         };
         match essence {
             BlastEssence::RepellingBlast => self.apply_repelling_blast(ctx, state, facts),
-            BlastEssence::UtterdarkBlast => self.apply_utterdark_blast(ctx, state, facts),
+            BlastEssence::UtterdarkBlast => self.apply_utterdark_blast(ctx, state, ledger, facts),
             BlastEssence::VitriolicBlast => apply_vitriolic_blast(ctx, state, facts),
             BlastEssence::NoxiousBlast => self.apply_noxious_blast(ctx, state, facts),
             BlastEssence::BewitchingBlast => self.apply_bewitching_blast(ctx, state, facts),
@@ -317,6 +318,7 @@ impl Engine {
         &self,
         ctx: &BlastEssenceContext<'_>,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         facts: &mut Vec<String>,
     ) -> EngineResult<()> {
         let target_id = &ctx.delivery.defense.target;
@@ -352,6 +354,7 @@ impl Engine {
                 self,
                 &context,
                 state,
+                ledger,
                 crate::necromancy::TimedNegativeLevels {
                     source: casting,
                     target: target_id,

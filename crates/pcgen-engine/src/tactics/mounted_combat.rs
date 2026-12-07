@@ -477,7 +477,7 @@ impl Engine {
                 "The rider cannot make this mounted reaction",
             ));
         }
-        if d.class_play.combat.mounted_combat_used_turn.is_some()
+        if d.encounter_ledger.mounted_combat_used_turn().is_some()
             && d.class_play.combat.tactics.reactive_actions.is_none()
         {
             return Err(EngineError::missing_evidence(
@@ -492,8 +492,8 @@ impl Engine {
             .as_ref()
             .map(|turn| turn.turn);
         let used_this_round = if let Some(turn) = tracked_turn {
-            d.class_play.combat.mounted_combat_used_turn == Some(turn)
-                || d.class_play.combat.mounted_combat_used_turn.is_none()
+            d.encounter_ledger.mounted_combat_used_turn() == Some(turn)
+                || d.encounter_ledger.mounted_combat_used_turn().is_none()
                     && d.class_play.combat.tactics.mounted_combat_next_use
                         > d.class_play.scene.encounter.seconds
         } else {
@@ -532,13 +532,14 @@ impl Engine {
         let total = self.skill_check_total(d, "Ride", Some(ride_die), true)?;
         let negated = total > i64::from(hit.attack_total);
         let mut state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         state.combat.tactics.mounted_combat_next_use = state
             .scene
             .encounter
             .seconds
             .checked_add(6)
             .ok_or_else(|| EngineError::overflow("Time overflow"))?;
-        state.combat.mounted_combat_used_turn = tracked_turn;
+        ledger.set_mounted_combat_used_turn(tracked_turn);
         let recorded = state
             .combat
             .tactics
@@ -547,7 +548,7 @@ impl Engine {
             .ok_or_else(|| EngineError::missing_evidence("Hit unavailable"))?;
         recorded.mounted_combat_attempted = true;
         recorded.cancelled = negated;
-        crate::feature_resolution::finish(state,negated,vec![format!("Mounted Combat Ride {total} vs attack total {}; hit negated {negated}. Equality does not negate the hit; one round's attempt spent.",hit.attack_total)])
+        crate::feature_resolution::finish_ledger(state, ledger, negated, vec![format!("Mounted Combat Ride {total} vs attack total {}; hit negated {negated}. Equality does not negate the hit; one round's attempt spent.", hit.attack_total)])
     }
 
     fn apply_physical_dr_and_shield_ally(

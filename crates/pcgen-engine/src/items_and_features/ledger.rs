@@ -748,7 +748,7 @@ pub fn sync_fear_effects_to_ledger(
         !(key.kind == FRIGHTFUL_PRESENCE_LOCKOUT_KIND && lockout.expires_seconds <= now)
     });
 
-    for (target, &until) in &state.scene.encounter.fear_immunity {
+    for (target, until) in ledger.encounter_fear_immunities() {
         if until > now {
             let key =
                 LockoutKey::self_only(ActorId::new(target.as_str()), FEAR_IMMUNITY_LOCKOUT_KIND);

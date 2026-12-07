@@ -18,20 +18,21 @@ use precision_pipeline::{
 
 pub(crate) fn require_supported_lurk_delivery(d: &CharacterDraft) -> EngineResult<()> {
     let state = &d.class_play;
+    let ledger = &d.encounter_ledger;
     if crate::lurk_drain::stygian_active(state)
-        || crate::lurk_drain::active(state)
+        || crate::lurk_drain::active(state, ledger)
         || lurk_synaptic_active(state)
         || lurk_stunning_active(state)
         || lurk_unfocusing_active(state)
         || lurk_planar_active(state)
-        || lurk_deceptive_active(state)
-        || lurk_ignore_concealment_active(state)
+        || lurk_deceptive_active(state, ledger)
+        || lurk_ignore_concealment_active(state, ledger)
         || extra_sneak_dice(state) > 0
         || solid_strike_active(state)
         || mental_assault_active(state)
         || lurk_aligned_attack_active(state)
-        || lurk_sneak_undead_active(state)
-        || lurk_sneak_constructs_active(state)
+        || lurk_sneak_undead_active(state, ledger)
+        || lurk_sneak_constructs_active(state, ledger)
     {
         return Err(EngineError::rule_failure(
             "A pending Lurk augment requires its supported native delivery; this independent touch attack needs its own augment damage rule. Resolve or explicitly end the pending effect first",
@@ -56,8 +57,9 @@ pub(crate) fn mental_assault_active(state: &ClassPlay) -> bool {
         .is_some_and(|a| lurk_augment_window_active(state, a.expires, a.activated_turn))
 }
 
-pub(crate) fn require_synaptic_access(state: &ClassPlay, target: &str) -> EngineResult<()> {
-    if state.psionics.synaptic_blocks.iter().any(|effect| {
+pub(crate) fn require_synaptic_access(d: &CharacterDraft, target: &str) -> EngineResult<()> {
+    let state = &d.class_play;
+    if d.encounter_ledger.synaptic_blocks().iter().any(|effect| {
         effect.target == target
             && effect.active(
                 state.scene.encounter.seconds,
@@ -108,16 +110,17 @@ pub(crate) fn lurk_planar_active(state: &ClassPlay) -> bool {
         .is_some_and(|a| lurk_augment_window_active(state, a.expires, a.activated_turn))
 }
 
-pub(crate) fn lurk_deceptive_active(state: &ClassPlay) -> bool {
-    state
-        .psionics
-        .lurk_deceptive_strike
-        .as_ref()
+pub(crate) fn lurk_deceptive_active(
+    state: &ClassPlay,
+    ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+) -> bool {
+    ledger
+        .lurk_deceptive_strike()
         .is_some_and(|a| lurk_augment_window_active(state, a.expires, a.activated_turn))
 }
 
 pub(crate) fn lurk_deceptive_denies(d: &CharacterDraft, target: &str) -> EngineResult<bool> {
-    if !lurk_deceptive_active(&d.class_play) {
+    if !lurk_deceptive_active(&d.class_play, &d.encounter_ledger) {
         return Ok(false);
     }
     let defense = d
@@ -174,19 +177,21 @@ pub(crate) fn lurk_deceptive_ac_delta(
     Ok(-dex - defense.included_dodge)
 }
 
-pub(crate) fn lurk_ignore_concealment_active(state: &ClassPlay) -> bool {
-    state
-        .psionics
-        .lurk_ignore_concealment
-        .as_ref()
+pub(crate) fn lurk_ignore_concealment_active(
+    state: &ClassPlay,
+    ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+) -> bool {
+    ledger
+        .lurk_ignore_concealment()
         .is_some_and(|a| lurk_augment_window_active(state, a.expires, a.activated_turn))
 }
 
-pub(crate) fn lurk_ghost_touch_active(state: &ClassPlay) -> bool {
-    state
-        .psionics
-        .lurk_ghost_touch
-        .as_ref()
+pub(crate) fn lurk_ghost_touch_active(
+    state: &ClassPlay,
+    ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+) -> bool {
+    ledger
+        .lurk_ghost_touch()
         .is_some_and(|a| lurk_augment_window_active(state, a.expires, a.activated_turn))
 }
 
@@ -198,19 +203,21 @@ pub(crate) fn lurk_aligned_attack_active(state: &ClassPlay) -> bool {
         .is_some_and(|a| lurk_augment_window_active(state, a.expires, a.activated_turn))
 }
 
-pub(crate) fn lurk_sneak_constructs_active(state: &ClassPlay) -> bool {
-    state
-        .psionics
-        .lurk_sneak_constructs
-        .as_ref()
+pub(crate) fn lurk_sneak_constructs_active(
+    state: &ClassPlay,
+    ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+) -> bool {
+    ledger
+        .lurk_sneak_constructs()
         .is_some_and(|a| lurk_augment_window_active(state, a.expires, a.activated_turn))
 }
 
-pub(crate) fn lurk_sneak_undead_active(state: &ClassPlay) -> bool {
-    state
-        .psionics
-        .lurk_sneak_undead
-        .as_ref()
+pub(crate) fn lurk_sneak_undead_active(
+    state: &ClassPlay,
+    ledger: &pcgen_core::encounter_ledger::EncounterLedger,
+) -> bool {
+    ledger
+        .lurk_sneak_undead()
         .is_some_and(|a| lurk_augment_window_active(state, a.expires, a.activated_turn))
 }
 
@@ -238,6 +245,20 @@ fn end_pending_lurk_augment_checked<T>(
     let mut state = d.class_play.clone();
     let taken = take(&mut state).or_rule(missing_msg)?;
     finish_play(state, true, vec![fact(taken)])
+}
+
+fn end_pending_lurk_ledger_augment<T>(
+    d: &CharacterDraft,
+    reason: &str,
+    empty_msg: &str,
+    missing_msg: &str,
+    take: impl FnOnce(&mut pcgen_core::encounter_ledger::EncounterLedger) -> Option<T>,
+    fact: impl FnOnce(T) -> String,
+) -> EngineResult<PlayResult> {
+    validate_source_text(reason, 1000, empty_msg)?;
+    let mut ledger = d.encounter_ledger.clone();
+    let taken = take(&mut ledger).or_rule(missing_msg)?;
+    crate::feature_resolution::finish_ledger(d.class_play.clone(), ledger, true, vec![fact(taken)])
 }
 
 fn require_surviving_creature_target(
@@ -436,6 +457,7 @@ fn validate_lurk_augment_selection(
 fn apply_lurk_augment_selection(
     d: &CharacterDraft,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     selection: &pcgen_core::lurk::AugmentSelection,
     plan: &ParsedLurkAugmentPlan,
     expires: u64,
@@ -459,12 +481,12 @@ fn apply_lurk_augment_selection(
         });
     }
     if let Some(greater) = selection.power_drain {
-        state.psionics.lurk_power_drain = Some(pcgen_core::class_play::LurkPowerDrain {
+        ledger.set_lurk_power_drain(Some(pcgen_core::class_play::LurkPowerDrain {
             activated_turn: activated_turn.or_rule("Power Drain requires actual turn tracking")?,
             expires,
             greater,
             source: trimmed.into(),
-        });
+        }));
     }
     if let Some(spent) = selection.synaptic_points {
         state.psionics.lurk_synaptic = Some(pcgen_core::class_play::LurkSynaptic {
@@ -539,26 +561,25 @@ fn apply_lurk_augment_selection(
         });
     }
     if selection.deceptive_strike {
-        state.psionics.lurk_deceptive_strike = Some(pcgen_core::class_play::LurkDeceptiveStrike {
+        ledger.set_lurk_deceptive_strike(Some(pcgen_core::class_play::LurkDeceptiveStrike {
             activated_turn,
             expires,
             source: trimmed.into(),
-        });
+        }));
     }
     if selection.ignore_concealment {
-        state.psionics.lurk_ignore_concealment =
-            Some(pcgen_core::class_play::LurkIgnoreConcealment {
-                activated_turn,
-                expires,
-                source: trimmed.into(),
-            });
-    }
-    if selection.ghost_touch {
-        state.psionics.lurk_ghost_touch = Some(pcgen_core::class_play::LurkGhostTouch {
+        ledger.set_lurk_ignore_concealment(Some(pcgen_core::class_play::LurkIgnoreConcealment {
             activated_turn,
             expires,
             source: trimmed.into(),
-        });
+        }));
+    }
+    if selection.ghost_touch {
+        ledger.set_lurk_ghost_touch(Some(pcgen_core::class_play::LurkGhostTouch {
+            activated_turn,
+            expires,
+            source: trimmed.into(),
+        }));
     }
     if let Some(alignment) = &plan.aligned {
         state.psionics.lurk_aligned_attack = Some(pcgen_core::class_play::LurkAlignedAttack {
@@ -570,18 +591,18 @@ fn apply_lurk_augment_selection(
         });
     }
     if selection.sneak_attack_constructs {
-        state.psionics.lurk_sneak_constructs = Some(pcgen_core::class_play::LurkSneakConstructs {
+        ledger.set_lurk_sneak_constructs(Some(pcgen_core::class_play::LurkSneakConstructs {
             activated_turn,
             expires,
             source: trimmed.into(),
-        });
+        }));
     }
     if selection.sneak_attack_undead {
-        state.psionics.lurk_sneak_undead = Some(pcgen_core::class_play::LurkSneakUndead {
+        ledger.set_lurk_sneak_undead(Some(pcgen_core::class_play::LurkSneakUndead {
             activated_turn,
             expires,
             source: trimmed.into(),
-        });
+        }));
     }
     Ok(())
 }
@@ -939,12 +960,12 @@ impl Engine {
     }
 
     pub fn end_lurk_deceptive(&self, d: &CharacterDraft, reason: &str) -> EngineResult<PlayResult> {
-        end_pending_lurk_augment_checked(
+        end_pending_lurk_ledger_augment(
             d,
             reason,
             "Record why Deceptive Strike ends",
             "No pending Deceptive Strike",
-            |s| s.psionics.lurk_deceptive_strike.take(),
+            |l| l.take_lurk_deceptive_strike(),
             |_| format!("Lurk Deceptive Strike ended: {reason}. No resource or action refunded."),
         )
     }
@@ -954,12 +975,12 @@ impl Engine {
         d: &CharacterDraft,
         reason: &str,
     ) -> EngineResult<PlayResult> {
-        end_pending_lurk_augment_checked(
+        end_pending_lurk_ledger_augment(
             d,
             reason,
             "Record why Ignore Concealment ends",
             "No pending Ignore Concealment",
-            |s| s.psionics.lurk_ignore_concealment.take(),
+            |l| l.take_lurk_ignore_concealment(),
             |_| {
                 format!(
                     "Lurk Ignore Concealment ended: {reason}. No action, daily use or PP is refunded."
@@ -979,24 +1000,22 @@ impl Engine {
             1000,
             "Record why the pending precision exception ends",
         )?;
-        let mut state = d.class_play.clone();
+        let state = d.class_play.clone();
+        let mut ledger = d.encounter_ledger.clone();
         let name = if constructs {
-            state
-                .psionics
-                .lurk_sneak_constructs
-                .take()
+            ledger
+                .take_lurk_sneak_constructs()
                 .or_rule("No pending Sneak Attack Constructs")?;
             "Sneak Attack Constructs"
         } else {
-            state
-                .psionics
-                .lurk_sneak_undead
-                .take()
+            ledger
+                .take_lurk_sneak_undead()
                 .or_rule("No pending Sneak Attack Undead")?;
             "Sneak Attack Undead"
         };
-        finish_play(
+        crate::feature_resolution::finish_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Lurk {name} ended: {reason}. Its swift action and daily use remain spent; no attack, damage or refund created."
@@ -1052,10 +1071,20 @@ impl Engine {
     ) -> EngineResult<PlayResult> {
         let plan = validate_lurk_augment_selection(d, selection)?;
         let mut state = self.pay_lurk_augment(d, plan.points, plan.minimum, plan.count, source)?;
+        let mut ledger = d.encounter_ledger.clone();
         let expires = checked_expiry(state.scene.encounter.seconds, 6, "Augment expiry overflow")?;
-        apply_lurk_augment_selection(d, &mut state, selection, &plan, expires, source)?;
-        finish_play(
+        apply_lurk_augment_selection(
+            d,
+            &mut state,
+            &mut ledger,
+            selection,
+            &plan,
+            expires,
+            source,
+        )?;
+        crate::feature_resolution::finish_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Activated {} distinct supported Lurk augments in one swift action: {} daily uses and {} total PP spent. All selected effects share the next attack and original expiry {expires}; a miss refunds none. Source: {source}",
@@ -1069,12 +1098,12 @@ impl Engine {
         d: &CharacterDraft,
         reason: &str,
     ) -> EngineResult<PlayResult> {
-        end_pending_lurk_augment_checked(
+        end_pending_lurk_ledger_augment(
             d,
             reason,
             "Record the actual reason Lurk Ghost Touch ends",
             "No pending Lurk Ghost Touch",
-            |s| s.psionics.lurk_ghost_touch.take(),
+            |l| l.take_lurk_ghost_touch(),
             |_| {
                 format!(
                     "Lurk Ghost Touch ended: {reason}. The swift action and daily augment use remain spent; no attack, damage or refund created."
@@ -1088,13 +1117,14 @@ impl Engine {
         d: &CharacterDraft,
         source: &str,
     ) -> EngineResult<PlayResult> {
-        let mut state = self.pay_lurk_augment(d, 0, 11, 1, source)?;
+        let state = self.pay_lurk_augment(d, 0, 11, 1, source)?;
+        let mut ledger = d.encounter_ledger.clone();
         let expires = checked_expiry(
             state.scene.encounter.seconds,
             6,
             "Ghost Touch expiration overflow",
         )?;
-        state.psionics.lurk_ghost_touch = Some(pcgen_core::class_play::LurkGhostTouch {
+        ledger.set_lurk_ghost_touch(Some(pcgen_core::class_play::LurkGhostTouch {
             activated_turn: state
                 .combat
                 .tactics
@@ -1103,9 +1133,10 @@ impl Engine {
                 .map(|turn| turn.turn),
             expires,
             source: source.trim().into(),
-        });
-        finish_play(
+        }));
+        crate::feature_resolution::finish_ledger(
             state,
+            ledger,
             true,
             vec![format!(
                 "Lurk Ghost Touch activated: one swift action and daily augment use, no PP expenditure. Next supported melee weapon attack gains ghost touch until second {expires} or the next own turn. Ordinary concealment, critical immunity and precision immunity remain."
@@ -1342,8 +1373,8 @@ impl Engine {
             || before.class_play.psionics.lurk_mental_assault
                 != after.class_play.psionics.lurk_mental_assault
             || before.class_play.psionics.lurk_stygian != after.class_play.psionics.lurk_stygian
-            || before.class_play.psionics.lurk_power_drain
-                != after.class_play.psionics.lurk_power_drain
+            || before.encounter_ledger.lurk_power_drain()
+                != after.encounter_ledger.lurk_power_drain()
             || before.class_play.psionics.divine_mind_power_costs
                 != after.class_play.psionics.divine_mind_power_costs
             || before.class_play.psionics.lurk_power_costs
@@ -1397,8 +1428,7 @@ impl Engine {
             || before.class_play.psionics.lurk_drained_points
                 != after.class_play.psionics.lurk_drained_points
             || before.class_play.psionics.lurk_synaptic != after.class_play.psionics.lurk_synaptic
-            || before.class_play.psionics.synaptic_blocks
-                != after.class_play.psionics.synaptic_blocks
+            || before.encounter_ledger.synaptic_blocks() != after.encounter_ledger.synaptic_blocks()
             || before.class_play.psionics.lurk_stunning != after.class_play.psionics.lurk_stunning
             || before.class_play.psionics.lurk_stuns != after.class_play.psionics.lurk_stuns
             || before.class_play.psionics.lurk_unfocusing
@@ -1407,20 +1437,20 @@ impl Engine {
                 != after.class_play.psionics.external_psionic_focus
             || before.class_play.psionics.lurk_planar_attack
                 != after.class_play.psionics.lurk_planar_attack
-            || before.class_play.psionics.lurk_deceptive_strike
-                != after.class_play.psionics.lurk_deceptive_strike
+            || before.encounter_ledger.lurk_deceptive_strike()
+                != after.encounter_ledger.lurk_deceptive_strike()
             || before.class_play.psionics.lurk_deceptive_defenses
                 != after.class_play.psionics.lurk_deceptive_defenses
-            || before.class_play.psionics.lurk_ignore_concealment
-                != after.class_play.psionics.lurk_ignore_concealment
-            || before.class_play.psionics.lurk_ghost_touch
-                != after.class_play.psionics.lurk_ghost_touch
+            || before.encounter_ledger.lurk_ignore_concealment()
+                != after.encounter_ledger.lurk_ignore_concealment()
+            || before.encounter_ledger.lurk_ghost_touch()
+                != after.encounter_ledger.lurk_ghost_touch()
             || before.class_play.psionics.lurk_aligned_attack
                 != after.class_play.psionics.lurk_aligned_attack
-            || before.class_play.psionics.lurk_sneak_constructs
-                != after.class_play.psionics.lurk_sneak_constructs
-            || before.class_play.psionics.lurk_sneak_undead
-                != after.class_play.psionics.lurk_sneak_undead
+            || before.encounter_ledger.lurk_sneak_constructs()
+                != after.encounter_ledger.lurk_sneak_constructs()
+            || before.encounter_ledger.lurk_sneak_undead()
+                != after.encounter_ledger.lurk_sneak_undead()
             || before.class_play.psionics.lurk_extra_sneak
                 != after.class_play.psionics.lurk_extra_sneak
             || before.class_play.scene.resources.daily.get("lurk_augments")
@@ -1483,17 +1513,18 @@ impl Engine {
         crate::monk_actions::require_action_available(d)?;
         crate::combat::require_attention(d)?;
         let state = &d.class_play;
+        let ledger = &d.encounter_ledger;
         if crate::lurk_drain::stygian_active(state)
-            || crate::lurk_drain::active(state)
-            || lurk_ignore_concealment_active(state)
+            || crate::lurk_drain::active(state, ledger)
+            || lurk_ignore_concealment_active(state, ledger)
             || extra_sneak_dice(state) > 0
             || solid_strike_active(state)
             || mental_assault_active(state)
-            || lurk_ghost_touch_active(state)
+            || lurk_ghost_touch_active(state, ledger)
             || lurk_aligned_attack_active(state)
-            || lurk_sneak_undead_active(state)
-            || lurk_sneak_constructs_active(state)
-            || lurk_deceptive_active(state)
+            || lurk_sneak_undead_active(state, ledger)
+            || lurk_sneak_constructs_active(state, ledger)
+            || lurk_deceptive_active(state, ledger)
             || lurk_planar_active(state)
             || lurk_unfocusing_active(state)
             || lurk_stunning_active(state)
@@ -1546,7 +1577,7 @@ impl Engine {
             ));
         }
         let mut next = d.class_play.clone();
-        crate::reactive_actions::spend_swift(&mut next)?;
+        crate::reactive_actions::spend_swift(&mut next, &d.encounter_ledger)?;
         if points > 0 {
             let capacity = snapshot
                 .power_points
@@ -1718,9 +1749,9 @@ impl Engine {
         let mut context = d.clone();
         if ranged && !self.lurk_ranged_delivery(d, &r.target) {
             context.class_play.psionics.lurk_extra_sneak = None;
-            context.class_play.psionics.lurk_sneak_undead = None;
-            context.class_play.psionics.lurk_sneak_constructs = None;
-            context.class_play.psionics.lurk_deceptive_strike = None;
+            context.encounter_ledger.set_lurk_sneak_undead(None);
+            context.encounter_ledger.set_lurk_sneak_constructs(None);
+            context.encounter_ledger.set_lurk_deceptive_strike(None);
         }
         let count = native_sneak_dice(&context);
         if r.dice.len() != count as usize {

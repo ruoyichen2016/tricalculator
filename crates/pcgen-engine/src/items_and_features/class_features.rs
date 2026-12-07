@@ -2749,15 +2749,7 @@ impl Engine {
             return Err(EngineError::invalid_input("Ordinary and domain copies must exactly partition the current positive prepared count"));
         }
         let key = format!("cleric|{}", definition.name.to_ascii_lowercase());
-        if d.class_play
-            .scene
-            .resources
-            .prepared_spent
-            .get(&key)
-            .copied()
-            .unwrap_or(0)
-            > 0
-        {
+        if d.encounter_ledger.prepared_spell_spent(&key) > 0 {
             return Err(EngineError::rule_failure("Record slot provenance before spending any copy; aggregate expenditure does not identify which slot was consumed"));
         }
         if d.class_play

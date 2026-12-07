@@ -345,11 +345,7 @@ fn resolve_shielded_magic_missile(
         &mut facts,
     );
     let seconds = state.scene.encounter.seconds;
-    state
-        .scene
-        .spell_defense_times
-        .entry(casting.into())
-        .or_default()
-        .insert(format!("{}:{}", cast.round, r.target), seconds);
-    crate::primitives::sla::finish_checked(state, true, facts)
+    let mut ledger = d.encounter_ledger.clone();
+    ledger.set_spell_defense_time(casting, &format!("{}:{}", cast.round, r.target), seconds);
+    crate::primitives::sla::finish_ledger_checked(state, ledger, true, facts)
 }

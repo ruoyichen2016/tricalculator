@@ -184,9 +184,10 @@ impl Engine {
                 source: trimmed_source.into(),
             });
         state.psionics.fate_aura_pending.clear();
-        state.psionics.fate_mantle_melee = None;
-        state.psionics.fate_mantle_concentration = None;
-        MantleAuraEngine::finish(state, true, vec![format!("Fate campaign day {day_id} recorded from calendar evidence. All prior recipient expenditures remain; unconsumed declarations from the old day ended. This does not refresh class resources or spells. Source: {source}")])
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.set_fate_mantle_melee(None);
+        ledger.set_fate_mantle_concentration(None);
+        crate::feature_resolution::finish_ledger(state, ledger, true, vec![format!("Fate campaign day {day_id} recorded from calendar evidence. All prior recipient expenditures remain; unconsumed declarations from the old day ended. This does not refresh class resources or spells. Source: {source}")])
     }
     pub fn queue_divine_mind_fate(
         &self,

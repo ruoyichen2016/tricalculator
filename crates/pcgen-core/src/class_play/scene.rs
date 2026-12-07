@@ -19,7 +19,6 @@ define_play_section! {
         pub nonlethal_wounds: BTreeMap<String, NonlethalWounds>,
         pub protections: BTreeMap<String, Protections>,
         pub defenses: BTreeMap<String, SpellDefenses>,
-        pub spell_defense_times: BTreeMap<String, BTreeMap<String, u64>>,
         pub touch_incorporeal_defenses: BTreeMap<String, crate::magic::TouchIncorporealDefense>,
         pub cast_effects: BTreeMap<String, CastEffect>,
         pub concentration_checks: BTreeMap<String, ConcentrationCheck>,
@@ -27,8 +26,6 @@ define_play_section! {
         pub experience: Option<crate::experience::NativeExperience>,
         pub aging: crate::aging::AgingState,
         pub ability_recovery_days: Vec<crate::rogue::AbilityRecoveryDay>,
-        /// Disease names with unresolved special cure prerequisites, by actor.
-        pub disease_cure_blocks: BTreeMap<String, Vec<String>>,
         /// NPC attitudes toward the current character; distinct from allegiance or control.
         pub social_attitudes: BTreeMap<String, crate::social::Attitude>,
         pub rushed_diplomacy: BTreeMap<String, crate::social::RushedDiplomacyOutcome>,
@@ -84,17 +81,11 @@ pub enum EncounterPlane {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AbilityEncounter {
-    #[serde(default)]
-    pub cooldowns: BTreeMap<String, u64>,
     pub seconds: u64,
     pub combat: BTreeMap<String, CombatFacts>,
     pub conditions: Vec<EncounterCondition>,
-    pub last_used: BTreeMap<String, u64>,
     pub rage: Option<RageState>,
-    pub rage_used: bool,
     pub fatigued: bool,
-    pub feints: BTreeMap<String, u64>,
-    pub fear_immunity: BTreeMap<String, u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -168,12 +159,7 @@ pub struct DomainLevelRuling {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ClassResources {
-    #[serde(default)]
-    pub prepared_spent: BTreeMap<String, u32>,
     pub daily: BTreeMap<String, u32>,
-    pub weekly: BTreeMap<String, u32>,
-    /// Victim IDs protected from the same possessor; seconds remaining.
-    pub exorcised: BTreeMap<String, BTreeMap<String, u32>>,
     pub tapestry: Option<TapestryState>,
     pub slots_spent: BTreeMap<String, BTreeMap<u32, u32>>,
     pub turning_spent: u32,

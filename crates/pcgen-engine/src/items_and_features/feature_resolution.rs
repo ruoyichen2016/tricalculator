@@ -103,6 +103,7 @@ fn val(f: &ResolvedClassFeature, name: &str) -> EngineResult<i32> {
 }
 pub(crate) fn record_feint(
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     target: &str,
     spell_eligible: bool,
 ) -> EngineResult<()> {
@@ -117,14 +118,14 @@ pub(crate) fn record_feint(
         .tactics
         .reactive_actions
         .as_ref()
-        .map(|ledger| {
-            ledger
+        .map(|turn_ledger| {
+            turn_ledger
                 .turn
                 .checked_add(1)
                 .ok_or_else(|| EngineError::overflow("Feint turn overflow"))
         })
         .transpose()?;
-    state.scene.encounter.feints.insert(target.into(), expiry);
+    ledger.set_encounter_feint(target, expiry);
     state.combat.feint_timing.insert(
         target.into(),
         pcgen_core::magic::FeintTiming {
@@ -138,17 +139,16 @@ pub(crate) fn record_feint(
 /// melee later on the same route cannot restore a feint that was already lost.
 pub(crate) fn break_feints_on_route(
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     moving: &str,
     steps: &[[i32; 2]],
 ) -> usize {
     let Some(mover) = state.scene.actors.get(moving) else {
         return 0;
     };
-    let lost = state
-        .scene
-        .encounter
-        .feints
-        .keys()
+    let lost = ledger
+        .encounter_feints()
+        .into_keys()
         .filter(|target| {
             if moving != "self" && target.as_str() != moving {
                 return false;
@@ -156,7 +156,7 @@ pub(crate) fn break_feints_on_route(
             let Some(origin) = state.scene.actors.get("self") else {
                 return true;
             };
-            let Some(opponent) = state.scene.actors.get(*target) else {
+            let Some(opponent) = state.scene.actors.get(target) else {
                 return true;
             };
             steps.iter().any(|position| {
@@ -171,17 +171,21 @@ pub(crate) fn break_feints_on_route(
                 crate::targeting::distance(a, b) > a.touch_reach_feet
             })
         })
-        .cloned()
         .collect::<Vec<_>>();
     let count = lost.len();
     for target in lost {
-        state.scene.encounter.feints.remove(&target);
+        ledger.remove_encounter_feint(&target);
         state.combat.feint_timing.remove(&target);
     }
     count
 }
-pub(crate) fn consume_feint(state: &mut ClassPlay, target: &str, facts: &mut Vec<String>) {
-    if state.scene.encounter.feints.remove(target).is_some() {
+pub(crate) fn consume_feint(
+    state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
+    target: &str,
+    facts: &mut Vec<String>,
+) {
+    if ledger.remove_encounter_feint(target).is_some() {
         facts.push(format!(
             "Next-melee feint against {target} consumed by this attack, including a miss."
         ));
@@ -198,7 +202,10 @@ pub(crate) fn spell_feint_applies(d: &CharacterDraft, target: &str) -> bool {
 }
 /// Surprise Casting is expended by the next committed spell, even when that
 /// spell does not select the feinted opponent. Ordinary melee-only feints remain.
-pub(crate) fn consume_spell_feints(state: &mut ClassPlay) {
+pub(crate) fn consume_spell_feints(
+    state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
+) {
     let targets = state
         .combat
         .feint_timing
@@ -207,25 +214,22 @@ pub(crate) fn consume_spell_feints(state: &mut ClassPlay) {
         .map(|(target, _)| target.clone())
         .collect::<Vec<_>>();
     for target in targets {
-        state.scene.encounter.feints.remove(&target);
+        ledger.remove_encounter_feint(&target);
         state.combat.feint_timing.remove(&target);
     }
 }
 pub(crate) fn feint_applies(d: &CharacterDraft, target: &str) -> bool {
     crate::monk_actions::actor_plane(&d.class_play, "self")
         == crate::monk_actions::actor_plane(&d.class_play, target)
-        && d.class_play
-            .scene
-            .encounter
-            .feints
-            .get(target)
+        && d.encounter_ledger
+            .encounter_feint_until(target)
             .is_some_and(|until| {
                 d.class_play
                     .combat
                     .feint_timing
                     .get(target)
                     .and_then(|timing| timing.expires_own_turn)
-                    .map_or(*until >= d.class_play.scene.encounter.seconds, |expiry| {
+                    .map_or(until >= d.class_play.scene.encounter.seconds, |expiry| {
                         d.class_play
                             .combat
                             .tactics
@@ -314,18 +318,6 @@ pub(crate) fn refresh_aura_conditions(state: &mut ClassPlay) {
     crate::concentration::refresh_detections(state);
     crate::dragon_aura::refresh(state);
     crate::ninja_ghost::refresh_invisible_step(state);
-    let now = state.scene.encounter.seconds;
-    state
-        .martial_stealth
-        .quivering_palms
-        .retain(|target, until| {
-            *until > now
-                && state
-                    .scene
-                    .actors
-                    .get(target)
-                    .is_some_and(|actor| !actor.dead)
-        });
     crate::class_play::end_incompatible_attention(state);
     crate::bard::refresh_performances(state);
     crate::druid_actions::refresh(state);
@@ -354,9 +346,8 @@ pub(crate) fn refresh_aura_conditions(state: &mut ClassPlay) {
         .retain(|target, _| active(target));
     let self_unconscious = crate::combat::condition(state, "self", "unconscious");
     let lost_feints = state
-        .scene
-        .encounter
-        .feints
+        .combat
+        .feint_timing
         .keys()
         .filter(|target| {
             let in_melee = state
@@ -379,13 +370,8 @@ pub(crate) fn refresh_aura_conditions(state: &mut ClassPlay) {
         .cloned()
         .collect::<Vec<_>>();
     for target in lost_feints {
-        state.scene.encounter.feints.remove(&target);
         state.combat.feint_timing.remove(&target);
     }
-    state
-        .combat
-        .feint_timing
-        .retain(|target, _| state.scene.encounter.feints.contains_key(target));
     let scene = &mut *state.scene;
     scene.encounter.conditions.retain(|c| {
         c.aura_radius_feet.is_none_or(|radius| {
@@ -403,6 +389,52 @@ pub(crate) fn refresh_aura_conditions(state: &mut ClassPlay) {
                 })
         })
     });
+}
+
+pub(crate) fn refresh_ledger_aura_state(
+    state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
+) {
+    let now = state.scene.encounter.seconds;
+    ledger.retain_quivering_palms(|target, until| {
+        until > now
+            && state
+                .scene
+                .actors
+                .get(target)
+                .is_some_and(|actor| !actor.dead)
+    });
+    let self_unconscious = crate::combat::condition(state, "self", "unconscious");
+    let lost_feints = ledger
+        .encounter_feints()
+        .into_keys()
+        .filter(|target| {
+            let in_melee = state
+                .scene
+                .actors
+                .get("self")
+                .zip(state.scene.actors.get(target))
+                .is_some_and(|(origin, opponent)| {
+                    !origin.dead
+                        && !origin.unconscious
+                        && !self_unconscious
+                        && !opponent.dead
+                        && crate::targeting::distance(origin, opponent) <= origin.touch_reach_feet
+                        && opponent.path == TargetPath::Clear
+                        && crate::monk_actions::actor_plane(state, "self")
+                            == crate::monk_actions::actor_plane(state, target)
+                });
+            !in_melee
+        })
+        .collect::<Vec<_>>();
+    for target in lost_feints {
+        ledger.remove_encounter_feint(&target);
+        state.combat.feint_timing.remove(&target);
+    }
+    state
+        .combat
+        .feint_timing
+        .retain(|target, _| ledger.encounter_feint_until(target).is_some());
 }
 fn spend(state: &mut ClassPlay, f: &ResolvedClassFeature, amount: u32) -> EngineResult<()> {
     if let Some(cap) = f.daily_uses {
@@ -778,15 +810,23 @@ impl Engine {
                 facts,
             ),
             FeatureResolution::FearAura { radius_feet } => {
-                self.resolve_fear_aura_feature(&ctx, radius_feet, &mut state, &mut facts)?;
-                crate::primitives::sla::finish_checked(state, true, facts)
+                let mut ledger = merged.encounter_ledger.clone();
+                self.resolve_fear_aura_feature(
+                    &ctx,
+                    radius_feet,
+                    &mut state,
+                    &mut ledger,
+                    &mut facts,
+                )?;
+                crate::primitives::sla::finish_ledger_checked(state, ledger, true, facts)
             }
             FeatureResolution::SurpriseFeint => {
                 self.resolve_surprise_feint_feature(&ctx, feint_action, state, facts)
             }
             FeatureResolution::Rage => {
-                resolve_rage_feature(&ctx, &mut state, &mut facts)?;
-                crate::primitives::sla::finish_checked(state, true, facts)
+                let mut ledger = merged.encounter_ledger.clone();
+                resolve_rage_feature(&ctx, &mut state, &mut ledger, &mut facts)?;
+                crate::primitives::sla::finish_ledger_checked(state, ledger, true, facts)
             }
         }?;
         let mut next_ledger = play
@@ -832,7 +872,7 @@ impl Engine {
                 classification.kind,
                 ClassAbilityKind::SpellLike | ClassAbilityKind::PsiLike
             ) {
-                crate::rogue_strike::require_synaptic_access(&d.class_play, "self")?;
+                crate::rogue_strike::require_synaptic_access(d, "self")?;
             }
         }
         if feature.class_id.eq_ignore_ascii_case("Dragon Shaman") {
@@ -894,7 +934,7 @@ impl Engine {
         }
         if touch_of_vitality {
             crate::native_charge::require_ordinary_action(d)?;
-            crate::reactive_actions::spend_standard_action(state)?;
+            crate::reactive_actions::spend_standard_action(state, &d.encounter_ledger)?;
             facts.push("Touch of Vitality spends one standard supernatural action and its shared daily healing points; undead receive no effect.".into());
         }
         if wholeness {
@@ -904,7 +944,7 @@ impl Engine {
                     "Wholeness of Body heals only the Monk",
                 ));
             }
-            crate::reactive_actions::spend_standard_action(state)?;
+            crate::reactive_actions::spend_standard_action(state, &d.encounter_ledger)?;
             facts.push("Wholeness of Body uses a standard supernatural action without provoking; the selected points come from its own daily healing pool. No armor/load restriction or extra spell slot is imposed.".into());
         }
         if lay_hands {
@@ -918,7 +958,7 @@ impl Engine {
                     "Lay on Hands requires current Charisma 12 or higher",
                 ));
             }
-            crate::reactive_actions::spend_standard_action(state)?;
+            crate::reactive_actions::spend_standard_action(state, &d.encounter_ledger)?;
             facts.push("Lay on Hands spends one standard action on the tracked actual own turn, including an unsuccessful undead touch; healing points are spent only after a successful touch.".into());
         }
         Ok(())
@@ -1091,12 +1131,9 @@ impl Engine {
                     );
                 }
                 let seconds = state.scene.encounter.seconds;
-                state
-                    .scene
-                    .encounter
-                    .last_used
-                    .insert(prepared.key, seconds);
-                return crate::primitives::sla::finish_checked(state, false, facts);
+                let mut ledger = ctx.draft.encounter_ledger.clone();
+                ledger.set_encounter_last_used(&prepared.key, seconds);
+                return crate::primitives::sla::finish_ledger_checked(state, ledger, false, facts);
             }
             let delivery = VitalityDelivery {
                 spec: &spec,
@@ -1106,15 +1143,12 @@ impl Engine {
             };
             self.apply_vitality_effect(ctx, &delivery, &mut state, &mut facts)?;
         }
+        let mut ledger = ctx.draft.encounter_ledger.clone();
         if spec.touch && spec.energy == VitalityEnergy::Negative {
             let seconds = state.scene.encounter.seconds;
-            state
-                .scene
-                .encounter
-                .last_used
-                .insert(prepared.key, seconds);
+            ledger.set_encounter_last_used(&prepared.key, seconds);
         }
-        crate::primitives::sla::finish_checked(state, true, facts)
+        crate::primitives::sla::finish_ledger_checked(state, ledger, true, facts)
     }
 
     fn resolve_fear_aura_feature(
@@ -1122,6 +1156,7 @@ impl Engine {
         ctx: &FeatureContext<'_>,
         radius_feet: u32,
         state: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         facts: &mut Vec<String>,
     ) -> EngineResult<()> {
         let targets = state
@@ -1162,12 +1197,9 @@ impl Engine {
                 facts.push(format!("{target}: immune to mind-affecting fear"));
                 continue;
             }
-            if state
-                .scene
-                .encounter
-                .fear_immunity
-                .get(&target)
-                .is_some_and(|until| *until > state.scene.encounter.seconds)
+            if ledger
+                .encounter_fear_immunity_until(&target)
+                .is_some_and(|until| until > state.scene.encounter.seconds)
             {
                 facts.push(format!("{target}: immune after successful aura save"));
                 continue;
@@ -1196,11 +1228,7 @@ impl Engine {
                     .seconds
                     .checked_add(86400)
                     .ok_or_else(|| EngineError::overflow("Clock overflow"))?;
-                state
-                    .scene
-                    .encounter
-                    .fear_immunity
-                    .insert(target, immune_until);
+                ledger.set_encounter_fear_immunity(&target, immune_until);
             } else if !state
                 .scene
                 .encounter
@@ -1272,8 +1300,9 @@ impl Engine {
             ));
         }
         let success = total > opposed || total == opposed && own > other;
+        let mut ledger = d.encounter_ledger.clone();
         if success {
-            record_feint(&mut state, &r.target, true)?;
+            record_feint(&mut state, &mut ledger, &r.target, true)?;
         }
         let improved = self.pack().entities.iter().any(|e| {
             e.name.eq_ignore_ascii_case("Improved Feint")
@@ -1293,9 +1322,9 @@ impl Engine {
         let action = choose_feint_action(action, feint_action)?;
         crate::native_charge::require_ordinary_action(d)?;
         match action {
-            "swift" => crate::reactive_actions::spend_swift(&mut state)?,
-            "move" => crate::reactive_actions::spend_move_action(&mut state)?,
-            _ => crate::reactive_actions::spend_standard_action(&mut state)?,
+            "swift" => crate::reactive_actions::spend_swift(&mut state, &d.encounter_ledger)?,
+            "move" => crate::reactive_actions::spend_move_action(&mut state, &d.encounter_ledger)?,
+            _ => crate::reactive_actions::spend_standard_action(&mut state, &d.encounter_ledger)?,
         }
         facts.push(format!(
             "Bluff {total} vs Sense Motive + BAB {opposed}; {action} action; {}",
@@ -1305,7 +1334,7 @@ impl Engine {
                 "feint failed"
             }
         ));
-        crate::primitives::sla::finish_checked(state, success, facts)
+        crate::primitives::sla::finish_ledger_checked(state, ledger, success, facts)
     }
     pub fn end_rage(&self, d: &CharacterDraft) -> EngineResult<PlayResult> {
         crate::monk_actions::require_action_available(d)?;
@@ -1391,15 +1420,16 @@ impl Engine {
             }
             keep
         });
-        state.scene.encounter.feints.retain(|target, t| {
+        let mut ledger = d.encounter_ledger.clone();
+        ledger.retain_encounter_feints(|target, t| {
             state
                 .combat
                 .feint_timing
                 .get(target)
                 .is_some_and(|timing| timing.expires_own_turn.is_some())
-                || *t >= now
+                || t >= now
         });
-        state.scene.encounter.fear_immunity.retain(|_, t| *t > now);
+        ledger.prune_encounter_fear_immunities(now);
         for c in &mut state.scene.encounter.conditions {
             if let Some(t) = &mut c.remaining_seconds {
                 *t = t.saturating_sub(seconds);
@@ -1434,6 +1464,7 @@ impl Engine {
             .conditions
             .retain(|c| c.remaining_seconds != Some(0));
         refresh_aura_conditions(&mut state);
+        refresh_ledger_aura_state(&mut state, &mut ledger);
         facts.push(format!("Advanced class ability clock by {seconds} seconds"));
         let due = state
             .psionics
@@ -1446,7 +1477,6 @@ impl Engine {
             })
             .map(|(hit, _)| hit.clone())
             .collect::<Vec<_>>();
-        let mut ledger = d.encounter_ledger.clone();
         for hit in due {
             let revision = state.revision;
             let mut context = d.clone();
@@ -1482,7 +1512,6 @@ impl Engine {
             end_rage_state(&mut state, &mut facts)?;
         }
         state.combat.tactics.wounded_in_melee.clear();
-        state.scene.encounter.rage_used = false;
         state.combat.tactics.scout_turn = None;
         state.combat.tactics.skirmish_strike = None;
         state.combat.tactics.sudden_strike = None;
@@ -1498,15 +1527,12 @@ impl Engine {
         state.arcane.ordinary_defensive_casting = None;
         state.arcane.ordinary_casting_injuries.clear();
         state.arcane.ordinary_distractions.clear();
-        state.psionics.repose_declaration = None;
         state.combat.loyal_death_declaration = None;
         for turn in state.combat.tactics.knight_foe_turns.values_mut() {
             turn.ended = true;
         }
         state.psionics.corruption_aura_check = None;
         state.psionics.fate_aura_pending.clear();
-        state.psionics.fate_mantle_melee = None;
-        state.psionics.fate_mantle_concentration = None;
         state.combat.tactics.steal_spell_attack = None;
         state.combat.tactics.steal_energy_attack = None;
         state.combat.tactics.steal_sr_attack = None;
@@ -1517,7 +1543,6 @@ impl Engine {
         state.combat.tactics.ninja_turn_open = false;
         state.combat.tactics.ninja_observers.clear();
         state.scene.encounter.fatigued = false;
-        state.scene.encounter.feints.clear();
         state.combat.feint_timing.clear();
         state.psionics.justice_attacks.clear();
         state
@@ -1527,6 +1552,11 @@ impl Engine {
             .retain(|c| c.aura_radius_feet.is_none());
         facts.push("Encounter ended: fatigue and encounter-only states cleared; daily expenditure and 24-hour fear immunity retained.".into());
         let mut ledger = d.encounter_ledger.clone();
+        ledger.set_encounter_rage_used(false);
+        ledger.set_repose_declaration(None);
+        ledger.set_fate_mantle_melee(None);
+        ledger.set_fate_mantle_concentration(None);
+        ledger.clear_encounter_feints();
         ledger.reset_cadence(pcgen_core::mechanisms::PoolResetCadence::Encounter);
         crate::primitives::sla::finish_ledger_checked(state, ledger, true, facts)
     }
@@ -1634,12 +1664,11 @@ fn prepare_vitality_resolution(
     let key = format!("{}: {}", f.class_id, f.name);
     if spec.touch
         && spec.energy == VitalityEnergy::Negative
-        && state
-            .scene
-            .encounter
-            .last_used
-            .get(&key)
-            .is_some_and(|t| state.scene.encounter.seconds.saturating_sub(*t) < 6)
+        && ctx
+            .draft
+            .encounter_ledger
+            .encounter_last_used(&key)
+            .is_some_and(|t| state.scene.encounter.seconds.saturating_sub(t) < 6)
     {
         return Err(EngineError::rule_failure(
             "This touch can be used at most once per round; advance encounter time",
@@ -1658,6 +1687,7 @@ fn prepare_vitality_resolution(
 fn resolve_rage_feature(
     ctx: &FeatureContext<'_>,
     state: &mut ClassPlay,
+    ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
     facts: &mut Vec<String>,
 ) -> EngineResult<()> {
     let d = ctx.draft;
@@ -1700,7 +1730,7 @@ fn resolve_rage_feature(
         ));
     }
     if state.scene.encounter.rage.is_some()
-        || state.scene.encounter.rage_used
+        || ledger.encounter_rage_used()
         || crate::divine_mind::fatigue_severity(d, "self") > 0
     {
         return Err(EngineError::rule_failure(
@@ -1734,7 +1764,7 @@ fn resolve_rage_feature(
         hp_bonus,
         tireless: val(f, "tireless")? != 0,
     });
-    state.scene.encounter.rage_used = true;
+    ledger.set_encounter_rage_used(true);
     crate::class_play::end_incompatible_attention(state);
     crate::augment_familiar::end_self_concentration(state);
     crate::concentration::end_detection_concentration(state);

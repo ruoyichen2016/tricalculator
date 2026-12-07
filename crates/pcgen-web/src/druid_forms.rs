@@ -145,7 +145,7 @@ fn render_druid_standing_and_taboo(ui: &mut FormCtx, d: &CharacterDraft) {
         "Druid prohibited armor and shield use",
         "Record an already resolved equipment event. Material, wooden/ironwood exceptions and actual donning/removal actions are scene facts. Stop recording prohibited use only after all offending armor and shields are removed; a 24-hour power lockout then remains.",
         |ui| {
-            let ongoing = d.class_play.divine.druid_prohibited_equipment_worn
+            let ongoing = d.encounter_ledger.is_druid_prohibited_equipment_worn()
                 || d.class_play.divine.druid_equipment_uses.values().any(|i| i.prohibited());
             ui.p(format!(
                 "Prohibited use ongoing: {ongoing}. Recorded lockout end: {:?}; current encounter second {}.",
@@ -155,7 +155,7 @@ fn render_druid_standing_and_taboo(ui: &mut FormCtx, d: &CharacterDraft) {
                 F::CheckVal(
                     "Independent aggregate violation is ongoing (does not clear per-item evidence)",
                     "prohibited_worn",
-                    d.class_play.divine.druid_prohibited_equipment_worn,
+                    d.encounter_ledger.is_druid_prohibited_equipment_worn(),
                 ),
             ]);
             ui.p("Independent per-item evidence:");

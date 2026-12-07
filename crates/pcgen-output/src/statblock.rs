@@ -1,14 +1,13 @@
 //! Standard D&D 3.5e statblock renderer with domain-granular availability.
 
 use crate::helpers::{
-    ability_modifier, active_lens_badge, domain_label, domain_unavailable_reasons,
-    extract_class_levels, extract_display_skills, extract_multi_modal_weapons, fcb_summary,
-    find_save, format_weapon_mode_summary, is_globally_unavailable, maneuver_summary,
-    mystery_grade_label, pact_quality_label, size_rank_label, unavailable_domains, ManeuverSummary,
-    CORE_ABILITY_ORDER,
+    active_lens_badge, creature_body_display, domain_label, domain_unavailable_reasons,
+    extract_class_levels, extract_display_abilities, extract_display_skills,
+    extract_multi_modal_weapons, fcb_summary, find_save, format_weapon_mode_summary,
+    is_globally_unavailable, maneuver_summary, mystery_grade_label, pact_quality_label,
+    size_rank_label, unavailable_domains, ManeuverSummary,
 };
 use pcgen_engine_core::{CharacterSnapshot, SnapshotDomain, TurningMode};
-use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 /// Render a character snapshot as a standard D&D 3.5e statblock.
@@ -61,7 +60,32 @@ fn render_header(out: &mut String, snapshot: &CharacterSnapshot) {
     };
     writeln!(out, "{race} — {class_summary}").ok();
 
-    if let Some(creature_type) = &snapshot.creature_type {
+    if let Some(body) = creature_body_display(snapshot) {
+        writeln!(
+            out,
+            "{} {}",
+            size_rank_label(snapshot.size_rank),
+            body.type_and_subtypes
+        )
+        .ok();
+        if let Some(family) = &body.species_family {
+            writeln!(out, "Species Family: {family} [{}]", body.branch_axis).ok();
+        }
+        if !body.counts_as.is_empty() {
+            writeln!(out, "Counts As: {}", body.counts_as.join(", ")).ok();
+        }
+        if !body.templates_timeline.is_empty() {
+            writeln!(out, "Templates: {}", body.templates_timeline.join(" -> ")).ok();
+        }
+        if !body.active_racial_traits.is_empty() {
+            writeln!(
+                out,
+                "Racial Traits: {}",
+                body.active_racial_traits.join(", ")
+            )
+            .ok();
+        }
+    } else if let Some(creature_type) = &snapshot.creature_type {
         writeln!(
             out,
             "{} {creature_type}",
@@ -115,6 +139,11 @@ fn render_defense_and_offense(out: &mut String, snapshot: &CharacterSnapshot) {
     }
 
     let mut hp_line = format!("hp {} ({} HD)", snapshot.hit_points, snapshot.total_level);
+    if let Some(body) = creature_body_display(snapshot) {
+        if let Some(note) = &body.hp_ability_note {
+            write!(hp_line, " [{note}]").ok();
+        }
+    }
     if !snapshot.damage_reduction.is_empty() {
         write!(hp_line, "; DR {}", snapshot.damage_reduction.join(", ")).ok();
     }
@@ -228,27 +257,15 @@ fn render_saves_line(out: &mut String, snapshot: &CharacterSnapshot) {
 }
 
 fn render_abilities_line(out: &mut String, snapshot: &CharacterSnapshot) {
-    if snapshot.stats.is_empty() {
+    let rows = extract_display_abilities(snapshot);
+    if rows.is_empty() {
         return;
     }
     writeln!(out, "\nSTATISTICS").ok();
-    let mut emitted = BTreeSet::new();
-    let mut parts = Vec::new();
-    for key in CORE_ABILITY_ORDER {
-        if let Some((actual_key, &score)) = snapshot
-            .stats
-            .iter()
-            .find(|(candidate, _)| candidate.eq_ignore_ascii_case(key))
-        {
-            emitted.insert(actual_key.as_str());
-            parts.push(format!("{key} {score} ({:+})", ability_modifier(score)));
-        }
-    }
-    for (key, &score) in &snapshot.stats {
-        if !emitted.contains(key.as_str()) {
-            parts.push(format!("{key} {score} ({:+})", ability_modifier(score)));
-        }
-    }
+    let parts: Vec<String> = rows
+        .iter()
+        .map(|row| format!("{} {}", row.code, row.score_and_mod_text()))
+        .collect();
     writeln!(out, "Abilities {}", parts.join(", ")).ok();
 }
 

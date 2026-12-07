@@ -556,6 +556,7 @@ impl Engine {
         &self,
         ctx: &TouchImpactContext<'_>,
         s: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         multiplier: u32,
         facts: &mut Vec<String>,
     ) -> EngineResult<()> {
@@ -614,6 +615,7 @@ impl Engine {
                 self,
                 ctx.draft,
                 s,
+                ledger,
                 crate::necromancy::TimedNegativeLevels {
                     source: ctx.casting,
                     target,
@@ -792,6 +794,7 @@ impl Engine {
         &self,
         ctx: &TouchImpactContext<'_>,
         s: &mut ClassPlay,
+        ledger: &mut pcgen_core::encounter_ledger::EncounterLedger,
         facts: &mut Vec<String>,
     ) -> EngineResult<()> {
         let Some(impact) = &ctx.cast.impact else {
@@ -802,7 +805,7 @@ impl Engine {
                 let level = u32::try_from(ctx.cast.caster_level).map_err(|_| {
                     EngineError::invalid_input("Invalid original Heal caster level")
                 })?;
-                crate::heal::apply(s, ctx.target(), level, facts)
+                crate::heal::apply(s, ledger, ctx.target(), level, facts)
             }
             TouchImpact::AugmentFamiliar => resolve_augment_familiar(ctx, s, facts),
             TouchImpact::PhantomThreat { seconds } => {
@@ -819,7 +822,7 @@ impl Engine {
             TouchImpact::Shield => resolve_shield(ctx, s, facts),
             TouchImpact::Enervation {
                 critical_multiplier,
-            } => self.resolve_enervation(ctx, s, *critical_multiplier, facts),
+            } => self.resolve_enervation(ctx, s, ledger, *critical_multiplier, facts),
             TouchImpact::RayStrengthPenalty { seconds } => {
                 resolve_ray_strength_penalty(ctx, s, seconds, facts)
             }
