@@ -5,23 +5,31 @@
 > 数字来自固定数据 `scripts/testdata.lock.json`
 > （ref `f91bd03f2dbe1145d5526b52aa3e48fcd0f2fc8d`）。
 
-## Gladius 多版本无坐标内核、PF1e、`pcgen-tex` 与单一内核收敛（滚动状态）
+## Gladius 多版本无坐标内核、统一 `CreatureBody`、外置存档迁移与单一 `EncounterLedger` 收敛（滚动状态）
 
-- **14-crate 工作区、无坐标抽象内核、PF1e 桌面语料与外部叶子隔离**：
-  - `pcgen-tex` 只读 LuaLaTeX/PDF 叶子 crate（严格仅依赖 `pcgen-core` + `pcgen-engine-core`，经 `pcgen-tex::build_sheet_extras` 实时渲染 4 页 Neo-Arcane / Ink-Saver 零 TikZ 沙盒矢量角色卡）、8 轴正交 `RuleLens`（3.0e / 3.5e / PF1e Core / PF1e Unchained / 混合）、`SAVE_SCHEMA = 3` 确定性升级与 `ext:<pack>:*` 隔离扩展包；
-  - `pcgen-validate` 校验通过 **127 catalog / 115 authored books / 6 profiles**，含纯桌面 `pf1_crb`（含 8 个 CRB 进阶职业）、`pf1_advanced`（15 个 APG/ACG/UM/UC 职业 + Evangelist + 6 个变体，严格隔离 WotC 书目）及 `pf1_core`/`pf1_unchained`/`pf35_hybrid`，并在 `pcgen-engine-cases` 中纳入 **11 个 PF1/混版黄金构筑**验证；
-  - `pcgen-output` 全部 7 种格式全面感知活跃 `RuleLens`（含 Foundry VTT D35E JSON 与 **Foundry VTT PF1 JSON**）；
-  - Web（`/build` + `/editor`）与 CLI（`--fcb`、`--archetype` / `level-up --preview`）同步支持交互式分数 FCB（`pcgen-builder::creation::fcb`）与 `SlotTree ⊗` 变体冲突预览（`creation::archetypes`）；Web 零 JS 面板（`/play-cards` 与 `/decisions` / `/build`）提供 `WieldTopology` 握持切换、Martial Flexibility 专长链选择、Shaman 每日重绑与 Skald `AuraConsent` 矩阵；
-  - `scripts/check_architecture.sh` 守卫 **45/45** 条护栏。
-- **内核去重与全领域 `EncounterLedger` 收敛**：
-  - 全部 15 个遭遇领域统一收敛至 `EncounterLedger` + `MechanismVM` 单一内核（`combat/ledger`、`divine/ledger`、`martial_stealth/ledger`、`spirit/ledger`、`arcane/{hexblade,duskblade_ledger,metamagic_ledger,spellthief_ledger}`、`items_and_features/ledger`、`spell_defenses/ledger`、`bard/`、`draconic/`、`psionics/`、`primitives/`、`companions/subordinates` + `bond_lifecycle`）；
-  - **`ClassPlay` → `EncounterLedger` 渐进镜像退役**：`ClassPlay` 的 **11** 个顶层 `PlaySection<T>` 保留非账本构建/法术表/场景几何/叙事载荷，已退役 **23** 项重复遭遇追踪镜像至 `EncounterLedger` 表 2/4/7/8（18 个顶层 JSON 键 `353 → 335` 跨 8 个分节 + 3 个 `ClassResources` 池字段 + 2 个 `TacticalState` 字段）；`PlayResult::apply_to(&mut draft)` 原子提交状态与账本，`pcgen-builder::class_play_upcast` 对历史 `SAVE_SCHEMA = 2/3` 存档 100% 无损上升迁移并在重序列化时彻底清除已退役键。
-- **全工作区 `Result<_, String>` 清零、兼容桥退役与全站 `DecisionStatus` 徽章**：
-  - 删除 `pcgen-engine/src` 全部 **487 → 0** 对双轨 `foo` / `foo_checked` 兼容壳；
-  - **全工作区 14 个 crate 生产代码 `Result<_, String>` 严格归零（0）**，彻底退役 `pcgen-engine-core` 中的 `impl From<EngineError> for String` 与 `EngineError::from_legacy`，由 `subsystems_suite::engine_error` 平衡括号扫描回归测试永久锁死；
-  - `pcgen-core` 引入 `CoreError`/`CoreResult`（32 处），`pcgen-import` 统一 `ImportError`，`pcgen-engine-core` + `pcgen-engine` 全量使用 `EngineError`/`EngineResult`（2,282 处，直连 `From<CoreError> for EngineError`），`pcgen-web` 全站收敛至 `FormError`/`FormResult`（325 处，0 生产 `Result<_, String>`）与统一全站 `DecisionStatus` UI 徽章。
+- **15-crate 工作区、外置 `pcgen-save-migrate`、PF1e 桌面语料与外部叶子隔离**：
+  - 新增外部隔离的 **`crates/pcgen-save-migrate`** 库 + 独立 `pcgen-save-migrate` CLI 二进制，集中承载全部历史 `SAVE_SCHEMA` `1`/`2`/`3` 上升转换、**65/65** 项已退役 `ClassPlay` 遭遇镜像无损迁移至 `EncounterLedger` 及旧版巫妖/祖先模板幂等迁移；`pcgen-core`、`pcgen-engine-core`、`pcgen-engine`、`pcgen-builder`、`pcgen-output`、`pcgen-tex` 与 `pcgen-import` 保持 100% 纯当前 `SAVE_SCHEMA = 3`（零旧版迁移垫片）；
+  - `pcgen-tex` 只读 LuaLaTeX/PDF 叶子 crate（严格仅依赖 `pcgen-core` + `pcgen-engine-core`，经 `pcgen-tex::build_sheet_extras` 实时渲染 4 页 Neo-Arcane / Ink-Saver 零 TikZ 沙盒矢量角色卡）、8 轴正交 `RuleLens`（3.0e / 3.5e / PF1e Core / PF1e Unchained / 混合）与 `ext:<pack>:*` 隔离扩展包；
+  - `pcgen-validate` 校验通过 **127 catalog / 115 authored books / 6 profiles**，含纯桌面 `pf1_crb`（含 8 个 CRB 进阶职业、7 个核心种族共 **27** 项 PF1 替代种族特性 ART）、`pf1_advanced`（15 个 APG/ACG/UM/UC 职业 + Evangelist + 6 个变体，严格隔离 WotC 书目）及 `pf1_core`/`pf1_unchained`/`pf35_hybrid`，并在 `pcgen-engine-cases` 中纳入 **11 个 PF1/混版黄金构筑**验证；
+  - `scripts/check_architecture.sh` 守卫 **64/64** 条护栏（含 **19** 条 `pcgen-save-migrate` 隔离守卫）。
+- **统一 `CreatureBody`、有序 `TemplateTransform` 与 1,008 种族结构化谱系**：
+  - `pcgen-core::creature_body` 落地统一 `CreatureBody` 与非交换 `Inherited → Acquired` 时序 `TemplateTransform`（`Augmented <PriorType>` 亚种保留、`Living Construct` Warforged 保护、`AbilityRule::Nonability` 经 `RuleLens` 分别投影为 3.5e 0-CON-HP 与 PF1e CHA-to-HP/Fort 及 LA vs CR、`SizeTransform`、`HitDieTransform`、`MovementTransform`、无自举时序 `audit_build`、零 `lich` 特判硬编码）；
+  - `SlotPartition::Traits`（`traits.*`）将种族特性纳入 `SlotTree` + `⊗` 冲突检测（覆盖全部 7 个 `pf1_crb` 核心种族共 **27** 项 PF1 ART），`PRERACE` 支持 `counts_as` / `species_family` / `serves_as` 匹配，全部 **46** 份 `data/books/**/races*.toml` 中的 **1,008** 个种族按 `species_family` 与 `branch_axis` 完成结构化分类（隔离 **231** 项 `MonsterAgeTier`〔含 **132** 条真龙〕与 **46** 项 `PrebakedTemplate`）；
+  - 全链路 UX 分包归属清晰：
+    - `pcgen-builder`：`creation/ancestry.rs`（`group_races_by_family`、`preview_racial_art_stack`、`preview_creature_body`、`CreateRequest`/`LevelUpRequest` 的 `racial_trait_patches` 与 `acquired_templates`）、分数 FCB（`creation/fcb.rs`）与 `SlotTree ⊗` 变体冲突预览（`creation/archetypes.rs`）；
+    - `pcgen-cli`：`migrate-save`、`list-races`（按族谱分组并支持 `--include-monsters`）、`--racial-trait`、`--acquired-template <ID>@<LEVEL>`、`--fcb`、`--archetype` / `level-up --preview`；
+    - `pcgen-web`：`/build` 与 `/editor` 上的零 JS 两级「Species Family → Branch」选择器（可选怪物/预烘焙开关）、PF1 ART `SlotTree ⊗` 预览/冲突徽章、有序 Inherited/Acquired 模板控制与实时 `CreatureBody` 卡片、增强版 `/api/options/races`，以及 `/play-cards` 与 `/decisions` 面板（`WieldTopology` 握持切换、Martial Flexibility 专长链选择、Shaman 每日重绑、Skald `AuraConsent` 矩阵）；
+    - `pcgen-output`（全部 7 种格式含 Foundry VTT D35E 与 PF1 JSON）与 `pcgen-tex`（第 1 与第 4 页）：统一将 `Nonability` 渲染为 `—`（绝不输出 `0`/`-5`），完整展示 `Augmented` 亚种、激活 ART、`counts_as`、`species_family` 与有序 Inherited/Acquired 模板。
+- **默认直连 `EncounterLedger` 主路径与 `ClassPlay` 镜像全量切换**：
+  - 全部 15 个遭遇领域默认直连 `EncounterLedger` + `MechanismVM` 单一内核：全部 **102 → 0** 个双轨 `*_with_ledger*` 方法直接折叠退役至主 `Engine` 方法（由 `subsystems_suite::engine_error` 源码审计永久锁死 `0` 双轨封装）；
+  - 累计退役 **65** 项重复 `ClassPlay` 遭遇追踪镜像至 `EncounterLedger` 表 2/4/7/8（退役 **52** 个顶层键后剩余 **301** 个顶层平铺 JSON 键 + **13** 项已退役嵌套字段），全部 **65/65** 项历史 schema `1`/`2`/`3` 无损上升迁移严格归属 `crates/pcgen-save-migrate`；
+  - 实时 Web `/class-play` 全部变更路径经 `PlayResult::apply_to(&mut draft)` 原子提交 `class_play` 与 `encounter_ledger`，并即时呈现于 `/play-cards` 与 `/characters/{id}/export/tex`。
+- **全工作区 15-Crate `Result<_, String>` 清零、兼容桥退役与全站 `DecisionStatus` 徽章**：
+  - 删除 `pcgen-engine/src` 全部 **487 → 0** 对双轨 `foo` / `foo_checked` 兼容壳与 **102 → 0** 个 `*_with_ledger*` 双轨封装；
+  - **全工作区全部 15 个 crate（含 `crates/pcgen-save-migrate/src/**`）生产代码 `Result<_, String>` 严格归零（0）**，彻底退役 `pcgen-engine-core` 中的 `impl From<EngineError> for String` 与 `EngineError::from_legacy`，由 `subsystems_suite::engine_error` 平衡括号扫描回归测试永久锁死；
+  - `pcgen-core` 使用 `CoreError`/`CoreResult`（39 处），`pcgen-import` 统一 `ImportError`，`pcgen-save-migrate` 使用 `MigrateError`/`MigrateResult`（34 处），`pcgen-engine-core` + `pcgen-engine` 全量使用 `EngineError`/`EngineResult`（2,222 处，直连 `From<CoreError> for EngineError`），`pcgen-web` 全站收敛至 `FormError`/`FormResult`（332 处，0 生产 `Result<_, String>`）与统一全站 `DecisionStatus` UI 徽章。
 - **质量门禁与最新基线**：
-  - 全工作区 **14** 个 crate **1,344/1,344** 测试通过（41 个测试二进制 + 13 个 doc-test 套件），**45/45** 架构护栏、fmt、零豁免 clippy（0 告警；生产代码 0 `.unwrap()` / 0 `.expect()` / 0 `unreachable!()` / 0 `Result<_, String>`）、`pcgen-validate`、`test_package.py`、异地 `pf1_core.gladpack` 预编译往返与 `bench_baseline.py --smoke` 全部通过。
+  - 全工作区 **15** 个 crate **1,388/1,388** 测试通过（**48** 个测试二进制〔30 个集成 + 18 个单元/二进制〕+ **14** 个 doc-test 套件），**64/64** 架构护栏、fmt、零豁免 clippy（0 告警；生产代码 0 `.unwrap()` / 0 `.expect()` / 0 `unreachable!()` / 0 `Result<_, String>` / 0 `fn *_with_ledger`）、`pcgen-validate`（127/115/6）、`test_package.py`、异地 `pf1_core.gladpack` 预编译往返与 `bench_baseline.py --smoke`（`dist/bin/pcgen-web` **47.69 MiB** ≤ 55.00 MiB，`dist/bin/pcgen-validate` **13.86 MiB** ≤ 18.00 MiB，`BASELINE OK`）全部通过。
 
 ## 架构收敛与质量闭环（2026-12）
 

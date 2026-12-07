@@ -16,11 +16,11 @@
 | full-data（CI 手动/每周） | `PCGEN_REQUIRE_DATA=1 cargo test --workspace --no-fail-fast` | 是；缺失即失败 | `workflow_dispatch` / 每周一 |
 | 本地完整检查 | `bash scripts/check.sh` | 有数据时完整，无数据时与 no-data 相同 | 发布或大改前 |
 
-`scripts/check.sh` 依次运行 7 步：`cargo fmt --all -- --check` → `check_architecture.sh`（**45** 条护栏）→
+`scripts/check.sh` 依次运行 7 步：`cargo fmt --all -- --check` → `check_architecture.sh`（**64** 条护栏，含 **19** 条 `pcgen-save-migrate` 隔离守卫）→
 `cargo clippy --workspace --all-targets -- -D warnings` →
-`cargo run -q -p pcgen-import --bin pcgen-validate`（校验 127 catalog / 115 books / 6 profiles）→ `cargo test --workspace`（14 个 crate，完整数据时 **1,344/1,344** 通过）
+`cargo run -q -p pcgen-import --bin pcgen-validate`（校验 127 catalog / 115 books / 6 profiles）→ `cargo test --workspace`（15 个 crate，完整数据时 **1,388/1,388** 通过）
 → `scripts/test_package.py` → `scripts/bench_baseline.py --smoke`。根 `Cargo.toml` 的
-`[workspace.lints.clippy]` 现已清空（**0** 工作区 Clippy 豁免），工作区生产代码保持 **0** `.unwrap()`、**0** `.expect()`、**0** `unreachable!()`、**0** 生产 `Result<_, String>`（全 14 crate 源码审计强守卫，已退役 `From<EngineError> for String` 与 `from_legacy`），且 `pcgen-engine/src` 全部 **487 → 0** 对双轨 `foo`/`foo_checked` 兼容壳已清零。
+`[workspace.lints.clippy]` 现已清空（**0** 工作区 Clippy 豁免），工作区生产代码保持 **0** `.unwrap()`、**0** `.expect()`、**0** `unreachable!()`、**0** 生产 `Result<_, String>`（全 15 crate 含 `crates/pcgen-save-migrate/src/**` 源码审计强守卫，已退役 `From<EngineError> for String` 与 `from_legacy`），且 `pcgen-engine/src` 全部 **487 → 0** 对双轨 `foo`/`foo_checked` 兼容壳与 **102 → 0** 个双轨 `*_with_ledger*` 封装方法已彻底清零。
 
 ### 1.1 测试基础设施与集成套件组织
 
@@ -29,28 +29,29 @@
   - `import` feature（增加 `pcgen-import`）：`official_profile_path` / `bahamut_profile_path` / `canonical_35e_profile_path`、`compile_official_pack` / `compile_bahamut_pack` 以及进程内 `OnceLock` 缓存的 `official_pack` / `bahamut_pack` / `rsrd_pack`；
   - `engine-core` feature（增加 `import` + `pcgen-engine-core`）：进程内 `OnceLock<CoreEngine>` 单例 `official_core_engine` / `bahamut_core_engine` / `rsrd_core_engine`、`core_engine_from_records*` 与 `multiclass_draft`；
   - `engine` feature（增加 `engine-core` + `pcgen-engine`）：进程内 `OnceLock<Engine>` 单例 `official_engine` / `bahamut_engine` / `rsrd_engine` 与 `engine_from_records*`。
-- **合并与分域集成测试二进制**（全工作区 14 个 crate 共 **25** 个集成测试二进制 / **41** 个测试二进制 + **13** 个 doc-test 套件，**1,344** 项测试，减少链接开销并完整保留全部用例）：
-  - `pcgen-core`（173 项）：145 项单元测试（含无坐标抽象值内核、8 轴 `RuleLens`、`SlotTree`、`StatDAG`、`MechanismIR`、`EncounterLedger` 与 `encounter_ledger_mirrors`、`CoreError`、`ExtensionPin`）+ `class_play_serde`（12 项，锁定 11 个 `PlaySection<T>` 与 335 顶层平铺键及 23 项退役镜像缺失守卫）+ `fingerprint_stability`（16 项，验证模块化 `fingerprint/` 与 `pcgen-rust/rules/v2` 逐字节稳定）；
-  - `pcgen-formula`（24 项）：5 项单元测试 + 纯 `std` 集成套件 `tests/formula_eval.rs`（`--test formula_eval`，19 项），覆盖全部运算符优先级/结合性、9 个内建函数、短路求值、解析器与 `i32` 边界、除零/溢出/嵌套深度与长度上限、确定性随机代数恒等式、随机表达式树 oracle 与 token/UTF-8 fuzzing；
-  - `pcgen-ir`（130 项）：32 项单元测试 + 合并集成套件 `tests/ir_lowering/`（`--test ir_lowering`，98 项）；
-  - `pcgen-import`（85 项）：47 项单元测试（含无状态 `books::lift` 与 `extension_loader`）+ `pcgen-validate` CLI 单测（3 项）+ `tests/import_suite/`（`--test import_suite`，29 项，含 `portable_gladpack`，共享 `rsrd_pack()` `OnceLock`）+ `tests/toml_books.rs`（`--test toml_books`，6 项）；
-  - `pcgen-engine-core`（80 项）：58 项核心单元测试 + `tests/abstract_kernel_and_lenses.rs`（`--test abstract_kernel_and_lenses`，11 项，覆盖 8 轴 `RuleLens`、多模式武器、PF1e/Unchained/混合构筑与隔离扩展包）+ `tests/core_evaluation.rs`（`--test core_evaluation`，3 项）+ `tests/domain_and_audit.rs`（`--test domain_and_audit`，8 项，覆盖 8 域 `SnapshotDomain`/`DomainValidity` 依赖级联、原取得等级重训合法性、Domain/Equipment/EquipMod `requirements` 与规则包驱动自发施法已知法术配额）；
+- **合并与分域集成测试二进制**（全工作区 **15** 个 crate 共 **30** 个集成测试二进制 / **48** 个测试二进制〔含 18 个单元/二进制〕+ **14** 个 doc-test 套件，**1,388** 项测试，减少链接开销并完整保留全部用例）：
+  - `pcgen-core`（**180** 项）：145 项单元测试（含无坐标抽象值内核、8 轴 `RuleLens`、`SlotTree`、`StatDAG`、`MechanismIR`、`EncounterLedger` 与 `encounter_ledger_mirrors`、`CoreError`、`ExtensionPin`）+ `class_play_serde`（12 项，锁定 11 个 `PlaySection<T>`、**301** 个顶层平铺键及 **52** 个退役顶层键 + **13** 项退役嵌套字段 `deny_unknown_fields` 守卫）+ `creature_body`（7 项，覆盖 `CreatureBody`、`Inherited → Acquired` 非交换 `TemplateTransform`、`Augmented <PriorType>`、`Living Construct`、`Nonability`、`SlotPartition::Traits` ART `SlotTree ⊗` 与 `counts_as` 闭包）+ `fingerprint_stability`（16 项，验证模块化 `fingerprint/` 与 `pcgen-rust/rules/v2` 逐字节稳定）；
+  - `pcgen-formula`（**24** 项）：5 项单元测试 + 纯 `std` 集成套件 `tests/formula_eval.rs`（`--test formula_eval`，19 项），覆盖全部运算符优先级/结合性、9 个内建函数、短路求值、解析器与 `i32` 边界、除零/溢出/嵌套深度与长度上限、确定性随机代数恒等式、随机表达式树 oracle 与 token/UTF-8 fuzzing；
+  - `pcgen-ir`（**130** 项）：32 项单元测试 + 合并集成套件 `tests/ir_lowering/`（`--test ir_lowering`，98 项）；
+  - `pcgen-import`（**87** 项）：47 项单元测试（含无状态 `books::lift` 与 `extension_loader`）+ `pcgen-validate` CLI 单测（3 项）+ `tests/creature_body_books.rs`（`--test creature_body_books`，2 项，校验全部 46 份 `races*.toml` 中 1,008 个种族的 `species_family`/`branch_axis` 分类及 `pf1_crb` 7 个核心种族 27 项 ART）+ `tests/import_suite/`（`--test import_suite`，29 项，含 `portable_gladpack`，共享 `rsrd_pack()` `OnceLock`）+ `tests/toml_books.rs`（`--test toml_books`，6 项）；
+  - `pcgen-engine-core`（**88** 项）：58 项核心单元测试 + `tests/abstract_kernel_and_lenses.rs`（`--test abstract_kernel_and_lenses`，11 项，覆盖 8 轴 `RuleLens`、多模式武器、PF1e/Unchained/混合构筑与隔离扩展包）+ `tests/core_evaluation.rs`（`--test core_evaluation`，3 项）+ `tests/creature_body_engine.rs`（`--test creature_body_engine`，8 项，覆盖 `CreatureBody` 透镜投影〔3.5e 0-CON-HP vs PF1e CHA-to-HP/Fort、LA vs CR〕、无自举时序 `audit_build` 与 `PRERACE` `counts_as`/`species_family`/`serves_as`）+ `tests/domain_and_audit.rs`（`--test domain_and_audit`，8 项，覆盖 8 域 `SnapshotDomain`/`DomainValidity` 依赖级联、原取得等级重训合法性、Domain/Equipment/EquipMod `requirements` 与规则包驱动自发施法已知法术配额）；
   - `pcgen-engine` 与 `pcgen-engine-cases`（集成测试二进制从 **14 → 4** 个）：
-    - `pcgen-engine`（572 项）：179 项单元测试（含 `MechanismVM`、`combat/ledger`、`divine/ledger`、`martial_stealth/ledger`、`spirit/ledger`、`arcane/*_ledger`、`items_and_features/ledger`、`bard/`、`draconic/`、`psionics/`、`primitives/` 与 `companions/subordinates`+`bond_lifecycle`）+ `tests/engine_rules/`（`--test engine_rules`，129 项）+ `tests/class_registry/`（`--test class_registry`，71 项，按 8 个领域子模块组织，共享 `official_engine()`）+ `tests/subsystems_suite/`（`--test subsystems_suite`，193 项，整合原 `bonus_feat_tables`、`build_history`、`engine_error`〔含全工作区 0 `Result<_, String>` 与 `From<EngineError> for String` 退役源码审计〕、`engine_pack_immutability`、`m0_subsystems`、`native_database`、`non_vancian_subsystems` 与 `predicates`）；
-    - `pcgen-engine-cases`（11 项）：1 项单元测试 + `tests/cases_suite/`（`--test cases_suite`，10 项，整合 `joker_case`、`martial_case`、`incarnum_case`、`minmax_verification` 与 `pf1_golden_builds` 11 个 PF1/混版黄金构筑）；
-  - `pcgen-builder`（71 项）：52 项单元测试 + `tests/pf1_fcb_and_archetypes.rs`（`--test pf1_fcb_and_archetypes`，4 项，覆盖交互式分数 FCB 与 `SlotTree ⊗` 变体冲突检测）+ `tests/repository_integration.rs`（`--test repository_integration`，9 项，覆盖跨进程 `flock`、并发写入串行化、`save` vs `replace_current`、undo/redo/`restore_version`、非法 ID 拒绝、bundle 往返与原子替换恢复）+ `tests/save_migration_integration.rs`（`--test save_migration_integration`，6 项，覆盖 `SAVE_SCHEMA 2 → 3` 确定性上升转换、23 项退役 `ClassPlay` 遭遇镜像无损迁移至 `EncounterLedger`、`ExtensionPin` 隔离校验与畸形镜像 fail-closed）；
-  - `pcgen-output`（20 项）：3 项单元测试 + `tests/render_smoke.rs`（`--test render_smoke`，5 项）+ `tests/formats_and_domains.rs`（`--test formats_and_domains`，12 项，覆盖透镜感知 7 格式渲染、分域快照、`Statblock`、`FoundryVtt` D35E/PF1 JSON 与 `@media print` 样式）；
-  - `pcgen-tex`（22 项）：15 项单元测试 + `tests/sheet_integration.rs`（`--test sheet_integration`，7 项，覆盖 `build_sheet_extras`、Neo-Arcane / Ink-Saver 4 页零 TikZ LuaLaTeX 渲染、SHA-256 确定性与 `SnapshotDomain` 抑制一致性）；
-  - `pcgen-cli`（28 项）：14 项单测 + `tests/cli_validation.rs`（`--test cli_validation`，14 项，含 `--format tex|pdf`、`--theme`、`--lens`、`--extension`、`statblock`/`foundry-vtt` D35E/PF1、分数 FCB〔`--fcb`〕与 `SlotTree ⊗` 变体冲突预览〔`--archetype` / `level-up --preview`〕）；
-  - `pcgen-transpile`（4 项）：`tests/equivalence.rs`（4 项）；
-  - `pcgen-test-support`（8 项）：8 项单元测试；
-  - `pcgen-web`（116 项）：45 项库单测（含全站 `FormError`/`FormResult` 与统一 `DecisionStatus` 徽章测试）+ 6 项二进制单测 + `tests/async_and_curated_security.rs`（5 项）+ `tests/tex_and_lens_e2e.rs`（9 项，覆盖 `/characters/{id}/export/{tex,pdf}`、`/build` `HorizonLens` 覆写、交互式分数 FCB、`SlotTree ⊗` 冲突预览、`WieldTopology` 切换、Martial Flexibility、Shaman 每日重绑、Skald `AuraConsent` 矩阵与扩展包挂载）+ `tests/web_smoke.rs`（43 项）+ `tests/wave3_ux_e2e.rs`（8 项，覆盖 HTML `/undo`/`/redo`/`/history/restore`、分域快照横幅、服务端分页、`/api/export` `statblock`/`foundry-vtt` 与 ARIA/打印样式）。
+    - `pcgen-engine`（**575** 项）：181 项单元测试（含 `MechanismVM`、默认直连 `EncounterLedger` 的全部 15 个领域、`primitives/` 与 `companions/subordinates`+`bond_lifecycle`）+ `tests/engine_rules/`（`--test engine_rules`，129 项）+ `tests/class_registry/`（`--test class_registry`，71 项，按 8 个领域子模块组织，共享 `official_engine()`）+ `tests/subsystems_suite/`（`--test subsystems_suite`，194 项，整合原 `bonus_feat_tables`、`build_history`、`engine_error`〔含全工作区 15 crate 0 `Result<_, String>`、`From<EngineError> for String` 退役与 `0` `fn *_with_ledger` 源码审计〕、`engine_pack_immutability`、`m0_subsystems`、`native_database`、`non_vancian_subsystems` 与 `predicates`）；
+    - `pcgen-engine-cases`（**11** 项）：1 项单元测试 + `tests/cases_suite/`（`--test cases_suite`，10 项，整合 `joker_case`、`martial_case`、`incarnum_case`、`minmax_verification` 与 `pf1_golden_builds` 11 个 PF1/混版黄金构筑）；
+  - `pcgen-builder`（**71** 项）：53 项单元测试（100% 纯当前 `SAVE_SCHEMA = 3`）+ `tests/ancestry_and_templates.rs`（`--test ancestry_and_templates`，5 项，覆盖 `group_races_by_family`、ART `SlotTree ⊗` 预览与冲突校验及有序 `Inherited → Acquired` `CreatureBody` 预览）+ `tests/pf1_fcb_and_archetypes.rs`（`--test pf1_fcb_and_archetypes`，4 项，覆盖交互式分数 FCB 与 `SlotTree ⊗` 变体冲突检测）+ `tests/repository_integration.rs`（`--test repository_integration`，9 项，覆盖跨进程 `flock`、并发写入串行化、`save` vs `replace_current`、undo/redo/`restore_version`、非法 ID 拒绝、bundle 往返与原子替换恢复）；
+  - `pcgen-save-migrate`（**13** 项）：2 项库单测 + 0 项二进制单测 + `tests/ancestry_migration_integration.rs`（`--test ancestry_migration_integration`，3 项，覆盖旧版巫妖 `class_play` 幂等迁移至 `acquired_templates`、去重与 fail-closed）+ `tests/save_migration_integration.rs`（`--test save_migration_integration`，8 项，覆盖 `SAVE_SCHEMA 1/2/3` 确定性上升转换、全部 **65/65** 项退役 `ClassPlay` 遭遇镜像无损迁移至 `EncounterLedger`、权威账本优先级、纯 `pcgen-builder` 重载一致性与畸形镜像 fail-closed）；
+  - `pcgen-output`（**21** 项）：3 项单元测试 + `tests/render_smoke.rs`（`--test render_smoke`，5 项）+ `tests/formats_and_domains.rs`（`--test formats_and_domains`，13 项，覆盖透镜与 `CreatureBody` 感知 7 格式渲染〔含 `—` `Nonability`、`Augmented` 亚种、激活 ART、有序模板〕、分域快照、`Statblock`、`FoundryVtt` D35E/PF1 JSON 与 `@media print` 样式）；
+  - `pcgen-tex`（**23** 项）：15 项单元测试 + `tests/sheet_integration.rs`（`--test sheet_integration`，8 项，覆盖 `build_sheet_extras`、Neo-Arcane / Ink-Saver 4 页零 TikZ LuaLaTeX 渲染、第 1/4 页 `Nonability` `—` / `Augmented` / ART / `counts_as` / `species_family` / 有序模板、SHA-256 确定性与 `SnapshotDomain` 抑制一致性）；
+  - `pcgen-cli`（**32** 项）：14 项单测 + `tests/cli_validation.rs`（`--test cli_validation`，18 项，含 `migrate-save`、`list-races [--include-monsters]`、`--racial-trait`、`--acquired-template <ID>@<LEVEL>`、`--format tex|pdf`、`--theme`、`--lens`、`--extension`、`statblock`/`foundry-vtt` D35E/PF1、分数 FCB〔`--fcb`〕与 `SlotTree ⊗` 变体冲突预览〔`--archetype` / `level-up --preview`〕）；
+  - `pcgen-transpile`（**4** 项）：0 项库单测 + `tests/equivalence.rs`（4 项）；
+  - `pcgen-test-support`（**8** 项）：8 项单元测试；
+  - `pcgen-web`（**121** 项）：46 项库单测（含全站 `FormError`/`FormResult` 与统一 `DecisionStatus` 徽章测试）+ 6 项二进制单测 + `tests/async_and_curated_security.rs`（5 项）+ `tests/tex_and_lens_e2e.rs`（11 项，覆盖 `/characters/{id}/export/{tex,pdf}`、`/build` 与 `/editor` 两级「Species Family → Branch」选择器、PF1 ART `SlotTree ⊗` 冲突徽章、有序 Inherited/Acquired 模板与 `CreatureBody` 卡片、`/api/options/races`、`/build` `HorizonLens` 覆写、交互式分数 FCB、变体 `SlotTree ⊗` 冲突预览、`WieldTopology` 切换、Martial Flexibility、Shaman 每日重绑、Skald `AuraConsent` 矩阵与扩展包挂载）+ `tests/web_smoke.rs`（43 项）+ `tests/wave3_ux_e2e.rs`（10 项，覆盖实时 `/class-play` 经 `PlayResult::apply_to` 原子提交 `EncounterLedger` 并即时反映至 `/play-cards` 与 `/characters/{id}/export/tex`、HTML `/undo`/`/redo`/`/history/restore`、分域快照横幅、服务端分页、`/api/export` `statblock`/`foundry-vtt` 与 ARIA/打印样式）。
 
 ## 2. 数据依赖用例如何标记
 
 项目默认规则集为仓内自包含的模块化 RAW TOML 规则库（`data/books/` +
 `data/profiles/wotc_official.toml`，支持本地缓存 `GLADPK02` 与可移植捆绑快照 `GLADPK03`），原 `data/rules/*.rules.json` 已退役。
-`pcgen-core`（`fingerprint_stability`、`class_play_serde`）、`pcgen-formula`（`formula_eval`）、`pcgen-import`（`toml_books` 及 `import_suite` 中的 `portable_gladpack` 等）、`pcgen-engine-core`（`--lib`、`abstract_kernel_and_lenses`、`core_evaluation`、`domain_and_audit`）、`pcgen-engine-cases`（`cases_suite`，覆盖 78 个 MinMax 构筑断言与三大极端案例）、`pcgen-builder`（`--lib`、`pf1_fcb_and_archetypes`、`repository_integration`、`save_migration_integration`）、`pcgen-output`（`--lib`、`render_smoke`、`formats_and_domains`）、`pcgen-tex`（`--lib`、`sheet_integration`）、`pcgen-cli`（`cli_validation`）、`pcgen-web` 全量测试（`web_smoke`、`async_and_curated_security`、`wave3_ux_e2e`、`tex_and_lens_e2e`）、以及 `pcgen-engine` 的 `class_registry` 与 `subsystems_suite` 中的原生规则子模块均不再依赖 `../raw/pcgen-master`。
+`pcgen-core`（`fingerprint_stability`、`class_play_serde`、`creature_body`）、`pcgen-formula`（`formula_eval`）、`pcgen-import`（`toml_books`、`creature_body_books` 及 `import_suite` 中的 `portable_gladpack` 等）、`pcgen-engine-core`（`--lib`、`abstract_kernel_and_lenses`、`core_evaluation`、`creature_body_engine`、`domain_and_audit`）、`pcgen-engine-cases`（`cases_suite`，覆盖 78 个 MinMax 构筑断言、11 个 PF1/混版黄金构筑与三大极端案例）、`pcgen-builder`（`--lib`、`ancestry_and_templates`、`pf1_fcb_and_archetypes`、`repository_integration`）、`pcgen-save-migrate`（`--lib`、`ancestry_migration_integration`、`save_migration_integration`）、`pcgen-output`（`--lib`、`render_smoke`、`formats_and_domains`）、`pcgen-tex`（`--lib`、`sheet_integration`）、`pcgen-cli`（`cli_validation`）、`pcgen-web` 全量测试（`web_smoke`、`async_and_curated_security`、`wave3_ux_e2e`、`tex_and_lens_e2e`）、以及 `pcgen-engine` 的 `class_registry` 与 `subsystems_suite` 中的原生规则子模块均不再依赖 `../raw/pcgen-master`。
 
 仅少量面向旧版 PCGen `.pcc`/`.lst` 数据包的兼容/等价测试仍依赖外部
 `../raw/pcgen-master` 快照：
@@ -73,9 +74,9 @@
 
 `.github/workflows/ci.yml`：
 
-- **no-data**（`ubuntu-latest`）：**45** 条架构护栏、fmt、零豁免 clippy、`cargo test --workspace`、CLI smoke、
+- **no-data**（`ubuntu-latest`）：**64** 条架构护栏、fmt、零豁免 clippy、`cargo test --workspace`（15 个 crate）、CLI smoke、
   mini import smoke、`pcgen-validate`（校验全部 127 catalog / 115 books / 6 profiles）、异地 `GLADPK03` 预编译往返（临时目录 `pcgen-validate --precompile` → 校验 `GLADPK03` 魔数 → 迁移目录 → `PCGEN_PACK_CACHE_DIR=off pcgen-validate`）、`python3 scripts/bench_baseline.py --smoke`（冷启动 vs `GLADPK03` 耗时、CLI 评估耗时与可选 `dist/bin` 体积预算校验）、`test_package.py`（无外部 PCGen 数据时仍执行自包含 RAW TOML 发布 dry-run、许可证与启动脚本检查）。
-- **windows-check**（`windows-latest`）：校验 Windows 路径规范、跨进程文件锁与 `.gladpack` 兼容性，运行 `cargo test -p pcgen-core -p pcgen-formula -p pcgen-ir -p pcgen-import -p pcgen-engine-core -p pcgen-builder -p pcgen-output -p pcgen-cli`、`pcgen-validate` 与 `python scripts/test_package.py`。
+- **windows-check**（`windows-latest`）：校验 Windows 路径规范、跨进程文件锁与 `.gladpack` 兼容性，运行 `cargo test -p pcgen-core -p pcgen-formula -p pcgen-ir -p pcgen-import -p pcgen-engine-core -p pcgen-builder -p pcgen-save-migrate -p pcgen-output -p pcgen-cli`、`pcgen-validate` 与 `python scripts/test_package.py`。
 - **full-data**：把本仓库检出到 `<ws>/pcgen-rust`，把 `PCGen/pcgen`
   （默认 `master`，可在手动触发时指定 ref）稀疏检出 `data` 与 `system` 到
   `<ws>/raw/pcgen-master`，然后在 `PCGEN_REQUIRE_DATA=1` 下运行全部测试与
@@ -108,15 +109,16 @@ cargo 调用，本地默认 `--offline`，在 `CI` 环境变量存在时联网�
 修改共享施法/豁免/构建逻辑时，至少运行：
 
 ```bash
-cargo test -p pcgen-core --test fingerprint_stability --test class_play_serde
+cargo test -p pcgen-core --test fingerprint_stability --test class_play_serde --test creature_body
 cargo test -p pcgen-formula --test formula_eval
-cargo test -p pcgen-import --test import_suite --test toml_books
+cargo test -p pcgen-import --test import_suite --test toml_books --test creature_body_books
 cargo test -p pcgen-ir --test ir_lowering
 cargo test -p pcgen-engine-core
 cargo test -p pcgen-engine --test subsystems_suite --test engine_rules
 cargo test -p pcgen-engine --test class_registry spell_saves   # 豁免路径一致性
 cargo test -p pcgen-engine-cases --test cases_suite
-cargo test -p pcgen-builder --test pf1_fcb_and_archetypes --test repository_integration --test save_migration_integration
+cargo test -p pcgen-builder --test ancestry_and_templates --test pf1_fcb_and_archetypes --test repository_integration
+cargo test -p pcgen-save-migrate
 cargo test -p pcgen-output
 cargo test -p pcgen-tex
 cargo test -p pcgen-cli --test cli_validation
@@ -202,10 +204,10 @@ unsupported pending 均为 0，且 gate 已显式检查该值。
 ```text
 pcgen-import  ->  pcgen-ir  ->  pcgen-core  <-  pcgen-engine-core  <-  pcgen-engine  <-  pcgen-engine-cases
                                                       ^
-                                 pcgen-builder / pcgen-cli / pcgen-output / pcgen-tex
+                     pcgen-builder (<- pcgen-save-migrate) / pcgen-cli / pcgen-output / pcgen-tex
 ```
 
-`scripts/check.sh` 与 CI 都会运行 `check_architecture.sh`（共 **45** 条护栏）。`cargo tree`
+`scripts/check.sh` 与 CI 都会运行 `check_architecture.sh`（共 **64** 条护栏，含 **19** 条 `pcgen-save-migrate` 隔离守卫）。`cargo tree`
 失败或输出为空时现在判为 **FAIL**（以前会静默 SKIP）。检查内容：
 
 1. `pcgen-engine-core`、`pcgen-engine`、`pcgen-engine-cases`、`pcgen-ir` 的生产依赖树不含 `pcgen-import`
@@ -218,3 +220,4 @@ pcgen-import  ->  pcgen-ir  ->  pcgen-core  <-  pcgen-engine-core  <-  pcgen-eng
 7. `PcgDraft` 数据类型定义在 `pcgen-ir`，而非 `pcgen-import`
 8. `pcgen-engine-core/src`、`pcgen-engine/src` 与 `pcgen-engine-cases/src` 源码（去掉注释后）均不解释 PCGen 语法（`classlevel`、`"PRE…:"`、`"BONUS:"` 等）
 9. 核心纯净守卫：`crates/*/src` 生产源码、`crates/pcgen-core/src` 全文件及核心 `data/` 均零 `"ext:` / `ext:<pack>:` 外部扩展引用，外部扩展严格隔离于 `extensions/<pack_id>/`
+10. 外置旧存档迁移隔离（19 条检查）：`pcgen-save-migrate` 仅依赖 `pcgen-core`、`pcgen-engine-core` 与 `pcgen-builder`（不含 `pcgen-engine` / `pcgen-engine-cases` / `pcgen-import` / `pcgen-ir` / `pcgen-tex` / `pcgen-web` / `pcgen-cli`）；全部 7 个纯当前 schema crate（`pcgen-core` / `pcgen-engine-core` / `pcgen-engine` / `pcgen-builder` / `pcgen-output` / `pcgen-tex` / `pcgen-import`）的生产依赖树与 `Cargo.toml` 均不得依赖 `pcgen-save-migrate`，其源码中严禁出现 `LEGACY_SAVE_SCHEMA` 或 `upcast_legacy_class_play` 符号

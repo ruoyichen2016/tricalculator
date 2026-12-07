@@ -93,9 +93,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Test core, import, engine-core, builder, output, and CLI
+      - name: Test core, import, engine-core, builder, save-migrate, output, and CLI
         shell: bash
-        run: cargo test -p pcgen-core -p pcgen-formula -p pcgen-ir -p pcgen-import -p pcgen-engine-core -p pcgen-builder -p pcgen-output -p pcgen-cli
+        run: cargo test -p pcgen-core -p pcgen-formula -p pcgen-ir -p pcgen-import -p pcgen-engine-core -p pcgen-builder -p pcgen-save-migrate -p pcgen-output -p pcgen-cli
 
       - name: Validate RAW TOML books and profiles
         shell: bash
